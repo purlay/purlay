@@ -46,6 +46,9 @@ export const GOOGLE_ISSUER = 'https://accounts.google.com';
 /** How long a sign-in link opens (D-138 §4): the server's expiry and every sentence that names it. */
 export const SIGN_IN_LINK_TTL_MINUTES = 15;
 
+/** How long a password-reset link opens (D-363 §3): the server's expiry and every sentence that names it. */
+export const PASSWORD_RESET_TTL_MINUTES = 30;
+
 /** The query parameter the reason travels in. */
 const FAILURE_PARAM = 'error';
 

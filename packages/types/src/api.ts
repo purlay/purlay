@@ -2009,6 +2009,11 @@ export const AuthMethods = Type.Object({
    * sign-in off (D-239), and the sign-in screen then draws no password form.
    */
   password: Type.Boolean(),
+  /**
+   * Whether a forgotten password can be reset by a mailed link (D-363): `true` exactly where password sign-in
+   * is on and the server can send mail. Absent on servers that predate it, which read as `false`.
+   */
+  passwordReset: Type.Optional(Type.Boolean()),
 });
 export type AuthMethods = Static<typeof AuthMethods>;
 
@@ -2183,6 +2188,34 @@ export type EmailSignInConsume = Static<typeof EmailSignInConsume>;
 /** What the page shows before the person signs in: the address the link was sent to (D-138 §4). */
 export const EmailSignInPreview = Type.Object({ email: Type.String() });
 export type EmailSignInPreview = Static<typeof EmailSignInPreview>;
+
+/**
+ * `POST /auth/password-reset` — mail a link to choose a new password to this address, in this language.
+ * Answered `202` whatever the address: whether an account has it, or has a password, is never said (D-363 §2).
+ */
+export const PasswordResetRequest = FromClient({
+  email: Type.String({ format: 'email', maxLength: EMAIL_MAX }),
+  locale: SignInLocale,
+});
+export type PasswordResetRequest = Static<typeof PasswordResetRequest>;
+
+/**
+ * `POST /auth/password-reset/preview` and `/consume` — the token the link carried in its fragment, posted by
+ * the page that read it; never in a path, so never in a log (D-363 §3).
+ */
+export const PasswordResetToken = FromClient({ token: Type.String({ pattern: '^[0-9a-f]{64}$' }) });
+export type PasswordResetToken = Static<typeof PasswordResetToken>;
+
+/** `POST /auth/password-reset/consume` — the token, spent with the password chosen; held to the policy first (D-363 §6). */
+export const PasswordResetConsume = FromClient({
+  ...PasswordResetToken.properties,
+  password: Type.String({ maxLength: 1024 }),
+});
+export type PasswordResetConsume = Static<typeof PasswordResetConsume>;
+
+/** What the page shows before a password is chosen: the address the link was made for (D-363 §5). */
+export const PasswordResetPreview = Type.Object({ email: Type.String() });
+export type PasswordResetPreview = Static<typeof PasswordResetPreview>;
 
 /**
  * `GET /api/me/sign-in` — the ways the caller signs in (D-176): their address, whether a link sent to

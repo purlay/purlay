@@ -1409,6 +1409,29 @@ describe('the endpoints', () => {
       url: '/auth/email/consume',
       body: { token, invitation: 'b'.repeat(64) },
     });
+
+    // The password reset (D-363): the same three calls, the token in the body and never in a path.
+    const resetAsked = harness(null);
+    await resetAsked.api.requestPasswordReset({ email: 'a@example.test', locale: 'en' });
+    expect(resetAsked.calls[0]).toEqual({
+      method: 'POST',
+      url: '/auth/password-reset',
+      body: { email: 'a@example.test', locale: 'en' },
+    });
+    const resetShown = harness({ email: 'a@example.test' });
+    expect(await resetShown.api.previewPasswordReset(token)).toEqual({ email: 'a@example.test' });
+    expect(resetShown.calls[0]).toEqual({
+      method: 'POST',
+      url: '/auth/password-reset/preview',
+      body: { token },
+    });
+    const resetSpent = harness(null);
+    await resetSpent.api.consumePasswordReset(token, 'a long enough password');
+    expect(resetSpent.calls[0]).toEqual({
+      method: 'POST',
+      url: '/auth/password-reset/consume',
+      body: { token, password: 'a long enough password' },
+    });
   });
 
   test('passwords and the invitation passport (R30, R51)', async () => {

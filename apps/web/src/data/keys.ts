@@ -66,6 +66,7 @@ export const keys = {
   setupStatus: ['setup-status'] as const,
   /** A sign-in link's address, read before it is spent (D-138 §4). */
   emailSignIn: (token: string) => ['email-sign-in', token] as const,
+  passwordReset: (token: string) => ['password-reset', token] as const,
   members: (workspaceId: string) => ['members', workspaceId] as const,
   /** Guest directory pages belong to member invalidation, including reconnect and other administrators' edits. */
   guests: (workspaceId: string, search?: string) =>

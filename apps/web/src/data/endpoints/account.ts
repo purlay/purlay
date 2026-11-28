@@ -7,11 +7,13 @@ import {
   MeResponse,
   MySignIn,
   NativeAuthorizeResponse,
+  PasswordResetPreview,
   PasswordSignInAnswer,
   Profile,
   TwoFactorEnrolment,
   type EmailSignInRequest,
   type NativeAuthorizeRequest,
+  type PasswordResetRequest,
   type UpdateProfileRequest,
 } from '@purlay/types';
 import type { Http } from '../http';
@@ -25,6 +27,15 @@ export interface AccountApi {
   readonly authorizeNative: (input: NativeAuthorizeRequest) => Promise<NativeAuthorizeResponse>;
   /** Asks for a sign-in link; `202` whatever the address (D-138 §1). */
   readonly requestEmailSignIn: (input: EmailSignInRequest) => Promise<void>;
+  /** Asks for a password-reset link; `202` whatever the address, `503` where there is no mail (D-363 §2). */
+  readonly requestPasswordReset: (input: PasswordResetRequest) => Promise<void>;
+  /** The address a reset link was made for, without spending it (D-363 §5). */
+  readonly previewPasswordReset: (
+    token: string,
+    signal?: AbortSignal,
+  ) => Promise<PasswordResetPreview>;
+  /** Spends the link with the password chosen; no session is opened (D-363 §6, §7). */
+  readonly consumePasswordReset: (token: string, password: string) => Promise<void>;
   /** Password sign-in, the library's route; a refusal is a `LibraryFailure`. The session cookie is set. */
   /**
    * The library's password sign-in: `signed-in` with the session cookie set, or `second-step` when the account
@@ -78,6 +89,17 @@ export const createAccountApi = (http: Http): AccountApi => ({
       options({ body: input }),
     ),
   requestEmailSignIn: (input) => http.send('POST', '/auth/email', options({ body: input })),
+  requestPasswordReset: (input) =>
+    http.send('POST', '/auth/password-reset', options({ body: input })),
+  previewPasswordReset: (token, signal) =>
+    http.request(
+      'POST',
+      '/auth/password-reset/preview',
+      PasswordResetPreview,
+      options({ body: { token } }, signal),
+    ),
+  consumePasswordReset: (token, password) =>
+    http.send('POST', '/auth/password-reset/consume', options({ body: { token, password } })),
   signInWithPassword: async (input) =>
     (await http.libraryRequest('/auth/sign-in/email', PasswordSignInAnswer, input))
       .twoFactorRedirect === true

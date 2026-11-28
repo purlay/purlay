@@ -59,6 +59,9 @@ const defaultGallery: ComponentType | null =
   import.meta.env.DEV || import.meta.env.VITE_GALLERY === '1' ? lazy(loadGallery) : null;
 
 // Account creation and an opened email link are separate routes; ordinary sign-in stays eager.
+const PasswordResetScreen = lazy(async () => ({
+  default: (await import('../features/sign-in/password-reset-screen')).PasswordResetScreen,
+}));
 const EmailSignInScreen = lazy(async () => ({
   default: (await import('../features/sign-in/email-sign-in-screen')).EmailSignInScreen,
 }));
@@ -125,6 +128,18 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
           }
         >
           <EmailSignInScreen />
+        </Suspense>,
+      );
+    case 'signInReset':
+      return bare(
+        <Suspense
+          fallback={
+            <Main>
+              <Loading />
+            </Main>
+          }
+        >
+          <PasswordResetScreen />
         </Suspense>,
       );
     case 'signInNative':

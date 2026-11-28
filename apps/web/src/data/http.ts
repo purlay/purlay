@@ -118,13 +118,17 @@ const unanswered = (status: number): ApiError =>
     ? new ApiError(status, 'NETWORK', 'The server could not be reached.')
     : unreadable(status);
 
+/** `Retry-After` in whole seconds, or null for a header that is absent or not that. */
+const waitOf = (retryAfter: string | null): number | null =>
+  retryAfter !== null && /^\d{1,7}$/.test(retryAfter) ? Number(retryAfter) : null;
+
 /** A refusal of one of the library's routes: `{ code, message, reason? }`, and `Retry-After` on a 429. */
 const libraryFailureOf = (
   status: number,
   text: string,
   retryAfter: string | null,
 ): LibraryFailure => {
-  const wait = retryAfter !== null && /^\d{1,7}$/.test(retryAfter) ? Number(retryAfter) : null;
+  const wait = waitOf(retryAfter);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -140,7 +144,7 @@ const libraryFailureOf = (
 };
 
 /** An error answer, read the same whichever transport carried it. */
-const failureOf = (status: number, text: string): ApiError => {
+const failureOf = (status: number, text: string, retryAfter: string | null = null): ApiError => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -159,6 +163,8 @@ const failureOf = (status: number, text: string): ApiError => {
     body.code === 'LAST_OWNER' ? (body.details?.workspaceIds ?? []) : [],
     body.code === 'STORAGE_QUOTA_EXCEEDED' ? (body.details?.remainingBytes ?? null) : null,
     body.code === 'WORKSPACE_ACCESS_REQUIRED' ? (body.details?.workspaceId ?? null) : null,
+    body.code === 'PASSWORD_REJECTED' ? body.details.reason : null,
+    waitOf(retryAfter),
   );
 };
 
@@ -202,8 +208,8 @@ export const createHttp = (
       ? {}
       : { 'x-purlay-active-workspace': workspace };
   };
-  const failure = (status: number, text: string): ApiError => {
-    const error = failureOf(status, text);
+  const failure = (status: number, text: string, retryAfter: string | null = null): ApiError => {
+    const error = failureOf(status, text, retryAfter);
     onFailure?.(error);
     return error;
   };
@@ -233,8 +239,11 @@ export const createHttp = (
     path: string,
     options: RequestOptions,
     signal: AbortSignal | undefined,
-    refusal: (status: number, text: string, response: Response) => Error = (status, text) =>
-      failure(status, text),
+    refusal: (status: number, text: string, response: Response) => Error = (
+      status,
+      text,
+      response,
+    ) => failure(status, text, response.headers.get('retry-after')),
   ): Promise<{ readonly status: number; readonly text: string }> => {
     const hasBody = options.body !== undefined;
     const sent: { type: string; body: BodyInit } | null =

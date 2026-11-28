@@ -5,6 +5,7 @@ import { moduleOf, type RouteName } from './routes';
 const OWNERS: Readonly<Record<RouteName, string | null>> = {
   signIn: null,
   signInEmail: null,
+  signInReset: null,
   signInNative: null,
   signUp: null,
   invite: null,

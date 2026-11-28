@@ -25,7 +25,7 @@ import { DoorNotice } from '../sign-in/door-card';
 import { createSetupClient, isSetupFailure, type SetupClient } from './client';
 import { SETUP_STATE_KEY, SetupProvider } from './context';
 import { useReducedMotion } from '../../ui/reduced-motion';
-import { movementClass } from './motion';
+import { movementClass } from '../../ui/motion';
 import { NAMES, passed, resumeAt, SCREENS, type Screen } from './screens';
 import { AddressStep } from './steps/address-step';
 import { AdminStep } from './steps/admin-step';

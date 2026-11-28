@@ -24,6 +24,8 @@ export const CORE_ROUTES = {
   signIn: SIGN_IN_PATH,
   // A sign-in link's page; its token is in the fragment, never the path (D-138 §4).
   signInEmail: `${SIGN_IN_PATH}/email`,
+  // Choosing a new password: asking for the link, and the link's page, its token in the fragment (D-363 §3, §9).
+  signInReset: `${SIGN_IN_PATH}/reset`,
   // Where the native application sends a person to say yes (D-191); its pair waits in the tab.
   signInNative: `${SIGN_IN_PATH}/native`,
   // Making an account, where the server lets anybody (R51); by invitation it says so and points back.

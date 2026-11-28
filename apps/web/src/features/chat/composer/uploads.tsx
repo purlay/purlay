@@ -278,6 +278,8 @@ const uploadRefusal = (
     case 'CHANNEL_NOT_FOUND':
     case 'CLIENT_TOO_OLD':
     case 'EMAIL_SIGN_IN_UNAVAILABLE':
+    case 'PASSWORD_RESET_UNAVAILABLE':
+    case 'PASSWORD_REJECTED':
     case 'EXPORT_IN_PROGRESS':
     case 'EXPORT_NOT_FOUND':
     case 'GITHUB_FEED_EXISTS':
@@ -322,6 +324,7 @@ const uploadRefusal = (
     case 'SAVED_LIMIT':
     case 'ISSUES_LIMIT':
     case 'SIGN_IN_LINK_NOT_FOUND':
+    case 'PASSWORD_RESET_NOT_FOUND':
     case 'THREAD_NOT_RESOLVABLE':
     case 'ISSUE_NOT_FOUND':
     case 'USER_NOT_FOUND':

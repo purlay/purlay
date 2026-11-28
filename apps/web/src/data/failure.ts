@@ -139,6 +139,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'INVITATION_NOT_FOUND':
     case 'EXPORT_NOT_FOUND':
     case 'SIGN_IN_LINK_NOT_FOUND':
+    case 'PASSWORD_RESET_NOT_FOUND':
     case 'NATIVE_CODE_NOT_FOUND':
     case 'GITHUB_FEED_NOT_FOUND':
     case 'INCOMING_WEBHOOK_NOT_FOUND':
@@ -232,6 +233,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'STORAGE_UNAVAILABLE':
     case 'PUSH_UNAVAILABLE':
     case 'EMAIL_SIGN_IN_UNAVAILABLE':
+    case 'PASSWORD_RESET_UNAVAILABLE':
+    case 'PASSWORD_REJECTED':
     // The setup's own: its screens say each in words of their own (`UX.md` §11); anywhere else, generic.
     case 'SETUP_UNAVAILABLE':
     case 'SETUP_LOCKED':

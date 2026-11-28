@@ -25,6 +25,10 @@ export class ApiError extends Error {
   readonly remainingBytes: number | null;
   /** Canonical member workspace named by a policy refusal; absent for unscoped errors. */
   readonly workspaceId: string | null;
+  /** What `PASSWORD_REJECTED` says is wrong with a chosen password (`PasswordProblem`, D-363 §6); else null. */
+  readonly reason: string | null;
+  /** `Retry-After` in seconds on a refusal that carried one (a `429`); else null. */
+  readonly retryAfter: number | null;
 
   constructor(
     status: number,
@@ -35,6 +39,8 @@ export class ApiError extends Error {
     workspaceIds: readonly string[] = [],
     remainingBytes: number | null = null,
     workspaceId: string | null = null,
+    reason: string | null = null,
+    retryAfter: number | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -44,6 +50,8 @@ export class ApiError extends Error {
     this.workspaceIds = workspaceIds;
     this.remainingBytes = remainingBytes;
     this.workspaceId = workspaceId;
+    this.reason = reason;
+    this.retryAfter = retryAfter;
   }
 }
 

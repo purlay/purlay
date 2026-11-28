@@ -445,14 +445,6 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/better-auth.integration.test.ts'],
   },
   {
-    id: 'auth-watch-misses-a-reset',
-    why: 'a password reset, which comes with no session, is not watched: past a hundred sessions its sockets stay open',
-    file: BETTER_AUTH,
-    find: "  if (path === '/reset-password') {\n",
-    replace: '  if (false) {\n',
-    tests: [...SOCKET_TESTS],
-  },
-  {
     id: 'auth-watch-trips-on-a-malformed-cookie',
     why: 'a cookie that does not decode is read as a failure of ours and written down, for every client that sends one',
     file: BETTER_AUTH,
@@ -651,6 +643,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
       'apps/api/src/modules/auth/session-lifetime.integration.test.ts',
       'apps/api/src/ingress/http/server.integration.test.ts',
     ],
+  },
+  {
+    id: 'library-password-reset-opened',
+    why: 'the library’s own reset is a route again, spending a token it keeps unhashed and carries in a path (D-363 §1)',
+    file: BETTER_AUTH,
+    find: "  '/request-password-reset',\n  '/reset-password',\n",
+    replace: "  '/request-password-reset',\n",
+    tests: ['apps/api/src/ingress/http/password-sign-in.integration.test.ts'],
   },
   {
     id: 'native-letter-pair-unchecked',
@@ -1058,8 +1058,8 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     id: 'two-factor-password-uncounted',
     why: 'wrong passwords to turn two-step verification off or for new backup codes are guessed unthrottled (D-236)',
     file: 'apps/api/src/modules/auth/better-auth.ts',
-    find: '      !SESSION_PASSWORD_PATHS.has(path)\n',
-    replace: '      path !== CHANGE_PASSWORD\n',
+    find: 'path !== SIGN_IN_WITH_PASSWORD && !SESSION_PASSWORD_PATHS.has(path)',
+    replace: 'path !== SIGN_IN_WITH_PASSWORD && path !== CHANGE_PASSWORD',
     tests: ['apps/api/src/ingress/http/two-factor.integration.test.ts'],
   },
   {

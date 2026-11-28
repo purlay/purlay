@@ -5,6 +5,8 @@
  */
 import { askForSignInLink, consumeSignIn, previewSignIn } from '../magic-link';
 import type { SignInLinkDependencies } from '../../../modules/auth/magic-link';
+import { askForPasswordReset, consumeReset, previewReset } from '../password-reset';
+import type { PasswordResetDependencies } from '../../../modules/auth/password-reset';
 import { authMethods } from '../auth-methods';
 import { clientInfo } from '../client-info';
 import { authorizeNativeClient, exchangeNativeToken } from '../native-handoff';
@@ -34,6 +36,18 @@ export const signInRoutes = (
     links: dependencies.auth.signInLinks,
     later,
   });
+  // Choosing a new password by a link (D-363): Purlay's own, the library's reset being closed.
+  const passwordResets = (): PasswordResetDependencies => ({
+    ...dependencies,
+    appUrl: dependencies.config.APP_URL,
+    resets: dependencies.auth.passwordReset,
+    later,
+  });
+  /** The asker as the edge keys it: an IPv6 client by its /64 (`limitKeyFor`). */
+  const clientOf = (request: Request, server: PeerSource | null): string =>
+    limitKeyFor(
+      clientAddress(peerOf(server, request), request.headers, dependencies.config.TRUST_PROXY),
+    );
   /** The library's answer to a request under its base path, with the client's address decided here. */
   const library = async (request: Request, server: PeerSource | null): Promise<Response> =>
     await answerAuth(
@@ -86,6 +100,21 @@ export const signInRoutes = (
         );
         set.status = 202;
         return null;
+      })
+      .post('/auth/password-reset', async ({ request, body, set, server }) => {
+        await askForPasswordReset(passwordResets(), body, clientOf(request, server));
+        set.status = 202;
+        return null;
+      })
+      .post(
+        '/auth/password-reset/preview',
+        async ({ request, body, server }) =>
+          await previewReset(passwordResets(), body, clientOf(request, server)),
+      )
+      .post('/auth/password-reset/consume', async ({ request, body, set, server }) => {
+        await consumeReset(passwordResets(), body, clientOf(request, server));
+        set.status = 204;
+        return '';
       })
       .post('/auth/email/preview', async ({ body }) => await previewSignIn(signInLinks(), body))
       .post('/auth/email/consume', async ({ request, body, set, server }) =>

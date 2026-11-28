@@ -118,6 +118,7 @@ describe('GET /api/client', () => {
       google: false,
       signUp: 'invite-only',
       password: true,
+      passwordReset: false,
     });
   });
 

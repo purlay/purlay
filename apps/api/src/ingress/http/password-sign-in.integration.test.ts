@@ -461,10 +461,11 @@ describe('integration: changing the password (D-179 §4)', () => {
     expect(refused.headers.get('retry-after')).not.toBeNull();
   });
 
-  test('a reset — reachable only with a token the server wrote — is held to the same policy', async () => {
+  test('the library’s own reset is closed whatever token it is given (D-363): Purlay’s routes make and spend the link', async () => {
     const server = aServer();
     const admin = await aPasswordAccount();
     const token = `reset-${crypto.randomUUID()}`;
+    // A row as the library would have written it: nothing of ours reads or spends it.
     await (
       await server.auth.$context
     ).internalAdapter.createVerificationValue({
@@ -472,22 +473,15 @@ describe('integration: changing the password (D-179 §4)', () => {
       value: admin.userId,
       expiresAt: new Date(Date.now() + 60_000),
     });
-    const refused = await post(
-      server,
-      '/reset-password',
-      { token, newPassword: 'qwertyuiop' },
-      { client: aClient() },
-    );
-    expect(refused.status).toBe(400);
-    expect(await refused.json()).toMatchObject({ code: 'PASSWORD_TOO_WEAK', reason: 'common' });
-    // The token is not spent by a refusal: a good password still takes it.
-    const reset = await post(
+    const spent = await post(
       server,
       '/reset-password',
       { token, newPassword: 'a sound new passphrase' },
       { client: aClient() },
     );
-    expect(reset.status).toBe(200);
+    expect(spent.status).toBe(404);
+    // The password is the one it was.
+    expect((await signIn(server, admin.email, PASSWORD, aClient())).status).toBe(200);
   });
 });
 
@@ -700,12 +694,12 @@ describe('integration: every route of the library that takes a password is close
    * library upgrade adds that takes one fails the first test until it is decided and listed.
    */
   const PASSWORD_ROUTES: Readonly<
-    Record<string, 'counted' | 'closed' | 'policy' | 'no-password' | 'no-route'>
+    Record<string, 'counted' | 'closed' | 'no-password' | 'no-route'>
   > = {
     '/sign-in/email': 'counted',
     '/change-password': 'counted',
-    // Weighed by a token no route issues; its new password is held to the policy.
-    '/reset-password': 'policy',
+    // Closed (D-363): its token is kept unhashed and travels in a path; Purlay's own routes reset a password.
+    '/reset-password': 'closed',
     // Checks a token and redirects; takes no password.
     '/reset-password/:token': 'no-password',
     '/verify-password': 'closed',

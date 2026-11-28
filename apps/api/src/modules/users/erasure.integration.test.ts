@@ -20,6 +20,7 @@ import { recordGitHubSignIn } from '../auth/identity';
 import type { SignInLinks } from '../auth/better-auth';
 import { addressCounterKey, consumeSignInLink, requestSignInLink } from '../auth/magic-link';
 import { addressAttemptsPrefix, countAttempt } from '../auth/password-attempts';
+import { requestPasswordReset, resetAddressCounterKey } from '../auth/password-reset';
 import { sendMessage } from '../../features/chat/messages/messages';
 import { changeRole } from '../workspaces/members';
 import { requireWorkspaceMembership } from '../../platform/tenancy';
@@ -728,6 +729,75 @@ describe('integration: erasing an account', () => {
         .where('user_id', '=', ada.userId)
         .execute();
       expect(left).toEqual([]);
+    });
+  });
+
+  test('the password-reset link and the counts kept for their address go with the account, and nobody else’s do (D-363)', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['bob', 'ada']);
+      const resets = aTestAuth(db, { mailer: aRecordingOutbox() }).passwordReset;
+      const after = afterAnswer(aRecordingLogger().log, 'password-reset');
+      const dependencies = {
+        database: db,
+        clock,
+        log: aRecordingLogger().log,
+        appUrl: 'https://purlay.test',
+        resets,
+        later: after.run,
+      };
+      const emails: Record<string, string> = {};
+      for (const name of ['ada', 'bob']) {
+        const person = member(room, name);
+        emails[name] = await emailOf(db, person.userId);
+        await db
+          .updateTable('users')
+          .set({ email_verified: true })
+          .where('id', '=', person.userId)
+          .execute();
+        await db
+          .insertInto('accounts')
+          .values({
+            user_id: person.userId,
+            provider_id: 'credential',
+            account_id: person.userId,
+            password: 'h',
+          })
+          .execute();
+        await requestPasswordReset(
+          dependencies,
+          { email: emails[name] ?? '', locale: 'en' },
+          '203.0.113.7',
+        );
+      }
+      await after.settled();
+      const counters = async (email: string): Promise<number> =>
+        (
+          await db
+            .selectFrom('rate_limits')
+            .select('key')
+            .where('key', 'like', `${await resetAddressCounterKey(email)}%`)
+            .execute()
+        ).length;
+      const links = async (userId: string): Promise<number> =>
+        (
+          await db
+            .selectFrom('verifications')
+            .select('id')
+            .where('identifier', 'like', 'purlay-password-reset:%')
+            .where('value', '=', userId)
+            .execute()
+        ).length;
+      const ada = member(room, 'ada');
+      const bob = member(room, 'bob');
+      // The address's own count and its count from the client; one link each.
+      expect(await counters(emails['ada'] ?? '')).toBe(2);
+      expect(await links(ada.userId)).toBe(1);
+      expect(await links(bob.userId)).toBe(1);
+      await erase(db, await signedIn(db, room, 'ada'), ada.username);
+      expect(await counters(emails['ada'] ?? '')).toBe(0);
+      expect(await links(ada.userId)).toBe(0);
+      expect(await counters(emails['bob'] ?? '')).toBe(2);
+      expect(await links(bob.userId)).toBe(1);
     });
   });
 

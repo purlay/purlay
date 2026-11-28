@@ -414,6 +414,7 @@ describe('integration: the setup over HTTP, start to finish', () => {
         oidc: null,
         signUp: 'invite-only',
         password: true,
+        passwordReset: false,
       });
       const button = await call(wizard, 'GET', '/auth/github');
       expect(button.status).toBe(302);
@@ -441,6 +442,7 @@ describe('integration: the setup over HTTP, start to finish', () => {
         oidc: null,
         signUp: 'invite-only',
         password: true,
+        passwordReset: true,
       });
       let state = await stateOf(wizard, cookie);
       expect(state.admin).toEqual({ name: ADMIN.name, email: ADMIN.email, emailVerified: false });
@@ -1307,6 +1309,7 @@ describe('integration: the finish rule', () => {
       oidc: null,
       signUp: 'invite-only',
       password: true,
+      passwordReset: false,
     });
     const cookie = await claimed(wizard);
     await passedTo(wizard, cookie, 'invite');
@@ -1352,6 +1355,7 @@ describe('integration: the finish rule', () => {
       oidc: null,
       signUp: 'invite-only',
       password: true,
+      passwordReset: true,
     });
     const cookie = await claimed(wizard);
     await passedTo(wizard, cookie, 'invite');

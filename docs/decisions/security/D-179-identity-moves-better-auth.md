@@ -1,5 +1,7 @@
 # D-179. Identity moves to Better Auth, and a server is set up in the browser — amends D-11
 
+*Amended 2026-11-28 by D-363:* a password is also reset by a link mailed to the account's address, by routes of Purlay's own, where a relay exists; the library's `/reset-password` is closed too, and the server's command remains the way back where no mail can be sent.
+
 **Context.** The team goes live in one to two weeks. Today sign-in, sessions, workspaces and invitations
 work and are tested (D-11, D-38, D-115, D-138, D-176), but three things a stranger needs are missing: a
 server cannot be set up without editing `.env`, nobody can make an account from the site, and the first

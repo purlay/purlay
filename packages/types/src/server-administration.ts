@@ -23,6 +23,7 @@ export const ServerAuditAction = Type.Union([
   Type.Literal('server.session_max_age_changed'),
   Type.Literal('server.workspace_creators_changed'),
   Type.Literal('server.admin_password_reset'),
+  Type.Literal('server.password_reset_by_mail'),
   Type.Literal('server.account_suspended'),
   Type.Literal('server.account_restored'),
   Type.Literal('account.export_requested'),

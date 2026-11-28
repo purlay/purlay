@@ -129,6 +129,7 @@ describe('no other file writes a name into Redis', () => {
     'modules/auth/better-auth.ts',
     'modules/auth/magic-link.ts',
     'modules/auth/password-attempts.ts',
+    'modules/auth/password-reset.ts',
     'modules/workspaces/invitation-mail.ts',
     // Domain separators for SQL-held one-time proof hashes and sealed scoped factors, never Redis keys (D-310).
     'modules/workspaces/security/mfa-state.ts',

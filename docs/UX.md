@@ -1106,6 +1106,8 @@ missing specified behaviour and does not merge.
 | Administration → Server (Settings → Server) | Each way in not connected says what that stops and offers to connect it; the two policies always have a value | Skeleton cards | A failed try as in the wizard, nothing kept and what was typed still there; the settings that could not be read, with Retry; a secret the key could not open, on its card; a setup still open, said in a sentence; anybody who is not the administrator is *not found* |
 | Administration → Modules | *This server carries no modules*: the core always runs | Skeleton cards; the chunk's own skeleton while it loads | The list that could not be read, with Retry; a stop with no reason, said on the field; a stop that takes the product down cannot be sent until it is ticked as meant; a cluster not ready for a stop, in one sentence with what to do, the dialog and the reason kept; a resume that failed, on the module's card, which stays stopped; anybody who is not the administrator is *not found* (D-323) |
 | Sign-in link | n/a — a link always names its address or says it does not open | Skeleton card | "Not complete" for a fragment that is not a link, "used or expired" for one that does not open — each with the way back to sign-in; any other failure to show it, Retry; a failure to sign in, said above **Sign in**, which stays |
+| Password reset, asking (`/sign-in/reset`) | A server that cannot mail, or no longer takes passwords, says which and offers only the way back to sign-in | Skeleton card while the methods are read | An address that is not one, under the field; a wait told in minutes; an unreachable server, retried with the typing kept; *This server cannot send email* naming the administrator; anything else, *The link could not be asked for* — each above the button, the address kept (D-363 §9) |
+| Password reset, the link's page (`/sign-in/reset#<token>`) | A fragment that is not a token is *This link is incomplete* on the asking card | Skeleton card while the address is read | "Used or expired" for a link that does not open — when shown or when spent — with **Ask for a new link**; a link that could not be read, Retry; a password that breaks a rule, beside its field and before the link is touched; a wait in minutes, an unreachable server, any other failure, above **Change password**, the typing kept |
 | Native sign-in (`/sign-in/native`) | n/a — a pair the tab holds always asks; without one it says the sign-in has expired | Skeleton card while the session is read, and the button busy while the code is asked for | *Purlay for Mac was not opened* above the button, which becomes **Retry**, the pair kept; a session that ended meanwhile goes to sign-in saying so, the pair kept for after (D-191); a browser too long signed in for `prompt=login` is asked to sign in again, the pair kept (D-356) |
 | How long history is kept (owner) | n/a — always a window, forever by default | Skeleton in the dialog | Retry in the dialog; a save refused is said above the buttons and the choice stays. A shorter window is said in full and its button is red and names what it deletes (D-139 §4) |
 | Exporting the workspace (owner) | "You have not exported this workspace yet." | Skeleton in the dialog; one being made says so, and the list is read again until it is not | Retry in the dialog; one already being made is said, and the list read again; any other refusal above the buttons. A failed export says why by its code; a ready one is a link that works once; once followed it reads "Downloaded", says to export again if no file arrived, and the list is read again so what the server holds replaces the guess (D-140) |
@@ -1394,6 +1396,30 @@ where the policy is *open*, *No account yet? **Create an account*** (the sign-up
 *invite-only*, *Accounts are created by invitation.*, with no link. With password sign-in off the card has no
 password form — GitHub, single sign-on and, where mail is sent, the link — and a password tried from a page
 opened before it went off is told *This server no longer signs in with a password.*
+
+**A forgotten password** (D-363). Under the password field, where the server can send mail, **Forgot your
+password?** goes to `/sign-in/reset` carrying the typed address in memory only; where passwords sign in but
+mail cannot be sent, one quiet caption under the buttons says its administrator resets it; with passwords off,
+or when the server could not say, nothing. `/sign-in/reset` without a link is the card that asks: an address,
+**Email me a reset link**, and the answer is the same whatever the address — *If a password belongs to … a link
+is on its way. It works once, for 30 minutes.* — on a card with a settling mark, focus on the sentence, **Send it
+again** held for 30 seconds with the seconds counted aloud, **Use another address** and the way back. A wait is
+told in minutes from `Retry-After`, an unreachable server is retried with the typing kept, a server that cannot
+mail names its administrator, and one that no longer takes passwords says so. The link opens
+`/sign-in/reset#<token>`, whose token leaves the address as the page reads it: the address it was made for, two
+password fields (one control shows or hides both; named for a password manager, with the address in a hidden
+`username` field), the policy's rules ticking as they are met, and **Change password** — the only thing that
+spends the link. A password that breaks a rule is said beside its field before the link is touched, and what
+only the server knows (the person's name) is said in the same place; two that differ are said under the second.
+A change that worked is its own card — *Password changed*, every other session signed out, **Sign in** — which
+opens no session, keeps two-step verification on, and hands the address back to the sign-in card under a
+confirmation. A person signed in as that address is told before, that the change signs them out here too.
+
+**Motion on these cards.** A card that replaces another on the same screen — the sign-in's form, its second step
+and its *link sent*; the reset's *ask*, *sent*, *choose* and *done* — steps in from the right, and from the left
+when it goes back (`duration-step`, as the setup's steps do); a refusal rises into place (`animate-rise-in`);
+the mark of a moment that passed settles (`duration-mark`). The card a person arrives on does not move. Under
+`prefers-reduced-motion: reduce` none of it is drawn (`ui/motion.ts`); a test asserts it.
 
 **Turning on two-step verification first** (D-239). Where the server requires it, a person signed in whose
 account has a password and whose second step is off sees, at any address of the application, only a card on

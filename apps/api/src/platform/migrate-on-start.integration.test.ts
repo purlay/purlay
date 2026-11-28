@@ -815,6 +815,7 @@ describe('integration: migrate on start', () => {
           oidc: null,
           signUp: 'invite-only',
           password: true,
+          passwordReset: false,
           company: { callbackUrl: `http://localhost:${String(port)}/auth/company/callback` },
         },
       ]);
@@ -1199,6 +1200,7 @@ describe('integration: migrate on start', () => {
             oidc: null,
             signUp: 'invite-only',
             password: true,
+            passwordReset: false,
             company: {
               callbackUrl: `http://localhost:${String(restartedPort)}/auth/company/callback`,
             },

@@ -44,6 +44,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
+    id: 'erasure-keeps-password-reset-counts',
+    why: 'an erased address keeps the count of the password-reset letters it was sent (D-363 §4)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: "    .where('key', 'like', `${await resetAddressCounterKey(person.email)}%`)\n",
+    replace: "    .where('key', '=', 'purlay:password-reset:none')\n",
+    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
+  },
+  {
     id: 'erasure-keeps-pending-primary-proof',
     why: 'Pending password second step does not retain erased identity.',
     file: 'apps/api/src/modules/users/erasure.ts',

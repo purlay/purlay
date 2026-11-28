@@ -32,6 +32,7 @@ import { availableUsername } from '../auth/identity';
 import { endPersonalExports } from '../export/personal-requests';
 import { inviterMailKey } from '../workspaces/invitation-mail';
 import { addressCounterKey } from '../auth/magic-link';
+import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
 import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { revokeAllSessions } from '../auth/sessions';
@@ -164,6 +165,11 @@ export const eraseAccount = async (
   await executor
     .deleteFrom('rate_limits')
     .where('key', 'like', `${await addressCounterKey(person.email)}%`)
+    .execute();
+  // And how many password-reset letters it was sent this hour (D-363), under its digest the same way.
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', 'like', `${await resetAddressCounterKey(person.email)}%`)
     .execute();
   // And the passports an invitation made for the address (D-179 §5), kept by its digest: read here, before
   // the tombstone replaces the address, or nothing could find them.

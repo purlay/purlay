@@ -564,33 +564,6 @@ const githubOptions = (
 });
 
 /**
- * Whose sessions a request that ends some acts for: the session its cookie names, or — for a password
- * reset, which comes with no session — the person the reset token was issued to. Read with a
- * statement of ours (aliased, so a test can tell it from the library's).
- */
-const personEnding = async (
-  database: Executor,
-  path: string,
-  headers: Headers | undefined,
-  body: unknown,
-): Promise<string | undefined> => {
-  if (path === '/reset-password') {
-    const token =
-      typeof body === 'object' && body !== null
-        ? (body as Readonly<Record<string, unknown>>)['token']
-        : undefined;
-    if (typeof token !== 'string' || token === '') return undefined;
-    const row = await database
-      .selectFrom('verifications')
-      .select('value')
-      .where('identifier', '=', `reset-password:${token}`)
-      .executeTakeFirst();
-    return row?.value;
-  }
-  return (await callerSession(database, headers))?.userId;
-};
-
-/**
  * The session a request's cookie names, as its row: the id and the person. The cookie is the client's
  * and unverified — one that does not decode, or names no row, names nobody. Read with a statement of
  * ours (aliased, so a test can tell it from the library's).
@@ -751,7 +724,6 @@ const ENDING_PATHS: ReadonlySet<string> = new Set([
   '/revoke-session',
   '/revoke-sessions',
   '/revoke-other-sessions',
-  '/reset-password',
 ]);
 
 /**
@@ -784,9 +756,11 @@ const CLOSED_PATHS = [
   // (`password-sign-in.integration.test.ts` reads the endpoint table).
   '/verify-password',
   '/delete-user',
-  // Asking for a password reset by mail. Without `sendResetPassword` it refuses anyway; closed, so it is
-  // not a route at all. A password is reset on the server (`bun run admin:reset-password`, D-179 §4).
+  // A password reset, both halves (D-363): asking, which without `sendResetPassword` refuses anyway, and
+  // spending, whose token the library keeps unhashed and carries in a path, with no preview. Purlay's own
+  // routes make and spend a link (`password-reset.ts`), so neither is a route at all.
   '/request-password-reset',
+  '/reset-password',
   // Routes nothing of Purlay's reaches and that do nothing here: no address is changed or sent a
   // verification by the library (an address is verified by GitHub or by a link of ours), a session
   // carries no data of the library's to update, and the account list is read by our own
@@ -1009,7 +983,6 @@ const SIGN_IN_WITH_PASSWORD = '/sign-in/email';
 const CHANGE_PASSWORD = '/change-password';
 /** The code of the answer to a change of password whose other sessions could not be ended. */
 const OTHER_SESSIONS_NOT_ENDED = 'OTHER_SESSIONS_NOT_ENDED';
-const RESET_PASSWORD = '/reset-password';
 /** The code of the answer to a password sign-in where the server turned passwords off (D-239). */
 const PASSWORD_SIGN_IN_DISABLED = 'PASSWORD_SIGN_IN_DISABLED';
 
@@ -1051,16 +1024,14 @@ const fieldOf = (body: unknown, field: string): unknown =>
     : undefined;
 
 /**
- * Whose password a request sets: the person its session cookie names (a change) or its reset token was
- * issued to (a reset), as their address and name — what the policy says a password may not contain.
+ * Whose password a request sets: the person its session cookie names (a change), as their address and
+ * name — what the policy says a password may not contain.
  */
 const ownerSetting = async (
   database: Executor,
-  path: string,
   headers: Headers | undefined,
-  body: unknown,
 ): Promise<(PasswordOwner & { readonly id: string }) | undefined> => {
-  const userId = await personEnding(database, path, headers, body);
+  const userId = (await callerSession(database, headers))?.userId;
   if (userId === undefined) return undefined;
   const row = await database
     .selectFrom('users')
@@ -1181,6 +1152,17 @@ export interface SignInLinks {
   ) => Promise<readonly string[] | undefined>;
 }
 
+/**
+ * What a password reset (D-363) needs of the instance: where its two letters go, how the sockets of the sessions
+ * it ends are told once that is committed (D-85), and whether password sign-in is on (D-239) — off, a link is
+ * neither made nor honoured.
+ */
+export interface PasswordResets {
+  readonly outbox: Outbox;
+  readonly sessionsEnded: (sessionIds: readonly string[]) => Promise<void>;
+  readonly passwordsOn: boolean;
+}
+
 /** The two calls of the magic link's API this file makes, typed as the library types them. */
 type LinkApi = InferAPI<ReturnType<typeof magicLink>['endpoints']>;
 
@@ -1223,12 +1205,14 @@ export type Auth = ReturnType<typeof betterAuth> & {
   readonly schemaProblem: () => Promise<string | undefined>;
   /**
    * The route of its own that a path under `AUTH_BASE_PATH` reaches, as its endpoint table spells it
-   * (`/auth/reset-password/:token`: a parameter as the pattern, never as the caller filled it), or
+   * (`/auth/callback/:id`: a parameter as the pattern, never as the caller filled it), or
    * `/auth/*` for a path it has no route for. What a log line names such a path by (D-179 §3).
    */
   readonly routeOf: (pathname: string) => string;
   /** Signing in by link; absent where the server has no relay to mail one (D-138 §6). */
   readonly signInLinks: SignInLinks | undefined;
+  /** Choosing a new password by a mailed link; absent where the server has no relay to mail one (D-363 §2). */
+  readonly passwordReset: PasswordResets | undefined;
   /**
    * Whether a GitHub app is connected, so the provider is registered. `signInSocial` throws for a
    * provider it does not have, so what starts a GitHub sign-in asks this first (R38, D-179 §4).
@@ -1411,11 +1395,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     body: unknown,
     weighing: SignInRound | undefined,
   ): Promise<{ context: { body: Record<string, unknown> } } | undefined> => {
-    if (
-      path !== SIGN_IN_WITH_PASSWORD &&
-      path !== RESET_PASSWORD &&
-      !SESSION_PASSWORD_PATHS.has(path)
-    ) {
+    if (path !== SIGN_IN_WITH_PASSWORD && !SESSION_PASSWORD_PATHS.has(path)) {
       return undefined;
     }
     let address: string;
@@ -1428,13 +1408,11 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       // As the library looks the account up.
       address = email.toLowerCase();
     } else {
-      const owner = await ownerSetting(deps.database, path, headers, body);
+      const owner = await ownerSetting(deps.database, headers);
       // Nobody's: the library refuses it as it would — no session, no such reset.
       if (owner === undefined) return undefined;
       const refused = refusedPassword(fieldOf(body, 'newPassword'), owner);
       if (refused !== undefined) throw refused;
-      // A reset is weighed by its token, not a password: nothing to count.
-      if (path === RESET_PASSWORD) return undefined;
       address = owner.email;
     }
     if (weighing === undefined) {
@@ -1694,7 +1672,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       enabled: true,
       disableSignUp: true,
       // The policy's numbers (`@purlay/types`): every route of the library's that takes a password —
-      // sign-in, change, reset — refuses outside them before any hashing.
+      // sign-in and change — refuses outside them before any hashing.
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       // A reset is what someone does when the password is no longer theirs alone: every session the
@@ -1756,7 +1734,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             : undefined;
         if (round !== undefined && ENDING_PATHS.has(ctx.path)) {
           try {
-            const userId = await personEnding(database, ctx.path, ctx.headers, ctx.body);
+            const userId = (await callerSession(database, ctx.headers))?.userId;
             if (userId !== undefined) {
               round.ending = { userId, sessionIds: await sessionIdsOf(database, userId) };
             }
@@ -2346,6 +2324,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     schemaProblem,
     routeOf: (pathname: string): string => libraryRoute(routes, pathname),
     signInLinks,
+    passwordReset:
+      mailer === undefined
+        ? undefined
+        : { outbox: mailer, sessionsEnded, passwordsOn: policy.passwordSignIn },
     github: settings.github !== undefined,
     oidc: settings.oidc === undefined ? undefined : { name: settings.oidc.name },
     google: settings.google !== undefined,

@@ -205,6 +205,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('EXPORT_IN_PROGRESS'),
   /** A sign-in link that does not open — unknown, used, expired: one answer (D-138 §4). */
   Type.Literal('SIGN_IN_LINK_NOT_FOUND'),
+  /** A password-reset link that does not open — unknown, used, replaced, expired, or its account may not use it: one answer (D-363 §5). */
+  Type.Literal('PASSWORD_RESET_NOT_FOUND'),
   /**
    * A native sign-in code that does not open — unknown, spent, expired, burnt, its person erased, or a wrong
    * verifier: one answer for all, so nothing says which (D-191).
@@ -266,6 +268,10 @@ export const ErrorCode = Type.Union([
   Type.Literal('PUSH_UNAVAILABLE'),
   /** This server cannot send a sign-in link: no `SMTP_URL` and `MAIL_FROM` (D-138 §6). */
   Type.Literal('EMAIL_SIGN_IN_UNAVAILABLE'),
+  /** This server cannot send a password-reset link: no `SMTP_URL` and `MAIL_FROM` (D-363 §2). */
+  Type.Literal('PASSWORD_RESET_UNAVAILABLE'),
+  /** The password chosen for a reset breaks the policy; `details.reason` says which rule (D-363 §6, D-179 §4). */
+  Type.Literal('PASSWORD_REJECTED'),
   // The setup in the browser (D-179 §4)
   /**
    * A `/setup` route to anybody but the browser holding the setup's claim: setup finished, never
@@ -408,6 +414,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   EXPORT_NOT_FOUND: 404,
   EXPORT_IN_PROGRESS: 409,
   SIGN_IN_LINK_NOT_FOUND: 404,
+  PASSWORD_RESET_NOT_FOUND: 404,
   NATIVE_CODE_NOT_FOUND: 404,
   GITHUB_FEED_NOT_FOUND: 404,
   INCOMING_WEBHOOK_NOT_FOUND: 404,
@@ -429,6 +436,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   STORAGE_UNAVAILABLE: 503,
   PUSH_UNAVAILABLE: 503,
   EMAIL_SIGN_IN_UNAVAILABLE: 503,
+  PASSWORD_RESET_UNAVAILABLE: 503,
+  PASSWORD_REJECTED: 400,
   DATABASE_UNAVAILABLE: 503,
   FACT_BACKLOG_FULL: 503,
   REQUEST_TIMEOUT: 504,
@@ -522,6 +531,21 @@ export const ClientTooOldDetails = Type.Object({
 });
 export type ClientTooOldDetails = Static<typeof ClientTooOldDetails>;
 
+/** Which rule of the password policy a chosen password breaks (`passwordProblem`, D-179 §4). */
+export const PasswordRejectedDetails = Type.Object({
+  reason: Type.Union([
+    Type.Literal('too-short'),
+    Type.Literal('too-long'),
+    Type.Literal('invalid-character'),
+    Type.Literal('blank'),
+    Type.Literal('contains-email'),
+    Type.Literal('contains-name'),
+    Type.Literal('common'),
+    Type.Literal('repetitive'),
+  ]),
+});
+export type PasswordRejectedDetails = Static<typeof PasswordRejectedDetails>;
+
 export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
@@ -565,6 +589,11 @@ export const AppErrorBody = Type.Union([
     details: ClientTooOldDetails,
   }),
   Type.Object({
+    code: Type.Literal('PASSWORD_REJECTED'),
+    message: Type.String(),
+    details: PasswordRejectedDetails,
+  }),
+  Type.Object({
     // Derived, so the codes are listed once. A new code lands here automatically
     // rather than in a second list somebody has to remember to update.
     code: Type.Exclude(
@@ -578,6 +607,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('SETTINGS_CHANGE_FAILED'),
         Type.Literal('SERVER_CHANGE_REFUSED'),
         Type.Literal('CLIENT_TOO_OLD'),
+        Type.Literal('PASSWORD_REJECTED'),
       ]),
     ),
     message: Type.String(),

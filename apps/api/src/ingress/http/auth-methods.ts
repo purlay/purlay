@@ -5,7 +5,8 @@
  * instance, built from the server's settings (D-179 §6), has a relay to mail one through. A server with
  * neither is waiting for its setup (D-179 §4), and says so with two `false`. `signUp` is who may make
  * an account (R51): the sign-in screen offers "Create an account" under `open` only. `password` is whether the
- * address and password sign in, `false` where the administrator turned it off (D-239).
+ * address and password sign in, `false` where the administrator turned it off (D-239). `passwordReset` is whether a
+ * forgotten password can be reset by a mailed link: password sign-in on and mail to send it (D-363 §8).
  */
 import type { AuthMethods } from '@purlay/types';
 import type { Auth } from '../../modules/auth/better-auth';
@@ -22,4 +23,5 @@ export const authMethods = (
   google: auth.google,
   signUp: auth.signUp,
   password: auth.signInPolicy.passwordSignIn,
+  passwordReset: auth.signInLinks !== undefined && auth.signInPolicy.passwordSignIn,
 });

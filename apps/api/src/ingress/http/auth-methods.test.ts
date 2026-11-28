@@ -40,6 +40,7 @@ describe('the ways in', () => {
         google: false,
         signUp: 'invite-only',
         password: true,
+        passwordReset: false,
       },
     ]);
     const [status, body] = await ask(true);
@@ -52,6 +53,7 @@ describe('the ways in', () => {
       google: false,
       signUp: 'invite-only',
       password: true,
+      passwordReset: true,
     });
     expect(await ask(true, false)).toEqual([
       200,
@@ -62,6 +64,7 @@ describe('the ways in', () => {
         google: false,
         signUp: 'invite-only',
         password: true,
+        passwordReset: true,
       },
     ]);
   });
@@ -77,6 +80,7 @@ describe('the ways in', () => {
       google: false,
       signUp: 'invite-only',
       password: true,
+      passwordReset: false,
     });
   });
 
@@ -103,6 +107,7 @@ describe('the ways in', () => {
       google: false,
       signUp: 'invite-only',
       password: true,
+      passwordReset: false,
     });
     expect(await asked(undefined)).toEqual({
       github: false,
@@ -111,6 +116,7 @@ describe('the ways in', () => {
       google: false,
       signUp: 'invite-only',
       password: true,
+      passwordReset: false,
     });
   });
 
@@ -137,6 +143,7 @@ describe('the ways in', () => {
       google: true,
       signUp: 'open',
       password: true,
+      passwordReset: false,
     });
     expect(stub.calls.urls).toEqual([]);
   });
@@ -205,5 +212,24 @@ describe('GitHub sign-in with no GitHub connected', () => {
         message: 'GitHub sign-in is not set up on this server.',
       },
     });
+  });
+
+  test('a forgotten password can be reset where a password signs in and the server can mail the link (D-363 §8)', async () => {
+    const asked = async (mail: boolean, passwordSignIn: boolean): Promise<unknown> => {
+      const auth = aTestAuth(unconnectedDatabase(), {
+        signInPolicy: { requireTwoFactor: false, passwordSignIn },
+        ...(mail ? { mailer: aRecordingOutbox() } : {}),
+      });
+      const app = createApp(testDependencies({ database: unconnectedDatabase(), auth }));
+      const response = await app.handle(new Request('https://purlay.test/api/auth/methods'));
+      return await response.json();
+    };
+    const reset = async (mail: boolean, passwordSignIn: boolean): Promise<unknown> =>
+      ((await asked(mail, passwordSignIn)) as { passwordReset?: boolean }).passwordReset;
+    expect(await reset(true, true)).toBe(true);
+    expect(await reset(false, true)).toBe(false);
+    expect(await reset(true, false)).toBe(false);
+    expect(await reset(false, false)).toBe(false);
+    expect(Value.Check(AuthMethods, await asked(true, true))).toBe(true);
   });
 });

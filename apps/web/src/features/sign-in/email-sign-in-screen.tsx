@@ -26,6 +26,9 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { Button } from '../../ui/button';
+import { cn } from '../../ui/cn';
+import { movementClass } from '../../ui/motion';
+import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { LogoMark } from '../../ui/notice';
 import { browserInvitationPorts, keepInvitation } from '../invitations/pending';
@@ -74,6 +77,7 @@ export const EmailSignInScreen = (): React.JSX.Element => {
   const me = useMe();
   const { navigate } = useRoute();
   const describe = useDescribeFailure();
+  const reduced = useReducedMotion();
   const [link] = useState(() => readSignInLink(window.location.hash, window.location.search));
   const [signingIn, setSigningIn] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
@@ -206,7 +210,10 @@ export const EmailSignInScreen = (): React.JSX.Element => {
         )}
       </div>
       {failed !== null && (
-        <p role="alert" className="text-label text-danger-text">
+        <p
+          role="alert"
+          className={cn('text-label text-danger-text', movementClass('rise-in', reduced))}
+        >
           {`${t('signIn.link.failed')} ${describe(failed)}`}
         </p>
       )}

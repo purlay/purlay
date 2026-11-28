@@ -11,7 +11,7 @@ import { Button } from '../../ui/button';
 import { cn } from '../../ui/cn';
 import { isSetupFailure } from '../setup/client';
 import { useReducedMotion } from '../../ui/reduced-motion';
-import { movementClass } from '../setup/motion';
+import { movementClass } from '../../ui/motion';
 import { FailureNote, Note } from '../setup/parts';
 import { Dialog } from '../../ui/dialog';
 import { SERVER_SETTINGS_KEY, useServerClient } from './server-context';

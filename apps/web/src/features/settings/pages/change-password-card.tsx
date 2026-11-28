@@ -10,6 +10,7 @@ import { useId, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isLibraryFailure } from '../../../data/errors';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { waitMinutes } from '../../../lib/wait-minutes';
 import type { PlainKey } from '../../../i18n/types';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
@@ -39,7 +40,7 @@ const isProblem = (word: string | null): word is PasswordProblem =>
 const refusalOf = (caught: unknown): Said => {
   if (!isLibraryFailure(caught)) return { field: 'form', key: 'settings.account.password.failed' };
   if (caught.status === 429) {
-    return { field: 'form', minutes: Math.max(1, Math.ceil((caught.retryAfter ?? 60) / 60)) };
+    return { field: 'form', minutes: waitMinutes(caught.retryAfter) };
   }
   if (caught.code === 'OTHER_SESSIONS_NOT_ENDED') {
     return { field: 'form', key: 'settings.account.password.othersStay' };

@@ -727,6 +727,59 @@ export const en = {
   'signIn.password.off':
     'This server no longer signs in with a password. Use one of the ways above.',
   'signIn.password.failed': 'Signing in did not finish. Try again in a moment.',
+  'signIn.password.forgot': 'Forgot your password?',
+  'signIn.password.forgotAdmin':
+    'Forgot your password? This server cannot send email, so its administrator resets it.',
+  'signIn.email.tooMany': {
+    one: 'Too many requests. Try again in {count} minute.',
+    other: 'Too many requests. Try again in {count} minutes.',
+  },
+  'signIn.email.unreachable': 'Purlay could not be reached. Check your connection and try again.',
+  'signIn.reset.title': 'Reset your password',
+  'signIn.reset.lede':
+    'Enter your address. If a password belongs to it, a link to choose a new one is on its way.',
+  'signIn.reset.form': 'Ask for a password reset link',
+  'signIn.reset.submit': 'Email me a reset link',
+  'signIn.reset.sentTitle': 'Check your email',
+  'signIn.reset.sent':
+    'If a password belongs to {email}, a link to choose a new one is on its way. It works once, for {minutes} minutes.',
+  'signIn.reset.resend': 'Send it again',
+  'signIn.reset.resendIn': {
+    one: 'You can ask again in {count} second.',
+    other: 'You can ask again in {count} seconds.',
+  },
+  'signIn.reset.another': 'Use another address',
+  'signIn.reset.tooMany': {
+    one: 'Too many requests. Try again in {count} minute.',
+    other: 'Too many requests. Try again in {count} minutes.',
+  },
+  'signIn.reset.unavailable':
+    'This server cannot send email, so a password cannot be reset here. Ask the server’s administrator to reset it.',
+  'signIn.reset.off':
+    'This server no longer signs in with a password. Use one of the other ways in.',
+  'signIn.reset.failed': 'The link could not be asked for. Try again in a moment.',
+  'signIn.reset.chooseTitle': 'Choose a new password',
+  'signIn.reset.as': 'You are choosing a new password for {email}.',
+  'signIn.reset.endsHere':
+    'You are signed in here as {email}. Changing the password signs you out.',
+  'signIn.reset.new': 'New password',
+  'signIn.reset.confirm': 'Type it again',
+  'signIn.reset.show': 'Show passwords',
+  'signIn.reset.hide': 'Hide passwords',
+  'signIn.reset.mismatch': 'The two passwords are not the same.',
+  'signIn.reset.chooseForm': 'Password reset',
+  'signIn.reset.choose': 'Change password',
+  'signIn.reset.gone': 'This link has been used or has expired — ask for a new one.',
+  'signIn.reset.missing':
+    'This link is incomplete — open it again from your email, or ask for a new one.',
+  'signIn.reset.goneAsk': 'Ask for a new link',
+  'signIn.reset.unreadable': 'The link could not be read.',
+  'signIn.reset.notChanged': 'Your password was not changed.',
+  'signIn.reset.doneTitle': 'Password changed',
+  'signIn.reset.doneBody':
+    'Every other session was signed out. Sign in with your new password — and your code, if you use two-step verification.',
+  'signIn.reset.doneAction': 'Sign in',
+  'signIn.reset.signedIn': 'Your password was changed. Sign in with the new one.',
   'signIn.code.form': 'Two-step verification',
   'signIn.code.appHint': 'Enter the {digits}-digit code from your authenticator app.',
   'signIn.code.backupHint': 'Enter one of the backup codes you saved. Each one works once.',
@@ -3762,6 +3815,7 @@ export const en = {
   'admin.audit.action.server.session_max_age_changed': 'Maximum session lifetime changed',
   'admin.audit.action.server.workspace_creators_changed': 'Workspace creation policy changed',
   'admin.audit.action.server.admin_password_reset': 'Administrator password reset',
+  'admin.audit.action.server.password_reset_by_mail': 'Password reset by email link',
   'admin.audit.action.server.account_suspended': 'Account suspended',
   'admin.audit.action.server.account_restored': 'Account suspension lifted',
   'admin.audit.action.account.export_requested': 'Personal data export requested',

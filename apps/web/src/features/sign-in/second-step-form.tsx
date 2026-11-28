@@ -13,6 +13,7 @@ import { useApi } from '../../data/api-provider';
 import { isLibraryFailure } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
+import { waitMinutes } from '../../lib/wait-minutes';
 import { Button } from '../../ui/button';
 import { TextField } from '../../ui/text-field';
 
@@ -62,9 +63,7 @@ export const SecondStepForm = ({
       return t('signIn.code.locked', { count: TWO_FACTOR_LOCK_MINUTES });
     }
     if (caught.status === 429) {
-      return t('signIn.password.tooMany', {
-        count: Math.max(1, Math.ceil((caught.retryAfter ?? 60) / 60)),
-      });
+      return t('signIn.password.tooMany', { count: waitMinutes(caught.retryAfter) });
     }
     if (caught.code === 'NETWORK') return t('signIn.password.unreachable');
     return t('signIn.password.failed');

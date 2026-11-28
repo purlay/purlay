@@ -43,12 +43,40 @@ test.describe('the sign-in screen', () => {
       google: false,
       signUp: 'invite-only',
       password: true,
+      passwordReset: false,
       company: { callbackUrl: new URL('/auth/company/callback', page.url()).toString() },
     });
     await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
     // The password is always offered; the link by email is not, with no mail.
     await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /sign-in link/ })).toHaveCount(0);
+    // A forgotten password has no link to ask for with no mail: one quiet sentence names who resets it (D-363 §8).
+    await expect(page.getByRole('link', { name: 'Forgot your password?' })).toHaveCount(0);
+    await expect(page.getByText(/its administrator resets it/)).toBeVisible();
+  });
+
+  test('a password cannot be reset from the browser where the server sends no mail, and says so', async ({
+    page,
+    expectNoAxe,
+  }) => {
+    await page.goto('/sign-in/reset');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Reset your password' }),
+    ).toBeVisible();
+    await expect(page.getByText(/cannot send email/)).toBeVisible();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await expectNoAxe();
+    await page.getByRole('button', { name: 'Back to sign in' }).click();
+    await expect(page).toHaveURL(/\/sign-in$/);
+  });
+
+  test('a reset link with a token that is nobody’s leaves the address and says it does not open', async ({
+    page,
+  }) => {
+    await page.goto(`/sign-in/reset#${'b'.repeat(64)}`);
+    await expect(page).toHaveURL(/\/sign-in\/reset$/);
+    await expect(page.getByText(/used or has expired/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ask for a new link' })).toBeFocused();
   });
 
   /**

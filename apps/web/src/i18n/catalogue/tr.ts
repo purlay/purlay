@@ -741,6 +741,55 @@ export const tr = {
   'signIn.password.off':
     'Bu sunucu artık parolayla oturum açmayı kabul etmiyor. Yukarıdaki yollardan birini kullanın.',
   'signIn.password.failed': 'Oturum açma tamamlanamadı. Biraz sonra yeniden deneyin.',
+  'signIn.password.forgot': 'Parolanızı mı unuttunuz?',
+  'signIn.password.forgotAdmin':
+    'Parolanızı mı unuttunuz? Bu sunucu e-posta gönderemiyor; parolayı sunucunun yöneticisi sıfırlar.',
+  'signIn.email.tooMany': {
+    other: 'Çok fazla istek yapıldı. {count} dakika sonra yeniden deneyin.',
+  },
+  'signIn.email.unreachable': 'Purlay’e ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.',
+  'signIn.reset.title': 'Parolanızı sıfırlayın',
+  'signIn.reset.lede':
+    'Adresinizi yazın. Bu adrese ait bir parola varsa yeni parola seçmeniz için bir bağlantı yolda olacak.',
+  'signIn.reset.form': 'Parola sıfırlama bağlantısı iste',
+  'signIn.reset.submit': 'Bana sıfırlama bağlantısı gönder',
+  'signIn.reset.sentTitle': 'E-postanızı kontrol edin',
+  'signIn.reset.sent':
+    '{email} adresine ait bir parola varsa yeni parola seçmeniz için bir bağlantı yolda. Bir kez ve {minutes} dakika boyunca çalışır.',
+  'signIn.reset.resend': 'Yeniden gönder',
+  'signIn.reset.resendIn': {
+    other: 'Yeniden {count} saniye sonra isteyebilirsiniz.',
+  },
+  'signIn.reset.another': 'Başka bir adres kullan',
+  'signIn.reset.tooMany': {
+    other: 'Çok fazla istek yapıldı. {count} dakika sonra yeniden deneyin.',
+  },
+  'signIn.reset.unavailable':
+    'Bu sunucu e-posta gönderemediği için parola buradan sıfırlanamaz. Sunucunun yöneticisinden sıfırlamasını isteyin.',
+  'signIn.reset.off':
+    'Bu sunucu artık parolayla oturum açtırmıyor. Diğer yollardan birini kullanın.',
+  'signIn.reset.failed': 'Bağlantı istenemedi. Biraz sonra yeniden deneyin.',
+  'signIn.reset.chooseTitle': 'Yeni bir parola seçin',
+  'signIn.reset.as': '{email} için yeni bir parola seçiyorsunuz.',
+  'signIn.reset.endsHere':
+    'Burada {email} olarak oturum açtınız. Parolayı değiştirmek oturumunuzu kapatır.',
+  'signIn.reset.new': 'Yeni parola',
+  'signIn.reset.confirm': 'Yeniden yazın',
+  'signIn.reset.show': 'Parolaları göster',
+  'signIn.reset.hide': 'Parolaları gizle',
+  'signIn.reset.mismatch': 'İki parola aynı değil.',
+  'signIn.reset.chooseForm': 'Parola sıfırlama',
+  'signIn.reset.choose': 'Parolayı değiştir',
+  'signIn.reset.gone': 'Bu bağlantı kullanılmış ya da süresi dolmuş — yenisini isteyin.',
+  'signIn.reset.missing': 'Bu bağlantı eksik — e-postanızdan yeniden açın ya da yenisini isteyin.',
+  'signIn.reset.goneAsk': 'Yeni bağlantı iste',
+  'signIn.reset.unreadable': 'Bağlantı okunamadı.',
+  'signIn.reset.notChanged': 'Parolanız değiştirilmedi.',
+  'signIn.reset.doneTitle': 'Parola değiştirildi',
+  'signIn.reset.doneBody':
+    'Diğer tüm oturumlar kapatıldı. Yeni parolanızla oturum açın — iki adımlı doğrulama kullanıyorsanız kodunuzla birlikte.',
+  'signIn.reset.doneAction': 'Oturum aç',
+  'signIn.reset.signedIn': 'Parolanız değiştirildi. Yeni parolayla oturum açın.',
   'signIn.code.form': 'İki adımlı doğrulama',
   'signIn.code.appHint': 'Doğrulama uygulamanızdaki {digits} haneli kodu girin.',
   'signIn.code.backupHint':
@@ -3760,6 +3809,7 @@ export const tr = {
   'admin.audit.action.server.workspace_creators_changed':
     'Çalışma alanı oluşturma politikası değiştirildi',
   'admin.audit.action.server.admin_password_reset': 'Yönetici parolası sıfırlandı',
+  'admin.audit.action.server.password_reset_by_mail': 'Parola e-posta bağlantısıyla sıfırlandı',
   'admin.audit.action.server.account_suspended': 'Hesap askıya alındı',
   'admin.audit.action.server.account_restored': 'Hesabın askıya alınması kaldırıldı',
   'admin.audit.action.account.export_requested': 'Kişisel veri dışa aktarımı istendi',

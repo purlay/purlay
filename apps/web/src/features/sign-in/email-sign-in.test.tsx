@@ -211,7 +211,16 @@ describe('the email form on the sign-in card', () => {
       new ApiError(503, 'EMAIL_SIGN_IN_UNAVAILABLE', 'off'),
       'This server does not sign in by email',
     ],
-    [new ApiError(0, 'NETWORK', 'offline'), 'The link could not be asked for.'],
+    [new ApiError(0, 'NETWORK', 'offline'), 'Purlay could not be reached.'],
+    [
+      new ApiError(429, 'RATE_LIMITED', 'slow', {}, undefined, [], null, null, null, 300),
+      'Too many requests. Try again in 5 minutes.',
+    ],
+    [
+      new ApiError(429, 'RATE_LIMITED', 'slow', {}, undefined, [], null, null, null, 1),
+      'Too many requests. Try again in 1 minute.',
+    ],
+    [new ApiError(500, 'INTERNAL', 'boom'), 'The link could not be asked for.'],
   ])('%s is said above the button, and the form stays', async (failure, words) => {
     const view = await visit(
       '/sign-in',

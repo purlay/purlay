@@ -30,6 +30,8 @@ import { Link, useRoute } from '../../router/router-provider';
 import { Button, buttonStyle } from '../../ui/button';
 import { Disclosure } from '../../ui/disclosure';
 import { cn } from '../../ui/cn';
+import { movementClass } from '../../ui/motion';
+import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { browserNativePorts, nativeAppName, pendingNativeHandoff } from '../native/pending';
 import { LogoMark } from '../../ui/notice';
@@ -95,6 +97,7 @@ const sentenceFor = (failure: SignInFailure, mail: boolean): SentenceKey => {
 
 export const SignInScreen = (): React.JSX.Element => {
   const { t } = useI18n();
+  const reduced = useReducedMotion();
   const { search, navigate } = useRoute();
   const me = useMe();
   const methods = useAuthMethods();
@@ -106,10 +109,19 @@ export const SignInScreen = (): React.JSX.Element => {
   const github = methods.data?.github === true;
   const google = methods.data?.google === true;
   const oidc = methods.data?.oidc ?? null;
+  // A forgotten password (D-363 §8): a link's page where the server can mail one, one quiet sentence where it
+  // cannot, and nothing where the server could not be asked or has turned passwords off.
+  const forgot =
+    methods.data?.password !== true
+      ? undefined
+      : methods.data.passwordReset === true
+        ? ('reset' as const)
+        : ('administrator' as const);
   // The native application sent the person here and is waiting for their answer (D-191): say so.
   const [native] = useState(() => pendingNativeHandoff(browserNativePorts(), window.location));
   const failure = signInFailureIn(search);
   const reason = new URLSearchParams(search).get('reason');
+  // Why the person is here again; a password that was just changed is good news, the rest is a warning.
   const note =
     failure !== null
       ? t(sentenceFor(failure, mail))
@@ -118,6 +130,7 @@ export const SignInScreen = (): React.JSX.Element => {
         : reason === 'erased'
           ? t('signIn.erased')
           : null;
+  const reset = failure === null && reason === 'reset';
 
   useEffect(() => {
     if (
@@ -146,9 +159,23 @@ export const SignInScreen = (): React.JSX.Element => {
       {note !== null && (
         <p
           role="status"
-          className="w-full text-pretty rounded-md bg-warning-subtle px-3 py-2 text-left text-label font-normal text-warning-text"
+          className={cn(
+            'w-full text-pretty rounded-md bg-warning-subtle px-3 py-2 text-left text-label font-normal text-warning-text',
+            movementClass('rise-in', reduced),
+          )}
         >
           {note}
+        </p>
+      )}
+      {reset && (
+        <p
+          role="status"
+          className={cn(
+            'w-full text-pretty rounded-md bg-success-subtle px-3 py-2 text-left text-label font-normal text-success-text',
+            movementClass('rise-in', reduced),
+          )}
+        >
+          {t('signIn.reset.signedIn')}
         </p>
       )}
       {methods.data === undefined && !methods.isError ? (
@@ -177,6 +204,7 @@ export const SignInScreen = (): React.JSX.Element => {
             alone
             withPassword={methods.data?.password !== false}
             mail={mail}
+            {...(forgot === undefined ? {} : { forgot })}
             {...(workspace === ''
               ? {}
               : {

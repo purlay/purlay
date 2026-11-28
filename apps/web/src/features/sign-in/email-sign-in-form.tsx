@@ -21,12 +21,17 @@ import { isApiError, isLibraryFailure } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
+import { waitMinutes } from '../../lib/wait-minutes';
+import { Link } from '../../router/router-provider';
 import { Button } from '../../ui/button';
 import { cn } from '../../ui/cn';
+import { movementClass } from '../../ui/motion';
+import { useReducedMotion } from '../../ui/reduced-motion';
 import { TextField } from '../../ui/text-field';
 import { browserInvitationPorts, pendingInvitation } from '../invitations/pending';
 import { browserNativePorts, pendingNativeHandoff } from '../native/pending';
 import { PASSWORD_FIELD_MAX } from '../password/password-rules';
+import { heldAddress, holdAddress, releaseAddress } from './reset-handoff';
 import { SecondStepForm } from './second-step-form';
 
 interface Failure {
@@ -50,9 +55,15 @@ interface EmailSignInFormProps {
    * there, never again by a form that mounts under an answer that failed (it would ask by itself).
    */
   readonly mail: boolean;
+  /**
+   * What the password form says of a forgotten password (D-363 §8): `reset` offers the link's page where the server
+   * can mail one, `administrator` says once, quietly, that the server's administrator resets it where it cannot,
+   * and nothing where the page could not ask.
+   */
+  readonly forgot?: 'reset' | 'administrator';
 }
 
-const looksLikeAddress = (value: string): boolean => /^[^\s@]+@[^\s@]+$/.test(value);
+export const looksLikeAddress = (value: string): boolean => /^[^\s@]+@[^\s@]+$/.test(value);
 
 export const EmailSignInForm = ({
   alone = false,
@@ -60,12 +71,14 @@ export const EmailSignInForm = ({
   withPassword = false,
   beforeLink,
   mail,
+  forgot,
 }: EmailSignInFormProps): React.JSX.Element | null => {
   const { t, locale } = useI18n();
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
-  const [email, setEmail] = useState('');
+  // An address carried from the reset card, when a person came back from it (`reset-handoff.ts`).
+  const [email, setEmail] = useState(heldAddress);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<'password' | 'link' | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -76,6 +89,11 @@ export const EmailSignInForm = ({
   const said = useRef<HTMLParagraphElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [switched, setSwitched] = useState(false);
+  const reduced = useReducedMotion();
+  // What was carried here is used; it is not kept for the next visit.
+  useEffect(() => {
+    releaseAddress();
+  }, []);
   useEffect(() => {
     if (!switched) return;
     if (sentTo === null) field.current?.focus();
@@ -87,9 +105,14 @@ export const EmailSignInForm = ({
   // Under the GitHub button a rule parts the two ways in; with no button there is nothing to part.
   const ruled = alone ? '' : 'border-t-hairline border-border-subtle pt-6';
 
+  // A view that replaces another steps in, and one that comes back steps back in (`ui/motion.ts`); the one a
+  // person arrives on does not move.
+  const enter = switched ? movementClass('step-in', reduced) : '';
+  const enterBack = switched ? movementClass('step-back', reduced) : '';
+
   if (sentTo !== null) {
     return (
-      <section className={cn('flex w-full flex-col items-center gap-3', ruled)}>
+      <section className={cn('flex w-full flex-col items-center gap-3', ruled, enter)}>
         <p ref={said} tabIndex={-1} role="status" className="text-body text-ink">
           {t('signIn.email.sent', { email: sentTo, minutes: SIGN_IN_LINK_TTL_MINUTES })}
         </p>
@@ -109,7 +132,7 @@ export const EmailSignInForm = ({
   if (secondStep) {
     return (
       <SecondStepForm
-        className={cn('flex w-full flex-col gap-3 text-left', ruled)}
+        className={cn('flex w-full flex-col gap-3 text-left', ruled, enter)}
         {...(onSignedIn === undefined ? {} : { onSignedIn })}
         onRestart={(words) => {
           setSecondStep(false);
@@ -123,9 +146,7 @@ export const EmailSignInForm = ({
   const passwordFailure = (caught: unknown): string => {
     if (isLibraryFailure(caught)) {
       if (caught.status === 429) {
-        return t('signIn.password.tooMany', {
-          count: Math.max(1, Math.ceil((caught.retryAfter ?? 60) / 60)),
-        });
+        return t('signIn.password.tooMany', { count: waitMinutes(caught.retryAfter) });
       }
       if (caught.code === 'NETWORK') return t('signIn.password.unreachable');
       // The administrator turned password sign-in off since this page asked how to sign in (D-239).
@@ -160,6 +181,28 @@ export const EmailSignInForm = ({
     }
   };
 
+  /** What a request for a link that did not go through says, and which field it is about. */
+  const linkFailure = (caught: unknown): Failure => {
+    if (isApiError(caught)) {
+      if (caught.code === 'VALIDATION_FAILED') {
+        return { field: 'email', message: t('signIn.email.invalid') };
+      }
+      if (caught.code === 'EMAIL_SIGN_IN_UNAVAILABLE') {
+        return { field: 'form', message: t('signIn.email.unavailable') };
+      }
+      if (caught.code === 'RATE_LIMITED') {
+        return {
+          field: 'form',
+          message: t('signIn.email.tooMany', { count: waitMinutes(caught.retryAfter) }),
+        };
+      }
+      if (caught.code === 'NETWORK') {
+        return { field: 'form', message: t('signIn.email.unreachable') };
+      }
+    }
+    return { field: 'form', message: `${t('signIn.email.failed')} ${describe(caught)}` };
+  };
+
   const askForLink = async (): Promise<void> => {
     const address = email.trim();
     if (!looksLikeAddress(address)) {
@@ -187,13 +230,7 @@ export const EmailSignInForm = ({
       setSentTo(address);
       setSwitched(true);
     } catch (caught) {
-      setFailure(
-        isApiError(caught) && caught.code === 'VALIDATION_FAILED'
-          ? { field: 'email', message: t('signIn.email.invalid') }
-          : isApiError(caught) && caught.code === 'EMAIL_SIGN_IN_UNAVAILABLE'
-            ? { field: 'form', message: t('signIn.email.unavailable') }
-            : { field: 'form', message: `${t('signIn.email.failed')} ${describe(caught)}` },
-      );
+      setFailure(linkFailure(caught));
     } finally {
       setBusy(null);
     }
@@ -206,7 +243,7 @@ export const EmailSignInForm = ({
         event.preventDefault();
         void (withPassword ? signInWithPassword() : askForLink());
       }}
-      className={cn('flex w-full flex-col gap-3 text-left', ruled)}
+      className={cn('flex w-full flex-col gap-3 text-left', ruled, enterBack)}
     >
       <TextField
         ref={field}
@@ -238,8 +275,22 @@ export const EmailSignInForm = ({
           }}
         />
       )}
+      {withPassword && forgot === 'reset' && (
+        <Link
+          to="signInReset"
+          className="w-fit self-end rounded-sm text-caption text-accent-text underline"
+          onClick={() => {
+            holdAddress(email.trim());
+          }}
+        >
+          {t('signIn.password.forgot')}
+        </Link>
+      )}
       {failure?.field === 'form' && (
-        <p role="alert" className="text-label text-danger-text">
+        <p
+          role="alert"
+          className={cn('text-label text-danger-text', movementClass('rise-in', reduced))}
+        >
           {failure.message}
         </p>
       )}
@@ -259,6 +310,11 @@ export const EmailSignInForm = ({
             >
               {t('signIn.email.linkInstead')}
             </Button>
+          )}
+          {forgot === 'administrator' && (
+            <p className="text-balance text-center text-caption text-ink-muted">
+              {t('signIn.password.forgotAdmin')}
+            </p>
           )}
         </>
       ) : (

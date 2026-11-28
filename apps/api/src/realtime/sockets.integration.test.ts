@@ -40,7 +40,14 @@ import { createApp, type Dependencies, type HttpApplication } from '../ingress/h
 import { SOCKET_FRAME_BUDGET } from './rate-limiter';
 import { REPLAY_BYTES_MAX } from '../features/chat/messages/replay';
 import { createConnection } from 'node:net';
-import { aManualTimers, aRecordingLogger, testConfig, testDependencies } from '../testing/doubles';
+import {
+  aManualTimers,
+  aRecordingLogger,
+  aRecordingOutbox,
+  testConfig,
+  testDependencies,
+} from '../testing/doubles';
+import { tokenDigest } from '../platform/tokens';
 import { fixedClock } from '../platform/clock';
 import { requireWorkspaceMembership } from '../platform/tenancy';
 import { atomicallyOn } from '../platform/transactions';
@@ -88,6 +95,8 @@ beforeAll(async () => {
     config: testConfig({ APP_URL: origin }),
     log: recorded.log,
     push,
+    // A relay, so the password reset (D-363) is on offer: it is the route this file ends sessions with.
+    mail: aRecordingOutbox(),
   });
   app = createApp(dependencies);
   server = `http://localhost:${String(app.listen(0))}`;
@@ -894,8 +903,13 @@ describe('integration: two real sockets', () => {
       return (await aSession(db, clock, userId, 30)).token;
     };
 
-    test('a password reset closes every device’s socket, the hundred-and-first’s too (D-179)', async () => {
+    test('a password reset closes every device’s socket, the hundred-and-first’s too (D-363)', async () => {
       const alice = await aUser('alice');
+      await db
+        .updateTable('users')
+        .set({ email_verified: true })
+        .where('id', '=', alice.id)
+        .execute();
       const context = await dependencies.auth.$context;
       await context.internalAdapter.linkAccount({
         userId: alice.id,
@@ -905,20 +919,24 @@ describe('integration: two real sockets', () => {
       });
       const last = await connect(`${SESSION_COOKIE}=${await aHundredAndOneSessions(alice.id)}`);
       await stillServed(last);
-      const token = `reset-${crypto.randomUUID()}`;
-      await context.internalAdapter.createVerificationValue({
-        identifier: `reset-password:${token}`,
-        value: alice.id,
-        expiresAt: new Date(Date.now() + 60_000),
-      });
+      const token = 'd'.repeat(64);
+      const digest = Buffer.from(await tokenDigest(token), 'hex').toString('base64url');
+      await db
+        .insertInto('verifications')
+        .values({
+          identifier: `purlay-password-reset:${digest}`,
+          value: alice.id,
+          expires_at: new Date(Date.now() + 60_000),
+        })
+        .execute();
       const reset = await app.handle(
-        new Request(`${origin}/auth/reset-password`, {
+        new Request(`${origin}/auth/password-reset/consume`, {
           method: 'POST',
           headers: { origin, 'content-type': 'application/json' },
-          body: JSON.stringify({ newPassword: 'a new password, long enough', token }),
+          body: JSON.stringify({ token, password: 'a new password, long enough 1912' }),
         }),
       );
-      expect(reset.status).toBe(200);
+      expect(reset.status).toBe(204);
       expect(await endedWith(last, 'signed-out')).toMatchObject({
         code: CLOSE_CODES.SESSION_ENDED,
       });

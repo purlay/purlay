@@ -259,6 +259,13 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   'apps/api/src/modules/setup/reset-password.ts#resetAdministratorPassword': {
     none: 'a command-line process with no bus: its owner is the hub liveness sweep, which ends the sockets of a session the database removed within about half a minute (D-179 §4.8)',
   },
+  // A password reset by a mailed link (D-363): every session of the account is deleted in its transaction,
+  // and the sockets of exactly those ids are told once it has committed, through the publisher `createAuth`
+  // hands it — all of them, not a page of a hundred.
+  'apps/api/src/modules/auth/password-reset.ts#consumePasswordReset': {
+    publishes: 'publishSessionsEnded',
+    calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
+  },
   // The sign-in library ends sessions itself (D-179). "Sign out my other devices" is our endpoint,
   // deleting by row id with a statement of its own, so it announces what it ended through the
   // publisher `createAuth` hands it — every page of ids, after its delete (#194).

@@ -162,6 +162,7 @@ test('the administrator replaces GitHub, changes the sign-up policy, and is aske
     google: false,
     signUp: 'open',
     password: true,
+    passwordReset: false,
     company: { callbackUrl: `${origin}/auth/company/callback` },
   });
 

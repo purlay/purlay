@@ -167,8 +167,7 @@ Without `imported_from_env_at = NULL` the next start would ignore the environmen
 A test runs this statement as written here. A row that fails to decode for any other reason still
 refuses to start.
 
-**A forgotten administrator password** is set again on the server, by whoever runs it — no mail and no
-browser can do it:
+**A forgotten administrator password** is reset by a link mailed to the account's address where the server can send mail (D-363): *Forgot your password?* on the sign-in screen, a link that works once for thirty minutes, a new password chosen on the page, and every session of the account ended. That is not the server's break-glass: it needs the mailbox, it **leaves two-step verification on**, it opens no session, and it never turns password sign-in on again. Where no mail can be sent — or the mailbox is lost, or password sign-in was turned off — it is set again on the server, by whoever runs it:
 
 ```
 docker compose … exec api bun run admin:reset-password admin@example.com

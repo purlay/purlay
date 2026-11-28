@@ -313,7 +313,7 @@ CREATE TABLE rate_limits (
 Deleting a user deletes its `accounts`. No row of `verifications` is keyed by a person, and one of
 `rate_limits` is, for a day: an inviter's count of invitation e-mails (`purlay:invite-mail:inviter:` and
 their id; the workspace's is `…:workspace:` and its id), which an erasure deletes. Both are short-lived: a sign-in link's `identifier` is `magic-link:` and its token's digest, and its
-`value` the address as JSON, which is how erasure finds it; a reset's `value` is the user's id. The
+`value` the address as JSON, which is how erasure finds it; a password reset's (D-363) is `purlay-password-reset:` and the token's digest, base64url, its `value` the user's id — one live row per account, deleted by the spend that uses it, and by erasure with its counters (`purlay:password-reset:address:…`). The
 library's `rate_limits` rows are a client address and a path; Purlay's own sign-in-link counters are
 `purlay:sign-in-link:client:<digest>`, `purlay:sign-in-link:address:<digest>` and, per client,
 `purlay:sign-in-link:address:<digest>:client:<digest>` (D-231 §2), with `last_request` the moment the hour
@@ -3509,7 +3509,7 @@ action names both (`server.github_connected`, `server.github_disconnected`, `ser
 `server.smtp_disconnected`, `server.sign_up_changed`, `server.workspace_creators_changed`, `server.account_suspended` and
 `server.account_restored` (with `target_user_id`, whose account, D-233), `account.export_requested` and
 `account.export_downloaded` (a person's export of their own data, the person as actor and `target_user_id`, D-241), `server.admin_password_reset`, written by
-`bun run admin:reset-password` with the account itself as the actor and no session, and `server.workspace_purged`
+`bun run admin:reset-password` with the account itself as the actor and no session, `server.password_reset_by_mail`, written when a password is chosen from a mailed link (D-363; the account as actor and `target_user_id`), and `server.workspace_purged`
 (with `target_workspace_id`, written by `purge:workspaces` with no actor once a deleted workspace's content is gone,
 D-242), and `server.audit_export_requested` (a metadata download request, D-278) — and never the value, a secret least of all. Written in the transaction that saves the setting
 (`modules/audit/server-audit.ts`), so a change that did not commit leaves no row and one that did

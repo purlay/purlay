@@ -27,6 +27,10 @@ have it.
 
 ## Unreleased
 
+### Added
+
+- **Sign-in** — a forgotten password is reset by a link mailed to the account's address: it works once for thirty minutes, ends every session of the account, leaves two-step verification on, and opens no session; the server's `admin:reset-password` stays the way back where no mail can be sent (D-363)
+
 ### Changed
 
 - **Sign-in** — Turkish says *oturum aç* and *oturumu kapat* wherever it signs in and out, as the Apple apps do, and English says *Delete my account* in place of *Erase my account*; one glossary lists every product term (D-359)

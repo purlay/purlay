@@ -113,6 +113,8 @@ describe('db:migrate and the API read MODULES alike', () => {
       } catch (error) {
         api = (error as { problems: readonly string[] }).problems;
       }
+      // Each refuses with a reason: two empty lists would agree about nothing.
+      expect({ setting, refused: migrate.length > 0 }).toEqual({ setting, refused: true });
       expect(api).toEqual(migrate);
     }
   });

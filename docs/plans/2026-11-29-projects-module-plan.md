@@ -76,7 +76,7 @@ requirements; "design §N" below means a section of it).
 - A database that ran `issues` and is upgraded with `MODULES=chat`: the table is still renamed and every hook (erasure,
   purge, export) still covers it; the `issues/` rows are reported dormant, not refused.
 - Two people at once: one closes a stage while the other reopens or adds a child; the result is never a closed stage over an
-  open item (`FOR SHARE` on the parent, `FOR UPDATE` on the container).
+  open item (`FOR KEY SHARE` on the parent, `FOR UPDATE` on the container).
 - The viewer at 23:30 and 00:30 in a zone far from UTC (Istanbul, Honolulu, Auckland): the overview and the overdue mark
   follow the viewer's date, a `today` two days off is refused, and no screen shows two different healths for one project.
 - Turkish and Unicode everywhere a person types: `İş`, `ışık`, `Iğdır`, an emoji title, a 200-character title, a bidi
@@ -514,7 +514,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
   concurrency file, fifty rounds of one request closing a container while another reopens its only child, then
   `select count(*) from work_items c join work_items k on k.parent_id = c.id where c.state = 'done' and k.state = 'open'` is 0.
 - [ ] **Step 2: Run** `bun --no-env-file --env-file=.env.test test apps/api/src/features/projects/http`. Expected: FAIL.
-- [ ] **Step 3: Implement:** a child's write locks its parent `FOR SHARE` and checks it is open; a container's close locks
+- [ ] **Step 3: Implement:** a child's write locks its parent `FOR KEY SHARE` and checks it is open; a container's close locks
   its own row `FOR UPDATE` and counts open children. Mutations `projects-gate-skips-the-open-child-count` and
   `projects-child-write-skips-the-parent-lock`.
 - [ ] **Step 4: Run** the Step 2 command and `bun run mutate --changed=origin/main`. Expected: PASS, both caught.

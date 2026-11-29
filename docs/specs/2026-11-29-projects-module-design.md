@@ -358,8 +358,9 @@ All routes sit under `/api/workspaces/:workspaceId/`, are in the manifest's `rou
   answers `409 CONTAINER_DONE` ("Reopen the stage first"). Reasons: a gate that can close with open work is a checkbox, and
   the overview would call a project on track whose stage was closed over open items. A team that deliberately drops work
   moves it to a `done`-category status such as *Not needed*, which is visible and audited. Concurrency: a child's write locks its
-  parent row `FOR SHARE` and checks it is open; a container's close locks its own row `FOR UPDATE` and counts open children, so
-  the two serialise and a race cannot leave a closed gate over an open child.
+  parent row `FOR KEY SHARE` and checks it is open; a container's close locks its own row `FOR UPDATE` and counts open
+  children, so the two serialise and a race cannot leave a closed gate over an open child. Key share and not share, so a
+  sweep that changes no key of the container (a member who left, an erasure) is never waited on by the child's write.
 - **Writes otherwise** follow D-254 §2: any member creates and edits, the last write wins, delete is real. **Call:** deleting a
   container deletes its children; the web's confirmation names how many, and the trail records the container with the count.
 - **Errors added to `@purlay/types`:** `PROJECT_NOT_FOUND`, `WORK_ITEM_NOT_FOUND`, `TEMPLATE_NOT_FOUND` (404); the limits of

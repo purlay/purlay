@@ -2,6 +2,8 @@
 
 *Amended by D-352: the in-process domain bus is removed unused; a hint goes over the socket `EventBus`, a fact through the outbox or a port.*
 
+*Amended by D-364: rule 5 has one exception, a retired module's tables, which are renamed into its successor's set wherever the retired set was applied, even where the successor is off, and lie inert there as a disabled module's do.*
+
 **Context.** Purlay was team chat. The owner now means it to be an all-in-one workspace — chat, issues and projects,
 notes, mail — with more large features to follow, and four things have to stay true while it grows. An instance
 installed for chat alone is chat alone: no other feature's tables, routes, bundle or menu. Features work without one

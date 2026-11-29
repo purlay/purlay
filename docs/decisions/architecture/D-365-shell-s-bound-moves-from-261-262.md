@@ -7,8 +7,10 @@ error codes and their words in both catalogues, the audit actions and their sent
 
 **The shell's bound moves from 261 to 262 KB.** First the projects contract was written so a bundler can drop what the shell
 does not use (`/* @__PURE__ */` on each schema of `packages/types/src/projects.ts`, as `find.ts` and the workspace contracts
-are), which took the first page to 261.89 KB; what is left is used. One KB is the margin for a feature, as D-306, D-319, D-330
-and D-331 raised it; the 400 KB backstop and the module bounds stay (D-196). Nothing was cut or deferred to fit.
+are), which took the first page to 261.89 KB; what is left is used by a shared layer or required by the contract, the item
+glyphs among the latter, which no screen draws yet. The bound rises by one KB, as D-306, D-319, D-330 and D-331 raised it, which
+leaves 0.11 KB of it unused at this commit; the 400 KB backstop and the module bounds stay (D-196). Nothing was cut or deferred
+to fit.
 
 **Rejected.** Leaving out the item glyphs the contract requires (`WORK_ITEM_GLYPHS`) until a screen draws them: measured, it
 saves 0.43 KB and the page stays over the bound, so it would defer a feature and fix nothing. Moving the catalogues' module

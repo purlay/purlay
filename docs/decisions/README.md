@@ -163,7 +163,7 @@ The stack, layers, protocol, realtime, API shape, the module platform, performan
 | [D-198](architecture/D-198-frame-budget-ten-per-second.md) | The frame budget is ten a second with a burst of sixty, decided from a measurement — closes O-4, amends D-66, D-81, D-84 |  |  |
 | [D-199](architecture/D-199-feed-not-virtualized.md) | The feed is not virtualized: a channel out of view keeps its newest page, and the rest is measured — closes O-5, builds on D-197, D-49 |  |  |
 | [D-201](architecture/D-201-cloud-nodes-share-redis.md) | The cloud's nodes share one Redis for the bus, the limiters and presence, chosen by `REDIS_URL` alone |  |  |
-| [D-250](architecture/D-250-modules-over-small-core.md) | Purlay is a set of modules over a small core, and chat is one of them |  | D-270, D-274, D-283, D-352 |
+| [D-250](architecture/D-250-modules-over-small-core.md) | Purlay is a set of modules over a small core, and chat is one of them |  | D-270, D-274, D-283, D-352, D-364 |
 | [D-255](architecture/D-255-module-structure-decided-in-practice.md) | Decided in practice (module structure) |  | D-269, D-283 |
 | [D-260](architecture/D-260-module-pool-budget-retention-manifest.md) | A module's pool budget and its retention jobs are manifest fields, so a third module cannot be wired by hand and forgotten |  | D-266, D-269 |
 | [D-264](architecture/D-264-refused-subscription-tells-why.md) | A refused subscription tells the person who was in the channel why it is gone, and nobody else |  |  |

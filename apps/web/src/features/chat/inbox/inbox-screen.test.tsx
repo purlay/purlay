@@ -568,10 +568,10 @@ describe('one thread, one row (D-162)', () => {
       'tr',
     );
     const rows = view.getAllByRole('button', { name: /words/ }).map((b) => b.textContent);
-    expect(rows[0]).toContain('Alice ve Bob thread’inize yanıt verdi');
-    expect(rows[0]).toContain('“Who owns the cache?” thread’inde 3 yeni yanıt');
-    expect(rows[1]).toContain('Bob dahil olduğunuz bir thread’e yanıt verdi');
-    expect(rows[1]).toContain('“Who owns the cache?” thread’inde');
+    expect(rows[0]).toContain('Alice ve Bob konunuza yanıt verdi');
+    expect(rows[0]).toContain('“Who owns the cache?” konusunda 3 yeni yanıt');
+    expect(rows[1]).toContain('Bob dahil olduğunuz bir konuya yanıt verdi');
+    expect(rows[1]).toContain('“Who owns the cache?” konusunda');
     view.unmount();
   });
 });

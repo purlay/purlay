@@ -33,8 +33,9 @@ their platform does. The word is the same.
 | Delete account | Delete account, Delete my account | Hesabı sil, Hesabımı sil | The person's own account. Never *Erase* in the interface |
 | Workspace | Workspace | Çalışma alanı | |
 | Channel | Channel | Kanal | |
-| Thread | Thread | Thread | Never *konu*, which is a channel's topic (D-348) |
-| Deep Work | Deep Work | Deep Work | The feature's name in both languages, never *Derin Çalışma* (D-348) |
+| Channel topic | Topic | Açıklama | *Kanal açıklaması*; never *konu*, which is a thread (product owner, 2026-11-29) |
+| Thread | Thread | Konu | *Konuyu aç*, *konuda yanıtla*, *Konular*; never *Thread* in Turkish (product owner, 2026-11-29; replaces D-348's *Thread*) |
+| Deep Work | Deep Work | Odak Modu | *Odak Modunu başlat*, *Odak Modu açık*; never *Derin Çalışma* nor *Deep Work* in Turkish (product owner, 2026-11-29; replaces D-348's *Deep Work*) |
 | Issues | Issues | Sorunlar | A finished issue is *Bitti*, never *Biten* (D-348) |
 | Saved items | Saved | Kaydedilenler | |
 | Guest | Guest | Misafir | |

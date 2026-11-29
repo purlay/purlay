@@ -122,7 +122,7 @@ describe('the composer of an announcement channel', () => {
     const view = await mountAs('member', { locale: 'tr' });
     expect(
       view.getByText(
-        'Bu kanala yalnızca sahipler ve yöneticiler yazar. Yine de bir thread’e yanıt yazabilirsiniz.',
+        'Bu kanala yalnızca sahipler ve yöneticiler yazar. Yine de bir konuya yanıt yazabilirsiniz.',
       ),
     ).toBeDefined();
     view.unmountAll();

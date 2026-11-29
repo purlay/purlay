@@ -11,6 +11,7 @@ import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
+import { expectFocusOn } from '../../testing/focus';
 import { installDom } from '../../testing/dom';
 import { IDS, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
@@ -44,6 +45,13 @@ const anItem = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   dueOn: null,
   ...over,
 });
+
+/** The `n`th of what was found, or the test fails saying there is none. */
+const nth = (found: readonly HTMLElement[], n: number): HTMLElement => {
+  const element = found[n];
+  if (element === undefined) throw new Error(`no element ${String(n)} of ${String(found.length)}`);
+  return element;
+};
 
 const page = (data: readonly WorkItem[], nextCursor: string | null = null): WorkItemPage => ({
   data: [...data],
@@ -349,6 +357,205 @@ describe('the No project screen', () => {
     const owner = await visit({ workItems: () => Promise.resolve(page(items)) });
     expect(owner.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
     owner.unmount();
+  });
+});
+
+describe('the edit form, from the keyboard', () => {
+  const twoItems: Partial<Api> = {
+    workItems: () => Promise.resolve(page([anItem(1), anItem(2)])),
+    updateWorkItem: () => Promise.resolve(anItem(1)),
+  };
+  const editOf = (view: Awaited<ReturnType<typeof visit>>, n: number): HTMLElement =>
+    within(nth(within(view.getByRole('main')).getAllByRole('listitem'), n)).getByRole('button', {
+      name: 'Edit',
+    });
+
+  test('Enter on a focused Edit puts the caret in the title; Escape closes the form and gives focus back to Edit', async () => {
+    const view = await visit(twoItems);
+    const someone = person();
+    act(() => {
+      editOf(view, 1).focus();
+    });
+    await someone.keyboard('{Enter}');
+    await settle();
+    expectFocusOn(view.getByRole('textbox', { name: 'Title' }));
+    await someone.keyboard('{Escape}');
+    await settle();
+    expect(view.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    expectFocusOn(editOf(view, 1));
+    view.unmount();
+  });
+
+  test('Escape from the details or the assignee closes it too, and Cancel, a Save with nothing changed and a Save that lands all give focus back to Edit', async () => {
+    const view = await visit(twoItems);
+    const someone = person();
+    await someone.click(editOf(view, 0));
+    act(() => {
+      view.getByRole('textbox', { name: 'Details' }).focus();
+    });
+    await someone.keyboard('{Escape}');
+    await settle();
+    expectFocusOn(editOf(view, 0));
+
+    await someone.keyboard('{Enter}');
+    act(() => {
+      view.getByRole('combobox', { name: 'Assignee' }).focus();
+    });
+    await someone.keyboard('{Escape}');
+    await settle();
+    expectFocusOn(editOf(view, 0));
+
+    await someone.keyboard('{Enter}');
+    await someone.click(view.getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expectFocusOn(editOf(view, 0));
+
+    await someone.keyboard('{Enter}');
+    await someone.click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expectFocusOn(editOf(view, 0));
+
+    await someone.keyboard('{Enter}');
+    await someone.type(view.getByRole('textbox', { name: 'Title' }), '!{Enter}');
+    await settle();
+    expect(view.queryByRole('textbox', { name: 'Title' })).toBeNull();
+    expectFocusOn(editOf(view, 0));
+    view.unmount();
+  });
+
+  test('one form is open at a time: Edit on another item closes the first and puts the caret in the second, above or below', async () => {
+    const view = await visit(twoItems);
+    const someone = person();
+    await someone.click(editOf(view, 0));
+    // Item 1's form is open, so the one Edit left is Item 2's, below it.
+    await someone.click(view.getByRole('button', { name: 'Edit' }));
+    await settle();
+    expect(view.getAllByRole('textbox', { name: 'Title' })).toHaveLength(1);
+    expectFocusOn(view.getByRole('textbox', { name: 'Title' }));
+    expect((document.activeElement as HTMLInputElement).value).toBe('Item 2');
+
+    await someone.click(view.getByRole('button', { name: 'Edit' }));
+    await settle();
+    expect(view.getAllByRole('textbox', { name: 'Title' })).toHaveLength(1);
+    expect((document.activeElement as HTMLInputElement).value).toBe('Item 1');
+    view.unmount();
+  });
+});
+
+describe('focus when an item leaves the list from under it', () => {
+  test('a deleted item hands focus to the next item, and the last one to the heading', async () => {
+    let items = [anItem(1), anItem(2)];
+    const view = await visit({
+      workItems: () => Promise.resolve(page(items)),
+      deleteWorkItem: (_workspace, id) => {
+        items = items.filter((item) => item.id !== id);
+        return Promise.resolve();
+      },
+    });
+    const someone = person();
+    await someone.click(nth(view.getAllByRole('button', { name: 'Delete' }), 0));
+    await someone.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(view.queryByText('Item 1')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'Mark done' }));
+
+    await someone.click(view.getByRole('button', { name: 'Delete' }));
+    await someone.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expectFocusOn(view.getByRole('heading', { level: 1, name: 'No project' }));
+    view.unmount();
+  });
+
+  test('an item marked done under Open hands focus to the one that was before it', async () => {
+    let items = [anItem(1), anItem(2)];
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page(items.filter((item) => item.state === 'open'))),
+        updateWorkItem: (_workspace, id, input) => {
+          items = items.map((item) => (item.id === id ? { ...item, ...input } : item));
+          return Promise.resolve(anItem(1));
+        },
+      },
+      { path: '/w/acme/projects/none?state=open' },
+    );
+    const marks = view.getAllByRole('button', { name: 'Mark done' });
+    await person().click(nth(marks, 1));
+    await settle();
+    expect(view.queryByText('Item 2')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'Mark done' }));
+    view.unmount();
+  });
+});
+
+describe('a title or details the server refuses', () => {
+  const refusing = (field: string): Partial<Api> => ({
+    workItems: () => Promise.resolve(page([anItem(1)])),
+    updateWorkItem: () =>
+      Promise.reject(
+        new ApiError(400, 'VALIDATION_FAILED', 'no', {
+          [field]: `Expected string to match 'name' format`,
+        }),
+      ),
+    createWorkItem: () =>
+      Promise.reject(
+        new ApiError(400, 'VALIDATION_FAILED', 'no', {
+          [field]: `Expected string to match 'name' format`,
+        }),
+      ),
+  });
+
+  /** The sentence the field is described by, once it is marked wrong. */
+  const reasonOf = (field: HTMLElement): string => {
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    const said = (field.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id))
+      .find((element) => element?.getAttribute('role') === 'alert');
+    return said?.textContent ?? '';
+  };
+
+  test('a refused title says why beside the field, in place of a toast, and the field is put right by typing', async () => {
+    const view = await visit(refusing('title'));
+    await person().click(view.getByRole('button', { name: 'Edit' }));
+    const title = view.getByRole('textbox', { name: 'Title' });
+    await person().type(title, '!{Enter}');
+    await settle();
+    expect(reasonOf(title)).toBe(
+      'Write the title in letters people can see, without line breaks, tabs, or invisible or direction marks.',
+    );
+    expect(view.queryByText(/The change was not saved\./)).toBeNull();
+    expectFocusOn(title);
+    await person().type(title, 'x');
+    expect(title.getAttribute('aria-invalid')).toBeNull();
+    await expectNoAxeViolations(view.container);
+    view.unmount();
+  });
+
+  test('refused details say why beside the details', async () => {
+    const view = await visit(refusing('body'));
+    await person().click(view.getByRole('button', { name: 'Edit' }));
+    const details = view.getByRole('textbox', { name: 'Details' });
+    await person().type(details, 'x');
+    await person().click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(reasonOf(details)).toBe(
+      'The details hold a character that cannot be saved. Remove it and try again.',
+    );
+    expectFocusOn(details);
+    view.unmount();
+  });
+
+  test('a refused new title says why beside the field, in the language asked for', async () => {
+    const view = await visit(refusing('title'), { locale: 'tr' });
+    const field = view.getByRole('textbox', { name: 'Yeni iş' });
+    await person().type(field, 'Fix it{Enter}');
+    await settle();
+    expect(reasonOf(field)).toBe(
+      'Başlığı görülebilen harflerle yazın; satır sonu, sekme, görünmeyen ya da yön değiştiren işaret olmadan.',
+    );
+    expect(view.queryByText(/İş eklenemedi\./)).toBeNull();
+    expect((field as HTMLInputElement).value).toBe('Fix it');
+    view.unmount();
   });
 });
 

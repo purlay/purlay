@@ -1998,6 +1998,10 @@ export const tr = {
   'projects.items.editBody': 'Ayrıntılar',
   'projects.items.editBodyHint': 'En fazla {max} karakter',
   'projects.items.editAssignee': 'Atanan kişi',
+  'projects.items.titleInvalid':
+    'Başlığı görülebilen harflerle yazın; satır sonu, sekme, görünmeyen ya da yön değiştiren işaret olmadan.',
+  'projects.items.bodyInvalid':
+    'Ayrıntılarda kaydedilemeyen bir karakter var. Kaldırıp yeniden deneyin.',
   'projects.items.nobody': 'Kimse',
   'projects.items.assignedTo': 'Atanan: {name}',
   'projects.items.notice.assigned': '{name} size bir iş atadı',

@@ -12,7 +12,7 @@
  * This file is the module's chunk (`manifest.ts`): nothing the shell loads first imports it, and `budget:web` looks for
  * `PROJECTS_SCREEN` in the initial chunks.
  */
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   useInfiniteQuery,
   useQueryClient,
@@ -30,10 +30,12 @@ import {
 } from '@purlay/types';
 import { Icon, type GlyphName } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
+import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { MessageKey } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useArrivals, type ArrivalProps } from '../../ui/arrival';
@@ -99,18 +101,25 @@ const useWorkItems = (
   });
 };
 
-/** Asks, reads the list again either way, and says why when the server refused. */
-const useChange = (): ((ask: () => Promise<unknown>, failed: string) => Promise<boolean>) => {
+/**
+ * Asks, reads the list again either way, and says why when the server refused: in a toast, unless the
+ * form that asked says it beside the field it concerns (`saidInPlace` answers whether it did).
+ */
+const useChange = (): ((
+  ask: () => Promise<unknown>,
+  failed: string,
+  saidInPlace?: (failure: unknown) => boolean,
+) => Promise<boolean>) => {
   const { workspace } = useWorkspace();
   const client = useQueryClient();
   const { show } = useToast();
   const describe = useDescribeFailure();
-  return async (ask, failed) => {
+  return async (ask, failed, saidInPlace) => {
     try {
       await ask();
       return true;
     } catch (failure) {
-      show({ message: `${failed} ${describe(failure)}` });
+      if (saidInPlace?.(failure) !== true) show({ message: `${failed} ${describe(failure)}` });
       return false;
     } finally {
       await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
@@ -118,13 +127,32 @@ const useChange = (): ((ask: () => Promise<unknown>, failed: string) => Promise<
   };
 };
 
+type ItemField = 'title' | 'body';
+
+/**
+ * What is wrong with a field the server refused, by the field it names. The server's own words are for a
+ * log (`data/failure.ts`); the rule each field breaks is the contract's (`name` and `plain-text`).
+ */
+const REFUSED = {
+  title: 'projects.items.titleInvalid',
+  body: 'projects.items.bodyInvalid',
+} as const satisfies Readonly<Record<ItemField, MessageKey>>;
+
+/** The fields of an item a refusal names, title first; none for any other failure. */
+const refusedFields = (failure: unknown): readonly ItemField[] =>
+  isApiError(failure) && failure.code === 'VALIDATION_FAILED'
+    ? (['title', 'body'] as const).filter((field) => field in failure.fields)
+    : [];
+
 const NewWorkItem = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useApi();
   const change = useChange();
+  const field = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   return (
     <form
       className="flex items-end gap-3 max-narrow:flex-col max-narrow:items-stretch"
@@ -134,21 +162,31 @@ const NewWorkItem = (): React.JSX.Element => {
         void change(
           () => api.createWorkItem(workspace.id, { title: title.trim() }),
           t('projects.items.new.failed'),
+          (failure) => {
+            if (!refusedFields(failure).includes('title')) return false;
+            setProblem(t(REFUSED.title));
+            return true;
+          },
         ).then((made) => {
           if (made) setTitle('');
           setBusy(false);
+          // A refused title is put right in its field, where its reason is.
+          if (!made) field.current?.focus();
         });
       }}
     >
       <div className="min-w-0 flex-1">
         <TextField
+          ref={field}
           label={t('projects.items.new.title')}
           placeholder={t('projects.items.new.placeholder')}
           value={title}
           maxLength={WORK_ITEM_TITLE_MAX}
           autoComplete="off"
+          {...(problem === null ? {} : { error: problem })}
           onChange={(event) => {
             setTitle(event.target.value);
+            setProblem(null);
           }}
         />
       </div>
@@ -168,6 +206,7 @@ const NewWorkItem = (): React.JSX.Element => {
 interface EditFormProps {
   readonly item: WorkItem;
   readonly members: readonly WorkspaceMember[];
+  /** Closes the form: saved, nothing to save, Cancel or Escape. */
   readonly onDone: () => void;
 }
 
@@ -178,11 +217,20 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
   const change = useChange();
   const bodyId = useId();
   const assigneeId = useId();
+  const titleField = useRef<HTMLInputElement>(null);
+  const bodyField = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(item.title);
   const [body, setBody] = useState(item.body);
   const [assignee, setAssignee] = useState(item.assigneeId ?? '');
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<readonly ItemField[]>([]);
   const known = members.some((member) => member.user.id === item.assigneeId);
+  const bodyProblem = refused.includes('body') ? t(REFUSED.body) : null;
+
+  // Opened from Edit, by a key as by a pointer: the caret goes where the editing starts.
+  useEffect(() => {
+    titleField.current?.focus();
+  }, []);
 
   const save = (): void => {
     const input: UpdateWorkItemRequest = {
@@ -197,12 +245,21 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
       return;
     }
     setBusy(true);
+    let named: readonly ItemField[] = [];
     void change(
       () => api.updateWorkItem(workspace.id, item.id, input),
       t('projects.items.updateFailed'),
+      (failure) => {
+        named = refusedFields(failure);
+        setRefused(named);
+        return named.length > 0;
+      },
     ).then((saved) => {
       setBusy(false);
       if (saved) onDone();
+      // Save was disabled while it asked, so focus is put back where the reason is.
+      else if (named[0] === 'body') bodyField.current?.focus();
+      else titleField.current?.focus();
     });
   };
 
@@ -213,14 +270,23 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
         event.preventDefault();
         save();
       }}
+      onKeyDown={(event) => {
+        // Escape is Cancel (`UX.md` §7); Shift+Escape stays the page's, and a key that ends a composition is the IME's.
+        if (event.key !== 'Escape' || event.shiftKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        onDone();
+      }}
     >
       <TextField
+        ref={titleField}
         label={t('projects.items.editTitle')}
         value={title}
         maxLength={WORK_ITEM_TITLE_MAX}
         autoComplete="off"
+        {...(refused.includes('title') ? { error: t(REFUSED.title) } : {})}
         onChange={(event) => {
           setTitle(event.target.value);
+          setRefused((was) => was.filter((field) => field !== 'title'));
         }}
       />
       <div className="flex flex-col gap-1">
@@ -228,19 +294,38 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
           {t('projects.items.editBody')}
         </label>
         <textarea
+          ref={bodyField}
           id={bodyId}
           rows={5}
           value={body}
           maxLength={WORK_ITEM_BODY_MAX}
-          aria-describedby={`${bodyId}-hint`}
-          className="w-full resize-y rounded-md border-hairline border-border-strong bg-surface-100 px-3 py-2 text-body text-ink max-narrow:text-title max-narrow:font-normal"
+          aria-invalid={bodyProblem === null ? undefined : true}
+          aria-describedby={
+            bodyProblem === null ? `${bodyId}-hint` : `${bodyId}-hint ${bodyId}-error`
+          }
+          className={cn(
+            'w-full resize-y rounded-md border-hairline bg-surface-100 px-3 py-2 text-body text-ink max-narrow:text-title max-narrow:font-normal',
+            bodyProblem === null ? 'border-border-strong' : 'border-danger',
+          )}
           onChange={(event) => {
             setBody(event.target.value);
+            setRefused((was) => was.filter((field) => field !== 'body'));
           }}
         />
         <p id={`${bodyId}-hint`} className="text-caption text-ink-muted">
           {t('projects.items.editBodyHint', { max: format.number(WORK_ITEM_BODY_MAX) })}
         </p>
+        {/* Said as `TextField` says a field's error: text with a mark, announced as it appears. */}
+        {bodyProblem !== null && (
+          <p
+            id={`${bodyId}-error`}
+            role="alert"
+            className="flex items-center gap-1 text-caption text-danger-text"
+          >
+            <Icon name="failed" size="sm" />
+            {bodyProblem}
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={assigneeId} className="text-label text-ink">
@@ -294,15 +379,78 @@ interface RowProps {
   readonly canDelete: boolean;
   /** Drawn arriving once, when this item was just added to the list on screen. */
   readonly arrival: ArrivalProps;
+  /** Whether this item's form is the one open: one at a time, so opening another closes this one. */
+  readonly editing: boolean;
+  readonly onEdit: () => void;
+  readonly onEditDone: () => void;
+  /** The screen's heading: where focus goes when the last item leaves the list under it. */
+  readonly heading: React.RefObject<HTMLHeadingElement | null>;
 }
 
-const Row = ({ item, members, canDelete, arrival }: RowProps): React.JSX.Element => {
+/**
+ * Where focus goes when an item leaves the list from under it — deleted, or marked into a state the
+ * filter hides: the next item's first control, else the one before's, else the heading (`UX.md` §2, as
+ * Followed conversations does). Read before the change, run as the row is taken away, and only
+ * when focus fell to the page with the row, or is still in the closing Delete dialog, whose own return
+ * would be to the row's gone button: anywhere else, it stays where the person put it.
+ */
+const focusAfterLeaving = (
+  row: HTMLElement | null,
+  heading: React.RefObject<HTMLHeadingElement | null>,
+): (() => void) => {
+  const neighbours = [row?.nextElementSibling, row?.previousElementSibling];
+  return () => {
+    if (row === null || row.isConnected) return;
+    const active = document.activeElement;
+    const kept =
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      active.isConnected &&
+      active.closest('[role="dialog"]') === null;
+    if (kept) return;
+    const next = neighbours
+      .find((neighbour) => neighbour?.isConnected === true)
+      ?.querySelector<HTMLElement>('button');
+    (next ?? heading.current)?.focus();
+  };
+};
+
+const Row = ({
+  item,
+  members,
+  canDelete,
+  arrival,
+  editing,
+  onEdit,
+  onEditDone,
+  heading,
+}: RowProps): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useApi();
   const change = useChange();
-  const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  // Set by a change that may take the row away; run when it does, after the list is drawn without it.
+  const leaving = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const pending = leaving;
+    return (): void => {
+      pending.current?.();
+    };
+  }, []);
+  // Set when the form is closed from inside it; not when it closes because another item's form opened.
+  const giveFocusBack = useRef(false);
+  useEffect(() => {
+    if (editing) {
+      giveFocusBack.current = false;
+      return;
+    }
+    if (!giveFocusBack.current) return;
+    giveFocusBack.current = false;
+    editButton.current?.focus();
+  }, [editing]);
   const assignee =
     item.assigneeId === null
       ? null
@@ -311,19 +459,20 @@ const Row = ({ item, members, canDelete, arrival }: RowProps): React.JSX.Element
 
   if (editing) {
     return (
-      <li className={listRowClasses}>
+      <li ref={row} className={listRowClasses}>
         <EditForm
           item={item}
           members={members}
           onDone={() => {
-            setEditing(false);
+            giveFocusBack.current = true;
+            onEditDone();
           }}
         />
       </li>
     );
   }
   return (
-    <li {...arrival} className={cn(listRowClasses, 'data-arrived:animate-arrive')}>
+    <li ref={row} {...arrival} className={cn(listRowClasses, 'data-arrived:animate-arrive')}>
       <div className="flex flex-col gap-1 px-5 py-3 max-narrow:px-4">
         <div className="flex items-baseline gap-3">
           <h2
@@ -356,6 +505,7 @@ const Row = ({ item, members, canDelete, arrival }: RowProps): React.JSX.Element
             variant="ghost"
             glyph={statusGlyph[moved]}
             onClick={() => {
+              leaving.current = focusAfterLeaving(row.current, heading);
               void change(
                 () => api.updateWorkItem(workspace.id, item.id, { state: moved }),
                 t('projects.items.updateFailed'),
@@ -364,13 +514,7 @@ const Row = ({ item, members, canDelete, arrival }: RowProps): React.JSX.Element
           >
             {t(item.state === 'open' ? 'projects.items.markDone' : 'projects.items.reopen')}
           </Button>
-          <Button
-            variant="ghost"
-            glyph="edit"
-            onClick={() => {
-              setEditing(true);
-            }}
-          >
+          <Button ref={editButton} variant="ghost" glyph="edit" onClick={onEdit}>
             {t('projects.items.edit')}
           </Button>
           {canDelete && (
@@ -394,6 +538,7 @@ const Row = ({ item, members, canDelete, arrival }: RowProps): React.JSX.Element
         confirmLabel={t('projects.items.delete')}
         confirmGlyph="delete"
         onConfirm={() => {
+          leaving.current = focusAfterLeaving(row.current, heading);
           void change(
             () => api.deleteWorkItem(workspace.id, item.id),
             t('projects.items.deleteFailed'),
@@ -415,6 +560,12 @@ export const NoProjectScreen = (): React.JSX.Element => {
   const members = useMembers(workspace.id).data ?? [];
   const items = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data]);
   const admin = role === 'owner' || role === 'admin';
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The one item whose form is open, under the filter it was opened in: another filter shows none.
+  const [editing, setEditing] = useState<{ readonly id: string; readonly filter: Filter } | null>(
+    null,
+  );
+  const editingId = editing?.filter === filter ? editing.id : null;
   // An item just added rises into the list where it now stands; the first page, and a filter's, are not arrivals.
   const arrival = useArrivals(
     query.data === undefined ? undefined : items.map((item) => item.id),
@@ -456,6 +607,15 @@ export const NoProjectScreen = (): React.JSX.Element => {
               item={item}
               members={members}
               canDelete={admin || item.createdBy === user.id}
+              editing={item.id === editingId}
+              onEdit={() => {
+                setEditing({ id: item.id, filter });
+              }}
+              onEditDone={() => {
+                // A save that lands after another item's form was opened leaves that one open.
+                setEditing((open) => (open?.id === item.id ? null : open));
+              }}
+              heading={heading}
             />
           ))}
         </ListCard>
@@ -487,7 +647,9 @@ export const NoProjectScreen = (): React.JSX.Element => {
           >
             <Icon name="projects" size="lg" />
           </span>
-          <h1 className="whitespace-nowrap text-heading text-ink">{t('projects.none.title')}</h1>
+          <h1 ref={heading} tabIndex={-1} className="whitespace-nowrap text-heading text-ink">
+            {t('projects.none.title')}
+          </h1>
         </div>
       </ListHeader>
       <ListColumn>

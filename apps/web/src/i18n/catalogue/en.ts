@@ -1989,6 +1989,10 @@ export const en = {
   'projects.items.editBody': 'Details',
   'projects.items.editBodyHint': 'Up to {max} characters',
   'projects.items.editAssignee': 'Assignee',
+  'projects.items.titleInvalid':
+    'Write the title in letters people can see, without line breaks, tabs, or invisible or direction marks.',
+  'projects.items.bodyInvalid':
+    'The details hold a character that cannot be saved. Remove it and try again.',
   'projects.items.nobody': 'Nobody',
   'projects.items.assignedTo': 'Assigned to {name}',
   'projects.items.notice.assigned': '{name} assigned an item to you',

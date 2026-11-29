@@ -11,13 +11,16 @@ import { CORE_MEMBER_LEFT } from '@purlay/types';
 import { recordAudit } from '../../modules/audit/audit';
 import { fixedClock } from '../../platform/clock';
 import { consumerOf, type FactConsumers } from '../../platform/fact-consumers';
+import { lockItems, lockProjectsLedBy } from './lock-order';
 import { isAssignable } from './work-items';
 
 export const projectsFactConsumers: FactConsumers = {
   ...consumerOf(CORE_MEMBER_LEFT, async (fact, transaction) => {
     const { workspaceId, payload, deliveredAt } = fact;
     if (await isAssignable(transaction, workspaceId, payload.userId)) return 'skipped';
-    // The projects before their items, the order a project's delete locks them in, so that the two never wait on each other.
+    // The projects, then the items, each in the one order every writer takes them in (`lock-order.ts`): taken in the order a
+    // scan found them, the items waited in a circle with a project's or a stage's delete, which locks a stage's items first.
+    await lockProjectsLedBy(transaction, payload.userId, workspaceId);
     const unled = await transaction
       .updateTable('projects')
       .set({ lead_id: null, updated_at: deliveredAt })
@@ -35,6 +38,12 @@ export const projectsFactConsumers: FactConsumers = {
         metadata: { from: payload.userId, to: '' },
       });
     }
+    await lockItems(transaction, 'no key update', (items) =>
+      items
+        .where('work_items.workspace_id', '=', workspaceId)
+        .where('work_items.assignee_id', '=', payload.userId)
+        .where('work_items.state', '=', 'open'),
+    );
     const unassigned = await transaction
       .updateTable('work_items')
       .set({ assignee_id: null, updated_at: deliveredAt })

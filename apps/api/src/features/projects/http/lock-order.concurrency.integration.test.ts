@@ -1,0 +1,296 @@
+/**
+ * The one order every writer that holds several of projects' rows takes them in (`work-items.ts`, `lockItemsInOrder`): the
+ * workspace's, then a project's, then its items, those that hold no others before the stages, each by id. Raced here are the
+ * writers that hold many items at once and are not requests: the departure sweep (`facts.ts`) and the erasure hook
+ * (`module.ts`), against a project's delete and a stage's delete, and the two deletes against each other. Each lost its race
+ * as a deadlock's victim while a sweep took its items in the order it scanned them, and nothing on a request retries one: the
+ * client read it as a 500.
+ *
+ * The window is held open as it would be by any other writer: a third transaction holds the item in no project for a moment,
+ * so the sweep stops there, between two of its rows, while the delete arrives. On a cloned database, because commit order is
+ * the behaviour under test and the harness's one rolled-back transaction has none (D-46).
+ *
+ * @needs-modules projects
+ */
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import {
+  cloneIntegrationDatabase,
+  CLONE_HOOK_MS,
+  DROP_HOOK_MS,
+  type ClonedDatabase,
+  type Transaction,
+} from '@purlay/db';
+import { CORE_MEMBER_LEFT } from '@purlay/types';
+import { fixedClock } from '../../../platform/clock';
+import { AppError } from '../../../platform/errors';
+import { permissionTable } from '../../../platform/module-kit/permissions';
+import type { ModulePorts } from '../../../platform/ports/module-ports';
+import type { WorkspaceSeam } from '../../../platform/ports/module-seams';
+import type { NotificationSink } from '../../../platform/ports/notification-sink';
+import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { atomicallyOn } from '../../../platform/transactions';
+import { NOW } from '../../../testing/doubles';
+import { aUniqueSlug, aUserRow } from '../../../testing/users';
+import { projectsFactConsumers } from '../facts';
+import { projectsModule } from '../module';
+import { createProject, deleteProject, replaceProjectTypes } from '../projects';
+import { createWorkItem, deleteWorkItem } from '../work-items';
+
+/** Nobody is assigned through the service here, so nobody is told: a sink that is never asked. */
+const noInbox: NotificationSink = {
+  notify: () => Promise.reject(new Error('nobody is assigned through the service in this test')),
+  notifyIn: () => Promise.resolve(undefined),
+  notifyMany: () => Promise.resolve([]),
+  notifyManyIn: () => Promise.resolve([]),
+  announce: () => Promise.resolve(),
+};
+
+const permissions = permissionTable(projectsModule.manifest.permissions);
+const clock = fixedClock(NOW);
+let tick = 0;
+/** Each call a little later than the last, so the items' ids sort in the order they were made. */
+const nextClock = (): ReturnType<typeof fixedClock> =>
+  fixedClock(new Date(NOW.getTime() + (tick += 5)));
+
+/** How long the third transaction holds the loose item: long enough that the delete has taken what it takes first by then. */
+const HOLD_MS = 150;
+const ROUNDS = 15;
+
+const pause = async (ms: number): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+};
+
+let cloned: ClonedDatabase;
+
+beforeAll(async () => {
+  cloned = await cloneIntegrationDatabase();
+}, CLONE_HOOK_MS);
+
+afterAll(async () => {
+  await cloned.drop();
+}, DROP_HOOK_MS);
+
+interface People {
+  readonly workspaceId: string;
+  /** Owns the workspace and leads every project in it. */
+  readonly ownerId: string;
+  /** Holds the items, and is no member: the one who left, or the one erased. */
+  readonly leaverId: string;
+}
+
+const somePeople = async (): Promise<People> => {
+  const owner = await aUserRow(cloned.db, 'lock');
+  const leaver = await aUserRow(cloned.db, 'left');
+  const workspace = await cloned.db
+    .insertInto('workspaces')
+    .values({ name: 'W', slug: aUniqueSlug('lock') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await cloned.db
+    .insertInto('workspace_members')
+    .values({ workspace_id: workspace.id, user_id: owner.userId, role: 'owner' })
+    .execute();
+  return { workspaceId: workspace.id, ownerId: owner.userId, leaverId: leaver.userId };
+};
+
+interface Round {
+  readonly projectId: string;
+  readonly stageId: string;
+  readonly looseId: string;
+  readonly childId: string;
+}
+
+/**
+ * A project led by the owner, with an open stage made first, an item in no project, and an item in the stage made last, all
+ * three assigned to the leaver: the order a scan finds them in is the stage, the loose item, the child. With `childFirst` the
+ * child is made before the loose item, so the sweep holds the child, in the one order, when the delete asks for it.
+ */
+const aRound = async (people: People, childFirst: boolean): Promise<Round> => {
+  const round = await atomicallyOn(cloned.db)(async (transaction) => {
+    const context = await requireWorkspaceMembership(
+      transaction,
+      people.ownerId,
+      people.workspaceId,
+    );
+    const made = await createProject(transaction, clock, context, {
+      templateId: 'simple-list',
+      name: 'Silinecek',
+      leadId: people.ownerId,
+    });
+    const [task] = made.types;
+    if (task === undefined) throw new Error('no shape');
+    const shaped = await replaceProjectTypes(transaction, clock, context, made.id, {
+      types: [
+        { id: task.id, name: task.name, glyph: task.glyph, contains: false },
+        { name: 'Aşama', glyph: 'stage', contains: true },
+      ],
+    });
+    const stageType = shaped.types.find((type) => type.contains);
+    if (stageType === undefined) throw new Error('no stage type');
+    const make = async (input: Parameters<typeof createWorkItem>[4]): Promise<string> =>
+      (await createWorkItem(transaction, nextClock(), context, permissions, input, noInbox)).item
+        .id;
+    const stageId = await make({ title: 'Stage', projectId: made.id, typeId: stageType.id });
+    const child = async (): Promise<string> =>
+      await make({ title: 'Child', projectId: made.id, parentId: stageId });
+    const childId = childFirst ? await child() : '';
+    const looseId = await make({ title: 'Loose' });
+    return {
+      projectId: made.id,
+      stageId,
+      looseId,
+      childId: childFirst ? childId : await child(),
+    };
+  });
+  await cloned.db
+    .updateTable('work_items')
+    .set({ assignee_id: people.leaverId })
+    .where('id', 'in', [round.stageId, round.looseId, round.childId])
+    .execute();
+  return round;
+};
+
+/** One transaction: `done`, or the code it was refused with, or the error it failed with (a deadlock among them). */
+const settled = async (
+  done: string,
+  work: (transaction: Transaction) => Promise<unknown>,
+): Promise<string> =>
+  await atomicallyOn(cloned.db)(async (transaction) => {
+    await work(transaction);
+    return done;
+  }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
+
+const asOwner = async (
+  people: People,
+  done: string,
+  write: (
+    transaction: Transaction,
+    context: Awaited<ReturnType<typeof requireWorkspaceMembership>>,
+  ) => Promise<unknown>,
+): Promise<string> =>
+  await settled(done, async (transaction) => {
+    const context = await requireWorkspaceMembership(
+      transaction,
+      people.ownerId,
+      people.workspaceId,
+    );
+    await write(transaction, context);
+  });
+
+type Writer = (people: People, round: Round) => Promise<string>;
+
+const sweepFor = projectsFactConsumers[CORE_MEMBER_LEFT.type];
+const erase = projectsModule.userErased;
+
+const memberLeftSweep: Writer = async (people) =>
+  await settled('swept', async (transaction) => {
+    if (sweepFor === undefined) throw new Error('projects consumes core.member-left');
+    // The sweep reads only the fact and its own transaction: no port and no seam is asked for.
+    await sweepFor(
+      {
+        type: CORE_MEMBER_LEFT.type,
+        factId: crypto.randomUUID(),
+        workspaceId: people.workspaceId,
+        modules: null,
+        correlationId: crypto.randomUUID(),
+        payload: { userId: people.leaverId, reason: 'left' },
+        deliveredAt: NOW,
+      },
+      transaction,
+      {} as ModulePorts,
+      {} as WorkspaceSeam,
+    );
+  });
+
+const erasureHook: Writer = async (people) =>
+  await settled('erased', async (transaction) => {
+    await erase(transaction, people.leaverId);
+  });
+
+const projectDelete: Writer = async (people, round) =>
+  await asOwner(people, 'deleted', async (transaction, context) => {
+    await deleteProject(transaction, clock, context, permissions, round.projectId);
+  });
+
+const stageDelete: Writer = async (people, round) =>
+  await asOwner(people, 'deleted', async (transaction, context) => {
+    await deleteWorkItem(transaction, clock, context, permissions, round.stageId);
+  });
+
+/** Holds the loose item as any write of it would, for `HOLD_MS`: the sweep that reaches it waits there. */
+const holdTheLooseItem = async (round: Round): Promise<string> =>
+  await settled('held', async (transaction) => {
+    await transaction
+      .selectFrom('work_items')
+      .select('id')
+      .where('id', '=', round.looseId)
+      .forUpdate()
+      .execute();
+    await pause(HOLD_MS);
+  });
+
+const RACES: readonly {
+  readonly name: string;
+  readonly first: Writer;
+  readonly second: Writer;
+}[] = [
+  {
+    name: 'the departure sweep against a project’s delete',
+    first: memberLeftSweep,
+    second: projectDelete,
+  },
+  {
+    name: 'the departure sweep against a stage’s delete',
+    first: memberLeftSweep,
+    second: stageDelete,
+  },
+  {
+    name: 'the erasure hook against a project’s delete',
+    first: erasureHook,
+    second: projectDelete,
+  },
+  { name: 'the erasure hook against a stage’s delete', first: erasureHook, second: stageDelete },
+  {
+    name: 'a stage’s delete against its project’s delete',
+    first: stageDelete,
+    second: projectDelete,
+  },
+];
+
+describe('integration: writers that hold many items take them in one order', () => {
+  for (const { name, first, second } of RACES) {
+    test(`${name}: in ${String(ROUNDS)} races with the window held open, both finish and neither meets a deadlock`, async () => {
+      const people = await somePeople();
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const rows = await aRound(people, round % 2 === 1);
+        const [, firstDone, secondDone] = await Promise.all([
+          holdTheLooseItem(rows),
+          pause(HOLD_MS / 10).then(() => first(people, rows)),
+          pause(HOLD_MS / 2).then(() => second(people, rows)),
+        ]);
+        // Second to a delete, a stage's delete finds its stage gone: told, never failed.
+        expect({ name, round, firstDone, secondDone }).toEqual({
+          name,
+          round,
+          firstDone: expect.stringMatching(
+            /^(?:swept|erased|deleted|WORK_ITEM_NOT_FOUND)$/,
+          ) as string,
+          secondDone: expect.stringMatching(/^(?:deleted|WORK_ITEM_NOT_FOUND)$/) as string,
+        });
+        const left = await cloned.db
+          .selectFrom('work_items')
+          .select(['id', 'assignee_id'])
+          .where('id', 'in', [rows.stageId, rows.looseId, rows.childId])
+          .orderBy('id')
+          .execute();
+        const swept = first === memberLeftSweep || first === erasureHook;
+        expect(left).toEqual([
+          {
+            id: rows.looseId,
+            assignee_id: swept ? null : people.leaverId,
+          },
+        ]);
+      }
+    }, 60_000);
+  }
+});

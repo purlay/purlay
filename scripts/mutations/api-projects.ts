@@ -217,7 +217,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-holds-no-item-before-the-project',
     why: 'a project is removed before its items are held, so a write holding one of its items and reaching for the project meets a deadlock, which a request answers with a 500 (design §6.6)',
     file: 'apps/api/src/features/projects/projects.ts',
-    find: "    .forUpdate('work_items')\n",
+    find: "  await lockItems(transaction, 'update', (items) =>\n    items\n      .where('work_items.project_id', '=', project.id)\n      .where('work_items.workspace_id', '=', context.workspaceId),\n  );\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/project-delete.concurrency.integration.test.ts'],
   },
@@ -260,6 +260,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "  if (await tableExists(transaction, 'work_items')) {",
     replace: '  {',
     tests: ['apps/api/src/module-lifecycle.integration.test.ts'],
+  },
+  {
+    id: 'projects-erasure-takes-items-in-scan-order',
+    why: 'erasing an account takes its items in the order a scan finds them, so a project’s or a stage’s delete that holds a stage’s item meets a deadlock and answers 500 (lock-order.ts)',
+    file: 'apps/api/src/features/projects/module.ts',
+    find: "      await lockItems(transaction, 'no key update', (items) =>\n        items.where('work_items.assignee_id', '=', userId),\n      );\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts'],
   },
   {
     id: 'projects-erasure-unassigns-everybody',
@@ -388,6 +396,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-items-locked-by-id-alone',
+    why: 'a delete takes a stage before the items in it, the reverse of an item’s write, which holds its item and asks for its stage: one of the two meets a deadlock and answers 500 (lock-order.ts)',
+    file: 'apps/api/src/features/projects/lock-order.ts',
+    find: '    .orderBy(sql`coalesce(project_types.contains, false)`)\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/project-delete.concurrency.integration.test.ts'],
+  },
+  {
     id: 'projects-limit-ignores-the-operators',
     why: 'the work items limit an operator set for one workspace is not the one used, so the workspace is held to the default (#1306)',
     file: 'apps/api/src/features/projects/work-items.ts',
@@ -426,6 +442,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: '    for (const { id } of unassigned) {\n',
     replace: '    for (const { id } of unassigned.slice(0, 0)) {\n',
     tests: ['apps/api/src/features/projects/http/member-left.integration.test.ts'],
+  },
+  {
+    id: 'projects-member-left-takes-items-in-scan-order',
+    why: 'the departure sweep takes its items in the order a scan finds them, so a project’s or a stage’s delete that holds a stage’s item meets a deadlock and answers 500 (D-355, lock-order.ts)',
+    file: 'apps/api/src/features/projects/facts.ts',
+    find: "    await lockItems(transaction, 'no key update', (items) =>\n      items\n        .where('work_items.workspace_id', '=', workspaceId)\n        .where('work_items.assignee_id', '=', payload.userId)\n        .where('work_items.state', '=', 'open'),\n    );\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts'],
   },
   {
     id: 'projects-member-left-unassigns-finished-items',

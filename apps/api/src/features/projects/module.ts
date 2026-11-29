@@ -25,6 +25,7 @@ import type { CapabilityPorts } from '../../platform/ports/module-ports';
 import { PROJECTS_CLOSE_ANY_STAGE, PROJECTS_DELETE_ANY } from './work-items';
 import { projectsExport } from './export';
 import { projectsFactConsumers } from './facts';
+import { lockItems, lockProjectsLedBy } from './lock-order';
 import { projectsNoticeWords } from './notice-words';
 import { projectsRoutes } from './http/routes';
 import { projectsPersonalExport } from './personal-export';
@@ -42,8 +43,12 @@ const takeErasedPersonOffTheWork = async (
   transaction: ProjectsTx,
   userId: string,
 ): Promise<void> => {
-  // The projects before their items, the order a project's delete locks them in, so that the two never wait on each other.
-  if (await tableExists(transaction, 'projects')) {
+  // The projects, then the items, each in the one order every writer takes them in (`lock-order.ts`), so that a project's or a
+  // stage's delete and this never wait on each other in a circle. Without the projects' tables there is no stage and no
+  // project to delete, and the items are only updated.
+  const withProjects = await tableExists(transaction, 'projects');
+  if (withProjects) {
+    await lockProjectsLedBy(transaction, userId);
     await transaction
       .updateTable('projects')
       .set({ lead_id: null })
@@ -51,6 +56,11 @@ const takeErasedPersonOffTheWork = async (
       .execute();
   }
   if (await tableExists(transaction, 'work_items')) {
+    if (withProjects) {
+      await lockItems(transaction, 'no key update', (items) =>
+        items.where('work_items.assignee_id', '=', userId),
+      );
+    }
     await transaction
       .updateTable('work_items')
       .set({ assignee_id: null })

@@ -33,6 +33,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { lockItems } from './lock-order';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import {
   STATUS_RULES,
@@ -399,9 +400,9 @@ export const deleteProject = async (
 ): Promise<void> => {
   // Its items go with it, and an item's write takes the item before it asks for the project or a stage (`work-items.ts`). So the
   // delete takes every row it will remove before it removes the project: the workspace's, which a make and a move take first;
-  // the project's, for no key update, which no item's write waits on, before its items, as the departure sweep takes them
-  // (`facts.ts`); then the items, those that hold no others before the stages, as a write takes an item before the stage it is
-  // in or is put in. Removing the project before its items were held, a write holding its item and reaching for the project
+  // the project's, for no key update, which no item's write waits on, before its items; then the items, those that hold no
+  // others before the stages, as a write takes an item before the stage it is in or is put in: the one order of
+  // `lock-order.ts`, which the departure sweep and the erasure hook take as well. Removing the project before its items were held, a write holding its item and reaching for the project
   // waited on the delete while the delete's cascade waited on it, and one of the two failed.
   await lockWorkspace(transaction, context);
   const project = await lockedProject(transaction, context, projectId);
@@ -410,16 +411,11 @@ export const deleteProject = async (
       'Only the one who made a project, its lead, or an owner or an admin, can delete it.',
     );
   }
-  await transaction
-    .selectFrom('work_items')
-    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
-    .select('work_items.id')
-    .where('work_items.project_id', '=', project.id)
-    .where('work_items.workspace_id', '=', context.workspaceId)
-    .orderBy('project_types.contains')
-    .orderBy('work_items.id')
-    .forUpdate('work_items')
-    .execute();
+  await lockItems(transaction, 'update', (items) =>
+    items
+      .where('work_items.project_id', '=', project.id)
+      .where('work_items.workspace_id', '=', context.workspaceId),
+  );
   // Its items, types and statuses go with it, by their keys.
   await transaction.deleteFrom('projects').where('id', '=', project.id).execute();
   await recordAudit(transaction, clock, audit(context, 'project.deleted', project.id));

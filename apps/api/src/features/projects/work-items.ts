@@ -43,6 +43,7 @@ import { limitOf } from '../../platform/pagination';
 import { limitFor, passes } from '../../platform/quotas';
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { lockItems } from './lock-order';
 import { moveTarget, type Destination } from './move';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
@@ -377,10 +378,10 @@ const requireParent = async (
  * the container, as the member-left and erasure sweeps over many items do, must not be waited for here, or a sweep that holds
  * the container and reaches for this item waits on a write that holds this item and reaches for the container.
  *
- * This file's writes take rows in one order, so no two of them wait for each other in a circle: the workspace's row (a make,
- * a move: `lockWorkspace`), then the item's own, then its container's. A close takes the workspace's only when it also moves,
- * then the container's, and never an item's; a delete takes a container's items before the container (`deleteWorkItem`). A
- * project's delete takes them all in that order too, the workspace's first (`deleteProject`).
+ * This file's writes take rows in the one order of `lock-order.ts`, so no two of them wait for each other in a circle: the
+ * workspace's row (a make, a move: `lockWorkspace`), then the item's own, then its container's. A close takes the workspace's
+ * only when it also moves, then the container's, and never an item's; a delete takes a container's items before the container
+ * (`deleteWorkItem`). A project's delete, the departure sweep and the erasure hook take them in that order too.
  */
 const requireOpenParent = async (
   transaction: ProjectsTx,
@@ -971,21 +972,20 @@ export const deleteWorkItem = async (
 ): Promise<void> => {
   requireItemId(itemId);
   // A container's items are deleted with it, and an item's write locks the item and then its container (`requireOpenParent`):
-  // so the items are locked here first, in that same order, and the two never wait for each other in a circle.
-  await transaction
-    .selectFrom('work_items')
-    .select('id')
-    .where('parent_id', '=', itemId)
-    .where('workspace_id', '=', context.workspaceId)
-    .orderBy('id')
-    .forUpdate()
-    .execute();
+  // so the items and the container are locked here first, in the one order of `lock-order.ts` (the items, which hold no others,
+  // before the container), and no write, sweep or project's delete waits for this in a circle.
+  await lockItems(transaction, 'update', (items) =>
+    items
+      .where((where) =>
+        where.or([where('work_items.parent_id', '=', itemId), where('work_items.id', '=', itemId)]),
+      )
+      .where('work_items.workspace_id', '=', context.workspaceId),
+  );
   const item = await transaction
     .selectFrom('work_items')
     .select(['created_by', 'type_id'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
-    .forUpdate()
     .executeTakeFirst();
   if (item === undefined) throw itemNotFound();
   if (!mayDelete(permissions, context, item.created_by)) {

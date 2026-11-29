@@ -4649,6 +4649,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0135_server_legal_addresses.sql  Nullable server_settings privacy and terms addresses (D-357)
 0136_push_repeat_source.sql  push_intents.repeat_notification_id and a slot check for repeat delivery (D-358)
 0137_validate_push_repeat_source.sql  validates the repeat source check after releasing the column-add lock (D-358)
+0138_projects_absorb_issues.sql  the stored id issues becomes projects in grants, suspensions, guests' modules, undelivered facts, notices, push intents and budgets, and the quota kind `projects:items`; history and GitHub's issues untouched  (D-364)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

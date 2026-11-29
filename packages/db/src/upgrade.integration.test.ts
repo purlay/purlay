@@ -366,6 +366,7 @@ describe('integration: upgrading from the previous release', () => {
         '0135_server_legal_addresses',
         '0136_push_repeat_source',
         '0137_validate_push_repeat_source',
+        '0138_projects_absorb_issues',
         'chat/0001_message_attachments',
         'chat/0002_scheduled_messages',
         'chat/0003_message_reminders',
@@ -886,6 +887,7 @@ describe('integration: APNs joins the durable push queue', () => {
         '0135_server_legal_addresses',
         '0136_push_repeat_source',
         '0137_validate_push_repeat_source',
+        '0138_projects_absorb_issues',
       ]);
       expect(await heap()).toBe(originalHeap);
       const deliveries = async (): Promise<
@@ -1104,8 +1106,283 @@ describe('integration — server legal addresses on upgrade', () => {
           '0135_server_legal_addresses',
           '0136_push_repeat_source',
           '0137_validate_push_repeat_source',
+          '0138_projects_absorb_issues',
         ]);
         expect(await preferences()).toEqual({ ...older, privacy_url: null, terms_url: null });
+      } finally {
+        await db.destroy();
+      }
+    },
+    CLONE_HOOK_MS,
+  );
+});
+
+/** The core's migration that rewrites the stored id of the module projects absorbed (D-364). */
+const ABSORB_ISSUES = '0138_projects_absorb_issues.sql';
+
+/** The tables whose rows name a module or its notice, each read as one digest of every row. */
+const TABLES_NAMING_A_MODULE = [
+  'workspace_modules',
+  'suspended_modules',
+  'workspace_members',
+  'workspace_invitations',
+  'outbox',
+  'inbox_entries',
+  'push_intents',
+  'push_notice_budgets',
+  'workspace_quotas',
+] as const;
+
+describe('integration: the core forgets the id issues', () => {
+  test(
+    'names projects wherever a row named issues, merges what collides, leaves history and GitHub as they were, and a second run changes nothing',
+    async () => {
+      const db = open(await emptyDatabase(), '-c synchronous_commit=off');
+      try {
+        const previous = copiedBelow(MIGRATIONS_DIRECTORY, ABSORB_ISSUES);
+        expect((await migrateToLatest(db, previous)).error).toBeUndefined();
+
+        const at = new Date('2026-11-20T09:00:00.000Z');
+        const v7 = (offset: number): string =>
+          Bun.randomUUIDv7('hex', new Date(at.getTime() + offset));
+        const people = await sql<{ id: string }>`
+          insert into users (email, username, display_name) values
+            ('konuk@example.test', 'konuk', 'Işıl Konuk'), ('iki@example.test', 'iki', 'İki'),
+            ('uc@example.test', 'uc', 'Üç'), ('dort@example.test', 'dort', 'Dört')
+          returning id`.execute(db);
+        const [guest, both, later, earlier] = people.rows.map((row) => row.id);
+        if (
+          guest === undefined ||
+          both === undefined ||
+          later === undefined ||
+          earlier === undefined
+        ) {
+          throw new Error('Missing people');
+        }
+        const spaces = await sql<{ id: string }>`
+          insert into workspaces (name, slug) values ('Atölye', 'atolye'), ('Iğdır', 'igdir') returning id`.execute(
+          db,
+        );
+        const [workspace, twinned] = spaces.rows.map((row) => row.id);
+        if (workspace === undefined || twinned === undefined) throw new Error('Missing workspaces');
+        const rooms = await sql<{ id: string }>`
+          insert into channels (workspace_id, name) values (${workspace}, 'genel') returning id`.execute(
+          db,
+        );
+        const channel = rooms.rows[0]?.id ?? '';
+
+        // A grant, and a workspace that already has a grant of projects: that one is kept.
+        await sql`
+          insert into workspace_modules (workspace_id, module, state, source, changed_at) values
+            (${workspace}, 'issues', 'on', 'operator', ${at}),
+            (${twinned}, 'issues', 'off', 'operator', ${at}),
+            (${twinned}, 'projects', 'on', 'file:edition', ${at})`.execute(db);
+        await sql`
+          insert into suspended_modules (module, reason, source, suspended_at)
+          values ('issues', 'Bakım', 'cli', ${at})`.execute(db);
+        // A guest whose access named issues, one whose access named both, and an offer that named it.
+        await sql`
+          insert into workspace_members (workspace_id, user_id, role, access_kind, guest_since, guest_modules) values
+            (${workspace}, ${guest}, 'member', 'guest', ${at}, array['chat', 'issues']),
+            (${workspace}, ${both}, 'member', 'guest', ${at}, array['issues', 'projects'])`.execute(
+          db,
+        );
+        await sql`
+          insert into workspace_invitations (id, workspace_id, token_hash, created_at, expires_at, access_kind,
+                                             guest_email, guest_channels, guest_modules)
+          values (${v7(1)}, ${workspace}, ${`guest:${'a'.repeat(64)}`}, ${at}, ${new Date(at.getTime() + 86_400_000)},
+                  'guest', 'misafir@example.test', array[${channel}::uuid], array['issues'])`.execute(
+          db,
+        );
+        await sql`
+          insert into workspace_quotas (workspace_id, kind, limit_value, reason, changed_at) values
+            (${workspace}, 'issues:rows', 3000, 'Iğdır için düşük sınır', ${at}),
+            (${twinned}, 'issues:rows', 10, 'eski', ${at}),
+            (${twinned}, 'projects:items', 20, 'yeni', ${at})`.execute(db);
+
+        // A delivery to issues in each state, and one to chat.
+        const deliveries = [
+          ['pending', 'issues'],
+          ['dead', 'issues'],
+          ['delivered', 'issues'],
+          ['skipped', 'issues'],
+          ['discarded', 'issues'],
+          ['pending', 'chat'],
+        ] as const;
+        for (const [index, [state, consumer]] of deliveries.entries()) {
+          await sql`
+            insert into outbox (id, fact_id, workspace_id, type, producer, consumer, payload, state,
+                                next_attempt_at, created_at, finished_at, expires_at)
+            values (${v7(10 + index)}, ${v7(20 + index)}, ${workspace}, 'core.member-left', 'core', ${consumer},
+                    '{}', ${state}, ${at}, ${at}, ${state === 'pending' ? null : at},
+                    ${new Date(at.getTime() + 86_400_000)})`.execute(db);
+        }
+
+        // More notices than a batch, a notice already written under projects for the same subject, and chat's
+        // notice whose subject happens to be called an issue.
+        await sql`
+          insert into inbox_entries (id, workspace_id, user_id, module, kind, subject_type, subject_id, created_at)
+          select gen_random_uuid(), ${workspace}, ${guest}, 'issues', 'issue_assigned', 'issue', gen_random_uuid(), ${at}
+          from generate_series(1, 1001)`.execute(db);
+        const subject = crypto.randomUUID();
+        const twinNotice = crypto.randomUUID();
+        await sql`
+          insert into inbox_entries (id, workspace_id, user_id, module, kind, subject_type, subject_id, created_at) values
+            (gen_random_uuid(), ${workspace}, ${both}, 'issues', 'issue_assigned', 'issue', ${subject}, ${at}),
+            (${twinNotice}, ${workspace}, ${both}, 'projects', 'work_item_assigned', 'work_item', ${subject}, ${at}),
+            (gen_random_uuid(), ${workspace}, ${both}, 'chat', 'mention', 'issue', ${subject}, ${at})`.execute(
+          db,
+        );
+        await sql`
+          insert into push_intents (source_kind, source_id, record_id, workspace_id, user_id, module, kind,
+                                    created_at, expires_at, next_check_at)
+          values ('inbox', gen_random_uuid(), gen_random_uuid(), ${workspace}, ${guest}, 'issues', 'issue_assigned',
+                  ${at}, ${new Date(at.getTime() + 3_600_000)}, ${at})`.execute(db);
+        // Budgets that collide once renamed, the later one under each name in turn, and one that does not.
+        await sql`
+          insert into push_notice_budgets (user_id, module, kind, next_at, updated_at) values
+            (${later}, 'issues', 'issue_assigned', '2026-11-20T10:02:00Z', '2026-11-20T10:01:00Z'),
+            (${later}, 'projects', 'work_item_assigned', '2026-11-20T10:00:00Z', '2026-11-20T09:59:00Z'),
+            (${earlier}, 'issues', 'issue_assigned', '2026-11-20T10:00:00Z', '2026-11-20T09:59:00Z'),
+            (${earlier}, 'projects', 'work_item_assigned', '2026-11-20T10:02:00Z', '2026-11-20T10:01:00Z'),
+            (${guest}, 'issues', 'issue_assigned', '2026-11-20T10:00:00Z', '2026-11-20T09:59:00Z')`.execute(
+          db,
+        );
+
+        // GitHub's own issues: a feed of its issues events, and the message one of them posted.
+        await sql`
+          insert into github_repo_feeds (id, workspace_id, channel_id, repository_full_name, events, secret_encrypted)
+          values (${v7(30)}, ${workspace}, ${channel}, 'purlay/purlay', array['issues', 'push'], 'sealed')`.execute(
+          db,
+        );
+        await sql`
+          insert into messages (id, workspace_id, channel_id, content, message_type, metadata, created_at)
+          values (${v7(31)}, ${workspace}, ${channel}, 'Issue opened', 'system_event',
+                  '{"kind": "issues", "action": "opened"}', ${at})`.execute(db);
+        const github = async (): Promise<unknown[]> =>
+          (
+            await sql`
+              select events::text as named from github_repo_feeds
+              union all select metadata::text from messages order by 1`.execute(db)
+          ).rows;
+        const githubBefore = await github();
+
+        const upgraded = await migrateToLatest(db);
+        expect(upgraded.error).toBeUndefined();
+        expect(upgraded.results?.map(({ migrationName }) => migrationName)).toEqual([
+          '0138_projects_absorb_issues',
+        ]);
+
+        const rows = async (query: string): Promise<unknown[]> =>
+          (await sql.raw(query).execute(db)).rows;
+        expect(
+          await rows(
+            `select workspace_id, module, state, source from workspace_modules order by 1, 2`,
+          ),
+        ).toEqual(
+          [
+            { workspace_id: workspace, module: 'projects', state: 'on', source: 'operator' },
+            { workspace_id: twinned, module: 'projects', state: 'on', source: 'file:edition' },
+          ].sort((a, b) => (a.workspace_id < b.workspace_id ? -1 : 1)),
+        );
+        expect(await rows(`select module, reason from suspended_modules`)).toEqual([
+          { module: 'projects', reason: 'Bakım' },
+        ]);
+        expect(
+          await rows(
+            `select user_id, guest_modules from workspace_members where guest_modules is not null order by 1`,
+          ),
+        ).toEqual(
+          [
+            { user_id: guest, guest_modules: ['chat', 'projects'] },
+            { user_id: both, guest_modules: ['projects'] },
+          ].sort((a, b) => (a.user_id < b.user_id ? -1 : 1)),
+        );
+        expect(await rows(`select guest_modules from workspace_invitations`)).toEqual([
+          { guest_modules: ['projects'] },
+        ]);
+        expect(
+          await rows(`select workspace_id, kind, limit_value from workspace_quotas order by 1, 2`),
+        ).toEqual(
+          [
+            { workspace_id: workspace, kind: 'projects:items', limit_value: '3000' },
+            { workspace_id: twinned, kind: 'projects:items', limit_value: '20' },
+          ].sort((a, b) => (a.workspace_id < b.workspace_id ? -1 : 1)),
+        );
+        // What may still be delivered, or be requeued, goes to projects; what was delivered or skipped is history.
+        expect(await rows(`select state, consumer from outbox order by id`)).toEqual([
+          { state: 'pending', consumer: 'projects' },
+          { state: 'dead', consumer: 'projects' },
+          { state: 'delivered', consumer: 'issues' },
+          { state: 'skipped', consumer: 'issues' },
+          { state: 'discarded', consumer: 'projects' },
+          { state: 'pending', consumer: 'chat' },
+        ]);
+        expect(
+          await rows(
+            `select module, kind, subject_type, count(*)::int as count from inbox_entries group by 1, 2, 3 order by 1`,
+          ),
+        ).toEqual([
+          { module: 'chat', kind: 'mention', subject_type: 'issue', count: 1 },
+          {
+            module: 'projects',
+            kind: 'work_item_assigned',
+            subject_type: 'work_item',
+            count: 1002,
+          },
+        ]);
+        expect(
+          await rows(
+            `select id from inbox_entries where subject_id = '${subject}' and module = 'projects'`,
+          ),
+        ).toEqual([{ id: twinNotice }]);
+        expect(await rows(`select module, kind from push_intents`)).toEqual([
+          { module: 'projects', kind: 'work_item_assigned' },
+        ]);
+        // Each collision keeps the later `next_at`, with the `updated_at` it was written with.
+        expect(
+          await rows(
+            `select user_id, module, kind, next_at, updated_at from push_notice_budgets order by 1`,
+          ),
+        ).toEqual(
+          [
+            { user_id: later, next_at: '2026-11-20T10:02:00Z', updated_at: '2026-11-20T10:01:00Z' },
+            {
+              user_id: earlier,
+              next_at: '2026-11-20T10:02:00Z',
+              updated_at: '2026-11-20T10:01:00Z',
+            },
+            { user_id: guest, next_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T09:59:00Z' },
+          ]
+            .sort((a, b) => (a.user_id < b.user_id ? -1 : 1))
+            .map(({ user_id, next_at, updated_at }) => ({
+              user_id,
+              module: 'projects',
+              kind: 'work_item_assigned',
+              next_at: new Date(next_at),
+              updated_at: new Date(updated_at),
+            })),
+        );
+        expect(await github()).toEqual(githubBefore);
+
+        // Run again from its top, as after a stop before the migration was recorded: nothing changes.
+        const digests = async (): Promise<Record<string, string>> => {
+          const named: Record<string, string> = {};
+          for (const table of TABLES_NAMING_A_MODULE) {
+            const result = await sql<{ digest: string }>`
+              select md5(coalesce(string_agg(row::text, '|' order by row::text), '')) as digest
+              from ${sql.table(table)} as row`.execute(db);
+            named[table] = result.rows[0]?.digest ?? '';
+          }
+          return named;
+        };
+        const once = await digests();
+        for (const statement of splitStatements(
+          readFileSync(join(MIGRATIONS_DIRECTORY, ABSORB_ISSUES), 'utf8'),
+        )) {
+          await sql.raw(statement).execute(db);
+        }
+        expect(await digests()).toEqual(once);
       } finally {
         await db.destroy();
       }

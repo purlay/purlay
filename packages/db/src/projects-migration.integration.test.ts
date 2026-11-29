@@ -6,12 +6,14 @@
  * "As the last release left it" is made by the issues set itself, kept as a fixture (`testing/retired-issues-set/`, exact
  * copies of the files the release shipped), recorded under the names the release recorded.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { migrateToLatest, setsNamedBy, type MigrationSet } from './migrator';
 import { cloneDatabaseName, databaseNameFromUrl } from './scratch-databases';
+import { splitStatements } from './statements';
 import { closeIntegrationDatabase, dropDatabases, DROP_HOOK_MS } from './testing';
 
 const RETIRED_ISSUES: MigrationSet = {
@@ -245,6 +247,62 @@ describe('integration: issues become work items', () => {
         expect(await exists(db, 'work_items')).toBe(true);
       } finally {
         await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'the find’s two indexes are the issues’ own, renamed, not built again; one an interrupted build left invalid is built again',
+    async () => {
+      const db = await lastRelease();
+      const fresh = await scratch();
+      try {
+        const oids = async (names: readonly string[]): Promise<readonly unknown[]> =>
+          (
+            await sql<{ oid: number; valid: boolean }>`
+              select c.oid::int as oid, i.indisvalid as valid from pg_class c join pg_index i on i.indexrelid = c.oid
+              where c.relname in (${sql.join(names.map((name) => sql.lit(name)))}) order by c.relname`.execute(
+              db,
+            )
+          ).rows;
+        const before = await oids(['idx_issues_search_body', 'idx_issues_search_title']);
+        expect(before).toHaveLength(2);
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await oids(['idx_issues_search_body', 'idx_issues_search_title'])).toEqual([]);
+        expect(await oids(['idx_work_items_search_body', 'idx_work_items_search_title'])).toEqual(
+          before,
+        );
+        // A build stopped part way leaves its index invalid under its name, here by a unique build over two equal rows.
+        await migrated(fresh, setsNamedBy('chat,projects'));
+        const shape = await catalogueOf(fresh);
+        await sql`insert into workspaces (id, name, slug) values
+          ('00000000-0000-7000-8000-00000000b001', 'Acme', 'acme')`.execute(fresh);
+        await sql`insert into work_items (id, workspace_id, title) values
+          (uuidv7(), '00000000-0000-7000-8000-00000000b001', 'Bir'),
+          (uuidv7(), '00000000-0000-7000-8000-00000000b001', 'İki')`.execute(fresh);
+        await sql`drop index idx_work_items_search_title`.execute(fresh);
+        const failed = await sql`create unique index concurrently idx_work_items_search_title
+          on work_items (workspace_id)`
+          .execute(fresh)
+          .then(
+            () => 'built',
+            (error: unknown) => (error as { code?: string }).code,
+          );
+        expect(failed).toBe('23505');
+        // Run again from its top, as the migrator runs a file it has not recorded: statement by statement.
+        const file = readFileSync(
+          join(import.meta.dir, '../migrations/projects/0002_projects_search.sql'),
+          'utf8',
+        );
+        for (const statement of splitStatements(file)) await sql.raw(statement).execute(fresh);
+        expect(await catalogueOf(fresh)).toEqual(shape);
+        const valid = await sql<{ valid: boolean }>`select indisvalid as valid from pg_index
+          where indexrelid = 'idx_work_items_search_title'::regclass`.execute(fresh);
+        expect(valid.rows).toEqual([{ valid: true }]);
+      } finally {
+        await db.destroy();
+        await fresh.destroy();
       }
     },
     MIGRATING_MS,

@@ -12,7 +12,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** One page of a list: a page is the longest a response should be. */
-export const PROJECTS_PAGE = 100;
+const PROJECTS_PAGE = 100;
 
 export const listProjectsItems = async (
   database: ProjectsDb,

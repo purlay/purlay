@@ -1990,9 +1990,25 @@ export const en = {
   'projects.items.editBodyHint': 'Up to {max} characters',
   'projects.items.editAssignee': 'Assignee',
   'projects.items.titleInvalid':
-    'Write the title in letters people can see, without line breaks, tabs, or invisible or direction marks.',
+    'The title holds a character that cannot be saved. Remove it and try again.',
+  'projects.items.title.lineBreak': 'A title is one line. Remove the line break.',
+  'projects.items.title.tab': 'A title cannot hold a tab. Put a space in its place.',
+  'projects.items.title.direction':
+    'The title holds a hidden mark that turns the direction of the text. Remove it: it can make the title read in another order than it was written.',
+  'projects.items.title.control':
+    'The title holds a control character, which cannot be seen. Remove it.',
+  'projects.items.title.empty': 'Write a title.',
+  'projects.items.title.blank': 'This title is only spaces. Write something people can see.',
+  'projects.items.title.invisible':
+    'This title is only invisible characters. Write something people can see.',
+  'projects.items.title.tooLong': 'A title is at most {max} characters; this one has {count}.',
   'projects.items.bodyInvalid':
     'The details hold a character that cannot be saved. Remove it and try again.',
+  'projects.items.body.tooLong': 'The details are at most {max} characters; these have {count}.',
+  'projects.items.markDoneOf': 'Mark done: {title}',
+  'projects.items.reopenOf': 'Reopen {title}',
+  'projects.items.editOf': 'Edit {title}',
+  'projects.items.deleteOf': 'Delete {title}',
   'projects.items.nobody': 'Nobody',
   'projects.items.assignedTo': 'Assigned to {name}',
   'projects.items.notice.assigned': '{name} assigned an item to you',

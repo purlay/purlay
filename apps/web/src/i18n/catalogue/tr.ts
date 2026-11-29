@@ -1999,9 +1999,27 @@ export const tr = {
   'projects.items.editBodyHint': 'En fazla {max} karakter',
   'projects.items.editAssignee': 'Atanan kişi',
   'projects.items.titleInvalid':
-    'Başlığı görülebilen harflerle yazın; satır sonu, sekme, görünmeyen ya da yön değiştiren işaret olmadan.',
+    'Başlıkta kaydedilemeyen bir karakter var. Kaldırıp yeniden deneyin.',
+  'projects.items.title.lineBreak': 'Başlık tek satırdır. Satır sonunu kaldırın.',
+  'projects.items.title.tab': 'Başlıkta sekme olamaz. Yerine boşluk koyun.',
+  'projects.items.title.direction':
+    'Başlıkta yazının yönünü çeviren gizli bir işaret var. Kaldırın: başlığın yazıldığından farklı bir sırayla okunmasına yol açabilir.',
+  'projects.items.title.control': 'Başlıkta görünmeyen bir denetim karakteri var. Kaldırın.',
+  'projects.items.title.empty': 'Bir başlık yazın.',
+  'projects.items.title.blank':
+    'Bu başlık yalnızca boşluklardan oluşuyor. Görülebilen bir şey yazın.',
+  'projects.items.title.invisible':
+    'Bu başlık yalnızca görünmeyen karakterlerden oluşuyor. Görülebilen bir şey yazın.',
+  'projects.items.title.tooLong':
+    'Başlık en fazla {max} karakter olabilir; bunda {count} karakter var.',
   'projects.items.bodyInvalid':
     'Ayrıntılarda kaydedilemeyen bir karakter var. Kaldırıp yeniden deneyin.',
+  'projects.items.body.tooLong':
+    'Ayrıntılar en fazla {max} karakter olabilir; bunlarda {count} karakter var.',
+  'projects.items.markDoneOf': '{title} işini bitti olarak işaretle',
+  'projects.items.reopenOf': '{title} işini yeniden aç',
+  'projects.items.editOf': '{title} işini düzenle',
+  'projects.items.deleteOf': '{title} işini sil',
   'projects.items.nobody': 'Kimse',
   'projects.items.assignedTo': 'Atanan: {name}',
   'projects.items.notice.assigned': '{name} size bir iş atadı',

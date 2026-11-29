@@ -1,6 +1,6 @@
 /**
  * The work items with no project (D-364; every issue of D-254, which projects absorbed, is one): a workspace's list of
- * things to do — make one, mark it done or open again, change its title, details and assignee, delete it.
+ * things to do \u2014 make one, mark it done or open again, change its title, details and assignee, delete it.
  *
  * - **Painted from the server's answer**, not guessed: every change asks, then reads the list again, and a refusal
  *   is a toast that says why.
@@ -35,7 +35,7 @@ import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { MessageKey } from '../../i18n/types';
+import type { MessageKey, Translate } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useArrivals, type ArrivalProps } from '../../ui/arrival';
@@ -60,6 +60,13 @@ import { useWorkspace } from '../shell/workspace';
 import { IssuesRedirect } from './issues-redirect';
 import type { ProjectsScreens } from './manifest';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
+import {
+  SAID_WHILE_TYPING,
+  bodyProblem,
+  characters,
+  titleProblem,
+  type TitleProblem,
+} from './work-item-text';
 
 /** What `budget:web` looks for in the initial chunks: this screen's code must never be among them. */
 export const PROJECTS_SCREEN = 'screen-of-the-projects-module';
@@ -144,6 +151,33 @@ const refusedFields = (failure: unknown): readonly ItemField[] =>
     ? (['title', 'body'] as const).filter((field) => field in failure.fields)
     : [];
 
+/** The sentence for each thing a title may be refused for, but its length, which says the count. */
+const TITLE_REASON = {
+  lineBreak: 'projects.items.title.lineBreak',
+  tab: 'projects.items.title.tab',
+  direction: 'projects.items.title.direction',
+  control: 'projects.items.title.control',
+  unsaveable: 'projects.items.titleInvalid',
+  empty: 'projects.items.title.empty',
+  blank: 'projects.items.title.blank',
+  invisible: 'projects.items.title.invisible',
+} as const satisfies Readonly<Record<Exclude<TitleProblem, 'tooLong'>, MessageKey>>;
+
+/**
+ * What is wrong with the title typed, said before anything is sent; null when nothing is, or nothing yet:
+ * a title with nothing to see is only said once the person has tried to send it (`tried`).
+ */
+const titleReason = (t: Translate, typed: string, tried: boolean): string | null => {
+  const problem = titleProblem(typed);
+  if (problem === null || (!tried && !SAID_WHILE_TYPING.has(problem))) return null;
+  return problem === 'tooLong'
+    ? t('projects.items.title.tooLong', {
+        max: WORK_ITEM_TITLE_MAX,
+        count: characters(typed.trim()),
+      })
+    : t(TITLE_REASON[problem]);
+};
+
 const NewWorkItem = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -152,23 +186,35 @@ const NewWorkItem = (): React.JSX.Element => {
   const field = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const problem = titleReason(t, title, tried) ?? (refused ? t(REFUSED.title) : null);
   return (
+    // The button stands level with the field, not with the foot of its column, so a reason appearing under the
+    // field does not move it; on a narrow window they stack and the reason sits between them.
     <form
-      className="flex items-end gap-3 max-narrow:flex-col max-narrow:items-stretch"
+      className="flex items-start gap-3 max-narrow:flex-col max-narrow:items-stretch"
       onSubmit={(event) => {
         event.preventDefault();
+        if (titleProblem(title) !== null) {
+          setTried(true);
+          field.current?.focus();
+          return;
+        }
         setBusy(true);
         void change(
           () => api.createWorkItem(workspace.id, { title: title.trim() }),
           t('projects.items.new.failed'),
           (failure) => {
             if (!refusedFields(failure).includes('title')) return false;
-            setProblem(t(REFUSED.title));
+            setRefused(true);
             return true;
           },
         ).then((made) => {
-          if (made) setTitle('');
+          if (made) {
+            setTitle('');
+            setTried(false);
+          }
           setBusy(false);
           // A refused title is put right in its field, where its reason is.
           if (!made) field.current?.focus();
@@ -181,24 +227,23 @@ const NewWorkItem = (): React.JSX.Element => {
           label={t('projects.items.new.title')}
           placeholder={t('projects.items.new.placeholder')}
           value={title}
-          maxLength={WORK_ITEM_TITLE_MAX}
           autoComplete="off"
           {...(problem === null ? {} : { error: problem })}
           onChange={(event) => {
             setTitle(event.target.value);
-            setProblem(null);
+            setRefused(false);
           }}
         />
       </div>
-      <Button
-        type="submit"
-        variant="primary"
-        glyph="add"
-        busy={busy}
-        disabled={title.trim() === ''}
-      >
-        {t('projects.items.new.add')}
-      </Button>
+      <div className="flex flex-col gap-1">
+        {/* As tall as the field's label, so the button lines up with the field itself. */}
+        <span aria-hidden="true" className="text-label max-narrow:hidden">
+          &nbsp;
+        </span>
+        <Button type="submit" variant="primary" glyph="add" busy={busy} disabled={title === ''}>
+          {t('projects.items.new.add')}
+        </Button>
+      </div>
     </form>
   );
 };
@@ -223,9 +268,17 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
   const [body, setBody] = useState(item.body);
   const [assignee, setAssignee] = useState(item.assigneeId ?? '');
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState<readonly ItemField[]>([]);
   const known = members.some((member) => member.user.id === item.assigneeId);
-  const bodyProblem = refused.includes('body') ? t(REFUSED.body) : null;
+  const titleSaid =
+    titleReason(t, title, tried) ?? (refused.includes('title') ? t(REFUSED.title) : null);
+  const bodySaid =
+    bodyProblem(body) === 'tooLong'
+      ? t('projects.items.body.tooLong', { max: WORK_ITEM_BODY_MAX, count: characters(body) })
+      : refused.includes('body')
+        ? t(REFUSED.body)
+        : null;
 
   // Opened from Edit, by a key as by a pointer: the caret goes where the editing starts.
   useEffect(() => {
@@ -233,6 +286,16 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
   }, []);
 
   const save = (): void => {
+    // What would be refused is not sent: the reason is beside its field, where focus goes.
+    if (titleProblem(title) !== null) {
+      setTried(true);
+      titleField.current?.focus();
+      return;
+    }
+    if (bodyProblem(body) !== null) {
+      bodyField.current?.focus();
+      return;
+    }
     const input: UpdateWorkItemRequest = {
       ...(title.trim() === item.title ? {} : { title: title.trim() }),
       ...(body === item.body ? {} : { body }),
@@ -281,9 +344,8 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
         ref={titleField}
         label={t('projects.items.editTitle')}
         value={title}
-        maxLength={WORK_ITEM_TITLE_MAX}
         autoComplete="off"
-        {...(refused.includes('title') ? { error: t(REFUSED.title) } : {})}
+        {...(titleSaid === null ? {} : { error: titleSaid })}
         onChange={(event) => {
           setTitle(event.target.value);
           setRefused((was) => was.filter((field) => field !== 'title'));
@@ -298,14 +360,11 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
           id={bodyId}
           rows={5}
           value={body}
-          maxLength={WORK_ITEM_BODY_MAX}
-          aria-invalid={bodyProblem === null ? undefined : true}
-          aria-describedby={
-            bodyProblem === null ? `${bodyId}-hint` : `${bodyId}-hint ${bodyId}-error`
-          }
+          aria-invalid={bodySaid === null ? undefined : true}
+          aria-describedby={bodySaid === null ? `${bodyId}-hint` : `${bodyId}-hint ${bodyId}-error`}
           className={cn(
             'w-full resize-y rounded-md border-hairline bg-surface-100 px-3 py-2 text-body text-ink max-narrow:text-title max-narrow:font-normal',
-            bodyProblem === null ? 'border-border-strong' : 'border-danger',
+            bodySaid === null ? 'border-border-strong' : 'border-danger',
           )}
           onChange={(event) => {
             setBody(event.target.value);
@@ -316,14 +375,14 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
           {t('projects.items.editBodyHint', { max: format.number(WORK_ITEM_BODY_MAX) })}
         </p>
         {/* Said as `TextField` says a field's error: text with a mark, announced as it appears. */}
-        {bodyProblem !== null && (
+        {bodySaid !== null && (
           <p
             id={`${bodyId}-error`}
             role="alert"
             className="flex items-center gap-1 text-caption text-danger-text"
           >
             <Icon name="failed" size="sm" />
-            {bodyProblem}
+            {bodySaid}
           </p>
         )}
       </div>
@@ -355,7 +414,7 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
         <Button variant="ghost" onClick={onDone}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" variant="primary" busy={busy} disabled={title.trim() === ''}>
+        <Button type="submit" variant="primary" busy={busy}>
           {t('projects.items.save')}
         </Button>
       </div>
@@ -388,7 +447,7 @@ interface RowProps {
 }
 
 /**
- * Where focus goes when an item leaves the list from under it — deleted, or marked into a state the
+ * Where focus goes when an item leaves the list from under it \u2014 deleted, or marked into a state the
  * filter hides: the next item's first control, else the one before's, else the heading (`UX.md` §2, as
  * Followed conversations does). Read before the change, run as the row is taken away, and only
  * when focus fell to the page with the row, or is still in the closing Delete dialog, whose own return
@@ -504,6 +563,10 @@ const Row = ({
           <Button
             variant="ghost"
             glyph={statusGlyph[moved]}
+            aria-label={t(
+              item.state === 'open' ? 'projects.items.markDoneOf' : 'projects.items.reopenOf',
+              { title: item.title },
+            )}
             onClick={() => {
               leaving.current = focusAfterLeaving(row.current, heading);
               void change(
@@ -514,13 +577,20 @@ const Row = ({
           >
             {t(item.state === 'open' ? 'projects.items.markDone' : 'projects.items.reopen')}
           </Button>
-          <Button ref={editButton} variant="ghost" glyph="edit" onClick={onEdit}>
+          <Button
+            ref={editButton}
+            variant="ghost"
+            glyph="edit"
+            aria-label={t('projects.items.editOf', { title: item.title })}
+            onClick={onEdit}
+          >
             {t('projects.items.edit')}
           </Button>
           {canDelete && (
             <Button
               variant="dangerQuiet"
               glyph="delete"
+              aria-label={t('projects.items.deleteOf', { title: item.title })}
               onClick={() => {
                 setAsking(true);
               }}

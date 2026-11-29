@@ -1,8 +1,8 @@
 /**
  * The No project screen (D-364; the Issues screen of D-254, which projects absorbed) as a person meets it: the list and its
  * state filter in the address, making an item, marking it done, editing it, deleting it only where the server would let
- * them, the old Issues address landing here, and the module's absence — no rail link, no palette entry, no screen, and no
- * request — on a server that does not run it.
+ * them, the old Issues address landing here, and the module's absence \u2014 no rail link, no palette entry, no screen, and no
+ * request \u2014 on a server that does not run it.
  */
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
@@ -248,8 +248,8 @@ describe('the No project screen', () => {
         return Promise.resolve(anItem(1));
       },
     });
-    await person().click(view.getByRole('button', { name: 'Mark done' }));
-    await person().click(view.getByRole('button', { name: 'Reopen' }));
+    await person().click(view.getByRole('button', { name: 'Mark done: Item 1' }));
+    await person().click(view.getByRole('button', { name: 'Reopen Item 2' }));
     await settle();
     expect(changes).toEqual([
       [anItem(1).id, { state: 'done' }],
@@ -267,15 +267,15 @@ describe('the No project screen', () => {
         return Promise.resolve(anItem(1));
       },
     });
-    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
     await person().click(view.getByRole('button', { name: 'Cancel' }));
-    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
     await person().click(view.getByRole('button', { name: 'Save' }));
     await settle();
     expect(changes).toEqual([]);
     expect(view.queryByRole('textbox', { name: 'Title' })).toBeNull();
 
-    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
     const title = view.getByRole('textbox', { name: 'Title' });
     await person().clear(title);
     await person().type(title, 'Renamed');
@@ -303,7 +303,7 @@ describe('the No project screen', () => {
         return Promise.resolve(anItem(1));
       },
     });
-    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
     const select = view.getByRole('combobox', { name: 'Assignee' });
     expect(
       within(select).getByRole('option', { name: 'Assigned to a former member' }),
@@ -320,7 +320,7 @@ describe('the No project screen', () => {
       workItems: () => Promise.resolve(page([anItem(1)])),
       updateWorkItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
     });
-    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
     await person().type(view.getByRole('textbox', { name: 'Title' }), '!');
     await person().click(view.getByRole('button', { name: 'Save' }));
     await settle();
@@ -338,7 +338,7 @@ describe('the No project screen', () => {
         return Promise.resolve();
       },
     });
-    await person().click(view.getByRole('button', { name: 'Delete' }));
+    await person().click(view.getByRole('button', { name: 'Delete Item 1' }));
     expect(deleted).toEqual([]);
     await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
@@ -352,10 +352,10 @@ describe('the No project screen', () => {
       { workItems: () => Promise.resolve(page(items)) },
       { role: 'member' },
     );
-    expect(member.getAllByRole('button', { name: 'Delete' })).toHaveLength(1);
+    expect(member.getAllByRole('button', { name: /^Delete / })).toHaveLength(1);
     member.unmount();
     const owner = await visit({ workItems: () => Promise.resolve(page(items)) });
-    expect(owner.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
+    expect(owner.getAllByRole('button', { name: /^Delete / })).toHaveLength(2);
     owner.unmount();
   });
 });
@@ -367,7 +367,7 @@ describe('the edit form, from the keyboard', () => {
   };
   const editOf = (view: Awaited<ReturnType<typeof visit>>, n: number): HTMLElement =>
     within(nth(within(view.getByRole('main')).getAllByRole('listitem'), n)).getByRole('button', {
-      name: 'Edit',
+      name: /^Edit /,
     });
 
   test('Enter on a focused Edit puts the caret in the title; Escape closes the form and gives focus back to Edit', async () => {
@@ -427,14 +427,13 @@ describe('the edit form, from the keyboard', () => {
     const view = await visit(twoItems);
     const someone = person();
     await someone.click(editOf(view, 0));
-    // Item 1's form is open, so the one Edit left is Item 2's, below it.
-    await someone.click(view.getByRole('button', { name: 'Edit' }));
+    await someone.click(view.getByRole('button', { name: 'Edit Item 2' }));
     await settle();
     expect(view.getAllByRole('textbox', { name: 'Title' })).toHaveLength(1);
     expectFocusOn(view.getByRole('textbox', { name: 'Title' }));
     expect((document.activeElement as HTMLInputElement).value).toBe('Item 2');
 
-    await someone.click(view.getByRole('button', { name: 'Edit' }));
+    await someone.click(view.getByRole('button', { name: 'Edit Item 1' }));
     await settle();
     expect(view.getAllByRole('textbox', { name: 'Title' })).toHaveLength(1);
     expect((document.activeElement as HTMLInputElement).value).toBe('Item 1');
@@ -453,13 +452,13 @@ describe('focus when an item leaves the list from under it', () => {
       },
     });
     const someone = person();
-    await someone.click(nth(view.getAllByRole('button', { name: 'Delete' }), 0));
+    await someone.click(view.getByRole('button', { name: 'Delete Item 1' }));
     await someone.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(view.queryByText('Item 1')).toBeNull();
-    expectFocusOn(view.getByRole('button', { name: 'Mark done' }));
+    expectFocusOn(view.getByRole('button', { name: 'Mark done: Item 2' }));
 
-    await someone.click(view.getByRole('button', { name: 'Delete' }));
+    await someone.click(view.getByRole('button', { name: 'Delete Item 2' }));
     await someone.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
     expectFocusOn(view.getByRole('heading', { level: 1, name: 'No project' }));
@@ -478,11 +477,10 @@ describe('focus when an item leaves the list from under it', () => {
       },
       { path: '/w/acme/projects/none?state=open' },
     );
-    const marks = view.getAllByRole('button', { name: 'Mark done' });
-    await person().click(nth(marks, 1));
+    await person().click(view.getByRole('button', { name: 'Mark done: Item 2' }));
     await settle();
     expect(view.queryByText('Item 2')).toBeNull();
-    expectFocusOn(view.getByRole('button', { name: 'Mark done' }));
+    expectFocusOn(view.getByRole('button', { name: 'Mark done: Item 1' }));
     view.unmount();
   });
 });
@@ -516,12 +514,12 @@ describe('a title or details the server refuses', () => {
 
   test('a refused title says why beside the field, in place of a toast, and the field is put right by typing', async () => {
     const view = await visit(refusing('title'));
-    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
     const title = view.getByRole('textbox', { name: 'Title' });
     await person().type(title, '!{Enter}');
     await settle();
     expect(reasonOf(title)).toBe(
-      'Write the title in letters people can see, without line breaks, tabs, or invisible or direction marks.',
+      'The title holds a character that cannot be saved. Remove it and try again.',
     );
     expect(view.queryByText(/The change was not saved\./)).toBeNull();
     expectFocusOn(title);
@@ -533,7 +531,7 @@ describe('a title or details the server refuses', () => {
 
   test('refused details say why beside the details', async () => {
     const view = await visit(refusing('body'));
-    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
     const details = view.getByRole('textbox', { name: 'Details' });
     await person().type(details, 'x');
     await person().click(view.getByRole('button', { name: 'Save' }));
@@ -551,11 +549,269 @@ describe('a title or details the server refuses', () => {
     await person().type(field, 'Fix it{Enter}');
     await settle();
     expect(reasonOf(field)).toBe(
-      'Başlığı görülebilen harflerle yazın; satır sonu, sekme, görünmeyen ya da yön değiştiren işaret olmadan.',
+      'Başlıkta kaydedilemeyen bir karakter var. Kaldırıp yeniden deneyin.',
     );
     expect(view.queryByText(/İş eklenemedi\./)).toBeNull();
     expect((field as HTMLInputElement).value).toBe('Fix it');
     view.unmount();
+  });
+});
+
+describe('what a title or details may hold, said beside the field before anything is sent', () => {
+  /** The sentence beside a field, or '' when it says none. */
+  const saidBeside = (field: HTMLElement): string =>
+    (field.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id))
+      .find((element) => element?.getAttribute('role') === 'alert')?.textContent ?? '';
+
+  /**
+   * Pastes into a field as a person does. In this test DOM a paste puts the text in the field without React
+   * hearing of it, so a key typed and taken back after it makes the field say what it now holds.
+   */
+  const pasteInto = async (
+    someone: ReturnType<typeof person>,
+    field: HTMLElement,
+    text: string,
+  ): Promise<void> => {
+    await someone.click(field);
+    await someone.paste(text);
+    await someone.keyboard('a{Backspace}');
+  };
+
+  const counting = (): {
+    readonly api: Partial<Api>;
+    readonly made: unknown[];
+    readonly changed: unknown[];
+  } => {
+    const made: unknown[] = [];
+    const changed: unknown[] = [];
+    const api: Partial<Api> = {
+      workItems: () => Promise.resolve(page([anItem(1)])),
+      createWorkItem: (_workspace, input) => {
+        made.push(input);
+        return Promise.resolve(anItem(2));
+      },
+      updateWorkItem: (_workspace, _id, input) => {
+        changed.push(input);
+        return Promise.resolve(anItem(1));
+      },
+    };
+    return { api, made, changed };
+  };
+
+  const REASONS = {
+    lineBreak: [
+      'a\u2028b',
+      'A title is one line. Remove the line break.',
+      'Başlık tek satırdır. Satır sonunu kaldırın.',
+    ],
+    tab: [
+      'a\tb',
+      'A title cannot hold a tab. Put a space in its place.',
+      'Başlıkta sekme olamaz. Yerine boşluk koyun.',
+    ],
+    direction: [
+      'gpj\u202Eexe',
+      'The title holds a hidden mark that turns the direction of the text. Remove it: it can make the title read in another order than it was written.',
+      'Başlıkta yazının yönünü çeviren gizli bir işaret var. Kaldırın: başlığın yazıldığından farklı bir sırayla okunmasına yol açabilir.',
+    ],
+    control: [
+      'a\u0007b',
+      'The title holds a control character, which cannot be seen. Remove it.',
+      'Başlıkta görünmeyen bir denetim karakteri var. Kaldırın.',
+    ],
+  } as const;
+
+  test('each character the server refuses in a title has its own reason, said as it is pasted, and Add asks nothing', async () => {
+    const { api, made } = counting();
+    const view = await visit(api);
+    const someone = person();
+    const field = view.getByRole('textbox', { name: 'New item' });
+    const said = new Set<string>();
+    for (const [pasted, reason] of Object.values(REASONS)) {
+      await someone.clear(field);
+      await pasteInto(someone, field, pasted);
+      expect((field as HTMLInputElement).value).toBe(pasted);
+      expect(saidBeside(field)).toBe(reason);
+      await someone.keyboard('{Enter}');
+      await settle();
+      said.add(saidBeside(field));
+      expectFocusOn(field);
+    }
+    expect(said.size).toBe(Object.keys(REASONS).length);
+    expect(made).toEqual([]);
+    await expectNoAxeViolations(view.container);
+    view.unmount();
+  });
+
+  test('the same reasons are said in Turkish', async () => {
+    const view = await visit(counting().api, { locale: 'tr' });
+    const someone = person();
+    const field = view.getByRole('textbox', { name: 'Yeni iş' });
+    for (const [pasted, , reason] of Object.values(REASONS)) {
+      await someone.clear(field);
+      await pasteInto(someone, field, pasted);
+      expect(saidBeside(field)).toBe(reason);
+    }
+    view.unmount();
+  });
+
+  test('a title of only spaces, or only invisible characters, says so when it is added or saved, and an emptied title asks for one', async () => {
+    const { api, made, changed } = counting();
+    const view = await visit(api);
+    const someone = person();
+    const field = view.getByRole('textbox', { name: 'New item' });
+    await someone.type(field, '   ');
+    // Typing is not yet trying: the reason waits for Add.
+    expect(saidBeside(field)).toBe('');
+    await someone.click(view.getByRole('button', { name: 'Add item' }));
+    await settle();
+    expect(saidBeside(field)).toBe('This title is only spaces. Write something people can see.');
+    expectFocusOn(field);
+    await someone.clear(field);
+    await pasteInto(someone, field, '\u200B\u200D');
+    await someone.keyboard('{Enter}');
+    await settle();
+    expect(saidBeside(field)).toBe(
+      'This title is only invisible characters. Write something people can see.',
+    );
+    await someone.type(field, 'x');
+    expect(saidBeside(field)).toBe('');
+
+    await someone.click(view.getByRole('button', { name: 'Edit Item 1' }));
+    const title = view.getByRole('textbox', { name: 'Title' });
+    await someone.clear(title);
+    await someone.type(title, 'a{Backspace}');
+    await someone.click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(saidBeside(title)).toBe('Write a title.');
+    expectFocusOn(title);
+    expect(made).toEqual([]);
+    expect(changed).toEqual([]);
+    view.unmount();
+  });
+
+  test('the reasons for an empty or blank title are said in Turkish', async () => {
+    const view = await visit(counting().api, { locale: 'tr' });
+    const someone = person();
+    const field = view.getByRole('textbox', { name: 'Yeni iş' });
+    await someone.type(field, '  {Enter}');
+    await settle();
+    expect(saidBeside(field)).toBe(
+      'Bu başlık yalnızca boşluklardan oluşuyor. Görülebilen bir şey yazın.',
+    );
+    await someone.clear(field);
+    await pasteInto(someone, field, '\u200B');
+    await someone.keyboard('{Enter}');
+    await settle();
+    expect(saidBeside(field)).toBe(
+      'Bu başlık yalnızca görünmeyen karakterlerden oluşuyor. Görülebilen bir şey yazın.',
+    );
+    await someone.click(view.getByRole('button', { name: 'Item 1 işini düzenle' }));
+    const title = view.getByRole('textbox', { name: 'Başlık' });
+    await someone.clear(title);
+    await someone.keyboard('{Enter}');
+    await settle();
+    expect(saidBeside(title)).toBe('Bir başlık yazın.');
+    view.unmount();
+  });
+
+  test('a pasted title over 200 characters is kept whole and said too long; 200 emoji are 200 characters and are sent', async () => {
+    const { api, made } = counting();
+    const view = await visit(api);
+    const someone = person();
+    const field = view.getByRole('textbox', { name: 'New item' });
+    expect(field.hasAttribute('maxlength')).toBe(false);
+    await pasteInto(someone, field, 'x'.repeat(201));
+    expect((field as HTMLInputElement).value).toBe('x'.repeat(201));
+    expect(saidBeside(field)).toBe('A title is at most 200 characters; this one has 201.');
+    await someone.keyboard('{Enter}');
+    await settle();
+    expect(made).toEqual([]);
+    expect((field as HTMLInputElement).value).toBe('x'.repeat(201));
+
+    await someone.clear(field);
+    await pasteInto(someone, field, '\u{1F600}'.repeat(200));
+    expect(saidBeside(field)).toBe('');
+    await someone.keyboard('{Enter}');
+    await settle();
+    expect(made).toEqual([{ title: '\u{1F600}'.repeat(200) }]);
+    view.unmount();
+  });
+
+  test('details over 10,000 characters are kept whole and said too long, and Save asks nothing; 10,000 emoji are not', async () => {
+    const { api, changed } = counting();
+    const view = await visit(api);
+    const someone = person();
+    await someone.click(view.getByRole('button', { name: 'Edit Item 1' }));
+    const details = view.getByRole('textbox', { name: 'Details' });
+    expect(details.hasAttribute('maxlength')).toBe(false);
+    await pasteInto(someone, details, 'y'.repeat(10_001));
+    expect((details as HTMLTextAreaElement).value).toHaveLength(10_001);
+    expect(saidBeside(details)).toBe(
+      'The details are at most 10,000 characters; these have 10,001.',
+    );
+    await someone.click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(changed).toEqual([]);
+    expectFocusOn(details);
+
+    await someone.clear(details);
+    await pasteInto(someone, details, '\u{1F600}'.repeat(10_000));
+    expect(saidBeside(details)).toBe('');
+    await someone.click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(changed).toEqual([{ body: '\u{1F600}'.repeat(10_000) }]);
+    view.unmount();
+  });
+
+  test('length reasons are said in Turkish', async () => {
+    const view = await visit(counting().api, { locale: 'tr' });
+    const someone = person();
+    const field = view.getByRole('textbox', { name: 'Yeni iş' });
+    await pasteInto(someone, field, 'x'.repeat(201));
+    expect(saidBeside(field)).toBe(
+      'Başlık en fazla 200 karakter olabilir; bunda 201 karakter var.',
+    );
+    await someone.click(view.getByRole('button', { name: 'Item 1 işini düzenle' }));
+    const details = view.getByRole('textbox', { name: 'Ayrıntılar' });
+    await pasteInto(someone, details, 'y'.repeat(10_001));
+    expect(saidBeside(details)).toBe(
+      'Ayrıntılar en fazla 10.000 karakter olabilir; bunlarda 10.001 karakter var.',
+    );
+    view.unmount();
+  });
+});
+
+describe('the buttons of a row', () => {
+  test('each says which item it is for, in either language, beginning with the word it shows', async () => {
+    const items = [anItem(1), anItem(2, { state: 'done' })];
+    const view = await visit({ workItems: () => Promise.resolve(page(items)) });
+    for (const name of [
+      'Mark done: Item 1',
+      'Edit Item 1',
+      'Delete Item 1',
+      'Reopen Item 2',
+      'Edit Item 2',
+      'Delete Item 2',
+    ]) {
+      expect(view.getByRole('button', { name })).toBeDefined();
+    }
+    view.unmount();
+    const turkish = await visit(
+      { workItems: () => Promise.resolve(page(items)) },
+      { locale: 'tr' },
+    );
+    for (const name of [
+      'Item 1 işini bitti olarak işaretle',
+      'Item 1 işini düzenle',
+      'Item 1 işini sil',
+      'Item 2 işini yeniden aç',
+    ]) {
+      expect(turkish.getByRole('button', { name })).toBeDefined();
+    }
+    turkish.unmount();
   });
 });
 

@@ -11,7 +11,7 @@ import {
   type BundledModule,
   type Composition,
 } from './composition';
-import { PRODUCT_MIGRATION_SETS } from '@purlay/db';
+import { PRODUCT_MIGRATION_SETS, readRetiredId } from '@purlay/db';
 import { chatModule } from './features/chat/module';
 import { projectsModule } from './features/projects/module';
 import { perWorkspaceJob, type JobWork } from './modules/jobs/jobs';
@@ -30,6 +30,7 @@ import { aDatabaseThatMustNotBeTouched, aTransactionThatMustNotBeTouched } from 
 import { inStartOrder, moduleCells } from './testing/module-cells';
 import { concretePath } from './testing/module-smoke';
 import { noSuspension, type Suspension } from './platform/suspended-modules';
+import { SERVER_VERSION } from './platform/server-version';
 import { NO_SESSION_LIFETIME } from './modules/auth/session-lifetime';
 import { Type } from '@sinclair/typebox';
 import { defineFact } from '@purlay/types';
@@ -99,10 +100,29 @@ describe('the application as its modules make it', () => {
     expect(carried).toContain('chat');
     expect(carried).toContain('projects');
     expect(new Set(carried).size).toBe(carried.length);
-    expect(registry.resolve(undefined).map((module) => module.id)).toEqual(
+    expect(registry.resolve(undefined, SERVER_VERSION).map((module) => module.id)).toEqual(
       started.map((module) => module.manifest.id),
     );
     expect([...carried].sort()).toEqual(started.map((module) => module.manifest.id).sort());
+  });
+
+  test('reads a retired id in MODULES at the build’s version and tells the process the warning, for it to log (D-364)', () => {
+    const warnings: string[] = [];
+    const onWarning = (warning: string): void => {
+      warnings.push(warning);
+    };
+    compositionFor('chat,projects', 'open', noSuspension, onWarning);
+    expect(warnings).toEqual([]);
+    const reading = readRetiredId('issues', SERVER_VERSION);
+    if (reading?.kind === 'read') {
+      const running = compositionFor('chat,issues', 'open', noSuspension, onWarning);
+      expect(running.modules.map((module) => module.manifest.id)).toContain('projects');
+      expect(warnings).toEqual([`MODULES: ${reading.warning}`]);
+    } else {
+      expect(() => compositionFor('chat,issues', 'open', noSuspension, onWarning)).toThrow(
+        'retired module id',
+      );
+    }
   });
 
   test('in a build with no module at all, the core stands alone: no hook, nobody for the channels, a purge of its own, its own exports', () => {

@@ -18,10 +18,14 @@ if (connectionString === undefined || connectionString === '') {
 }
 
 // The modules this installation runs (`MODULES`, D-250): the core's migrations always, and each named module's.
-// A setting the API would refuse is refused here, before anything is applied.
+// A setting the API would refuse is refused here, before anything is applied; a retired id it still reads is said.
 let modules: readonly MigrationSet[];
 try {
-  modules = setsNamedBy(process.env['MODULES']);
+  modules = setsNamedBy(process.env['MODULES'], {
+    onWarning: (warning) => {
+      console.warn(warning);
+    },
+  });
 } catch (error) {
   if (!(error instanceof ModulesSettingError)) throw error;
   console.error(error.message);

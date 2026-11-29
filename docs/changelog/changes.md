@@ -35,4 +35,8 @@ have it.
 
 - **Sign-in** — Turkish says *oturum aç* and *oturumu kapat* wherever it signs in and out, as the Apple apps do, and English says *Delete my account* in place of *Erase my account*; one glossary lists every product term (D-359)
 
+### Deprecated
+
+- **Operations** — the module id `issues` is read as `projects` in `MODULES`, an edition file and `quota:set` (`issues:rows` as `projects:items`) with a warning naming D-364, and is refused from 0.11.0: write `projects` (D-364)
+
 ---

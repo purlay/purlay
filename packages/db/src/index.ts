@@ -54,6 +54,8 @@ export {
   MODULE_ID,
   ModulesSettingError,
   parseModulesSetting,
+  readRetiredId,
+  RETIRED_MODULE_IDS,
   unmetRequirements,
   type ModulesSetting,
 } from './modules-setting';

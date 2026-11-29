@@ -87,10 +87,12 @@ sendAuditLinesTo(log);
 // pool it reads through is opened below; nothing asks before then.
 const suspension = suspensionCache({ read: async () => await readSuspended(database), log });
 // The modules this process runs, named by `MODULES` (D-250): a setting that names none the build carries stops
-// the start here, before anything listens.
+// the start here, before anything listens, and a retired id it still reads as its successor is said once (D-364).
 const modules = ((): Composition => {
   try {
-    return compositionFor(config.MODULES, config.WORKSPACE_MODULES, suspension);
+    return compositionFor(config.MODULES, config.WORKSPACE_MODULES, suspension, (warning) => {
+      log.warn('MODULES names a retired module id', { warning });
+    });
   } catch (error) {
     if (!(error instanceof ModuleConfigError)) throw error;
     log.error('MODULES cannot be run; exiting', { problems: error.problems });

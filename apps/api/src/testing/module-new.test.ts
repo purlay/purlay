@@ -33,6 +33,8 @@ describe('the names of a module', () => {
       expect(idProblem(bad, taken, RESERVED_MODULE_IDS)).toBeDefined();
     }
     expect(idProblem('workspaces', taken, RESERVED_MODULE_IDS)).toContain('core owns');
+    // A retired id, for good: an old row or setting that names it never means a new module (D-364).
+    expect(idProblem('issues', taken, RESERVED_MODULE_IDS)).toContain('core owns');
     expect(idProblem('chat', taken, RESERVED_MODULE_IDS)).toContain('already a module');
     expect(idProblem('my-tasks', taken, RESERVED_MODULE_IDS)).toBeUndefined();
   });

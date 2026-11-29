@@ -7,7 +7,13 @@ import {
   PRODUCT_MODULE_REQUIRES,
   setsNamedBy,
 } from './migrator';
-import { ModulesSettingError, parseModulesSetting, unmetRequirements } from './modules-setting';
+import {
+  ModulesSettingError,
+  RETIRED_MODULE_IDS,
+  parseModulesSetting,
+  readRetiredId,
+  unmetRequirements,
+} from './modules-setting';
 import { TABLE_OWNERS } from './table-owners';
 
 const idsOfSets = (setting: string | undefined): string[] =>
@@ -84,18 +90,18 @@ describe('what a module requires of another', () => {
   const requires = { chat: [], projects: ['chat'] };
 
   test('a selection that leaves a requirement out is refused in the words the API uses, and one that names it is not', () => {
-    expect(() => setsNamedBy('projects', requires)).toThrow(ModulesSettingError);
-    expect(() => setsNamedBy('projects', requires)).toThrow(
+    expect(() => setsNamedBy('projects', { requires })).toThrow(ModulesSettingError);
+    expect(() => setsNamedBy('projects', { requires })).toThrow(
       '"projects" requires "chat", which MODULES does not enable',
     );
     expect(idsOfSets('chat,projects')).toEqual(['chat', 'projects']);
-    expect(setsNamedBy('projects, chat', requires).map((set) => set.id)).toEqual([
+    expect(setsNamedBy('projects, chat', { requires }).map((set) => set.id)).toEqual([
       'chat',
       'projects',
     ]);
-    expect(setsNamedBy('chat', requires).map((set) => set.id)).toEqual(['chat']);
-    expect(setsNamedBy(undefined, requires)).toEqual(PRODUCT_MIGRATION_SETS);
-    expect(setsNamedBy('none', requires)).toEqual([]);
+    expect(setsNamedBy('chat', { requires }).map((set) => set.id)).toEqual(['chat']);
+    expect(setsNamedBy(undefined, { requires })).toEqual(PRODUCT_MIGRATION_SETS);
+    expect(setsNamedBy('none', { requires })).toEqual([]);
   });
 
   test('every unmet requirement is named at once', () => {
@@ -128,21 +134,106 @@ describe('the reading of a MODULES setting', () => {
   });
 
   test('names the setting and every problem in its message', () => {
-    expect(() => parseModulesSetting('none,chat', known)).toThrow(
+    expect(() => parseModulesSetting('none,chat', known, '0.9.1')).toThrow(
       /^MODULES cannot start this process:\n {2}- MODULES has "none" with other items/,
     );
   });
 
   test('a build with no module says so', () => {
-    expect(() => parseModulesSetting('chat', [])).toThrow('(it has: none)');
+    expect(() => parseModulesSetting('chat', [], '0.9.1')).toThrow('(it has: none)');
   });
 
   test('returns the trimmed ids in the order given', () => {
-    expect(parseModulesSetting(' projects , chat ', known)).toEqual({
+    expect(parseModulesSetting(' projects , chat ', known, '0.9.1')).toEqual({
       kind: 'named',
       ids: ['projects', 'chat'],
+      warnings: [],
     });
-    expect(parseModulesSetting(undefined, known)).toEqual({ kind: 'all' });
-    expect(parseModulesSetting('none', known)).toEqual({ kind: 'none' });
+    expect(parseModulesSetting(undefined, known, '0.9.1')).toEqual({ kind: 'all' });
+    expect(parseModulesSetting('none', known, '0.9.1')).toEqual({ kind: 'none' });
+  });
+});
+
+describe('a retired module id (D-364)', () => {
+  const known = PRODUCT_MODULE_IDS;
+  const { successor, refusedFrom } = RETIRED_MODULE_IDS['issues']!;
+  const warning = `MODULES: "issues" is a retired module id (D-364), read as "projects" until ${refusedFrom} and refused from then: write "projects"`;
+  const refusal = 'MODULES: "issues" is a retired module id (D-364): write "projects"';
+  const refusalOf = (run: () => unknown): readonly string[] => {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof ModulesSettingError) return error.problems;
+      throw error;
+    }
+    return [];
+  };
+
+  test('issues is read as projects, the module that absorbed it, until the minor release after the one that ships projects', () => {
+    expect(successor).toBe('projects');
+    expect(refusedFrom).toBe('0.11.0');
+  });
+
+  test.each(['0.9.1', '0.10.0', '0.10.9'])(
+    'before it is refused (%s) the id reads as its successor, with one warning naming the decision',
+    (version) => {
+      expect(parseModulesSetting('chat,issues', known, version)).toEqual({
+        kind: 'named',
+        ids: ['chat', 'projects'],
+        warnings: [warning],
+      });
+    },
+  );
+
+  test('a setting that names the retired id and its successor names the successor twice', () => {
+    expect(refusalOf(() => parseModulesSetting('issues,projects', known, '0.9.1'))).toEqual([
+      'MODULES names "projects" twice',
+    ]);
+  });
+
+  test.each(['0.11.0', '0.11.1', '0.12.0', '1.0.0', '10.0.0'])(
+    'from the version that refuses it (%s) it is refused in the decision’s words',
+    (version) => {
+      expect(refusalOf(() => parseModulesSetting('chat,issues', known, version))).toEqual([
+        refusal,
+      ]);
+    },
+  );
+
+  test('a version is compared by its numbers, not as text', () => {
+    // As text "0.9.1" sorts after "0.11.0", and "0.100.0" before it.
+    expect(parseModulesSetting('issues', known, '0.9.1')).toMatchObject({ ids: ['projects'] });
+    expect(refusalOf(() => parseModulesSetting('issues', known, '0.100.0'))).toEqual([refusal]);
+  });
+
+  test('a version that is not one is a fault of the build, not of the setting', () => {
+    expect(() => parseModulesSetting('chat', known, 'dev')).toThrow(
+      'the build version "dev" is not a version',
+    );
+  });
+
+  test('a setting that names no retired id has no warning', () => {
+    expect(parseModulesSetting('chat', known, '0.9.1')).toEqual({
+      kind: 'named',
+      ids: ['chat'],
+      warnings: [],
+    });
+  });
+
+  test('a name every object has is not a retired id', () => {
+    expect(readRetiredId('constructor', '0.9.1')).toBeUndefined();
+    expect(readRetiredId('toString', '0.9.1')).toBeUndefined();
+  });
+
+  test('db:migrate reads it as the API does, at the build’s version, and says the warning', () => {
+    const warnings: string[] = [];
+    const onWarning = (said: string): void => {
+      warnings.push(said);
+    };
+    expect(
+      setsNamedBy('chat,issues', { version: '0.10.0', onWarning }).map((set) => set.id),
+    ).toEqual(['chat', 'projects']);
+    expect(warnings).toEqual([warning]);
+    expect(refusalOf(() => setsNamedBy('chat,issues', { version: '0.11.0' }))).toEqual([refusal]);
   });
 });

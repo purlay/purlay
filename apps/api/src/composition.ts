@@ -59,6 +59,7 @@ import type { RouterFrameContext } from './realtime/router';
 import { hookList } from './platform/hooks';
 import { CORE_CLAIMS } from './platform/module-kit/core-claims';
 import { moduleRegistry } from './platform/module-kit/registry';
+import { SERVER_VERSION } from './platform/server-version';
 import { auditAccess, type AuditAccess } from './platform/module-kit/audit-access';
 import {
   CORE_PERMISSIONS,
@@ -677,7 +678,8 @@ export const compose = (
 /**
  * The composition for an operator's `MODULES` setting over the modules a build carries: unset is every one, `none` the
  * core alone. What acts is the running modules in the order the registry resolved, partners first; what is held is every
- * carried module in the resolved order of the whole build, so the order does not depend on the setting. Throws
+ * carried module in the resolved order of the whole build, so the order does not depend on the setting. The setting is read
+ * at the build's version, so a retired id is read as its successor for one release, and `onWarning` is told so. Throws
  * `ModuleConfigError` naming every problem, for the process to stop on before it listens.
  */
 export const composeFor = (
@@ -685,6 +687,7 @@ export const composeFor = (
   setting: string | undefined,
   entitlementMode: EntitlementMode = 'open',
   suspension: Suspension = noSuspension,
+  onWarning?: (warning: string) => void,
 ): Composition => {
   const carriedRegistry = moduleRegistry(
     carried.map((module) => module.manifest),
@@ -693,8 +696,8 @@ export const composeFor = (
   const inResolvedOrder = (manifests: readonly ModuleManifest[]): BundledModule[] =>
     manifests.flatMap((manifest) => carried.filter((module) => module.manifest === manifest));
   return compose(
-    inResolvedOrder(carriedRegistry.resolve(setting)),
-    inResolvedOrder(carriedRegistry.resolve(undefined)),
+    inResolvedOrder(carriedRegistry.resolve(setting, SERVER_VERSION, onWarning)),
+    inResolvedOrder(carriedRegistry.resolve(undefined, SERVER_VERSION)),
     entitlementMode,
     FACTS,
     suspension,
@@ -705,7 +708,8 @@ export const compositionFor = (
   setting: string | undefined,
   entitlementMode: EntitlementMode = 'open',
   suspension: Suspension = noSuspension,
-): Composition => composeFor(bundledModules, setting, entitlementMode, suspension);
+  onWarning?: (warning: string) => void,
+): Composition => composeFor(bundledModules, setting, entitlementMode, suspension, onWarning);
 
 /** What a process runs when nothing says otherwise: every module this build carries. */
 export const composition: Composition = compositionFor(undefined);

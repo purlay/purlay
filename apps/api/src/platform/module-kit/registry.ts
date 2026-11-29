@@ -11,6 +11,7 @@
 import {
   MODULE_ID,
   ModulesSettingError,
+  RETIRED_MODULE_IDS,
   TABLE_OWNERS,
   parseModulesSetting,
   unmetRequirements,
@@ -90,13 +91,15 @@ const kebab = (table: string): string => table.replaceAll('_', '-');
 
 /**
  * Every id a module may not take, from the one place each kind is owned: the core's tables (a module's tables are named
- * from its id, so `users` would make `CREATE TABLE users`), `CORE_WORDS`, `CORE_AREAS` and the route segments. `module:new`
- * reads this set too, and `registry.test.ts` holds it to `MODULES.md`, the disk and the schema's owners.
+ * from its id, so `users` would make `CREATE TABLE users`), `CORE_WORDS`, `CORE_AREAS`, the route segments and the ids of
+ * retired modules (`RETIRED_MODULE_IDS`), for good, since old rows and old settings name them. `module:new` reads this set
+ * too, and `registry.test.ts` holds it to `MODULES.md`, the disk and the schema's owners.
  */
 export const RESERVED_MODULE_IDS: ReadonlySet<string> = new Set([
   ...CORE_ROUTE_SEGMENTS,
   ...CORE_WORDS,
   ...CORE_AREAS,
+  ...Object.keys(RETIRED_MODULE_IDS),
   ...Object.entries(TABLE_OWNERS)
     .filter(([, owner]) => owner === 'core')
     .map(([table]) => kebab(table))
@@ -125,10 +128,15 @@ export interface ModuleRegistry {
   /**
    * The modules to start for a `MODULES` setting, partners first. Unset or blank is every bundled module —
    * the configuration reads a blank variable as unset everywhere, and a blank that turned modules off would
-   * be a surprise — and `none` is the core alone. Throws `ModuleConfigError` for an unknown or repeated id, an empty item, or a module
-   * whose requirement is not enabled.
+   * be a surprise — and `none` is the core alone. A retired id is read as its successor while `version`, the build's, reads it, and
+   * `onWarning` is told so. Throws `ModuleConfigError` for an unknown or repeated id, an empty item, a retired id past its release,
+   * or a module whose requirement is not enabled.
    */
-  resolve(setting: string | undefined): readonly ModuleManifest[];
+  resolve(
+    setting: string | undefined,
+    version: string,
+    onWarning?: (warning: string) => void,
+  ): readonly ModuleManifest[];
 }
 
 /**
@@ -153,8 +161,8 @@ export const moduleRegistry = (
   return {
     bundled,
     // A subset of a bundle with a start order has one, so nothing is left over here.
-    resolve: (setting: string | undefined): readonly ModuleManifest[] =>
-      startOrder(enabledBy(bundled, setting)).ordered,
+    resolve: (setting, version, onWarning = (): void => undefined): readonly ModuleManifest[] =>
+      startOrder(enabledBy(bundled, setting, version, onWarning)).ordered,
   };
 };
 
@@ -350,7 +358,12 @@ const bundleProblems = (
         `"${id}" is not a module id: lowercase letters, digits and hyphens, starting with a letter`,
       );
     } else if (RESERVED_MODULE_IDS.has(id)) {
-      problems.push(`"${id}" is a path the core owns and cannot be a module id`);
+      const retired = Object.hasOwn(RETIRED_MODULE_IDS, id) ? RETIRED_MODULE_IDS[id] : undefined;
+      problems.push(
+        retired === undefined
+          ? `"${id}" is a path the core owns and cannot be a module id`
+          : `"${id}" was retired by ${retired.decision} and cannot be a module id again`,
+      );
     }
     if (ids.has(id)) problems.push(`two modules are called "${id}"`);
     ids.add(id);
@@ -548,6 +561,8 @@ const overlapProblems = (
 const enabledBy = (
   bundled: readonly ModuleManifest[],
   setting: string | undefined,
+  version: string,
+  onWarning: (warning: string) => void,
 ): readonly ModuleManifest[] => {
   // The shape of the setting is `parseModulesSetting`'s, the reading `db:migrate` takes too; what a module
   // requires of another is `unmetRequirements`, over these manifests, the one `db:migrate` asks too.
@@ -556,6 +571,7 @@ const enabledBy = (
     parsed = parseModulesSetting(
       setting,
       bundled.map((manifest) => manifest.id),
+      version,
     );
   } catch (error) {
     if (error instanceof ModulesSettingError) {
@@ -573,6 +589,7 @@ const enabledBy = (
     Object.fromEntries(bundled.map((manifest) => [manifest.id, manifest.requires])),
   );
   if (problems.length > 0) throw new ModuleConfigError(MODULES_SUBJECT, problems);
+  for (const warning of parsed.warnings) onWarning(warning);
   return enabled;
 };
 

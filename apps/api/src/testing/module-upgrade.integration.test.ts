@@ -37,6 +37,8 @@ const olderRelease = (): string => {
     recursive: true,
     filter: (source) => !source.includes('node_modules'),
   });
+  // The migrator reads a setting at the build's version, the root manifest's, as a release's image carries it beside the package.
+  cpSync(join(ROOT, 'package.json'), join(tree, 'package.json'));
   const migrations = join(tree, 'packages/db/migrations');
   const folders = [
     migrations,

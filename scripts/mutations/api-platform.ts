@@ -2338,6 +2338,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/metrics.test.ts'],
   },
   {
+    id: 'retired-id-not-reserved',
+    why: 'a new module may take the retired id issues, and the old rows and settings that name it would mean that module (D-364)',
+    file: 'apps/api/src/platform/module-kit/registry.ts',
+    find: '  ...Object.keys(RETIRED_MODULE_IDS),\n',
+    replace: '',
+    tests: ['apps/api/src/platform/module-kit/registry.test.ts'],
+  },
+  {
     id: 'retired-variable-ignored',
     why: 'an operator who left WORKSPACE_OPEN_JOIN_SLUG set expects open join, and nothing tells them it is gone',
     file: 'apps/api/src/platform/config.ts',

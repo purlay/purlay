@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { TABLE_OWNERS } from '@purlay/db';
+import { RETIRED_MODULE_IDS, TABLE_OWNERS } from '@purlay/db';
 import { MODULE_IDS } from '@purlay/types';
 import type { ModuleManifest } from './manifest';
 import { CORE_CLAIMS } from './core-claims';
@@ -33,15 +33,18 @@ const problemsOf = (run: () => unknown): readonly string[] => {
   throw new Error('expected a ModuleConfigError, and nothing was thrown');
 };
 
+/** A version of no consequence to these tests: none of them names a retired id. */
+const VERSION = '1.0.0';
+
 const idsOf = (modules: readonly ModuleManifest[]): string[] => modules.map((m) => m.id);
 
 describe('a build with no modules', () => {
   const registry = moduleRegistry([]);
 
   test('runs none, whatever is set, and says so when something is asked for', () => {
-    expect(registry.resolve(undefined)).toEqual([]);
-    expect(registry.resolve('')).toEqual([]);
-    expect(problemsOf(() => registry.resolve('chat'))).toEqual([
+    expect(registry.resolve(undefined, VERSION)).toEqual([]);
+    expect(registry.resolve('', VERSION)).toEqual([]);
+    expect(problemsOf(() => registry.resolve('chat', VERSION))).toEqual([
       'MODULES names "chat", which this build does not have (it has: none)',
     ]);
   });
@@ -81,23 +84,27 @@ describe('the setting', () => {
   ]);
 
   test('unset is every module the build has, partners first', () => {
-    expect(idsOf(registry.resolve(undefined))).toEqual(['chat', 'notes', 'tickets']);
+    expect(idsOf(registry.resolve(undefined, VERSION))).toEqual(['chat', 'notes', 'tickets']);
   });
 
   test('blank is unset, which is every module; none is the core alone', () => {
-    expect(idsOf(registry.resolve(''))).toEqual(idsOf(registry.resolve(undefined)));
-    expect(idsOf(registry.resolve('   '))).toEqual(idsOf(registry.resolve(undefined)));
-    expect(registry.resolve('none')).toEqual([]);
-    expect(registry.resolve(' none ')).toEqual([]);
+    expect(idsOf(registry.resolve('', VERSION))).toEqual(
+      idsOf(registry.resolve(undefined, VERSION)),
+    );
+    expect(idsOf(registry.resolve('   ', VERSION))).toEqual(
+      idsOf(registry.resolve(undefined, VERSION)),
+    );
+    expect(registry.resolve('none', VERSION)).toEqual([]);
+    expect(registry.resolve(' none ', VERSION)).toEqual([]);
   });
 
   test('names a subset, and a module runs without a partner it only uses', () => {
-    expect(idsOf(registry.resolve('tickets'))).toEqual(['tickets']);
-    expect(idsOf(registry.resolve(' notes , chat '))).toEqual(['chat', 'notes']);
+    expect(idsOf(registry.resolve('tickets', VERSION))).toEqual(['tickets']);
+    expect(idsOf(registry.resolve(' notes , chat ', VERSION))).toEqual(['chat', 'notes']);
   });
 
   test('says every problem at once: an unknown id, a repeat and an empty item', () => {
-    expect(problemsOf(() => registry.resolve('chat,wiki,chat,,notes'))).toEqual([
+    expect(problemsOf(() => registry.resolve('chat,wiki,chat,,notes', VERSION))).toEqual([
       'MODULES names "wiki", which this build does not have (it has: chat, tickets, notes)',
       'MODULES names "chat" twice',
       'MODULES has an empty item: a doubled or trailing comma',
@@ -105,23 +112,52 @@ describe('the setting', () => {
   });
 
   test('does not guess at a different spelling', () => {
-    expect(problemsOf(() => registry.resolve('Chat'))).toEqual([
+    expect(problemsOf(() => registry.resolve('Chat', VERSION))).toEqual([
       'MODULES names "Chat", which is not a module id: lowercase letters, digits and hyphens, starting with a letter',
     ]);
   });
 
   test('says none must stand alone when it is listed with a module', () => {
-    expect(problemsOf(() => registry.resolve('none,chat'))).toEqual([
+    expect(problemsOf(() => registry.resolve('none,chat', VERSION))).toEqual([
       'MODULES has "none" with other items: none must stand alone',
     ]);
   });
 
   test('refuses a module whose requirement is not enabled, naming both', () => {
     const needs = moduleRegistry([module('chat'), module('digest', { requires: ['chat'] })]);
-    expect(problemsOf(() => needs.resolve('digest'))).toEqual([
+    expect(problemsOf(() => needs.resolve('digest', VERSION))).toEqual([
       '"digest" requires "chat", which MODULES does not enable',
     ]);
-    expect(idsOf(needs.resolve('digest,chat'))).toEqual(['chat', 'digest']);
+    expect(idsOf(needs.resolve('digest,chat', VERSION))).toEqual(['chat', 'digest']);
+  });
+});
+
+describe('a retired id in the setting (D-364)', () => {
+  const registry = moduleRegistry([module('chat'), module('projects')]);
+
+  test('starts its successor before the version that refuses it, and says the warning once', () => {
+    const warnings: string[] = [];
+    const modules = registry.resolve('chat,issues', '0.10.0', (warning) => {
+      warnings.push(warning);
+    });
+    expect(idsOf(modules)).toEqual(['chat', 'projects']);
+    expect(warnings).toEqual([
+      'MODULES: "issues" is a retired module id (D-364), read as "projects" until 0.11.0 and refused from then: write "projects"',
+    ]);
+  });
+
+  test('says nothing of a setting with no retired id', () => {
+    const warnings: string[] = [];
+    registry.resolve('chat', '0.10.0', (warning) => {
+      warnings.push(warning);
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  test('refuses it from that version on', () => {
+    expect(problemsOf(() => registry.resolve('chat,issues', '0.11.0'))).toEqual([
+      'MODULES: "issues" is a retired module id (D-364): write "projects"',
+    ]);
   });
 });
 
@@ -132,14 +168,16 @@ describe('the start order', () => {
       module('b', { optional: ['c'] }),
       module('c'),
     ]);
-    expect(idsOf(registry.resolve(undefined))).toEqual(['c', 'b', 'a']);
-    expect(idsOf(registry.resolve('a,b'))).toEqual(['b', 'a']);
+    expect(idsOf(registry.resolve(undefined, VERSION))).toEqual(['c', 'b', 'a']);
+    expect(idsOf(registry.resolve('a,b', VERSION))).toEqual(['b', 'a']);
   });
 
   test('is the same however the bundle and the setting are written', () => {
     const modules = [module('zeta'), module('alpha'), module('mid', { optional: ['zeta'] })];
-    const forward = idsOf(moduleRegistry(modules).resolve(undefined));
-    const backward = idsOf(moduleRegistry([...modules].reverse()).resolve('mid,alpha,zeta'));
+    const forward = idsOf(moduleRegistry(modules).resolve(undefined, VERSION));
+    const backward = idsOf(
+      moduleRegistry([...modules].reverse()).resolve('mid,alpha,zeta', VERSION),
+    );
     expect(forward).toEqual(['alpha', 'zeta', 'mid']);
     expect(backward).toEqual(forward);
   });
@@ -206,7 +244,7 @@ describe('a bundle that cannot be trusted', () => {
     const registry = moduleRegistry(given);
     given.push(module('b'));
     expect(idsOf(registry.bundled)).toEqual(['a']);
-    expect(idsOf(registry.resolve(undefined))).toEqual(['a']);
+    expect(idsOf(registry.resolve(undefined, VERSION))).toEqual(['a']);
   });
 });
 
@@ -298,6 +336,16 @@ describe('the ids the core owns', () => {
     expect(named.length).toBeGreaterThan(8);
     expect(named.filter((id) => !RESERVED_MODULE_IDS.has(id))).toEqual([]);
     expect(MODULE_IDS.filter((id) => RESERVED_MODULE_IDS.has(id))).toEqual([]);
+  });
+
+  test('include every retired module id, for good, so an old row or an old setting never means a new module', () => {
+    expect(RESERVED_MODULE_IDS.has('issues')).toBe(true);
+    for (const [id, { decision }] of Object.entries(RETIRED_MODULE_IDS)) {
+      expect(RESERVED_MODULE_IDS.has(id)).toBe(true);
+      expect(problemsOf(() => moduleRegistry([module(id)]))).toEqual([
+        `"${id}" was retired by ${decision} and cannot be a module id again`,
+      ]);
+    }
   });
 
   test('are themselves well formed, so a reserved id is never refused for the wrong reason', () => {

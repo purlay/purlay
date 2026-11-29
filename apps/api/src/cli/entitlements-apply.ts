@@ -16,6 +16,7 @@ import { systemClock } from '../platform/clock';
 import { loadConfig } from '../platform/config';
 import { databaseConnection } from '../platform/database';
 import { createLogger } from '../platform/logging';
+import { SERVER_VERSION } from '../platform/server-version';
 import { sendAuditLinesTo } from '../modules/audit/lines';
 import { AppError } from '../platform/errors';
 
@@ -66,7 +67,8 @@ if (
         .where('deleted_at', 'is', null)
         .execute();
       const resolved = new Map(found.map((workspace) => [workspace.slug, workspace.id]));
-      const plan = planEdition(file, catalogue, resolved, systemClock.now());
+      const plan = planEdition(file, catalogue, resolved, systemClock.now(), SERVER_VERSION);
+      for (const warning of plan.warnings) process.stderr.write(`${path}: ${warning}\n`);
       // The command cannot see the cluster (only the process that serves holds its link to Redis), so where there is a Redis it
       // asks the operator to say that every node reads grants before it takes anything away.
       const needsWord =

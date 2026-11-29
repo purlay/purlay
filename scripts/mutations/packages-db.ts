@@ -631,6 +631,14 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/query-columns.test.ts'],
   },
   {
+    id: 'retired-alias-never-expires',
+    why: 'the retired id issues is read as projects in every release, so the release that should refuse it keeps reading it and an old setting outlives the decision that gave it one release (D-364)',
+    file: 'packages/db/src/modules-setting.ts',
+    find: '  return isBefore(version, refusedFrom)\n',
+    replace: '  return true\n',
+    tests: ['packages/db/src/migration-sets.test.ts'],
+  },
+  {
     id: 'scratch-clone-forgets-random-identity',
     why: 'A source receives the same clone identifier on each allocation.',
     file: 'packages/db/src/scratch-databases.ts',

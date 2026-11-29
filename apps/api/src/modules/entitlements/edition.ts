@@ -13,7 +13,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { Timestamp } from '@purlay/types';
-import type { Executor, Transaction } from '@purlay/db';
+import { readRetiredId, type Executor, type Transaction } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
 import { atomicallyOn } from '../../platform/transactions';
 import {
@@ -113,24 +113,40 @@ export const readEditionFile = (text: string): { file?: EditionFile; problems: s
   };
 };
 
-/** The writes the file asks for, or every reason it cannot be applied: nothing is applied from a file with a problem. */
+/**
+ * The writes the file asks for, or every reason it cannot be applied: nothing is applied from a file with a problem. An edition
+ * that lists a retired id is read, at the build's `version`, as listing its successor for one release, with a warning to say.
+ */
 export const planEdition = (
   file: EditionFile,
   catalogue: EntitlementCatalogue,
   workspaceIds: ReadonlyMap<string, string>,
   now: Date,
-): { writes: EntitlementWrite[]; problems: string[] } => {
+  version: string,
+): { writes: EntitlementWrite[]; problems: string[]; warnings: string[] } => {
   const problems: string[] = [];
+  const warnings: string[] = [];
   const grantable = catalogue.carried.filter(({ entitlement }) => entitlement !== 'always');
-  for (const [name, modules] of Object.entries(file.editions)) {
-    for (const module of modules) {
+  const editions = new Map<string, readonly string[]>();
+  for (const [name, listed] of Object.entries(file.editions)) {
+    const modules: string[] = [];
+    for (const written of listed) {
+      const retired = readRetiredId(written, version);
+      if (retired?.kind === 'refused') {
+        problems.push(`edition "${name}": ${retired.problem}`);
+        continue;
+      }
+      if (retired !== undefined) warnings.push(`edition "${name}": ${retired.warning}`);
+      const module = retired?.successor ?? written;
       if (!catalogue.carried.some(({ id }) => id === module))
         problems.push(`edition "${name}" lists "${module}", which this build does not carry`);
+      modules.push(module);
     }
+    editions.set(name, modules);
   }
   const writes: EntitlementWrite[] = [];
   for (const [slug, { edition, validUntil }] of Object.entries(file.workspaces)) {
-    const modules = file.editions[edition];
+    const modules = editions.get(edition);
     const workspaceId = workspaceIds.get(slug);
     if (modules === undefined)
       problems.push(
@@ -153,7 +169,7 @@ export const planEdition = (
       );
     }
   }
-  return { writes, problems };
+  return { writes, problems, warnings };
 };
 
 /** Raised inside the transaction of a dry run, which is made and then undone. */

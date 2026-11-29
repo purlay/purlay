@@ -27,12 +27,16 @@ afterAll(async () => {
   await closeIntegrationDatabase();
 }, DROP_HOOK_MS);
 
-const run = async (...argv: string[]): Promise<QuotaRun> =>
+const runAt = async (version: string, ...argv: string[]): Promise<QuotaRun> =>
   await runQuota(argv, {
+    version,
     atomically: async (work) => await atomicallyOn(cloned.db)(async (tx) => await work(tx)),
     clock: systemClock,
     defaults: { deliveries_per_minute: null, 'projects:items': 50_000 },
   });
+
+/** The command at a version of no consequence to the tests that name no retired kind. */
+const run = async (...argv: string[]): Promise<QuotaRun> => await runAt('1.0.0', ...argv);
 
 /** A workspace of its own, by its address. */
 const aWorkspace = async (db: Executor): Promise<{ id: string; slug: string }> => {
@@ -193,5 +197,31 @@ describe('integration: an operator’s limits for a workspace', () => {
       .where('workspace_id', '=', id)
       .execute();
     expect(left).toEqual([]);
+  });
+});
+
+describe('integration: the kind of the retired id issues (D-364)', () => {
+  test('issues:rows is set as projects:items before the version that refuses it, with one warning naming the decision', async () => {
+    const { id, slug } = await aWorkspace(cloned.db);
+    const set = await runAt('0.10.0', 'set', slug, 'issues:rows', '10', '--reason', 'test');
+    expect(set).toEqual({
+      code: 0,
+      out: `projects:items of ${slug}: 10\n`,
+      err: '"issues" is a retired module id (D-364), read as "projects" until 0.11.0 and refused from then: write "projects:items"\n',
+    });
+    expect(await limitFor(cloned.db, id, 'projects:items', null)).toBe(10);
+    expect((await runAt('0.9.1', 'clear', slug, 'issues:rows')).code).toBe(0);
+    expect(await limitFor(cloned.db, id, 'projects:items', null)).toBeNull();
+  });
+
+  test('is refused from that version on, writing nothing', async () => {
+    const { id, slug } = await aWorkspace(cloned.db);
+    expect(await runAt('0.11.0', 'set', slug, 'issues:rows', '10', '--reason', 'test')).toEqual({
+      code: 2,
+      out: '',
+      err: '"issues" is a retired module id (D-364): write "projects:items"\n',
+    });
+    expect(await limitFor(cloned.db, id, 'projects:items', null)).toBeNull();
+    expect(await trailOf(cloned.db, id)).toEqual([]);
   });
 });

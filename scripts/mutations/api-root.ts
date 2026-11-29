@@ -390,7 +390,7 @@ export const API_ROOT: readonly Mutation[] = [
     id: 'composition-held-order-follows-the-list',
     why: 'what every module holds (purge tables, export tables, erasure hooks) follows the build’s list, not the resolved order, so a requirement is not honoured (D-250, MODULES.md §3)',
     file: 'apps/api/src/composition.ts',
-    find: '    inResolvedOrder(carriedRegistry.resolve(undefined)),\n',
+    find: '    inResolvedOrder(carriedRegistry.resolve(undefined, SERVER_VERSION)),\n',
     replace: '    carried,\n',
     tests: ['apps/api/src/composition.test.ts'],
   },
@@ -517,9 +517,9 @@ export const API_ROOT: readonly Mutation[] = [
     id: 'composition-running-order-is-the-set',
     why: 'the running modules act in the build’s list order, as the set of resolved ids filters it, not in the registry’s order (D-250, MODULES.md §3)',
     file: 'apps/api/src/composition.ts',
-    find: '    inResolvedOrder(carriedRegistry.resolve(setting)),\n',
+    find: '    inResolvedOrder(carriedRegistry.resolve(setting, SERVER_VERSION, onWarning)),\n',
     replace:
-      '    carried.filter((module) => carriedRegistry.resolve(setting).includes(module.manifest)),\n',
+      '    carried.filter((module) =>\n      carriedRegistry.resolve(setting, SERVER_VERSION, onWarning).includes(module.manifest),\n    ),\n',
     tests: ['apps/api/src/composition.test.ts'],
   },
   {

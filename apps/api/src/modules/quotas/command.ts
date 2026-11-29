@@ -4,9 +4,9 @@
  * it cannot make (a kind nobody knows, a limit that is not a whole number, a set with no reason, a workspace that is not there) and
  * says so; 0 otherwise, and says what is in force. The same again changes nothing.
  */
-import type { Executor } from '@purlay/db';
+import { readRetiredId, type Executor } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
-import { QUOTA_KINDS, isQuotaKind } from '../../platform/quotas';
+import { QUOTA_KINDS, isQuotaKind, type QuotaKind } from '../../platform/quotas';
 import { QUOTA_REASON_MAX, operateQuota, parseLimit, showQuotas, type Defaults } from './operate';
 
 const QUOTA_USAGE = [
@@ -28,7 +28,28 @@ export interface QuotaEnvironment {
   readonly atomically: <T>(work: (executor: Executor) => Promise<T>) => Promise<T>;
   readonly clock: Clock;
   readonly defaults: Defaults;
+  /** The build's version, at which a retired module's kind is still read (`RETIRED_MODULE_IDS`). */
+  readonly version: string;
 }
+
+/** The kinds of retired modules, each read as the kind of the successor that took its place (D-364). */
+const RETIRED_KINDS: Readonly<Record<string, QuotaKind>> = { 'issues:rows': 'projects:items' };
+
+/**
+ * The kind the operator wrote, a retired module's as its successor's (with the warning to say) while the build reads the retired
+ * id (`readRetiredId`, by the module of `<module>:<name>`), and refused from then.
+ */
+const readKind = (
+  written: string,
+  version: string,
+): { readonly kind: string; readonly warning: string } | { readonly refused: string } => {
+  const successor = Object.hasOwn(RETIRED_KINDS, written) ? RETIRED_KINDS[written] : undefined;
+  const [module = ''] = written.split(':');
+  const retired = successor === undefined ? undefined : readRetiredId(module, version, successor);
+  if (retired === undefined) return { kind: written, warning: '' };
+  if (retired.kind === 'refused') return { refused: retired.problem };
+  return { kind: successor ?? written, warning: `${retired.warning}\n` };
+};
 
 const refuse = (err: string): QuotaRun => ({ code: 2, out: '', err: `${err}\n` });
 
@@ -38,11 +59,11 @@ export const runQuota = async (
   argv: readonly string[],
   environment: QuotaEnvironment,
 ): Promise<QuotaRun> => {
-  const [verb, slug, kind, rawLimit, ...rest] = argv;
+  const [verb, slug, written, rawLimit, ...rest] = argv;
   if (verb === undefined || slug === undefined) return refuse(QUOTA_USAGE);
 
   if (verb === 'show') {
-    if (kind !== undefined) return refuse(QUOTA_USAGE);
+    if (written !== undefined) return refuse(QUOTA_USAGE);
     const lines = await environment.atomically(
       async (executor) => await showQuotas(executor, slug, environment.defaults),
     );
@@ -63,8 +84,10 @@ export const runQuota = async (
   }
 
   if (verb !== 'set' && verb !== 'clear') return refuse(QUOTA_USAGE);
-  if (kind === undefined || !isQuotaKind(kind))
-    return refuse(`"${kind ?? ''}" is not a kind of limit\n${QUOTA_USAGE}`);
+  const read = readKind(written ?? '', environment.version);
+  if ('refused' in read) return refuse(read.refused);
+  const { kind, warning } = read;
+  if (!isQuotaKind(kind)) return refuse(`"${kind}" is not a kind of limit\n${QUOTA_USAGE}`);
 
   let limit: number | null = null;
   let reason: string | undefined;
@@ -92,6 +115,6 @@ export const runQuota = async (
   return {
     code: 0,
     out: `${kind} of ${slug}: ${now}${done.changed ? '' : ' (no change)'}\n`,
-    err: '',
+    err: warning,
   };
 };

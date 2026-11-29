@@ -3,6 +3,8 @@ import type { EntitlementCatalogue } from './apply';
 import { planEdition, readEditionFile, type EditionFile } from './edition';
 
 const NOW = new Date('2026-11-07T12:00:00Z');
+/** A version of no consequence to the tests that name no retired id. */
+const VERSION = '1.0.0';
 const catalogue: EntitlementCatalogue = {
   mode: 'managed',
   carried: [
@@ -65,7 +67,7 @@ describe('reading an edition file', () => {
 
 describe('what an edition file asks for', () => {
   test('is each listed workspace given the modules of its edition and none of the others, the end on the grants only', () => {
-    const { writes, problems } = planEdition(file(), catalogue, ids, NOW);
+    const { writes, problems } = planEdition(file(), catalogue, ids, NOW, VERSION);
     expect(problems).toEqual([]);
     expect(
       writes.map(({ workspaceId, module, state }) => `${workspaceId} ${module} ${state}`),
@@ -83,6 +85,7 @@ describe('what an edition file asks for', () => {
       catalogue,
       ids,
       NOW,
+      VERSION,
     );
     expect(writes.some(({ module }) => module === 'chat')).toBe(false);
   });
@@ -100,6 +103,7 @@ describe('what an edition file asks for', () => {
       catalogue,
       ids,
       NOW,
+      VERSION,
     );
     expect(problems).toEqual([
       'edition "team" lists "mail", which this build does not carry',
@@ -109,5 +113,47 @@ describe('what an edition file asks for', () => {
     ]);
     // A file with a problem plans what it can, and the command applies none of it.
     expect(writes.length).toBeGreaterThan(0);
+  });
+});
+
+describe('an edition that lists the retired id issues (D-364)', () => {
+  const withProjects: EntitlementCatalogue = {
+    mode: 'managed',
+    carried: [
+      { id: 'chat', requires: [], entitlement: 'always' },
+      { id: 'projects', requires: [] },
+    ],
+  };
+  const listing = (modules: string[]): EditionFile => ({
+    editions: { team: modules },
+    workspaces: { acme: { edition: 'team' } },
+  });
+  const granted = (plan: ReturnType<typeof planEdition>): string[] =>
+    plan.writes.map(({ module, state }) => `${module} ${state}`);
+
+  test.each(['0.9.1', '0.10.9'])(
+    'grants projects before the version that refuses it (%s), with one warning naming the decision',
+    (version) => {
+      const plan = planEdition(listing(['chat', 'issues']), withProjects, ids, NOW, version);
+      expect(plan.problems).toEqual([]);
+      expect(granted(plan)).toEqual(['projects on']);
+      expect(plan.warnings).toEqual([
+        'edition "team": "issues" is a retired module id (D-364), read as "projects" until 0.11.0 and refused from then: write "projects"',
+      ]);
+    },
+  );
+
+  test('is refused from that version on, in the decision’s words', () => {
+    const plan = planEdition(listing(['issues']), withProjects, ids, NOW, '0.11.0');
+    expect(plan.problems).toEqual([
+      'edition "team": "issues" is a retired module id (D-364): write "projects"',
+    ]);
+    expect(plan.warnings).toEqual([]);
+  });
+
+  test('an edition that names no retired id has no warning', () => {
+    const plan = planEdition(listing(['projects']), withProjects, ids, NOW, '0.9.1');
+    expect(plan.warnings).toEqual([]);
+    expect(granted(plan)).toEqual(['projects on']);
   });
 });

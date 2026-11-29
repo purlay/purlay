@@ -1,0 +1,539 @@
+/**
+ * A workspace's projects (D-364, design §6.1, §6.6, §6.7): made from a copied template, read, changed, archived and
+ * deleted, and their types and statuses replaced whole. Every query is scoped to the caller's `WorkspaceContext`, so a
+ * project of another workspace is as absent as one that never was (D-21).
+ *
+ * - **Any member** makes a project and changes its words, dates, archive mark, types and statuses; the last write wins.
+ * - **Its lead** is changed by the current lead, or by whoever holds `projects.close-any-stage`: otherwise any member could
+ *   make themselves lead and pass a gate. Whoever makes a project names its lead, or nobody.
+ * - **It is deleted** by the one who made it, its lead, or whoever holds `projects.delete-any`, with its items, types and
+ *   statuses. Deleting is for real.
+ * - **A workspace holds at most `PROJECTS_PER_WORKSPACE_MAX`**, archived ones counted, so bringing one back can never pass it.
+ * - Dates are calendar days, `YYYY-MM-DD` on the wire, written as that text and read back as the day the driver means.
+ */
+import { Value } from '@sinclair/typebox/value';
+import {
+  PROJECTS_PER_WORKSPACE_MAX,
+  Uuid,
+  messageId as newId,
+  type CreateProjectRequest,
+  type Project,
+  type ProjectDetail,
+  type ProjectPage,
+  type ProjectQuery,
+  type PushLocale,
+  type PutProjectStatusesRequest,
+  type PutProjectTypesRequest,
+  type UpdateProjectRequest,
+} from '@purlay/types';
+import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
+import type { Clock } from '../../platform/clock';
+import { AppError } from '../../platform/errors';
+import type { PermissionTable } from '../../platform/module-kit/permissions';
+import { limitOf } from '../../platform/pagination';
+import type { WorkspaceContext } from '../../platform/tenancy';
+import type { ProjectsDb, ProjectsTx } from './schema';
+import {
+  STATUS_RULES,
+  TYPE_RULES,
+  shapeChange,
+  type ShapePlan,
+  type ShapeRefusal,
+  type ShapeRules,
+  type Wanted,
+} from './shape';
+import { shippedTemplate } from './shipped-templates';
+import { rowsFromTemplate, wordsIn } from './template-copy';
+import { PROJECTS_DELETE_ANY, isAssignable } from './work-items';
+
+/** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
+export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
+
+const projectNotFound = (): AppError =>
+  new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
+
+/** An id that is no UUID is no project, and is not sent to the database to be refused there as a 500. */
+const requireProjectId = (projectId: string): void => {
+  if (!Value.Check(Uuid, projectId)) throw projectNotFound();
+};
+
+const invalid = (field: string, says: string): AppError =>
+  new AppError({
+    code: 'VALIDATION_FAILED',
+    message: 'The request did not match the contract.',
+    details: { fields: { [field]: says } },
+  });
+
+const forbidden = (message: string): AppError => new AppError({ code: 'FORBIDDEN', message });
+
+const PROJECT_COLUMNS = [
+  'id',
+  'name',
+  'description',
+  'lead_id',
+  'starts_on',
+  'due_on',
+  'archived_at',
+  'template_name',
+  'created_by',
+  'created_at',
+  'updated_at',
+] as const;
+
+interface ProjectRow {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly lead_id: string | null;
+  readonly starts_on: Date | null;
+  readonly due_on: Date | null;
+  readonly archived_at: Date | null;
+  readonly template_name: string | null;
+  readonly created_by: string | null;
+  readonly created_at: Date;
+  readonly updated_at: Date;
+}
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0');
+
+/**
+ * A `DATE` as the day it is. The driver gives it as that day's midnight in the process's own zone, so the day is read
+ * back in that zone; read in UTC it would be the day before wherever the zone is ahead of UTC.
+ */
+const dayOf = (date: Date | null): string | null =>
+  date === null
+    ? null
+    : `${String(date.getFullYear())}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+
+const toProject = (row: ProjectRow): Project => ({
+  id: row.id,
+  name: row.name,
+  description: row.description,
+  leadId: row.lead_id,
+  startsOn: dayOf(row.starts_on),
+  dueOn: dayOf(row.due_on),
+  archivedAt: row.archived_at?.toISOString() ?? null,
+  templateName: row.template_name,
+  createdBy: row.created_by,
+  createdAt: row.created_at.toISOString(),
+  updatedAt: row.updated_at.toISOString(),
+});
+
+const typesOf = async (executor: ProjectsDb, projectId: string): Promise<ProjectDetail['types']> =>
+  await executor
+    .selectFrom('project_types')
+    .select(['id', 'name', 'position', 'glyph', 'contains'])
+    .where('project_id', '=', projectId)
+    .orderBy('position')
+    .$narrowType<{ glyph: ProjectDetail['types'][number]['glyph'] }>()
+    .execute();
+
+const statusesOf = async (
+  executor: ProjectsDb,
+  projectId: string,
+): Promise<ProjectDetail['statuses']> =>
+  await executor
+    .selectFrom('project_statuses')
+    .select(['id', 'name', 'position', 'category'])
+    .where('project_id', '=', projectId)
+    .orderBy('position')
+    .execute();
+
+const detailOf = async (executor: ProjectsDb, row: ProjectRow): Promise<ProjectDetail> => ({
+  ...toProject(row),
+  types: await typesOf(executor, row.id),
+  statuses: await statusesOf(executor, row.id),
+});
+
+/** What the trail says of a project: who, what, which one, and for a change from what to what — never its name. */
+const audit = (
+  context: WorkspaceContext,
+  action: 'project.created' | 'project.deleted' | 'project.archived' | 'project.lead_changed',
+  projectId: string,
+  metadata: Readonly<Record<string, string>> = {},
+): AuditEntry => ({
+  workspaceId: context.workspaceId,
+  actorUserId: context.userId,
+  action,
+  targetType: 'project',
+  targetId: projectId,
+  metadata,
+});
+
+/** A lead is someone the project's items could be given to: a current member, or a guest let into projects. */
+const requireLeadable = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  leadId: string,
+): Promise<void> => {
+  if (!(await isAssignable(transaction, context.workspaceId, leadId)))
+    throw invalid('leadId', 'Choose a current member of this workspace.');
+};
+
+/** A due date before the start is refused here, by name, rather than by the table's check as a 500. */
+const requireDatesInOrder = (startsOn: string | null, dueOn: string | null): void => {
+  if (startsOn !== null && dueOn !== null && dueOn < startsOn)
+    throw invalid('dueOn', 'The due date is on or after the start.');
+};
+
+/**
+ * Whether the workspace may hold one more, counted under the workspace's row locked so that two makes at the cap cannot
+ * both be the last.
+ */
+const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
+  await transaction
+    .selectFrom('workspaces')
+    .select('id')
+    .where('id', '=', context.workspaceId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  const held = await transaction
+    .selectFrom('projects')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirstOrThrow();
+  if (Number(held.count) >= PROJECTS_PER_WORKSPACE_MAX) {
+    throw new AppError({
+      code: 'PROJECTS_LIMIT',
+      message: `A workspace holds at most ${String(PROJECTS_PER_WORKSPACE_MAX)} projects, archived ones counted; delete some first.`,
+    });
+  }
+};
+
+/** The language the person reads Purlay in, which a shipped template's names are copied in. */
+const languageOf = async (transaction: ProjectsTx, userId: string): Promise<PushLocale> => {
+  const person = await transaction
+    .selectFrom('users')
+    .select('locale')
+    .where('id', '=', userId)
+    .executeTakeFirst();
+  return person?.locale === 'tr' ? 'tr' : 'en';
+};
+
+export const createProject = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  input: CreateProjectRequest,
+): Promise<ProjectDetail> => {
+  const template = shippedTemplate(input.templateId);
+  if (template === undefined)
+    throw new AppError({ code: 'TEMPLATE_NOT_FOUND', message: 'Template not found.' });
+  const startsOn = input.startsOn ?? null;
+  const dueOn = input.dueOn ?? null;
+  requireDatesInOrder(startsOn, dueOn);
+  const leadId = input.leadId ?? null;
+  if (leadId !== null) await requireLeadable(transaction, context, leadId);
+  await requireRoom(transaction, context);
+  const language = await languageOf(transaction, context.userId);
+  const now = clock.now();
+  // Simple list, the one template a project is made from today, has no ready-made items: the copy is its shape.
+  const { types, statuses } = rowsFromTemplate(template.definition, startsOn, language, () =>
+    newId(now),
+  );
+  const row = await transaction
+    .insertInto('projects')
+    .values({
+      id: newId(now),
+      workspace_id: context.workspaceId,
+      name: input.name.trim(),
+      lead_id: leadId,
+      starts_on: startsOn,
+      due_on: dueOn,
+      template_name: wordsIn(template.name, language),
+      created_by: context.userId,
+      created_at: now,
+      updated_at: now,
+    })
+    .returning(PROJECT_COLUMNS)
+    .executeTakeFirstOrThrow();
+  const owned = { workspace_id: context.workspaceId, project_id: row.id };
+  await transaction
+    .insertInto('project_types')
+    .values(types.map((type) => ({ ...type, ...owned })))
+    .execute();
+  await transaction
+    .insertInto('project_statuses')
+    .values(statuses.map((status) => ({ ...status, ...owned })))
+    .execute();
+  await recordAudit(transaction, clock, audit(context, 'project.created', row.id));
+  return await detailOf(transaction, row);
+};
+
+/** The workspace's projects in use, or only its archived ones, newest first, from the one before `query.before`. */
+export const projectPage = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  query: ProjectQuery,
+): Promise<ProjectPage> => {
+  const limit = limitOf(query);
+  let statement = executor
+    .selectFrom('projects')
+    .select(PROJECT_COLUMNS)
+    .where('workspace_id', '=', context.workspaceId)
+    .where('archived_at', query.archived === true ? 'is not' : 'is', null)
+    .orderBy('id', 'desc')
+    .limit(limit + 1);
+  if (query.before !== undefined) statement = statement.where('id', '<', query.before);
+  const rows = await statement.execute();
+  const page = rows.slice(0, limit);
+  return {
+    data: page.map(toProject),
+    nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null,
+  };
+};
+
+export const projectDetail = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<ProjectDetail> => {
+  requireProjectId(projectId);
+  const row = await executor
+    .selectFrom('projects')
+    .select(PROJECT_COLUMNS)
+    .where('id', '=', projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirst();
+  if (row === undefined) throw projectNotFound();
+  return await detailOf(executor, row);
+};
+
+/**
+ * The project's row, this workspace's, locked for the caller's change. Not `FOR UPDATE`: an item made in the project at
+ * the same moment only reads the row through its key, and need not wait.
+ */
+const lockedProject = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<ProjectRow> => {
+  requireProjectId(projectId);
+  const row = await transaction
+    .selectFrom('projects')
+    .select(PROJECT_COLUMNS)
+    .where('id', '=', projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (row === undefined) throw projectNotFound();
+  return row;
+};
+
+export const updateProject = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  projectId: string,
+  input: UpdateProjectRequest,
+): Promise<ProjectDetail> => {
+  const before = await lockedProject(transaction, context, projectId);
+  const leadChanges = input.leadId !== undefined && input.leadId !== before.lead_id;
+  if (leadChanges) {
+    if (
+      before.lead_id !== context.userId &&
+      !permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE)
+    ) {
+      throw forbidden('Only the project’s lead, or an owner or an admin, can change its lead.');
+    }
+    if (input.leadId !== null && input.leadId !== undefined)
+      await requireLeadable(transaction, context, input.leadId);
+  }
+  requireDatesInOrder(
+    input.startsOn === undefined ? dayOf(before.starts_on) : input.startsOn,
+    input.dueOn === undefined ? dayOf(before.due_on) : input.dueOn,
+  );
+  const now = clock.now();
+  const wasArchived = before.archived_at !== null;
+  const row = await transaction
+    .updateTable('projects')
+    .set({
+      ...(input.name === undefined ? {} : { name: input.name.trim() }),
+      ...(input.description === undefined ? {} : { description: input.description }),
+      ...(input.leadId === undefined ? {} : { lead_id: input.leadId }),
+      ...(input.startsOn === undefined ? {} : { starts_on: input.startsOn }),
+      ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
+      // Archived again keeps when it was first put away.
+      ...(input.archived === undefined
+        ? {}
+        : { archived_at: input.archived ? (before.archived_at ?? now) : null }),
+      updated_at: now,
+    })
+    // By id alone: the row is this workspace's and locked above.
+    .where('id', '=', before.id)
+    .returning(PROJECT_COLUMNS)
+    .executeTakeFirstOrThrow();
+  const isArchived = row.archived_at !== null;
+  if (isArchived !== wasArchived) {
+    await recordAudit(
+      transaction,
+      clock,
+      audit(context, 'project.archived', row.id, {
+        from: String(wasArchived),
+        to: String(isArchived),
+      }),
+    );
+  }
+  if (leadChanges) {
+    await recordAudit(
+      transaction,
+      clock,
+      audit(context, 'project.lead_changed', row.id, {
+        from: before.lead_id ?? '',
+        to: row.lead_id ?? '',
+      }),
+    );
+  }
+  return await detailOf(transaction, row);
+};
+
+/** Whether the caller may delete a project: the one who made it, its lead, or whoever holds the permission to delete any. */
+const mayDelete = (
+  permissions: PermissionTable,
+  context: WorkspaceContext,
+  project: ProjectRow,
+): boolean =>
+  project.created_by === context.userId ||
+  project.lead_id === context.userId ||
+  permissions.holds(context.role, PROJECTS_DELETE_ANY);
+
+export const deleteProject = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  projectId: string,
+): Promise<void> => {
+  const project = await lockedProject(transaction, context, projectId);
+  if (!mayDelete(permissions, context, project)) {
+    throw forbidden(
+      'Only the one who made a project, its lead, or an owner or an admin, can delete it.',
+    );
+  }
+  // Its items, types and statuses go with it, by their keys.
+  await transaction.deleteFrom('projects').where('id', '=', project.id).execute();
+  await recordAudit(transaction, clock, audit(context, 'project.deleted', project.id));
+};
+
+const refused = (refusal: ShapeRefusal): AppError =>
+  refusal.code === 'VALIDATION_FAILED'
+    ? invalid(refusal.field, refusal.says)
+    : new AppError({ code: refusal.code, message: refusal.message });
+
+/**
+ * The ids of the project's rows that items use, the rows locked first: an item made at the same moment checks the row it
+ * names under a key-share lock, so it either committed before this read and is counted, or waits for this change to
+ * commit and then finds its row there or not.
+ */
+const usedIn = async (
+  transaction: ProjectsTx,
+  table: 'project_types' | 'project_statuses',
+  column: 'type_id' | 'status_id',
+  projectId: string,
+): Promise<ReadonlySet<string>> => {
+  await transaction
+    .selectFrom(table)
+    .select('id')
+    .where('project_id', '=', projectId)
+    .forUpdate()
+    .execute();
+  const used = await transaction
+    .selectFrom('work_items')
+    .select((builder) => builder.ref(column).as('used'))
+    .distinct()
+    .where('project_id', '=', projectId)
+    .execute();
+  return new Set(used.map((row) => row.used).filter((id) => id !== null));
+};
+
+/** The plan for a replaced list, or the refusal of it as the error the route answers. */
+const planned = <Row extends { readonly id: string }>(
+  rules: ShapeRules<Row>,
+  current: readonly NoInfer<Row>[],
+  wanted: readonly NoInfer<Wanted<Row>>[],
+  used: ReadonlySet<string>,
+): ShapePlan<Row> => {
+  const plan = shapeChange(rules, current, wanted, used);
+  if ('code' in plan) throw refused(plan);
+  return plan;
+};
+
+export const replaceProjectTypes = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  projectId: string,
+  input: PutProjectTypesRequest,
+): Promise<ProjectDetail> => {
+  const project = await lockedProject(transaction, context, projectId);
+  const used = await usedIn(transaction, 'project_types', 'type_id', project.id);
+  const current = await typesOf(transaction, project.id);
+  const plan = planned(TYPE_RULES, current, input.types, used);
+  const now = clock.now();
+  if (plan.removed.length > 0)
+    await transaction.deleteFrom('project_types').where('id', 'in', plan.removed).execute();
+  for (const { id, ...type } of plan.rows) {
+    if (id === undefined) {
+      await transaction
+        .insertInto('project_types')
+        .values({
+          ...type,
+          id: newId(now),
+          workspace_id: context.workspaceId,
+          project_id: project.id,
+        })
+        .execute();
+    } else {
+      await transaction.updateTable('project_types').set(type).where('id', '=', id).execute();
+    }
+  }
+  return await touched(transaction, project.id, now);
+};
+
+export const replaceProjectStatuses = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  projectId: string,
+  input: PutProjectStatusesRequest,
+): Promise<ProjectDetail> => {
+  const project = await lockedProject(transaction, context, projectId);
+  const used = await usedIn(transaction, 'project_statuses', 'status_id', project.id);
+  const current = await statusesOf(transaction, project.id);
+  const plan = planned(STATUS_RULES, current, input.statuses, used);
+  const now = clock.now();
+  if (plan.removed.length > 0)
+    await transaction.deleteFrom('project_statuses').where('id', 'in', plan.removed).execute();
+  for (const { id, ...status } of plan.rows) {
+    if (id === undefined) {
+      await transaction
+        .insertInto('project_statuses')
+        .values({
+          ...status,
+          id: newId(now),
+          workspace_id: context.workspaceId,
+          project_id: project.id,
+        })
+        .execute();
+    } else {
+      await transaction.updateTable('project_statuses').set(status).where('id', '=', id).execute();
+    }
+  }
+  return await touched(transaction, project.id, now);
+};
+
+/** The project as it is after a change of its shape, marked as changed now. */
+const touched = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  now: Date,
+): Promise<ProjectDetail> => {
+  const row = await transaction
+    .updateTable('projects')
+    .set({ updated_at: now })
+    .where('id', '=', projectId)
+    .returning(PROJECT_COLUMNS)
+    .executeTakeFirstOrThrow();
+  return await detailOf(transaction, row);
+};

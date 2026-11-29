@@ -1234,6 +1234,11 @@ export const en = {
   'audit.action.work_item.status_changed': '{actor} marked an item {to}',
   'audit.action.work_item.assigned': '{actor} changed who an item is given to',
   'audit.action.work_item.deleted': '{actor} deleted an item',
+  'audit.action.project.created': '{actor} made a project',
+  'audit.action.project.deleted': '{actor} deleted a project',
+  'audit.action.project.archived': '{actor} archived a project',
+  'audit.action.project.restored': '{actor} brought a project back from the archive',
+  'audit.action.project.lead_changed': '{actor} changed a project’s lead',
   'audit.kind.issue.created': 'Issue made',
   'audit.kind.issue.status_changed': 'Issue finished or opened again',
   'audit.kind.issue.assigned': 'Issue given to somebody or taken back',
@@ -1242,6 +1247,10 @@ export const en = {
   'audit.kind.work_item.status_changed': 'Item finished or opened again',
   'audit.kind.work_item.assigned': 'Item given to somebody or taken back',
   'audit.kind.work_item.deleted': 'Item deleted',
+  'audit.kind.project.created': 'Project made',
+  'audit.kind.project.deleted': 'Project deleted',
+  'audit.kind.project.archived': 'Project archived or brought back',
+  'audit.kind.project.lead_changed': 'Project lead changed',
   'audit.action.member.role_changed': '{actor} changed {target}’s role from {from} to {to}',
   'audit.action.member.guest_access_changed': '{actor} changed {target}’s guest access',
   'audit.action.member.removed': '{actor} removed {target}',
@@ -2843,6 +2852,14 @@ export const en = {
   'failure.deletionStarted':
     'Too late: the workspace is already being erased, and its deletion can no longer be taken back.',
   'failure.workItemsLimit': 'This workspace holds as many items as it may. Delete some first.',
+  'failure.projectsLimit':
+    'This workspace holds as many projects as it may, archived ones too. Delete some first.',
+  'failure.projectShapeLimit':
+    'A project holds as many types, and as many statuses, as a board has columns for. Remove one first.',
+  'failure.typeInUse':
+    'Items have this type, so it stays, and so does whether it holds other items. Move the items first.',
+  'failure.statusInUse':
+    'Items have this status, so it stays, open or done as it is. Move the items first.',
   'failure.generic': 'Something went wrong on our side. Try again in a moment.',
   'failure.signOut': 'Couldn’t sign you out.',
   'failure.copy': 'Couldn’t copy. Select the text and copy it yourself.',

@@ -144,6 +144,7 @@ const endpointsOf = (
     incidentId: fresh(),
     bookmarkId: fresh(),
     itemId: fresh(),
+    projectId: fresh(),
     webhookId: fresh(),
     outgoingWebhookId: fresh(),
     deliveryId: fresh(),

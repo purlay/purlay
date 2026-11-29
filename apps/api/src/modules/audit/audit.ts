@@ -38,7 +38,14 @@ export interface AuditEntry {
   readonly actorUserId: string | null;
   readonly action: AuditAction;
   readonly targetType:
-    'user' | 'channel' | 'integration' | 'invitation' | 'message' | 'work_item' | 'workspace';
+    | 'user'
+    | 'channel'
+    | 'integration'
+    | 'invitation'
+    | 'message'
+    | 'work_item'
+    | 'project'
+    | 'workspace';
   readonly targetId: string;
   /** What changed, by name: never content, never a token, never an email address. */
   readonly metadata?: Readonly<Record<string, string>>;

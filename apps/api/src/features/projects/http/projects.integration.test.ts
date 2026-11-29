@@ -1,0 +1,843 @@
+/**
+ * Projects over HTTP, on a real database (D-364, design §6.6, §6.7): a project made from a copied template, its pages,
+ * who may change its lead and delete it, its types and statuses replaced whole, the cap, and what a stranger and another
+ * workspace see (nothing).
+ *
+ * @needs-modules projects
+ */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { Value } from '@sinclair/typebox/value';
+import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
+import {
+  PROJECTS_PER_WORKSPACE_MAX,
+  ProjectDetail,
+  ProjectPage,
+  messageId,
+  type Project,
+  type UserRole,
+} from '@purlay/types';
+import { composition } from '../../../composition';
+import { fixedClock } from '../../../platform/clock';
+import { NOW, testDependencies } from '../../../testing/doubles';
+import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { aUniqueSlug } from '../../../testing/users';
+import { createApp } from '../../../ingress/http/app';
+
+afterAll(async () => {
+  await closeIntegrationDatabase();
+});
+
+const ORIGIN = 'https://purlay.test';
+let tick = 0;
+/** Each call a little later than the last, so ids made on one clock still sort in the order they were made. */
+const nextClock = (): ReturnType<typeof fixedClock> =>
+  fixedClock(new Date(NOW.getTime() + (tick += 5)));
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+const caller = (db: Executor) => {
+  return async (
+    method: string,
+    path: string,
+    who: SignedInUser | null,
+    body?: unknown,
+  ): Promise<Answer> => {
+    const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+    const headers: Record<string, string> = who === null ? {} : { cookie: who.cookie };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const response = await app.handle(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+    const text = await response.text();
+    return { status: response.status, body: text === '' ? null : (JSON.parse(text) as unknown) };
+  };
+};
+
+const code = (answer: Answer): unknown =>
+  (answer.body as { error?: { code?: string } }).error?.code;
+
+const fields = (answer: Answer): readonly string[] =>
+  Object.keys(
+    (answer.body as { error?: { details?: { fields?: Record<string, string> } } }).error?.details
+      ?.fields ?? {},
+  );
+
+interface Workspace {
+  readonly id: string;
+  readonly path: string;
+  readonly people: Readonly<Record<string, SignedInUser>>;
+}
+
+/** A workspace whose members have the roles given. */
+const aWorkspace = async (
+  db: Executor,
+  roles: Readonly<Record<string, UserRole>>,
+): Promise<Workspace> => {
+  const workspace = await db
+    .insertInto('workspaces')
+    .values({ name: 'Projects', slug: aUniqueSlug('pj') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const people: Record<string, SignedInUser> = {};
+  for (const [name, role] of Object.entries(roles)) {
+    const person = await aSignedInUser(db, nextClock(), name);
+    people[name] = person;
+    await db
+      .insertInto('workspace_members')
+      .values({ workspace_id: workspace.id, user_id: person.userId, role })
+      .execute();
+  }
+  return { id: workspace.id, path: `/api/workspaces/${workspace.id}/projects`, people };
+};
+
+const person = (workspace: Workspace, name: string): SignedInUser => {
+  const found = workspace.people[name];
+  if (found === undefined) throw new Error(`no ${name}`);
+  return found;
+};
+
+/** A project made through the route, as `who`, from Simple list. */
+const aProject = async (
+  call: ReturnType<typeof caller>,
+  workspace: Workspace,
+  who: SignedInUser,
+  more: Readonly<Record<string, unknown>> = {},
+): Promise<ProjectDetail> => {
+  const made = await call('POST', workspace.path, who, {
+    templateId: 'simple-list',
+    name: 'Launch',
+    ...more,
+  });
+  expect(made.status).toBe(201);
+  return made.body as ProjectDetail;
+};
+
+/** An item in the project, in its first type and the status given, written as the items' own routes will. */
+const anItemIn = async (
+  db: Executor,
+  workspace: Workspace,
+  project: ProjectDetail,
+  statusId: string,
+): Promise<string> => {
+  const id = messageId(nextClock().now());
+  const status = project.statuses.find((candidate) => candidate.id === statusId);
+  await db
+    .insertInto('work_items')
+    .values({
+      id,
+      workspace_id: workspace.id,
+      title: 'An item',
+      project_id: project.id,
+      type_id: project.types[0]?.id ?? '',
+      status_id: statusId,
+      state: status?.category ?? 'open',
+    })
+    .execute();
+  return id;
+};
+
+const trailOf = async (
+  db: Executor,
+  workspaceId: string,
+): Promise<
+  readonly { action: string; actor: string | null; target: string | null; metadata: unknown }[]
+> =>
+  (
+    await db
+      .selectFrom('audit_log')
+      .select(['action', 'actor_user_id', 'target_type', 'target_id', 'metadata'])
+      .where('workspace_id', '=', workspaceId)
+      .where('target_type', '=', 'project')
+      .orderBy('id')
+      .execute()
+  ).map((row) => ({
+    action: row.action,
+    actor: row.actor_user_id,
+    target: row.target_id,
+    metadata: row.metadata,
+  }));
+
+describe('integration: making a project', () => {
+  test('a member makes one from Simple list: its one type and two statuses, its dates exact, the name trimmed', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const bob = person(w, 'bob');
+      const made = await call('POST', w.path, bob, {
+        templateId: 'simple-list',
+        name: '  Proje İşleri 🚀  ',
+        startsOn: '2026-12-01',
+        dueOn: '2027-01-31',
+      });
+      expect(made.status).toBe(201);
+      expect(Value.Check(ProjectDetail, made.body)).toBe(true);
+      const project = made.body as ProjectDetail;
+      expect(project).toMatchObject({
+        name: 'Proje İşleri 🚀',
+        description: '',
+        leadId: null,
+        startsOn: '2026-12-01',
+        dueOn: '2027-01-31',
+        archivedAt: null,
+        templateName: 'Simple list',
+        createdBy: bob.userId,
+      });
+      expect(project.types).toEqual([
+        {
+          id: expect.any(String) as string,
+          name: 'Task',
+          position: 0,
+          glyph: 'task',
+          contains: false,
+        },
+      ]);
+      expect(project.statuses).toEqual([
+        { id: expect.any(String) as string, name: 'To do', position: 0, category: 'open' },
+        { id: expect.any(String) as string, name: 'Done', position: 1, category: 'done' },
+      ]);
+      // The row says the same days, read by the database itself rather than through a driver's idea of midnight.
+      const row = await db
+        .selectFrom('projects')
+        .select([
+          'workspace_id',
+          'name',
+          sql<string>`to_char(starts_on, 'YYYY-MM-DD')`.as('starts'),
+          sql<string>`to_char(due_on, 'YYYY-MM-DD')`.as('due'),
+        ])
+        .where('id', '=', project.id)
+        .executeTakeFirstOrThrow();
+      expect(row).toEqual({
+        workspace_id: w.id,
+        name: 'Proje İşleri 🚀',
+        starts: '2026-12-01',
+        due: '2027-01-31',
+      });
+      // Read again, it is what the make answered.
+      const read = await call('GET', `${w.path}/${project.id}`, bob);
+      expect(read).toEqual({ status: 200, body: project });
+      expect(await trailOf(db, w.id)).toEqual([
+        { action: 'project.created', actor: bob.userId, target: project.id, metadata: {} },
+      ]);
+    });
+  });
+
+  test('the names are copied in the language of the one who makes it, and are the project’s from then on', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      await db.updateTable('users').set({ locale: 'tr' }).where('id', '=', ada.userId).execute();
+      const project = await aProject(call, w, ada, { leadId: ada.userId });
+      expect(project.leadId).toBe(ada.userId);
+      expect(project.templateName).toBe('Basit liste');
+      expect(project.types.map((type) => type.name)).toEqual(['Görev']);
+      expect(project.statuses.map((status) => status.name)).toEqual(['Yapılacak', 'Bitti']);
+    });
+  });
+
+  test('refuses what the contract and the template refuse, naming the field and writing nothing', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const outsider = await aSignedInUser(db, nextClock(), 'outsider');
+      const bad: readonly [string, Readonly<Record<string, unknown>>][] = [
+        ['name', { name: '' }],
+        ['name', { name: '   ' }],
+        ['name', { name: 'x'.repeat(121) }],
+        ['name', { name: 'gpj‮exe' }],
+        ['startsOn', { startsOn: '2026-02-30' }],
+        ['dueOn', { dueOn: 'tomorrow' }],
+        ['dueOn', { startsOn: '2026-12-02', dueOn: '2026-12-01' }],
+        ['leadId', { leadId: outsider.userId }],
+        ['colour', { colour: 'red' }],
+      ];
+      for (const [field, change] of bad) {
+        const body = { templateId: 'simple-list', name: 'Launch', ...change };
+        const answer = await call('POST', w.path, ada, body);
+        expect({ body, status: answer.status, code: code(answer), fields: fields(answer) }).toEqual(
+          {
+            body,
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            fields: [field],
+          },
+        );
+      }
+      const unknown = await call('POST', w.path, ada, { templateId: 'kanban', name: 'Launch' });
+      expect({ status: unknown.status, code: code(unknown) }).toEqual({
+        status: 404,
+        code: 'TEMPLATE_NOT_FOUND',
+      });
+      const count = await db
+        .selectFrom('projects')
+        .select('id')
+        .where('workspace_id', '=', w.id)
+        .execute();
+      expect(count).toEqual([]);
+      // The longest name is kept whole, in characters; a start and a due on the same day are in order.
+      const longest = await aProject(call, w, ada, {
+        name: 'ğ'.repeat(120),
+        startsOn: '2026-12-01',
+        dueOn: '2026-12-01',
+      });
+      expect(longest.name).toHaveLength(120);
+    });
+  });
+});
+
+describe('integration: how many projects a workspace may hold', () => {
+  test('the 501st is refused PROJECTS_LIMIT, an archived one counts, one deleted makes room, another workspace is its own count', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const other = await aWorkspace(db, { bob: 'owner' });
+      const ada = person(w, 'ada');
+      await sql`
+        insert into projects (id, workspace_id, name, archived_at)
+        select ('0199155c-6200-7b7f-8c11-' || lpad(to_hex(n), 12, '0'))::uuid, ${w.id}, 'filler',
+               case when n = 1 then now() end
+        from generate_series(1, ${PROJECTS_PER_WORKSPACE_MAX}) as n`.execute(db);
+      const refused = await call('POST', w.path, ada, { templateId: 'simple-list', name: 'More' });
+      expect({ status: refused.status, code: code(refused) }).toEqual({
+        status: 409,
+        code: 'PROJECTS_LIMIT',
+      });
+      await aProject(call, other, person(other, 'bob'));
+      expect(
+        (await call('DELETE', `${w.path}/0199155c-6200-7b7f-8c11-000000000001`, ada)).status,
+      ).toBe(204);
+      await aProject(call, w, ada);
+    });
+  });
+});
+
+describe('integration: the list of projects', () => {
+  test('pages newest first by id: a page of one, a full page, and a page and one; archived ones apart', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const page = async (query: string): Promise<ProjectPage> => {
+        const answer = await call('GET', `${w.path}${query}`, ada);
+        expect(answer.status).toBe(200);
+        expect(Value.Check(ProjectPage, answer.body)).toBe(true);
+        return answer.body as ProjectPage;
+      };
+      const ids = (listed: ProjectPage): readonly string[] => listed.data.map((p) => p.id);
+      expect(await page('')).toEqual({ data: [], nextCursor: null });
+
+      const first = await aProject(call, w, ada, { name: 'First' });
+      expect(await page('?limit=2')).toEqual({
+        data: [expect.objectContaining({ id: first.id, name: 'First' }) as never],
+        nextCursor: null,
+      });
+      // A project in the list is the project without its shape.
+      expect((await page('')).data[0]).not.toHaveProperty('types');
+      const second = await aProject(call, w, ada, { name: 'Second' });
+      expect(await page('?limit=2')).toMatchObject({ nextCursor: null });
+      expect(ids(await page('?limit=2'))).toEqual([second.id, first.id]);
+      const third = await aProject(call, w, ada, { name: 'Third' });
+      const one = await page('?limit=2');
+      expect(ids(one)).toEqual([third.id, second.id]);
+      expect(one.nextCursor).toBe(second.id);
+      expect(await page(`?limit=2&before=${second.id}`)).toEqual({
+        data: [expect.objectContaining({ id: first.id }) as never],
+        nextCursor: null,
+      });
+
+      const archived = await call('PATCH', `${w.path}/${second.id}`, ada, { archived: true });
+      expect((archived.body as Project).archivedAt).toEqual(expect.any(String) as string);
+      expect(ids(await page(''))).toEqual([third.id, first.id]);
+      expect(ids(await page('?archived=false'))).toEqual([third.id, first.id]);
+      expect(ids(await page('?archived=true'))).toEqual([second.id]);
+      for (const query of ['?archived=yes', '?limit=0', '?before=nope', '?colour=red']) {
+        expect((await call('GET', `${w.path}${query}`, ada)).status).toBe(400);
+      }
+    });
+  });
+
+  test('a project of another workspace is not found through this one, for a member of both', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const a = await aWorkspace(db, { ada: 'owner' });
+      const b = await aWorkspace(db, { bea: 'owner' });
+      const ada = person(a, 'ada');
+      const theirs = await aProject(call, b, person(b, 'bea'), { name: 'Theirs' });
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: b.id, user_id: ada.userId, role: 'owner' })
+        .execute();
+      expect(((await call('GET', a.path, ada)).body as ProjectPage).data).toEqual([]);
+      for (const id of [theirs.id, 'not-a-uuid', '00000000-0000-7000-8000-000000000000']) {
+        for (const [method, path, body] of [
+          ['GET', `${a.path}/${id}`, undefined],
+          ['PATCH', `${a.path}/${id}`, { name: 'Hijacked' }],
+          ['DELETE', `${a.path}/${id}`, undefined],
+          [
+            'PUT',
+            `${a.path}/${id}/statuses`,
+            {
+              statuses: [
+                { name: 'Done', category: 'done' },
+                { name: 'To do', category: 'open' },
+              ],
+            },
+          ],
+          [
+            'PUT',
+            `${a.path}/${id}/types`,
+            { types: [{ name: 'Task', glyph: 'task', contains: false }] },
+          ],
+        ] as const) {
+          const answer = await call(method, path, ada, body);
+          expect({ method, path, status: answer.status, code: code(answer) }).toEqual({
+            method,
+            path,
+            status: 404,
+            code: 'PROJECT_NOT_FOUND',
+          });
+        }
+      }
+      expect((await call('GET', `${b.path}/${theirs.id}`, ada)).body).toMatchObject({
+        name: 'Theirs',
+      });
+    });
+  });
+});
+
+describe('integration: changing a project', () => {
+  test('any member changes its words, dates and archive mark; a repeated change records nothing more', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const bob = person(w, 'bob');
+      const project = await aProject(call, w, person(w, 'ada'), { startsOn: '2026-12-01' });
+      const path = `${w.path}/${project.id}`;
+      const change = {
+        name: 'Ofis taşıma',
+        description: 'Iğdır ışık\nikinci satır',
+        dueOn: '2026-12-31',
+        archived: true,
+      };
+      const changed = await call('PATCH', path, bob, change);
+      expect(changed.status).toBe(200);
+      expect(Value.Check(ProjectDetail, changed.body)).toBe(true);
+      expect(changed.body).toMatchObject({
+        name: 'Ofis taşıma',
+        description: 'Iğdır ışık\nikinci satır',
+        startsOn: '2026-12-01',
+        dueOn: '2026-12-31',
+        archivedAt: expect.any(String) as string,
+      });
+      const again = await call('PATCH', path, bob, change);
+      expect(again.status).toBe(200);
+      expect({ ...(again.body as Project), updatedAt: '' }).toEqual({
+        ...(changed.body as Project),
+        updatedAt: '',
+      });
+      const restored = await call('PATCH', path, bob, { archived: false, startsOn: null });
+      expect(restored.body).toMatchObject({ archivedAt: null, startsOn: null });
+      expect(
+        (await trailOf(db, w.id)).filter((entry) => entry.action === 'project.archived'),
+      ).toEqual([
+        {
+          action: 'project.archived',
+          actor: bob.userId,
+          target: project.id,
+          metadata: { from: 'false', to: 'true' },
+        },
+        {
+          action: 'project.archived',
+          actor: bob.userId,
+          target: project.id,
+          metadata: { from: 'true', to: 'false' },
+        },
+      ]);
+    });
+  });
+
+  test('refuses an empty change, dates out of order with what is stored, and a field the contract does not know', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aProject(call, w, ada, { startsOn: '2026-12-10' });
+      const path = `${w.path}/${project.id}`;
+      for (const [body, field] of [
+        [{}, 'body'],
+        [{ dueOn: '2026-12-09' }, 'dueOn'],
+        [{ startsOn: '2026-12-20', dueOn: '2026-12-19' }, 'dueOn'],
+        [{ name: 'a⁦b' }, 'name'],
+        [{ description: 'x'.repeat(10_001) }, 'description'],
+        [{ leadId: 'nobody' }, 'leadId'],
+        [{ templateName: 'Mine' }, 'templateName'],
+      ] as const) {
+        const answer = await call('PATCH', path, ada, body);
+        expect({ body, status: answer.status, fields: fields(answer) }).toEqual({
+          body,
+          status: 400,
+          fields: [field],
+        });
+      }
+      expect((await call('PATCH', path, ada, { dueOn: '2026-12-10' })).status).toBe(200);
+    });
+  });
+
+  test('the lead is changed by the lead or an admin, not by another member, and only ever to a current member', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, {
+        olga: 'owner',
+        adam: 'admin',
+        lena: 'member',
+        bob: 'member',
+        carol: 'member',
+      });
+      const [adam, lena, bob, carol] = ['adam', 'lena', 'bob', 'carol'].map((name) =>
+        person(w, name),
+      );
+      if (adam === undefined || lena === undefined || bob === undefined || carol === undefined)
+        throw new Error('people missing');
+      const outsider = await aSignedInUser(db, nextClock(), 'outsider');
+      const led = await aProject(call, w, bob, { leadId: lena.userId });
+      const path = `${w.path}/${led.id}`;
+
+      const refused = await call('PATCH', path, bob, { leadId: bob.userId });
+      expect({ status: refused.status, code: code(refused) }).toEqual({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      // Naming the lead it already has changes nothing, so asks nothing.
+      expect(
+        (await call('PATCH', path, bob, { leadId: lena.userId, name: 'Renamed' })).status,
+      ).toBe(200);
+      const byLead = await call('PATCH', path, lena, { leadId: carol.userId });
+      expect({ status: byLead.status, lead: (byLead.body as Project).leadId }).toEqual({
+        status: 200,
+        lead: carol.userId,
+      });
+      expect((await call('PATCH', path, lena, { leadId: lena.userId })).status).toBe(403);
+      const byAdmin = await call('PATCH', path, adam, { leadId: null });
+      expect({ status: byAdmin.status, lead: (byAdmin.body as Project).leadId }).toEqual({
+        status: 200,
+        lead: null,
+      });
+      // With no lead, nobody but an admin or the owner names one.
+      expect((await call('PATCH', path, bob, { leadId: bob.userId })).status).toBe(403);
+      const toOutsider = await call('PATCH', path, adam, { leadId: outsider.userId });
+      expect({ status: toOutsider.status, fields: fields(toOutsider) }).toEqual({
+        status: 400,
+        fields: ['leadId'],
+      });
+      expect((await call('PATCH', path, adam, { leadId: bob.userId })).status).toBe(200);
+
+      expect(
+        (await trailOf(db, w.id))
+          .filter((entry) => entry.action === 'project.lead_changed')
+          .map((entry) => [entry.actor, entry.metadata]),
+      ).toEqual([
+        [lena.userId, { from: lena.userId, to: carol.userId }],
+        [adam.userId, { from: carol.userId, to: '' }],
+        [adam.userId, { from: '', to: bob.userId }],
+      ]);
+    });
+  });
+});
+
+describe('integration: a project’s statuses and types', () => {
+  test('a PUT of statuses reorders, renames, adds and removes, keeping the ids it names', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const bob = person(w, 'bob');
+      const project = await aProject(call, w, person(w, 'ada'));
+      const [todo, done] = project.statuses;
+      if (todo === undefined || done === undefined) throw new Error('Simple list has two statuses');
+      const path = `${w.path}/${project.id}/statuses`;
+
+      const swapped = await call('PUT', path, bob, {
+        statuses: [
+          { id: done.id, name: 'Bitti', category: 'done' },
+          { id: todo.id, name: 'To do', category: 'open' },
+          { name: 'Waiting', category: 'open' },
+        ],
+      });
+      expect(swapped.status).toBe(200);
+      expect(Value.Check(ProjectDetail, swapped.body)).toBe(true);
+      const statuses = (swapped.body as ProjectDetail).statuses;
+      expect(statuses.map((status) => [status.id, status.name, status.position])).toEqual([
+        [done.id, 'Bitti', 0],
+        [todo.id, 'To do', 1],
+        [expect.any(String) as string, 'Waiting', 2],
+      ]);
+      const waiting = statuses[2];
+      if (waiting === undefined) throw new Error('Waiting was not added');
+      expect((await call('GET', `${w.path}/${project.id}`, bob)).body).toMatchObject({ statuses });
+
+      const removed = await call('PUT', path, bob, {
+        statuses: [
+          { id: todo.id, name: 'To do', category: 'open' },
+          { id: done.id, name: 'Done', category: 'done' },
+        ],
+      });
+      expect((removed.body as ProjectDetail).statuses.map((status) => status.id)).toEqual([
+        todo.id,
+        done.id,
+      ]);
+      const left = await db
+        .selectFrom('project_statuses')
+        .select('id')
+        .where('id', '=', waiting.id)
+        .execute();
+      expect(left).toEqual([]);
+    });
+  });
+
+  test('a status or type in use stays, with its category or what it contains; and the limits hold', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aProject(call, w, ada);
+      const other = await aProject(call, w, ada, { name: 'Other' });
+      const [todo, done] = project.statuses;
+      const [task] = project.types;
+      if (todo === undefined || done === undefined || task === undefined)
+        throw new Error('Simple list has a type and two statuses');
+      await anItemIn(db, w, project, todo.id);
+      const statuses = `${w.path}/${project.id}/statuses`;
+      const types = `${w.path}/${project.id}/types`;
+      const refusals: readonly (readonly [string, unknown, number, string])[] = [
+        [
+          statuses,
+          {
+            statuses: [
+              { name: 'Open', category: 'open' },
+              { id: done.id, name: 'Done', category: 'done' },
+            ],
+          },
+          409,
+          'STATUS_IN_USE',
+        ],
+        [
+          statuses,
+          {
+            statuses: [
+              { id: todo.id, name: 'To do', category: 'done' },
+              { name: 'Open', category: 'open' },
+            ],
+          },
+          409,
+          'STATUS_IN_USE',
+        ],
+        [
+          statuses,
+          { statuses: [{ id: todo.id, name: 'To do', category: 'open' }] },
+          400,
+          'VALIDATION_FAILED',
+        ],
+        [
+          statuses,
+          {
+            statuses: [
+              { id: todo.id, name: 'To do', category: 'open' },
+              { id: other.statuses[1]?.id, name: 'Done', category: 'done' },
+            ],
+          },
+          400,
+          'VALIDATION_FAILED',
+        ],
+        [
+          statuses,
+          {
+            statuses: [
+              { id: todo.id, name: 'To do', category: 'open' },
+              ...Array.from({ length: 12 }, (_, at) => ({
+                name: `Done ${String(at)}`,
+                category: 'done',
+              })),
+            ],
+          },
+          409,
+          'PROJECT_SHAPE_LIMIT',
+        ],
+        [
+          statuses,
+          {
+            statuses: [
+              { id: todo.id, name: '', category: 'open' },
+              { name: 'Done', category: 'done' },
+            ],
+          },
+          400,
+          'VALIDATION_FAILED',
+        ],
+        [types, { types: [{ name: 'Bug', glyph: 'bug', contains: false }] }, 409, 'TYPE_IN_USE'],
+        [
+          types,
+          { types: [{ id: task.id, name: 'Task', glyph: 'task', contains: true }] },
+          409,
+          'TYPE_IN_USE',
+        ],
+        [types, { types: [] }, 400, 'VALIDATION_FAILED'],
+        [
+          types,
+          { types: [{ id: task.id, name: 'Task', glyph: 'rocket', contains: false }] },
+          400,
+          'VALIDATION_FAILED',
+        ],
+        [
+          types,
+          {
+            types: Array.from({ length: 13 }, (_, at) => ({
+              name: `Type ${String(at)}`,
+              glyph: 'item',
+              contains: false,
+            })),
+          },
+          409,
+          'PROJECT_SHAPE_LIMIT',
+        ],
+      ];
+      for (const [path, body, status, refusal] of refusals) {
+        const answer = await call('PUT', path, ada, body);
+        expect({ body, status: answer.status, code: code(answer) }).toEqual({
+          body,
+          status,
+          code: refusal,
+        });
+      }
+      const renamed = await call('PUT', types, ada, {
+        types: [
+          { id: task.id, name: 'Hata', glyph: 'bug', contains: false },
+          { name: 'Aşama', glyph: 'stage', contains: true },
+        ],
+      });
+      expect(renamed.status).toBe(200);
+      expect((renamed.body as ProjectDetail).types).toEqual([
+        { id: task.id, name: 'Hata', position: 0, glyph: 'bug', contains: false },
+        {
+          id: expect.any(String) as string,
+          name: 'Aşama',
+          position: 1,
+          glyph: 'stage',
+          contains: true,
+        },
+      ]);
+    });
+  });
+});
+
+describe('integration: deleting a project', () => {
+  test('its creator, its lead or an admin deletes it with its items; another member may not; again is not found', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, {
+        olga: 'owner',
+        adam: 'admin',
+        cleo: 'member',
+        lena: 'member',
+        bob: 'member',
+      });
+      const [adam, cleo, lena, bob] = ['adam', 'cleo', 'lena', 'bob'].map((name) =>
+        person(w, name),
+      );
+      if (adam === undefined || cleo === undefined || lena === undefined || bob === undefined)
+        throw new Error('people missing');
+      const byCreator = await aProject(call, w, cleo, { leadId: lena.userId });
+      const byLead = await aProject(call, w, cleo, { leadId: lena.userId });
+      const byAdmin = await aProject(call, w, cleo);
+      const item = await anItemIn(db, w, byCreator, byCreator.statuses[0]?.id ?? '');
+
+      const refused = await call('DELETE', `${w.path}/${byCreator.id}`, bob);
+      expect({ status: refused.status, code: code(refused) }).toEqual({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      expect((await call('DELETE', `${w.path}/${byCreator.id}`, cleo)).status).toBe(204);
+      expect((await call('DELETE', `${w.path}/${byLead.id}`, lena)).status).toBe(204);
+      expect((await call('DELETE', `${w.path}/${byAdmin.id}`, adam)).status).toBe(204);
+      const again = await call('DELETE', `${w.path}/${byCreator.id}`, cleo);
+      expect({ status: again.status, code: code(again) }).toEqual({
+        status: 404,
+        code: 'PROJECT_NOT_FOUND',
+      });
+
+      const items = await db.selectFrom('work_items').select('id').where('id', '=', item).execute();
+      expect(items).toEqual([]);
+      const shapes = await db
+        .selectFrom('project_statuses')
+        .select('id')
+        .where('project_id', 'in', [byCreator.id, byLead.id, byAdmin.id])
+        .execute();
+      expect(shapes).toEqual([]);
+      expect(
+        (await trailOf(db, w.id))
+          .filter((entry) => entry.action === 'project.deleted')
+          .map((entry) => [entry.actor, entry.target]),
+      ).toEqual([
+        [cleo.userId, byCreator.id],
+        [lena.userId, byLead.id],
+        [adam.userId, byAdmin.id],
+      ]);
+    });
+  });
+});
+
+describe('integration: who reaches the routes', () => {
+  test('a session is asked for, and a stranger to the workspace finds nothing, on every route', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const project = await aProject(call, w, person(w, 'ada'), { name: 'Private' });
+      const stranger = await aSignedInUser(db, nextClock(), 'stranger');
+      const one = `${w.path}/${project.id}`;
+      const routes: readonly (readonly [string, string, unknown?])[] = [
+        ['GET', w.path],
+        ['POST', w.path, { templateId: 'simple-list', name: 'x' }],
+        ['GET', one],
+        ['PATCH', one, { name: 'x' }],
+        ['DELETE', one],
+        ['PUT', `${one}/types`, { types: [{ name: 'Task', glyph: 'task', contains: false }] }],
+        [
+          'PUT',
+          `${one}/statuses`,
+          {
+            statuses: [
+              { name: 'To do', category: 'open' },
+              { name: 'Done', category: 'done' },
+            ],
+          },
+        ],
+      ];
+      for (const [method, path, body] of routes) {
+        expect({ method, path, status: (await call(method, path, null, body)).status }).toEqual({
+          method,
+          path,
+          status: 401,
+        });
+        const answer = await call(method, path, stranger, body);
+        expect({ method, path, status: answer.status, code: code(answer) }).toEqual({
+          method,
+          path,
+          status: 404,
+          code: 'WORKSPACE_NOT_FOUND',
+        });
+      }
+      const row = await db
+        .selectFrom('projects')
+        .select('name')
+        .where('id', '=', project.id)
+        .executeTakeFirstOrThrow();
+      expect(row).toEqual({ name: 'Private' });
+    });
+  });
+});

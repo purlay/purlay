@@ -47,6 +47,15 @@ describe('the error contract', () => {
     expect(statusFor('WORK_ITEMS_LIMIT')).toBe(409);
   });
 
+  test('the refusals of projects: absent is 404; past a limit, or a type or status in use, is 409', () => {
+    expect(statusFor('PROJECT_NOT_FOUND')).toBe(404);
+    expect(statusFor('TEMPLATE_NOT_FOUND')).toBe(404);
+    expect(statusFor('PROJECTS_LIMIT')).toBe(409);
+    expect(statusFor('PROJECT_SHAPE_LIMIT')).toBe(409);
+    expect(statusFor('TYPE_IN_USE')).toBe(409);
+    expect(statusFor('STATUS_IN_USE')).toBe(409);
+  });
+
   test('every code has a status, and it is one API.md allows', () => {
     expect(codes.length).toBeGreaterThan(0);
     // The table was read: a pattern that matched nothing would allow nothing and

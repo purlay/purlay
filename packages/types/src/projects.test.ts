@@ -1,9 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { Value } from '@sinclair/typebox/value';
 import './formats';
 import {
+  CreateProjectRequest,
   CreateWorkItemRequest,
   PROJECTS_PER_WORKSPACE_MAX,
+  PutProjectStatusesRequest,
+  TemplateDefinition,
+  UpdateProjectRequest,
+  WORK_ITEM_GLYPHS,
   STATUSES_PER_PROJECT_MAX,
   TEMPLATE_DEFINITION_MAX_BYTES,
   TEMPLATE_ITEMS_MAX,
@@ -84,5 +90,58 @@ describe('a work item on the wire', () => {
     const withStatus: Record<string, unknown> = { ...item, status: 'open' };
     delete withStatus['state'];
     expect(Value.Check(WorkItem, withStatus)).toBe(false);
+  });
+});
+
+describe('a project on the wire', () => {
+  test('a new one names its template and takes a Turkish name with an emoji; its dates are days that exist', () => {
+    const made = { templateId: 'simple-list', name: 'Proje İşleri 🚀' };
+    expect(Value.Check(CreateProjectRequest, made)).toBe(true);
+    expect(
+      Value.Check(CreateProjectRequest, { ...made, startsOn: '2028-02-29', dueOn: null }),
+    ).toBe(true);
+    expect(Value.Check(CreateProjectRequest, { ...made, startsOn: '2026-02-30' })).toBe(false);
+    expect(Value.Check(CreateProjectRequest, { ...made, name: 'gpj\u202Eexe' })).toBe(false);
+    expect(Value.Check(CreateProjectRequest, { ...made, name: 'x'.repeat(121) })).toBe(false);
+    expect(Value.Check(CreateProjectRequest, { name: 'No template' })).toBe(false);
+  });
+
+  test('a change changes something, and a list of statuses is not empty', () => {
+    expect(Value.Check(UpdateProjectRequest, {})).toBe(false);
+    expect(Value.Check(UpdateProjectRequest, { archived: true })).toBe(true);
+    expect(Value.Check(PutProjectStatusesRequest, { statuses: [] })).toBe(false);
+    expect(
+      Value.Check(PutProjectStatusesRequest, {
+        statuses: [{ name: 'Yapılacak', category: 'open' }],
+      }),
+    ).toBe(true);
+  });
+
+  test('a template definition names its types, statuses and items by keys, and an item’s date by an offset', () => {
+    const definition = {
+      version: 1,
+      types: [{ key: 'stage', name: 'Aşama', glyph: 'stage', contains: true }],
+      statuses: [{ key: 'done', name: 'Bitti', category: 'done' }],
+      items: [{ key: 'plan', typeKey: 'stage', title: 'Plan', dueOffsetDays: 14 }],
+    };
+    expect(Value.Check(TemplateDefinition, definition)).toBe(true);
+    expect(
+      Value.Check(TemplateDefinition, {
+        ...definition,
+        items: [{ key: 'plan', typeKey: 'stage', title: 'Plan', dueOffsetDays: -1 }],
+      }),
+    ).toBe(false);
+    expect(Value.Check(TemplateDefinition, { ...definition, version: 2 })).toBe(false);
+  });
+
+  test('the glyphs a type may have are the ones the database lets a type hold', () => {
+    const migration = readFileSync(
+      'packages/db/migrations/projects/0003_projects_tables.sql',
+      'utf8',
+    );
+    const known = /CHECK \(glyph IN \(([^)]*)\)\)/.exec(migration)?.[1] ?? '';
+    expect([...known.matchAll(/'([a-z]+)'/g)].map((match) => match[1])).toEqual([
+      ...WORK_ITEM_GLYPHS,
+    ]);
   });
 });

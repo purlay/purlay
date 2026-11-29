@@ -83,6 +83,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly bookmarkId: string;
   /** A work item of the workspace: what changing and deleting one act on (D-254, D-364). */
   readonly itemId: string;
+  /** A project of the workspace, made from Simple list: what reading, changing and deleting one act on (D-364). */
+  readonly projectId: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -119,6 +121,7 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'incidentId') return ids.incidentId;
     if (name === 'bookmarkId') return ids.bookmarkId;
     if (name === 'itemId') return ids.itemId;
+    if (name === 'projectId') return ids.projectId;
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
     if (name === 'deliveryId') return ids.deliveryId;
     if (name === 'webhookId') return ids.webhookId;
@@ -866,6 +869,59 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   'DELETE /api/workspaces/:workspaceId/work-items/:itemId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
+  },
+  'GET /api/workspaces/:workspaceId/projects': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
+  },
+  'POST /api/workspaces/:workspaceId/projects': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ templateId: 'simple-list', name: 'Crossing' }),
+    visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
+  },
+  'GET /api/workspaces/:workspaceId/projects/:projectId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/projects/:projectId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ name: 'Crossed' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project; no channel is named or listed',
+    },
+  },
+  // The whole list, new rows only: the project's own are removed, as nothing uses them, so the owner's request succeeds.
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/types': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ types: [{ name: 'Crossing', glyph: 'task', contains: false }] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/statuses': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({
+      statuses: [
+        { name: 'Open', category: 'open' },
+        { name: 'Closed', category: 'done' },
+      ],
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project; no channel is named or listed',
+    },
   },
   'GET /api/workspaces/:workspaceId/inbox': {
     refusal: 'WORKSPACE_NOT_FOUND',

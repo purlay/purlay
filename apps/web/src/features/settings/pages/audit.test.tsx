@@ -760,6 +760,38 @@ describe('the audit log', () => {
     view.unmount();
   });
 
+  test('a project made, archived, brought back, given a lead and deleted is said by who and what, never by its name (D-364)', async () => {
+    const project = { targetType: 'project', targetId: entryId(61) } as const;
+    const entries = page([
+      anEntry(5, { action: 'project.created', ...project }),
+      anEntry(4, {
+        action: 'project.archived',
+        ...project,
+        metadata: { from: 'false', to: 'true' },
+      }),
+      anEntry(3, {
+        action: 'project.archived',
+        ...project,
+        metadata: { from: 'true', to: 'false' },
+      }),
+      anEntry(2, {
+        action: 'project.lead_changed',
+        ...project,
+        metadata: { from: '', to: IDS.alice },
+      }),
+      anEntry(1, { action: 'project.deleted', ...project }),
+    ]);
+    const view = await openPage({ audit: () => Promise.resolve(entries) });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} made a project`,
+      `${ME.displayName} archived a project`,
+      `${ME.displayName} brought a project back from the archive`,
+      `${ME.displayName} changed a project’s lead`,
+      `${ME.displayName} deleted a project`,
+    ]);
+    view.unmount();
+  });
+
   test('the issues module’s actions, history since projects absorbed it, are still said by who did them and to what, never by words, in English and in Turkish (D-254, D-364)', async () => {
     const entries = page([
       anEntry(6, { action: 'issue.created', targetType: 'issue', targetId: entryId(60) }),

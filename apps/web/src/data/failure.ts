@@ -36,6 +36,10 @@ export type FailureKey =
   | 'failure.refused'
   | 'failure.deletionStarted'
   | 'failure.workItemsLimit'
+  | 'failure.projectsLimit'
+  | 'failure.projectShapeLimit'
+  | 'failure.typeInUse'
+  | 'failure.statusInUse'
   | 'failure.savedLimit'
   | 'failure.pinsLimit'
   | 'failure.bookmarksLimit'
@@ -133,6 +137,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'BOOKMARK_NOT_FOUND':
     case 'MESSAGE_VERSION_NOT_FOUND':
     case 'WORK_ITEM_NOT_FOUND':
+    case 'PROJECT_NOT_FOUND':
+    case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
     case 'ATTACHMENT_NOT_FOUND':
     case 'SESSION_NOT_FOUND':
@@ -160,6 +166,14 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.savedLimit';
     case 'WORK_ITEMS_LIMIT':
       return 'failure.workItemsLimit';
+    case 'PROJECTS_LIMIT':
+      return 'failure.projectsLimit';
+    case 'PROJECT_SHAPE_LIMIT':
+      return 'failure.projectShapeLimit';
+    case 'TYPE_IN_USE':
+      return 'failure.typeInUse';
+    case 'STATUS_IN_USE':
+      return 'failure.statusInUse';
     case 'PINS_LIMIT':
       return 'failure.pinsLimit';
     case 'BOOKMARKS_LIMIT':

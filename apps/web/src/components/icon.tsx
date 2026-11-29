@@ -52,6 +52,7 @@ import {
   Strikethrough,
   BellOff,
   BellRing,
+  Bug,
   Check,
   ChevronDown,
   CalendarClock,
@@ -73,6 +74,8 @@ import {
   Ellipsis,
   ExternalLink,
   File,
+  FileText,
+  Flag,
   Forward,
   GitMerge,
   GitPullRequest,
@@ -115,6 +118,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from 'lucide-react';
+import type { WorkItemGlyph } from '@purlay/types';
 
 /**
  * GitHub's mark, which the icon set does not carry (it dropped brand marks): drawn filled, at the
@@ -154,8 +158,22 @@ const GoogleMark = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element => 
   </svg>
 );
 
+/**
+ * What a work item's type is drawn as: one glyph for each the contract lets a type have (`WORK_ITEM_GLYPHS`), so a type
+ * can never have none (D-364).
+ */
+const itemGlyphs = {
+  'item-item': CircleDot,
+  'item-task': SquareCheck,
+  'item-bug': Bug,
+  'item-milestone': Flag,
+  'item-stage': ListChecks,
+  'item-document': FileText,
+} as const satisfies Record<`item-${WorkItemGlyph}`, unknown>;
+
 /** Meaning → glyph. The vocabulary of the interface's icons, in one place. */
 const glyphs = {
+  ...itemGlyphs,
   channel: Hash,
   channels: MessagesSquare,
   projects: CircleDot,

@@ -22,6 +22,7 @@ import { projectsBudget } from './budget';
 import type { PermissionDeclaration } from '../../platform/module-kit/manifest';
 import type { CapabilityPorts } from '../../platform/ports/module-ports';
 import { PROJECTS_DELETE_ANY } from './work-items';
+import { PROJECTS_CLOSE_ANY_STAGE } from './projects';
 import { projectsExport } from './export';
 import { projectsFactConsumers } from './facts';
 import { projectsNoticeWords } from './notice-words';
@@ -70,10 +71,14 @@ export const projectsModule = {
     routes: [
       '/api/workspaces/:workspaceId/work-items',
       '/api/workspaces/:workspaceId/work-items/**',
+      '/api/workspaces/:workspaceId/projects',
+      '/api/workspaces/:workspaceId/projects/**',
     ],
     jobs: [],
     permissions: [
       { name: PROJECTS_DELETE_ANY, minimumRole: 'admin' },
+      // Changing a project's lead without being it, and passing a gate (design §6.7).
+      { name: PROJECTS_CLOSE_ANY_STAGE, minimumRole: 'admin' },
     ] satisfies readonly PermissionDeclaration[],
     // Its own actions, and the issues module's it absorbed, which the trail still holds and reads (D-364).
     auditActions: [

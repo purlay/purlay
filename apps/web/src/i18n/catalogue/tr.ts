@@ -1241,6 +1241,11 @@ export const tr = {
   'audit.action.work_item.status_changed': '{actor} bir işi {to} olarak işaretledi',
   'audit.action.work_item.assigned': '{actor} bir işin atandığı kişiyi değiştirdi',
   'audit.action.work_item.deleted': '{actor} bir işi sildi',
+  'audit.action.project.created': '{actor} bir proje açtı',
+  'audit.action.project.deleted': '{actor} bir projeyi sildi',
+  'audit.action.project.archived': '{actor} bir projeyi arşivledi',
+  'audit.action.project.restored': '{actor} bir projeyi arşivden çıkardı',
+  'audit.action.project.lead_changed': '{actor} bir projenin sorumlusunu değiştirdi',
   'audit.kind.issue.created': 'Sorun açıldı',
   'audit.kind.issue.status_changed': 'Sorun bitirildi ya da yeniden açıldı',
   'audit.kind.issue.assigned': 'Sorun atandı ya da geri alındı',
@@ -1249,6 +1254,10 @@ export const tr = {
   'audit.kind.work_item.status_changed': 'İş bitirildi ya da yeniden açıldı',
   'audit.kind.work_item.assigned': 'İş atandı ya da geri alındı',
   'audit.kind.work_item.deleted': 'İş silindi',
+  'audit.kind.project.created': 'Proje açıldı',
+  'audit.kind.project.deleted': 'Proje silindi',
+  'audit.kind.project.archived': 'Proje arşivlendi ya da arşivden çıkarıldı',
+  'audit.kind.project.lead_changed': 'Projenin sorumlusu değişti',
   'audit.action.member.role_changed': '{actor}, {target} rolünü {from} yerine {to} yaptı',
   'audit.action.member.guest_access_changed': '{actor}, {target} için misafir erişimini değiştirdi',
   'audit.action.member.removed': '{actor}, {target} kişisini çıkardı',
@@ -2830,6 +2839,14 @@ export const tr = {
     'Çok geç: çalışma alanı silinmeye başladı, silme işlemi artık geri alınamaz.',
   'failure.workItemsLimit':
     'Bu çalışma alanı alabileceği en çok işi taşıyor. Önce bazılarını silin.',
+  'failure.projectsLimit':
+    'Bu çalışma alanı, arşivdekiler de sayılınca alabileceği en çok projeyi taşıyor. Önce bazılarını silin.',
+  'failure.projectShapeLimit':
+    'Bir projede, bir panoya sığacak kadar tür ve durum olabilir. Önce birini kaldırın.',
+  'failure.typeInUse':
+    'Bu türde işler var; tür ve başka işleri içerip içermediği değiştirilemez. Önce işleri taşıyın.',
+  'failure.statusInUse':
+    'Bu durumda işler var; durum ve açık ya da bitti oluşu değiştirilemez. Önce işleri taşıyın.',
   'failure.generic': 'Bizim tarafta bir şey ters gitti. Birazdan tekrar deneyin.',
   'failure.signOut': 'Oturum kapatılamadı.',
   'failure.copy': 'Kopyalanamadı. Metni seçip kendiniz kopyalayın.',

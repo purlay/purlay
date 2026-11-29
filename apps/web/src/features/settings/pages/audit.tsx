@@ -429,7 +429,7 @@ export const AuditPage = (): React.JSX.Element => {
       }
       case 'workspace.deletion_cancelled':
         return t('audit.action.workspace.deletion_cancelled', { actor });
-      // By id, never by words (D-254, D-364): who, and for a change of state, to what. `issue.*` is the history the
+      // By id, never by words (D-254, D-364): who, and for a change of state or archive, to what. `issue.*` is the history the
       // issues module wrote before projects absorbed it, read as it was written.
       case 'issue.created':
         return t('audit.action.issue.created', { actor });
@@ -453,6 +453,16 @@ export const AuditPage = (): React.JSX.Element => {
         return t('audit.action.work_item.assigned', { actor });
       case 'work_item.deleted':
         return t('audit.action.work_item.deleted', { actor });
+      case 'project.created':
+        return t('audit.action.project.created', { actor });
+      case 'project.deleted':
+        return t('audit.action.project.deleted', { actor });
+      case 'project.archived':
+        return entry.metadata['to'] === 'false'
+          ? t('audit.action.project.restored', { actor })
+          : t('audit.action.project.archived', { actor });
+      case 'project.lead_changed':
+        return t('audit.action.project.lead_changed', { actor });
       case undefined:
         return t('audit.unknown', { actor, action: entry.action });
     }

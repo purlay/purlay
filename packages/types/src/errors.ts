@@ -107,6 +107,10 @@ export const ErrorCode = Type.Union([
   Type.Literal('INCIDENT_NOT_FOUND'),
   /** A work item that is not there, or not this workspace's (D-364, D-21). */
   Type.Literal('WORK_ITEM_NOT_FOUND'),
+  /** A project that is not there, or not this workspace's (D-364, D-21). */
+  Type.Literal('PROJECT_NOT_FOUND'),
+  /** A template a project is made from that is not there: no shipped one has the key, and the workspace has none by it. */
+  Type.Literal('TEMPLATE_NOT_FOUND'),
   /** A module granted to a workspace that is not granted one it requires (D-289): grant that one first. */
   Type.Literal('MODULE_REQUIRES'),
   /** A restriction of a workspace's modules while a node of the cluster does not yet read them (D-292): finish the rollout first. */
@@ -126,6 +130,14 @@ export const ErrorCode = Type.Union([
   Type.Literal('SAVED_SEARCH_LIMIT'),
   /** A workspace already holds as many work items as it may (D-364). */
   Type.Literal('WORK_ITEMS_LIMIT'),
+  /** A workspace already holds as many projects as it may, archived ones counted (D-364). */
+  Type.Literal('PROJECTS_LIMIT'),
+  /** A project would hold more types, or more statuses, than a board has columns for (D-364). */
+  Type.Literal('PROJECT_SHAPE_LIMIT'),
+  /** A type an item has cannot be removed, nor can whether it contains others change (D-364). */
+  Type.Literal('TYPE_IN_USE'),
+  /** A status an item has cannot be removed, nor can its category change (D-364). */
+  Type.Literal('STATUS_IN_USE'),
   /**
    * Resolving a message that cannot be resolved: a reply (only roots resolve), or a
    * root nobody has replied to (a resolved thread has at least one reply, I-8).
@@ -362,6 +374,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   MESSAGE_VERSION_NOT_FOUND: 404,
   INCIDENT_NOT_FOUND: 404,
   WORK_ITEM_NOT_FOUND: 404,
+  PROJECT_NOT_FOUND: 404,
+  TEMPLATE_NOT_FOUND: 404,
   MODULE_REQUIRES: 409,
   PEERS_BEHIND: 409,
   USER_NOT_FOUND: 404,
@@ -376,6 +390,10 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   SAVED_SEARCH_NOT_FOUND: 404,
   SAVED_SEARCH_LIMIT: 409,
   WORK_ITEMS_LIMIT: 409,
+  PROJECTS_LIMIT: 409,
+  PROJECT_SHAPE_LIMIT: 409,
+  TYPE_IN_USE: 409,
+  STATUS_IN_USE: 409,
   THREAD_NOT_RESOLVABLE: 409,
   ACCOUNT_EMAIL_CONFLICT: 409,
   GITHUB_ACCOUNT_TAKEN: 409,

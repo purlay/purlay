@@ -972,6 +972,14 @@ export const AUDIT_ACTIONS = [
   'work_item.status_changed',
   'work_item.assigned',
   'work_item.deleted',
+  /**
+   * A project made or deleted, put away or brought back (`from`, `to`: `true` or `false`), or given another lead (`from`,
+   * `to`: user ids, empty for nobody): by id, never by its name (D-364).
+   */
+  'project.created',
+  'project.deleted',
+  'project.archived',
+  'project.lead_changed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -1079,6 +1087,10 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'work_item.status_changed',
   'work_item.assigned',
   'work_item.deleted',
+  'project.created',
+  'project.deleted',
+  'project.archived',
+  'project.lead_changed',
 ] as const satisfies readonly AuditAction[];
 
 export const PROJECTS_HISTORICAL_AUDIT_ACTIONS = [

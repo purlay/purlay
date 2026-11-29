@@ -119,6 +119,7 @@ interface Context {
   nativeCode: string;
   bookmarkId: string;
   itemId: string;
+  projectId: string;
   groupId: string;
 }
 
@@ -269,6 +270,57 @@ const STEPS: readonly Step[] = [
   {
     id: 'deleteWorkItem',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 204,
+  },
+  {
+    id: 'createProject',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { templateId: 'simple-list', name: 'A first project', startsOn: '2026-12-01' },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.projectId = String(asRecord(body)['id']);
+    },
+  },
+  { id: 'listProjects', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
+  {
+    id: 'getProject',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, projectId: c.projectId } }),
+    status: 200,
+  },
+  {
+    id: 'updateProject',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: { dueOn: '2026-12-31', archived: true },
+    }),
+    status: 200,
+  },
+  {
+    id: 'putProjectTypes',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: { types: [{ name: 'Stage', glyph: 'stage', contains: true }] },
+    }),
+    status: 200,
+  },
+  {
+    id: 'putProjectStatuses',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: {
+        statuses: [
+          { name: 'Open', category: 'open' },
+          { name: 'Closed', category: 'done' },
+        ],
+      },
+    }),
+    status: 200,
+  },
+  {
+    id: 'deleteProject',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, projectId: c.projectId } }),
     status: 204,
   },
 
@@ -782,6 +834,7 @@ const world = async (): Promise<Context> => {
     nativeCode: '',
     bookmarkId: '',
     itemId: '',
+    projectId: '',
     groupId: crypto.randomUUID(),
   };
 };

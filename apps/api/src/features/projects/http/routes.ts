@@ -1,11 +1,20 @@
 /**
  * The routes of projects (D-364, D-280): the plugin `createApp` uses for this module, at the paths its manifest lists. The
- * statuses are the handlers' own, set here as the application sets any: `201` for a made item, `204` for a deleted one.
+ * statuses are the handlers' own, set here as the application sets any: `201` for a made item or project, `204` for a deleted one.
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { ProjectsDb } from '../schema';
 import { listWorkItems, patchWorkItem, postWorkItem, removeWorkItem } from './handlers';
+import {
+  getProject,
+  listProjects,
+  patchProject,
+  postProject,
+  putProjectStatuses,
+  putProjectTypes,
+  removeProject,
+} from './projects';
 
 export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): AnyElysia =>
   new Elysia()
@@ -27,4 +36,41 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       await removeWorkItem(context, request, params.workspaceId, params.itemId);
       set.status = 204;
       return null;
-    });
+    })
+    .get(
+      '/api/workspaces/:workspaceId/projects',
+      async ({ request, params }) => await listProjects(context, request, params.workspaceId),
+    )
+    .post('/api/workspaces/:workspaceId/projects', async ({ request, params, body, set }) => {
+      const project = await postProject(context, request, params.workspaceId, body);
+      set.status = 201;
+      return project;
+    })
+    .get(
+      '/api/workspaces/:workspaceId/projects/:projectId',
+      async ({ request, params }) =>
+        await getProject(context, request, params.workspaceId, params.projectId),
+    )
+    .patch(
+      '/api/workspaces/:workspaceId/projects/:projectId',
+      async ({ request, params, body }) =>
+        await patchProject(context, request, params.workspaceId, params.projectId, body),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/projects/:projectId',
+      async ({ request, params, set }) => {
+        await removeProject(context, request, params.workspaceId, params.projectId);
+        set.status = 204;
+        return null;
+      },
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/types',
+      async ({ request, params, body }) =>
+        await putProjectTypes(context, request, params.workspaceId, params.projectId, body),
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/statuses',
+      async ({ request, params, body }) =>
+        await putProjectStatuses(context, request, params.workspaceId, params.projectId, body),
+    );

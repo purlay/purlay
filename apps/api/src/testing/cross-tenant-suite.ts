@@ -295,6 +295,13 @@ const aTenant = async (
   });
   expect(item.status).toBe(201);
   const { id: itemId } = (await item.json()) as { id: string };
+  // A project of the workspace (D-364).
+  const project = await call(db, 'POST', `/api/workspaces/${workspaceId}/projects`, cookie, {
+    templateId: 'simple-list',
+    name: 'Crossing',
+  });
+  expect(project.status).toBe(201);
+  const { id: projectId } = (await project.json()) as { id: string };
   // What a module made by `module:new` keeps of the workspace: a row, so that its list is proved not to show another workspace's.
   for (const seedModule of (await moduleSeeders()).values()) await seedModule(db, workspaceId);
   // An incoming webhook to revoke (D-245).
@@ -418,6 +425,7 @@ const aTenant = async (
     incidentId,
     bookmarkId,
     itemId,
+    projectId,
     webhookId,
     outgoingWebhookId,
     deliveryId,
@@ -441,6 +449,7 @@ const NEVER_EXISTED: Ids = {
   incidentId: '00000000-0000-4000-8000-000000000000',
   bookmarkId: '00000000-0000-4000-8000-000000000000',
   itemId: '00000000-0000-4000-8000-000000000000',
+  projectId: '00000000-0000-4000-8000-000000000000',
   webhookId: '00000000-0000-4000-8000-000000000000',
   outgoingWebhookId: '00000000-0000-4000-8000-000000000000',
   deliveryId: '00000000-0000-4000-8000-000000000000',
@@ -463,6 +472,7 @@ const NOT_A_UUID: Ids = {
   incidentId: 'not-a-uuid',
   bookmarkId: 'not-a-uuid',
   itemId: 'not-a-uuid',
+  projectId: 'not-a-uuid',
   webhookId: 'not-a-uuid',
   outgoingWebhookId: 'not-a-uuid',
   deliveryId: 'not-a-uuid',

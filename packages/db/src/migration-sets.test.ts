@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import {
   MIGRATIONS_DIRECTORY,
@@ -171,7 +172,44 @@ describe('a retired module id (D-364)', () => {
 
   test('issues is read as projects, the module that absorbed it, until the minor release after the one that ships projects', () => {
     expect(successor).toBe('projects');
-    expect(refusedFrom).toBe('0.11.0');
+    // Which release ships projects is read where a release writes it, so the version is never a guess that nothing holds: the
+    // deprecation's bullet is in Unreleased until a release moves it into its notes, and `bun run release` writes the manifests
+    // that release ships and the version it has (`scripts/release-prepare.ts`).
+    const root = join(import.meta.dir, '../../..');
+    const version = (
+      JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }
+    ).version;
+    const released = (
+      JSON.parse(readFileSync(join(root, 'apps/api/src/released-manifests.json'), 'utf8')) as {
+        manifests: readonly { id: string }[];
+      }
+    ).manifests.map((manifest) => manifest.id);
+    const changelog = join(root, 'docs/changelog');
+    const [notes, ...more] = readdirSync(changelog).filter(
+      (name) =>
+        /^(?:changes|v\d+\.\d+\.\d+)\.md$/.test(name) &&
+        readFileSync(join(changelog, name), 'utf8').includes(
+          'the module id `issues` is read as `projects`',
+        ),
+    );
+    expect(more).toEqual([]);
+    expect(readFileSync(join(changelog, notes ?? ''), 'utf8')).toContain(
+      `is refused from ${refusedFrom}`,
+    );
+    const minorAfter = (of: string): string => {
+      const [major = 0, minor = 0] = of.split('.').map(Number);
+      return `${String(major)}.${String(minor + 1)}.0`;
+    };
+    if (notes === 'changes.md') {
+      // Not released yet: the release that ships it is the next minor (D-364), and the one after it refuses the old id. A
+      // patch or a major release that ships it moves the bullet into its notes, and the branch below then names the fix.
+      expect(released).toContain('issues');
+      expect(released).not.toContain('projects');
+      expect(refusedFrom).toBe(minorAfter(minorAfter(version)));
+    } else {
+      expect(released).toContain('projects');
+      expect(refusedFrom).toBe(minorAfter(notes?.slice(1, -'.md'.length) ?? ''));
+    }
   });
 
   test.each(['0.9.1', '0.10.0', '0.10.9'])(

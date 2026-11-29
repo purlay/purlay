@@ -1240,6 +1240,7 @@ export const tr = {
   'audit.action.work_item.created': '{actor} bir iş açtı',
   'audit.action.work_item.status_changed': '{actor} bir işi {to} olarak işaretledi',
   'audit.action.work_item.assigned': '{actor} bir işin atandığı kişiyi değiştirdi',
+  'audit.action.work_item.moved': '{actor} bir işi taşıdı',
   'audit.action.work_item.deleted': '{actor} bir işi sildi',
   'audit.action.project.created': '{actor} bir proje açtı',
   'audit.action.project.deleted': '{actor} bir projeyi sildi',
@@ -1253,6 +1254,7 @@ export const tr = {
   'audit.kind.work_item.created': 'İş açıldı',
   'audit.kind.work_item.status_changed': 'İş bitirildi ya da yeniden açıldı',
   'audit.kind.work_item.assigned': 'İş atandı ya da geri alındı',
+  'audit.kind.work_item.moved': 'İş başka bir projeye ya da aşamaya taşındı',
   'audit.kind.work_item.deleted': 'İş silindi',
   'audit.kind.project.created': 'Proje açıldı',
   'audit.kind.project.deleted': 'Proje silindi',
@@ -2841,6 +2843,8 @@ export const tr = {
     'Bu çalışma alanı alabileceği en çok işi taşıyor. Önce bazılarını silin.',
   'failure.projectsLimit':
     'Bu çalışma alanı, arşivdekiler de sayılınca alabileceği en çok projeyi taşıyor. Önce bazılarını silin.',
+  'failure.projectItemsLimit':
+    'Bu proje alabileceği en çok işi taşıyor. Önce bazılarını taşıyın ya da silin.',
   'failure.projectShapeLimit':
     'Bir projede, bir panoya sığacak kadar tür ve durum olabilir. Önce birini kaldırın.',
   'failure.typeInUse':

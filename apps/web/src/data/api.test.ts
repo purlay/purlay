@@ -232,6 +232,11 @@ describe('the endpoints', () => {
       createdBy: ID,
       createdAt: WHEN,
       updatedAt: WHEN,
+      projectId: null,
+      typeId: null,
+      statusId: null,
+      parentId: null,
+      dueOn: null,
     };
     const list = harness({ data: [item], nextCursor: ID });
     expect((await list.api.workItems(ID)).data).toEqual([item]);

@@ -32,6 +32,7 @@ import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { dayOf } from './dates';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import {
   STATUS_RULES,
@@ -93,17 +94,6 @@ interface ProjectRow {
   readonly created_at: Date;
   readonly updated_at: Date;
 }
-
-const twoDigits = (value: number): string => String(value).padStart(2, '0');
-
-/**
- * A `DATE` as the day it is. The driver gives it as that day's midnight in the process's own zone, so the day is read
- * back in that zone; read in UTC it would be the day before wherever the zone is ahead of UTC.
- */
-const dayOf = (date: Date | null): string | null =>
-  date === null
-    ? null
-    : `${String(date.getFullYear())}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
 
 const toProject = (row: ProjectRow): Project => ({
   id: row.id,

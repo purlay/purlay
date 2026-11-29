@@ -8,10 +8,12 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import {
+  WORK_ITEMS_PER_PROJECT_MAX,
   WORK_ITEMS_PER_WORKSPACE_MAX,
   WORK_ITEM_BODY_MAX,
   WORK_ITEM_TITLE_MAX,
   type InboxPage,
+  type ProjectDetail,
   type ServerFrame,
   type Topic,
   WorkItem,
@@ -1014,6 +1016,668 @@ describe('integration: an assignment tells the assignee, in the core’s inbox (
         .where('user_id', '=', ada.userId)
         .execute();
       expect(rows).toHaveLength(1);
+    });
+  });
+});
+
+describe('integration: work items in projects (design §6.1, §6.6)', () => {
+  type Call = ReturnType<typeof caller>;
+
+  /** A project of the workspace, from Simple list, and given a container type and one more status of each category. */
+  const aShapedProject = async (
+    call: Call,
+    w: Workspace,
+    who: SignedInUser,
+    name = 'Proje İşleri',
+  ): Promise<ProjectDetail> => {
+    const projects = `/api/workspaces/${w.id}/projects`;
+    const made = (await call('POST', projects, who, { templateId: 'simple-list', name }))
+      .body as ProjectDetail;
+    const [task] = made.types;
+    const [toDo, done] = made.statuses;
+    if (task === undefined || toDo === undefined || done === undefined) throw new Error('no shape');
+    await call('PUT', `${projects}/${made.id}/types`, who, {
+      types: [
+        { id: task.id, name: task.name, glyph: task.glyph, contains: false },
+        { name: 'Stage', glyph: 'stage', contains: true },
+      ],
+    });
+    return (
+      await call('PUT', `${projects}/${made.id}/statuses`, who, {
+        statuses: [
+          { id: toDo.id, name: toDo.name, category: 'open' },
+          { name: 'In progress', category: 'open' },
+          { id: done.id, name: done.name, category: 'done' },
+          { name: 'Not needed', category: 'done' },
+        ],
+      })
+    ).body as ProjectDetail;
+  };
+
+  const typeNamed = (project: ProjectDetail, name: string): string => {
+    const found = project.types.find((type) => type.name === name);
+    if (found === undefined) throw new Error(`no type ${name}`);
+    return found.id;
+  };
+
+  const statusNamed = (project: ProjectDetail, name: string): string => {
+    const found = project.statuses.find((status) => status.name === name);
+    if (found === undefined) throw new Error(`no status ${name}`);
+    return found.id;
+  };
+
+  const make = async (
+    call: Call,
+    w: Workspace,
+    who: SignedInUser,
+    body: Readonly<Record<string, unknown>>,
+  ): Promise<WorkItem> => {
+    const made = await call('POST', w.path, who, body);
+    expect({ status: made.status, body }).toEqual({ status: 201, body });
+    return made.body as WorkItem;
+  };
+
+  /** Every page of a list, `limit` at a time, following each page's cursor in the parameter `follow` takes it as. */
+  const allPages = async (
+    call: Call,
+    who: SignedInUser,
+    path: string,
+    limit: number,
+    follow: 'before' | 'after' = 'before',
+  ): Promise<string[]> => {
+    const titles: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 100; page += 1) {
+      const joiner = path.includes('?') ? '&' : '?';
+      const next: string = cursor === null ? '' : `&${follow}=${cursor}`;
+      const answer = await call('GET', `${path}${joiner}limit=${String(limit)}${next}`, who);
+      expect({ path, status: answer.status }).toEqual({ path, status: 200 });
+      expect(Value.Check(WorkItemPage, answer.body)).toBe(true);
+      const body = answer.body as WorkItemPage;
+      expect(body.data.length).toBeLessThanOrEqual(limit);
+      titles.push(...body.data.map((item) => item.title));
+      cursor = body.nextCursor;
+      if (cursor === null) return titles;
+    }
+    throw new Error('the pages never ended');
+  };
+
+  test('an item made in a project takes its first plain type and first open status unless told, and its state is its status’s category', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aShapedProject(call, w, ada);
+      const plain = await make(call, w, ada, { title: 'Plain', projectId: project.id });
+      expect(Value.Check(WorkItem, plain)).toBe(true);
+      expect(plain).toMatchObject({
+        projectId: project.id,
+        typeId: typeNamed(project, 'Task'),
+        statusId: statusNamed(project, 'To do'),
+        parentId: null,
+        state: 'open',
+        dueOn: null,
+      });
+      const finished = await make(call, w, ada, {
+        title: 'Not needed after all',
+        projectId: project.id,
+        statusId: statusNamed(project, 'Not needed'),
+        typeId: typeNamed(project, 'Stage'),
+        dueOn: '2026-12-31',
+      });
+      expect(finished).toMatchObject({
+        statusId: statusNamed(project, 'Not needed'),
+        typeId: typeNamed(project, 'Stage'),
+        state: 'done',
+        dueOn: '2026-12-31',
+      });
+      // An item in no project has no place in one, and a due day of its own.
+      const loose = await make(call, w, ada, { title: 'Loose', dueOn: '2028-02-29' });
+      expect(loose).toMatchObject({
+        projectId: null,
+        typeId: null,
+        statusId: null,
+        parentId: null,
+        state: 'open',
+        dueOn: '2028-02-29',
+      });
+      const row = await db
+        .selectFrom('work_items')
+        .select([
+          'project_id',
+          'status_id',
+          'state',
+          sql<string>`to_char(due_on, 'YYYY-MM-DD')`.as('due'),
+        ])
+        .where('id', '=', finished.id)
+        .executeTakeFirstOrThrow();
+      expect(row).toEqual({
+        project_id: project.id,
+        status_id: statusNamed(project, 'Not needed'),
+        state: 'done',
+        due: '2026-12-31',
+      });
+    });
+  });
+
+  test('refuses a place that is not this project’s, or that has no project, naming the field and writing nothing', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const other = await aWorkspace(db, { ada2: 'owner' });
+      // ada belongs to both, and their projects are each workspace's own.
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: other.id, user_id: ada.userId, role: 'member' })
+        .execute();
+      const project = await aShapedProject(call, w, ada, 'Here');
+      const second = await aShapedProject(call, w, ada, 'Also here');
+      const elsewhere = await aShapedProject(call, other, ada, 'There');
+      const stage = await make(call, w, ada, {
+        title: 'Stage',
+        projectId: project.id,
+        typeId: typeNamed(project, 'Stage'),
+      });
+      const task = await make(call, w, ada, { title: 'Task', projectId: project.id });
+      const stageThere = await make(call, w, ada, {
+        title: 'Stage there',
+        projectId: second.id,
+        typeId: typeNamed(second, 'Stage'),
+      });
+      const before = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', w.id)
+        .execute();
+      const bad: readonly [string, Readonly<Record<string, unknown>>][] = [
+        ['projectId', { projectId: elsewhere.id }],
+        ['projectId', { projectId: crypto.randomUUID() }],
+        ['typeId', { typeId: typeNamed(project, 'Task') }],
+        ['statusId', { statusId: statusNamed(project, 'Done') }],
+        ['parentId', { parentId: stage.id }],
+        ['typeId', { projectId: project.id, typeId: typeNamed(second, 'Task') }],
+        ['statusId', { projectId: project.id, statusId: statusNamed(second, 'Done') }],
+        // A parent whose type does not contain, one in another project, and a container under a container.
+        ['parentId', { projectId: project.id, parentId: task.id }],
+        ['parentId', { projectId: project.id, parentId: stageThere.id }],
+        [
+          'parentId',
+          { projectId: project.id, typeId: typeNamed(project, 'Stage'), parentId: stage.id },
+        ],
+      ];
+      for (const [field, change] of bad) {
+        const body = { title: 'Misplaced', ...change };
+        const answer = await call('POST', w.path, ada, body);
+        expect({ body, status: answer.status, code: code(answer) }).toEqual({
+          body,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
+        expect(
+          Object.keys(
+            (answer.body as { error: { details: { fields: object } } }).error.details.fields,
+          ),
+        ).toEqual([field]);
+      }
+      const after = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', w.id)
+        .execute();
+      expect(after).toHaveLength(before.length);
+      // A plain item under a container of the same project is what a parent is for.
+      const child = await make(call, w, ada, {
+        title: 'Child',
+        projectId: project.id,
+        parentId: stage.id,
+      });
+      expect(child.parentId).toBe(stage.id);
+    });
+  });
+
+  test('a state in a project is its first status of that category; a status sets the state; both together are refused', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aShapedProject(call, w, ada);
+      const item = await make(call, w, ada, { title: 'Ship', projectId: project.id });
+      const path = `${w.path}/${item.id}`;
+      const doing = await call('PATCH', path, ada, {
+        statusId: statusNamed(project, 'In progress'),
+      });
+      expect(doing.body).toMatchObject({
+        statusId: statusNamed(project, 'In progress'),
+        state: 'open',
+      });
+      // The same state again keeps the status it has.
+      expect((await call('PATCH', path, ada, { state: 'open' })).body).toMatchObject({
+        statusId: statusNamed(project, 'In progress'),
+      });
+      expect((await call('PATCH', path, ada, { state: 'done' })).body).toMatchObject({
+        statusId: statusNamed(project, 'Done'),
+        state: 'done',
+      });
+      expect((await call('PATCH', path, ada, { state: 'open' })).body).toMatchObject({
+        statusId: statusNamed(project, 'To do'),
+        state: 'open',
+      });
+      expect(
+        (await call('PATCH', path, ada, { statusId: statusNamed(project, 'Not needed') })).body,
+      ).toMatchObject({ state: 'done' });
+      const both = await call('PATCH', path, ada, {
+        statusId: statusNamed(project, 'To do'),
+        state: 'open',
+      });
+      expect([both.status, code(both)]).toEqual([400, 'VALIDATION_FAILED']);
+      expect(JSON.stringify(both.body)).toContain('statusId');
+      const elsewhere = await aShapedProject(call, w, ada, 'Elsewhere');
+      const foreign = await call('PATCH', path, ada, { statusId: statusNamed(elsewhere, 'To do') });
+      expect([foreign.status, code(foreign)]).toEqual([400, 'VALIDATION_FAILED']);
+      const loose = await make(call, w, ada, { title: 'Loose' });
+      const noProject = await call('PATCH', `${w.path}/${loose.id}`, ada, {
+        statusId: statusNamed(project, 'To do'),
+      });
+      expect([noProject.status, code(noProject)]).toEqual([400, 'VALIDATION_FAILED']);
+      const row = await db
+        .selectFrom('work_items')
+        .select(['status_id', 'state'])
+        .where('id', '=', item.id)
+        .executeTakeFirstOrThrow();
+      expect(row).toEqual({ status_id: statusNamed(project, 'Not needed'), state: 'done' });
+    });
+  });
+
+  test('a parent is set and cleared by a change, under the rules of a make', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aShapedProject(call, w, ada);
+      const stage = await make(call, w, ada, {
+        title: 'Stage',
+        projectId: project.id,
+        typeId: typeNamed(project, 'Stage'),
+      });
+      const otherStage = await make(call, w, ada, {
+        title: 'Other stage',
+        projectId: project.id,
+        typeId: typeNamed(project, 'Stage'),
+      });
+      const task = await make(call, w, ada, { title: 'Task', projectId: project.id });
+      const sibling = await make(call, w, ada, { title: 'Sibling', projectId: project.id });
+      const loose = await make(call, w, ada, { title: 'Loose' });
+      const put = await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: stage.id });
+      expect(put.body).toMatchObject({ parentId: stage.id });
+      for (const [id, parentId] of [
+        [task.id, sibling.id],
+        [otherStage.id, stage.id],
+        [stage.id, stage.id],
+        [loose.id, stage.id],
+        [task.id, crypto.randomUUID()],
+      ] as const) {
+        const answer = await call('PATCH', `${w.path}/${id}`, ada, { parentId });
+        expect({ id, parentId, status: answer.status, code: code(answer) }).toEqual({
+          id,
+          parentId,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
+        expect(JSON.stringify(answer.body)).toContain('parentId');
+      }
+      expect(
+        (await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: null })).body,
+      ).toMatchObject({
+        parentId: null,
+      });
+    });
+  });
+
+  test('an item moves into, between and out of projects by category and position, keeping its id; a container with children stays', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      const first = await aShapedProject(call, w, ada, 'First');
+      const second = await aShapedProject(call, w, ada, 'Second');
+      // The issue it was: an item in no project, given to bob, who was told of it.
+      const issue = await make(call, w, ada, { title: 'Was an issue', assigneeId: bob.userId });
+      await call('PATCH', `${w.path}/${issue.id}`, ada, { state: 'done' });
+      const path = `${w.path}/${issue.id}`;
+      const moved = await call('PATCH', path, ada, { projectId: first.id });
+      expect(moved.status).toBe(200);
+      expect(moved.body).toMatchObject({
+        id: issue.id,
+        projectId: first.id,
+        typeId: typeNamed(first, 'Task'),
+        statusId: statusNamed(first, 'Done'),
+        parentId: null,
+        state: 'done',
+        assigneeId: bob.userId,
+        createdAt: issue.createdAt,
+      });
+      // Between projects, with a parent in the destination named in the same change.
+      const stage = await make(call, w, ada, {
+        title: 'Stage',
+        projectId: second.id,
+        typeId: typeNamed(second, 'Stage'),
+      });
+      const across = await call('PATCH', path, ada, {
+        projectId: second.id,
+        parentId: stage.id,
+        state: 'open',
+      });
+      expect(across.body).toMatchObject({
+        projectId: second.id,
+        typeId: typeNamed(second, 'Task'),
+        statusId: statusNamed(second, 'To do'),
+        parentId: stage.id,
+        state: 'open',
+      });
+      // The same project again is no move: nothing changes, nothing is recorded.
+      const again = await call('PATCH', path, ada, { projectId: second.id });
+      expect(again.body).toMatchObject({ projectId: second.id, parentId: stage.id });
+      // The container holds it, so the container stays where it is.
+      const holding = await call('PATCH', `${w.path}/${stage.id}`, ada, { projectId: first.id });
+      expect([holding.status, code(holding)]).toEqual([400, 'VALIDATION_FAILED']);
+      expect(JSON.stringify(holding.body)).toContain('projectId');
+      const out = await call('PATCH', path, ada, { projectId: null });
+      expect(out.body).toMatchObject({
+        id: issue.id,
+        projectId: null,
+        typeId: null,
+        statusId: null,
+        parentId: null,
+        state: 'open',
+      });
+      // Its notice still names it, and it is found where it now is.
+      const inbox = (await call('GET', `/api/workspaces/${w.id}/inbox`, bob)).body as InboxPage;
+      expect(inbox.data).toMatchObject([{ subject: { type: 'work_item', id: issue.id } }]);
+      const none = (await call('GET', `${w.path}?project=none`, bob)).body as WorkItemPage;
+      expect(none.data.map((item) => item.id)).toContain(issue.id);
+      const trail = await db
+        .selectFrom('audit_log')
+        .select(['action', 'metadata'])
+        .where('workspace_id', '=', w.id)
+        .where('target_id', '=', issue.id)
+        .where('action', '=', 'work_item.moved')
+        .orderBy('id')
+        .execute();
+      expect(trail.map((row) => row.metadata)).toEqual([
+        { fromProject: '', toProject: first.id, fromParent: '', toParent: '' },
+        { fromProject: first.id, toProject: second.id, fromParent: '', toParent: stage.id },
+        { fromProject: second.id, toProject: '', fromParent: stage.id, toParent: '' },
+      ]);
+      // A container with no children moves as one, into a project that has a container type.
+      const emptied = await call('PATCH', `${w.path}/${stage.id}`, ada, { projectId: first.id });
+      expect(emptied.body).toMatchObject({
+        projectId: first.id,
+        typeId: typeNamed(first, 'Stage'),
+      });
+    });
+  });
+
+  test('the trail records a change of status by its ids and states, and a move, never a word', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aShapedProject(call, w, ada);
+      const item = await make(call, w, ada, { title: 'Secret', projectId: project.id });
+      const path = `${w.path}/${item.id}`;
+      await call('PATCH', path, ada, { statusId: statusNamed(project, 'In progress') });
+      await call('PATCH', path, ada, { statusId: statusNamed(project, 'In progress') });
+      await call('PATCH', path, ada, { state: 'done' });
+      await call('PATCH', path, ada, { dueOn: '2026-12-01', title: 'Secret again' });
+      const trail = await db
+        .selectFrom('audit_log')
+        .select(['action', 'metadata'])
+        .where('target_id', '=', item.id)
+        .orderBy('id')
+        .execute();
+      expect(trail).toEqual([
+        { action: 'work_item.created', metadata: {} },
+        {
+          action: 'work_item.status_changed',
+          metadata: {
+            from: 'open',
+            to: 'open',
+            fromStatus: statusNamed(project, 'To do'),
+            toStatus: statusNamed(project, 'In progress'),
+          },
+        },
+        {
+          action: 'work_item.status_changed',
+          metadata: {
+            from: 'open',
+            to: 'done',
+            fromStatus: statusNamed(project, 'In progress'),
+            toStatus: statusNamed(project, 'Done'),
+          },
+        },
+      ]);
+      expect(JSON.stringify(trail)).not.toMatch(/secret/i);
+    });
+  });
+
+  test('the list narrows by project, status, assignee, parent and due days, each in pages that go on where the last stopped', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      const project = await aShapedProject(call, w, ada, 'Listed');
+      const other = await aShapedProject(call, w, ada, 'Other');
+      const stage = await make(call, w, ada, {
+        title: 'stage',
+        projectId: project.id,
+        typeId: typeNamed(project, 'Stage'),
+        dueOn: '2026-12-31',
+      });
+      const inProject = async (
+        title: string,
+        extra: Record<string, unknown> = {},
+      ): Promise<WorkItem> => await make(call, w, ada, { title, projectId: project.id, ...extra });
+      await inProject('p1', { parentId: stage.id, dueOn: '2026-12-01', assigneeId: bob.userId });
+      await inProject('p2', { statusId: statusNamed(project, 'In progress'), dueOn: '2026-12-02' });
+      await inProject('p3', { parentId: stage.id, assigneeId: bob.userId, dueOn: '2026-11-30' });
+      await inProject('p4', {
+        statusId: statusNamed(project, 'In progress'),
+        assigneeId: bob.userId,
+      });
+      await make(call, w, ada, {
+        title: 'o1',
+        projectId: other.id,
+        assigneeId: bob.userId,
+        dueOn: '2026-12-01',
+      });
+      await make(call, w, ada, { title: 'n1', assigneeId: bob.userId, dueOn: '2026-12-02' });
+      await make(call, w, ada, { title: 'n2', assigneeId: ada.userId });
+      const expected: readonly [string, string[]][] = [
+        ['project=none', ['n2', 'n1']],
+        [`project=${project.id}`, ['p4', 'p3', 'p2', 'p1', 'stage']],
+        [`status=${statusNamed(project, 'In progress')}`, ['p4', 'p2']],
+        [`project=${project.id}&status=${statusNamed(project, 'To do')}`, ['p3', 'p1', 'stage']],
+        ['assignee=me', ['n1', 'o1', 'p4', 'p3', 'p1']],
+        [`assignee=${ada.userId}`, ['n2']],
+        [`parent=${stage.id}`, ['p3', 'p1']],
+        // Both days are included.
+        ['due_from=2026-12-01&due_to=2026-12-02', ['n1', 'o1', 'p2', 'p1']],
+        ['due_from=2026-12-02', ['n1', 'p2', 'stage']],
+        ['due_to=2026-11-30', ['p3']],
+        ['due_from=2026-12-03&due_to=2026-12-02', []],
+        [`assignee=me&project=${project.id}&due_from=2026-12-01`, ['p1']],
+      ];
+      for (const [query, titles] of expected) {
+        for (const limit of [1, 2, 100]) {
+          expect({
+            query,
+            limit,
+            titles: await allPages(call, bob, `${w.path}?${query}`, limit),
+          }).toEqual({
+            query,
+            limit,
+            titles,
+          });
+        }
+      }
+      // A project of another workspace, or one that is not there, holds nothing here.
+      expect(await allPages(call, bob, `${w.path}?project=${crypto.randomUUID()}`, 10)).toEqual([]);
+      for (const query of [
+        'project=x',
+        'status=open',
+        'assignee=you',
+        'parent=none',
+        'due_from=2026-02-30',
+        'due_to=2026-12',
+      ]) {
+        const answer = await call('GET', `${w.path}?${query}`, bob);
+        expect({ query, status: answer.status, code: code(answer) }).toEqual({
+          query,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
+      }
+    });
+  });
+
+  test('in due order: by due day then by when it was made, the undated last, in pages that cross from dated to undated', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aShapedProject(call, w, ada);
+      // Made in this order; the due days are not.
+      for (const [title, dueOn] of [
+        ['undated-1', null],
+        ['dec-02-a', '2026-12-02'],
+        ['nov-30', '2026-11-30'],
+        ['undated-2', null],
+        ['dec-02-b', '2026-12-02'],
+        ['dec-02-c', '2026-12-02'],
+        ['jan-01', '2027-01-01'],
+        ['undated-3', null],
+      ] as const) {
+        await make(call, w, ada, { title, projectId: project.id, assigneeId: ada.userId, dueOn });
+      }
+      const order = [
+        'nov-30',
+        'dec-02-a',
+        'dec-02-b',
+        'dec-02-c',
+        'jan-01',
+        'undated-1',
+        'undated-2',
+        'undated-3',
+      ];
+      // Pages that end inside a run of one day, on the last dated item, on the first undated one, and with all at once.
+      for (const limit of [1, 2, 3, 4, 5, 6, 8, 100]) {
+        expect({
+          limit,
+          titles: await allPages(call, ada, `${w.path}?assignee=me&order=due`, limit, 'after'),
+        }).toEqual({ limit, titles: order });
+      }
+      const firstPage = (await call('GET', `${w.path}?order=due&limit=5`, ada))
+        .body as WorkItemPage;
+      expect(firstPage.nextCursor).toMatch(/^2027-01-01\./);
+      const sixth = (await call('GET', `${w.path}?order=due&limit=6`, ada)).body as WorkItemPage;
+      expect(sixth.nextCursor).toMatch(/^none\./);
+      // Filters keep the order.
+      expect(
+        await allPages(
+          call,
+          ada,
+          `${w.path}?order=due&due_from=2026-12-02&due_to=2026-12-02`,
+          2,
+          'after',
+        ),
+      ).toEqual(['dec-02-a', 'dec-02-b', 'dec-02-c']);
+      const id = firstPage.data[0]!.id;
+      for (const query of [
+        `after=2026-12-02.${id}`,
+        `order=due&before=${id}`,
+        `order=due&after=2026-02-30.${id}`,
+        `order=due&after=${id}`,
+      ]) {
+        const answer = await call('GET', `${w.path}?${query}`, ada);
+        expect({ query, status: answer.status, code: code(answer) }).toEqual({
+          query,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
+      }
+    });
+  });
+
+  test('a project holds at most its limit of items: the next one made or moved in is refused, and another project has room', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const full = await aShapedProject(call, w, ada, 'Full');
+      const roomy = await aShapedProject(call, w, ada, 'Roomy');
+      await sql`
+        insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id)
+        select ('0199155d-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
+               ${w.id}, 'filler', ${ada.userId}, ${full.id}, ${typeNamed(full, 'Task')}, ${statusNamed(full, 'To do')}
+        from generate_series(1, ${WORK_ITEMS_PER_PROJECT_MAX}) as n`.execute(db);
+      const refused = await call('POST', w.path, ada, {
+        title: 'one too many',
+        projectId: full.id,
+      });
+      expect({ status: refused.status, code: code(refused) }).toEqual({
+        status: 409,
+        code: 'PROJECT_ITEMS_LIMIT',
+      });
+      const loose = await make(call, w, ada, { title: 'Loose' });
+      const moved = await call('PATCH', `${w.path}/${loose.id}`, ada, { projectId: full.id });
+      expect({ status: moved.status, code: code(moved) }).toEqual({
+        status: 409,
+        code: 'PROJECT_ITEMS_LIMIT',
+      });
+      expect(
+        (await call('PATCH', `${w.path}/${loose.id}`, ada, { projectId: roomy.id })).status,
+      ).toBe(200);
+      // One out makes room for one in.
+      const filler = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('project_id', '=', full.id)
+        .limit(1)
+        .executeTakeFirstOrThrow();
+      expect((await call('PATCH', `${w.path}/${filler.id}`, ada, { projectId: null })).status).toBe(
+        200,
+      );
+      expect(
+        (await call('POST', w.path, ada, { title: 'room again', projectId: full.id })).status,
+      ).toBe(201);
+    });
+  });
+
+  test('a due day is the day it was given, written and read back whatever the process’s zone, and set and cleared by a change', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const item = await make(call, w, ada, { title: 'Dated', dueOn: '2026-12-31' });
+      expect(item.dueOn).toBe('2026-12-31');
+      const path = `${w.path}/${item.id}`;
+      expect((await call('PATCH', path, ada, { dueOn: '2027-01-01' })).body).toMatchObject({
+        dueOn: '2027-01-01',
+      });
+      const listed = (await call('GET', `${w.path}?due_from=2027-01-01&due_to=2027-01-01`, ada))
+        .body as WorkItemPage;
+      expect(listed.data.map((one) => one.dueOn)).toEqual(['2027-01-01']);
+      expect(
+        ((await call('GET', `${w.path}?due_to=2026-12-31`, ada)).body as WorkItemPage).data,
+      ).toEqual([]);
+      const row = await db
+        .selectFrom('work_items')
+        .select(sql<string>`to_char(due_on, 'YYYY-MM-DD')`.as('due'))
+        .where('id', '=', item.id)
+        .executeTakeFirstOrThrow();
+      expect(row.due).toBe('2027-01-01');
+      expect((await call('PATCH', path, ada, { dueOn: null })).body).toMatchObject({ dueOn: null });
     });
   });
 });

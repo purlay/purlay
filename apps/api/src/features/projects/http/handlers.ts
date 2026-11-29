@@ -22,7 +22,10 @@ import { createWorkItem, deleteWorkItem, updateWorkItem, workItemPage } from '..
 // handed (`../budget.ts`, `platform/module-budget.ts`). Who may ask is settled first, by the core's read of
 // the membership, outside the share: a person who is not in the workspace must not be able to hold its slots.
 
-/** `GET /api/workspaces/:workspaceId/work-items?project=none&state=&before=&limit=` — newest first. */
+/**
+ * `GET /api/workspaces/:workspaceId/work-items?project=&state=&status=&assignee=&parent=&due_from=&due_to=&order=&before=&after=&limit=`
+ * — newest first, or in due order.
+ */
 export const listWorkItems = async (
   { auth, database }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
@@ -54,9 +57,9 @@ export const postWorkItem = async (
   return item;
 };
 
-/** `PATCH /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now. */
+/** `PATCH /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now; a change of status tells the build. */
 export const patchWorkItem = async (
-  { auth, database, clock, inbox }: ModuleRouteDependencies<ProjectsDb>,
+  { auth, database, clock, inbox, publishFact }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   itemId: string,
@@ -67,7 +70,7 @@ export const patchWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { item, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
-    return await updateWorkItem(transaction, clock, context, itemId, input, inbox);
+    return await updateWorkItem(transaction, clock, context, itemId, input, inbox, publishFact);
   });
   await inbox.announce(told);
   return item;

@@ -3,7 +3,7 @@
  * item with no project.
  */
 import { Type, type Static } from '@sinclair/typebox';
-import type { FactDeclaration } from './fact-declaration';
+import { defineFact, type FactDeclaration } from './fact-declaration';
 import { PAGE_LIMIT } from './api';
 import { FromClient, Timestamp, Uuid } from './models';
 
@@ -44,10 +44,17 @@ export const PROJECTS_NOTIFICATION_KINDS = [
 export const WorkItemState = Type.Union([Type.Literal('open'), Type.Literal('done')]);
 export type WorkItemState = Static<typeof WorkItemState>;
 
+/** A calendar day, `YYYY-MM-DD`: a project's and an item's dates are days, the same in every time zone. */
+const Day = Type.String({ format: 'date' });
+
+/** The longest name of a type or a status: a board's column heading. */
+export const PROJECT_SHAPE_NAME_MAX = 40;
+
 /**
  * A work item. `assigneeId` and `createdBy` are people's ids — the workspace's members come from `/members` — and are
  * `null` for nobody. An erased account is taken off what was assigned to it; `createdBy` stays, naming the anonymised
- * account (D-256).
+ * account (D-256). An item in a project has a type, a status (whose category is its `state`) and maybe a parent; an item in
+ * none has only its state (design §6.1).
  */
 export const WorkItem = Type.Object({
   id: Uuid,
@@ -58,21 +65,51 @@ export const WorkItem = Type.Object({
   createdBy: Type.Union([Uuid, Type.Null()]),
   createdAt: Timestamp,
   updatedAt: Timestamp,
+  projectId: Type.Union([Uuid, Type.Null()]),
+  typeId: Type.Union([Uuid, Type.Null()]),
+  statusId: Type.Union([Uuid, Type.Null()]),
+  /** The container it sits in, an item of the same project. */
+  parentId: Type.Union([Uuid, Type.Null()]),
+  dueOn: Type.Union([Day, Type.Null()]),
 });
 export type WorkItem = Static<typeof WorkItem>;
 
-/** `GET /api/workspaces/:workspaceId/work-items` — newest first, keyset on `id`; `nextCursor` is the next page's `before`. */
+/**
+ * Where a page in due order ended: the last item's due day, or `none` when it had none, then its id. A list in due order sorts
+ * by the day and then the id, the undated last, so a cursor of the id alone could not say where in that order to go on.
+ */
+export const WORK_ITEM_DUE_CURSOR_PATTERN =
+  '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|none)\\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+const WorkItemDueCursor = Type.String({ pattern: WORK_ITEM_DUE_CURSOR_PATTERN });
+
+/**
+ * `GET /api/workspaces/:workspaceId/work-items` — newest first, keyset on `id`, and `nextCursor` is the next page's `before`;
+ * in due order (`order=due`) it is the next page's `after`.
+ */
 export const WorkItemPage = Type.Object({
   data: Type.Array(WorkItem),
-  nextCursor: Type.Union([Uuid, Type.Null()]),
+  nextCursor: Type.Union([Uuid, WorkItemDueCursor, Type.Null()]),
 });
 export type WorkItemPage = Static<typeof WorkItemPage>;
 
+/**
+ * The list's filters, each narrowing the last: `due_from` and `due_to` are days, both included. Newest first unless `order=due`:
+ * by due day, then by id (the order items were made in), the undated last — My work's and the calendar's order. `before` goes on
+ * from a page newest first, `after` from a page in due order; neither is taken in the other order.
+ */
 export const WorkItemQuery = FromClient({
-  /** `none`: the items in no project, every migrated issue among them. */
-  project: Type.Optional(Type.Literal('none')),
+  /** `none`: the items in no project, every migrated issue among them; an id: that project's items. */
+  project: Type.Optional(Type.Union([Type.Literal('none'), Uuid])),
   state: Type.Optional(WorkItemState),
+  status: Type.Optional(Uuid),
+  /** `me`: the caller's own. */
+  assignee: Type.Optional(Type.Union([Type.Literal('me'), Uuid])),
+  parent: Type.Optional(Uuid),
+  due_from: Type.Optional(Day),
+  due_to: Type.Optional(Day),
+  order: Type.Optional(Type.Literal('due')),
   before: Type.Optional(Uuid),
+  after: Type.Optional(WorkItemDueCursor),
   limit: Type.Optional(
     Type.Integer({ minimum: 1, maximum: PAGE_LIMIT.max, default: PAGE_LIMIT.default }),
   ),
@@ -84,21 +121,38 @@ const ItemTitle = Type.String({ minLength: 1, maxLength: WORK_ITEM_TITLE_MAX, fo
 /** Text that may span lines, and that the database can store: no NUL, no lone surrogate. */
 const ItemBody = Type.String({ maxLength: WORK_ITEM_BODY_MAX, format: 'plain-text' });
 
-/** `POST /api/workspaces/:workspaceId/work-items` — a new item, open; the body defaults to empty, the assignee to nobody. */
+/**
+ * `POST /api/workspaces/:workspaceId/work-items` — a new item; the body defaults to empty, the assignee to nobody, the due day to
+ * none. In no project it is open. In a project its type defaults to the project's first that holds no others, its status to the
+ * first open one, and its state is its status's category; a type, a status or a parent is only given with the project.
+ */
 export const CreateWorkItemRequest = FromClient({
   title: ItemTitle,
   body: Type.Optional(ItemBody),
   assigneeId: Type.Optional(Type.Union([Uuid, Type.Null()])),
+  projectId: Type.Optional(Uuid),
+  typeId: Type.Optional(Uuid),
+  statusId: Type.Optional(Uuid),
+  parentId: Type.Optional(Uuid),
+  dueOn: Type.Optional(Type.Union([Day, Type.Null()])),
 });
 export type CreateWorkItemRequest = Static<typeof CreateWorkItemRequest>;
 
-/** `PATCH /api/workspaces/:workspaceId/work-items/:itemId` — what is given changes, at least one field. */
+/**
+ * `PATCH /api/workspaces/:workspaceId/work-items/:itemId` — what is given changes, at least one field. A status or a state, not
+ * both: in a project a state is its first status of that category. A project moves the item (design §6.1), `null` out of every
+ * project, and a status or a parent given with it is the destination's.
+ */
 export const UpdateWorkItemRequest = FromClient(
   {
     title: Type.Optional(ItemTitle),
     body: Type.Optional(ItemBody),
     state: Type.Optional(WorkItemState),
+    statusId: Type.Optional(Uuid),
     assigneeId: Type.Optional(Type.Union([Uuid, Type.Null()])),
+    parentId: Type.Optional(Type.Union([Uuid, Type.Null()])),
+    projectId: Type.Optional(Type.Union([Uuid, Type.Null()])),
+    dueOn: Type.Optional(Type.Union([Day, Type.Null()])),
   },
   { minProperties: 1 },
 );
@@ -108,9 +162,6 @@ export type UpdateWorkItemRequest = Static<typeof UpdateWorkItemRequest>;
 export const PROJECT_NAME_MAX = 120;
 /** The longest description of a project, in characters: as long as an item's body. */
 export const PROJECT_DESCRIPTION_MAX = 10_000;
-/** The longest name of a type or a status: a board's column heading. */
-export const PROJECT_SHAPE_NAME_MAX = 40;
-
 /**
  * What a type is drawn as, one glyph each; the database holds a type to the same list (`project_types_glyph_known`, in
  * projects' migration `0003`).
@@ -119,8 +170,6 @@ export const WORK_ITEM_GLYPHS = ['item', 'task', 'bug', 'milestone', 'stage', 'd
 export const WorkItemGlyph = Type.Union(WORK_ITEM_GLYPHS.map((glyph) => Type.Literal(glyph)));
 export type WorkItemGlyph = Static<typeof WorkItemGlyph>;
 
-/** A calendar day, `YYYY-MM-DD`: a project's dates are days, the same in every time zone. */
-const Day = Type.String({ format: 'date' });
 const ProjectName = Type.String({ minLength: 1, maxLength: PROJECT_NAME_MAX, format: 'name' });
 const ProjectDescription = Type.String({
   maxLength: PROJECT_DESCRIPTION_MAX,
@@ -282,4 +331,29 @@ export type TemplateDefinition = Static<typeof TemplateDefinition>;
  * `defineFact` from `./fact-declaration`: `./facts` imports this file, so a value imported from it here is a cycle. A fact that
  * later gains a required field takes a `shape` and a `reads` for the one before it (§5, "Evolving a fact").
  */
-export const PROJECTS_FACTS: readonly FactDeclaration[] = [];
+/** A status as the fact names it: as a board's column heading reads, or `null` for an item in no project. */
+const StatusName = Type.Union([Type.String({ maxLength: PROJECT_SHAPE_NAME_MAX }), Type.Null()]);
+
+/**
+ * An item's status or state was changed by a person (design §6.8, §6.9): chat posts it as a line in the item's thread, where it
+ * has one. The two names are the status's at the moment of the change, so the line reads as it did then. A move into another
+ * project that keeps the item's state is not a change of status. Dropped where its consumer is not run: a line nobody could post
+ * then is not worth holding.
+ */
+export const PROJECTS_ITEM_STATUS_CHANGED = defineFact({
+  type: 'projects.item-status-changed',
+  owner: 'projects',
+  absent: 'drop',
+  schema: Type.Object({
+    itemId: Uuid,
+    /** The project the item is in after the change; `null` for none. */
+    projectId: Type.Union([Uuid, Type.Null()]),
+    actorId: Uuid,
+    fromStatus: StatusName,
+    toStatus: StatusName,
+    fromState: WorkItemState,
+    toState: WorkItemState,
+  }),
+});
+
+export const PROJECTS_FACTS: readonly FactDeclaration[] = [PROJECTS_ITEM_STATUS_CHANGED];

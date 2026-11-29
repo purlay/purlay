@@ -735,7 +735,13 @@ describe('the audit log', () => {
 
   test('the projects module’s actions are said by who did them and to what, never by words (D-364)', async () => {
     const entries = page([
-      anEntry(4, { action: 'work_item.created', targetType: 'work_item', targetId: entryId(60) }),
+      anEntry(5, { action: 'work_item.created', targetType: 'work_item', targetId: entryId(60) }),
+      anEntry(4, {
+        action: 'work_item.moved',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        metadata: { fromProject: '', toProject: entryId(61), fromParent: '', toParent: '' },
+      }),
       anEntry(3, {
         action: 'work_item.status_changed',
         targetType: 'work_item',
@@ -753,6 +759,7 @@ describe('the audit log', () => {
     const view = await openPage({ audit: () => Promise.resolve(entries) });
     expect(lines(view)).toEqual([
       `${ME.displayName} made an item`,
+      `${ME.displayName} moved an item`,
       `${ME.displayName} marked an item done`,
       `${ME.displayName} changed who an item is given to`,
       `${ME.displayName} deleted an item`,

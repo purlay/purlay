@@ -13,6 +13,7 @@ import {
 } from '@purlay/db';
 import { fixedClock } from '../../../platform/clock';
 import { NO_LOG } from '../../../platform/events';
+import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { serverMetrics } from '../../../platform/metrics';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
@@ -31,6 +32,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await cloned.drop();
 }, DROP_HOOK_MS);
+
+/** An assignment is no change of status, so it tells the build nothing. */
+const noFacts: FactPublisher = () => Promise.reject(new Error('an assignment publishes no fact'));
 
 const sink: NotificationSink = notificationSink({
   module: 'projects',
@@ -90,6 +94,7 @@ describe('integration: an assignment and its notice, together', () => {
           made.id,
           { assigneeId: bob },
           sink,
+          noFacts,
         );
         // The notice is written, in this transaction, and then something later fails.
         expect(told).toHaveLength(1);
@@ -131,6 +136,7 @@ describe('integration: an assignment and its notice, together', () => {
         made.id,
         { assigneeId: bob },
         broken,
+        noFacts,
       );
     }).catch((error: unknown) => (error instanceof Error ? error.message : 'other'));
     expect(outcome).toBe('the inbox is down');
@@ -159,6 +165,7 @@ describe('integration: an assignment and its notice, together', () => {
           made.id,
           { assigneeId: bob },
           sink,
+          noFacts,
         );
         // Held a moment, so that the other has looked before this commits.
         await new Promise((resolve) => setTimeout(resolve, 100));

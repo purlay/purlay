@@ -1233,6 +1233,7 @@ export const en = {
   'audit.action.work_item.created': '{actor} made an item',
   'audit.action.work_item.status_changed': '{actor} marked an item {to}',
   'audit.action.work_item.assigned': '{actor} changed who an item is given to',
+  'audit.action.work_item.moved': '{actor} moved an item',
   'audit.action.work_item.deleted': '{actor} deleted an item',
   'audit.action.project.created': '{actor} made a project',
   'audit.action.project.deleted': '{actor} deleted a project',
@@ -1246,6 +1247,7 @@ export const en = {
   'audit.kind.work_item.created': 'Item made',
   'audit.kind.work_item.status_changed': 'Item finished or opened again',
   'audit.kind.work_item.assigned': 'Item given to somebody or taken back',
+  'audit.kind.work_item.moved': 'Item moved to another project or stage',
   'audit.kind.work_item.deleted': 'Item deleted',
   'audit.kind.project.created': 'Project made',
   'audit.kind.project.deleted': 'Project deleted',
@@ -2854,6 +2856,8 @@ export const en = {
   'failure.workItemsLimit': 'This workspace holds as many items as it may. Delete some first.',
   'failure.projectsLimit':
     'This workspace holds as many projects as it may, archived ones too. Delete some first.',
+  'failure.projectItemsLimit':
+    'This project holds as many items as it may. Move or delete some first.',
   'failure.projectShapeLimit':
     'A project holds as many types, and as many statuses, as a board has columns for. Remove one first.',
   'failure.typeInUse':

@@ -2,8 +2,12 @@
  * A workspace's work items (D-364; issues', D-254, until projects hold them). Every query is scoped to the caller's
  * `WorkspaceContext`, so an item of another workspace is as absent as one that never was (D-21).
  *
- * - **Any member** makes an item and changes any of them: title, body, state, assignee. The last write wins; there
- *   is no version to conflict on, because nothing here is long enough to lose.
+ * - **Any member** makes an item and changes any of them: title, body, state or status, assignee, due day, parent,
+ *   project. The last write wins; there is no version to conflict on, because nothing here is long enough to lose.
+ * - **An item in a project** has a type, a status and maybe a parent, all of that project; its state is its status's category.
+ *   It moves between projects by category and position (`move.ts`, design §6.1), and a project holds at most
+ *   `WORK_ITEMS_PER_PROJECT_MAX`, counted under the workspace's row lock as the workspace's own count is.
+ * - **A change of status** tells the build (`projects.item-status-changed`) in the change's own transaction.
  * - **The assignee is a current member** of the workspace, or a guest whose live access lets them into projects, checked
  *   under the membership row's share lock so a member removed at that moment is not assigned. One who leaves later is
  *   taken off the open items when the core's fact of it is delivered (`facts.ts`, D-355).
@@ -13,23 +17,30 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import {
+  PROJECTS_ITEM_STATUS_CHANGED,
+  WORK_ITEMS_PER_PROJECT_MAX,
   WORK_ITEMS_PER_WORKSPACE_MAX,
+  isIsoDate,
   messageId as newId,
   type CreateWorkItemRequest,
   type WorkItem,
   type WorkItemPage,
   type WorkItemQuery,
+  type WorkItemState,
   type UpdateWorkItemRequest,
   Uuid,
 } from '@purlay/types';
 import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
+import type { FactPublisher } from '../../platform/ports/fact-publisher';
 import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitOf } from '../../platform/pagination';
 import { limitFor, passes } from '../../platform/quotas';
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
+import { dayOf } from './dates';
+import { moveTarget, type Destination } from './move';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
 const itemNotFound = (): AppError =>
@@ -56,17 +67,31 @@ const ITEM_COLUMNS = [
   'created_by',
   'created_at',
   'updated_at',
+  'project_id',
+  'type_id',
+  'status_id',
+  'parent_id',
+  'due_on',
 ] as const;
 
-interface ItemRow {
+/** Where an item is: a project and its type, status and parent there, or none of them, and the state. */
+interface Place {
+  readonly project_id: string | null;
+  readonly type_id: string | null;
+  readonly status_id: string | null;
+  readonly parent_id: string | null;
+  readonly state: WorkItemState;
+}
+
+interface ItemRow extends Place {
   readonly id: string;
   readonly title: string;
   readonly body: string;
-  readonly state: WorkItem['state'];
   readonly assignee_id: string | null;
   readonly created_by: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
+  readonly due_on: Date | null;
 }
 
 const toWorkItem = (row: ItemRow): WorkItem => ({
@@ -78,6 +103,11 @@ const toWorkItem = (row: ItemRow): WorkItem => ({
   createdBy: row.created_by,
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
+  projectId: row.project_id,
+  typeId: row.type_id,
+  statusId: row.status_id,
+  parentId: row.parent_id,
+  dueOn: dayOf(row.due_on),
 });
 
 /** What a write did, for the caller to announce after the commit: the item, and the notices written with it. */
@@ -159,7 +189,11 @@ const requireAssignable = async (
 const audit = (
   context: WorkspaceContext,
   action:
-    'work_item.created' | 'work_item.status_changed' | 'work_item.assigned' | 'work_item.deleted',
+    | 'work_item.created'
+    | 'work_item.status_changed'
+    | 'work_item.assigned'
+    | 'work_item.moved'
+    | 'work_item.deleted',
   itemId: string,
   metadata: Readonly<Record<string, string>> = {},
 ): AuditEntry => ({
@@ -175,13 +209,17 @@ const audit = (
  * Whether the workspace may hold one more, counted under the workspace's row locked so that two makes at the cap
  * cannot both be the last. A count and not bytes: see `WORK_ITEMS_PER_WORKSPACE_MAX`.
  */
-const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
+const lockWorkspace = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
   await transaction
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', context.workspaceId)
     .forNoKeyUpdate()
     .executeTakeFirst();
+};
+
+const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
+  await lockWorkspace(transaction, context);
   const held = await transaction
     .selectFrom('work_items')
     .select((builder) => builder.fn.countAll<string>().as('count'))
@@ -202,6 +240,145 @@ const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): 
   }
 };
 
+/**
+ * Whether the project may hold one more item, counted under the workspace's row locked, as the workspace's count is: a make and
+ * a move into the same project at once cannot both be the last.
+ */
+const requireProjectRoom = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<void> => {
+  await lockWorkspace(transaction, context);
+  const held = await transaction
+    .selectFrom('work_items')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('project_id', '=', projectId)
+    .executeTakeFirstOrThrow();
+  if (Number(held.count) >= WORK_ITEMS_PER_PROJECT_MAX) {
+    throw new AppError({
+      code: 'PROJECT_ITEMS_LIMIT',
+      message: `A project holds at most ${String(WORK_ITEMS_PER_PROJECT_MAX)} items; move or delete some first.`,
+    });
+  }
+};
+
+/** A project's types and statuses, each in its order, as an item is placed by them. */
+interface Shape extends Destination {
+  readonly statuses: readonly (Destination['statuses'][number] & { readonly name: string })[];
+}
+
+/**
+ * The project of this workspace an item is placed in, with its types and statuses, under a key-share lock: a change of the
+ * project's types or statuses (`projects.ts`, `usedIn`) locks its rows for update, so it either sees this item or waits for it,
+ * and the category read here is the one the item is written with. A project of another workspace is as absent as one that is not.
+ */
+const requireShape = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<Shape> => {
+  const project = await transaction
+    .selectFrom('projects')
+    .select('id')
+    .where('id', '=', projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .forKeyShare()
+    .executeTakeFirst();
+  if (project === undefined) throw invalid('projectId', 'Choose a project of this workspace.');
+  const types = await transaction
+    .selectFrom('project_types')
+    .select(['id', 'position', 'contains'])
+    .where('project_id', '=', projectId)
+    .orderBy('position')
+    .forKeyShare()
+    .execute();
+  const statuses = await transaction
+    .selectFrom('project_statuses')
+    .select(['id', 'position', 'category', 'name'])
+    .where('project_id', '=', projectId)
+    .orderBy('position')
+    .forKeyShare()
+    .execute();
+  return { projectId, types, statuses };
+};
+
+/** The project's first status of a category: what a state given in a project means. */
+const firstStatusOf = (shape: Shape, state: WorkItemState): Shape['statuses'][number] => {
+  const status = shape.statuses.find((row) => row.category === state);
+  // A project keeps at least one status of each category (`shape.ts`), so there is always one.
+  if (status === undefined) throw invalid('state', `This project has no ${state} status.`);
+  return status;
+};
+
+const statusOf = (shape: Shape, statusId: string): Shape['statuses'][number] => {
+  const status = shape.statuses.find((row) => row.id === statusId);
+  if (status === undefined) throw invalid('statusId', 'Choose a status of this project.');
+  return status;
+};
+
+const holdsOthers = (shape: Shape, typeId: string | null): boolean =>
+  shape.types.find((row) => row.id === typeId)?.contains === true;
+
+/**
+ * A parent is an item of the same project whose type holds others, and only an item that holds none sits in one: nesting is two
+ * levels (design §6.1). Read under a key-share lock, so it is not deleted between this read and the write that names it.
+ */
+const requireParent = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  parentId: string,
+  childHoldsOthers: boolean,
+): Promise<void> => {
+  if (childHoldsOthers)
+    throw invalid('parentId', 'An item that holds others cannot sit inside another.');
+  const parent = await transaction
+    .selectFrom('work_items')
+    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
+    .select('project_types.contains')
+    .where('work_items.id', '=', parentId)
+    .where('work_items.project_id', '=', projectId)
+    .forKeyShare()
+    .executeTakeFirst();
+  if (parent === undefined) throw invalid('parentId', 'Choose an item of the same project.');
+  if (!parent.contains) throw invalid('parentId', 'Choose an item whose type holds others.');
+};
+
+const NO_PROJECT = { project_id: null, type_id: null, status_id: null, parent_id: null } as const;
+
+/** Where a new item goes: in no project, open; or in the project named, by what was given and the project's first rows. */
+const placeOfNew = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  input: CreateWorkItemRequest,
+): Promise<Place> => {
+  if (input.projectId === undefined) {
+    for (const field of ['typeId', 'statusId', 'parentId'] as const) {
+      if (input[field] !== undefined)
+        throw invalid(field, 'Only an item in a project has one: name the project.');
+    }
+    return { ...NO_PROJECT, state: 'open' };
+  }
+  const shape = await requireShape(transaction, context, input.projectId);
+  await requireProjectRoom(transaction, context, shape.projectId);
+  const type =
+    input.typeId === undefined
+      ? shape.types.find((row) => !row.contains)
+      : shape.types.find((row) => row.id === input.typeId);
+  if (type === undefined) throw invalid('typeId', 'Choose a type of this project.');
+  const status =
+    input.statusId === undefined ? firstStatusOf(shape, 'open') : statusOf(shape, input.statusId);
+  if (input.parentId !== undefined)
+    await requireParent(transaction, shape.projectId, input.parentId, type.contains);
+  return {
+    project_id: shape.projectId,
+    type_id: type.id,
+    status_id: status.id,
+    parent_id: input.parentId ?? null,
+    state: status.category,
+  };
+};
+
 export const createWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -213,6 +390,7 @@ export const createWorkItem = async (
   const assigneeId = input.assigneeId ?? null;
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   await requireRoom(transaction, context);
+  const place = await placeOfNew(transaction, context, input);
   const now = clock.now();
   const row = await transaction
     .insertInto('work_items')
@@ -225,6 +403,8 @@ export const createWorkItem = async (
       created_by: context.userId,
       created_at: now,
       updated_at: now,
+      ...place,
+      due_on: input.dueOn ?? null,
     })
     .returning(ITEM_COLUMNS)
     .executeTakeFirstOrThrow();
@@ -232,27 +412,227 @@ export const createWorkItem = async (
   return { item: toWorkItem(row), told: await tellAssignee(transaction, inbox, context, row) };
 };
 
-/** The workspace's items, newest first, from the one before `query.before`, of one state if asked; with `project=none`, only the items in no project, which is every item until projects hold items. */
+/** Where a page in due order goes on from: the day (`null` for an undated item) and the id of the last item of the one before. */
+const dueCursorOf = (after: string): { readonly day: string | null; readonly id: string } => {
+  const [day = '', id = ''] = after.split('.');
+  if (day !== 'none' && !isIsoDate(day)) throw invalid('after', 'Not a cursor this list gave.');
+  return { day: day === 'none' ? null : day, id };
+};
+
+/**
+ * The workspace's items, narrowed by the filters given. Newest first, from the one before `query.before`; or in due order, by due
+ * day and then id with the undated last, from the one after `query.after`. That cursor carries the day and the id, since the id
+ * alone does not say where in that order the last page ended. Days are compared as text cast to a `DATE`, never as an instant,
+ * so no zone moves them.
+ */
 export const workItemPage = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
   query: WorkItemQuery,
 ): Promise<WorkItemPage> => {
+  const inDueOrder = query.order === 'due';
+  if (inDueOrder && query.before !== undefined)
+    throw invalid('before', 'A list in due order goes on from `after`.');
+  if (!inDueOrder && query.after !== undefined)
+    throw invalid('after', 'Only a list in due order goes on from `after`.');
   const limit = limitOf(query);
   let statement = executor
     .selectFrom('work_items')
     .select(ITEM_COLUMNS)
     .where('workspace_id', '=', context.workspaceId)
-    .orderBy('id', 'desc')
     .limit(limit + 1);
+  if (query.project === 'none') statement = statement.where('project_id', 'is', null);
+  else if (query.project !== undefined)
+    statement = statement.where('project_id', '=', query.project);
   if (query.state !== undefined) statement = statement.where('state', '=', query.state);
-  if (query.before !== undefined) statement = statement.where('id', '<', query.before);
+  if (query.status !== undefined) statement = statement.where('status_id', '=', query.status);
+  if (query.assignee !== undefined)
+    statement = statement.where(
+      'assignee_id',
+      '=',
+      query.assignee === 'me' ? context.userId : query.assignee,
+    );
+  if (query.parent !== undefined) statement = statement.where('parent_id', '=', query.parent);
+  if (query.due_from !== undefined)
+    statement = statement.where((where) =>
+      where('due_on', '>=', where.cast<Date>(where.val(query.due_from), 'date')),
+    );
+  if (query.due_to !== undefined)
+    statement = statement.where((where) =>
+      where('due_on', '<=', where.cast<Date>(where.val(query.due_to), 'date')),
+    );
+  if (inDueOrder) {
+    statement = statement
+      .orderBy('due_on', (order) => order.asc().nullsLast())
+      .orderBy('id', 'asc');
+    if (query.after !== undefined) {
+      const { day, id } = dueCursorOf(query.after);
+      // A row compared with an undated one is unknown, not after it: the undated rows are a branch of their own.
+      statement =
+        day === null
+          ? statement.where('due_on', 'is', null).where('id', '>', id)
+          : statement.where((where) =>
+              where.or([
+                where('due_on', '>', where.cast<Date>(where.val(day), 'date')),
+                where.and([
+                  where('due_on', '=', where.cast<Date>(where.val(day), 'date')),
+                  where('id', '>', id),
+                ]),
+                where('due_on', 'is', null),
+              ]),
+            );
+    }
+  } else {
+    statement = statement.orderBy('id', 'desc');
+    if (query.before !== undefined) statement = statement.where('id', '<', query.before);
+  }
   const rows = await statement.execute();
   const page = rows.slice(0, limit);
+  const last = page[page.length - 1];
+  const cursorOf = (item: ItemRow): string =>
+    inDueOrder ? `${dayOf(item.due_on) ?? 'none'}.${item.id}` : item.id;
   return {
     data: page.map(toWorkItem),
-    nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null,
+    nextCursor: rows.length > limit && last !== undefined ? cursorOf(last) : null,
   };
+};
+
+/** What the move rule reads of an item: whether its type holds others, and whether it holds any now. */
+const movingOf = async (
+  transaction: ProjectsTx,
+  before: ItemRow,
+  state: WorkItemState,
+): Promise<Parameters<typeof moveTarget>[0]> => {
+  if (before.type_id === null) return { state, isContainer: false, hasChildren: false };
+  const type = await transaction
+    .selectFrom('project_types')
+    .select('contains')
+    .where('id', '=', before.type_id)
+    .executeTakeFirstOrThrow();
+  const child = await transaction
+    .selectFrom('work_items')
+    .select('id')
+    .where('parent_id', '=', before.id)
+    .limit(1)
+    .executeTakeFirst();
+  return { state, isContainer: type.contains, hasChildren: child !== undefined };
+};
+
+const moved = async (
+  transaction: ProjectsTx,
+  before: ItemRow,
+  state: WorkItemState,
+  destination: Shape | null,
+): Promise<Place> => {
+  const plan = moveTarget(await movingOf(transaction, before, state), destination);
+  if ('refused' in plan) throw invalid('projectId', plan.refused);
+  return {
+    project_id: plan.projectId,
+    type_id: plan.typeId,
+    status_id: plan.statusId,
+    parent_id: plan.parentId,
+    state: plan.state,
+  };
+};
+
+/**
+ * Where a change puts the item. A project other than its own moves it first (design §6.1), and a status or a parent given with
+ * the move is then the destination's; a state in a project is its first status of that category.
+ */
+const placeAfter = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  before: ItemRow,
+  input: UpdateWorkItemRequest,
+): Promise<Place> => {
+  const state = input.state ?? before.state;
+  const projectId = input.projectId === undefined ? before.project_id : input.projectId;
+  const moves = projectId !== before.project_id;
+  if (projectId === null) {
+    if (input.statusId !== undefined)
+      throw invalid('statusId', 'An item in no project has no status: give it a state.');
+    if (input.parentId !== undefined && input.parentId !== null)
+      throw invalid('parentId', 'Only an item in a project sits inside another.');
+    return moves ? await moved(transaction, before, state, null) : { ...NO_PROJECT, state };
+  }
+  const shape = await requireShape(transaction, context, projectId);
+  let place: Place;
+  if (moves) {
+    await requireProjectRoom(transaction, context, projectId);
+    place = await moved(transaction, before, state, shape);
+  } else {
+    place =
+      state === before.state
+        ? before
+        : { ...before, status_id: firstStatusOf(shape, state).id, state };
+  }
+  if (input.statusId !== undefined) {
+    const status = statusOf(shape, input.statusId);
+    place = { ...place, status_id: status.id, state: status.category };
+  }
+  if (input.parentId !== undefined) {
+    if (input.parentId !== null)
+      await requireParent(
+        transaction,
+        projectId,
+        input.parentId,
+        holdsOthers(shape, place.type_id),
+      );
+    place = { ...place, parent_id: input.parentId };
+  }
+  return place;
+};
+
+const statusNameOf = async (
+  transaction: ProjectsTx,
+  statusId: string | null,
+): Promise<string | null> =>
+  statusId === null
+    ? null
+    : (
+        await transaction
+          .selectFrom('project_statuses')
+          .select('name')
+          .where('id', '=', statusId)
+          .executeTakeFirstOrThrow()
+      ).name;
+
+/**
+ * Whether the item's status changed: its state, or its status within the project it stays in. A move that keeps the state only
+ * maps the status to the destination's, which is no change anybody made (design §6.1).
+ */
+const statusChanged = (before: Place, after: Place): boolean =>
+  after.state !== before.state ||
+  (after.project_id === before.project_id && after.status_id !== before.status_id);
+
+/** The trail and the build told of a change of status, in the change's transaction. */
+const recordStatusChange = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  publishFact: FactPublisher,
+  before: ItemRow,
+  row: ItemRow,
+): Promise<void> => {
+  const inAProject = before.status_id !== null || row.status_id !== null;
+  await recordAudit(
+    transaction,
+    clock,
+    audit(context, 'work_item.status_changed', row.id, {
+      from: before.state,
+      to: row.state,
+      ...(inAProject ? { fromStatus: before.status_id ?? '', toStatus: row.status_id ?? '' } : {}),
+    }),
+  );
+  await publishFact(transaction, context, PROJECTS_ITEM_STATUS_CHANGED, {
+    itemId: row.id,
+    projectId: row.project_id,
+    actorId: context.userId,
+    fromStatus: await statusNameOf(transaction, before.status_id),
+    toStatus: await statusNameOf(transaction, row.status_id),
+    fromState: before.state,
+    toState: row.state,
+  });
 };
 
 export const updateWorkItem = async (
@@ -262,39 +642,59 @@ export const updateWorkItem = async (
   itemId: string,
   input: UpdateWorkItemRequest,
   inbox: NotificationSink,
+  publishFact: FactPublisher,
 ): Promise<WorkItemWrite> => {
   requireItemId(itemId);
+  if (input.state !== undefined && input.statusId !== undefined)
+    throw invalid('statusId', 'Give a status or a state, not both.');
   const changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),
-    ...(input.state === undefined ? {} : { state: input.state }),
     ...(input.assigneeId === undefined ? {} : { assignee_id: input.assigneeId }),
+    ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
   };
   if (input.assigneeId !== undefined && input.assigneeId !== null) {
     await requireAssignable(transaction, context, input.assigneeId);
   }
   const before = await transaction
     .selectFrom('work_items')
-    .select(['state', 'assignee_id'])
+    .select(ITEM_COLUMNS)
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
     .forUpdate()
     .executeTakeFirst();
   if (before === undefined) throw itemNotFound();
+  const place = await placeAfter(transaction, context, before, input);
   const row = await transaction
     .updateTable('work_items')
-    .set({ ...changes, updated_at: clock.now() })
+    .set({
+      ...changes,
+      project_id: place.project_id,
+      type_id: place.type_id,
+      status_id: place.status_id,
+      parent_id: place.parent_id,
+      state: place.state,
+      updated_at: clock.now(),
+    })
     // By id alone: the row is this workspace's and locked above.
     .where('id', '=', itemId)
     .returning(ITEM_COLUMNS)
     .executeTakeFirst();
   if (row === undefined) throw itemNotFound();
-  if (row.state !== before.state) {
+  if (row.project_id !== before.project_id || row.parent_id !== before.parent_id) {
     await recordAudit(
       transaction,
       clock,
-      audit(context, 'work_item.status_changed', row.id, { from: before.state, to: row.state }),
+      audit(context, 'work_item.moved', row.id, {
+        fromProject: before.project_id ?? '',
+        toProject: row.project_id ?? '',
+        fromParent: before.parent_id ?? '',
+        toParent: row.parent_id ?? '',
+      }),
     );
+  }
+  if (statusChanged(before, row)) {
+    await recordStatusChange(transaction, clock, context, publishFact, before, row);
   }
   if (row.assignee_id !== before.assignee_id) {
     await recordAudit(

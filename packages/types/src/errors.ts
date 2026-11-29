@@ -132,6 +132,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('WORK_ITEMS_LIMIT'),
   /** A workspace already holds as many projects as it may, archived ones counted (D-364). */
   Type.Literal('PROJECTS_LIMIT'),
+  /** A project already holds as many items as a board and a gate's count are bounded to (D-364). */
+  Type.Literal('PROJECT_ITEMS_LIMIT'),
   /** A project would hold more types, or more statuses, than a board has columns for (D-364). */
   Type.Literal('PROJECT_SHAPE_LIMIT'),
   /** A type an item has cannot be removed, nor can whether it contains others change (D-364). */
@@ -391,6 +393,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   SAVED_SEARCH_LIMIT: 409,
   WORK_ITEMS_LIMIT: 409,
   PROJECTS_LIMIT: 409,
+  PROJECT_ITEMS_LIMIT: 409,
   PROJECT_SHAPE_LIMIT: 409,
   TYPE_IN_USE: 409,
   STATUS_IN_USE: 409,

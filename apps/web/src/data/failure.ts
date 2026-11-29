@@ -37,6 +37,7 @@ export type FailureKey =
   | 'failure.deletionStarted'
   | 'failure.workItemsLimit'
   | 'failure.projectsLimit'
+  | 'failure.projectItemsLimit'
   | 'failure.projectShapeLimit'
   | 'failure.typeInUse'
   | 'failure.statusInUse'
@@ -168,6 +169,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.workItemsLimit';
     case 'PROJECTS_LIMIT':
       return 'failure.projectsLimit';
+    case 'PROJECT_ITEMS_LIMIT':
+      return 'failure.projectItemsLimit';
     case 'PROJECT_SHAPE_LIMIT':
       return 'failure.projectShapeLimit';
     case 'TYPE_IN_USE':

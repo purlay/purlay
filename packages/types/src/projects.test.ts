@@ -20,9 +20,15 @@ import {
   WORK_ITEM_TITLE_MAX,
   WORK_ITEMS_PER_PROJECT_MAX,
   WORK_ITEMS_PER_WORKSPACE_MAX,
+  PROJECT_SHAPE_NAME_MAX,
+  PROJECTS_FACTS,
+  PROJECTS_ITEM_STATUS_CHANGED,
   WorkItem,
+  WorkItemPage,
   WorkItemQuery,
 } from './projects';
+
+const ID = '0199155c-6200-7b7f-8c11-2a4d3f9e1b70';
 
 describe('the limits of projects', () => {
   test('each has the one value the design sets', () => {
@@ -85,11 +91,139 @@ describe('a work item on the wire', () => {
       createdBy: null,
       createdAt: '2026-11-29T10:00:00.000Z',
       updatedAt: '2026-11-29T10:00:00.000Z',
+      projectId: null,
+      typeId: null,
+      statusId: null,
+      parentId: null,
+      dueOn: null,
     };
     expect(Value.Check(WorkItem, item)).toBe(true);
     const withStatus: Record<string, unknown> = { ...item, status: 'open' };
     delete withStatus['state'];
     expect(Value.Check(WorkItem, withStatus)).toBe(false);
+  });
+
+  test('an item in a project carries its place and its due day, a day that exists', () => {
+    const placed = {
+      id: '0199155c-6200-7b7f-8c11-2a4d3f9e1b70',
+      title: 'İş',
+      body: '',
+      state: 'open',
+      assigneeId: null,
+      createdBy: null,
+      createdAt: '2026-11-29T10:00:00.000Z',
+      updatedAt: '2026-11-29T10:00:00.000Z',
+      projectId: ID,
+      typeId: ID,
+      statusId: ID,
+      parentId: ID,
+      dueOn: '2028-02-29',
+    };
+    expect(Value.Check(WorkItem, placed)).toBe(true);
+    expect(Value.Check(WorkItem, { ...placed, dueOn: '2026-02-30' })).toBe(false);
+  });
+
+  test('a new item may be made in a project, with its type, status, parent and due day', () => {
+    expect(
+      Value.Check(CreateWorkItemRequest, {
+        title: 'x',
+        projectId: ID,
+        typeId: ID,
+        statusId: ID,
+        parentId: ID,
+        dueOn: '2026-12-01',
+      }),
+    ).toBe(true);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x', dueOn: null })).toBe(true);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x', projectId: 'none' })).toBe(false);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x', dueOn: '2026-13-01' })).toBe(false);
+  });
+
+  test('a change may give a status, a parent, a project and a due day, each cleared with null but the status', () => {
+    for (const change of [
+      { statusId: ID },
+      { parentId: null },
+      { parentId: ID },
+      { projectId: null },
+      { projectId: ID },
+      { dueOn: '2026-12-01' },
+      { dueOn: null },
+    ]) {
+      expect({ change, valid: Value.Check(UpdateWorkItemRequest, change) }).toEqual({
+        change,
+        valid: true,
+      });
+    }
+    expect(Value.Check(UpdateWorkItemRequest, { statusId: null })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { dueOn: '2026-02-30' })).toBe(false);
+  });
+
+  test('the list is narrowed by project, status, assignee, parent and due days, and ordered by due day if asked', () => {
+    for (const query of [
+      { project: ID },
+      { status: ID },
+      { assignee: 'me' },
+      { assignee: ID },
+      { parent: ID },
+      { due_from: '2026-12-01', due_to: '2026-12-31' },
+      { order: 'due' },
+      { order: 'due', after: `2026-12-01.${ID}` },
+      { order: 'due', after: `none.${ID}` },
+    ]) {
+      expect({ query, valid: Value.Check(WorkItemQuery, query) }).toEqual({ query, valid: true });
+    }
+    for (const query of [
+      { assignee: 'you' },
+      { due_from: '2026-02-30' },
+      { due_to: '2026-12' },
+      { order: 'title' },
+      { after: ID },
+      { after: `someday.${ID}` },
+    ]) {
+      expect({ query, valid: Value.Check(WorkItemQuery, query) }).toEqual({ query, valid: false });
+    }
+  });
+
+  test('a page in due order ends at a cursor that carries the day and the id', () => {
+    for (const nextCursor of [ID, `2026-12-01.${ID}`, `none.${ID}`, null]) {
+      expect(Value.Check(WorkItemPage, { data: [], nextCursor })).toBe(true);
+    }
+    expect(Value.Check(WorkItemPage, { data: [], nextCursor: 'later' })).toBe(false);
+  });
+});
+
+describe('what projects tells the build', () => {
+  test('a status change is a fact of projects, dropped where its consumer is not run, with the names as a board shows them', () => {
+    expect(PROJECTS_FACTS).toEqual([PROJECTS_ITEM_STATUS_CHANGED]);
+    expect(PROJECTS_ITEM_STATUS_CHANGED).toMatchObject({
+      type: 'projects.item-status-changed',
+      owner: 'projects',
+      absent: 'drop',
+    });
+    const change = {
+      itemId: ID,
+      projectId: ID,
+      actorId: ID,
+      fromStatus: 'Yapılacak',
+      toStatus: 'Bitti',
+      fromState: 'open',
+      toState: 'done',
+    };
+    expect(Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, change)).toBe(true);
+    expect(
+      Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, {
+        ...change,
+        projectId: null,
+        fromStatus: null,
+        toStatus: null,
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, {
+        ...change,
+        toStatus: 'x'.repeat(PROJECT_SHAPE_NAME_MAX + 1),
+      }),
+    ).toBe(false);
   });
 });
 

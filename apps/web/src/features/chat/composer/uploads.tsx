@@ -330,6 +330,7 @@ const uploadRefusal = (
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
     case 'PROJECTS_LIMIT':
+    case 'PROJECT_ITEMS_LIMIT':
     case 'PROJECT_SHAPE_LIMIT':
     case 'TYPE_IN_USE':
     case 'STATUS_IN_USE':

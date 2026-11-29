@@ -19,6 +19,11 @@ const item: WorkItem = {
   createdBy: ID,
   createdAt: '2026-09-09T08:00:00.000Z',
   updatedAt: '2026-09-09T08:00:00.000Z',
+  projectId: null,
+  typeId: null,
+  statusId: null,
+  parentId: null,
+  dueOn: null,
 };
 
 interface Call {

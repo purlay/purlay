@@ -15,6 +15,7 @@ import {
   CORE_MEMBER_LEFT,
   PROJECTS_AUDIT_ACTIONS,
   PROJECTS_HISTORICAL_AUDIT_ACTIONS,
+  PROJECTS_ITEM_STATUS_CHANGED,
   PROJECTS_NOTIFICATION_KINDS,
 } from '@purlay/types';
 import type { WorkspacePurge } from '../../modules/workspaces/deletion-purge';
@@ -93,6 +94,8 @@ export const projectsModule = {
     notifications: PROJECTS_NOTIFICATION_KINDS,
     // A person who stops being a member is taken off the workspace's open items (D-355, `facts.ts`).
     consumes: [CORE_MEMBER_LEFT.type],
+    // A change of an item's status, for a module that shows it where the item is discussed (design §6.9).
+    publishes: [PROJECTS_ITEM_STATUS_CHANGED.type],
   },
   noticeWords: projectsNoticeWords,
   userErased: unassignErasedPerson,

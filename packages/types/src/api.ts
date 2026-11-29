@@ -967,10 +967,15 @@ export const AUDIT_ACTIONS = [
   'issue.status_changed',
   'issue.assigned',
   'issue.deleted',
-  /** A work item made, finished or opened again, given to somebody or taken back, or deleted: by id, never by its words (D-364). */
+  /**
+   * A work item made, given another status or state (`from`, `to`: states; `fromStatus`, `toStatus`: status ids, empty for none,
+   * where it is or was in a project), given to somebody or taken back, moved to another project or parent (`fromProject`,
+   * `toProject`, `fromParent`, `toParent`: ids, empty for none), or deleted: by id, never by its words (D-364).
+   */
   'work_item.created',
   'work_item.status_changed',
   'work_item.assigned',
+  'work_item.moved',
   'work_item.deleted',
   /**
    * A project made or deleted, put away or brought back (`from`, `to`: `true` or `false`), or given another lead (`from`,
@@ -1086,6 +1091,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'work_item.created',
   'work_item.status_changed',
   'work_item.assigned',
+  'work_item.moved',
   'work_item.deleted',
   'project.created',
   'project.deleted',

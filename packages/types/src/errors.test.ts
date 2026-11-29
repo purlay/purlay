@@ -51,6 +51,7 @@ describe('the error contract', () => {
     expect(statusFor('PROJECT_NOT_FOUND')).toBe(404);
     expect(statusFor('TEMPLATE_NOT_FOUND')).toBe(404);
     expect(statusFor('PROJECTS_LIMIT')).toBe(409);
+    expect(statusFor('PROJECT_ITEMS_LIMIT')).toBe(409);
     expect(statusFor('PROJECT_SHAPE_LIMIT')).toBe(409);
     expect(statusFor('TYPE_IN_USE')).toBe(409);
     expect(statusFor('STATUS_IN_USE')).toBe(409);

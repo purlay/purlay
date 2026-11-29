@@ -20,6 +20,9 @@ export interface Measure {
   readonly codePoints?: boolean;
 }
 
+/** The measure of a route whose limits are characters, as the tables' checks count them (`char_length`), not UTF-16 units. */
+export const IN_CHARACTERS: Measure = { codePoints: true };
+
 /**
  * Whether the issue is a `maxLength` the string keeps once it is counted in code points: TypeBox counts UTF-16 units, so a
  * character outside the basic plane (an emoji, a rare ideograph) counts twice there, and once in JSON Schema's own definition

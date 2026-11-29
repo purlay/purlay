@@ -15,7 +15,7 @@ import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { ProjectsDb } from '../schema';
 import { requireSession } from '../../../ingress/http/session';
-import { queryOf, validated } from '../../../ingress/http/validate';
+import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
 import {
   createWorkItem,
   deleteWorkItem,
@@ -23,9 +23,6 @@ import {
   workItemOf,
   workItemPage,
 } from '../work-items';
-
-/** A title's and a body's limits are characters, as the table's checks count them (`char_length`), not UTF-16 units. */
-const IN_CHARACTERS = { codePoints: true } as const;
 
 // Every statement these routes run is held to the projects module's share of the database by the database they are
 // handed (`../budget.ts`, `platform/module-budget.ts`). Who may ask is settled first, by the core's read of

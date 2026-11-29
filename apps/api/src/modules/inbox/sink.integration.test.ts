@@ -321,6 +321,7 @@ describe('integration: the notification sink', () => {
         { ...noticeFor(ada.userId), subject: { type: '', id: aSubjectId() } },
         { ...noticeFor(ada.userId), subject: { type: 'x'.repeat(33), id: aSubjectId() } },
         { ...noticeFor(ada.userId), params: { title: 'x'.repeat(201) } },
+        { ...noticeFor(ada.userId), params: { title: '\u{1F680}'.repeat(201) } },
         { ...noticeFor(ada.userId), params: { '': 'a key with no name' } },
         { ...noticeFor(ada.userId), params: { ['k'.repeat(25)]: 'a key too long' } },
         {
@@ -338,6 +339,17 @@ describe('integration: the notification sink', () => {
         expect(await failureOf(sinkOn().notify(db, bob.context, notice))).toBeDefined();
       }
       expect(await entriesOf(db, ada.userId)).toEqual([]);
+    });
+  });
+
+  test('measures a value in characters, as a title is measured: 200 emoji are one value', async () => {
+    await withRollback(async (db) => {
+      const workspaceId = await aWorkspace(db);
+      const ada = await aMember(db, workspaceId, 'ada');
+      const bob = await aMember(db, workspaceId, 'bob');
+      const title = '\u{1F680}'.repeat(200);
+      await sinkOn().notify(db, bob.context, { ...noticeFor(ada.userId), params: { title } });
+      expect((await entriesOf(db, ada.userId))[0]?.params).toEqual({ title });
     });
   });
 

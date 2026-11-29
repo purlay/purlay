@@ -717,6 +717,32 @@ describe('integration: how a title and a body are measured and refused', () => {
     });
   });
 
+  test('a title of up to 200 emoji is assigned like any other, on make and on change, and the assignee is told it whole', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      for (const count of [100, 101, WORK_ITEM_TITLE_MAX]) {
+        const title = ROCKET.repeat(count);
+        const made = await call('POST', w.path, ada, { title, assigneeId: bob.userId });
+        expect({ count, status: made.status }).toEqual({ count, status: 201 });
+        const later = await call('POST', w.path, ada, { title });
+        const changed = await call('PATCH', `${w.path}/${(later.body as WorkItem).id}`, ada, {
+          assigneeId: bob.userId,
+        });
+        expect({ count, status: changed.status }).toEqual({ count, status: 200 });
+        const page = (await call('GET', `/api/workspaces/${w.id}/inbox`, bob)).body as InboxPage;
+        expect(
+          page.data
+            .filter((entry) =>
+              [(made.body as WorkItem).id, (later.body as WorkItem).id].includes(entry.subject.id),
+            )
+            .map((entry) => entry.params),
+        ).toEqual([{ title }, { title }]);
+      }
+    });
+  });
+
   test('a refused title says which rule it broke, on the field it names', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

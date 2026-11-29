@@ -474,9 +474,13 @@ export type TemplateDefinition = Static<typeof TemplateDefinition>;
  * `defineFact` from `./fact-declaration`: `./facts` imports this file, so a value imported from it here is a cycle. A fact that
  * later gains a required field takes a `shape` and a `reads` for the one before it (§5, "Evolving a fact").
  */
-/** A status as the fact names it: as a board's column heading reads, or `null` for an item in no project. */
+/**
+ * A status as the fact names it: as a board's column heading reads, or `null` for an item in no project. The name is held to
+ * `PROJECT_SHAPE_NAME_MAX` characters (code points) where it is written; a fact's schema is checked by TypeBox, which counts
+ * UTF-16 units, so its bound is the most units that many characters take (two each, outside the basic plane).
+ */
 const StatusName = /* @__PURE__ */ Type.Union([
-  /* @__PURE__ */ Type.String({ maxLength: PROJECT_SHAPE_NAME_MAX }),
+  /* @__PURE__ */ Type.String({ maxLength: PROJECT_SHAPE_NAME_MAX * 2 }),
   /* @__PURE__ */ Type.Null(),
 ]);
 

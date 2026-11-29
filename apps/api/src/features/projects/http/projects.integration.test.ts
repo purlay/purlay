@@ -10,6 +10,9 @@ import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import {
   PROJECTS_PER_WORKSPACE_MAX,
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_NAME_MAX,
+  PROJECT_SHAPE_NAME_MAX,
   ProjectDetail,
   ProjectPage,
   messageId,
@@ -408,6 +411,88 @@ describe('integration: the list of projects', () => {
       }
       expect((await call('GET', `${b.path}/${theirs.id}`, ada)).body).toMatchObject({
         name: 'Theirs',
+      });
+    });
+  });
+});
+
+describe('integration: how a project’s words are measured', () => {
+  /** A character outside the basic plane: one code point, two UTF-16 units. */
+  const ROCKET = '\u{1F680}';
+
+  const refusal = (answer: Answer): unknown => ({
+    status: answer.status,
+    fields: (answer.body as { error?: { details?: { fields?: unknown } } }).error?.details?.fields,
+  });
+
+  test('a name, a description and a type’s or status’s name count characters as code points, as the tables do', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aProject(call, w, ada, { name: ROCKET.repeat(PROJECT_NAME_MAX) });
+      expect(project.name).toBe(ROCKET.repeat(PROJECT_NAME_MAX));
+      const path = `${w.path}/${project.id}`;
+      expect(
+        refusal(
+          await call('POST', w.path, ada, {
+            templateId: 'simple-list',
+            name: ROCKET.repeat(PROJECT_NAME_MAX + 1),
+          }),
+        ),
+      ).toEqual({
+        status: 400,
+        fields: { name: `At most ${String(PROJECT_NAME_MAX)} characters.` },
+      });
+
+      const described = await call('PATCH', path, ada, {
+        description: ROCKET.repeat(PROJECT_DESCRIPTION_MAX),
+      });
+      expect(described.status).toBe(200);
+      expect(
+        refusal(
+          await call('PATCH', path, ada, {
+            description: ROCKET.repeat(PROJECT_DESCRIPTION_MAX + 1),
+          }),
+        ),
+      ).toEqual({
+        status: 400,
+        fields: { description: `At most ${String(PROJECT_DESCRIPTION_MAX)} characters.` },
+      });
+
+      const [todo, done] = project.statuses;
+      const [type] = project.types;
+      if (todo === undefined || done === undefined || type === undefined) {
+        throw new Error('Simple list has a type and two statuses');
+      }
+      const longName = ROCKET.repeat(PROJECT_SHAPE_NAME_MAX);
+      const statuses = await call('PUT', `${path}/statuses`, ada, {
+        statuses: [
+          { id: todo.id, name: longName, category: 'open' },
+          { id: done.id, name: 'Done', category: 'done' },
+        ],
+      });
+      expect(statuses.status).toBe(200);
+      const types = await call('PUT', `${path}/types`, ada, {
+        types: [{ id: type.id, name: longName, glyph: type.glyph, contains: type.contains }],
+      });
+      expect(types.status).toBe(200);
+      expect(
+        refusal(
+          await call('PUT', `${path}/types`, ada, {
+            types: [
+              {
+                id: type.id,
+                name: ROCKET.repeat(PROJECT_SHAPE_NAME_MAX + 1),
+                glyph: type.glyph,
+                contains: type.contains,
+              },
+            ],
+          }),
+        ),
+      ).toEqual({
+        status: 400,
+        fields: { 'types/0/name': `At most ${String(PROJECT_SHAPE_NAME_MAX)} characters.` },
       });
     });
   });

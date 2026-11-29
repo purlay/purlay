@@ -222,10 +222,17 @@ describe('what projects tells the build', () => {
         toStatus: null,
       }),
     ).toBe(true);
+    // The name is held to its characters where it is written; the fact takes any name that fits there, 40 emoji too.
     expect(
       Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, {
         ...change,
-        toStatus: 'x'.repeat(PROJECT_SHAPE_NAME_MAX + 1),
+        toStatus: '\u{1F680}'.repeat(PROJECT_SHAPE_NAME_MAX),
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, {
+        ...change,
+        toStatus: 'x'.repeat(PROJECT_SHAPE_NAME_MAX * 2 + 1),
       }),
     ).toBe(false);
   });

@@ -16,7 +16,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import { requireSession } from '../../../ingress/http/session';
-import { queryOf, validated } from '../../../ingress/http/validate';
+import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
 import type { ProjectsDb } from '../schema';
 import {
   createProject,
@@ -70,7 +70,7 @@ export const postProject = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(CreateProjectRequest, body);
+  const input = validated(CreateProjectRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
@@ -87,7 +87,7 @@ export const patchProject = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(UpdateProjectRequest, body);
+  const input = validated(UpdateProjectRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
@@ -119,7 +119,7 @@ export const putProjectTypes = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(PutProjectTypesRequest, body);
+  const input = validated(PutProjectTypesRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
@@ -136,7 +136,7 @@ export const putProjectStatuses = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(PutProjectStatusesRequest, body);
+  const input = validated(PutProjectStatusesRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);

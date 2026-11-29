@@ -17,6 +17,7 @@ import {
 import {
   FACTS,
   PROJECTS_ITEM_STATUS_CHANGED,
+  PROJECT_SHAPE_NAME_MAX,
   type ProjectDetail,
   type WorkItem,
 } from '@purlay/types';
@@ -172,6 +173,38 @@ describe('integration: a status change tells the build, once for each granted co
       toState: 'done',
     });
     expect(await outboxOf(workspaceId)).toHaveLength(2);
+  });
+
+  test('a status named with 40 emoji, a name the project takes, is carried by the fact and delivered whole', async () => {
+    const cem = await aSignedInUser(cloned.db, clock, 'cem');
+    const workspaceId = await aWorkspaceOf(cem);
+    const items = `/api/workspaces/${workspaceId}/work-items`;
+    const project = await aProjectIn(workspaceId, cem);
+    const [toDo, done] = project.statuses;
+    if (toDo === undefined || done === undefined) throw new Error('no statuses');
+    const longName = '\u{1F680}'.repeat(PROJECT_SHAPE_NAME_MAX);
+    const renamed = await call(
+      'PUT',
+      `/api/workspaces/${workspaceId}/projects/${project.id}/statuses`,
+      cem,
+      {
+        statuses: [
+          { id: toDo.id, name: 'To do', category: 'open' },
+          { id: done.id, name: longName, category: 'done' },
+        ],
+      },
+    );
+    expect(renamed.status).toBe(200);
+    const item = (await call('POST', items, cem, { title: 'Ship', projectId: project.id }))
+      .body as WorkItem;
+    expect((await call('PATCH', `${items}/${item.id}`, cem, { status: done.id })).status).toBe(200);
+    clock.advance(1_000);
+    await deliverPending(cloned.db, build, { clock });
+    expect(await outboxOf(workspaceId)).toEqual([{ consumer: 'chat', state: 'delivered' }]);
+    expect(chat.told.map((fact) => fact.payload).at(-1)).toMatchObject({
+      itemId: item.id,
+      toStatus: longName,
+    });
   });
 
   test('a workspace not granted the consumer is written nothing, and its item still changes', async () => {

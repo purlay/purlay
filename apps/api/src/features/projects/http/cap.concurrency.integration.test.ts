@@ -74,7 +74,14 @@ describe('integration: making work items at the cap, together', () => {
     const make = async (title: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
         const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
-        await createWorkItem(transaction, fixedClock(NOW), context, { title }, noInbox);
+        await createWorkItem(
+          transaction,
+          fixedClock(NOW),
+          context,
+          noPermissions,
+          { title },
+          noInbox,
+        );
         // Held a moment, so that the other has looked before this commits.
         await new Promise((resolve) => setTimeout(resolve, 150));
         return 'made';
@@ -113,7 +120,14 @@ describe('integration: making work items at the cap, together', () => {
     const make = async (title: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
         const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
-        await createWorkItem(transaction, fixedClock(NOW), context, { title }, noInbox);
+        await createWorkItem(
+          transaction,
+          fixedClock(NOW),
+          context,
+          noPermissions,
+          { title },
+          noInbox,
+        );
         await new Promise((resolve) => setTimeout(resolve, 150));
         return 'made';
       }).catch((error: unknown) =>
@@ -151,7 +165,16 @@ describe('integration: making work items at the cap, together', () => {
       const items: string[] = [];
       for (const title of ['first', 'second']) {
         items.push(
-          (await createWorkItem(transaction, fixedClock(NOW), context, { title }, noInbox)).item.id,
+          (
+            await createWorkItem(
+              transaction,
+              fixedClock(NOW),
+              context,
+              noPermissions,
+              { title },
+              noInbox,
+            )
+          ).item.id,
         );
       }
       return { project: made, loose: items };

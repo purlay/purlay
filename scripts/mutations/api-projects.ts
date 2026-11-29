@@ -353,6 +353,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/search.integration.test.ts'],
   },
   {
+    id: 'projects-gate-asks-only-the-destination',
+    why: 'a member who leads another project carries a stage there, closes it as its lead and carries it back: a gate passed by somebody who is not its project’s lead (design §6.7)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: '    for (const projectId of [before.project_id, after.project_id]) {\n',
+    replace: '    for (const projectId of [after.project_id]) {\n',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
+    id: 'projects-gate-lets-any-member-make-a-stage-done',
+    why: 'a member who does not lead the project makes a stage that is already done: a gate passed without its sign-off (design §6.7)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: "  if (type.contains && status.category === 'done')\n",
+    replace: "  if (type.contains && status.category === 'done' && false)\n",
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
     id: 'projects-gate-skips-the-open-child-count',
     why: 'a stage closes while items in it are still open, so the overview calls a project on track over open work (design §6.6)',
     file: 'apps/api/src/features/projects/work-items.ts',

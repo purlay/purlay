@@ -391,10 +391,54 @@ const requireOpenParent = async (
 
 const NO_PROJECT = { project_id: null, type_id: null, status_id: null, parent_id: null } as const;
 
+/** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
+export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
+
+const CLOSE_REFUSAL = 'Only the project’s lead, or an owner or an admin, can close or reopen this.';
+const MAKE_DONE_REFUSAL = 'Only the project’s lead, or an owner or an admin, can make this done.';
+const MOVE_REFUSAL =
+  'Only the lead of the project it leaves and of the one it enters, or an owner or an admin, can move this.';
+
+/**
+ * Whether the caller passes the project's gates (design §6.7): its lead, or whoever holds the permission to pass any; with no lead,
+ * only the latter. Every door to a passed gate asks it: a close or a reopen, a stage made done, and a stage carried into or out
+ * of a project, which would otherwise let a member close a stage in a project they lead and carry it back.
+ */
+const requireGatekeeper = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  projectId: string,
+  refusal: string,
+): Promise<void> => {
+  if (permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE)) return;
+  const project = await transaction
+    .selectFrom('projects')
+    .select('lead_id')
+    .where('id', '=', projectId)
+    .executeTakeFirstOrThrow();
+  if (project.lead_id !== context.userId) throw forbidden(refusal);
+};
+
+/** Whether items of this type hold others: whether an item of it is a container, and so a gate. */
+const isContainerType = async (
+  transaction: ProjectsTx,
+  typeId: string | null,
+): Promise<boolean> => {
+  if (typeId === null) return false;
+  const type = await transaction
+    .selectFrom('project_types')
+    .select('contains')
+    .where('id', '=', typeId)
+    .executeTakeFirstOrThrow();
+  return type.contains;
+};
+
 /** Where a new item goes: in no project, open; or in the project named, by what was given and the project's first rows. */
 const placeOfNew = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
+  permissions: PermissionTable,
   input: CreateWorkItemRequest,
 ): Promise<Place> => {
   if (input.projectId === undefined) {
@@ -415,6 +459,8 @@ const placeOfNew = async (
     input.statusId === undefined
       ? firstStatusOf(shape, 'open')
       : statusOf(shape, input.statusId, 'statusId');
+  if (type.contains && status.category === 'done')
+    await requireGatekeeper(transaction, context, permissions, shape.projectId, MAKE_DONE_REFUSAL);
   if (input.parentId !== undefined)
     await requireParent(transaction, shape.projectId, input.parentId, type.contains);
   const place: Place = {
@@ -432,6 +478,7 @@ export const createWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
+  permissions: PermissionTable,
   input: CreateWorkItemRequest,
   inbox: NotificationSink,
 ): Promise<WorkItemWrite> => {
@@ -439,7 +486,7 @@ export const createWorkItem = async (
   const assigneeId = input.assigneeId ?? null;
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   await requireRoom(transaction, context);
-  const place = await placeOfNew(transaction, context, input);
+  const place = await placeOfNew(transaction, context, permissions, input);
   const now = clock.now();
   const row = await transaction
     .insertInto('work_items')
@@ -633,14 +680,12 @@ const placeAfter = async (
   return place;
 };
 
-/** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
-export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
-
 /**
- * The gate a container's change of state passes (design §6.6, §6.7): only the project's lead, or whoever holds the permission
- * to pass any, closes or reopens it, and it closes only with none of its items open. The container's row is locked for update
- * by then (`updateWorkItem`), so an item's write that reads it open has committed and is counted here, or waits for this
- * change and then reads it done (`requireOpenParent`).
+ * The gates a container's change passes (design §6.6, §6.7). Carried into or out of a project, it needs the gatekeeper of each
+ * project it is in before and after, whatever its state: the lead of only one of them could close it there and carry it back.
+ * Closed or reopened, it needs the gatekeeper of the project it ends in, and it closes only with none of its items open. The
+ * container's row is locked for update by then (`updateWorkItem`), so an item's write that reads it open has committed and is
+ * counted here, or waits for this change and then reads it done (`requireOpenParent`).
  */
 const passContainerGate = async (
   transaction: ProjectsTx,
@@ -649,16 +694,18 @@ const passContainerGate = async (
   before: ItemRow,
   after: Place,
 ): Promise<void> => {
-  if (after.state === before.state || after.type_id === null) return;
-  const gate = await transaction
-    .selectFrom('project_types')
-    .innerJoin('projects', 'projects.id', 'project_types.project_id')
-    .select(['project_types.contains', 'projects.lead_id'])
-    .where('project_types.id', '=', after.type_id)
-    .executeTakeFirstOrThrow();
-  if (!gate.contains) return;
-  if (gate.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE))
-    throw forbidden('Only the project’s lead, or an owner or an admin, can close or reopen this.');
+  if (
+    after.project_id !== before.project_id &&
+    (await isContainerType(transaction, before.type_id))
+  ) {
+    for (const projectId of [before.project_id, after.project_id]) {
+      if (projectId !== null)
+        await requireGatekeeper(transaction, context, permissions, projectId, MOVE_REFUSAL);
+    }
+  }
+  if (after.state === before.state || after.project_id === null) return;
+  if (!(await isContainerType(transaction, after.type_id))) return;
+  await requireGatekeeper(transaction, context, permissions, after.project_id, CLOSE_REFUSAL);
   if (after.state === 'open') return;
   const held = await transaction
     .selectFrom('work_items')

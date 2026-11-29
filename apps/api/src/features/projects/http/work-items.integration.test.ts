@@ -1029,9 +1029,10 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     w: Workspace,
     who: SignedInUser,
     name = 'Proje İşleri',
+    leadId: string | null = null,
   ): Promise<ProjectDetail> => {
     const projects = `/api/workspaces/${w.id}/projects`;
-    const made = (await call('POST', projects, who, { templateId: 'simple-list', name }))
+    const made = (await call('POST', projects, who, { templateId: 'simple-list', name, leadId }))
       .body as ProjectDetail;
     const [task] = made.types;
     const [toDo, done] = made.statuses;
@@ -1887,6 +1888,159 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         expect((await call('PATCH', `${w.path}/${task.id}`, bob, { state: 'done' })).status).toBe(
           200,
         );
+      });
+    });
+
+    test('a stage moves between projects only for whoever passes gates in both: a member who leads another project cannot carry a stage there, close it and bring it back', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner', bob: 'member', dee: 'admin' });
+        const [ada, bob, dee] = [person(w, 'ada'), person(w, 'bob'), person(w, 'dee')];
+        const a = await aShapedProject(call, w, ada, 'A', ada.userId);
+        // Any member may make a project and lead it: that is the door the exploit came in by.
+        const b = await aShapedProject(call, w, bob, 'B', bob.userId);
+        const stage = await make(call, w, ada, {
+          title: 'A’s stage',
+          projectId: a.id,
+          typeId: typeNamed(a, 'Stage'),
+        });
+        const child = await make(call, w, ada, {
+          title: 'Open work',
+          projectId: a.id,
+          parentId: stage.id,
+        });
+        const stagePath = `${w.path}/${stage.id}`;
+        const placeOf = async (): Promise<unknown> =>
+          await db
+            .selectFrom('work_items')
+            .select(['project_id', 'state'])
+            .where('id', '=', stage.id)
+            .executeTakeFirstOrThrow();
+        expect(await call('PATCH', stagePath, bob, { state: 'done' })).toMatchObject({
+          status: 403,
+        });
+        // Taking the open item out is anybody's; it leaves the stage free to move.
+        expect((await call('PATCH', `${w.path}/${child.id}`, bob, { parentId: null })).status).toBe(
+          200,
+        );
+        for (const change of [
+          { projectId: b.id, state: 'done' },
+          { projectId: b.id },
+          { projectId: null },
+        ]) {
+          const refused = await call('PATCH', stagePath, bob, change);
+          expect({ change, status: refused.status, code: code(refused) }).toEqual({
+            change,
+            status: 403,
+            code: 'FORBIDDEN',
+          });
+        }
+        expect(await placeOf()).toEqual({ project_id: a.id, state: 'open' });
+        // The way back is shut too: a stage bob closed as B's lead does not enter A for him.
+        const own = await make(call, w, bob, {
+          title: 'B’s stage',
+          projectId: b.id,
+          typeId: typeNamed(b, 'Stage'),
+        });
+        expect((await call('PATCH', `${w.path}/${own.id}`, bob, { state: 'done' })).status).toBe(
+          200,
+        );
+        const back = await call('PATCH', `${w.path}/${own.id}`, bob, { projectId: a.id });
+        expect([back.status, code(back)]).toEqual([403, 'FORBIDDEN']);
+        // Reopening is symmetrical: a stage A's lead closed does not reopen through B.
+        expect((await call('PATCH', stagePath, ada, { state: 'done' })).status).toBe(200);
+        for (const change of [{ projectId: b.id, state: 'open' }, { projectId: b.id }]) {
+          const refused = await call('PATCH', stagePath, bob, change);
+          expect({ change, status: refused.status }).toEqual({ change, status: 403 });
+        }
+        expect(await placeOf()).toEqual({ project_id: a.id, state: 'done' });
+        const moves = await db
+          .selectFrom('audit_log')
+          .select('target_id')
+          .where('workspace_id', '=', w.id)
+          .where('action', '=', 'work_item.moved')
+          .where('actor_user_id', '=', bob.userId)
+          .execute();
+        expect(moves.map((row) => row.target_id)).toEqual([child.id]);
+        // Whoever passes gates in both projects moves it: an admin, the owner, and a member who leads both.
+        expect((await call('PATCH', stagePath, dee, { projectId: b.id })).status).toBe(200);
+        expect((await call('PATCH', stagePath, ada, { projectId: a.id })).status).toBe(200);
+        expect(
+          (
+            await call('PATCH', `/api/workspaces/${w.id}/projects/${a.id}`, ada, {
+              leadId: bob.userId,
+            })
+          ).status,
+        ).toBe(200);
+        const carried = await call('PATCH', stagePath, bob, { projectId: b.id, state: 'open' });
+        expect([carried.status, carried.body]).toEqual([
+          200,
+          expect.objectContaining({ projectId: b.id, state: 'open' }),
+        ]);
+        // An item that is no container is anybody's to move.
+        expect(
+          (await call('PATCH', `${w.path}/${child.id}`, bob, { projectId: b.id })).status,
+        ).toBe(200);
+      });
+    });
+
+    test('a stage made done is a gate passed: only the project’s lead, an admin or the owner makes one; an open one, or a done task, is anybody’s', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, {
+          ada: 'owner',
+          lea: 'member',
+          bob: 'member',
+          dee: 'admin',
+        });
+        const [ada, lea, bob, dee] = [
+          person(w, 'ada'),
+          person(w, 'lea'),
+          person(w, 'bob'),
+          person(w, 'dee'),
+        ];
+        const project = await aShapedProject(call, w, ada, 'P', lea.userId);
+        const doneStage = (statusName: string): Readonly<Record<string, unknown>> => ({
+          title: 'Born closed',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+          statusId: statusNamed(project, statusName),
+        });
+        for (const statusName of ['Done', 'Not needed']) {
+          const refused = await call('POST', w.path, bob, doneStage(statusName));
+          expect({ statusName, status: refused.status, code: code(refused) }).toEqual({
+            statusName,
+            status: 403,
+            code: 'FORBIDDEN',
+          });
+        }
+        const written = await db
+          .selectFrom('work_items')
+          .select('id')
+          .where('project_id', '=', project.id)
+          .execute();
+        expect(written).toEqual([]);
+        for (const who of [lea, dee, ada]) {
+          expect((await call('POST', w.path, who, doneStage('Done'))).status).toBe(201);
+        }
+        expect(
+          (
+            await call('POST', w.path, bob, {
+              title: 'Open stage',
+              projectId: project.id,
+              typeId: typeNamed(project, 'Stage'),
+            })
+          ).status,
+        ).toBe(201);
+        expect(
+          (
+            await call('POST', w.path, bob, {
+              title: 'Done task',
+              projectId: project.id,
+              statusId: statusNamed(project, 'Done'),
+            })
+          ).status,
+        ).toBe(201);
       });
     });
 

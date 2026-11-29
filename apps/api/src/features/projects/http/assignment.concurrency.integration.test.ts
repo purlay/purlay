@@ -84,8 +84,16 @@ describe('integration: an assignment and its notice, together', () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
       const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-      return (await createWorkItem(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
-        .item;
+      return (
+        await createWorkItem(
+          transaction,
+          fixedClock(NOW),
+          context,
+          noPermissions,
+          { title: 'Open' },
+          sink,
+        )
+      ).item;
     });
     let failed: unknown;
     try {
@@ -122,8 +130,16 @@ describe('integration: an assignment and its notice, together', () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
       const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-      return (await createWorkItem(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
-        .item;
+      return (
+        await createWorkItem(
+          transaction,
+          fixedClock(NOW),
+          context,
+          noPermissions,
+          { title: 'Open' },
+          sink,
+        )
+      ).item;
     });
     const broken: NotificationSink = {
       notify: () => Promise.reject(new Error('the inbox is down')),
@@ -158,8 +174,16 @@ describe('integration: an assignment and its notice, together', () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
       const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-      return (await createWorkItem(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
-        .item;
+      return (
+        await createWorkItem(
+          transaction,
+          fixedClock(NOW),
+          context,
+          noPermissions,
+          { title: 'Open' },
+          sink,
+        )
+      ).item;
     });
     const assign = async (): Promise<void> => {
       await atomicallyOn(cloned.db)(async (transaction) => {

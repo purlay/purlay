@@ -123,6 +123,7 @@ const aStageWithADoneItem = async (
       transaction,
       clock,
       context,
+      permissions,
       { title: 'Stage', projectId: setting.projectId, typeId: setting.stageTypeId },
       noInbox,
     );
@@ -130,6 +131,7 @@ const aStageWithADoneItem = async (
       transaction,
       clock,
       context,
+      permissions,
       {
         title: 'Item',
         projectId: setting.projectId,

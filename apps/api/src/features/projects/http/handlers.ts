@@ -41,7 +41,7 @@ export const listWorkItems = async (
 
 /** `POST /api/workspaces/:workspaceId/work-items` — `201` with the item, open. */
 export const postWorkItem = async (
-  { auth, database, clock, inbox }: ModuleRouteDependencies<ProjectsDb>,
+  { auth, database, clock, inbox, permissions }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   body: unknown,
@@ -51,7 +51,7 @@ export const postWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { item, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
-    return await createWorkItem(transaction, clock, context, input, inbox);
+    return await createWorkItem(transaction, clock, context, permissions, input, inbox);
   });
   await inbox.announce(told);
   return item;

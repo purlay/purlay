@@ -18,7 +18,7 @@ import {
   PROJECTS_ITEM_STATUS_CHANGED,
   PROJECTS_NOTIFICATION_KINDS,
 } from '@purlay/types';
-import type { WorkspacePurge } from '../../modules/workspaces/deletion-purge';
+import type { Batch, WorkspacePurge } from '../../modules/workspaces/deletion-purge';
 import { projectsBudget } from './budget';
 import type { PermissionDeclaration } from '../../platform/module-kit/manifest';
 import type { CapabilityPorts } from '../../platform/ports/module-ports';
@@ -68,12 +68,31 @@ const takeErasedPersonOffTheWork = async (
 };
 
 /**
+ * A deleted workspace's work items, all in one transaction and in the one order (`lock-order.ts`): deleted in the order a scan
+ * met them, they waited in a circle with the departure sweep or the erasure hook holding the same person's items. A stage's
+ * items go with it on the cascade, already locked. Without the projects' tables there is no stage, and the items are only
+ * deleted.
+ */
+const purgeWorkItems = async (transaction: ProjectsTx, workspaceId: string): Promise<Batch> => {
+  if (!(await tableExists(transaction, 'work_items'))) return { rows: 0, files: 0, keys: [] };
+  if (await tableExists(transaction, 'projects')) {
+    await lockItems(transaction, 'update', { workspaceId });
+  }
+  const gone = await transaction
+    .deleteFrom('work_items')
+    .where('workspace_id', '=', workspaceId)
+    .executeTakeFirst();
+  return { rows: Number(gone.numDeletedRows), files: 0, keys: [] };
+};
+
+/**
  * The purge takes the workspace's work items, projects and templates with the tables that still name it, once its content
- * is gone: the items before the types and statuses their keys name, and those before the projects they belong to.
+ * is gone: the items first, in a step of their own, then the types and statuses their keys named, and the projects they
+ * belonged to. `work_items` stays among the tables, which the last transaction finds empty.
  */
 const projectsWorkspacePurge: WorkspacePurge = {
   before: [],
-  after: [],
+  after: [{ batch: purgeWorkItems, size: Number.POSITIVE_INFINITY, messages: false }],
   tables: ['work_items', 'project_statuses', 'project_types', 'projects', 'project_templates'],
 };
 

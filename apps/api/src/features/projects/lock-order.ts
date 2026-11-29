@@ -5,7 +5,8 @@
  * 1. the workspace's row (a make, a move, a project's delete: `lockWorkspace`);
  * 2. projects, by id (a project's delete takes its own; the departure sweep and the erasure hook take those the person led);
  * 3. work items: those that hold no others before the stages, each group by id (the items of a project's delete, a stage's
- *    items before the stage on its delete, everything assigned to a person who left or was erased).
+ *    items before the stage on its delete, everything assigned to a person who left or was erased, every item of a deleted
+ *    workspace's purge).
  *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
  * project and container only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`,

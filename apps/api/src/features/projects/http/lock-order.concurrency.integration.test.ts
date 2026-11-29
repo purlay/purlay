@@ -1,8 +1,9 @@
 /**
- * The one order every writer that holds several of projects' rows takes them in (`work-items.ts`, `lockItemsInOrder`): the
+ * The one order every writer that holds several of projects' rows takes them in (`lock-order.ts`, `lockItems`): the
  * workspace's, then a project's, then its items, those that hold no others before the stages, each by id. Raced here are the
  * writers that hold many items at once and are not requests: the departure sweep (`facts.ts`) and the erasure hook
- * (`module.ts`), against a project's delete and a stage's delete, and the two deletes against each other. Each lost its race
+ * (`module.ts`), against a project's delete and a stage's delete, and the two deletes against each other; and the two sweeps
+ * against a deleted workspace's purge (`deletion-purge.ts`), which takes every item of the workspace. Each lost its race
  * as a deadlock's victim while a sweep took its items in the order it scanned them, and nothing on a request retries one: the
  * client read it as a 500.
  *
@@ -21,6 +22,8 @@ import {
   type Transaction,
 } from '@purlay/db';
 import { CORE_MEMBER_LEFT } from '@purlay/types';
+import { composition } from '../../../composition';
+import { purgeWorkspaceContent } from '../../../modules/workspaces/deletion-purge';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
@@ -29,7 +32,9 @@ import type { WorkspaceSeam } from '../../../platform/ports/module-seams';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
+import { NO_LOG } from '../../../platform/events';
 import { NOW } from '../../../testing/doubles';
+import { aMemoryStore } from '../../../testing/storage';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
 import { projectsFactConsumers } from '../facts';
 import { projectsModule } from '../module';
@@ -292,5 +297,73 @@ describe('integration: writers that hold many items take them in one order', () 
         ]);
       }
     }, 60_000);
+  }
+});
+
+/** The purge's steps before its items are several transactions: the item is held long enough for it to reach them. */
+const PURGE_HOLD_MS = 600;
+
+/** The real purge of the round's workspace, with every bundled module's contribution, as `purge:workspaces` runs it. */
+const workspacePurge = async (people: People): Promise<string> =>
+  await purgeWorkspaceContent(
+    { database: cloned.db, clock, log: NO_LOG, storage: aMemoryStore() },
+    people.workspaceId,
+    composition.workspacePurge,
+  ).then(
+    () => 'purged',
+    (error: unknown) => String(error),
+  );
+
+const holdTheLooseItemFor = async (round: Round, ms: number): Promise<string> =>
+  await settled('held', async (transaction) => {
+    await transaction
+      .selectFrom('work_items')
+      .select('id')
+      .where('id', '=', round.looseId)
+      .forUpdate()
+      .execute();
+    await pause(ms);
+  });
+
+describe('integration: a deleted workspace’s purge takes its items in the same order', () => {
+  for (const { name, sweep } of [
+    { name: 'the departure sweep', sweep: memberLeftSweep },
+    { name: 'the erasure hook', sweep: erasureHook },
+  ]) {
+    test(`${name} against the workspace’s purge: in ${String(ROUNDS)} races with the window held open, both finish and neither meets a deadlock`, async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        // A workspace of its own each round: once purged, a second purge of it takes nothing.
+        const people = await somePeople();
+        const rows = await aRound(people, round % 2 === 1);
+        // Deleted and claimed once its items are made: the tenancy guard refuses a deleted workspace's writes.
+        await cloned.db
+          .updateTable('workspaces')
+          .set({ deleted_at: NOW, purge_started_at: NOW })
+          .where('id', '=', people.workspaceId)
+          .execute();
+        const [, sweepDone, purgeDone] = await Promise.all([
+          holdTheLooseItemFor(rows, PURGE_HOLD_MS),
+          pause(PURGE_HOLD_MS / 20).then(() => sweep(people, rows)),
+          pause(PURGE_HOLD_MS / 10).then(() => workspacePurge(people)),
+        ]);
+        expect({ name, round, sweepDone, purgeDone }).toEqual({
+          name,
+          round,
+          sweepDone: expect.stringMatching(/^(?:swept|erased)$/) as string,
+          purgeDone: 'purged',
+        });
+        const left = await cloned.db
+          .selectFrom('work_items')
+          .select('id')
+          .where('workspace_id', '=', people.workspaceId)
+          .execute();
+        const workspace = await cloned.db
+          .selectFrom('workspaces')
+          .select('purged_at')
+          .where('id', '=', people.workspaceId)
+          .executeTakeFirstOrThrow();
+        expect({ left, purged: workspace.purged_at !== null }).toEqual({ left: [], purged: true });
+      }
+    }, 120_000);
   }
 });

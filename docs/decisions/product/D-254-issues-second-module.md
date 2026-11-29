@@ -2,6 +2,8 @@
 
 *Amended by D-355: §3's "a member who leaves does not rewrite their issues" is reversed: a person who stops being a member is taken off the workspace's open issues, told by the core's `core.member-left` through the outbox.*
 
+*Amended by D-364: issues is absorbed by the `projects` module. Its table is renamed `work_items` in `projects`' set, its record gains a project, a type, a status, a parent and a due date, its limit becomes `WORK_ITEMS_PER_WORKSPACE_MAX` / `WORK_ITEMS_LIMIT`, its actions `work_item.*`, its routes and screen `projects`'; §2, §4, the rest of §3 and §5, §6's plain `404` and §7's chunk stand.*
+
 **Context.** D-250 made the architecture and chat its first module, and a rule written for one module is a guess until
 a second one lives by it: chat's tables are the core's own migrations, so every seam that matters for a module with a
 set of its own — its tables absent, its hooks, its routes, its chunk — has so far been argued and never exercised.

@@ -747,6 +747,9 @@ const chatBusy = async (scene: Scene): Promise<Busy> => {
 export const HOT_PATHS: Readonly<Record<ModuleId, HotPath>> = {
   chat: { judged: 'quiet-and-starvation', prepare: timeSends, makeBusy: chatBusy },
   issues: { judged: 'baseline', prepare: timeIssuesList, makeBusy: issuesBusy },
+  projects: {
+    none: 'a scaffolded list has no measured path yet; give it one of the baseline shape before it carries traffic',
+  },
 };
 
 /**

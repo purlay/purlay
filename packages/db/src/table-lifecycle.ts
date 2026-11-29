@@ -274,4 +274,7 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
 
   // Issues.
   issues: decided('anonymised', 'until-removed'),
+
+  // Projects: rows that name nobody (its own set, `migrations/projects/`).
+  projects: decided({ nobody: 'a row is a title and names no person' }, 'until-removed'),
 };

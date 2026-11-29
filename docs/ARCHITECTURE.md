@@ -138,6 +138,8 @@ purlay/
 │   │       │   ├── chat/        channels, messages, reactions, pins, saved, search, presence, bookmarks,
 │   │       │   │              incidents, the GitHub integration and the inbox: what the product was before
 │   │       │   │              it was a set of modules. It still writes raw SQL; the others may not
+│   │       │   ├── projects/       a workspace's rows (D-364): its manifest and data hooks, with a migration
+│   │       │   │              set of its own (`packages/db/migrations/projects/`)
 │   │       │   └── issues/      a workspace's issues (D-254): its manifest and data hooks, with a migration
 │   │       │                  set of its own (`packages/db/migrations/issues/`). Its routes are a plugin
 │   │       │                  in `http/routes.ts` (D-280); every module is listed in `composition.ts`

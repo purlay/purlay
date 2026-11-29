@@ -25,6 +25,7 @@ import { API_INGRESS_HTTP_AUTH } from './api-ingress-http-auth';
 import { API_INGRESS_HTTP_SETUP } from './api-ingress-http-setup';
 import { API_INGRESS_WS } from './api-ingress-ws';
 import { API_ISSUES } from './api-issues';
+import { API_PROJECTS } from './api-projects';
 import { API_MODULES_ADMINISTRATION } from './api-modules-administration';
 import { API_MODULES_ATTACHMENTS } from './api-modules-attachments';
 import { API_MODULES_AUDIT } from './api-modules-audit';
@@ -84,6 +85,7 @@ export const MUTATIONS_BY_AREA: Readonly<Record<AreaName, readonly Mutation[]>> 
   'api-chat-messages': API_CHAT_MESSAGES,
   'api-chat-notifications': API_CHAT_NOTIFICATIONS,
   'api-issues': API_ISSUES,
+  'api-projects': API_PROJECTS,
   'api-ingress-http': API_INGRESS_HTTP,
   'api-ingress-http-auth': API_INGRESS_HTTP_AUTH,
   'api-ingress-http-setup': API_INGRESS_HTTP_SETUP,

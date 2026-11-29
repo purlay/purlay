@@ -149,6 +149,9 @@ export const TABLE_OWNERS = {
 
   // Issues: a workspace's issues (its own set, `migrations/issues/`).
   issues: 'issues',
+
+  // Projects (its own set, `migrations/projects/`).
+  projects: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;
 
 /** The tables one owner has, as a union of their names: what a module's handle is made of (`module-db.ts`). */

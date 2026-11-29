@@ -651,6 +651,13 @@ export interface PinnedMessages {
   workspace_id: string;
 }
 
+export interface Projects {
+  created_at: Generated<Timestamp>;
+  id: string;
+  title: string;
+  workspace_id: string;
+}
+
 export interface PushDeliveries {
   apns_session_id: string | null;
   attempts: Generated<number>;
@@ -1564,6 +1571,7 @@ export interface DB {
   outgoing_webhooks: OutgoingWebhooks;
   personal_exports: PersonalExports;
   pinned_messages: PinnedMessages;
+  projects: Projects;
   push_deliveries: PushDeliveries;
   push_intents: PushIntents;
   push_notice_budgets: PushNoticeBudgets;

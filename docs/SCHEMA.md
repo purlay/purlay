@@ -3107,6 +3107,19 @@ CREATE INDEX idx_issues_search_title ON issues USING gin (workspace_id, purlay_f
 CREATE INDEX idx_issues_search_body  ON issues USING gin (workspace_id, purlay_fold(body) gin_trgm_ops);
 ```
 
+**`projects`** (the projects module's set, `projects/0001`): a workspace's rows. The keys run to the core only (D-250); the table
+exists where the module's set was applied.
+
+```sql
+CREATE TABLE projects (
+    id           UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_projects_workspace ON projects (workspace_id, id DESC);
+```
+
 ## 8. GitHub Integration
 
 ### 8.1. `github_integrations`
@@ -4671,6 +4684,7 @@ chat/0021_channel_level_timers.sql channel_level_timers: a notification level fo
 chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for an original Urgent notification (D-358)
 issues/0001_issues.sql             issues: a workspace's issues, the issues module's set  (D-250)
 issues/0002_issues_search.sql      issues: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285)
+projects/0001_projects.sql             projects: a workspace's rows, the projects module's set  (D-364)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

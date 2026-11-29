@@ -1129,6 +1129,7 @@ beyond the threshold is held by review.
 |---|---|---|---|
 | `chat` | — | — | — |
 | `issues` | — | — | `issues.records` |
+| `projects` | — | — | — |
 
 ### `chat`
 
@@ -1182,6 +1183,14 @@ it. **Requires** nothing, **optional** nothing, **provides** nothing: it uses no
 - **Removal threshold.** Decided by the owner at each release, against the measured use. A measurable rule is needed
   before a package is sold (§10, *Before a package is sold*); there is none yet. Its table stays until an operator drops
   it (D-250 rule 5).
+
+### `projects`
+
+Made by `bun run module:new projects` (D-364, `docs/MODULE-GUIDE.md`): a workspace's rows, each a title. **Requires** —,
+**optional** —, **provides** nothing.
+
+- **Migration set.** `migrations/projects/0001_projects.sql`, one table, `projects`, owned by `projects`; its keys go to `workspaces` only.
+- **Removal threshold.** Decided by the owner at each release, against the measured use.
 
 ## 12. Glossary
 

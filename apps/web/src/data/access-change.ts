@@ -16,6 +16,7 @@ const WORKSPACE_CONTENT = new Set<string>([
   families.channels[0],
   families.members[0],
   keys.issues('')[0],
+  keys.projects('')[0],
   keys.sent('', '')[0],
   keys.unfurl('', '')[0],
 ]);

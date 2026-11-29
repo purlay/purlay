@@ -6,9 +6,10 @@
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, type AuditAction } from '@purlay/types';
 import { chat } from '../features/chat/manifest';
 import { issues } from '../features/issues/manifest';
+import { projects } from '../features/projects/manifest';
 import type { ModuleNotice } from './manifest';
 
-export const MODULES = [chat, issues] as const;
+export const MODULES = [chat, issues, projects] as const;
 
 export type ModuleManifestOf = (typeof MODULES)[number];
 export type ModuleId = ModuleManifestOf['id'];

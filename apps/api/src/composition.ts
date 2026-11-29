@@ -22,6 +22,7 @@ import { entitledNotices, entitledReader, entitledStart } from './modules/entitl
 import { requireOwnUpload, type AttachmentReader } from './modules/attachments/readable';
 import { AppError, attachmentNotFound } from './platform/errors';
 import { issuesModule } from './features/issues/module';
+import { projectsModule } from './features/projects/module';
 import type { JobWork } from './modules/jobs/jobs';
 import {
   workerDeadlinesOf,
@@ -306,6 +307,7 @@ const isGrant = ({ manifest }: BundledModule): boolean => manifest.entitlement !
 export const bundledModules = [
   chatModule,
   issuesModule,
+  projectsModule,
 ] as const satisfies readonly BundledModule[];
 
 /** The modules of this build, checked: a malformed id, a repeat or a missing partner stops the build's own tests. */

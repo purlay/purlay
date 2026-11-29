@@ -89,6 +89,7 @@ const SET_ID = /^[a-z][a-z0-9-]*$/;
 export const PRODUCT_MIGRATION_SETS = [
   { id: 'chat', directory: join(MIGRATIONS_DIRECTORY, 'chat') },
   { id: 'issues', directory: join(MIGRATIONS_DIRECTORY, 'issues') },
+  { id: 'projects', directory: join(MIGRATIONS_DIRECTORY, 'projects') },
 ] as const satisfies readonly MigrationSet[];
 
 /**
@@ -118,6 +119,7 @@ export const PRODUCT_MODULE_IDS: readonly string[] = [
 export const PRODUCT_MODULE_REQUIRES: Readonly<Record<string, readonly string[]>> = {
   chat: [],
   issues: [],
+  projects: [],
 };
 
 /**

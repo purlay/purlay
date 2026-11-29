@@ -8,7 +8,11 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 
-export const ModuleId = Type.Union([Type.Literal('chat'), Type.Literal('issues')]);
+export const ModuleId = Type.Union([
+  Type.Literal('chat'),
+  Type.Literal('issues'),
+  Type.Literal('projects'),
+]);
 export type ModuleId = Static<typeof ModuleId>;
 
 /** The same ids as a list, in the order the schema names them. */

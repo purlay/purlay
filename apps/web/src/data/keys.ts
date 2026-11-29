@@ -181,6 +181,8 @@ export const keys = {
   reminders: (workspaceId: string) => ['reminders', workspaceId] as const,
   /** A workspace's issues, every page of every status (D-254). */
   issues: (workspaceId: string) => ['issues', workspaceId] as const,
+  /** A workspace's projects rows (the module's list). */
+  projects: (workspaceId: string) => ['projects', workspaceId] as const,
   /** A channel's files, every page (D-129). */
   files: (channelId: string) => ['files', channelId] as const,
   /** A channel's pins: the list, and the ids that mark them (D-130). */

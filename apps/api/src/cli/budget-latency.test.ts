@@ -701,6 +701,8 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
  * a line here that a reviewer reads (D-250 rule 6): it cannot skip the gate by saying nothing.
  */
 const WITHOUT_A_HOT_PATH: Readonly<Record<string, string>> = {
+  projects:
+    'a scaffolded list has no measured path yet; give it one of the baseline shape before it carries traffic',
   // module:new:without-a-hot-path
 };
 

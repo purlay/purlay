@@ -29,6 +29,7 @@ import { createIncidentsApi, type IncidentsApi } from './endpoints/incidents';
 import { createSearchApi, type SearchApi } from './endpoints/search';
 import { createRemindersApi, type RemindersApi } from './endpoints/reminders';
 import { createIssuesApi, type IssuesApi } from './endpoints/issues';
+import { createProjectsApi, type ProjectsApi } from './endpoints/projects';
 import { createNotificationsApi, type NotificationsApi } from './endpoints/notifications';
 import { createGitHubApi, type GitHubApi } from './endpoints/github';
 import { createAccountApi, type AccountApi } from './endpoints/account';
@@ -49,6 +50,7 @@ export interface Api
     SearchApi,
     RemindersApi,
     IssuesApi,
+    ProjectsApi,
     NotificationsApi,
     GitHubApi,
     AccountApi,
@@ -69,6 +71,7 @@ export const createApi = (http: Http): Api => ({
   ...createSearchApi(http),
   ...createRemindersApi(http),
   ...createIssuesApi(http),
+  ...createProjectsApi(http),
   ...createNotificationsApi(http),
   ...createGitHubApi(http),
   ...createAccountApi(http),

@@ -111,6 +111,7 @@ import {
 import { FindQuery, FindResponse } from './find';
 import { InboxPage, InboxQuery, MarkInboxReadRequest } from './inbox';
 import { CreateIssueRequest, Issue, IssuePage, IssueQuery, UpdateIssueRequest } from './issues';
+import { CreateProjectsItemRequest, ProjectsItemList, ProjectsItem } from './projects';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
 import { InstanceInfo } from './server-administration';
@@ -1037,5 +1038,20 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/issues/:issueId',
     auth: 'session',
     responses: { 204: null },
+  }),
+  read({
+    id: 'listProjects',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/projects',
+    auth: 'session',
+    responses: { 200: ProjectsItemList },
+  }),
+  read({
+    id: 'createProjectsItem',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/projects',
+    auth: 'session',
+    body: CreateProjectsItemRequest,
+    responses: { 201: ProjectsItem },
   }),
 ] as const satisfies readonly EndpointSpec[];

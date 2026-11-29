@@ -27,6 +27,7 @@ const OWNERS: Readonly<Record<RouteName, string | null>> = {
   unreads: 'chat',
   followed: 'chat',
   issues: 'issues',
+  projects: 'projects',
   welcome: null,
   settingsHome: null,
   settings: null,

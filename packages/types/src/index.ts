@@ -37,6 +37,7 @@ export * from './github-app';
 export * from './github-issues';
 export * from './inbox';
 export * from './issues';
+export * from './projects';
 export * from './find';
 export * from './releases';
 export * from './server-administration';

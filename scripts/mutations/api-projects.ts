@@ -127,7 +127,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-child-write-skips-the-parent-lock',
     why: 'an item reopened in a stage reads the stage open without locking it, while the stage closes over it: a closed gate is left over open work (design §6.6)',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: "    .where('id', '=', after.parent_id)\n    .forShare()\n",
+    find: "    .where('id', '=', after.parent_id)\n    .forKeyShare()\n",
     replace: "    .where('id', '=', after.parent_id)\n",
     tests: ['apps/api/src/features/projects/http/gate.concurrency.integration.test.ts'],
   },

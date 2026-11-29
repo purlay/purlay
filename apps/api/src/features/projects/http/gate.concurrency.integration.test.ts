@@ -1,8 +1,8 @@
 /**
  * A gate and its items, written at once (design §6.6): a stage's close locks the stage for update and counts its open items,
- * and an item's write locks its stage for share and reads it open, so the two take turns and a race never leaves a closed stage
- * over an open item. On a cloned database, because commit order is the behaviour under test and the harness's one rolled-back
- * transaction has none (D-46).
+ * and an item's write locks its stage for key share and reads it open, so the two take turns and a race never leaves a closed
+ * stage over an open item. On a cloned database, because commit order is the behaviour under test and the harness's one
+ * rolled-back transaction has none (D-46).
  *
  * @needs-modules projects
  */
@@ -247,5 +247,46 @@ describe('integration: a stage closed while its item is reopened', () => {
         .execute();
       expect(left).toEqual([]);
     }
+  }, 60_000);
+
+  test('a sweep over many items (a member who left, an erasure) while an item in a stage is reopened: neither meets a deadlock', async () => {
+    const setting = await aSetting();
+    for (let round = 0; round < 5; round += 1) {
+      const { stageId, itemId } = await aStageWithADoneItem(setting);
+      const reopen = side(setting, 'reopened', async (transaction, context) => {
+        await transaction
+          .selectFrom('work_items')
+          .select('id')
+          .where('id', '=', itemId)
+          .forUpdate()
+          .execute();
+        await hold();
+        await updateWorkItem(
+          transaction,
+          clock,
+          context,
+          permissions,
+          itemId,
+          { state: 'open' },
+          noInbox,
+          facts,
+        );
+      });
+      await new Promise((resolve) => setTimeout(resolve, HOLD_MS / 3));
+      // An update of many rows locks each as it reaches it, here the stage before its item: as `facts.ts` and the erasure
+      // hook do for whatever rows their scan meets in that order. It changes no key, and the gate's read of the stage must
+      // not wait for it.
+      const sweep = side(setting, 'swept', async (transaction) => {
+        for (const id of [stageId, itemId]) {
+          await transaction
+            .updateTable('work_items')
+            .set({ assignee_id: null })
+            .where('id', '=', id)
+            .execute();
+        }
+      });
+      expect((await Promise.all([reopen, sweep])).sort()).toEqual(['reopened', 'swept']);
+    }
+    expect(await closedOverOpen(setting.workspaceId)).toBe(0);
   }, 60_000);
 });

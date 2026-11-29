@@ -8,8 +8,8 @@
  *   It moves between projects by category and position (`move.ts`, design §6.1), and a project holds at most
  *   `WORK_ITEMS_PER_PROJECT_MAX`, counted under the workspace's row lock as the workspace's own count is.
  * - **A change of status** tells the build (`projects.item-status-changed`) in the change's own transaction.
- * - **Every container is a gate** (design §6.6): it closes only once none of its items is open, and while it is closed nothing is
- *   put in it or reopened in it. Passing a gate, either way, is for the project's lead or whoever holds
+ * - **Every container is a gate** (design §6.6): it closes only once none of its items is open, and while it is closed
+ *   nothing is put in it or reopened in it. Passing a gate, either way, is for the project's lead or whoever holds
  *   `projects.close-any-stage`; with no lead, only the latter (design §6.7).
  * - **The assignee is a current member** of the workspace, or a guest whose live access lets them into projects, checked
  *   under the membership row's share lock so a member removed at that moment is not assigned. One who leaves later is
@@ -332,8 +332,8 @@ const holdsOthers = (shape: Shape, typeId: string | null): boolean =>
 
 /**
  * A parent is an item of the same project whose type holds others, and only an item that holds none sits in one: nesting is two
- * levels (design §6.1). Read under a share lock, so it is not deleted between this read and the write that names it; the same
- * lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked for in two strengths.
+ * levels (design §6.1). Read under a key-share lock, so it is not deleted between this read and the write that names it; the
+ * same lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked for in two strengths.
  */
 const requireParent = async (
   transaction: ProjectsTx,
@@ -349,7 +349,7 @@ const requireParent = async (
     .select('project_types.contains')
     .where('work_items.id', '=', parentId)
     .where('work_items.project_id', '=', projectId)
-    .forShare()
+    .forKeyShare()
     .executeTakeFirst();
   if (parent === undefined) throw invalid('parentId', 'Choose an item of the same project.');
   if (!parent.contains) throw invalid('parentId', 'Choose an item whose type holds others.');
@@ -357,13 +357,15 @@ const requireParent = async (
 
 /**
  * The gate an item's write passes (design §6.6): put in a container it was not in, or reopened in one, it needs the container
- * open. The container is read under a share lock, which conflicts with the lock for update its close takes before it counts
- * its open items (`passContainerGate`): whichever asks second waits for the other's commit and then reads what it wrote, so a
- * close and this write never both pass.
+ * open. The container is read under a key-share lock, which conflicts with the lock for update its close takes before it
+ * counts its open items (`passContainerGate`): whichever asks second waits for the other's commit and then reads what it wrote,
+ * so a close and this write never both pass. Key share and not share (design §6.6 says share): a write that changes no key of
+ * the container, as the member-left and erasure sweeps over many items do, must not be waited for here, or a sweep that holds
+ * the container and reaches for this item waits on a write that holds this item and reaches for the container.
  *
- * Rows are always taken in one order, so no two writes wait for each other in a circle: the workspace's row (a make, a move:
- * `lockWorkspace`), then the item's own, then its container's. A close takes the workspace's only when it also moves, then the
- * container's, and never an item's; a delete takes a container's items before the container (`deleteWorkItem`).
+ * This file's writes take rows in one order, so no two of them wait for each other in a circle: the workspace's row (a make,
+ * a move: `lockWorkspace`), then the item's own, then its container's. A close takes the workspace's only when it also moves,
+ * then the container's, and never an item's; a delete takes a container's items before the container (`deleteWorkItem`).
  */
 const requireOpenParent = async (
   transaction: ProjectsTx,
@@ -378,7 +380,7 @@ const requireOpenParent = async (
     .selectFrom('work_items')
     .select('state')
     .where('id', '=', after.parent_id)
-    .forShare()
+    .forKeyShare()
     .executeTakeFirstOrThrow();
   if (parent.state === 'done')
     throw new AppError({

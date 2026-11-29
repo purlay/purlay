@@ -171,7 +171,7 @@ describe('against the repository as it is', () => {
         made.set(edit.file, applyEdit(contentOf(edit.file), edit));
       }
     }
-    expect(made.get('docs/CONFIG.md')).toContain('`chat`, `issues`, `zz`, `yy`, `xx`. **Unset');
+    expect(made.get('docs/CONFIG.md')).toContain('`chat`, `issues`, `projects`, `zz`, `yy`, `xx`. **Unset');
     expect(made.get('packages/types/src/facts.ts')).toContain(
       '...CORE_FACTS, ...XX_FACTS, ...YY_FACTS, ...ZZ_FACTS',
     );

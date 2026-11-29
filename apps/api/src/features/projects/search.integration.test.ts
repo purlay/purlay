@@ -1,13 +1,15 @@
 /**
- * Projects' source of the workspace-wide find (D-285), read straight from the module: a title or a body that holds the words,
- * folded as chat's search folds them, in the caller's workspace and no other, newest first, each item once, cut to the limit.
+ * Projects' source of the workspace-wide find (D-285), read straight from the module: an item's title or body and a project's
+ * name that hold the words, folded as chat's search folds them, in the caller's workspace and no other, newest first, each
+ * once, cut to the limit.
  * The door and the fan-out are `ingress/http/find.integration.test.ts` and `modules/find/find.integration.test.ts`.
  *
  * @needs-modules projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { messageId } from '@purlay/types';
+import { Value } from '@sinclair/typebox/value';
+import { FindHit, messageId } from '@purlay/types';
 import { requireWorkspaceMembership } from '../../platform/tenancy';
 import { NOW } from '../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../testing/users';
@@ -29,6 +31,27 @@ const anItem = async (
   await db
     .insertInto('work_items')
     .values({ id, workspace_id: workspaceId, title, body })
+    .execute();
+  return id;
+};
+
+const aProject = async (
+  db: Executor,
+  workspaceId: string,
+  name: string,
+  more: { description?: string; archived?: boolean } = {},
+): Promise<string> => {
+  tick += 1;
+  const id = messageId(new Date(NOW.getTime() + tick * 1_000));
+  await db
+    .insertInto('projects')
+    .values({
+      id,
+      workspace_id: workspaceId,
+      name,
+      description: more.description ?? '',
+      archived_at: more.archived === true ? NOW : null,
+    })
     .execute();
   return id;
 };
@@ -126,6 +149,64 @@ describe('integration: projects’ search source', () => {
       const own = await anItem(db, mine.workspaceId, 'our deploy');
       await anItem(db, theirs.workspaceId, 'their deploy', 'deploy deploy');
       expect(await found(db, mine, 'deploy')).toEqual([own]);
+    });
+  });
+
+  test('finds an item with no project, as every issue moved over is, by a word of its body, and a project by its name folded', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      const item = await anItem(db, world.workspaceId, 'Kitchen', 'the shelf work left');
+      const project = await aProject(db, world.workspaceId, 'Mutfak İşleri', {
+        description: '\nshelves and doors\nand more',
+      });
+      const bare = await aProject(db, world.workspaceId, 'Ev ışıkları ve işleri');
+      const context = await requireWorkspaceMembership(db, world.userId, world.workspaceId);
+      const hits = async (query: string): Promise<unknown[]> => {
+        const answer = await projectsSearchSource.search({
+          database: db,
+          context,
+          query,
+          limit: 10,
+        });
+        // The contract the find answers with: a project's target is one of its members, not a shape it would refuse.
+        expect(answer.every((hit) => Value.Check(FindHit, hit))).toBe(true);
+        return answer.map((hit) => [hit.id, hit.title, hit.excerpt, hit.target]);
+      };
+      expect(await hits('shelf')).toEqual([
+        [item, 'Kitchen', 'the shelf work left', { type: 'work_item', itemId: item }],
+      ]);
+      expect(await hits('işlerİ')).toEqual([
+        [bare, 'Ev ışıkları ve işleri', null, { type: 'project', projectId: bare }],
+        [project, 'Mutfak İşleri', 'shelves and doors', { type: 'project', projectId: project }],
+      ]);
+    });
+  });
+
+  test('merges projects and items under one order, newest first, and cuts both to the limit', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      await aProject(db, world.workspaceId, 'Launch plan');
+      const item = await anItem(db, world.workspaceId, 'Launch checklist');
+      const project = await aProject(db, world.workspaceId, 'Launch party');
+      expect(await found(db, world, 'launch', 2)).toEqual([project, item]);
+    });
+  });
+
+  test('finds an archived project, which the sidebar keeps in its archive and the find still leads to', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      const archived = await aProject(db, world.workspaceId, 'Old office move', { archived: true });
+      expect(await found(db, world, 'office')).toEqual([archived]);
+    });
+  });
+
+  test('never finds another workspace’s project, with the same name in both', async () => {
+    await withRollback(async (db) => {
+      const mine = await aWorkspace(db);
+      const theirs = await aWorkspace(db);
+      const own = await aProject(db, mine.workspaceId, 'Roadmap');
+      await aProject(db, theirs.workspaceId, 'Roadmap');
+      expect(await found(db, mine, 'roadmap')).toEqual([own]);
     });
   });
 });

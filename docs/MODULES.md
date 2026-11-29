@@ -1176,9 +1176,12 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   it is delivered; a finished item keeps its assignee. Its `outbox:consume` worker delivers it. It publishes `projects.item-status-changed`
   (`PROJECTS_FACTS`) in the transaction of a change of an item's state, or of its status within one project: the item, its project, the
   actor, the two status names and the two states, `absent: 'drop'`. Nothing consumes it yet; chat will (design §6.9).
-- **Search.** One source, `projects`, for the workspace-wide find (D-285): an item's title or body that holds the words, in two queries on
-  the two trigram indexes of `migrations/projects/0002_projects_search.sql`. Any member reads any work item, so the workspace is the only
-  narrowing. A process without projects answers the source `off`.
+- **Search.** One source, `projects`, for the workspace-wide find (D-285): an item's title or body and a project's name that hold the
+  words, in three queries on the trigram indexes of `migrations/projects/0002_projects_search.sql` and `0004_projects_indexes.sql`,
+  merged newest first. Any member reads any work item and any project, so the workspace is the only narrowing; an archived project is
+  found too (archiving takes it off the overview and the sidebar's list, not out of reach). A process without projects answers the
+  source `off`.
+- **Records.** `projects.records` (`records.ts`) answers a `work_item` by its title and a `project` by its name, archived or not.
 - **Web.** The screen at `/w/:slug/projects/none` (the work items with no project), one `import()` from
   `features/projects/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; `/w/:slug/issues` redirects to it, so a
   bookmark still lands. The rail link and the palette entry only where the session lists the module. `budget:web` holds the shell

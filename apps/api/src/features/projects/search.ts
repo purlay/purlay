@@ -1,11 +1,14 @@
 /**
- * Projects' source of the workspace-wide find (D-285, D-364): a workspace's work items whose title or body hold the words,
- * ignoring case, newest first. Any member may read any item (D-254), so the workspace is the only narrowing, and it is in each
- * query.
+ * Projects' source of the workspace-wide find (D-285, D-364): a workspace's work items whose title or body hold the words, and its
+ * projects whose name does, ignoring case, newest first. Any member may read any item and any project (D-254), so the workspace
+ * is the only narrowing, and it is in each query. An archived project is found too: archiving takes it out of the overview and
+ * the sidebar's list, not out of reach (the sidebar keeps it in its archive), and the find is where a person goes for what they
+ * no longer see.
  *
- * The title and the body are two queries, each on its own trigram index (`projects/0002_projects_search.sql`) and not one `OR`,
- * which no index serves (chat's search learned that, #1019); their answers are merged under one order and cut to the limit.
- * Both compare `purlay_fold` of the column with the folded words, as chat does, so I, ı, İ and i are one letter (#700).
+ * The title, the body and the name are three queries, each on its own trigram index (`projects/0002_projects_search.sql`,
+ * `0004_projects_indexes.sql`) and not one `OR`, which no index serves (chat's search learned that, #1019); their answers are
+ * merged under one order, the time in their ids, and cut to the limit. Each compares `purlay_fold` of the column with the
+ * folded words, as chat does, so I, ı, İ and i are one letter (#700).
  */
 import type { FindHit } from '@purlay/types';
 import { literalPattern } from '../../platform/like-pattern';
@@ -19,7 +22,7 @@ const SEARCH_COLUMNS = ['id', 'title', 'body', 'created_at'] as const;
 
 type Column = 'title' | 'body';
 
-const matching = async (
+const matchingItems = async (
   database: ProjectsDb,
   workspaceId: string,
   column: Column,
@@ -48,7 +51,7 @@ interface ItemMatch {
   readonly created_at: Date;
 }
 
-const toHit = (row: ItemMatch): FindHit => ({
+const itemHit = (row: ItemMatch): FindHit => ({
   id: row.id,
   title: oneLine(row.title, LINE_MAX),
   excerpt: row.body === '' ? null : oneLine(row.body, LINE_MAX),
@@ -56,19 +59,45 @@ const toHit = (row: ItemMatch): FindHit => ({
   target: { type: 'work_item', itemId: row.id },
 });
 
+const matchingProjects = async (
+  database: ProjectsDb,
+  workspaceId: string,
+  pattern: string,
+  limit: number,
+): Promise<readonly FindHit[]> => {
+  const rows = await database
+    .selectFrom('projects')
+    .select(['id', 'name', 'description', 'created_at'])
+    .where('workspace_id', '=', workspaceId)
+    .where((eb) =>
+      eb(
+        eb.fn<string>('purlay_fold', ['name']),
+        'like',
+        eb.fn<string>('purlay_fold', [eb.val(pattern)]),
+      ),
+    )
+    .orderBy('id', 'desc')
+    .limit(limit)
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    title: oneLine(row.name, LINE_MAX),
+    excerpt: row.description === '' ? null : oneLine(row.description, LINE_MAX),
+    at: row.created_at.toISOString(),
+    target: { type: 'project', projectId: row.id },
+  }));
+};
+
 export const projectsSearchSource: SearchSource = {
   id: 'projects',
   search: async ({ database, context, query, limit }) => {
     const pattern = literalPattern(query);
-    const found = await Promise.all(
-      (['title', 'body'] as const).map(
-        async (column) => await matching(database, context.workspaceId, column, pattern, limit),
-      ),
-    );
-    const byId = new Map(found.flat().map((row) => [row.id, row]));
-    return [...byId.values()]
-      .sort((a, b) => (a.id < b.id ? 1 : -1))
-      .slice(0, limit)
-      .map(toHit);
+    const [byTitle, byBody, projects] = await Promise.all([
+      matchingItems(database, context.workspaceId, 'title', pattern, limit),
+      matchingItems(database, context.workspaceId, 'body', pattern, limit),
+      matchingProjects(database, context.workspaceId, pattern, limit),
+    ]);
+    const items = new Map([...byTitle, ...byBody].map((row) => [row.id, itemHit(row)]));
+    return [...items.values(), ...projects].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, limit);
   },
 };

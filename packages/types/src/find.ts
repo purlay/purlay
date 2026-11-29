@@ -32,6 +32,7 @@ export const FindTarget = /* @__PURE__ */ Type.Union([
     messageId: Uuid,
   }),
   /* @__PURE__ */ Type.Object({ type: /* @__PURE__ */ Type.Literal('work_item'), itemId: Uuid }),
+  /* @__PURE__ */ Type.Object({ type: /* @__PURE__ */ Type.Literal('project'), projectId: Uuid }),
 ]);
 export type FindTarget = Static<typeof FindTarget>;
 

@@ -1,5 +1,6 @@
 /**
- * Work items as the target of a link (D-291): a module that `uses` `projects.records` asks for an item by id and is told its title or
+ * Work items and projects as the target of a link (D-291): a module that `uses` `projects.records` asks for an item or a project
+ * by id and is told its title or name or
  * that it is not available, the same answer for a provider that is not run, was stopped, is not granted to the workspace, an id
  * of another workspace, an item that was deleted and an id that is no UUID. The module that links is a stand-in with the
  * manifest the real one will have; the composition, the registry and the database are the real ones.
@@ -73,6 +74,13 @@ const resolved = async (
   );
   const context = await requireWorkspaceMembership(db, asker.userId, asker.workspaceId);
   return await composition.portsFor('linking', db).resolveRef(ref, context);
+};
+
+const aProject = async (db: Executor, workspaceId: string, name: string): Promise<ModuleRef> => {
+  tick += 1;
+  const id = messageId(new Date(NOW.getTime() + tick * 1_000));
+  await db.insertInto('projects').values({ id, workspace_id: workspaceId, name }).execute();
+  return { module: 'projects', type: 'project', id };
 };
 
 /** A workspace and its owner, from the core's tables alone: nothing of chat, so the projects-only cell runs this suite. */
@@ -168,6 +176,49 @@ describe('integration: a work item as the target of a link', () => {
       expect(await resolved(db, { ...kept, type: 'comment' }, world)).toEqual(UNAVAILABLE);
       expect(await resolved(db, { ...kept, id: "1' or true --" }, world)).toEqual(UNAVAILABLE);
       expect(await resolved(db, { ...kept, id: '' }, world)).toEqual(UNAVAILABLE);
+    });
+  });
+});
+
+describe('integration: a project as the target of a link', () => {
+  test('is shown by the name it has now, archived or not', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      const ref = await aProject(db, world.workspaceId, 'Mutfak İşleri');
+      expect(await resolved(db, ref, world)).toEqual({
+        status: 'available',
+        ref,
+        label: 'Mutfak İşleri',
+      });
+      await db
+        .updateTable('projects')
+        .set({ name: 'Mutfak ve banyo', archived_at: NOW })
+        .where('id', '=', ref.id)
+        .execute();
+      expect(await resolved(db, ref, world)).toMatchObject({ label: 'Mutfak ve banyo' });
+    });
+  });
+
+  test('is unavailable once deleted, and for another workspace’s, the same answer as none', async () => {
+    await withRollback(async (db) => {
+      const mine = await aWorkspace(db);
+      const theirs = await aWorkspace(db);
+      const gone = await aProject(db, mine.workspaceId, 'Short lived');
+      await db.deleteFrom('projects').where('id', '=', gone.id).execute();
+      const foreign = await aProject(db, theirs.workspaceId, 'Their roadmap');
+      expect(await resolved(db, gone, mine)).toEqual(UNAVAILABLE);
+      expect(await resolved(db, foreign, mine)).toEqual(UNAVAILABLE);
+      expect(await resolved(db, { ...foreign, id: "1' or true --" }, mine)).toEqual(UNAVAILABLE);
+    });
+  });
+
+  test('is not an item, nor an item a project: the kind is part of the reference', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      const project = await aProject(db, world.workspaceId, 'Roadmap');
+      const item = await anItem(db, world.workspaceId, 'Draft');
+      expect(await resolved(db, { ...project, type: 'work_item' }, world)).toEqual(UNAVAILABLE);
+      expect(await resolved(db, { ...item, type: 'project' }, world)).toEqual(UNAVAILABLE);
     });
   });
 });

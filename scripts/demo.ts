@@ -7,6 +7,7 @@
  *   bun run demo -- --port 4200 --db purlay_demo_two --manifest /tmp/world.json
  *   bun run demo -- --modules none     serve the core alone (D-250): the seed is still made with every module
  *   bun run demo -- --tls-cert c.pem --tls-key k.pem   serve https with that certificate (the browser tests' WebKit)
+ *   bun run demo -- --preview          and the preview's world beside the demo's (`bun run preview`, `testing/preview/seed.ts`)
  *
  * **It can only ever touch a database it created.** The name must start with
  * `purlay_demo` or `purlay_e2e`, and it is dropped and recreated on every start — so
@@ -47,6 +48,9 @@ const manifestPath = flag('--manifest');
 // Only the served API runs this set: the seed drives chat's routes and needs them, so it is made with every module.
 const servedModules = flag('--modules');
 const build = !has('--no-build');
+// The preview's people, workspaces and work items, seeded after the demo's; without it the demo's world, which the browser tests
+// read, is exactly what it was.
+const preview = has('--preview');
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 
 if (!SAFE_DATABASE.test(databaseName)) {
@@ -127,9 +131,31 @@ writeFileSync(
   seeded,
   JSON.stringify({ ...JSON.parse(readFileSync(seeded, 'utf8')), database: demoUrl }, null, 2),
 );
-const sessions = Object.fromEntries(
+const sessions: Record<string, string> = Object.fromEntries(
   Object.entries(world.personas).map(([name, persona]) => [name, persona.token]),
 );
+const previewSummary: string[] = [];
+if (preview) {
+  const previewManifest = join(directory, 'preview.json');
+  say('seeding the preview through the API…');
+  await run(
+    [
+      'bun',
+      '--no-env-file',
+      'run',
+      'apps/api/src/testing/preview/seed.ts',
+      '--out',
+      previewManifest,
+    ],
+    { DATABASE_URL: demoUrl, APP_URL: origin },
+  );
+  const seededPreview = JSON.parse(readFileSync(previewManifest, 'utf8')) as {
+    sessions: Record<string, string>;
+    summary: string[];
+  };
+  Object.assign(sessions, seededPreview.sessions);
+  previewSummary.push(...seededPreview.summary);
+}
 
 // ── 4. The API ───────────────────────────────────────────────────────────────
 // Attachments: the bucket when one is configured (`bun run db:up`); otherwise a directory of this
@@ -254,6 +280,10 @@ say(
   '  Chromium or Firefox: the session cookie is Secure, which they accept on localhost over http.',
 );
 say('  Ctrl-C stops everything. The database is thrown away on the next start.');
+if (preview) {
+  say('');
+  for (const line of previewSummary) say(line);
+}
 
 const stop = async (): Promise<void> => {
   api.kill();

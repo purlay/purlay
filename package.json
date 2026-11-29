@@ -51,6 +51,7 @@
     "db:up:redis": "docker compose up -d --wait redis",
     "db:up:tests": "docker compose up -d --wait postgres redis",
     "demo": "bun --no-env-file --env-file=.env.test run scripts/demo.ts",
+    "preview": "bun --no-env-file --env-file=.env.test run scripts/demo.ts --preview --db purlay_demo_preview --port 4300",
     "dev": "bun run scripts/dev.ts",
     "dev:api": "bun run --cwd apps/api dev",
     "dev:web": "bun run --cwd apps/web dev",

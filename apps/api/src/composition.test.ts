@@ -13,7 +13,7 @@ import {
 } from './composition';
 import { PRODUCT_MIGRATION_SETS } from '@purlay/db';
 import { chatModule } from './features/chat/module';
-import { issuesModule } from './features/issues/module';
+import { projectsModule } from './features/projects/module';
 import { perWorkspaceJob, type JobWork } from './modules/jobs/jobs';
 import {
   DEFAULT_WORKER_DEADLINE_MS,
@@ -97,7 +97,7 @@ describe('the application as its modules make it', () => {
   test('carries modules, and the registry of the build is sound', () => {
     const carried = bundledModules.map((module) => module.manifest.id);
     expect(carried).toContain('chat');
-    expect(carried).toContain('issues');
+    expect(carried).toContain('projects');
     expect(new Set(carried).size).toBe(carried.length);
     expect(registry.resolve(undefined).map((module) => module.id)).toEqual(
       started.map((module) => module.manifest.id),
@@ -134,14 +134,14 @@ describe('the application as its modules make it', () => {
     expect(notRun.collatedColumns).toContainEqual(['channels', 'name']);
   });
 
-  test('issues, whose data is all in a set of its own, is held whether or not it runs, as chat’s own-set tables are', () => {
-    for (const modules of [[], [chatModule], [issuesModule]]) {
+  test('projects, whose data is all in a set of its own, is held whether or not it runs, as chat’s own-set tables are', () => {
+    for (const modules of [[], [chatModule], [projectsModule]]) {
       const held = compose(modules);
-      expect(held.workspacePurge.tables).toContain('issues');
-      expect(held.exportCatalogue.order).toContain('issues');
-      expect(held.personalExportCatalogue.order).toContain('issues');
+      expect(held.workspacePurge.tables).toContain('work_items');
+      expect(held.exportCatalogue.order).toContain('work_items');
+      expect(held.personalExportCatalogue.order).toContain('work_items');
     }
-    expect(compose([issuesModule]).workspacePurge.tables).toContain('mentions');
+    expect(compose([projectsModule]).workspacePurge.tables).toContain('mentions');
   });
 
   test('with chat, it has chat’s hooks, answers, purge steps, tables and columns', () => {
@@ -278,7 +278,7 @@ describe('the application as its modules make it', () => {
     const named = (
       id: string,
       requires: readonly string[],
-      table: 'issues' | 'mentions' | 'channels',
+      table: 'work_items' | 'mentions' | 'channels',
     ): BundledModule => ({
       manifest: {
         id,
@@ -295,7 +295,7 @@ describe('the application as its modules make it', () => {
       workspacePurge: { before: [], after: [], tables: [table] },
     });
     // `consumer` sorts before `provider` and stands first in the build's list, but needs it started first.
-    const consumer = named('consumer', ['provider'], 'issues');
+    const consumer = named('consumer', ['provider'], 'work_items');
     const provider = named('provider', [], 'mentions');
     const loner = named('zloner', [], 'channels');
     const carried = [consumer, provider, loner];
@@ -314,7 +314,7 @@ describe('the application as its modules make it', () => {
       for (const setting of [undefined, 'none', 'provider', 'zloner', 'provider,consumer']) {
         calls.length = 0;
         const composed = composeFor(carried, setting);
-        expect(composed.workspacePurge.tables).toEqual(['mentions', 'channels', 'issues']);
+        expect(composed.workspacePurge.tables).toEqual(['mentions', 'channels', 'work_items']);
         await composed.userErased.run(aTransactionThatMustNotBeTouched(), 'u', () => undefined);
         expect(calls).toEqual(['provider', 'zloner', 'consumer']);
       }
@@ -419,18 +419,18 @@ describe('the application as its modules make it', () => {
     test('is asked as it is now: a module stopped after the composition was made is closed, and open again when the stop is lifted', () => {
       const { suspension, stop } = stoppedBy();
       const seen = compositionFor(undefined, 'open', suspension);
-      const issuesPath = route(issuesModule);
-      expect(seen.closed(issuesPath)).toBe(false);
-      stop('issues');
-      expect(seen.closed(issuesPath)).toBe(true);
-      expect(seen.effectiveModules([], new Date()).has('issues')).toBe(false);
+      const projectsPath = route(projectsModule);
+      expect(seen.closed(projectsPath)).toBe(false);
+      stop('projects');
+      expect(seen.closed(projectsPath)).toBe(true);
+      expect(seen.effectiveModules([], new Date()).has('projects')).toBe(false);
       stop();
-      expect(seen.closed(issuesPath)).toBe(false);
-      expect(seen.effectiveModules([], new Date()).has('issues')).toBe(true);
+      expect(seen.closed(projectsPath)).toBe(false);
+      expect(seen.effectiveModules([], new Date()).has('projects')).toBe(true);
     });
 
     test('leaves the process’s own lists as they were: a stop is of the moment, not of the process', () => {
-      const { suspension } = stoppedBy('chat', 'issues');
+      const { suspension } = stoppedBy('chat', 'projects');
       const seen = compositionFor(undefined, 'open', suspension);
       expect(seen.modules).toEqual(started);
       expect(seen.workers.map((worker) => worker.module).sort()).toEqual(
@@ -456,7 +456,7 @@ describe('the application as its modules make it', () => {
       }
       expect(compositionFor('none').modules).toEqual([]);
       expect(compositionFor('chat').modules).toEqual([chatModule]);
-      expect(compositionFor('issues').modules).toEqual([issuesModule]);
+      expect(compositionFor('projects').modules).toEqual([projectsModule]);
       const everyModule = bundledModules
         .map(({ manifest }) => manifest.id)
         .reverse()
@@ -498,22 +498,22 @@ describe('the application as its modules make it', () => {
       }
     });
 
-    test('chat’s and issues’ own paths stay as the manifests give them, and the core’s stay open', () => {
+    test('chat’s and projects’ own paths stay as the manifests give them, and the core’s stay open', () => {
       const all = compositionFor(undefined);
       expect(all.closed('/api/channels/c1')).toBe(false);
-      expect(all.closed('/api/workspaces/w1/issues/i1')).toBe(false);
+      expect(all.closed('/api/workspaces/w1/work-items/i1')).toBe(false);
       expect(all.closedJob('mail:missed')).toBe(false);
       const chatOnly = compositionFor('chat');
-      expect(chatOnly.closed('/api/workspaces/w1/issues')).toBe(true);
+      expect(chatOnly.closed('/api/workspaces/w1/work-items')).toBe(true);
       expect(chatOnly.closed('/api/channels/c1')).toBe(false);
-      const issuesOnly = compositionFor('issues');
-      expect(issuesOnly.closed('/api/workspaces/w1/issues')).toBe(false);
-      expect(issuesOnly.closed('/api/channels/c1')).toBe(true);
-      expect(issuesOnly.closed('/api/workspaces/w1/channels')).toBe(true);
+      const projectsOnly = compositionFor('projects');
+      expect(projectsOnly.closed('/api/workspaces/w1/work-items')).toBe(false);
+      expect(projectsOnly.closed('/api/channels/c1')).toBe(true);
+      expect(projectsOnly.closed('/api/workspaces/w1/channels')).toBe(true);
 
       const alone = compositionFor('none');
       expect(alone.migrationSets).toEqual([]);
-      expect(alone.closed('/api/workspaces/w1/issues')).toBe(true);
+      expect(alone.closed('/api/workspaces/w1/work-items')).toBe(true);
       expect(alone.closed('/api/channels/c1')).toBe(true);
       expect(alone.closed('/api/workspaces/w1/members')).toBe(false);
       expect(alone.closedJob('mail:missed')).toBe(true);
@@ -560,7 +560,7 @@ describe('the ids a process tells a client it runs (D-273)', () => {
   test('are the ones it runs, as the contract’s ModuleId spells them', () => {
     const running: string[] = runningModuleIds(compositionFor(undefined));
     expect(running).toEqual(started.map(({ manifest }) => manifest.id));
-    expect(runningModuleIds(compositionFor('issues'))).toEqual(['issues']);
+    expect(runningModuleIds(compositionFor('projects'))).toEqual(['projects']);
     expect(runningModuleIds(compositionFor('none'))).toEqual([]);
   });
 
@@ -572,25 +572,25 @@ describe('the ids a process tells a client it runs (D-273)', () => {
 });
 
 describe('the workers of the modules a process runs', () => {
-  const carried = [chatModule, issuesModule];
+  const carried = [chatModule, projectsModule];
   const namesOf = (running: readonly BundledModule[]): string[] =>
     compose(running, carried).workers.map(({ module, name }) => `${module}/${name}`);
 
-  test('are chat’s Shared index and delivery loops where chat runs, issues’ delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
+  test('are chat’s Shared index and delivery loops where chat runs, projects’ delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
     expect(namesOf([chatModule])).toEqual([
       'chat/index:shared-links',
       'chat/deliver:scheduled',
       'chat/deliver:reminders',
       'chat/deliver:urgent-repeats',
     ]);
-    expect(namesOf([chatModule, issuesModule])).toEqual([
+    expect(namesOf([chatModule, projectsModule])).toEqual([
       'chat/index:shared-links',
       'chat/deliver:scheduled',
       'chat/deliver:reminders',
       'chat/deliver:urgent-repeats',
-      'issues/outbox:consume',
+      'projects/outbox:consume',
     ]);
-    expect(namesOf([issuesModule])).toEqual(['issues/outbox:consume']);
+    expect(namesOf([projectsModule])).toEqual(['projects/outbox:consume']);
     expect(namesOf([])).toEqual([]);
     expect(compose([], []).workers).toEqual([]);
   });
@@ -646,8 +646,8 @@ describe('the workers of the modules a process runs', () => {
 });
 
 describe('the share of the database each module declares (D-250 rule 7, D-266)', () => {
-  test('issues has a third of the pool and chat what the modules may take together less one', () => {
-    const { budget } = issuesModule.manifest;
+  test('projects has a third of the pool and chat what the modules may take together less one', () => {
+    const { budget } = projectsModule.manifest;
     expect('poolShare' in budget && budget.poolShare(30)).toEqual({
       maxConcurrent: 10,
       queueTimeoutMs: 1_000,
@@ -819,7 +819,7 @@ describe('the work of the jobs a module names', () => {
 });
 
 describe('what a process that does not run a module has of it (permissions and the trail)', () => {
-  const deleteAny = 'issues.delete-any';
+  const deleteAny = 'projects.delete-any';
 
   test('the permissions of a module are held while it runs and by nobody once it does not, the owner included', () => {
     const running = compositionFor(undefined).permissions;
@@ -860,28 +860,28 @@ describe('what a process that does not run a module offers of it', () => {
       started.flatMap((module) => module.manifest.searchSources ?? []),
     );
     expect(compositionFor(undefined).searchSources).toContain('messages');
-    expect(compositionFor(undefined).searchSources).toContain('issues');
-    expect(compositionFor('issues').notificationKinds.map((kind) => kind.type)).toEqual([
-      'issue_assigned',
+    expect(compositionFor(undefined).searchSources).toContain('projects');
+    expect(compositionFor('projects').notificationKinds.map((kind) => kind.type)).toEqual([
+      'work_item_assigned',
     ]);
     expect(compositionFor('chat').notificationKinds.map((kind) => kind.type)).not.toContain(
-      'issue_assigned',
+      'work_item_assigned',
     );
-    expect([...compositionFor('chat').noticeOwners.keys()]).not.toContain('issue_assigned');
-    expect(compositionFor('issues').noticeOwners.get('issue_assigned')).toBe('issues');
+    expect([...compositionFor('chat').noticeOwners.keys()]).not.toContain('work_item_assigned');
+    expect(compositionFor('projects').noticeOwners.get('work_item_assigned')).toBe('projects');
     expect(compositionFor('none').noticeOwners.size).toBe(0);
-    expect([...compositionFor('issues').pushedKinds]).toEqual(['issue_assigned']);
-    expect(compositionFor('issues').noticeWords('issue_assigned', 'en', 'Ada')?.body).toBe(
-      'Ada assigned an issue to you',
+    expect([...compositionFor('projects').pushedKinds]).toEqual(['work_item_assigned']);
+    expect(compositionFor('projects').noticeWords('work_item_assigned', 'en', 'Ada')?.body).toBe(
+      'Ada assigned an item to you',
     );
-    expect(compositionFor('issues').noticeWords('issue_assigned', 'tr', 'Ada')?.body).toBe(
-      'Ada size bir sorun atadı',
+    expect(compositionFor('projects').noticeWords('work_item_assigned', 'tr', 'Ada')?.body).toBe(
+      'Ada size bir iş atadı',
     );
     // A kind it does not word is none: the sender then says so, and tells nobody.
-    expect(compositionFor('issues').noticeWords('issue_closed', 'en', 'Ada')).toBeUndefined();
-    expect(compositionFor('chat').noticeWords('issue_assigned', 'en', 'Ada')).toBeUndefined();
+    expect(compositionFor('projects').noticeWords('work_item_closed', 'en', 'Ada')).toBeUndefined();
+    expect(compositionFor('chat').noticeWords('work_item_assigned', 'en', 'Ada')).toBeUndefined();
     expect(compositionFor('none').pushedKinds.size).toBe(0);
-    expect(compositionFor('issues').searchSources).toEqual(['issues']);
+    expect(compositionFor('projects').searchSources).toEqual(['projects']);
     expect(compositionFor('none').searchSources).toEqual([]);
   });
 });

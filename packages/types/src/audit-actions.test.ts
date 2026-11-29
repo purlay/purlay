@@ -4,7 +4,13 @@
  * two, fails here instead of reaching a trail nobody can filter.
  */
 import { describe, expect, test } from 'bun:test';
-import { AUDIT_ACTIONS, CHAT_AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, ISSUES_AUDIT_ACTIONS } from './api';
+import {
+  AUDIT_ACTIONS,
+  CHAT_AUDIT_ACTIONS,
+  CORE_AUDIT_ACTIONS,
+  PROJECTS_AUDIT_ACTIONS,
+  PROJECTS_HISTORICAL_AUDIT_ACTIONS,
+} from './api';
 
 describe('who owns each audit action', () => {
   test('workspace MFA security changes belong to the core', () => {
@@ -25,7 +31,8 @@ describe('who owns each audit action', () => {
   const owned: readonly string[] = [
     ...CORE_AUDIT_ACTIONS,
     ...CHAT_AUDIT_ACTIONS,
-    ...ISSUES_AUDIT_ACTIONS,
+    ...PROJECTS_AUDIT_ACTIONS,
+    ...PROJECTS_HISTORICAL_AUDIT_ACTIONS,
   ];
 
   test('every action of the wire has an owner, and none is owned twice', () => {

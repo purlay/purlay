@@ -1,4 +1,7 @@
-/** Projects (`MODULES.md` §11): a workspace's rows, each a title. */
+/**
+ * Projects (D-364, `MODULES.md` §11): a workspace's projects and work items. It absorbed issues (D-254): every issue is a work
+ * item with no project.
+ */
 import { Type, type Static } from '@sinclair/typebox';
 import type { FactDeclaration } from './fact-declaration';
 import { PAGE_LIMIT } from './api';
@@ -28,6 +31,14 @@ export const TEMPLATE_DEFINITION_MAX_BYTES = 65_536;
 export const WORK_ITEM_TITLE_MAX = 200;
 /** The longest body, in characters: text as long as a long message. */
 export const WORK_ITEM_BODY_MAX = 10_000;
+
+/**
+ * The kinds of notice projects writes to a person's inbox (D-286), declared in its manifest. An assignment is the only one. It is
+ * `pushed`, since a device is told of it (D-286 §9), and `needsYou`, since the inbox's dot counts it.
+ */
+export const PROJECTS_NOTIFICATION_KINDS = [
+  { type: 'work_item_assigned', needsYou: true, pushed: true, mailed: false },
+] as const;
 
 /** Open or done: what every derived rule reads. A status in a project has one of the two as its category. */
 export const WorkItemState = Type.Union([Type.Literal('open'), Type.Literal('done')]);
@@ -92,21 +103,6 @@ export const UpdateWorkItemRequest = FromClient(
   { minProperties: 1 },
 );
 export type UpdateWorkItemRequest = Static<typeof UpdateWorkItemRequest>;
-
-/** The longest title: one line, as a list shows it. */
-export const PROJECTS_TITLE_MAX = 200;
-
-export const ProjectsItem = Type.Object({ id: Uuid, title: Type.String(), createdAt: Timestamp });
-export type ProjectsItem = Static<typeof ProjectsItem>;
-
-/** `GET /api/workspaces/:workspaceId/projects` — newest first. */
-export const ProjectsItemList = Type.Array(ProjectsItem);
-
-/** `POST /api/workspaces/:workspaceId/projects` — a new row. */
-export const CreateProjectsItemRequest = FromClient({
-  title: Type.String({ minLength: 1, maxLength: PROJECTS_TITLE_MAX, format: 'name' }),
-});
-export type CreateProjectsItemRequest = Static<typeof CreateProjectsItemRequest>;
 
 /**
  * The facts projects publishes (`docs/MODULE-GUIDE.md` §5), joined to `FACTS` in `facts.ts` already. Declare each with

@@ -719,17 +719,6 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/inbox/updates.test.tsx'],
   },
   {
-    id: 'issues-route-is-the-cores',
-    why: 'the issues address is drawn on a server that does not run the module instead of being not found, and asks it for a list that answers 404 (D-250, D-254)',
-    file: 'apps/web/src/router/routes.ts',
-    find: 'ROUTE_MODULES.get(name) ?? null',
-    replace: "name === 'issues' ? null : (ROUTE_MODULES.get(name) ?? null)",
-    tests: [
-      'apps/web/src/router/route-modules.test.ts',
-      'apps/web/src/features/issues/issues-screen.test.tsx',
-    ],
-  },
-  {
     id: 'locale-remembered-before-it-arrives',
     why: 'a language whose words never came is the one the next visit starts in, and the page is left on its skeleton',
     file: 'apps/web/src/i18n/i18n-provider.tsx',
@@ -825,6 +814,17 @@ export const WEB_CORE: readonly Mutation[] = [
     find: '  retries: 0,\n',
     replace: '  retries: ci ? 1 : 0,\n',
     tests: ['scripts/no-retries.test.ts'],
+  },
+  {
+    id: 'projects-route-is-the-cores',
+    why: 'the projects address is drawn on a server that does not run the module instead of being not found, and asks it for a list that answers 404 (D-250, D-254)',
+    file: 'apps/web/src/router/routes.ts',
+    find: 'ROUTE_MODULES.get(name) ?? null',
+    replace: "name === 'projectsNone' ? null : (ROUTE_MODULES.get(name) ?? null)",
+    tests: [
+      'apps/web/src/router/route-modules.test.ts',
+      'apps/web/src/features/projects/no-project-screen.test.tsx',
+    ],
   },
   {
     id: 'push-worker-replacement-stays-silent',
@@ -1118,19 +1118,19 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/activity-provider.test.tsx'],
   },
   {
-    id: 'workspace-denial-keeps-issue-pages',
-    why: 'A governed workspace denial must discard its Issues content while preserving a different workspace issue page.',
-    file: 'apps/web/src/data/access-change.ts',
-    find: "  keys.issues('')[0],\n",
-    replace: '',
-    tests: ['apps/web/src/features/settings/security/security.test.tsx'],
-  },
-  {
     id: 'workspace-denial-keeps-private-content',
     why: 'A late policy denial must synchronously discard denied cached content before navigation.',
     file: 'apps/web/src/data/access-change.ts',
     find: '  resetContent(client, { workspaceId }, false);\n  client.setQueryData(key, true);',
     replace: '  client.setQueryData(key, true);',
+    tests: ['apps/web/src/features/settings/security/security.test.tsx'],
+  },
+  {
+    id: 'workspace-denial-keeps-work-item-pages',
+    why: 'A governed workspace denial must discard its projects content while preserving a different workspace work item page.',
+    file: 'apps/web/src/data/access-change.ts',
+    find: "  keys.workItems('')[0],\n",
+    replace: '',
     tests: ['apps/web/src/features/settings/security/security.test.tsx'],
   },
 ];

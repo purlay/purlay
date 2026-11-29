@@ -1,9 +1,9 @@
 /**
- * A person who stops being a member is taken off the workspace's open issues (D-355): the core's `core.member-left`, published where
- * the membership is deleted, delivered to issues' consumer by its `outbox:consume` worker. Committed for real, on a database of its own,
+ * A person who stops being a member is taken off the workspace's open work items (D-355): the core's `core.member-left`, published where
+ * the membership is deleted, delivered to projects' consumer by its `outbox:consume` worker. Committed for real, on a database of its own,
  * since the delivery claims and marks rows in transactions of its own.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -46,7 +46,7 @@ const aWorkspace = async (
 ): Promise<Workspace> => {
   const workspace = await db
     .insertInto('workspaces')
-    .values({ name: 'Issues', slug: aUniqueSlug('gone') })
+    .values({ name: 'Projects', slug: aUniqueSlug('gone') })
     .returning('id')
     .executeTakeFirstOrThrow();
   const all: Record<string, SignedInUser> = { ...people };
@@ -67,21 +67,21 @@ const who = (workspace: Workspace, name: string): SignedInUser => {
   return found;
 };
 
-/** An issue of the workspace as a test needs one: its status and assignee, made by nobody in particular. */
-const anIssue = async (
+/** A work item of the workspace as a test needs one: its state and assignee, made by nobody in particular. */
+const anItem = async (
   workspace: Workspace,
-  status: 'open' | 'done',
+  state: 'open' | 'done',
   assigneeId: string | null,
 ): Promise<string> => {
   clock.advance(1);
   const at = clock.now();
   const row = await cloned.db
-    .insertInto('issues')
+    .insertInto('work_items')
     .values({
       id: messageId(at),
       workspace_id: workspace.id,
-      title: `An ${status} issue`,
-      status,
+      title: `An ${state} item`,
+      state,
       assignee_id: assigneeId,
       created_at: at,
       updated_at: at,
@@ -91,12 +91,12 @@ const anIssue = async (
   return row.id;
 };
 
-const assigneeOf = async (issueId: string): Promise<string | null> =>
+const assigneeOf = async (itemId: string): Promise<string | null> =>
   (
     await cloned.db
-      .selectFrom('issues')
+      .selectFrom('work_items')
       .select('assignee_id')
-      .where('id', '=', issueId)
+      .where('id', '=', itemId)
       .executeTakeFirstOrThrow()
   ).assignee_id;
 
@@ -109,7 +109,7 @@ const trailOf = async (
     .selectFrom('audit_log')
     .select(['target_id', 'actor_user_id', 'metadata'])
     .where('workspace_id', '=', workspaceId)
-    .where('action', '=', 'issue.assigned')
+    .where('action', '=', 'work_item.assigned')
     .execute();
 
 const leave = async (workspace: Workspace, name: string): Promise<void> => {
@@ -134,7 +134,7 @@ const outboxStates = async (workspaceId: string): Promise<readonly string[]> =>
   ).map(({ state }) => state);
 
 /** The worker deadline is three seconds. Observe its actual database wait without depending on a sleep. */
-const whenWaitingOnIssueLock = async (condition: RawBuilder<boolean>): Promise<boolean> => {
+const whenWaitingOnItemLock = async (condition: RawBuilder<boolean>): Promise<boolean> => {
   const deadline = Date.now() + 1_000;
   while (Date.now() < deadline) {
     const { rows } = await sql<{ waiting: boolean }>`
@@ -149,18 +149,18 @@ const whenWaitingOnIssueLock = async (condition: RawBuilder<boolean>): Promise<b
   return false;
 };
 
-describe('integration: a member who leaves is taken off their open issues (D-355)', () => {
-  test('leaving, then the delivery, unassigns only their open issues of that workspace, on the trail with nobody as the actor', async () => {
+describe('integration: a member who leaves is taken off their open work items (D-355)', () => {
+  test('leaving, then the delivery, unassigns only their open items of that workspace, on the trail with nobody as the actor', async () => {
     const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
     const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);
     const [ada, bob] = [who(w, 'ada').userId, who(w, 'bob').userId];
-    const open = await anIssue(w, 'open', bob);
-    const done = await anIssue(w, 'done', bob);
-    const adas = await anIssue(w, 'open', ada);
-    const theirs = await anIssue(elsewhere, 'open', bob);
+    const open = await anItem(w, 'open', bob);
+    const done = await anItem(w, 'done', bob);
+    const adas = await anItem(w, 'open', ada);
+    const theirs = await anItem(elsewhere, 'open', bob);
     await leave(w, 'bob');
     expect(await outboxStates(w.id)).toEqual(['pending']);
-    // Until it is delivered nothing has changed: the fact is the only thing the leaving wrote of issues.
+    // Until it is delivered nothing has changed: the fact is the only thing the leaving wrote of projects.
     expect(await assigneeOf(open)).toBe(bob);
     clock.advance(1_000);
     await deliverPending(cloned.db, composition, { clock });
@@ -172,7 +172,7 @@ describe('integration: a member who leaves is taken off their open issues (D-355
       theirs: await assigneeOf(theirs),
     }).toEqual({ open: null, done: bob, adas: ada, theirs: bob });
     const changed = await cloned.db
-      .selectFrom('issues')
+      .selectFrom('work_items')
       .select('updated_at')
       .where('id', '=', open)
       .executeTakeFirstOrThrow();
@@ -186,7 +186,7 @@ describe('integration: a member who leaves is taken off their open issues (D-355
   test('the same fact delivered again changes nothing and writes nothing more', async () => {
     const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
     const bob = who(w, 'bob').userId;
-    const open = await anIssue(w, 'open', bob);
+    const open = await anItem(w, 'open', bob);
     await cloned.db
       .deleteFrom('workspace_members')
       .where('workspace_id', '=', w.id)
@@ -202,17 +202,17 @@ describe('integration: a member who leaves is taken off their open issues (D-355
           payload,
           clock,
         }),
-      ).toEqual({ issues: 'delivered' });
+      ).toEqual({ projects: 'delivered' });
     }
     expect(await assigneeOf(open)).toBeNull();
     expect(await trailOf(w.id)).toHaveLength(1);
   });
 
-  test('a person who came back before the delivery keeps what they hold; one back as a guest kept out of issues does not', async () => {
+  test('a person who came back before the delivery keeps what they hold; one back as a guest kept out of projects does not', async () => {
     const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member', cy: 'member' });
     const [bob, cy] = [who(w, 'bob').userId, who(w, 'cy').userId];
-    const bobs = await anIssue(w, 'open', bob);
-    const cys = await anIssue(w, 'open', cy);
+    const bobs = await anItem(w, 'open', bob);
+    const cys = await anItem(w, 'open', cy);
     await leave(w, 'bob');
     await leave(w, 'cy');
     await cloned.db
@@ -241,17 +241,17 @@ describe('integration: a member who leaves is taken off their open issues (D-355
   test('a new assignment waits for the departure cleanup and survives a concurrent rejoin', async () => {
     const workspace = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
     const assignee = who(workspace, 'bob').userId;
-    const oldIssue = await anIssue(workspace, 'open', assignee);
-    const newIssue = await anIssue(workspace, 'open', null);
+    const oldItem = await anItem(workspace, 'open', assignee);
+    const newItem = await anItem(workspace, 'open', null);
     await leave(workspace, 'bob');
 
     const locked = Promise.withResolvers<number>();
     const release = Promise.withResolvers<undefined>();
     const blocker = cloned.db.transaction().execute(async (transaction) => {
       await transaction
-        .selectFrom('issues')
+        .selectFrom('work_items')
         .select('id')
-        .where('id', '=', oldIssue)
+        .where('id', '=', oldItem)
         .forUpdate()
         .executeTakeFirstOrThrow();
       const { pid } = await transaction
@@ -265,7 +265,7 @@ describe('integration: a member who leaves is taken off their open issues (D-355
     let assignment: Promise<Response> | undefined;
     let waited = false;
     try {
-      expect(await whenWaitingOnIssueLock(sql<boolean>`${pid} = any(pg_blocking_pids(pid))`)).toBe(
+      expect(await whenWaitingOnItemLock(sql<boolean>`${pid} = any(pg_blocking_pids(pid))`)).toBe(
         true,
       );
       await cloned.db
@@ -275,7 +275,7 @@ describe('integration: a member who leaves is taken off their open issues (D-355
 
       const app = createApp(testDependencies({ database: cloned.db, clock, composition }));
       assignment = app.handle(
-        new Request(`https://purlay.test/api/workspaces/${workspace.id}/issues/${newIssue}`, {
+        new Request(`https://purlay.test/api/workspaces/${workspace.id}/work-items/${newItem}`, {
           method: 'PATCH',
           headers: {
             cookie: who(workspace, 'ada').cookie,
@@ -285,7 +285,7 @@ describe('integration: a member who leaves is taken off their open issues (D-355
         }),
       );
       waited = await Promise.race([
-        whenWaitingOnIssueLock(sql<boolean>`wait_event = 'advisory'`),
+        whenWaitingOnItemLock(sql<boolean>`wait_event = 'advisory'`),
         assignment.then(() => false),
       ]);
     } finally {
@@ -296,24 +296,24 @@ describe('integration: a member who leaves is taken off their open issues (D-355
     expect((await assignment).status).toBe(200);
     expect(waited).toBe(true);
     expect(await outboxStates(workspace.id)).toEqual(['delivered']);
-    expect(await assigneeOf(oldIssue)).toBeNull();
-    expect(await assigneeOf(newIssue)).toBe(assignee);
+    expect(await assigneeOf(oldItem)).toBeNull();
+    expect(await assigneeOf(newItem)).toBe(assignee);
   });
 
-  test('a workspace not granted issues is told nothing, and its issues stay as they were', async () => {
+  test('a workspace not granted projects is told nothing, and its items stay as they were', async () => {
     const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
     const bob = who(w, 'bob').userId;
-    const open = await anIssue(w, 'open', bob);
-    await aGrant(cloned.db, w.id, 'issues', 'off');
+    const open = await anItem(w, 'open', bob);
+    await aGrant(cloned.db, w.id, 'projects', 'off');
     await leave(w, 'bob');
     expect(await outboxStates(w.id)).toEqual([]);
     expect(await assigneeOf(open)).toBe(bob);
   });
 
-  test('a node that does not run issues holds the fact, and a node that does delivers it', async () => {
+  test('a node that does not run projects holds the fact, and a node that does delivers it', async () => {
     const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
     const bob = who(w, 'bob').userId;
-    const open = await anIssue(w, 'open', bob);
+    const open = await anItem(w, 'open', bob);
     const chatOnly = compositionFor('chat');
     const app = createApp(testDependencies({ database: cloned.db, clock, composition: chatOnly }));
     const response = await app.handle(

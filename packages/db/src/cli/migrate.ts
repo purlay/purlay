@@ -41,6 +41,10 @@ const db = createMigrationDatabase({
 
 const { error, results } = await migrateToLatest(db, undefined, {
   modules,
+  // Rows of a module this run does not carry (one that is off, or one retired from the build): kept, not an error, and said.
+  onDormant: (names) => {
+    for (const name of names) console.log(`  dormant  ${name}`);
+  },
   onRetry: (retry) => {
     console.warn(
       `  retrying ${retry.migration}: attempt ${String(retry.attempt)} was ended as a deadlock victim; ` +

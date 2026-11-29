@@ -81,7 +81,7 @@ describe('what the compiler says a file imports', () => {
 describe('the web modules', () => {
   test('are the folders with a manifest, and a folder is named by the id its manifest declares', () => {
     const ids = webModuleIds(FEATURES);
-    expect(ids).toEqual(['chat', 'issues']);
+    expect(ids).toEqual(['chat', 'projects']);
     for (const id of ids) {
       const manifest = readFileSync(join(FEATURES, id, 'manifest.ts'), 'utf8');
       expect(/^\s*id: '([\w-]+)',$/m.exec(manifest)?.[1]).toBe(id);
@@ -93,9 +93,9 @@ describe('the web modules', () => {
   });
 
   test('a file is in the module whose folder it is in', () => {
-    expect(moduleOfFile('features/chat/channel/x.ts', ['chat', 'issues'])).toBe('chat');
-    expect(moduleOfFile('features/shell/x.ts', ['chat', 'issues'])).toBeUndefined();
-    expect(moduleOfFile('ui/chat/x.ts', ['chat', 'issues'])).toBeUndefined();
+    expect(moduleOfFile('features/chat/channel/x.ts', ['chat', 'projects'])).toBe('chat');
+    expect(moduleOfFile('features/shell/x.ts', ['chat', 'projects'])).toBeUndefined();
+    expect(moduleOfFile('ui/chat/x.ts', ['chat', 'projects'])).toBeUndefined();
   });
 });
 
@@ -125,7 +125,7 @@ describe('the web client, as it is', () => {
 });
 
 describe('the judge', () => {
-  const ids = ['chat', 'issues'];
+  const ids = ['chat', 'projects'];
   const listed = [
     { from: 'features/shell/rail.tsx', to: 'features/chat/inbox/link.tsx', reason: 'r' },
   ];
@@ -135,7 +135,7 @@ describe('the judge', () => {
       fenceProblems(
         [
           anImport('modules/registry.ts', 'features/chat/manifest.ts'),
-          anImport('modules/registry.ts', 'features/issues/manifest.ts'),
+          anImport('modules/registry.ts', 'features/projects/manifest.ts'),
           anImport('features/shell/rail.tsx', 'features/chat/inbox/link.tsx'),
           anImport('features/shell/rail.test.tsx', 'features/chat/inbox/link.tsx'),
           anImport('testing/harness.tsx', 'features/chat/channel/screen.tsx'),
@@ -150,15 +150,15 @@ describe('the judge', () => {
   test('names a module that imports another, in its tests as well', () => {
     const problems = fenceProblems(
       [
-        anImport('features/issues/a.ts', 'features/chat/b.ts', { typeOnly: true }),
-        anImport('features/chat/a.test.ts', 'features/issues/issues-screen.tsx'),
+        anImport('features/projects/a.ts', 'features/chat/b.ts', { typeOnly: true }),
+        anImport('features/chat/a.test.ts', 'features/projects/no-project-screen.tsx'),
       ],
       ids,
       [],
     );
     expect(problems).toEqual([
-      'the issues module imports the chat module: features/issues/a.ts -> features/chat/b.ts',
-      'the chat module imports the issues module: features/chat/a.test.ts -> features/issues/issues-screen.tsx',
+      'the projects module imports the chat module: features/projects/a.ts -> features/chat/b.ts',
+      'the chat module imports the projects module: features/chat/a.test.ts -> features/projects/no-project-screen.tsx',
     ]);
   });
 
@@ -190,7 +190,7 @@ describe('the judge', () => {
 
 describe('the lint blocks', () => {
   const patterns = [{ regex: '^climb', message: 'm' }];
-  const blocks = webFences('src', ['chat', 'issues'], patterns, [
+  const blocks = webFences('src', ['chat', 'projects'], patterns, [
     'features/shell/a.tsx',
     'features/shell/a.tsx',
   ]);
@@ -205,7 +205,7 @@ describe('the lint blocks', () => {
   test('one block for each module, one for the core and one for the registry, each keeping the web’s own patterns', () => {
     expect(blocks.map((block) => block.files[0])).toEqual([
       'src/features/chat/**/*.ts',
-      'src/features/issues/**/*.ts',
+      'src/features/projects/**/*.ts',
       'src/**/*.ts',
       'src/modules/registry.ts',
     ]);
@@ -216,16 +216,16 @@ describe('the lint blocks', () => {
 
   test('a module is kept from the other, by a path inside it and by a folder above', () => {
     const regex = regexOf(blockFor('src/features/chat/**/*.ts'), 1);
-    expect(regex.test('../../issues/issues-screen')).toBe(true);
-    expect(regex.test('../../../features/issues/x')).toBe(true);
+    expect(regex.test('../../projects/no-project-screen')).toBe(true);
+    expect(regex.test('../../../features/projects/x')).toBe(true);
     expect(regex.test('../channel/x')).toBe(false);
-    expect(regex.test('../../data/issues-store')).toBe(false);
+    expect(regex.test('../../data/projects-store')).toBe(false);
   });
 
   test('the core is kept from every module, except in a test, the harness, the registry and a listed file', () => {
     const core = blockFor('src/**/*.ts');
     const regex = regexOf(core, 1);
-    for (const path of ['../features/chat/chat', '../chat/x', '../../features/issues/y']) {
+    for (const path of ['../features/chat/chat', '../chat/x', '../../features/projects/y']) {
       expect(regex.test(path)).toBe(true);
     }
     for (const path of ['../features/shell/x', '../../data/chat-thing', '../ui/chat']) {
@@ -234,8 +234,8 @@ describe('the lint blocks', () => {
     expect(core.ignores).toEqual([
       'src/features/chat/**/*.ts',
       'src/features/chat/**/*.tsx',
-      'src/features/issues/**/*.ts',
-      'src/features/issues/**/*.tsx',
+      'src/features/projects/**/*.ts',
+      'src/features/projects/**/*.tsx',
       'src/modules/registry.ts',
       '**/*.test.ts',
       '**/*.test.tsx',
@@ -247,7 +247,7 @@ describe('the lint blocks', () => {
   test('the registry may import a manifest and nothing else of a module', () => {
     const regex = regexOf(blockFor('src/modules/registry.ts'), 1);
     expect(regex.test('../features/chat/manifest')).toBe(false);
-    expect(regex.test('../features/issues/manifest')).toBe(false);
+    expect(regex.test('../features/projects/manifest')).toBe(false);
     expect(regex.test('../features/chat/chat')).toBe(true);
     expect(regex.test('../features/chat/manifest/x')).toBe(true);
     expect(regex.test('../features/chatty/x')).toBe(false);

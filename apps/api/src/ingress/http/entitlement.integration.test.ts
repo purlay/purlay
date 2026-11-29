@@ -6,7 +6,7 @@
  * does not run it tells, byte for byte, and nothing is written. A person who is not a member is told the workspace does not
  * exist whatever its grants are. The list is read from `CROSS_TENANT`, so a module's new endpoint is crossed without a test.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
@@ -52,8 +52,8 @@ const usableWithout = (off: string): string[] => {
   }
   return RUNNING.filter((id) => !gone.has(id));
 };
-/** A process that does not run issues: the answer a grant that is not given must equal. */
-const WITHOUT_ISSUES = compose([chatModule], bundledModules);
+/** A process that does not run projects: the answer a grant that is not given must equal. */
+const WITHOUT_PROJECTS = compose([chatModule], bundledModules);
 
 interface Answer {
   readonly status: number;
@@ -136,7 +136,7 @@ const crossings = (
     versionId: fresh(),
     incidentId: fresh(),
     bookmarkId: fresh(),
-    issueId: fresh(),
+    itemId: fresh(),
     webhookId: fresh(),
     outgoingWebhookId: fresh(),
     deliveryId: fresh(),
@@ -157,11 +157,11 @@ const crossings = (
   });
 };
 
-const issuesIn = async (db: Executor, workspaceId: string): Promise<number> =>
+const itemsIn = async (db: Executor, workspaceId: string): Promise<number> =>
   Number(
     (
       await db
-        .selectFrom('issues')
+        .selectFrom('work_items')
         .select((eb) => eb.fn.countAll().as('rows'))
         .where('workspace_id', '=', workspaceId)
         .executeTakeFirstOrThrow()
@@ -170,7 +170,7 @@ const issuesIn = async (db: Executor, workspaceId: string): Promise<number> =>
 
 describe('integration: the endpoints of a module a workspace can be granted', () => {
   test('are found in the documented list, and there is at least one', () => {
-    expect(grantable.map((module) => module.manifest.id)).toContain('issues');
+    expect(grantable.map((module) => module.manifest.id)).toContain('projects');
     expect(crossings(crypto.randomUUID()).length).toBeGreaterThanOrEqual(4);
   });
 
@@ -179,18 +179,18 @@ describe('integration: the endpoints of a module a workspace can be granted', ()
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(db, owner);
       const managed = caller(db, MANAGED);
-      const without = caller(db, WITHOUT_ISSUES);
-      // One issue made while the workspace could, so that a write refused has something to change and a read something to show.
-      await grant(db, workspaceId, 'issues', 'on');
+      const without = caller(db, WITHOUT_PROJECTS);
+      // One item made while the workspace could, so that a write refused has something to change and a read something to show.
+      await grant(db, workspaceId, 'projects', 'on');
       const made = await caller(db, MANAGED)(
         'POST',
-        `/api/workspaces/${workspaceId}/issues`,
+        `/api/workspaces/${workspaceId}/work-items`,
         owner,
         { title: 'Seen' },
       );
       expect(made.status).toBe(201);
       await db.deleteFrom('workspace_modules').where('workspace_id', '=', workspaceId).execute();
-      const before = await issuesIn(db, workspaceId);
+      const before = await itemsIn(db, workspaceId);
       expect(before).toBe(1);
 
       for (const { key, method, path, body } of crossings(workspaceId)) {
@@ -203,7 +203,7 @@ describe('integration: the endpoints of a module a workspace can be granted', ()
         expect(refused.status).toBe(404);
         expect(JSON.stringify(refused.body)).toContain('ROUTE_NOT_FOUND');
       }
-      expect(await issuesIn(db, workspaceId)).toBe(before);
+      expect(await itemsIn(db, workspaceId)).toBe(before);
     });
   });
 
@@ -212,11 +212,15 @@ describe('integration: the endpoints of a module a workspace can be granted', ()
       const owner = await aSignedInUser(db, clock, 'Owner');
       const granted = await aWorkspaceOf(db, owner);
       const other = await aWorkspaceOf(db, owner);
-      await grant(db, granted, 'issues', 'on');
+      await grant(db, granted, 'projects', 'on');
       const managed = caller(db, MANAGED);
-      expect((await managed('GET', `/api/workspaces/${granted}/issues`, owner)).status).toBe(200);
+      expect(
+        (await managed('GET', `/api/workspaces/${granted}/work-items?project=none`, owner)).status,
+      ).toBe(200);
       // Another workspace's grant is not this one's, and the same person is a member of both.
-      expect((await managed('GET', `/api/workspaces/${other}/issues`, owner)).status).toBe(404);
+      expect(
+        (await managed('GET', `/api/workspaces/${other}/work-items?project=none`, owner)).status,
+      ).toBe(404);
     });
   });
 
@@ -225,10 +229,14 @@ describe('integration: the endpoints of a module a workspace can be granted', ()
       const owner = await aSignedInUser(db, clock, 'Owner');
       const closed = await aWorkspaceOf(db, owner);
       const untouched = await aWorkspaceOf(db, owner);
-      await grant(db, closed, 'issues', 'off');
+      await grant(db, closed, 'projects', 'off');
       const open = caller(db, OPEN);
-      expect((await open('GET', `/api/workspaces/${closed}/issues`, owner)).status).toBe(404);
-      expect((await open('GET', `/api/workspaces/${untouched}/issues`, owner)).status).toBe(200);
+      expect(
+        (await open('GET', `/api/workspaces/${closed}/work-items?project=none`, owner)).status,
+      ).toBe(404);
+      expect(
+        (await open('GET', `/api/workspaces/${untouched}/work-items?project=none`, owner)).status,
+      ).toBe(200);
     });
   });
 
@@ -237,16 +245,26 @@ describe('integration: the endpoints of a module a workspace can be granted', ()
       const owner = await aSignedInUser(db, clock, 'Owner');
       const ended = await aWorkspaceOf(db, owner);
       const running = await aWorkspaceOf(db, owner);
-      await grant(db, ended, 'issues', 'on', 'past');
-      await grant(db, running, 'issues', 'on', 'future');
+      await grant(db, ended, 'projects', 'on', 'past');
+      await grant(db, running, 'projects', 'on', 'future');
       const managed = caller(db, MANAGED);
-      expect((await managed('GET', `/api/workspaces/${ended}/issues`, owner)).status).toBe(404);
-      expect((await managed('GET', `/api/workspaces/${running}/issues`, owner)).status).toBe(200);
+      expect(
+        (await managed('GET', `/api/workspaces/${ended}/work-items?project=none`, owner)).status,
+      ).toBe(404);
+      expect(
+        (await managed('GET', `/api/workspaces/${running}/work-items?project=none`, owner)).status,
+      ).toBe(200);
       // An ended `off` is no row either: on an open server the module is back.
       const reopened = await aWorkspaceOf(db, owner);
-      await grant(db, reopened, 'issues', 'off', 'past');
+      await grant(db, reopened, 'projects', 'off', 'past');
       expect(
-        (await caller(db, OPEN)('GET', `/api/workspaces/${reopened}/issues`, owner)).status,
+        (
+          await caller(db, OPEN)(
+            'GET',
+            `/api/workspaces/${reopened}/work-items?project=none`,
+            owner,
+          )
+        ).status,
       ).toBe(200);
     });
   });
@@ -257,22 +275,27 @@ describe('integration: a downgrade and a grant again', () => {
     await withRollback(async (db) => {
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(db, owner);
-      await grant(db, workspaceId, 'issues', 'on');
+      await grant(db, workspaceId, 'projects', 'on');
       const managed = caller(db, MANAGED);
-      const made = await managed('POST', `/api/workspaces/${workspaceId}/issues`, owner, {
+      const made = await managed('POST', `/api/workspaces/${workspaceId}/work-items`, owner, {
         title: 'Kept',
       });
       expect(made.status).toBe(201);
 
       await db.deleteFrom('workspace_modules').where('workspace_id', '=', workspaceId).execute();
-      expect((await managed('GET', `/api/workspaces/${workspaceId}/issues`, owner)).status).toBe(
-        404,
-      );
+      expect(
+        (await managed('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, owner))
+          .status,
+      ).toBe(404);
       // Nothing was deleted, here or by what the downgrade left running.
-      expect(await issuesIn(db, workspaceId)).toBe(1);
+      expect(await itemsIn(db, workspaceId)).toBe(1);
 
-      await grant(db, workspaceId, 'issues', 'on');
-      const back = await managed('GET', `/api/workspaces/${workspaceId}/issues`, owner);
+      await grant(db, workspaceId, 'projects', 'on');
+      const back = await managed(
+        'GET',
+        `/api/workspaces/${workspaceId}/work-items?project=none`,
+        owner,
+      );
       expect(back.status).toBe(200);
       expect(JSON.stringify(back.body)).toContain('Kept');
     });
@@ -290,20 +313,20 @@ describe('integration: what a person is told they may use', () => {
   test('is each workspace’s own set in the person’s session, their list of workspaces and an accepted invitation', async () => {
     await withRollback(async (db) => {
       const owner = await aSignedInUser(db, clock, 'Owner');
-      const withIssues = await aWorkspaceOf(db, owner);
+      const withProjects = await aWorkspaceOf(db, owner);
       const without = await aWorkspaceOf(db, owner);
-      await grant(db, withIssues, 'issues', 'on');
+      await grant(db, withProjects, 'projects', 'on');
       const managed = caller(db, MANAGED);
 
       const me = await managed('GET', '/api/me', owner);
       const { memberships, modules } = me.body as { memberships: Listed[]; modules: string[] };
-      expect(modulesOf(memberships, withIssues)).toEqual(['chat', 'issues']);
+      expect(modulesOf(memberships, withProjects)).toEqual(['chat', 'projects']);
       expect(modulesOf(memberships, without)).toEqual(['chat']);
       // What the server runs is the server's, whatever a workspace may use.
       expect(modules.toSorted()).toEqual(RUNNING);
 
       const listed = (await managed('GET', '/api/workspaces', owner)).body as Listed[];
-      expect(modulesOf(listed, withIssues)).toEqual(['chat', 'issues']);
+      expect(modulesOf(listed, withProjects)).toEqual(['chat', 'projects']);
       expect(modulesOf(listed, without)).toEqual(['chat']);
 
       // Joining answers the membership with the same set, so a client does not draw a module the workspace lacks.
@@ -321,11 +344,11 @@ describe('integration: what a person is told they may use', () => {
       const owner = await aSignedInUser(db, clock, 'Owner');
       const closed = await aWorkspaceOf(db, owner);
       const untouched = await aWorkspaceOf(db, owner);
-      await grant(db, closed, 'issues', 'off');
+      await grant(db, closed, 'projects', 'off');
       const { memberships } = (await caller(db, OPEN)('GET', '/api/me', owner)).body as {
         memberships: Listed[];
       };
-      expect(modulesOf(memberships, closed)).toEqual(usableWithout('issues'));
+      expect(modulesOf(memberships, closed)).toEqual(usableWithout('projects'));
       expect(modulesOf(memberships, untouched)).toEqual(RUNNING);
     });
   });
@@ -334,9 +357,10 @@ describe('integration: what a person is told they may use', () => {
     await withRollback(async (db) => {
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(db, owner);
-      await grant(db, workspaceId, 'issues', 'on');
+      await grant(db, workspaceId, 'projects', 'on');
       await grant(db, workspaceId, 'tasks', 'on');
-      const { memberships } = (await caller(db, WITHOUT_ISSUES)('GET', '/api/me', owner)).body as {
+      const { memberships } = (await caller(db, WITHOUT_PROJECTS)('GET', '/api/me', owner))
+        .body as {
         memberships: Listed[];
       };
       expect(modulesOf(memberships, workspaceId)).toEqual(['chat']);
@@ -352,9 +376,9 @@ describe('integration: what is asked of several modules at once', () => {
         id: messageId(NOW),
         workspace_id: workspaceId,
         user_id: userId,
-        module: 'issues',
-        kind: 'issue_assigned',
-        subject_type: 'issue',
+        module: 'projects',
+        kind: 'work_item_assigned',
+        subject_type: 'work_item',
         subject_id: crypto.randomUUID(),
         params: JSON.stringify({ title: 'Seen' }),
         created_at: NOW,
@@ -378,19 +402,21 @@ describe('integration: what is asked of several modules at once', () => {
       const metrics = serverMetrics();
       const managed = caller(db, MANAGED, metrics);
       const refused = (await managed('GET', path, owner)).body as Found;
-      expect(refused.groups.map(({ source }) => source)).not.toContain('issues');
-      expect(refused.skipped).toContainEqual({ source: 'issues', reason: 'off' });
+      expect(refused.groups.map(({ source }) => source)).not.toContain('projects');
+      expect(refused.skipped).toContainEqual({ source: 'projects', reason: 'off' });
       // Counted as off under the module the source is withheld with, and never timed, since it was not asked.
       const page = readExposition(renderMetrics(metrics));
-      const issues = { module: 'issues', source: 'issues' };
+      const projects = { module: 'projects', source: 'projects' };
       expect(
-        sampleOf(page, 'purlay_search_source_skipped_total', { ...issues, reason: 'off' }),
+        sampleOf(page, 'purlay_search_source_skipped_total', { ...projects, reason: 'off' }),
       ).toBe(1);
-      expect(sampleOf(page, 'purlay_search_source_duration_seconds_count', issues)).toBeUndefined();
-      await grant(db, workspaceId, 'issues', 'on');
+      expect(
+        sampleOf(page, 'purlay_search_source_duration_seconds_count', projects),
+      ).toBeUndefined();
+      await grant(db, workspaceId, 'projects', 'on');
       const granted = (await managed('GET', path, owner)).body as Found;
-      expect(granted.groups.map(({ source }) => source)).toContain('issues');
-      expect(granted.skipped.map(({ source }) => source)).not.toContain('issues');
+      expect(granted.groups.map(({ source }) => source)).toContain('projects');
+      expect(granted.skipped.map(({ source }) => source)).not.toContain('projects');
     });
   });
 
@@ -413,7 +439,7 @@ describe('integration: what is asked of several modules at once', () => {
         .executeTakeFirstOrThrow();
       expect(kept.read_at).toBeNull();
 
-      await grant(db, workspaceId, 'issues', 'on');
+      await grant(db, workspaceId, 'projects', 'on');
       const shown = (await managed('GET', inbox, owner)).body as Inbox;
       expect([shown.data.length, shown.unreadCount]).toEqual([1, 1]);
     });
@@ -442,14 +468,22 @@ describe('integration: a person who is not a member', () => {
       for (const modules of [OPEN, MANAGED]) {
         const asked = caller(db, modules);
         answers.push(
-          withoutRequestId(await asked('GET', `/api/workspaces/${workspaceId}/issues`, stranger)),
-          withoutRequestId(await asked('GET', `/api/workspaces/${unknown}/issues`, stranger)),
+          withoutRequestId(
+            await asked('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, stranger),
+          ),
+          withoutRequestId(
+            await asked('GET', `/api/workspaces/${unknown}/work-items?project=none`, stranger),
+          ),
         );
       }
-      await grant(db, workspaceId, 'issues', 'on');
+      await grant(db, workspaceId, 'projects', 'on');
       answers.push(
         withoutRequestId(
-          await caller(db, MANAGED)('GET', `/api/workspaces/${workspaceId}/issues`, stranger),
+          await caller(db, MANAGED)(
+            'GET',
+            `/api/workspaces/${workspaceId}/work-items?project=none`,
+            stranger,
+          ),
         ),
       );
       for (const answer of answers) expect(answer).toEqual(answers[0]);
@@ -485,11 +519,11 @@ describe('integration: a request turned away for a grant', () => {
           .split('\n')
           .filter((line) => line.startsWith('purlay_entitlement_refusals_total{'))
           .join('\n');
-      expect(counted()).toContain('purlay_entitlement_refusals_total{module="issues"} 0');
-      await asked('GET', `/api/workspaces/${workspaceId}/issues`, owner);
-      await asked('GET', `/api/workspaces/${workspaceId}/issues`, owner);
+      expect(counted()).toContain('purlay_entitlement_refusals_total{module="projects"} 0');
+      await asked('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, owner);
+      await asked('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, owner);
       await asked('GET', `/api/workspaces/${workspaceId}/channels`, owner);
-      expect(counted()).toContain('purlay_entitlement_refusals_total{module="issues"} 2');
+      expect(counted()).toContain('purlay_entitlement_refusals_total{module="projects"} 2');
       expect(counted()).toContain('purlay_entitlement_refusals_total{module="chat"} 0');
     });
   });

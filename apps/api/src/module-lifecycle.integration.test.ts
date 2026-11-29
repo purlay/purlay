@@ -4,8 +4,8 @@
  * core, every set — each a real database of its own, migrated and dropped, against a process that runs each such
  * value too. The cells are not listed here: `moduleCells` makes them from the modules the build carries, so a module
  * added to the bundle adds its databases and its processes to this file, and the tables its set makes are the ones
- * `TABLE_OWNERS` gives it that the core alone lacks. What a module wrote of its own — chat's messages, issues'
- * issues — is seeded and checked by a probe for that module (`seed`); a module without one is still held to the rest.
+ * `TABLE_OWNERS` gives it that the core alone lacks. What a module wrote of its own — chat's messages, projects'
+ * work items — is seeded and checked by a probe for that module (`seed`); a module without one is still held to the rest.
  *
  * At three modules or fewer every subset is a cell, databases crossed with processes (2^n × 2^n: 16 at two modules,
  * 64 at three). Past that `subsetsOf` samples: 12 subsets at five modules, so 12 databases and 144 cells, not the
@@ -195,8 +195,8 @@ interface World {
     readonly recentFile: string;
     readonly oldFile: string;
   };
-  /** Issues': undefined where its table is not there. `bobsOnAda` is bob's issue given to ada, `adas` ada's given to bob. */
-  readonly issues?: { readonly bobsOnAda: string; readonly adas: string };
+  /** Projects': undefined where its table is not there. `bobsOnAda` is bob's item given to ada, `adas` ada's given to bob. */
+  readonly projects?: { readonly bobsOnAda: string; readonly adas: string };
   /** An upload nobody sent. */
   readonly unsentFile: string;
   readonly store: MemoryStore;
@@ -309,13 +309,13 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
         })
         .execute();
     const unsentFile = await upload(tx, store, workspaceId, ada.userId);
-    // What issues keeps, where its table is there: an issue each made and gave to the other.
-    let issues: World['issues'];
-    if (hasSet(state, 'issues')) {
+    // What projects keeps, where its table is there: a work item each made and gave to the other.
+    let projects: World['projects'];
+    if (hasSet(state, 'projects')) {
       const make = async (by: Person, to: Person, title: string): Promise<string> =>
         (
           await tx
-            .insertInto('issues')
+            .insertInto('work_items')
             .values({
               id: anId(),
               workspace_id: workspaceId,
@@ -327,7 +327,7 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
             .returning('id')
             .executeTakeFirstOrThrow()
         ).id;
-      issues = {
+      projects = {
         bobsOnAda: await make(bob, ada, 'bob made, ada has it'),
         adas: await make(ada, bob, 'ada made, bob has it'),
       };
@@ -345,7 +345,7 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
         sessionId,
         unsentFile,
         store,
-        ...(issues === undefined ? {} : { issues }),
+        ...(projects === undefined ? {} : { projects }),
       };
     }
     const channel = room.channelId;
@@ -615,7 +615,7 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
       unsentFile,
       store,
       chat: { room, recent, old, bobs, recentFile, oldFile },
-      ...(issues === undefined ? {} : { issues }),
+      ...(projects === undefined ? {} : { projects }),
     };
   });
 
@@ -808,7 +808,7 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
             expect(verdict).toEqual({ ready: true });
           });
 
-          test('(a) erasing an account forgets what chat and issues hold of the person, and keeps the team’s', async () => {
+          test('(a) erasing an account forgets what chat and projects hold of the person, and keeps the team’s', async () => {
             const world = await seed(database, state);
             const erased = await database
               .transaction()
@@ -836,21 +836,21 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
                 `${table}: ${String(await countWhere(database, table, 'user_id', world.ada.userId))}`,
               ).toBe(`${table}: 0`);
             }
-            if (world.issues !== undefined) {
+            if (world.projects !== undefined) {
               // Taken off what was given to them; what they made stays, under the anonymised row; bob's is bob's.
-              const issue = async (
+              const item = async (
                 id: string,
               ): Promise<{ assignee_id: string | null; created_by: string | null }> =>
                 await database
-                  .selectFrom('issues')
+                  .selectFrom('work_items')
                   .select(['assignee_id', 'created_by'])
                   .where('id', '=', id)
                   .executeTakeFirstOrThrow();
-              expect(await issue(world.issues.bobsOnAda)).toEqual({
+              expect(await item(world.projects.bobsOnAda)).toEqual({
                 assignee_id: null,
                 created_by: world.bob.userId,
               });
-              expect(await issue(world.issues.adas)).toEqual({
+              expect(await item(world.projects.adas)).toEqual({
                 assignee_id: world.bob.userId,
                 created_by: world.ada.userId,
               });
@@ -938,9 +938,9 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
               world.chat === undefined ? 0 : 2,
             );
             expect(workspaceExport.manifest.blobs.count).toBe(world.chat === undefined ? 0 : 2);
-            // Issues' rows leave with the workspace where its table is there, whatever the process runs; where not, none.
-            expect(workspaceExport.manifest.tables['issues']).toBe(
-              world.issues === undefined ? 0 : 2,
+            // Projects' rows leave with the workspace where its table is there, whatever the process runs; where not, none.
+            expect(workspaceExport.manifest.tables['work_items']).toBe(
+              world.projects === undefined ? 0 : 2,
             );
 
             const personExport = await exportPerson(
@@ -954,8 +954,10 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
               world.chat === undefined ? 0 : 2,
             );
             expect(personExport.manifest.blobs.count).toBe(world.chat === undefined ? 0 : 2);
-            // Only the issues the person made.
-            expect(personExport.manifest.tables['issues']).toBe(world.issues === undefined ? 0 : 1);
+            // Only the items the person made.
+            expect(personExport.manifest.tables['work_items']).toBe(
+              world.projects === undefined ? 0 : 1,
+            );
           });
 
           test('(d) the retention purge and the sweeps that run with chat off leave the right rows', async () => {

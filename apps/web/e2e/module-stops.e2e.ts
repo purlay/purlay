@@ -3,7 +3,7 @@
  * route answers as one the server does not run, the trail keeps the reason, and letting it run again brings it back; a stop of chat
  * asks to be meant, a cluster not ready for it is said plainly, and somebody who is not the administrator reaches none of it.
  *
- * A server of its own because a stop is for every workspace: in the suite's shared world it would stop issues under other specs.
+ * A server of its own because a stop is for every workspace: in the suite's shared world it would stop projects under other specs.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext } from '@playwright/test';
@@ -75,12 +75,12 @@ test('an administrator stops a module with a reason, its route answers as unknow
   const me = (await (await owner.request.get('/api/me')).json()) as MeResponse;
   const workspaceId = me.memberships[0]?.workspace.id ?? '';
   expect(workspaceId).not.toBe('');
-  const issuesPath = `/api/workspaces/${workspaceId}/issues`;
+  const workItemsPath = `/api/workspaces/${workspaceId}/work-items?project=none`;
   const unknownPath = `/api/workspaces/${workspaceId}/no-such-thing`;
-  expect((await owner.request.get(issuesPath)).status()).toBe(200);
+  expect((await owner.request.get(workItemsPath)).status()).toBe(200);
   const modulesOf = async (): Promise<readonly string[]> =>
     ((await (await owner.request.get('/api/me')).json()) as MeResponse).modules;
-  expect(await modulesOf()).toContain('issues');
+  expect(await modulesOf()).toContain('projects');
 
   const page = await owner.newPage();
   const errors: string[] = [];
@@ -91,9 +91,9 @@ test('an administrator stops a module with a reason, its route answers as unknow
     .getByRole('link', { name: 'Modules' })
     .click();
   await expect(page).toHaveURL(`${origin}/server/modules`);
-  const issues = page.getByRole('region', { name: 'issues', exact: true });
+  const projects = page.getByRole('region', { name: 'projects', exact: true });
   const chat = page.getByRole('region', { name: 'chat', exact: true });
-  await expect(issues.getByText('Running', { exact: true })).toBeVisible();
+  await expect(projects.getByText('Running', { exact: true })).toBeVisible();
   await expect(chat.getByText('Running', { exact: true })).toBeVisible();
   expect(
     (
@@ -137,9 +137,9 @@ test('an administrator stops a module with a reason, its route answers as unknow
   await expect(dialog).toHaveCount(0);
   expect(await modulesOf()).toContain('chat');
 
-  // Issues: a reason is needed, and then it stops.
-  await issues.getByRole('button', { name: 'Stop…' }).click();
-  dialog = page.getByRole('dialog', { name: 'Stop issues' });
+  // Projects: a reason is needed, and then it stops.
+  await projects.getByRole('button', { name: 'Stop…' }).click();
+  dialog = page.getByRole('dialog', { name: 'Stop projects' });
   await dialog.getByRole('button', { name: 'Stop module' }).click();
   await expect(dialog.getByText('Say why you are stopping it.')).toBeVisible();
   const reason = 'Kayıtlar arası sızıntı — öğrenci <b>notları</b>';
@@ -147,20 +147,22 @@ test('an administrator stops a module with a reason, its route answers as unknow
   await dialog.getByLabel('Reason').press('Enter');
   await expect(dialog).toHaveCount(0);
   await expect(
-    page.getByText('issues is stopped. Every node stops serving it within two seconds.'),
+    page.getByText('projects is stopped. Every node stops serving it within two seconds.'),
   ).toBeVisible();
-  await expect(issues.getByText('Stopped for every workspace')).toBeVisible();
-  await expect(issues.getByText(reason, { exact: true })).toBeVisible();
+  await expect(projects.getByText('Stopped for every workspace')).toBeVisible();
+  await expect(projects.getByText(reason, { exact: true })).toBeVisible();
 
   // The effect, from the other side: the route answers as a path nothing serves, and the session no longer names it.
   const unknown = await refusalOf(owner.request, unknownPath);
   expect(unknown).toMatchObject({ status: 404, code: 'ROUTE_NOT_FOUND' });
-  await expect.poll(async () => await refusalOf(owner.request, issuesPath)).toEqual(unknown);
-  expect(await modulesOf()).not.toContain('issues');
+  await expect.poll(async () => await refusalOf(owner.request, workItemsPath)).toEqual(unknown);
+  expect(await modulesOf()).not.toContain('projects');
   const trail = (await (
     await owner.request.get('/api/server/audit?action=server.module_suspended')
   ).json()) as ServerAuditPage;
-  expect(trail.data.map((entry) => [entry.targetModule, entry.note])).toEqual([['issues', reason]]);
+  expect(trail.data.map((entry) => [entry.targetModule, entry.note])).toEqual([
+    ['projects', reason],
+  ]);
 
   // Somebody who is not the administrator reaches neither the screen nor the route.
   const requested = await member.request.post('/auth/email', {
@@ -179,19 +181,19 @@ test('an administrator stops a module with a reason, its route answers as unknow
   await memberPage.goto('/server/modules');
   await expect(memberPage.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
   await expect(memberPage.getByRole('button', { name: 'Let it run again' })).toHaveCount(0);
-  const refused = await member.request.post('/api/server/modules/issues/suspension', {
+  const refused = await member.request.post('/api/server/modules/projects/suspension', {
     data: { state: 'running' },
     headers: { origin },
   });
   expect(refused.status()).toBe(404);
-  expect(await modulesOf()).not.toContain('issues');
+  expect(await modulesOf()).not.toContain('projects');
 
   // Let it run again: the route is back, and the session names it.
-  await issues.getByRole('button', { name: 'Let it run again' }).click();
-  await expect(page.getByText('issues is running again.')).toBeVisible();
-  await expect(issues.getByText('Running', { exact: true })).toBeVisible();
-  await expect.poll(async () => (await owner.request.get(issuesPath)).status()).toBe(200);
-  expect(await modulesOf()).toContain('issues');
+  await projects.getByRole('button', { name: 'Let it run again' }).click();
+  await expect(page.getByText('projects is running again.')).toBeVisible();
+  await expect(projects.getByText('Running', { exact: true })).toBeVisible();
+  await expect.poll(async () => (await owner.request.get(workItemsPath)).status()).toBe(200);
+  expect(await modulesOf()).toContain('projects');
 
   await page.setViewportSize({ width: 320, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -1,6 +1,6 @@
 /**
  * The operator's side of the limits (#1306): `bun run quota:set <slug> <kind> <limit> --reason "…"`, `quota:clear <slug> <kind>` and
- * `quota:show <slug>`. A change locks the workspace's row, as issues' make does, so a make in flight is judged by one limit or the
+ * `quota:show <slug>`. A change locks the workspace's row, as a work item's make does, so a make in flight is judged by one limit or the
  * other, never half of each; the deliveries' limit is soft by design (two publishes in flight may both pass, `outbox.ts`). It is the
  * same on a second run (nothing is written, nothing is recorded); and it is on the
  * workspace's trail as `quota.changed`, which kind, from and to, with no actor (the operator is nobody in the workspace) and never
@@ -103,7 +103,7 @@ export const operateQuota = async (
     return { kind: 'no-reason' };
   if (reason !== undefined && reason.trim().length > QUOTA_REASON_MAX)
     return { kind: 'reason-too-long' };
-  // The workspace's row is taken first, as issues' make takes it, and judged again under the lock: a purge that committed since the
+  // The workspace's row is taken first, as a work item's make takes it, and judged again under the lock: a purge that committed since the
   // address was read leaves nothing to write for.
   const locked = await executor
     .selectFrom('workspaces')

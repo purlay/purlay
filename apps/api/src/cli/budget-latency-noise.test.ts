@@ -69,12 +69,12 @@ describe('the latency gate, against the noise CI recorded', () => {
   });
 });
 
-describe('the rule for issues’ list with chat busy, against the noise CI’s runners made', () => {
+describe('the rule for projects’ list with chat busy, against the noise CI’s runners made', () => {
   const chatTrials = (ms: number): readonly Latency[] =>
     Array.from({ length: 3 }, () => ({ ackP95Ms: ms, fanOutP95Ms: ms, messages: 60 }));
   const summary = (floor: number): ReturnType<typeof summarizeTrials> => ({
     ...summarizeTrials(chatTrials(30)),
-    loaded: { 'issues/list': { p95Ms: floor, trials: [floor, floor, floor] } },
+    loaded: { 'projects/list': { p95Ms: floor, trials: [floor, floor, floor] } },
   });
   /** Every ordered pair of different measurements: the second, slowed as `slow`, judged against the first. */
   const pairs = (

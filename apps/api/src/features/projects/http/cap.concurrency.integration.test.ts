@@ -11,7 +11,7 @@ import {
   sql,
   type ClonedDatabase,
 } from '@purlay/db';
-import { ISSUES_PER_WORKSPACE_MAX } from '@purlay/types';
+import { WORK_ITEMS_PER_WORKSPACE_MAX } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { AppError } from '../../../platform/errors';
@@ -19,7 +19,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
-import { createIssue } from '../issues';
+import { createWorkItem } from '../work-items';
 
 /** Nobody is assigned here, so nobody is told: a sink that is never asked. */
 const noInbox: NotificationSink = {
@@ -40,8 +40,8 @@ afterAll(async () => {
   await cloned.drop();
 }, DROP_HOOK_MS);
 
-describe('integration: making issues at the cap, together', () => {
-  test('one of two makes at one below the cap is the last, and the other is refused ISSUES_LIMIT', async () => {
+describe('integration: making work items at the cap, together', () => {
+  test('one of two makes at one below the cap is the last, and the other is refused WORK_ITEMS_LIMIT', async () => {
     const user = await aUserRow(cloned.db, 'cap');
     const workspace = await cloned.db
       .insertInto('workspaces')
@@ -53,27 +53,27 @@ describe('integration: making issues at the cap, together', () => {
       .values({ workspace_id: workspace.id, user_id: user.userId, role: 'owner' })
       .execute();
     await sql`
-      insert into issues (id, workspace_id, title, created_by)
+      insert into work_items (id, workspace_id, title, created_by)
       select ('0199155c-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
              ${workspace.id}, 'filler', ${user.userId}
-      from generate_series(1, ${ISSUES_PER_WORKSPACE_MAX - 1}) as n`.execute(cloned.db);
+      from generate_series(1, ${WORK_ITEMS_PER_WORKSPACE_MAX - 1}) as n`.execute(cloned.db);
 
     const make = async (title: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
         const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
-        await createIssue(transaction, fixedClock(NOW), context, { title }, noInbox);
+        await createWorkItem(transaction, fixedClock(NOW), context, { title }, noInbox);
         // Held a moment, so that the other has looked before this commits.
         await new Promise((resolve) => setTimeout(resolve, 150));
         return 'made';
       }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
     const outcomes = await Promise.all([make('first'), make('second')]);
-    expect(outcomes.sort()).toEqual(['ISSUES_LIMIT', 'made']);
+    expect(outcomes.sort()).toEqual(['WORK_ITEMS_LIMIT', 'made']);
     const held = await cloned.db
-      .selectFrom('issues')
+      .selectFrom('work_items')
       .select('id')
       .where('workspace_id', '=', workspace.id)
       .execute();
-    expect(held).toHaveLength(ISSUES_PER_WORKSPACE_MAX);
+    expect(held).toHaveLength(WORK_ITEMS_PER_WORKSPACE_MAX);
   }, 60_000);
 
   test('under the operator’s limit of one for the workspace, one of two makes is made and the other is refused, and the limit is the one the refusal names', async () => {
@@ -91,7 +91,7 @@ describe('integration: making issues at the cap, together', () => {
       .insertInto('workspace_quotas')
       .values({
         workspace_id: workspace.id,
-        kind: 'issues:rows',
+        kind: 'projects:items',
         limit_value: '1',
         reason: 'a test',
         changed_at: NOW,
@@ -100,7 +100,7 @@ describe('integration: making issues at the cap, together', () => {
     const make = async (title: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
         const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
-        await createIssue(transaction, fixedClock(NOW), context, { title }, noInbox);
+        await createWorkItem(transaction, fixedClock(NOW), context, { title }, noInbox);
         await new Promise((resolve) => setTimeout(resolve, 150));
         return 'made';
       }).catch((error: unknown) =>
@@ -108,10 +108,10 @@ describe('integration: making issues at the cap, together', () => {
       );
     const outcomes = await Promise.all([make('first'), make('second')]);
     expect(outcomes.filter((outcome) => outcome === 'made')).toHaveLength(1);
-    expect(outcomes.filter((outcome) => outcome.startsWith('ISSUES_LIMIT:'))).toHaveLength(1);
-    expect(outcomes.join(' ')).toContain('at most 1 issues');
+    expect(outcomes.filter((outcome) => outcome.startsWith('WORK_ITEMS_LIMIT:'))).toHaveLength(1);
+    expect(outcomes.join(' ')).toContain('at most 1 work items');
     const held = await cloned.db
-      .selectFrom('issues')
+      .selectFrom('work_items')
       .select('id')
       .where('workspace_id', '=', workspace.id)
       .execute();

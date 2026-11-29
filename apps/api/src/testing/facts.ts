@@ -1,5 +1,5 @@
 /**
- * A fact between modules that are not chat or issues, for the tests of the outbox (D-288): `notes` publishes `notes.created`
+ * A fact between modules that are not chat or projects, for the tests of the outbox (D-288): `notes` publishes `notes.created`
  * and `notes.pinned`, `wiki` consumes both and `shelf` consumes the first, each as a manifest and nothing more, since what is tested is the table, the claim and the delivery.
  */
 import type { Executor } from '@purlay/db';

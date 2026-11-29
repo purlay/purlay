@@ -32,7 +32,7 @@ describe('db:migrate reads MODULES', () => {
   test.each([
     ['CHAT', 'MODULES names "CHAT", which is not a module id'],
     ['None', 'MODULES names "None", which is not a module id'],
-    ['chat;issues', 'MODULES names "chat;issues", which is not a module id'],
+    ['chat;projects', 'MODULES names "chat;projects", which is not a module id'],
     ['chat,calendar', 'MODULES names "calendar", which this build does not have'],
     ['chat,chat', 'MODULES names "chat" twice'],
     ['none,chat', 'none must stand alone'],

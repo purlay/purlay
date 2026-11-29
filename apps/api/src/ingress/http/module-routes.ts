@@ -35,7 +35,7 @@ export type RouteLimiter = ReturnType<LimiterFactory>;
 type ModuleConfig = Pick<Dependencies['config'], 'APP_URL' | 'GITHUB_API_URL' | 'TRUST_PROXY'>;
 
 /**
- * `Database` is the module's own handle (`ChatDb`, `IssuesDb`, D-271): the application passes its database, whose every
+ * `Database` is the module's own handle (`ChatDb`, `ProjectsDb`, D-271): the application passes its database, whose every
  * connection is the module's share (D-266), and a query over a table the module does not name does not compile.
  */
 export interface ModuleRouteDependencies<Database> {

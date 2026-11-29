@@ -6,7 +6,7 @@
  * they set after they left, and no secret anywhere in its bytes. The classification is bound to the
  * catalogue: a table or a column the database has and the export has not decided on fails here.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { chmod, mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
@@ -96,12 +96,12 @@ const fill = async (
       added_by: member(room, other).userId,
     })
     .execute();
-  // Issues' own table: made by the author, given to the other, and never the other workspace's.
-  const issue = messageId(next());
+  // Projects' own table: made by the author, given to the other, and never the other workspace's.
+  const item = messageId(next());
   await db
-    .insertInto('issues')
+    .insertInto('work_items')
     .values({
-      id: issue,
+      id: item,
       workspace_id: room.workspaceId,
       title: 'Fix the runbook',
       body: 'It says restart twice.',
@@ -229,7 +229,7 @@ const fill = async (
     .execute();
   return {
     secrets: [feedSecret, tokenHash, storageKey, outgoingSecret, outgoingUrl],
-    ids: [id, fileId, incident, issue, outgoingId],
+    ids: [id, fileId, incident, item, outgoingId],
   };
 };
 
@@ -363,7 +363,7 @@ describe('integration: exporting a workspace', () => {
           metadata: {
             scope: 'all',
             messages: String(manifest.tables['messages']),
-            issues: String(manifest.tables['issues']),
+            work_items: String(manifest.tables['work_items']),
           },
         },
       ]);
@@ -781,7 +781,6 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'incident_responders.ndjson',
       'incident_updates.ndjson',
       'incidents.ndjson',
-      'issues.ndjson',
       'manifest.json',
       'mentions.ndjson',
       'message_attachments.ndjson',
@@ -791,6 +790,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'pinned_messages.ndjson',
       'reactions.ndjson',
       'users.ndjson',
+      'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
       'workspaces.ndjson',
@@ -978,7 +978,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],
       },
-      issues: {
+      work_items: {
         rows: 1,
         columns: [
           'assignee_id',
@@ -986,7 +986,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'created_at',
           'created_by',
           'id',
-          'status',
+          'state',
           'title',
           'updated_at',
           'workspace_id',
@@ -1071,7 +1071,6 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'incident_responders.ndjson',
       'incident_updates.ndjson',
       'incidents.ndjson',
-      'issues.ndjson',
       'manifest.json',
       'mentions.ndjson',
       'message_attachments.ndjson',
@@ -1081,6 +1080,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'pinned_messages.ndjson',
       'reactions.ndjson',
       'users.ndjson',
+      'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
       'workspaces.ndjson',
@@ -1268,7 +1268,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],
       },
-      issues: {
+      work_items: {
         rows: 1,
         columns: [
           'assignee_id',
@@ -1276,7 +1276,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'created_at',
           'created_by',
           'id',
-          'status',
+          'state',
           'title',
           'updated_at',
           'workspace_id',

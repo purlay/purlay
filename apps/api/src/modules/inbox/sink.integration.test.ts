@@ -73,7 +73,7 @@ const sinkOn = (
     ...(push === undefined ? {} : { push }),
   });
 
-const anIssueId = (): string => crypto.randomUUID();
+const aSubjectId = (): string => crypto.randomUUID();
 
 const aMember = async (
   db: Transaction,
@@ -104,7 +104,7 @@ const aWorkspace = async (db: Transaction): Promise<string> =>
       .executeTakeFirstOrThrow()
   ).id;
 
-const noticeFor = (recipientId: string, subjectId = anIssueId()): ModuleNotice => ({
+const noticeFor = (recipientId: string, subjectId = aSubjectId()): ModuleNotice => ({
   kind: 'thing_assigned',
   recipientId,
   subject: { type: 'thing', id: subjectId },
@@ -135,7 +135,7 @@ describe('integration: the notification sink', () => {
       const workspaceId = await aWorkspace(db);
       const ada = await aMember(db, workspaceId, 'ada');
       const bob = await aMember(db, workspaceId, 'bob');
-      const subjectId = anIssueId();
+      const subjectId = aSubjectId();
       const written = await sinkOn().notify(db, bob.context, noticeFor(ada.userId, subjectId));
       const [entry, ...rest] = await entriesOf(db, ada.userId);
       expect(rest).toEqual([]);
@@ -268,8 +268,8 @@ describe('integration: the notification sink', () => {
       const ada = await aMember(db, workspaceId, 'ada');
       const bob = await aMember(db, workspaceId, 'bob');
       const carol = await aMember(db, workspaceId, 'carol');
-      const subjectId = anIssueId();
-      const other = anIssueId();
+      const subjectId = aSubjectId();
+      const other = aSubjectId();
       const first = await sinkOn().notify(db, bob.context, noticeFor(ada.userId, subjectId));
       await sinkOn().notify(db, bob.context, noticeFor(ada.userId, other));
       const again = await sinkOn().notify(db, carol.context, {
@@ -318,8 +318,8 @@ describe('integration: the notification sink', () => {
       const refused: ModuleNotice[] = [
         { ...noticeFor(ada.userId), recipientId: 'not-an-id' },
         { ...noticeFor(ada.userId), subject: { type: 'thing', id: 'not-an-id' } },
-        { ...noticeFor(ada.userId), subject: { type: '', id: anIssueId() } },
-        { ...noticeFor(ada.userId), subject: { type: 'x'.repeat(33), id: anIssueId() } },
+        { ...noticeFor(ada.userId), subject: { type: '', id: aSubjectId() } },
+        { ...noticeFor(ada.userId), subject: { type: 'x'.repeat(33), id: aSubjectId() } },
         { ...noticeFor(ada.userId), params: { title: 'x'.repeat(201) } },
         { ...noticeFor(ada.userId), params: { '': 'a key with no name' } },
         { ...noticeFor(ada.userId), params: { ['k'.repeat(25)]: 'a key too long' } },
@@ -520,7 +520,7 @@ describe('integration: the unread notices of a person are bounded', () => {
       const ada = await aMember(db, workspaceId, 'ada');
       const bob = await aMember(db, workspaceId, 'bob');
       const sink = sinkOn();
-      const repeated = anIssueId();
+      const repeated = aSubjectId();
       for (let i = 0; i < UNREAD_PER_MODULE_MAX - 1; i += 1) {
         await sink.notify(db, bob.context, noticeFor(ada.userId));
       }
@@ -583,7 +583,7 @@ describe('integration: a notice to many people at once', () => {
       const bob = await aMember(db, workspaceId, 'bob');
       const few = await manyMembers(db, workspaceId, 3);
       const many = await manyMembers(db, workspaceId, 300);
-      const subjectId = anIssueId();
+      const subjectId = aSubjectId();
 
       const small = counting(db);
       const toFew = await sinkOn().notifyMany(
@@ -628,7 +628,7 @@ describe('integration: a notice to many people at once', () => {
         .where('id', '=', erased.userId)
         .execute();
       const elsewhere = await aMember(db, await aWorkspace(db), 'elsewhere');
-      const subjectId = anIssueId();
+      const subjectId = aSubjectId();
       const written = await sinkOn().notifyMany(db, bob.context, [
         { ...noticeFor(ada.userId, subjectId), params: { title: 'first' } },
         noticeFor(bob.userId, subjectId),

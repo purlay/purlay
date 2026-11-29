@@ -78,21 +78,21 @@ const readCoreReads = async (id: string): Promise<readonly string[]> => {
 };
 
 describe('what the scan sees', () => {
-  const names = ['users', 'issues', 'channels', 'messages'];
+  const names = ['users', 'tickets', 'channels', 'messages'];
   const seen = (source: string): string[] => tablesNamed(source, names).map((use) => use.table);
 
   test('a table in each place a statement puts one', () => {
     for (const [source, table] of [
       ["db.selectFrom('channels as c')", 'channels'],
-      ["db.insertInto('issues').values(row)", 'issues'],
+      ["db.insertInto('tickets').values(row)", 'tickets'],
       ['db\n  .deleteFrom(`channels`)', 'channels'],
       ["q.innerJoin('channels as c', 'c.id', 'n.channel_id')", 'channels'],
       ['await sql`delete from messages where id = ${id}`', 'messages'],
-      ['sql<number>`select count(*) from public.issues`', 'issues'],
+      ['sql<number>`select count(*) from public.tickets`', 'tickets'],
       ["eb.ref('channels.id')", 'channels'],
-      ["sql.ref('issues.id')", 'issues'],
-      ["type Row = Database['issues'];", 'issues'],
-      ["await tableExists(transaction, 'issues')", 'issues'],
+      ["sql.ref('tickets.id')", 'tickets'],
+      ["type Row = Database['tickets'];", 'tickets'],
+      ["await tableExists(transaction, 'tickets')", 'tickets'],
       ['sql`select ${sql`1`} from channels`', 'channels'],
       ['sql`select ${`${a}`} from channels`', 'channels'],
     ] as const) {
@@ -132,10 +132,10 @@ describe('what the scan sees', () => {
 
   test('a fact type is not a table’s column, though a module’s id is its table’s name', () => {
     const source =
-      "consumes: ['issues.assigned'],\npublishes: ['issues.closed'],\neb.ref('issues.id')";
-    expect(seen(source)).toEqual(['issues', 'issues', 'issues']);
-    expect(seen(withoutFactTypes(source, ['issues.assigned', 'issues.closed']))).toEqual([
-      'issues',
+      "consumes: ['tickets.assigned'],\npublishes: ['tickets.closed'],\neb.ref('tickets.id')";
+    expect(seen(source)).toEqual(['tickets', 'tickets', 'tickets']);
+    expect(seen(withoutFactTypes(source, ['tickets.assigned', 'tickets.closed']))).toEqual([
+      'tickets',
     ]);
   });
 
@@ -163,11 +163,11 @@ describe('what the scan sees', () => {
   });
 
   test('a foreign table is one the module neither owns nor reads', () => {
-    const source = "db.selectFrom('issues'); sql`select 1 from channels`; db.selectFrom('users');";
-    expect(foreignUses(source, names, ['issues', 'users']).map((use) => use.table)).toEqual([
+    const source = "db.selectFrom('tickets'); sql`select 1 from channels`; db.selectFrom('users');";
+    expect(foreignUses(source, names, ['tickets', 'users']).map((use) => use.table)).toEqual([
       'channels',
     ]);
-    expect(foreignUses(source, names, ['issues', 'users', 'channels'])).toEqual([]);
+    expect(foreignUses(source, names, ['tickets', 'users', 'channels'])).toEqual([]);
   });
 
   test('a write of a core table is found by the builder and by raw SQL', () => {
@@ -196,8 +196,8 @@ describe('what the scan sees', () => {
 describe('the tables a module names', () => {
   test('are found: every folder under features, with its tables from the owners list', () => {
     expect(moduleIds).toContain('chat');
-    expect(moduleIds).toContain('issues');
-    expect(ownTablesOf('issues')).toEqual(['issues']);
+    expect(moduleIds).toContain('projects');
+    expect(ownTablesOf('projects')).toEqual(['work_items']);
     expect(ownTablesOf('chat')).toContain('messages');
     expect(coreTables).toContain('users');
   });

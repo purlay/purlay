@@ -7,7 +7,7 @@
  * holds that the process announces itself, renews and leaves as the rules assume. The older node is the same entry point with a
  * preload that does not say it reads grants until a file exists (`testing/node-without-grants-preload.ts`).
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -182,38 +182,38 @@ describe('integration: two API processes on one database and one Redis', () => {
       await aWorkspace(newer, operator),
       await aWorkspace(newer, operator),
     ];
-    const issuesOn = async (node: ClusterNode, workspaceId: string): Promise<number> =>
-      (await call(node, 'GET', `/api/workspaces/${workspaceId}/issues`, operator)).status;
+    const projectsOn = async (node: ClusterNode, workspaceId: string): Promise<number> =>
+      (await call(node, 'GET', `/api/workspaces/${workspaceId}/work-items`, operator)).status;
 
     // Refused by either process, for the cluster's reason and not the process's, and nothing is written.
     for (const node of [newer, older]) {
       const refused = await call(node, 'POST', modulePath(restricted), operator, {
-        module: 'issues',
+        module: 'projects',
         state: 'off',
       });
       expect(refused.status).toBe(409);
       expect(errorCodeOf(refused)).toBe('PEERS_BEHIND');
     }
     expect(await rowsOf(restricted)).toEqual([]);
-    expect(await issuesOn(older, restricted)).toBe(200);
+    expect(await projectsOn(older, restricted)).toBe(200);
 
     // A grant is never refused for a process that is behind, and the other process serves it at once.
     expect(
       (
         await call(newer, 'POST', modulePath(untouched), operator, {
-          module: 'issues',
+          module: 'projects',
           state: 'on',
         })
       ).status,
     ).toBe(204);
-    expect(await rowsOf(untouched)).toEqual([{ module: 'issues', state: 'on' }]);
+    expect(await rowsOf(untouched)).toEqual([{ module: 'projects', state: 'on' }]);
 
     // The older process now says it reads grants: the cluster is ready, and the restriction goes through.
     await olderLearnsGrants();
     expect(
       (
         await call(newer, 'POST', modulePath(restricted), operator, {
-          module: 'issues',
+          module: 'projects',
           state: 'off',
         })
       ).status,
@@ -221,26 +221,26 @@ describe('integration: two API processes on one database and one Redis', () => {
 
     // Both processes turn the workspace away on their next request, with nothing to invalidate; the other keeps its module.
     for (const node of [newer, older]) {
-      expect(await issuesOn(node, restricted)).toBe(404);
-      expect(await issuesOn(node, untouched)).toBe(200);
+      expect(await projectsOn(node, restricted)).toBe(404);
+      expect(await projectsOn(node, untouched)).toBe(200);
       const me = await call(node, 'GET', '/api/me', operator);
       expect(me.status).toBe(200);
       expect(modulesOf(me, restricted)).toEqual(['chat']);
-      expect(modulesOf(me, untouched)).toEqual(['chat', 'issues']);
+      expect(modulesOf(me, untouched)).toEqual(['chat', 'projects']);
     }
 
     // A change made through the older process is just as visible to the newer.
     expect(
       (
         await call(older, 'POST', modulePath(restricted), operator, {
-          module: 'issues',
+          module: 'projects',
           state: 'inherit',
         })
       ).status,
     ).toBe(204);
-    expect(await issuesOn(newer, restricted)).toBe(200);
+    expect(await projectsOn(newer, restricted)).toBe(200);
     const me = await call(newer, 'GET', '/api/me', operator);
-    expect(modulesOf(me, restricted)).toEqual(['chat', 'issues']);
+    expect(modulesOf(me, restricted)).toEqual(['chat', 'projects']);
   }, 120_000);
 
   test('a process that leaves is a process the cluster no longer waits for', async () => {
@@ -248,7 +248,7 @@ describe('integration: two API processes on one database and one Redis', () => {
     const workspaceId = await aWorkspace(newer, operator);
     const restrict = async (): Promise<Answer> =>
       await call(newer, 'POST', modulePath(workspaceId), operator, {
-        module: 'issues',
+        module: 'projects',
         state: 'off',
       });
 
@@ -263,9 +263,9 @@ describe('integration: two API processes on one database and one Redis', () => {
     // Its entry went with it, not thirty seconds later when it would have lapsed.
     expect(await behind()).toBe(0);
     expect((await restrict()).status).toBe(204);
-    expect(await rowsOf(workspaceId)).toEqual([{ module: 'issues', state: 'off' }]);
+    expect(await rowsOf(workspaceId)).toEqual([{ module: 'projects', state: 'off' }]);
     expect(
-      (await call(newer, 'GET', `/api/workspaces/${workspaceId}/issues`, operator)).status,
+      (await call(newer, 'GET', `/api/workspaces/${workspaceId}/work-items`, operator)).status,
     ).toBe(404);
   }, 120_000);
 });

@@ -719,8 +719,8 @@ export const API_ROOT: readonly Mutation[] = [
     id: 'module-new-skips-the-docs-row',
     why: 'the generated module has no row in MODULES.md §11, so module-listing fails on the first thing the author sees',
     file: 'apps/api/src/testing/module-new/edits.ts',
-    find: '    text: `${MODULES_ROW}| \\`__ID__\\` | __REQUIRES_CELL__ | __OPTIONAL_CELL__ | — |\\n`,',
-    replace: '    text: MODULES_ROW,',
+    find: '    text: `\\n| \\`__ID__\\` | __REQUIRES_CELL__ | __OPTIONAL_CELL__ | — |${MODULES_TABLE_END}`,',
+    replace: '    text: MODULES_TABLE_END,',
     tests: ['apps/api/src/testing/module-new.test.ts'],
   },
   {
@@ -829,7 +829,7 @@ export const API_ROOT: readonly Mutation[] = [
   },
   {
     id: 'module-tables-scan-ignores-sql-templates',
-    why: 'the scan for tables a module names does not read the text of a raw `sql` template, so a module that writes `from issues` in a statement of its own reads another module’s table and nothing sees it (D-271)',
+    why: 'the scan for tables a module names does not read the text of a raw `sql` template, so a module that writes `from work_items` in a statement of its own reads another module’s table and nothing sees it (D-271)',
     file: 'apps/api/src/testing/module-tables.ts',
     find: '  for (const template of sqlTemplates(code)) {',
     replace: '  for (const template of sqlTemplates(code).slice(0, 0)) {',

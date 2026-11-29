@@ -14,8 +14,8 @@ import type { Executor } from '@purlay/db';
 export const QUOTA_KINDS = {
   /** Facts a workspace queues for delivery in one minute, counted as the outbox's rows (`outbox.ts`). */
   deliveries_per_minute: 'queued deliveries per minute',
-  /** Issues a workspace may hold (`features/issues/issues.ts`). */
-  'issues:rows': 'issues held',
+  /** Work items a workspace may hold (`features/projects/work-items.ts`). */
+  'projects:items': 'work items held',
 } as const;
 
 export type QuotaKind = keyof typeof QUOTA_KINDS;

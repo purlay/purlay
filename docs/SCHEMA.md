@@ -3076,48 +3076,37 @@ CREATE INDEX idx_hidden_messages_channel   ON hidden_messages (channel_id, works
 CREATE INDEX idx_hidden_messages_changes   ON hidden_messages (user_id, channel_id, hidden_at, message_id);
 ```
 
-### 7.12. `issues`
+### 7.12. `work_items`
 
-A workspace's issue (the issues module's set, `issues/0001`): a title, a markdown body, open or done, who it is
-assigned to and who made it. Both people outlive their rows as `NULL`, as a channel's creator does. That the
+A workspace's work item (the projects module's set, `projects/0001`; D-364): a title, a markdown body, open or done, who
+it is assigned to and who made it. Both people outlive their rows as `NULL`, as a channel's creator does. That the
 assignee is a member of the workspace is the service's check and not a key; a member who leaves is taken off
-the open issues by the module, told through the outbox (D-355). The keys run to the core only (D-250): the table exists where the module's set was applied, and
-a database that never ran it has none.
+the open items by the module, told through the outbox (D-355). The keys run to the core only (D-250): the table exists where the module's set was applied, and
+a database that never ran it has none. It was the issues module's `issues`: on a database that applied the retired
+issues set, `projects/0001` renames the table, its type, its `status` column, its indexes and its constraints in place,
+and the set is applied there whatever `MODULES` names (`RETIRED_SETS`); elsewhere it makes the table in this shape.
 
 ```sql
-CREATE TYPE issue_status AS ENUM ('open', 'done');
+CREATE TYPE work_item_state AS ENUM ('open', 'done');
 
-CREATE TABLE issues (
+CREATE TABLE work_items (
     id           UUID PRIMARY KEY,                       -- UUIDv7 made by the application: the page's cursor
     workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     title        TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
     body         TEXT NOT NULL DEFAULT '' CHECK (char_length(body) <= 10000),
-    status       issue_status NOT NULL DEFAULT 'open',
+    state        work_item_state NOT NULL DEFAULT 'open',
     assignee_id  UUID REFERENCES users(id) ON DELETE SET NULL,
     created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX idx_issues_workspace  ON issues (workspace_id, id DESC);
-CREATE INDEX idx_issues_assignee   ON issues (assignee_id) WHERE assignee_id IS NOT NULL;
-CREATE INDEX idx_issues_created_by ON issues (created_by) WHERE created_by IS NOT NULL;
--- issues/0002, for the workspace-wide find (D-285): the trigram index of the folded text, in a workspace, as messages have
+CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
+CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
+CREATE INDEX idx_work_items_created_by ON work_items (created_by) WHERE created_by IS NOT NULL;
+-- projects/0002, for the workspace-wide find (D-285): the trigram index of the folded text, in a workspace, as messages have
 -- (`purlay_fold`, §7); built CONCURRENTLY, outside the migrator's transaction
-CREATE INDEX idx_issues_search_title ON issues USING gin (workspace_id, purlay_fold(title) gin_trgm_ops);
-CREATE INDEX idx_issues_search_body  ON issues USING gin (workspace_id, purlay_fold(body) gin_trgm_ops);
-```
-
-**`projects`** (the projects module's set, `projects/0001`): a workspace's rows. The keys run to the core only (D-250); the table
-exists where the module's set was applied.
-
-```sql
-CREATE TABLE projects (
-    id           UUID PRIMARY KEY,
-    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-    title        TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX idx_projects_workspace ON projects (workspace_id, id DESC);
+CREATE INDEX idx_work_items_search_title ON work_items USING gin (workspace_id, purlay_fold(title) gin_trgm_ops);
+CREATE INDEX idx_work_items_search_body  ON work_items USING gin (workspace_id, purlay_fold(body) gin_trgm_ops);
 ```
 
 ## 8. GitHub Integration
@@ -4682,9 +4671,8 @@ chat/0019_webhooks.sql             outgoing_webhooks, webhook_deliveries, webhoo
 chat/0020_webhook_retention_indexes.sql  indexes by attempt and completion age (D-312)
 chat/0021_channel_level_timers.sql channel_level_timers: a notification level for a while, its end and the level it gives way to (D-329)
 chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for an original Urgent notification (D-358)
-issues/0001_issues.sql             issues: a workspace's issues, the issues module's set  (D-250)
-issues/0002_issues_search.sql      issues: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285)
-projects/0001_projects.sql             projects: a workspace's rows, the projects module's set  (D-364)
+projects/0001_projects.sql         work_items: the projects module's set; renames the retired issues set's `issues` in place, or makes it  (D-364)
+projects/0002_projects_search.sql  work_items: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285, D-364)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

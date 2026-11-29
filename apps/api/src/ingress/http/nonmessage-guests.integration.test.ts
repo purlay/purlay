@@ -267,7 +267,7 @@ describe('integration: guest timestamped channel content', () => {
             .set(
               loss === 'expired'
                 ? { guest_expires_at: sql<Date>`statement_timestamp() - interval '1 second'` }
-                : { guest_modules: ['issues'] },
+                : { guest_modules: ['projects'] },
             )
             .where('workspace_id', '=', setup.room.workspaceId)
             .where('user_id', '=', setup.guest.userId)
@@ -445,7 +445,7 @@ describe('integration: guest timestamped channel content', () => {
         const id = await freshIncident(db, setup);
         await db
           .updateTable('workspace_members')
-          .set({ guest_modules: ['issues'] })
+          .set({ guest_modules: ['projects'] })
           .where('workspace_id', '=', setup.room.workspaceId)
           .where('user_id', '=', setup.guest.userId)
           .execute();

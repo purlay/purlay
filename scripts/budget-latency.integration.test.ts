@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from './budget-latency';
 
-/** Three quiet trials and two with issues busy take about forty seconds; a regression that repeats takes twice that. */
+/** Three quiet trials and two with projects busy take about forty seconds; a regression that repeats takes twice that. */
 const DOOR_MS = 150_000;
 
 describe('integration: the latency budget, run through its door', () => {

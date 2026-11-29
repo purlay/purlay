@@ -353,7 +353,7 @@ describe('integration: restricted workspace guests', () => {
       expect(await expiry.recheck(signal)).toBe(true);
       await db
         .updateTable('workspace_members')
-        .set({ guest_expires_at: null, guest_modules: ['issues'] })
+        .set({ guest_expires_at: null, guest_modules: ['projects'] })
         .where('workspace_id', '=', room.workspaceId)
         .where('user_id', '=', userId)
         .execute();
@@ -845,7 +845,7 @@ describe('integration: restricted workspace guests', () => {
       const { userId, since } = await restrict(db, room);
       const guest = await requireWorkspaceMembership(db, userId, room.workspaceId);
       expect(entitledTo(guest, 'chat')).toBe(true);
-      expect(entitledTo(guest, 'issues')).toBe(false);
+      expect(entitledTo(guest, 'projects')).toBe(false);
       expect(guest.guest).toEqual({
         kind: 'guest',
         historySince: since.toISOString(),
@@ -860,7 +860,7 @@ describe('integration: restricted workspace guests', () => {
       const { userId } = await restrict(db, room);
       await db
         .updateTable('workspace_members')
-        .set({ guest_modules: ['issues'] })
+        .set({ guest_modules: ['projects'] })
         .where('workspace_id', '=', room.workspaceId)
         .where('user_id', '=', userId)
         .execute();

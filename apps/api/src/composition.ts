@@ -21,7 +21,6 @@ import { chatModule } from './features/chat/module';
 import { entitledNotices, entitledReader, entitledStart } from './modules/entitlements/hooks';
 import { requireOwnUpload, type AttachmentReader } from './modules/attachments/readable';
 import { AppError, attachmentNotFound } from './platform/errors';
-import { issuesModule } from './features/issues/module';
 import { projectsModule } from './features/projects/module';
 import type { JobWork } from './modules/jobs/jobs';
 import {
@@ -306,7 +305,6 @@ const isGrant = ({ manifest }: BundledModule): boolean => manifest.entitlement !
 /** Every module this build carries. A new one is added here and nowhere else in the core's wiring. */
 export const bundledModules = [
   chatModule,
-  issuesModule,
   projectsModule,
 ] as const satisfies readonly BundledModule[];
 

@@ -28,7 +28,7 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     file: 'apps/api/src/ingress/http/app.ts',
     find: '    database: leasingExecutor(\n      given.database,',
     replace: '    database: ((_lease: unknown) => given.database)(\n      given.database,',
-    tests: ['apps/api/src/features/issues/http/budget.integration.test.ts'],
+    tests: ['apps/api/src/features/projects/http/budget.integration.test.ts'],
   },
   {
     id: 'application-hands-handlers-a-raw-database',
@@ -52,7 +52,7 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     file: APP,
     find: '    ...moduleRoutes,\n',
     replace: '',
-    tests: ['apps/api/src/features/issues/http/issues.integration.test.ts'],
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
     id: 'attachment-byte-handoff-skips-captured-authority',
@@ -139,8 +139,8 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     id: 'chat-budget-test-stops-naming-its-module',
     why: 'chat’s pool-share test no longer says it needs chat, so it would run in a cell without the module and the convention that holds a share to a test is met by a file that tests nothing of it (D-266)',
     file: 'apps/api/src/ingress/http/chat-budget.integration.test.ts',
-    find: ' * @needs-modules chat, issues\n',
-    replace: ' * @needs-modules issues\n',
+    find: ' * @needs-modules chat, projects\n',
+    replace: ' * @needs-modules projects\n',
     tests: ['apps/api/src/module-budgets.test.ts'],
   },
   {
@@ -659,10 +659,10 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
   },
   {
     id: 'metrics-modules-info-names-every-module',
-    why: '/metrics says chat and issues run on a process that runs neither, so an operator reads the wrong node set (O2)',
+    why: '/metrics says chat and projects run on a process that runs neither, so an operator reads the wrong node set (O2)',
     file: 'apps/api/src/ingress/http/routes/probe-routes.ts',
     find: 'modulesInfoFamily(moduleIds)',
-    replace: "modulesInfoFamily(['chat', 'issues'])",
+    replace: "modulesInfoFamily(['chat', 'projects'])",
     tests: ['apps/api/src/ingress/http/metrics.test.ts'],
   },
   {
@@ -713,7 +713,7 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     find: 'if (owner !== CORE_OWNER && owner !== NO_OWNER) noteModule(owner, deadlineSignals.get(request));',
     replace: 'void noteModule;',
     tests: [
-      'apps/api/src/features/issues/http/budget.integration.test.ts',
+      'apps/api/src/features/projects/http/budget.integration.test.ts',
       'scripts/budget-latency.integration.test.ts',
     ],
   },

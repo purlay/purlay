@@ -6,7 +6,7 @@
  * The older process is the same entry point with a preload that does not say it reads the stops until a file exists
  * (`testing/node-without-suspension-preload.ts`); `entitlement-two-processes.redis.integration.test.ts` holds the same rule for grants.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -130,10 +130,10 @@ describe('integration: two API processes on one database and one Redis', () => {
     const slug = aUniqueSlug('stop');
     const made = await call(newer, 'POST', '/api/workspaces', operator, { name: slug, slug });
     const workspaceId = (made.body as { id: string }).id;
-    const issues = async (who: ClusterNode): Promise<number> =>
-      (await call(who, 'GET', `/api/workspaces/${workspaceId}/issues`, operator)).status;
+    const workItems = async (who: ClusterNode): Promise<number> =>
+      (await call(who, 'GET', `/api/workspaces/${workspaceId}/work-items`, operator)).status;
     const stop = async (who: ClusterNode): Promise<Answer> =>
-      await call(who, 'POST', '/api/server/modules/issues/suspension', operator, {
+      await call(who, 'POST', '/api/server/modules/projects/suspension', operator, {
         state: 'suspended',
         reason: 'misbehaving in production',
       });
@@ -148,10 +148,10 @@ describe('integration: two API processes on one database and one Redis', () => {
       await cloned.db
         .selectFrom('suspended_modules')
         .select('module')
-        .where('module', 'in', ['issues', 'chat'])
+        .where('module', 'in', ['projects', 'chat'])
         .execute(),
     ).toEqual([]);
-    expect(await issues(older)).toBe(200);
+    expect(await workItems(older)).toBe(200);
 
     // The older process now says it reads the stops: the cluster is ready, and the stop goes through.
     await writeFile(gate, 'open');
@@ -163,8 +163,8 @@ describe('integration: two API processes on one database and one Redis', () => {
     expect((await stop(newer)).status).toBe(200);
     for (const who of [newer, older]) {
       await eventually(
-        'a process turns issues away',
-        async () => (await issues(who)) === 404,
+        'a process turns projects away',
+        async () => (await workItems(who)) === 404,
         BELIEVED_MS,
       );
     }
@@ -172,15 +172,15 @@ describe('integration: two API processes on one database and one Redis', () => {
     // A resume is a lifting: it goes through whatever the cluster reads, and both processes serve again.
     expect(
       (
-        await call(older, 'POST', '/api/server/modules/issues/suspension', operator, {
+        await call(older, 'POST', '/api/server/modules/projects/suspension', operator, {
           state: 'running',
         })
       ).status,
     ).toBe(200);
     for (const who of [newer, older]) {
       await eventually(
-        'a process serves issues',
-        async () => (await issues(who)) === 200,
+        'a process serves projects',
+        async () => (await workItems(who)) === 200,
         BELIEVED_MS,
       );
     }

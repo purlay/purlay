@@ -174,7 +174,7 @@ describe('integration: readiness', () => {
     });
   });
 
-  testNeeding('chat', 'issues')(
+  testNeeding('chat', 'projects')(
     'a process that runs chat is ready once the set is applied',
     async () => {
       await withRollback(async (db) => {

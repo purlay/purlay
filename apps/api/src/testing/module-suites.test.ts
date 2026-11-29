@@ -27,8 +27,8 @@ describe('which suites a cell runs', () => {
   const needsOf = needing({
     plain: [],
     chatty: ['chat'],
-    tracker: ['issues'],
-    both: ['chat', 'issues'],
+    tracker: ['projects'],
+    both: ['chat', 'projects'],
   });
   const suites = ['plain', 'chatty', 'tracker', 'both'];
 
@@ -37,20 +37,20 @@ describe('which suites a cell runs', () => {
       runs: ['plain'],
       left: [
         { file: 'chatty', missing: ['chat'] },
-        { file: 'tracker', missing: ['issues'] },
-        { file: 'both', missing: ['chat', 'issues'] },
+        { file: 'tracker', missing: ['projects'] },
+        { file: 'both', missing: ['chat', 'projects'] },
       ],
     });
     expect(partition(suites, needsOf, ['chat']).runs).toEqual(['plain', 'chatty']);
-    expect(partition(suites, needsOf, ['issues', 'chat']).left).toEqual([]);
+    expect(partition(suites, needsOf, ['projects', 'chat']).left).toEqual([]);
   });
 
   test('is said by what was left out, grouped by what it needs', () => {
     const { left } = partition(suites, needsOf, []);
     expect(leftOutLines(left)).toEqual([
       '1 suites need chat, which this cell does not run',
-      '1 suites need issues, which this cell does not run',
-      '1 suites need chat + issues, which this cell does not run',
+      '1 suites need projects, which this cell does not run',
+      '1 suites need chat + projects, which this cell does not run',
     ]);
   });
 
@@ -112,13 +112,13 @@ describe('the suites of the repository', () => {
 
   // A fixture that builds a channel makes a suite need chat (`module-needs.ts`), which once left issues' own search
   // suite out of the issues-only cell, the one that proves it runs without chat.
-  test('run issues’ search suite in the issues-only cell, so its fixtures are the core’s and not chat’s', () => {
-    const cell = moduleCells(bundledModules).find((candidate) => candidate.setting === 'issues');
-    expect(cell?.ids).toEqual(['issues']);
+  test('run projects’ search suite in the projects-only cell, so its fixtures are the core’s and not chat’s', () => {
+    const cell = moduleCells(bundledModules).find((candidate) => candidate.setting === 'projects');
+    expect(cell?.ids).toEqual(['projects']);
     const search = suites.find((file) =>
-      file.endsWith(join('features', 'issues', 'search.integration.test.ts')),
+      file.endsWith(join('features', 'projects', 'search.integration.test.ts')),
     );
-    if (search === undefined) throw new Error('issues’ search suite is not among the suites');
+    if (search === undefined) throw new Error('projects’ search suite is not among the suites');
     const { runs, left } = partition(suites, needsReader(CARRIED), cell?.ids ?? []);
     expect(left.filter(({ file }) => file === search)).toEqual([]);
     expect(runs).toContain(search);

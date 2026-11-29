@@ -81,7 +81,8 @@ describe('a work item on the wire', () => {
       updatedAt: '2026-11-29T10:00:00.000Z',
     };
     expect(Value.Check(WorkItem, item)).toBe(true);
-    const { state: _state, ...withoutState } = item;
-    expect(Value.Check(WorkItem, { ...withoutState, status: 'open' })).toBe(false);
+    const withStatus: Record<string, unknown> = { ...item, status: 'open' };
+    delete withStatus['state'];
+    expect(Value.Check(WorkItem, withStatus)).toBe(false);
   });
 });

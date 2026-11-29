@@ -1,6 +1,6 @@
 /**
  * The paved road, walked (`docs/MODULE-GUIDE.md`): the repository is copied to a directory of its own, `module:new zz --optional
- * issues` and then `module:new yy --optional zz` are run on the copy, a module's own declarations are written as its author
+ * projects` and then `module:new yy --optional zz` are run on the copy, a module's own declarations are written as its author
  * writes them (a fact, a kind of notice and a search source of `zz`, `yy` consuming the fact), and the checks that need no further
  * edit are run on what it made: the compilers, the guards of the module seams, the tests that list facts, kinds and sources, the
  * schema, and the documents. The one thing that must fail is the placeholder guard, naming exactly the lines the author owes; a
@@ -12,7 +12,7 @@
  * Slow on purpose (the compilers run on a whole repository): it is the only test that proves the generator and the
  * guards still agree, so a guard that starts to want a hand edit fails here and not in the first pull request of a new module.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import {
   cpSync,
@@ -245,7 +245,7 @@ describe('integration: the paved road of a new module', () => {
     () => {
       copyRepository();
 
-      const made = generate('zz', '--optional', 'issues');
+      const made = generate('zz', '--optional', 'projects');
       expect(made.output).toContain('edit  packages/db/src/schema.ts (generated)');
       expect(made.code).toBe(0);
       run(['git', 'add', '-A']);
@@ -350,7 +350,7 @@ describe('integration: the paved road of a new module', () => {
     run(['git', 'add', '-A']);
     const before = run(['git', 'status', '--porcelain']).output;
     for (const [id, partner] of [
-      ['zz', 'issues'],
+      ['zz', 'projects'],
       ['yy', 'zz'],
     ] as const) {
       const again = generate(id, '--optional', partner);
@@ -364,7 +364,10 @@ describe('integration: the paved road of a new module', () => {
     const composition = join(COPY, 'apps/api/src/composition.ts');
     const original = Bun.file(composition);
     return original.text().then(async (text) => {
-      await Bun.write(composition, text.replace('  issuesModule,\n', '  issuesModule, // moved\n'));
+      await Bun.write(
+        composition,
+        text.replace('  projectsModule,\n', '  projectsModule, // moved\n'),
+      );
       const refused = generate('xx');
       expect(refused.code).toBe(1);
       expect(refused.output).toContain('apps/api/src/composition.ts: the anchor');

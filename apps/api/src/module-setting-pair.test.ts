@@ -42,10 +42,10 @@ const ACCEPTED: readonly (string | undefined)[] = [
   ' none ',
   'chat',
   ' chat ',
-  'issues',
-  'chat,issues',
-  'issues, chat',
-  ' chat , issues ',
+  'projects',
+  'chat,projects',
+  'projects, chat',
+  ' chat , projects ',
 ];
 
 const REFUSED: readonly string[] = [
@@ -53,8 +53,8 @@ const REFUSED: readonly string[] = [
   'Chat',
   'None',
   'NONE',
-  'chat;issues',
-  'chat issues',
+  'chat;projects',
+  'chat projects',
   'chat,calendar',
   'calendar',
   'chat,chat',
@@ -66,10 +66,10 @@ const REFUSED: readonly string[] = [
   ',',
   ',,',
   ' , ',
-  'chat,,issues',
+  'chat,,projects',
   '1chat',
   '-chat',
-  'chat_issues',
+  'chat_projects',
   'çhat',
   'a'.repeat(33),
 ];

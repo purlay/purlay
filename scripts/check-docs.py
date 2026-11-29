@@ -410,7 +410,7 @@ RETIRED_CLAIMS = [
     (r'Nothing holds either', set(),
      'the README'"'"'s decision count is held by `check:docs`; the changelog entry is the only one a reviewer reads (MODULES.md §9 item 7)'),
     (r'isolation by budget is intent|no process takes it|nothing outside its tests imports it', set(),
-     'the module budget is wired for issues, and `budget:latency` holds chat against starvation (D-255 §9)'),
+     'the module budget is wired for projects, and `budget:latency` holds chat against starvation (D-255 §9)'),
 ]
 for _f, _body in docs.items():
     if is_changelog(_f):

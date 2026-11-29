@@ -127,7 +127,7 @@ describe('a span', () => {
     const { sink, ended } = collecting();
     const t = createTracer({ sink, clock: aMovableClock(NOW), sampleRatio: 1 });
     const span = t.start('request', { kind: 'server' });
-    span.setAttribute('http.route', '/api/workspaces/:workspaceId/issues');
+    span.setAttribute('http.route', '/api/workspaces/:workspaceId/work-items');
     span.setAttribute('http.response.status_code', 201);
     // The wrong kind of value for its name is not kept, and a name that is not on the list is not either.
     const loose = span.setAttribute as (name: string, value: unknown) => void;
@@ -138,7 +138,7 @@ describe('a span', () => {
     span.end();
     expect(ended).toHaveLength(1);
     expect([...(ended[0]?.attributes ?? [])]).toEqual([
-      ['http.route', '/api/workspaces/:workspaceId/issues'],
+      ['http.route', '/api/workspaces/:workspaceId/work-items'],
       ['http.response.status_code', 201],
     ]);
     expect(ended[0]?.error).toBe(true);

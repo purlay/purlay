@@ -1,12 +1,12 @@
 /**
- * Chat is held to a share of the database as issues is, and what it leaves is the others' (`MODULES.md` §7, D-266), on a
+ * Chat is held to a share of the database as projects is, and what it leaves is the others' (`MODULES.md` §7, D-266), on a
  * real database and a pool of its own: with chat's share full of requests that wait on a lock, the next chat request is
- * refused as the database being busy, while a core request and an issues request on the same pool are both answered.
+ * refused as the database being busy, while a core request and a projects request on the same pool are both answered.
  *
  * Chat's requests are made slow without a clock: a lock on the table a chat read ends at, held by a connection of the
  * test's own, so each one that gets a slot holds a connection until the lock is let go.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -99,7 +99,7 @@ const until = async (what: string, ready: () => boolean): Promise<void> => {
 
 describe('integration: chat over its share of the pool', () => {
   test(
-    'a full share refuses the next request as the database being busy, and the core and issues are answered meanwhile',
+    'a full share refuses the next request as the database being busy, and the core and projects are answered meanwhile',
     async () => {
       const share = chatBudget(POOL).maxConcurrent;
       const requests = share + 3;
@@ -138,7 +138,9 @@ describe('integration: chat over its share of the pool', () => {
 
         // What the pool keeps for the others: the core's own read, and a module that is not chat.
         expect((await call('GET', '/api/me')).status).toBe(200);
-        expect((await call('GET', `/api/workspaces/${workspaceId}/issues`)).status).toBe(200);
+        expect(
+          (await call('GET', `/api/workspaces/${workspaceId}/work-items?project=none`)).status,
+        ).toBe(200);
         expect(settled).toHaveLength(requests - share);
       } finally {
         release();

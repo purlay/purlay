@@ -22,10 +22,10 @@ const heldIn = (text: string): string[] =>
 
 describe('what the sweep sees', () => {
   test('finds a permission asked by name, and not one held in a constant', () => {
-    expect(heldIn("permissions.holds(context.role, 'issues.delete-any')")).toEqual([
-      'issues.delete-any',
+    expect(heldIn("permissions.holds(context.role, 'projects.delete-any')")).toEqual([
+      'projects.delete-any',
     ]);
-    expect(heldIn('permissions.holds(context.role, ISSUES_DELETE_ANY)')).toEqual([]);
+    expect(heldIn('permissions.holds(context.role, PROJECTS_DELETE_ANY)')).toEqual([]);
   });
 });
 

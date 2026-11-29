@@ -150,7 +150,7 @@ describe('integration: the scheduled jobs of the modules a process runs', () => 
     const mail = await job('mail:missed', 'chat');
     expect(mail.code).toBe(0);
     expect(mail.said).toContain('a scheduled job finished');
-    const unknown = await job('no:such', 'issues');
+    const unknown = await job('no:such', 'projects');
     expect(unknown.code).toBe(2);
     expect(unknown.said).toContain('purge:retention');
     expect(unknown.said).not.toContain('mail:missed');

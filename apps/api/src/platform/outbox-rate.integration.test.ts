@@ -212,12 +212,12 @@ describe('integration: the deliveries a workspace may queue in a minute', () => 
     }, cloned.db);
   });
 
-  test('reads the workspace’s own row of the kind asked, and no other kind’s: an issues limit is not the deliveries limit', async () => {
+  test('reads the workspace’s own row of the kind asked, and no other kind’s: a work items limit is not the deliveries limit', async () => {
     await withRollback(async (tx) => {
       const clock = aMovableClock(NOW);
       const workspaceId = await aWorkspaceRow(tx);
-      await override(tx, workspaceId, 0, 'issues:rows');
-      // Only the issues limit is set, and it is 0: the deliveries are on their default, here none.
+      await override(tx, workspaceId, 0, 'projects:items');
+      // Only the work items limit is set, and it is 0: the deliveries are on their default, here none.
       await pin(tx, workspaceId, clock, null);
       expect(await countOf(tx, workspaceId)).toBe(1);
     }, cloned.db);

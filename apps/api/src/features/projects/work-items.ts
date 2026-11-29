@@ -1,25 +1,25 @@
 /**
- * A workspace's issues (D-254): the second module, kept as small as it can be. Every query is scoped to the
- * caller's `WorkspaceContext`, so an issue of another workspace is as absent as one that never was (D-21).
+ * A workspace's work items (D-364; issues', D-254, until projects hold them). Every query is scoped to the caller's
+ * `WorkspaceContext`, so an item of another workspace is as absent as one that never was (D-21).
  *
- * - **Any member** makes an issue and changes any of them: title, body, status, assignee. The last write wins; there
+ * - **Any member** makes an item and changes any of them: title, body, state, assignee. The last write wins; there
  *   is no version to conflict on, because nothing here is long enough to lose.
- * - **The assignee is a current member** of the workspace, or a guest whose live access lets them into issues, checked
+ * - **The assignee is a current member** of the workspace, or a guest whose live access lets them into projects, checked
  *   under the membership row's share lock so a member removed at that moment is not assigned. One who leaves later is
- *   taken off the open issues when the core's fact of it is delivered (`facts.ts`, D-355).
+ *   taken off the open items when the core's fact of it is delivered (`facts.ts`, D-355).
  * - **An assignee is told** in the core's inbox, in the same transaction as the assignment (D-286): the notice is committed with
  *   the assignment or not at all, and the caller announces what was written once it has committed.
- * - **Only its creator, or an owner or admin, deletes it.** Deleting is for real: nothing hangs off an issue.
+ * - **Only its creator, or an owner or admin, deletes it.** Deleting is for real.
  */
 import { Value } from '@sinclair/typebox/value';
 import {
-  ISSUES_PER_WORKSPACE_MAX,
+  WORK_ITEMS_PER_WORKSPACE_MAX,
   messageId as newId,
-  type CreateIssueRequest,
-  type Issue,
-  type IssuePage,
-  type IssueQuery,
-  type UpdateIssueRequest,
+  type CreateWorkItemRequest,
+  type WorkItem,
+  type WorkItemPage,
+  type WorkItemQuery,
+  type UpdateWorkItemRequest,
   Uuid,
 } from '@purlay/types';
 import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
@@ -30,14 +30,14 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitOf } from '../../platform/pagination';
 import { limitFor, passes } from '../../platform/quotas';
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
-import type { IssuesDb, IssuesTx } from './schema';
+import type { ProjectsDb, ProjectsTx } from './schema';
 
-const issueNotFound = (): AppError =>
-  new AppError({ code: 'ISSUE_NOT_FOUND', message: 'Issue not found.' });
+const itemNotFound = (): AppError =>
+  new AppError({ code: 'WORK_ITEM_NOT_FOUND', message: 'Work item not found.' });
 
-/** An id that is no UUID is no issue, and is not sent to the database to be refused there as a 500. */
-const requireIssueId = (issueId: string): void => {
-  if (!Value.Check(Uuid, issueId)) throw issueNotFound();
+/** An id that is no UUID is no work item, and is not sent to the database to be refused there as a 500. */
+const requireItemId = (itemId: string): void => {
+  if (!Value.Check(Uuid, itemId)) throw itemNotFound();
 };
 
 const invalid = (field: string, says: string): AppError =>
@@ -47,61 +47,61 @@ const invalid = (field: string, says: string): AppError =>
     details: { fields: { [field]: says } },
   });
 
-const ISSUE_COLUMNS = [
+const ITEM_COLUMNS = [
   'id',
   'title',
   'body',
-  'status',
+  'state',
   'assignee_id',
   'created_by',
   'created_at',
   'updated_at',
 ] as const;
 
-interface IssueRow {
+interface ItemRow {
   readonly id: string;
   readonly title: string;
   readonly body: string;
-  readonly status: Issue['status'];
+  readonly state: WorkItem['state'];
   readonly assignee_id: string | null;
   readonly created_by: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
 
-const toIssue = (row: IssueRow): Issue => ({
+const toWorkItem = (row: ItemRow): WorkItem => ({
   id: row.id,
   title: row.title,
   body: row.body,
-  status: row.status,
+  state: row.state,
   assigneeId: row.assignee_id,
   createdBy: row.created_by,
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });
 
-/** What a write did, for the caller to announce after the commit: the issue, and the notices written with it. */
-export interface IssueWrite {
-  readonly issue: Issue;
+/** What a write did, for the caller to announce after the commit: the item, and the notices written with it. */
+export interface WorkItemWrite {
+  readonly item: WorkItem;
   readonly told: readonly WrittenNotice[];
 }
 
-/** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`ISSUES_NOTIFICATION_KINDS`). */
-const ASSIGNED = 'issue_assigned';
+/** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`PROJECTS_NOTIFICATION_KINDS`). */
+const ASSIGNED = 'work_item_assigned';
 
 /** Tells the new assignee, in the caller's transaction; nobody when there is none, and nobody twice for one write. */
 const tellAssignee = async (
-  transaction: IssuesTx,
+  transaction: ProjectsTx,
   inbox: NotificationSink,
   context: WorkspaceContext,
-  issue: IssueRow,
+  item: ItemRow,
 ): Promise<readonly WrittenNotice[]> => {
-  if (issue.assignee_id === null) return [];
+  if (item.assignee_id === null) return [];
   const written = await inbox.notify(transaction, context, {
     kind: ASSIGNED,
-    recipientId: issue.assignee_id,
-    subject: { type: 'issue', id: issue.id },
-    params: { title: issue.title },
+    recipientId: item.assignee_id,
+    subject: { type: 'work_item', id: item.id },
+    params: { title: item.title },
   });
   return written === undefined ? [] : [written];
 };
@@ -110,20 +110,20 @@ const tellAssignee = async (
 const titleOf = (title: string): string => title.trim();
 
 /** This module's id, as a guest's access names the modules it lets them into. */
-const ISSUES_MODULE = 'issues';
+const PROJECTS_MODULE = 'projects';
 
 /**
- * Whether the person may be given an issue of the workspace now: a member whose account is not erased, or a guest whose access is
- * live and lets them into issues — whoever the guard would let open it (`membershipReachesModule`), so nobody is told of an issue they
+ * Whether the person may be given an item of the workspace now: a member whose account is not erased, or a guest whose access is
+ * live and lets them into projects — whoever the guard would let open it (`membershipReachesModule`), so nobody is told of an item they
  * cannot see (D-300). Serialize the check with assignments and departure cleanup for the same person and workspace.
  * The membership row's share lock also prevents a removal from racing an assignment.
  */
 export const isAssignable = async (
-  transaction: IssuesTx,
+  transaction: ProjectsTx,
   workspaceId: string,
   userId: string,
 ): Promise<boolean> => {
-  const key = `issues:assignee:${workspaceId}:${userId}`;
+  const key = `projects:assignee:${workspaceId}:${userId}`;
   await transaction
     .selectNoFrom((builder) =>
       builder
@@ -140,14 +140,14 @@ export const isAssignable = async (
     .where('workspace_members.workspace_id', '=', workspaceId)
     .where('workspace_members.user_id', '=', userId)
     .where('users.deleted_at', 'is', null)
-    .where(membershipReachesModule(ISSUES_MODULE))
+    .where(membershipReachesModule(PROJECTS_MODULE))
     .forKeyShare()
     .executeTakeFirst();
   return member !== undefined;
 };
 
 const requireAssignable = async (
-  transaction: IssuesTx,
+  transaction: ProjectsTx,
   context: WorkspaceContext,
   assigneeId: string,
 ): Promise<void> => {
@@ -155,26 +155,27 @@ const requireAssignable = async (
     throw invalid('assigneeId', 'Choose a current member of this workspace.');
 };
 
-/** What the trail says of an issue: who, what, which one, and for a change from what to what — never its words. */
+/** What the trail says of an item: who, what, which one, and for a change from what to what — never its words. */
 const audit = (
   context: WorkspaceContext,
-  action: 'issue.created' | 'issue.status_changed' | 'issue.assigned' | 'issue.deleted',
-  issueId: string,
+  action:
+    'work_item.created' | 'work_item.status_changed' | 'work_item.assigned' | 'work_item.deleted',
+  itemId: string,
   metadata: Readonly<Record<string, string>> = {},
 ): AuditEntry => ({
   workspaceId: context.workspaceId,
   actorUserId: context.userId,
   action,
-  targetType: 'issue',
-  targetId: issueId,
+  targetType: 'work_item',
+  targetId: itemId,
   metadata,
 });
 
 /**
  * Whether the workspace may hold one more, counted under the workspace's row locked so that two makes at the cap
- * cannot both be the last. A count and not bytes: see `ISSUES_PER_WORKSPACE_MAX`.
+ * cannot both be the last. A count and not bytes: see `WORK_ITEMS_PER_WORKSPACE_MAX`.
  */
-const requireRoom = async (transaction: IssuesTx, context: WorkspaceContext): Promise<void> => {
+const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
   await transaction
     .selectFrom('workspaces')
     .select('id')
@@ -182,7 +183,7 @@ const requireRoom = async (transaction: IssuesTx, context: WorkspaceContext): Pr
     .forNoKeyUpdate()
     .executeTakeFirst();
   const held = await transaction
-    .selectFrom('issues')
+    .selectFrom('work_items')
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirstOrThrow();
@@ -190,31 +191,31 @@ const requireRoom = async (transaction: IssuesTx, context: WorkspaceContext): Pr
   const limit = await limitFor(
     transaction,
     context.workspaceId,
-    'issues:rows',
-    ISSUES_PER_WORKSPACE_MAX,
+    'projects:items',
+    WORK_ITEMS_PER_WORKSPACE_MAX,
   );
   if (passes(limit, Number(held.count), 1)) {
     throw new AppError({
-      code: 'ISSUES_LIMIT',
-      message: `A workspace holds at most ${String(limit)} issues; delete some first.`,
+      code: 'WORK_ITEMS_LIMIT',
+      message: `A workspace holds at most ${String(limit)} work items; delete some first.`,
     });
   }
 };
 
-export const createIssue = async (
-  transaction: IssuesTx,
+export const createWorkItem = async (
+  transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
-  input: CreateIssueRequest,
+  input: CreateWorkItemRequest,
   inbox: NotificationSink,
-): Promise<IssueWrite> => {
+): Promise<WorkItemWrite> => {
   const title = titleOf(input.title);
   const assigneeId = input.assigneeId ?? null;
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   await requireRoom(transaction, context);
   const now = clock.now();
   const row = await transaction
-    .insertInto('issues')
+    .insertInto('work_items')
     .values({
       id: newId(now),
       workspace_id: context.workspaceId,
@@ -225,126 +226,126 @@ export const createIssue = async (
       created_at: now,
       updated_at: now,
     })
-    .returning(ISSUE_COLUMNS)
+    .returning(ITEM_COLUMNS)
     .executeTakeFirstOrThrow();
-  await recordAudit(transaction, clock, audit(context, 'issue.created', row.id));
-  return { issue: toIssue(row), told: await tellAssignee(transaction, inbox, context, row) };
+  await recordAudit(transaction, clock, audit(context, 'work_item.created', row.id));
+  return { item: toWorkItem(row), told: await tellAssignee(transaction, inbox, context, row) };
 };
 
-/** The workspace's issues, newest first, from the one before `query.before`, of one status if asked. */
-export const issuePage = async (
-  executor: IssuesDb,
+/** The workspace's items, newest first, from the one before `query.before`, of one state if asked; with `project=none`, only the items in no project, which is every item until projects hold items. */
+export const workItemPage = async (
+  executor: ProjectsDb,
   context: WorkspaceContext,
-  query: IssueQuery,
-): Promise<IssuePage> => {
+  query: WorkItemQuery,
+): Promise<WorkItemPage> => {
   const limit = limitOf(query);
   let statement = executor
-    .selectFrom('issues')
-    .select(ISSUE_COLUMNS)
+    .selectFrom('work_items')
+    .select(ITEM_COLUMNS)
     .where('workspace_id', '=', context.workspaceId)
     .orderBy('id', 'desc')
     .limit(limit + 1);
-  if (query.status !== undefined) statement = statement.where('status', '=', query.status);
+  if (query.state !== undefined) statement = statement.where('state', '=', query.state);
   if (query.before !== undefined) statement = statement.where('id', '<', query.before);
   const rows = await statement.execute();
   const page = rows.slice(0, limit);
   return {
-    data: page.map(toIssue),
+    data: page.map(toWorkItem),
     nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null,
   };
 };
 
-export const updateIssue = async (
-  transaction: IssuesTx,
+export const updateWorkItem = async (
+  transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
-  issueId: string,
-  input: UpdateIssueRequest,
+  itemId: string,
+  input: UpdateWorkItemRequest,
   inbox: NotificationSink,
-): Promise<IssueWrite> => {
-  requireIssueId(issueId);
+): Promise<WorkItemWrite> => {
+  requireItemId(itemId);
   const changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),
-    ...(input.status === undefined ? {} : { status: input.status }),
+    ...(input.state === undefined ? {} : { state: input.state }),
     ...(input.assigneeId === undefined ? {} : { assignee_id: input.assigneeId }),
   };
   if (input.assigneeId !== undefined && input.assigneeId !== null) {
     await requireAssignable(transaction, context, input.assigneeId);
   }
   const before = await transaction
-    .selectFrom('issues')
-    .select(['status', 'assignee_id'])
-    .where('id', '=', issueId)
+    .selectFrom('work_items')
+    .select(['state', 'assignee_id'])
+    .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
     .forUpdate()
     .executeTakeFirst();
-  if (before === undefined) throw issueNotFound();
+  if (before === undefined) throw itemNotFound();
   const row = await transaction
-    .updateTable('issues')
+    .updateTable('work_items')
     .set({ ...changes, updated_at: clock.now() })
     // By id alone: the row is this workspace's and locked above.
-    .where('id', '=', issueId)
-    .returning(ISSUE_COLUMNS)
+    .where('id', '=', itemId)
+    .returning(ITEM_COLUMNS)
     .executeTakeFirst();
-  if (row === undefined) throw issueNotFound();
-  if (row.status !== before.status) {
+  if (row === undefined) throw itemNotFound();
+  if (row.state !== before.state) {
     await recordAudit(
       transaction,
       clock,
-      audit(context, 'issue.status_changed', row.id, { from: before.status, to: row.status }),
+      audit(context, 'work_item.status_changed', row.id, { from: before.state, to: row.state }),
     );
   }
   if (row.assignee_id !== before.assignee_id) {
     await recordAudit(
       transaction,
       clock,
-      audit(context, 'issue.assigned', row.id, {
+      audit(context, 'work_item.assigned', row.id, {
         from: before.assignee_id ?? '',
         to: row.assignee_id ?? '',
       }),
     );
   }
-  // Told only when the assignee changed: a retitle or a status change tells nobody.
+  // Told only when the assignee changed: a retitle or a change of state tells nobody.
   const told =
     row.assignee_id === before.assignee_id
       ? []
       : await tellAssignee(transaction, inbox, context, row);
-  return { issue: toIssue(row), told };
+  return { item: toWorkItem(row), told };
 };
 
-/** The permission to delete an issue somebody else made, as the manifest declares it (`module.ts`). */
-export const ISSUES_DELETE_ANY = 'issues.delete-any';
+/** The permission to delete an item somebody else made, as the manifest declares it (`module.ts`). */
+export const PROJECTS_DELETE_ANY = 'projects.delete-any';
 
-/** Whether the caller may delete an issue: the one who made it, or whoever holds the permission to delete any. */
+/** Whether the caller may delete an item: the one who made it, or whoever holds the permission to delete any. */
 const mayDelete = (
   permissions: PermissionTable,
   context: WorkspaceContext,
   createdBy: string | null,
-): boolean => permissions.holds(context.role, ISSUES_DELETE_ANY) || createdBy === context.userId;
+): boolean => permissions.holds(context.role, PROJECTS_DELETE_ANY) || createdBy === context.userId;
 
-export const deleteIssue = async (
-  transaction: IssuesTx,
+export const deleteWorkItem = async (
+  transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
   permissions: PermissionTable,
-  issueId: string,
+  itemId: string,
 ): Promise<void> => {
-  requireIssueId(issueId);
-  const issue = await transaction
-    .selectFrom('issues')
+  requireItemId(itemId);
+  const item = await transaction
+    .selectFrom('work_items')
     .select('created_by')
-    .where('id', '=', issueId)
+    .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
     .forUpdate()
     .executeTakeFirst();
-  if (issue === undefined) throw issueNotFound();
-  if (!mayDelete(permissions, context, issue.created_by)) {
+  if (item === undefined) throw itemNotFound();
+  if (!mayDelete(permissions, context, item.created_by)) {
     throw new AppError({
       code: 'FORBIDDEN',
-      message: 'Only the one who made an issue, or an owner or an admin, can delete it.',
+      message: 'Only the one who made an item, or an owner or an admin, can delete it.',
     });
   }
-  await transaction.deleteFrom('issues').where('id', '=', issueId).execute();
-  await recordAudit(transaction, clock, audit(context, 'issue.deleted', issueId));
+  await transaction.deleteFrom('work_items').where('id', '=', itemId).execute();
+  await recordAudit(transaction, clock, audit(context, 'work_item.deleted', itemId));
 };

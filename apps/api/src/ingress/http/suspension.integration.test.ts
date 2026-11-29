@@ -4,7 +4,7 @@
  * session and the search stop naming it; nothing it holds is deleted; and lifting the stop brings everything back. The stop is
  * read through the real cache over the real table, so what is shown is what a second node would do, which asks the same table.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Type } from '@sinclair/typebox';
@@ -24,7 +24,7 @@ import {
   type Composition,
 } from '../../composition';
 import { chatModule } from '../../features/chat/module';
-import { issuesModule } from '../../features/issues/module';
+import { projectsModule } from '../../features/projects/module';
 import { fixedClock } from '../../platform/clock';
 import { createLogger } from '../../platform/logging';
 import { renderMetrics, serverMetrics, moduleSuspendedFamily } from '../../platform/metrics';
@@ -143,7 +143,7 @@ const endpointsOf = (
     versionId: fresh(),
     incidentId: fresh(),
     bookmarkId: fresh(),
-    issueId: fresh(),
+    itemId: fresh(),
     webhookId: fresh(),
     outgoingWebhookId: fresh(),
     deliveryId: fresh(),
@@ -165,11 +165,11 @@ const endpointsOf = (
   });
 };
 
-const issuesIn = async (db: Executor, workspaceId: string): Promise<number> =>
+const itemsIn = async (db: Executor, workspaceId: string): Promise<number> =>
   Number(
     (
       await db
-        .selectFrom('issues')
+        .selectFrom('work_items')
         .select((eb) => eb.fn.countAll().as('rows'))
         .where('workspace_id', '=', workspaceId)
         .executeTakeFirstOrThrow()
@@ -217,21 +217,26 @@ describe('integration: every endpoint of a stopped module', () => {
       const node = aNode(db);
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(node, owner);
-      const made = await node.call('POST', `/api/workspaces/${workspaceId}/issues`, owner, {
+      const made = await node.call('POST', `/api/workspaces/${workspaceId}/work-items`, owner, {
         title: 'Kept',
       });
       expect(made.status).toBe(201);
 
-      await stop(db, 'issues');
+      await stop(db, 'projects');
       node.advance(SUSPENSION_TTL_MS);
-      expect((await node.call('GET', `/api/workspaces/${workspaceId}/issues`, owner)).status).toBe(
-        404,
-      );
-      expect(await issuesIn(db, workspaceId)).toBe(1);
+      expect(
+        (await node.call('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, owner))
+          .status,
+      ).toBe(404);
+      expect(await itemsIn(db, workspaceId)).toBe(1);
 
-      await db.deleteFrom('suspended_modules').where('module', '=', 'issues').execute();
+      await db.deleteFrom('suspended_modules').where('module', '=', 'projects').execute();
       node.advance(SUSPENSION_TTL_MS);
-      const back = await node.call('GET', `/api/workspaces/${workspaceId}/issues`, owner);
+      const back = await node.call(
+        'GET',
+        `/api/workspaces/${workspaceId}/work-items?project=none`,
+        owner,
+      );
       expect(back.status).toBe(200);
       expect(JSON.stringify(back.body)).toContain('Kept');
     });
@@ -244,11 +249,11 @@ describe('integration: a change reaches a node by itself, within the TTL', () =>
       const node = aNode(db);
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(node, owner);
-      const path = `/api/workspaces/${workspaceId}/issues`;
+      const path = `/api/workspaces/${workspaceId}/work-items?project=none`;
       expect((await node.call('GET', path, owner)).status).toBe(200);
 
       // Written by another node, or by the command: this one is told by nothing but the table.
-      await stop(db, 'issues');
+      await stop(db, 'projects');
       node.advance(SUSPENSION_TTL_MS - 1);
       expect((await node.call('GET', path, owner)).status).toBe(200);
       node.advance(1);
@@ -261,10 +266,10 @@ describe('integration: a change reaches a node by itself, within the TTL', () =>
       const [one, two] = [aNode(db), aNode(db)];
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(one, owner);
-      await stop(db, 'issues');
+      await stop(db, 'projects');
       one.advance(SUSPENSION_TTL_MS);
       two.advance(SUSPENSION_TTL_MS);
-      const path = `/api/workspaces/${workspaceId}/issues`;
+      const path = `/api/workspaces/${workspaceId}/work-items?project=none`;
       expect((await one.call('GET', path, owner)).status).toBe(404);
       expect((await two.call('GET', path, owner)).status).toBe(404);
     });
@@ -286,13 +291,13 @@ describe('integration: what a client is told while a module is stopped', () => {
         modules: string[];
         memberships: Listed[];
       };
-      expect(before.modules).toContain('issues');
+      expect(before.modules).toContain('projects');
 
-      await stop(db, 'issues');
+      await stop(db, 'projects');
       node.advance(SUSPENSION_TTL_MS);
       await node.suspension.fresh();
       const me = (await node.call('GET', '/api/me', owner)).body as typeof before;
-      expect(me.modules).not.toContain('issues');
+      expect(me.modules).not.toContain('projects');
       expect(me.modules).toContain('chat');
       expect(me.memberships.find(({ workspace }) => workspace.id === workspaceId)?.modules).toEqual(
         ['chat'],
@@ -305,7 +310,7 @@ describe('integration: what a client is told while a module is stopped', () => {
       const found = await node.call('GET', `/api/workspaces/${workspaceId}/find?q=anything`, owner);
       expect(found.status).toBe(200);
       const skipped = (found.body as { skipped: { source: string; reason: string }[] }).skipped;
-      for (const source of issuesModule.manifest.searchSources) {
+      for (const source of projectsModule.manifest.searchSources) {
         expect(skipped).toContainEqual({ source, reason: 'off' });
       }
     });
@@ -326,10 +331,10 @@ describe('integration: what a client is told while a module is stopped', () => {
       await node.suspension.fresh();
       expect((await capabilities())['scheduledMessages']).toBe(false);
       const page = renderMetrics(node.metrics, [
-        moduleSuspendedFamily(['chat', 'issues'], node.suspension.current()),
+        moduleSuspendedFamily(['chat', 'projects'], node.suspension.current()),
       ]);
       expect(page).toContain('purlay_module_suspended{module="chat"} 1');
-      expect(page).toContain('purlay_module_suspended{module="issues"} 0');
+      expect(page).toContain('purlay_module_suspended{module="projects"} 0');
     });
   });
 });
@@ -340,7 +345,7 @@ describe('integration: the core goes on', () => {
       const node = aNode(db);
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(node, owner);
-      for (const module of [chatModule, issuesModule]) await stop(db, module.manifest.id);
+      for (const module of [chatModule, projectsModule]) await stop(db, module.manifest.id);
       node.advance(SUSPENSION_TTL_MS);
       expect((await node.call('GET', '/api/me', owner)).status).toBe(200);
       expect((await node.call('GET', `/api/workspaces/${workspaceId}/members`, owner)).status).toBe(
@@ -379,7 +384,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
     await db
       .selectFrom('suspended_modules')
       .select(['module', 'reason', 'source', 'suspended_by'])
-      .where('module', 'in', ['issues', 'chat'])
+      .where('module', 'in', ['projects', 'chat'])
       .execute();
 
   test('only the server administrator writes: an owner, a member and nobody get one answer, and nothing is written', async () => {
@@ -389,7 +394,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       await aWorkspaceOf(node, owner);
       const answers: string[] = [];
       for (const who of [owner, null]) {
-        const answer = await node.call('POST', stopPath('issues'), who, {
+        const answer = await node.call('POST', stopPath('projects'), who, {
           state: 'suspended',
           reason: 'nope',
         });
@@ -410,17 +415,18 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       const [first, second] = [await aWorkspaceOf(node, owner), await aWorkspaceOf(node, owner)];
       for (const workspaceId of [first, second])
         expect(
-          (await node.call('GET', `/api/workspaces/${workspaceId}/issues`, owner)).status,
+          (await node.call('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, owner))
+            .status,
         ).toBe(200);
 
       for (let again = 0; again < 2; again += 1) {
-        const stopped = await node.call('POST', stopPath('issues'), admin, {
+        const stopped = await node.call('POST', stopPath('projects'), admin, {
           state: 'suspended',
           reason: 'leaks rows between tickets',
         });
         expect(stopped.status).toBe(200);
         expect(stopped.body).toEqual({
-          module: 'issues',
+          module: 'projects',
           state: 'suspended',
           changed: again === 0,
           alsoAffected: [],
@@ -429,11 +435,12 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       // No wait for the TTL on the node that wrote it, and every workspace at once.
       for (const workspaceId of [first, second])
         expect(
-          (await node.call('GET', `/api/workspaces/${workspaceId}/issues`, owner)).status,
+          (await node.call('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, owner))
+            .status,
         ).toBe(404);
       expect(await rows(db)).toEqual([
         {
-          module: 'issues',
+          module: 'projects',
           reason: 'leaks rows between tickets',
           source: 'operator',
           suspended_by: admin.userId,
@@ -442,7 +449,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       expect(await trail(db)).toEqual([
         {
           action: 'server.module_suspended',
-          target_module: 'issues',
+          target_module: 'projects',
           note: 'leaks rows between tickets',
         },
       ]);
@@ -465,7 +472,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       expect(withoutRequestId(await node.call('GET', '/api/server/modules', owner))).toContain(
         '"status":404',
       );
-      await node.call('POST', stopPath('issues'), admin, {
+      await node.call('POST', stopPath('projects'), admin, {
         state: 'suspended',
         reason: 'leaks rows between tickets',
       });
@@ -473,7 +480,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       const { data } = listed.body as {
         data: { module: string; state: string; reason: string | null; running: boolean }[];
       };
-      expect(data.find(({ module }) => module === 'issues')).toMatchObject({
+      expect(data.find(({ module }) => module === 'projects')).toMatchObject({
         state: 'suspended',
         reason: 'leaks rows between tickets',
         running: true,
@@ -485,7 +492,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
         stopsWith: [],
         stopNeedsForce: true,
       });
-      expect(data.find(({ module }) => module === 'issues')).toMatchObject({
+      expect(data.find(({ module }) => module === 'projects')).toMatchObject({
         stopsWith: [],
         stopNeedsForce: false,
       });
@@ -498,19 +505,23 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       const admin = await anAdmin(db);
       const owner = await aSignedInUser(db, clock, 'Owner');
       const workspaceId = await aWorkspaceOf(node, owner);
-      const made = await node.call('POST', `/api/workspaces/${workspaceId}/issues`, owner, {
+      const made = await node.call('POST', `/api/workspaces/${workspaceId}/work-items`, owner, {
         title: 'Kept',
       });
       expect(made.status).toBe(201);
-      await node.call('POST', stopPath('issues'), admin, {
+      await node.call('POST', stopPath('projects'), admin, {
         state: 'suspended',
         reason: 'incident',
       });
       for (let again = 0; again < 2; again += 1) {
-        const resumed = await node.call('POST', stopPath('issues'), admin, { state: 'running' });
+        const resumed = await node.call('POST', stopPath('projects'), admin, { state: 'running' });
         expect(resumed.body).toMatchObject({ state: 'running', changed: again === 0 });
       }
-      const back = await node.call('GET', `/api/workspaces/${workspaceId}/issues`, owner);
+      const back = await node.call(
+        'GET',
+        `/api/workspaces/${workspaceId}/work-items?project=none`,
+        owner,
+      );
       expect(back.status).toBe(200);
       expect(JSON.stringify(back.body)).toContain('Kept');
       expect(await rows(db)).toEqual([]);
@@ -533,19 +544,23 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
         };
         return [answer.status, Object.keys(error.details?.fields ?? {})];
       };
-      expect(await field('issues', { state: 'suspended' })).toEqual([400, ['reason']]);
-      expect(await field('issues', { state: 'suspended', reason: '   ' })).toEqual([
+      expect(await field('projects', { state: 'suspended' })).toEqual([400, ['reason']]);
+      expect(await field('projects', { state: 'suspended', reason: '   ' })).toEqual([
         400,
         ['reason'],
       ]);
-      expect((await field('issues', { state: 'suspended', reason: 'x'.repeat(201) }))[0]).toBe(400);
+      expect((await field('projects', { state: 'suspended', reason: 'x'.repeat(201) }))[0]).toBe(
+        400,
+      );
       expect(await field('tasks', { state: 'suspended', reason: 'why' })).toEqual([
         400,
         ['module'],
       ]);
-      expect((await field('Issues', { state: 'suspended', reason: 'why' }))[0]).toBe(400);
-      expect((await field('issues', { state: 'paused', reason: 'why' }))[0]).toBe(400);
-      expect((await field('issues', { state: 'suspended', reason: 'why', extra: 1 }))[0]).toBe(400);
+      expect((await field('Projects', { state: 'suspended', reason: 'why' }))[0]).toBe(400);
+      expect((await field('projects', { state: 'paused', reason: 'why' }))[0]).toBe(400);
+      expect((await field('projects', { state: 'suspended', reason: 'why', extra: 1 }))[0]).toBe(
+        400,
+      );
       expect(await field('chat', { state: 'suspended', reason: 'incident' })).toEqual([
         400,
         ['force'],
@@ -565,9 +580,10 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       expect(
         (await node.call('GET', `/api/workspaces/${workspaceId}/channels`, owner)).status,
       ).toBe(404);
-      expect((await node.call('GET', `/api/workspaces/${workspaceId}/issues`, owner)).status).toBe(
-        200,
-      );
+      expect(
+        (await node.call('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, owner))
+          .status,
+      ).toBe(200);
       expect((await node.call('POST', stopPath('chat'), admin, { state: 'running' })).status).toBe(
         200,
       );
@@ -583,7 +599,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       const node = aNode(db, undefined, { suspensionPeersBehind: () => Promise.resolve(behind) });
       const admin = await anAdmin(db);
       const stop = (): Promise<Answer> =>
-        node.call('POST', stopPath('issues'), admin, { state: 'suspended', reason: 'incident' });
+        node.call('POST', stopPath('projects'), admin, { state: 'suspended', reason: 'incident' });
       const refused = await stop();
       expect(refused.status).toBe(409);
       expect(JSON.stringify(refused.body)).toContain('PEERS_BEHIND');
@@ -595,7 +611,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
       // A resume is a lifting of a restriction: a node that is behind loses nothing by it.
       behind = 2;
       expect(
-        (await node.call('POST', stopPath('issues'), admin, { state: 'running' })).status,
+        (await node.call('POST', stopPath('projects'), admin, { state: 'running' })).status,
       ).toBe(200);
     });
   });
@@ -606,7 +622,7 @@ describe('integration: the administrator’s stop and its lifting (D-296)', () =
         suspensionPeersBehind: () => Promise.reject(new Error('Redis is away')),
       });
       const admin = await anAdmin(db);
-      const refused = await node.call('POST', stopPath('issues'), admin, {
+      const refused = await node.call('POST', stopPath('projects'), admin, {
         state: 'suspended',
         reason: 'incident',
       });
@@ -627,14 +643,14 @@ describe('integration: what the application hands a module while it is stopped',
     entitlement: 'always' as const,
   };
   const DROPPED = defineFact({
-    type: 'issues.dropped',
-    owner: 'issues',
+    type: 'projects.dropped',
+    owner: 'projects',
     absent: 'drop',
     schema: Type.Object({ id: Type.String({ maxLength: 36 }) }),
   });
   const HELD = defineFact({
-    type: 'issues.held',
-    owner: 'issues',
+    type: 'projects.held',
+    owner: 'projects',
     absent: { holdDays: 3 },
     schema: Type.Object({ id: Type.String({ maxLength: 36 }) }),
   });
@@ -642,9 +658,9 @@ describe('integration: what the application hands a module while it is stopped',
   const publisher: BundledModule = {
     manifest: {
       ...base,
-      id: 'issues',
-      publishes: ['issues.dropped', 'issues.held'],
-      notifications: [{ type: 'issue_made', needsYou: false, pushed: false, mailed: false }],
+      id: 'projects',
+      publishes: ['projects.dropped', 'projects.held'],
+      notifications: [{ type: 'work_item_made', needsYou: false, pushed: false, mailed: false }],
     },
     routes: (dependencies) => {
       handed = dependencies;
@@ -655,13 +671,13 @@ describe('integration: what the application hands a module while it is stopped',
     manifest: {
       ...base,
       id: 'chat',
-      optional: ['issues'],
-      degrades: { issues: 'it shows nothing of the issues' },
-      consumes: ['issues.dropped', 'issues.held'],
+      optional: ['projects'],
+      degrades: { projects: 'it shows nothing of the work items' },
+      consumes: ['projects.dropped', 'projects.held'],
     },
     factConsumers: {
-      'issues.dropped': () => Promise.resolve('done'),
-      'issues.held': () => Promise.resolve('done'),
+      'projects.dropped': () => Promise.resolve('done'),
+      'projects.held': () => Promise.resolve('done'),
     },
   };
   const aMember = async (db: Transaction): Promise<{ context: WorkspaceContext }> => {
@@ -700,21 +716,21 @@ describe('integration: what the application hands a module while it is stopped',
         .values({ workspace_id: context.workspaceId, user_id: recipientId, role: 'member' })
         .execute();
       const notice = {
-        kind: 'issue_made',
+        kind: 'work_item_made',
         recipientId,
-        subject: { type: 'issue', id: crypto.randomUUID() },
+        subject: { type: 'work_item', id: crypto.randomUUID() },
         params: {},
       };
       appWithout(db, 'chat');
       expect(await handed?.inbox.notify(db, context, notice)).toMatchObject({ recipientId });
-      appWithout(db, 'issues');
+      appWithout(db, 'projects');
       expect(await handed?.inbox.notify(db, context, notice)).toBeUndefined();
       const kept = await db
         .selectFrom('inbox_entries')
         .select('module')
         .where('workspace_id', '=', context.workspaceId)
         .execute();
-      expect(kept).toEqual([{ module: 'issues' }]);
+      expect(kept).toEqual([{ module: 'projects' }]);
     });
   });
 
@@ -732,7 +748,7 @@ describe('integration: what the application hands a module while it is stopped',
           .execute();
       expect(await rows()).toEqual([]);
       await handed?.publishFact(db, context, HELD, { id: 'a' });
-      expect(await rows()).toEqual([{ consumer: 'chat', type: 'issues.held', state: 'pending' }]);
+      expect(await rows()).toEqual([{ consumer: 'chat', type: 'projects.held', state: 'pending' }]);
     });
   });
 });

@@ -48,7 +48,6 @@ export const AREAS = [
   { name: 'api-chat-integrations', prefixes: ['apps/api/src/features/chat/integrations/'] },
   { name: 'api-chat-messages', prefixes: ['apps/api/src/features/chat/messages/'] },
   { name: 'api-chat-notifications', prefixes: ['apps/api/src/features/chat/notifications/'] },
-  { name: 'api-issues', prefixes: ['apps/api/src/features/issues/'] },
   { name: 'api-projects', prefixes: ['apps/api/src/features/projects/'] },
   { name: 'api-ingress-http', prefixes: ['apps/api/src/ingress/http/'] },
   {

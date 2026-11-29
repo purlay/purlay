@@ -13,10 +13,10 @@ import { MAX_FRAME_BYTES, PAGE_LIMIT } from '@purlay/types';
 import { STARVATION_FACTOR } from './cli/budget-latency';
 import { bundledModules } from './composition';
 import {
-  ISSUES_QUEUE_TIMEOUT_MS,
-  ISSUES_STATEMENT_TIMEOUT_MS,
   POOL_SHARE_DIVISOR,
-} from './features/issues/budget';
+  PROJECTS_QUEUE_TIMEOUT_MS,
+  PROJECTS_STATEMENT_TIMEOUT_MS,
+} from './features/projects/budget';
 import { AUTH_BUDGET, WRITE_BUDGET } from './ingress/http/rate-limit';
 import { JSON_BODY_MAX_BYTES } from './ingress/http/edge';
 import { OUTBOX_PENDING_MAX_DEFAULT } from './platform/config';
@@ -206,9 +206,9 @@ const manifestOf = (id: string): ModuleManifest => {
   if (found === undefined) throw new Error(`no module ${id}`);
   return found;
 };
-const issuesDeadline = manifestOf('issues').deadline;
-const issuesDeadlineMs =
-  issuesDeadline !== undefined && 'ms' in issuesDeadline ? issuesDeadline.ms : -1;
+const projectsDeadline = manifestOf('projects').deadline;
+const projectsDeadlineMs =
+  projectsDeadline !== undefined && 'ms' in projectsDeadline ? projectsDeadline.ms : -1;
 const poolOfTen = (id: string): BudgetLimits => {
   const { budget } = manifestOf(id);
   if ('none' in budget) throw new Error(`${id} has no pool share`);
@@ -242,15 +242,15 @@ const texts = {
 const CLAIMS: readonly Claim[] = [
   {
     doc: 'api',
-    pattern: /\((\d+) s by default, (\d+) s for issues\)/,
-    expected: [seconds(DEFAULT_DEADLINE_MS), seconds(issuesDeadlineMs)],
-    what: 'API.md 504: the default deadline and the issues deadline',
+    pattern: /\((\d+) s by default, (\d+) s for projects\)/,
+    expected: [seconds(DEFAULT_DEADLINE_MS), seconds(projectsDeadlineMs)],
+    what: 'API.md 504: the default deadline and the projects deadline',
   },
   {
     doc: 'modules',
-    pattern: /`deadline` in the manifest: (\d+) s by default, (\d+) s for issues/,
-    expected: [seconds(DEFAULT_DEADLINE_MS), seconds(issuesDeadlineMs)],
-    what: 'MODULES.md §7: the default deadline and the issues deadline',
+    pattern: /`deadline` in the manifest: (\d+) s by default, (\d+) s for projects/,
+    expected: [seconds(DEFAULT_DEADLINE_MS), seconds(projectsDeadlineMs)],
+    what: 'MODULES.md §7: the default deadline and the projects deadline',
   },
   {
     doc: 'modules',
@@ -290,15 +290,15 @@ const CLAIMS: readonly Claim[] = [
   },
   {
     doc: 'modules',
-    pattern: /`features\/issues\/budget.ts`\): a (\w+) of `DATABASE_POOL_MAX`/,
+    pattern: /`features\/projects\/budget.ts`\): a (\w+) of `DATABASE_POOL_MAX`/,
     expected: [POOL_SHARE_DIVISOR],
-    what: 'MODULES.md §7: issues take 1/n of the pool',
+    what: 'MODULES.md §7: projects take 1/n of the pool',
   },
   {
     doc: 'modules',
     pattern: /a queue timeout of (\w+) second and a statement limit of (\w+)\./,
-    expected: [ISSUES_QUEUE_TIMEOUT_MS / 1000, ISSUES_STATEMENT_TIMEOUT_MS / 1000],
-    what: 'MODULES.md §7: issues queue timeout and statement limit, in seconds',
+    expected: [PROJECTS_QUEUE_TIMEOUT_MS / 1000, PROJECTS_STATEMENT_TIMEOUT_MS / 1000],
+    what: 'MODULES.md §7: projects queue timeout and statement limit, in seconds',
   },
   {
     doc: 'modules',
@@ -323,7 +323,7 @@ const CLAIMS: readonly Claim[] = [
     doc: 'config',
     pattern: /takes at most a (\w+) of it/,
     expected: [POOL_SHARE_DIVISOR],
-    what: 'CONFIG.md DATABASE_POOL_MAX: issues take 1/n of the pool',
+    what: 'CONFIG.md DATABASE_POOL_MAX: projects take 1/n of the pool',
   },
   {
     doc: 'config',

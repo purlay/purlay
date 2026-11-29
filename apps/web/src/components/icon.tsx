@@ -158,7 +158,7 @@ const GoogleMark = (props: React.SVGProps<SVGSVGElement>): React.JSX.Element => 
 const glyphs = {
   channel: Hash,
   channels: MessagesSquare,
-  issues: CircleDot,
+  projects: CircleDot,
   inbox: Inbox,
   'private-channel': Lock,
   search: Search,

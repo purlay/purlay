@@ -1,6 +1,6 @@
 /**
  * `GET /api/workspaces/:workspaceId/find` (D-283 §4, D-285) — the words, asked of every search source of every module that
- * runs and answered as a group for each. The core's, so it answers with chat not run and finds the issues: who may ask is
+ * runs and answered as a group for each. The core's, so it answers with chat not run and finds the work items: who may ask is
  * the workspace's membership, read by the core outside any module's share, and what each source may show is its own query's.
  * `q` is trimmed before it is measured, as search's is: three spaces and a letter are not a search.
  */

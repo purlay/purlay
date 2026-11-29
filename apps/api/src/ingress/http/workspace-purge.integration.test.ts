@@ -8,7 +8,7 @@ import { requireWorkspaceMembership } from '../../platform/tenancy';
  * next, and a run after that doing nothing; a file the store refuses left for `sweep:deletions`, and said.
  * And the catalogue: every table that refers to a workspace is one the erasure empties or the trail keeps.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
@@ -194,7 +194,7 @@ const aLivedInWorkspace = async (
     name: 'mine',
     query: { q: 'question' },
   });
-  await call('POST', `/api/workspaces/${workspaceId}/issues`, owner, {
+  await call('POST', `/api/workspaces/${workspaceId}/work-items`, owner, {
     title: 'Fix the runbook',
     assigneeId: member.userId,
   });
@@ -384,7 +384,6 @@ describe('integration: the workspace purge', () => {
           'github_integrations',
           'inbox_entries',
           'incidents',
-          'issues',
           'mentions',
           'message_shared_jobs',
           'messages',
@@ -395,6 +394,7 @@ describe('integration: the workspace purge', () => {
           'saved_messages',
           'saved_searches',
           'thread_follows',
+          'work_items',
           'workspace_exports',
           'workspace_invitations',
           'workspace_invitation_recipients',

@@ -35,6 +35,8 @@ their platform does. The word is the same.
 | Channel | Channel | Kanal | |
 | Thread | Thread | Thread | Never *konu*, which is a channel's topic (D-348) |
 | Deep Work | Deep Work | Deep Work | The feature's name in both languages, never *Derin Çalışma* (D-348) |
-| Issues | Issues | Sorunlar | A finished issue is *Bitti*, never *Biten* (D-348) |
+| Projects (rail door) | Projects | Projeler | The product name stays *Purlay Projects* |
+| Work item | Item | İş | *Yeni iş*. Never *görev*. A finished item is *Bitti*, never *Biten* (D-348) |
+| No project | No project | Projesiz | The items that belong to no project |
 | Saved items | Saved | Kaydedilenler | |
 | Guest | Guest | Misafir | |

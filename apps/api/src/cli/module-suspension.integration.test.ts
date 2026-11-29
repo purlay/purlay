@@ -54,7 +54,7 @@ const aServer = async (): Promise<{
         await cloned.db
           .selectFrom('suspended_modules')
           .select(['module', 'reason', 'source'])
-          .where('module', 'in', ['issues', 'chat'])
+          .where('module', 'in', ['projects', 'chat'])
           .orderBy('module')
           .execute()
       ).map((row) => `${row.module}:${row.reason}:${row.source}`),
@@ -78,24 +78,24 @@ describe('integration: bun run module:suspend and module:resume', () => {
     const server = await aServer();
     const first = run(
       server.url,
-      ['suspend', 'issues', '--reason', 'leaks rows between tickets'],
+      ['suspend', 'projects', '--reason', 'leaks rows between tickets'],
       {},
     );
     expect(first.code).toBe(0);
-    expect(first.out).toContain('issues stopped');
+    expect(first.out).toContain('projects stopped');
     expect(first.out).toContain('nothing is restarted');
-    const again = run(server.url, ['suspend', 'issues', '--reason', 'other words']);
+    const again = run(server.url, ['suspend', 'projects', '--reason', 'other words']);
     expect(again.code).toBe(0);
     expect(again.out).toContain('(no change)');
-    expect(await server.stopped()).toEqual(['issues:leaks rows between tickets:cli']);
+    expect(await server.stopped()).toEqual(['projects:leaks rows between tickets:cli']);
     expect(await server.trail()).toEqual([
-      'server.module_suspended issues leaks rows between tickets null',
+      'server.module_suspended projects leaks rows between tickets null',
     ]);
 
-    const resumed = run(server.url, ['resume', 'issues']);
+    const resumed = run(server.url, ['resume', 'projects']);
     expect(resumed.code).toBe(0);
-    expect(resumed.out).toContain('issues running again');
-    expect(run(server.url, ['resume', 'issues']).out).toContain('(no change)');
+    expect(resumed.out).toContain('projects running again');
+    expect(run(server.url, ['resume', 'projects']).out).toContain('(no change)');
     expect(await server.stopped()).toEqual([]);
     expect((await server.trail()).map((line) => line.split(' ')[0])).toEqual([
       'server.module_suspended',
@@ -108,15 +108,15 @@ describe('integration: bun run module:suspend and module:resume', () => {
     const unknown = run(server.url, ['suspend', 'tasks', '--reason', 'why']);
     expect(unknown.code).toBe(2);
     expect(unknown.err).toContain('Is not a module this server carries');
-    const noReason = run(server.url, ['suspend', 'issues']);
+    const noReason = run(server.url, ['suspend', 'projects']);
     expect(noReason.code).toBe(2);
     expect(noReason.err).toContain('Is needed to stop a module');
     const chat = run(server.url, ['suspend', 'chat', '--reason', 'incident']);
     expect(chat.code).toBe(2);
     expect(chat.err).toContain('Say --force to mean it');
     expect(run(server.url, []).code).toBe(2);
-    expect(run(server.url, ['suspend', 'issues', '--reason', 'why', '--unknown']).code).toBe(2);
-    expect(run(server.url, ['resume', 'issues', '--force']).code).toBe(2);
+    expect(run(server.url, ['suspend', 'projects', '--reason', 'why', '--unknown']).code).toBe(2);
+    expect(run(server.url, ['resume', 'projects', '--force']).code).toBe(2);
     expect(await server.stopped()).toEqual([]);
     expect(await server.trail()).toEqual([]);
 
@@ -127,14 +127,15 @@ describe('integration: bun run module:suspend and module:resume', () => {
   test('on a clustered server a stop waits for the operator to say every node reads the stops, and a resume does not', async () => {
     const server = await aServer();
     const clustered = { REDIS_URL: 'redis://127.0.0.1:1' };
-    const refused = run(server.url, ['suspend', 'issues', '--reason', 'why'], clustered);
+    const refused = run(server.url, ['suspend', 'projects', '--reason', 'why'], clustered);
     expect(refused.code).toBe(1);
     expect(refused.err).toContain('--cluster-ready');
     expect(await server.stopped()).toEqual([]);
     expect(
-      run(server.url, ['suspend', 'issues', '--reason', 'why', '--cluster-ready'], clustered).code,
+      run(server.url, ['suspend', 'projects', '--reason', 'why', '--cluster-ready'], clustered)
+        .code,
     ).toBe(0);
-    expect(run(server.url, ['resume', 'issues'], clustered).code).toBe(0);
+    expect(run(server.url, ['resume', 'projects'], clustered).code).toBe(0);
     expect(await server.stopped()).toEqual([]);
   }, 60_000);
 });

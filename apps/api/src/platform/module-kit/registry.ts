@@ -200,7 +200,7 @@ const CORE_PERMISSION_NAMES: ReadonlySet<string> = new Set(
   CORE_PERMISSIONS.map((declared) => declared.name),
 );
 const PERMISSION_WORD = /^[a-z][a-z0-9-]*$/;
-const AUDIT_ACTION = /^[a-z][a-z-]*\.[a-z][a-z_]*$/;
+const AUDIT_ACTION = /^[a-z][a-z_-]*\.[a-z][a-z_]*$/;
 
 /**
  * What a module's permissions and audit actions must be: a permission is named `<id>.<what>` so that two modules and the

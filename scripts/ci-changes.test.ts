@@ -70,7 +70,7 @@ describe('the mutations job', () => {
   });
 
   test.each([
-    'scripts/mutations/api-issues.ts',
+    'scripts/mutations/api-projects.ts',
     'scripts/mutations/index.ts',
     'scripts/mutate.ts',
     'scripts/run-mutations.ts',
@@ -83,7 +83,7 @@ describe('the mutations job', () => {
   test('does not run for code a mutation names, documents or another workflow', () => {
     expect(
       needsMutations('pull_request', [
-        'apps/api/src/features/issues/service.ts',
+        'apps/api/src/features/projects/service.ts',
         'scripts/mutations.test.ts',
         'docs/MODULES.md',
         '.github/workflows/mutations.yml',

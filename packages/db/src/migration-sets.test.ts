@@ -37,15 +37,15 @@ describe('the migration sets a MODULES setting names', () => {
 
   test('a list is the sets it names, whatever its spacing and order', () => {
     expect(idsOfSets(' chat ')).toEqual(['chat']);
-    expect(idsOfSets('issues, chat')).toEqual(['chat', 'issues']);
-    expect(idsOfSets('issues')).toEqual(['issues']);
+    expect(idsOfSets('projects, chat')).toEqual(['chat', 'projects']);
+    expect(idsOfSets('projects')).toEqual(['projects']);
   });
 
   test('a setting the API would refuse is refused, never read as the core alone', () => {
     const refused = [
       'CHAT',
       'None',
-      'chat;issues',
+      'chat;projects',
       'chat,calendar',
       'chat,chat',
       ',',
@@ -81,15 +81,18 @@ describe('the migration sets a MODULES setting names', () => {
 });
 
 describe('what a module requires of another', () => {
-  const requires = { chat: [], issues: ['chat'] };
+  const requires = { chat: [], projects: ['chat'] };
 
   test('a selection that leaves a requirement out is refused in the words the API uses, and one that names it is not', () => {
-    expect(() => setsNamedBy('issues', requires)).toThrow(ModulesSettingError);
-    expect(() => setsNamedBy('issues', requires)).toThrow(
-      '"issues" requires "chat", which MODULES does not enable',
+    expect(() => setsNamedBy('projects', requires)).toThrow(ModulesSettingError);
+    expect(() => setsNamedBy('projects', requires)).toThrow(
+      '"projects" requires "chat", which MODULES does not enable',
     );
-    expect(idsOfSets('chat,issues')).toEqual(['chat', 'issues']);
-    expect(setsNamedBy('issues, chat', requires).map((set) => set.id)).toEqual(['chat', 'issues']);
+    expect(idsOfSets('chat,projects')).toEqual(['chat', 'projects']);
+    expect(setsNamedBy('projects, chat', requires).map((set) => set.id)).toEqual([
+      'chat',
+      'projects',
+    ]);
     expect(setsNamedBy('chat', requires).map((set) => set.id)).toEqual(['chat']);
     expect(setsNamedBy(undefined, requires)).toEqual(PRODUCT_MIGRATION_SETS);
     expect(setsNamedBy('none', requires)).toEqual([]);
@@ -135,9 +138,9 @@ describe('the reading of a MODULES setting', () => {
   });
 
   test('returns the trimmed ids in the order given', () => {
-    expect(parseModulesSetting(' issues , chat ', known)).toEqual({
+    expect(parseModulesSetting(' projects , chat ', known)).toEqual({
       kind: 'named',
-      ids: ['issues', 'chat'],
+      ids: ['projects', 'chat'],
     });
     expect(parseModulesSetting(undefined, known)).toEqual({ kind: 'all' });
     expect(parseModulesSetting('none', known)).toEqual({ kind: 'none' });

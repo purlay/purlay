@@ -13,8 +13,8 @@ describe('who owns a route, a job or a socket operation', () => {
     expect(owners.ofRoute('/health')).toBe(CORE_OWNER);
     expect(owners.ofRoute('/auth/*')).toBe(CORE_OWNER);
     expect(owners.ofRoute('/api/channels/:channelId')).toBe('chat');
-    expect(owners.ofRoute('/api/workspaces/:workspaceId/issues')).toBe('issues');
-    expect(owners.ofRoute('/api/workspaces/:workspaceId/issues/:issueId')).toBe('issues');
+    expect(owners.ofRoute('/api/workspaces/:workspaceId/work-items')).toBe('projects');
+    expect(owners.ofRoute('/api/workspaces/:workspaceId/work-items/:itemId')).toBe('projects');
     // The client's catch-all, a request the edge turned away and one nothing matched are no module's.
     for (const route of ['/*', '(edge)', '(unmatched)', '/api/no-such']) {
       expect(owners.ofRoute(route)).toBe(NO_OWNER);

@@ -11,7 +11,7 @@ import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/d
 import { messageId } from '@purlay/types';
 import { bundledModules, compose, composition } from '../../composition';
 import { chatModule } from '../../features/chat/module';
-import { issuesModule } from '../../features/issues/module';
+import { projectsModule } from '../../features/projects/module';
 import { fixedClock } from '../../platform/clock';
 import { theDefaultChannelOf } from '../../testing/channels';
 import { NOW, testDependencies } from '../../testing/doubles';
@@ -122,10 +122,10 @@ describe('integration: an application with no module is the core alone', () => {
     });
   });
 
-  test('with only issues run, chat’s missed-mail setting is the unknown path’s 404, and the core’s own /api/me/* still answers', async () => {
+  test('with only projects run, chat’s missed-mail setting is the unknown path’s 404, and the core’s own /api/me/* still answers', async () => {
     await withRollback(async (db) => {
-      const call = caller(db, compose([issuesModule]));
-      const ada = await aSignedInUser(db, clock, 'issues-only');
+      const call = caller(db, compose([projectsModule]));
+      const ada = await aSignedInUser(db, clock, 'projects-only');
       const unknown = await call('GET', '/api/no-such-thing/x', ada);
       for (const [method, body] of [
         ['GET', undefined],
@@ -317,30 +317,30 @@ describe('integration: an application with no module is the core alone', () => {
         slug,
       });
       const workspaceId = (made.body as { id: string }).id;
-      const issuesPath = `/api/workspaces/${workspaceId}/issues`;
+      const itemsPath = `/api/workspaces/${workspaceId}/work-items`;
       const channelsPath = `/api/workspaces/${workspaceId}/channels`;
       const unknown = (await caller(db, compose([]))('GET', '/api/no-such-thing/x', ada)).body;
 
       const chatOnly = caller(db, compose([chatModule]));
       expect((await chatOnly('GET', channelsPath, ada)).status).toBe(200);
-      expect(await chatOnly('GET', issuesPath, ada)).toEqual({ status: 404, body: unknown });
-      expect(await chatOnly('POST', issuesPath, ada, { title: 'x' })).toEqual({
+      expect(await chatOnly('GET', itemsPath, ada)).toEqual({ status: 404, body: unknown });
+      expect(await chatOnly('POST', itemsPath, ada, { title: 'x' })).toEqual({
         status: 404,
         body: unknown,
       });
-      expect(await chatOnly('DELETE', `${issuesPath}/${workspaceId}`, null)).toEqual({
+      expect(await chatOnly('DELETE', `${itemsPath}/${workspaceId}`, null)).toEqual({
         status: 404,
         body: unknown,
       });
 
-      const issuesOnly = caller(db, compose([issuesModule]));
-      expect((await issuesOnly('GET', issuesPath, ada)).status).toBe(200);
-      expect(await issuesOnly('GET', channelsPath, ada)).toEqual({ status: 404, body: unknown });
-      expect((await issuesOnly('GET', issuesPath, null)).status).toBe(401);
+      const projectsOnly = caller(db, compose([projectsModule]));
+      expect((await projectsOnly('GET', `${itemsPath}?project=none`, ada)).status).toBe(200);
+      expect(await projectsOnly('GET', channelsPath, ada)).toEqual({ status: 404, body: unknown });
+      expect((await projectsOnly('GET', itemsPath, null)).status).toBe(401);
 
       const coreOnly = caller(db, compose([]));
-      expect(await coreOnly('GET', issuesPath, ada)).toEqual({ status: 404, body: unknown });
-      expect(await coreOnly('GET', issuesPath, null)).toEqual({ status: 404, body: unknown });
+      expect(await coreOnly('GET', itemsPath, ada)).toEqual({ status: 404, body: unknown });
+      expect(await coreOnly('GET', itemsPath, null)).toEqual({ status: 404, body: unknown });
     });
   });
 });

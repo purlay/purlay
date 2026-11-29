@@ -59,7 +59,7 @@ export const noPushNotices: PushNotices = {
   canDeliver: () => Promise.resolve(false),
 };
 
-/** What a push says of a module's notice in the core's inbox, and where in the workspace it lands (`path`, without a slash). */
+/** What a push says of a module's notice in the core's inbox, and where in the workspace it lands (`path`, without a leading slash). */
 interface NoticeSaying {
   readonly body: string;
   readonly path: string;

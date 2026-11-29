@@ -9,7 +9,7 @@
 import { AppError } from './errors';
 import type { ModuleManifest } from './module-kit/manifest';
 
-/** Past the pool's wait (3 s) and any statement a module may run (5 s for issues), and under the pool's own 30 s. */
+/** Past the pool's wait (3 s) and any statement a module may run (5 s for projects), and under the pool's own 30 s. */
 export const DEFAULT_DEADLINE_MS = 20_000;
 
 /** The deadline of each module of a build in milliseconds, `undefined` for one that declared `none`. */

@@ -9,7 +9,7 @@ import { requireWorkspaceMembership } from '../../platform/tenancy';
  * word, name or address of anybody else's, not the deleted message, and none of pat's secrets. The
  * classification is bound to the catalogue: a table or a column nobody decided on fails here.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
@@ -160,13 +160,13 @@ const footprint = async (
       then_level: 'all',
     })
     .execute();
-  // An issue they made, given to somebody else, and the issue somebody else made for them: only the first is theirs.
+  // A work item they made, given to somebody else, and the item somebody else made for them: only the first is theirs.
   await db
-    .insertInto('issues')
+    .insertInto('work_items')
     .values({
       id: messageId(next()),
       workspace_id: room.workspaceId,
-      title: `${words} issue`,
+      title: `${words} item`,
       assignee_id: null,
       created_by: who.userId,
     })
@@ -308,10 +308,10 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
         id: messageId(next()),
         workspace_id: a.workspaceId,
         user_id: (told as Member).userId,
-        module: 'issues',
-        kind: 'issue_assigned',
+        module: 'projects',
+        kind: 'work_item_assigned',
         actor_id: qui.userId,
-        subject_type: 'issue',
+        subject_type: 'work_item',
         subject_id: crypto.randomUUID(),
         params: JSON.stringify({ title }),
         created_at: NOW,
@@ -700,7 +700,8 @@ describe('integration: a person’s export that fails', () => {
  * by changing this, in the same pull request, with the reason. (`google_made` is the Google sign-in change's: a column of
  * `users` it added to a person's own export after this was first frozen; `away_chosen` is away presence's, D-257;
  * `message_attachments` is chat's link of a file to its message and channel, which `attachments` carried as two
- * columns until chat/0005; `inbox_entries` is the core's inbox of what modules told a person, D-286.)
+ * columns until chat/0005; `inbox_entries` is the core's inbox of what modules told a person, D-286; `work_items` is issues' table as projects
+ * holds it, its `status` now `state`, D-364.)
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 const FROZEN_SHAPE: Record<string, unknown> = {
@@ -726,7 +727,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_level_timers',
     'thread_follows',
     'channel_bookmarks',
-    'issues',
+    'work_items',
   ],
   files: [
     'attachments.ndjson',
@@ -739,7 +740,6 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_read_scopes.ndjson',
     'channels.ndjson',
     'inbox_entries.ndjson',
-    'issues.ndjson',
     'manifest.json',
     'message_attachments.ndjson',
     'messages.ndjson',
@@ -749,6 +749,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'thread_follows.ndjson',
     'thread_reads.ndjson',
     'users.ndjson',
+    'work_items.ndjson',
     'workspace_invitation_mail_attempts.ndjson',
     'workspace_invitation_recipients.ndjson',
     'workspace_members.ndjson',
@@ -958,14 +959,14 @@ const FROZEN_SHAPE: Record<string, unknown> = {
       rows: 2,
       columns: ['added_at', 'added_by', 'channel_id', 'id', 'title', 'url', 'workspace_id'],
     },
-    issues: {
+    work_items: {
       rows: 2,
       columns: [
         'body',
         'created_at',
         'created_by',
         'id',
-        'status',
+        'state',
         'title',
         'updated_at',
         'workspace_id',

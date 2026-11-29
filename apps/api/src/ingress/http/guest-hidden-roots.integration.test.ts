@@ -272,7 +272,7 @@ describe('integration: restricted guest thread containers', () => {
         else if (policy === 'module')
           await db
             .updateTable('workspace_members')
-            .set({ guest_modules: ['issues'] })
+            .set({ guest_modules: ['projects'] })
             .where('workspace_id', '=', value.workspaceId)
             .where('user_id', '=', value.guestId)
             .execute();

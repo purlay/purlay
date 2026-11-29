@@ -15,8 +15,6 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
-export type IssueStatus = "done" | "open";
-
 export type Json = JsonValue;
 
 export type JsonArray = JsonValue[];
@@ -42,6 +40,8 @@ export type ScheduledMessageState = "failed" | "pending" | "sent";
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type UserRole = "admin" | "member" | "owner";
+
+export type WorkItemState = "done" | "open";
 
 export interface Accounts {
   access_token: string | null;
@@ -417,18 +417,6 @@ export interface InvitationPassports {
   kind: string;
 }
 
-export interface Issues {
-  assignee_id: string | null;
-  body: Generated<string>;
-  created_at: Generated<Timestamp>;
-  created_by: string | null;
-  id: string;
-  status: Generated<IssueStatus>;
-  title: string;
-  updated_at: Generated<Timestamp>;
-  workspace_id: string;
-}
-
 export interface JobRuns {
   consecutive_failures: Generated<number>;
   job_name: string;
@@ -648,13 +636,6 @@ export interface PinnedMessages {
   message_id: string;
   pinned_at: Generated<Timestamp>;
   pinned_by: string | null;
-  workspace_id: string;
-}
-
-export interface Projects {
-  created_at: Generated<Timestamp>;
-  id: string;
-  title: string;
   workspace_id: string;
 }
 
@@ -1006,6 +987,18 @@ export interface WebhookDeliveryAttempts {
   error: string | null;
   id: string;
   status: number | null;
+}
+
+export interface WorkItems {
+  assignee_id: string | null;
+  body: Generated<string>;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: string;
+  state: Generated<WorkItemState>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
 }
 
 export interface WorkspaceAccessGroupMembers {
@@ -1550,7 +1543,6 @@ export interface DB {
   incidents: Incidents;
   incoming_webhooks: IncomingWebhooks;
   invitation_passports: InvitationPassports;
-  issues: Issues;
   job_runs: JobRuns;
   link_previews: LinkPreviews;
   mentions: Mentions;
@@ -1571,7 +1563,6 @@ export interface DB {
   outgoing_webhooks: OutgoingWebhooks;
   personal_exports: PersonalExports;
   pinned_messages: PinnedMessages;
-  projects: Projects;
   push_deliveries: PushDeliveries;
   push_intents: PushIntents;
   push_notice_budgets: PushNoticeBudgets;
@@ -1598,6 +1589,7 @@ export interface DB {
   verifications: Verifications;
   webhook_deliveries: WebhookDeliveries;
   webhook_delivery_attempts: WebhookDeliveryAttempts;
+  work_items: WorkItems;
   workspace_access_group_members: WorkspaceAccessGroupMembers;
   workspace_access_groups: WorkspaceAccessGroups;
   workspace_access_policies: WorkspaceAccessPolicies;

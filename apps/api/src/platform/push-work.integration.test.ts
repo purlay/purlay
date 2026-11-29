@@ -21,7 +21,7 @@ const notice = (userId: string, workspaceId: string, createdAt: Date = NOW): Pus
   recordId: crypto.randomUUID(),
   workspaceId,
   userId,
-  module: 'issues',
+  module: 'projects',
   kind: 'assignment',
   createdAt,
 });

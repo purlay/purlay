@@ -104,9 +104,9 @@ const told = async (
       id,
       workspace_id: workspaceId,
       user_id: who.userId,
-      module: options.module ?? 'issues',
-      kind: 'issue_assigned',
-      subject_type: 'issue',
+      module: options.module ?? 'projects',
+      kind: 'work_item_assigned',
+      subject_type: 'work_item',
       subject_id: crypto.randomUUID(),
       params: JSON.stringify({ title: options.title ?? 'Fix the build' }),
       created_at: at,
@@ -131,7 +131,12 @@ describe('integration: the core’s inbox over HTTP', () => {
       expect(Value.Check(InboxPage, answer.body)).toBe(true);
       expect(answer.body).toMatchObject({
         data: [
-          { id: mine, module: 'issues', kind: 'issue_assigned', params: { title: 'for ada' } },
+          {
+            id: mine,
+            module: 'projects',
+            kind: 'work_item_assigned',
+            params: { title: 'for ada' },
+          },
         ],
         nextCursor: null,
         unreadCount: 1,
@@ -267,12 +272,12 @@ describe('integration: the core’s inbox over HTTP', () => {
     await withRollback(async (db) => {
       const ada = await aSignedInUser(db, clock, 'ada');
       const workspaceId = await aWorkspace(db, [ada]);
-      const issues = await told(db, workspaceId, ada, { module: 'issues' });
-      const withIssues = caller(db);
+      const items = await told(db, workspaceId, ada, { module: 'projects' });
+      const withProjects = caller(db);
       const without = caller(db, 'chat');
       const none = caller(db, 'none');
-      expect((await withIssues('GET', inbox(workspaceId), ada)).body).toMatchObject({
-        data: [{ id: issues }],
+      expect((await withProjects('GET', inbox(workspaceId), ada)).body).toMatchObject({
+        data: [{ id: items }],
         unreadCount: 1,
       });
       expect((await without('GET', inbox(workspaceId), ada)).body).toEqual({
@@ -285,8 +290,8 @@ describe('integration: the core’s inbox over HTTP', () => {
         204,
       );
       // Still there, and still unread, for the day the module runs again.
-      expect((await withIssues('GET', inbox(workspaceId), ada)).body).toMatchObject({
-        data: [{ id: issues, readAt: null }],
+      expect((await withProjects('GET', inbox(workspaceId), ada)).body).toMatchObject({
+        data: [{ id: items, readAt: null }],
         unreadCount: 1,
       });
     });

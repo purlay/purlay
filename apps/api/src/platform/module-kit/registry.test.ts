@@ -76,12 +76,12 @@ describe('a module a workspace is granted', () => {
 describe('the setting', () => {
   const registry = moduleRegistry([
     module('chat'),
-    module('issues', { optional: ['chat'] }),
+    module('tickets', { optional: ['chat'] }),
     module('notes'),
   ]);
 
   test('unset is every module the build has, partners first', () => {
-    expect(idsOf(registry.resolve(undefined))).toEqual(['chat', 'notes', 'issues']);
+    expect(idsOf(registry.resolve(undefined))).toEqual(['chat', 'notes', 'tickets']);
   });
 
   test('blank is unset, which is every module; none is the core alone', () => {
@@ -92,13 +92,13 @@ describe('the setting', () => {
   });
 
   test('names a subset, and a module runs without a partner it only uses', () => {
-    expect(idsOf(registry.resolve('issues'))).toEqual(['issues']);
+    expect(idsOf(registry.resolve('tickets'))).toEqual(['tickets']);
     expect(idsOf(registry.resolve(' notes , chat '))).toEqual(['chat', 'notes']);
   });
 
   test('says every problem at once: an unknown id, a repeat and an empty item', () => {
     expect(problemsOf(() => registry.resolve('chat,wiki,chat,,notes'))).toEqual([
-      'MODULES names "wiki", which this build does not have (it has: chat, issues, notes)',
+      'MODULES names "wiki", which this build does not have (it has: chat, tickets, notes)',
       'MODULES names "chat" twice',
       'MODULES has an empty item: a doubled or trailing comma',
     ]);
@@ -403,21 +403,21 @@ describe('a module’s share of the database (D-250 rule 7)', () => {
   test('a manifest that does not say it does not compile, and the registry refuses it by id', () => {
     // @ts-expect-error a manifest without `budget` is not a ModuleManifest
     const incomplete: ModuleManifest = {
-      id: 'issues',
+      id: 'tickets',
       requires: [],
       optional: [],
       degrades: {},
       provides: [],
     };
     expect(problemsOf(() => moduleRegistry([incomplete]))).toEqual([
-      '"issues" does not say what it may take of the database: give it a `budget`, a share of the pool or `none` with the reason',
+      '"tickets" does not say what it may take of the database: give it a `budget`, a share of the pool or `none` with the reason',
     ]);
   });
 
   test('`none` with no reason is refused: leaving the share out must be said, and said why', () => {
     expect(
-      problemsOf(() => moduleRegistry([module('issues', { budget: { none: '  ' } })])),
-    ).toEqual(['"issues" declares `budget: none` without a reason']);
+      problemsOf(() => moduleRegistry([module('tickets', { budget: { none: '  ' } })])),
+    ).toEqual(['"tickets" declares `budget: none` without a reason']);
   });
 
   test('a share must give the module a connection and leave the others one, for every pool size', () => {
@@ -434,30 +434,30 @@ describe('a module’s share of the database (D-250 rule 7)', () => {
       problemsOf(() =>
         moduleRegistry([
           module(
-            'issues',
+            'tickets',
             sharing(() => 0),
           ),
         ]),
       ),
     ).toEqual([
-      '"issues" has a share of 0 connections in a pool of 1: it needs at least one, and the others one too (a pool of one has none to leave)',
+      '"tickets" has a share of 0 connections in a pool of 1: it needs at least one, and the others one too (a pool of one has none to leave)',
     ]);
     expect(
       problemsOf(() =>
         moduleRegistry([
           module(
-            'issues',
+            'tickets',
             sharing((pool) => pool),
           ),
         ]),
       ),
     ).toEqual([
-      '"issues" has a share of 2 connections in a pool of 2: it needs at least one, and the others one too (a pool of one has none to leave)',
+      '"tickets" has a share of 2 connections in a pool of 2: it needs at least one, and the others one too (a pool of one has none to leave)',
     ]);
     expect(() =>
       moduleRegistry([
         module(
-          'issues',
+          'tickets',
           sharing((pool) => Math.max(1, pool - 1)),
         ),
       ]),
@@ -543,6 +543,11 @@ describe('the permissions and audit actions a module declares', () => {
         ]),
       ),
     ).toEqual(['"notes" lists the audit action "Created", which is not like "issue.created"']);
+    expect(() =>
+      moduleRegistry([
+        notes({ auditActions: [{ read: 'notes.publish', actions: ['work_item.created'] }] }),
+      ]),
+    ).not.toThrow();
   });
 });
 
@@ -574,20 +579,20 @@ describe('the notification kinds and search sources a module declares', () => {
 
 describe('a module’s deadline (D-270)', () => {
   test('is left out, a whole number of milliseconds a client could wait for, or `none` with a reason', () => {
-    expect(() => moduleRegistry([module('issues')])).not.toThrow();
-    expect(() => moduleRegistry([module('issues', { deadline: { ms: 8_000 } })])).not.toThrow();
+    expect(() => moduleRegistry([module('tickets')])).not.toThrow();
+    expect(() => moduleRegistry([module('tickets', { deadline: { ms: 8_000 } })])).not.toThrow();
     expect(() =>
-      moduleRegistry([module('issues', { deadline: { none: 'it streams a download' } })]),
+      moduleRegistry([module('tickets', { deadline: { none: 'it streams a download' } })]),
     ).not.toThrow();
   });
 
   test('`none` with no reason, a deadline too short to be one and one past what a proxy would wait are refused by id', () => {
     expect(
-      problemsOf(() => moduleRegistry([module('issues', { deadline: { none: ' ' } })])),
-    ).toEqual(['"issues" declares `deadline: none` without a reason']);
+      problemsOf(() => moduleRegistry([module('tickets', { deadline: { none: ' ' } })])),
+    ).toEqual(['"tickets" declares `deadline: none` without a reason']);
     for (const ms of [0, 999, 120_001, 1.5, Number.NaN]) {
-      expect(problemsOf(() => moduleRegistry([module('issues', { deadline: { ms } })]))).toEqual([
-        `"issues" has a deadline of ${String(ms)} ms: it needs a whole number from 1000 to 120000`,
+      expect(problemsOf(() => moduleRegistry([module('tickets', { deadline: { ms } })]))).toEqual([
+        `"tickets" has a deadline of ${String(ms)} ms: it needs a whole number from 1000 to 120000`,
       ]);
     }
   });
@@ -595,49 +600,49 @@ describe('a module’s deadline (D-270)', () => {
 
 describe('a module’s job deadline (D-274)', () => {
   test('is left out, a whole number of milliseconds from a second to an hour, or `none` with a reason', () => {
-    expect(() => moduleRegistry([module('issues')])).not.toThrow();
+    expect(() => moduleRegistry([module('tickets')])).not.toThrow();
     expect(() =>
-      moduleRegistry([module('issues', { jobDeadline: { ms: 3_600_000 } })]),
+      moduleRegistry([module('tickets', { jobDeadline: { ms: 3_600_000 } })]),
     ).not.toThrow();
     expect(() =>
-      moduleRegistry([module('issues', { jobDeadline: { none: 'it waits on a person' } })]),
+      moduleRegistry([module('tickets', { jobDeadline: { none: 'it waits on a person' } })]),
     ).not.toThrow();
   });
 
   test('`none` with no reason, one too short and one past an hour are refused by id', () => {
     expect(
-      problemsOf(() => moduleRegistry([module('issues', { jobDeadline: { none: ' ' } })])),
-    ).toEqual(['"issues" declares `jobDeadline: none` without a reason']);
+      problemsOf(() => moduleRegistry([module('tickets', { jobDeadline: { none: ' ' } })])),
+    ).toEqual(['"tickets" declares `jobDeadline: none` without a reason']);
     for (const ms of [0, 999, 3_600_001, 1.5, Number.NaN]) {
-      expect(problemsOf(() => moduleRegistry([module('issues', { jobDeadline: { ms } })]))).toEqual(
-        [
-          `"issues" has a job deadline of ${String(ms)} ms: it needs a whole number from 1000 to 3600000`,
-        ],
-      );
+      expect(
+        problemsOf(() => moduleRegistry([module('tickets', { jobDeadline: { ms } })])),
+      ).toEqual([
+        `"tickets" has a job deadline of ${String(ms)} ms: it needs a whole number from 1000 to 3600000`,
+      ]);
     }
   });
 });
 
 describe('a module’s worker deadline', () => {
   test('is left out, a whole number of milliseconds from a second to an hour, or `none` with a reason', () => {
-    expect(() => moduleRegistry([module('issues')])).not.toThrow();
+    expect(() => moduleRegistry([module('tickets')])).not.toThrow();
     expect(() =>
-      moduleRegistry([module('issues', { workerDeadline: { ms: 3_600_000 } })]),
+      moduleRegistry([module('tickets', { workerDeadline: { ms: 3_600_000 } })]),
     ).not.toThrow();
     expect(() =>
-      moduleRegistry([module('issues', { workerDeadline: { none: 'it waits on a person' } })]),
+      moduleRegistry([module('tickets', { workerDeadline: { none: 'it waits on a person' } })]),
     ).not.toThrow();
   });
 
   test('`none` with no reason, one too short and one past an hour are refused by id', () => {
     expect(
-      problemsOf(() => moduleRegistry([module('issues', { workerDeadline: { none: ' ' } })])),
-    ).toEqual(['"issues" declares `workerDeadline: none` without a reason']);
+      problemsOf(() => moduleRegistry([module('tickets', { workerDeadline: { none: ' ' } })])),
+    ).toEqual(['"tickets" declares `workerDeadline: none` without a reason']);
     for (const ms of [0, 999, 3_600_001, 1.5, Number.NaN]) {
       expect(
-        problemsOf(() => moduleRegistry([module('issues', { workerDeadline: { ms } })])),
+        problemsOf(() => moduleRegistry([module('tickets', { workerDeadline: { ms } })])),
       ).toEqual([
-        `"issues" has a worker deadline of ${String(ms)} ms: it needs a whole number from 1000 to 3600000`,
+        `"tickets" has a worker deadline of ${String(ms)} ms: it needs a whole number from 1000 to 3600000`,
       ]);
     }
   });

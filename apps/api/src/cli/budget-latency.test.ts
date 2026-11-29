@@ -27,7 +27,7 @@ import {
   main,
   p95,
   summarizeTrials,
-  withIssuesBusy,
+  withProjectsBusy,
   type Latency,
 } from './budget-latency';
 
@@ -354,49 +354,49 @@ describe('a regression, measured again (D-227)', () => {
   });
 });
 
-describe('chat’s latency with issues busy', () => {
+describe('chat’s latency with projects busy', () => {
   const quiet = run(25, 25);
-  /** A trial with people reading issues all the while: answered some, refused some. */
+  /** A trial with people reading projects all the while: answered some, refused some. */
   const busy = (ack: number, fanOut: number): Latency => ({
     ...run(ack, fanOut),
-    issues: { answered: 900, refused: 12 },
+    projects: { answered: 900, refused: 12 },
   });
   const measuring = (
     answers: readonly Latency[],
   ): {
-    readonly measure: (count: number, issuesBusy: boolean) => Promise<Latency>;
-    readonly asked: { count: number; issuesBusy: boolean }[];
+    readonly measure: (count: number, projectsBusy: boolean) => Promise<Latency>;
+    readonly asked: { count: number; projectsBusy: boolean }[];
   } => {
-    const asked: { count: number; issuesBusy: boolean }[] = [];
+    const asked: { count: number; projectsBusy: boolean }[] = [];
     return {
       asked,
-      measure: (count, issuesBusy): Promise<Latency> => {
-        asked.push({ count, issuesBusy });
+      measure: (count, projectsBusy): Promise<Latency> => {
+        asked.push({ count, projectsBusy });
         return Promise.resolve(answers[asked.length - 1] ?? busy(999, 999));
       },
     };
   };
 
-  test('asks for two trials of sixty messages with issues busy, judges the lower, and passes when chat holds', async () => {
+  test('asks for two trials of sixty messages with projects busy, judges the lower, and passes when chat holds', async () => {
     const { measure, asked } = measuring([busy(31, 26), busy(29, 28)]);
-    const verdict = await withIssuesBusy(quiet, measure);
-    expect(asked).toEqual(Array.from({ length: 2 }, () => ({ count: 60, issuesBusy: true })));
+    const verdict = await withProjectsBusy(quiet, measure);
+    expect(asked).toEqual(Array.from({ length: 2 }, () => ({ count: 60, projectsBusy: true })));
     expect(verdict.regressed).toBe(false);
-    expect(verdict.lines[0]).toBe('with issues busy, against the quiet trials of this run:');
+    expect(verdict.lines[0]).toBe('with projects busy, against the quiet trials of this run:');
     expect(verdict.lines[1]).toBe(
       'ACK round-trip p95: 29.0 ms of 120 ms (60 messages, was 25.0 ms, limit 200.0 ms)',
     );
-    expect(verdict.lines.join('\n')).toContain('issues answered 900, refused 12');
+    expect(verdict.lines.join('\n')).toContain('projects answered 900, refused 12');
   });
 
   test('starvation, past the factor of the quiet trials, is measured again once, and fails if it repeats', async () => {
     const slow = busy(250, 250);
     const { measure, asked } = measuring(Array.from({ length: 4 }, () => slow));
-    const verdict = await withIssuesBusy(quiet, measure);
+    const verdict = await withProjectsBusy(quiet, measure);
     expect(asked).toHaveLength(4);
     expect(verdict.regressed).toBe(true);
     expect(verdict.lines).toContain(
-      'first measurement with issues busy regressed; measured again:',
+      'first measurement with projects busy regressed; measured again:',
     );
     expect(verdict.lines.filter((line) => line.endsWith('— REGRESSED'))).toHaveLength(4);
   });
@@ -405,17 +405,17 @@ describe('chat’s latency with issues busy', () => {
     const slow = busy(250, 250);
     const fine = busy(70, 70);
     const { measure, asked } = measuring([slow, slow, fine, fine]);
-    const verdict = await withIssuesBusy(quiet, measure);
+    const verdict = await withProjectsBusy(quiet, measure);
     expect(asked).toHaveLength(4);
     expect(verdict.regressed).toBe(false);
   });
 
-  test('is an error, not a pass, when nobody was answered while issues were meant to be busy', async () => {
-    for (const issues of [undefined, { answered: 0, refused: 0 }]) {
+  test('is an error, not a pass, when nobody was answered while projects was meant to be busy', async () => {
+    for (const projects of [undefined, { answered: 0, refused: 0 }]) {
       const { measure } = measuring([
-        { ...run(27, 27), ...(issues === undefined ? {} : { issues }) },
+        { ...run(27, 27), ...(projects === undefined ? {} : { projects }) },
       ]);
-      const refusal = await withIssuesBusy(quiet, measure).then(
+      const refusal = await withProjectsBusy(quiet, measure).then(
         () => 'accepted',
         (error: unknown) => (error instanceof Error ? error.message : String(error)),
       );
@@ -425,14 +425,14 @@ describe('chat’s latency with issues busy', () => {
 
   test('one starved trial among two is not starvation, since the lower is what is judged', async () => {
     const { measure, asked } = measuring([busy(250, 250), busy(70, 70)]);
-    expect((await withIssuesBusy(quiet, measure)).regressed).toBe(false);
+    expect((await withProjectsBusy(quiet, measure)).regressed).toBe(false);
     expect(asked).toHaveLength(2);
   });
 
   test('the factor is judged on the ratio to the quiet p95, with the noise floor under it', async () => {
     const verdictFor = async (quietMs: number, busyMs: number): Promise<boolean> => {
       const { measure } = measuring(Array.from({ length: 4 }, () => busy(busyMs, busyMs)));
-      return (await withIssuesBusy(run(quietMs, quietMs), measure)).regressed;
+      return (await withProjectsBusy(run(quietMs, quietMs), measure)).regressed;
     };
     // Just under and just over eight times a quiet 25 ms.
     expect(await verdictFor(25, 25 * STARVATION_FACTOR - 0.1)).toBe(false);
@@ -444,7 +444,7 @@ describe('chat’s latency with issues busy', () => {
 
   test('says the ratio to the quiet p95 and the factor that is starvation', async () => {
     const { measure } = measuring([busy(50, 75), busy(60, 80)]);
-    const verdict = await withIssuesBusy(quiet, measure);
+    const verdict = await withProjectsBusy(quiet, measure);
     expect(verdict.lines).toContain(
       'ratio to the quiet p95: ACK 2.0x, fan-out 3.0x; starved past 8x',
     );
@@ -458,7 +458,7 @@ describe('chat’s latency with issues busy', () => {
     expect(tally).toEqual({ answered: 2, refused: 1 });
     expect(() => {
       countAnswer(tally, 500);
-    }).toThrow('issues answered 500');
+    }).toThrow('projects answered 500');
     expect(tally).toEqual({ answered: 2, refused: 1 });
   });
 
@@ -543,7 +543,7 @@ describe('a trial that was not answered', () => {
   });
 });
 
-/** Chat's senders, answered while issues' list was timed. */
+/** Chat's senders, answered while projects' list was timed. */
 const BUSY = { answered: 100, refused: 3 };
 
 /** The p95 a module's hot path is answered while the others are busy, one value for the one metric each has here. */
@@ -554,21 +554,21 @@ const loadedAt = (...answers: number[]): LoadedMeasure => {
 describe('the whole gate', () => {
   const quietOrBusy =
     (quiet: Latency, busy: Latency) =>
-    (_count: number, issuesBusy: boolean): Promise<Latency> =>
-      Promise.resolve(issuesBusy ? { ...busy, issues: { answered: 100, refused: 0 } } : quiet);
+    (_count: number, projectsBusy: boolean): Promise<Latency> =>
+      Promise.resolve(projectsBusy ? { ...busy, projects: { answered: 100, refused: 0 } } : quiet);
 
-  test('passes when the quiet trials and the trials with issues busy both hold', async () => {
+  test('passes when the quiet trials and the trials with projects busy both hold', async () => {
     const result = await gate([], quietOrBusy(run(25, 25), run(27, 27)), loadedAt(10, 10, 10));
     expect(result.code).toBe(0);
-    expect(result.lines).toContain('with issues busy, against the quiet trials of this run:');
+    expect(result.lines).toContain('with projects busy, against the quiet trials of this run:');
   });
 
-  test('fails when chat regresses with issues busy, though the quiet trials held', async () => {
+  test('fails when chat regresses with projects busy, though the quiet trials held', async () => {
     const result = await gate([], quietOrBusy(run(25, 25), run(250, 250)), loadedAt(10, 10, 10));
     expect(result.code).toBe(1);
   });
 
-  test('fails when the quiet trials regress against the baseline, whatever issues does', async () => {
+  test('fails when the quiet trials regress against the baseline, whatever projects does', async () => {
     const file = join(tmpdir(), `latency-${crypto.randomUUID()}.json`);
     await Bun.write(file, JSON.stringify(run(30, 30)));
     const result = await gate(
@@ -600,7 +600,7 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
   const baselineWith = async (listP95Ms: number | null): Promise<string> => {
     const file = join(tmpdir(), `latency-${crypto.randomUUID()}.json`);
     const loaded =
-      listP95Ms === null ? {} : { loaded: { 'issues/list': { p95Ms: listP95Ms, trials: [] } } };
+      listP95Ms === null ? {} : { loaded: { 'projects/list': { p95Ms: listP95Ms, trials: [] } } };
     await Bun.write(file, JSON.stringify({ ...run(30, 30), ...loaded }));
     return file;
   };
@@ -609,13 +609,13 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
     const file = join(tmpdir(), `latency-${crypto.randomUUID()}.json`);
     const { measure, asked } = loading(18, 11, 14);
     const result = await main(['--keep', file], () => Promise.resolve(run(30, 30)), measure);
-    expect(asked).toEqual(Array.from({ length: 3 }, () => ({ subject: 'issues', count: 60 })));
+    expect(asked).toEqual(Array.from({ length: 3 }, () => ({ subject: 'projects', count: 60 })));
     expect(result.code).toBe(0);
     expect(await Bun.file(file).json()).toMatchObject({
-      loaded: { 'issues/list': { p95Ms: 11, trials: [18, 11, 14] } },
+      loaded: { 'projects/list': { p95Ms: 11, trials: [18, 11, 14] } },
     });
-    expect(result.lines.join('\n')).toContain('issues/list with the others busy p95: 11.0 ms');
-    expect(result.lines).toContain('issues trial 2/3: chat answered 100, refused 3');
+    expect(result.lines.join('\n')).toContain('projects/list with the others busy p95: 11.0 ms');
+    expect(result.lines).toContain('projects trial 2/3: chat answered 100, refused 3');
   });
 
   test('passes against its own recorded number with the noise of D-267: a stalled trial is not a regression', async () => {
@@ -635,7 +635,7 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
     expect(result.code).toBe(1);
     expect(asked).toHaveLength(6);
     expect(result.lines.join('\n')).toContain(
-      'issues/list with the others busy p95: 40.0 ms (60 reads, was 10.0 ms, limit 30.0 ms) — REGRESSED',
+      'projects/list with the others busy p95: 40.0 ms (60 reads, was 10.0 ms, limit 30.0 ms) — REGRESSED',
     );
     expect(await Bun.file(file).text()).toBe(original);
   });
@@ -661,7 +661,7 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
     const result = await main(['--keep', file], () => Promise.resolve(run(30, 30)), measure);
     expect(result.code).toBe(0);
     expect(await Bun.file(file).json()).toMatchObject({
-      loaded: { 'issues/list': { p95Ms: 500 } },
+      loaded: { 'projects/list': { p95Ms: 500 } },
     });
   });
 
@@ -679,9 +679,9 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
     const asked: string[] = [];
     await gate(
       [],
-      (_count, issuesBusy) =>
+      (_count, projectsBusy) =>
         Promise.resolve(
-          issuesBusy ? { ...run(25, 25), issues: { answered: 1, refused: 0 } } : run(25, 25),
+          projectsBusy ? { ...run(25, 25), projects: { answered: 1, refused: 0 } } : run(25, 25),
         ),
       (subject) => {
         asked.push(subject);
@@ -691,7 +691,7 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
     const declared = Object.entries(HOT_PATHS).flatMap(([id, path]) =>
       'judged' in path && path.judged === 'baseline' ? [id] : [],
     );
-    expect(declared).toEqual(['issues']);
+    expect(declared).toEqual(['projects']);
     expect([...new Set(asked)]).toEqual(declared);
   });
 });
@@ -701,8 +701,6 @@ describe('every module’s hot path, with the others busy (D-250 rule 6)', () =>
  * a line here that a reviewer reads (D-250 rule 6): it cannot skip the gate by saying nothing.
  */
 const WITHOUT_A_HOT_PATH: Readonly<Record<string, string>> = {
-  projects:
-    'a scaffolded list has no measured path yet; give it one of the baseline shape before it carries traffic',
   // module:new:without-a-hot-path
 };
 

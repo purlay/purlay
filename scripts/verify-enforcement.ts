@@ -246,7 +246,7 @@ const VIOLATIONS: readonly Violation[] = [
     ruleId: 'no-restricted-syntax',
     path: 'apps/api/src/features/chat/messages/__enforcement__.ts',
     source:
-      "export const use = async (): Promise<unknown> => await import('../../issues/module');\n",
+      "export const use = async (): Promise<unknown> => await import('../../projects/module');\n",
   },
   {
     rule: 'a feature has no `require()` (D-250)',
@@ -478,7 +478,7 @@ const VIOLATIONS: readonly Violation[] = [
     ruleId: 'no-restricted-imports',
     path: 'apps/web/src/features/chat/__enforcement__.ts',
     source:
-      "import { IssuesScreen } from '../issues/issues-screen';\n\nexport const use = (): unknown => IssuesScreen;\n",
+      "import { NoProjectScreen } from '../projects/no-project-screen';\n\nexport const use = (): unknown => NoProjectScreen;\n",
   },
   {
     rule: 'the markdown reading runs in the browser: no Node module (D-101)',

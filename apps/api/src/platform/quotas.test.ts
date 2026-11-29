@@ -26,7 +26,7 @@ describe('the kinds of limit', () => {
 
   test('are known by name, and nothing else is', () => {
     expect(isQuotaKind('deliveries_per_minute')).toBe(true);
-    expect(isQuotaKind('issues:rows')).toBe(true);
+    expect(isQuotaKind('projects:items')).toBe(true);
     expect(isQuotaKind('toString')).toBe(false);
     expect(isQuotaKind('constructor')).toBe(false);
     expect(isQuotaKind('storage_bytes')).toBe(false);

@@ -7,12 +7,12 @@ const catalogue: EntitlementCatalogue = {
   mode: 'managed',
   carried: [
     { id: 'chat', requires: [], entitlement: 'always' },
-    { id: 'issues', requires: [] },
-    { id: 'tasks', requires: ['issues'] },
+    { id: 'tickets', requires: [] },
+    { id: 'tasks', requires: ['tickets'] },
   ],
 };
 const file = (over: Partial<EditionFile> = {}): EditionFile => ({
-  editions: { team: ['chat', 'issues'], business: ['chat', 'issues', 'tasks'] },
+  editions: { team: ['chat', 'tickets'], business: ['chat', 'tickets', 'tasks'] },
   workspaces: {
     acme: { edition: 'team' },
     beta: { edition: 'business', validUntil: '2027-01-01T00:00:00Z' },
@@ -69,7 +69,7 @@ describe('what an edition file asks for', () => {
     expect(problems).toEqual([]);
     expect(
       writes.map(({ workspaceId, module, state }) => `${workspaceId} ${module} ${state}`),
-    ).toEqual(['w-acme issues on', 'w-acme tasks off', 'w-beta issues on', 'w-beta tasks on']);
+    ).toEqual(['w-acme tickets on', 'w-acme tasks off', 'w-beta tickets on', 'w-beta tasks on']);
     expect(
       writes
         .filter(({ validUntil }) => validUntil !== undefined)

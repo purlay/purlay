@@ -4,73 +4,83 @@
  */
 import { fill, type Edit, type Names, type Options } from './plan';
 
-const ISSUES_MODULE_IMPORT = "import { issuesModule } from './features/issues/module';\n";
-/** Every list of modules takes the new one after issues, so that all of them are in the same order. */
-const ISSUES_IN_THE_BUNDLE = '  issuesModule,\n';
+const PROJECTS_MODULE_IMPORT = "import { projectsModule } from './features/projects/module';\n";
+/** Every list of modules takes the new one after projects, so that all of them are in the same order. */
+const PROJECTS_IN_THE_BUNDLE = '  projectsModule,\n';
 const FACTS_IMPORT = "  type FactDeclaration,\n} from './fact-declaration';\n";
 const FACTS_LIST = '...CORE_FACTS';
-const ISSUES_ID = "Type.Literal('issues')";
-const ISSUES_EXPORT = "export * from './issues';\n";
-const ISSUES_SET = "  { id: 'issues', directory: join(MIGRATIONS_DIRECTORY, 'issues') },\n";
-const ISSUES_REQUIRES = '  issues: [],\n';
-const ISSUES_OWNER = "  issues: 'issues',\n";
-const ISSUES_LIFECYCLE = "  issues: decided('anonymised', 'until-removed'),\n";
-const ISSUES_ENDPOINT_IMPORT =
-  "import { CreateIssueRequest, Issue, IssuePage, IssueQuery, UpdateIssueRequest } from './issues';\n";
-const ISSUES_HOT_PATH =
-  "  issues: { judged: 'baseline', prepare: timeIssuesList, makeBusy: issuesBusy },\n";
+const PROJECTS_ID = "Type.Literal('projects')";
+const PROJECTS_EXPORT = "export * from './projects';\n";
+const PROJECTS_SET = "  { id: 'projects', directory: join(MIGRATIONS_DIRECTORY, 'projects') },\n";
+const PROJECTS_REQUIRES = '  projects: [],\n';
+const PROJECTS_OWNER = "  work_items: 'projects',\n";
+const PROJECTS_LIFECYCLE = "  work_items: decided('anonymised', 'until-removed'),\n";
+const PROJECTS_ENDPOINT_IMPORT = "} from './projects';\n";
+const PROJECTS_HOT_PATH =
+  "  projects: { judged: 'baseline', prepare: timeWorkItemsList, makeBusy: projectsBusy },\n";
 const WITHOUT_A_HOT_PATH = '  // module:new:without-a-hot-path\n';
 const NO_HOT_PATH_YET =
   'a scaffolded list has no measured path yet; give it one of the baseline shape before it carries traffic';
-const SCHEMA_LAST_FILE =
-  'issues/0002_issues_search.sql      issues: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285)\n';
+/*
+ * The documents' anchors are lines of the core or of chat, not of the module last added: a module's rows there are
+ * reworded whenever it changes, which would stop the generator for a reason that is not its own.
+ */
+/** The end of the list of migration files: the new set's file is the last. */
+const SCHEMA_FILES_END = '```\n\nUnapplied numbers have moved several times';
 const SCHEMA_SECTION_8 = '## 8. GitHub Integration';
-const TREE_ISSUES = "│   │       │   └── issues/      a workspace's issues (D-254)";
+/** The last line of chat's entry in the features tree: a new module's entry follows it, never the last (`└──`) one. */
+const TREE_AFTER_CHAT =
+  '│   │       │   │              it was a set of modules. It still writes raw SQL; the others may not\n';
 /** The end of the list of ids, whatever the number of modules before it. */
 const CONFIG_MODULES = '`. **Unset or blank';
-const DATA_ISSUES = "| `issues` | A workspace's issue:";
-const API_ISSUES = '| ○ | `GET` | `/api/workspaces/:workspaceId/issues` |';
-const MODULES_ROW = '| `issues` | — | — | `issues.records` |\n';
+/** The row after the modules' tables in the inventory. */
+const DATA_AFTER_MODULES = '| `channel_read_scopes` |';
+/** The route after the modules' routes. */
+const API_AFTER_MODULES = '| ○ | `PUT` | `/api/notifications/read` |';
+/** The end of the table of modules, before the first module's section. */
+const MODULES_TABLE_END = '\n\n### `chat`\n';
 const MODULES_GLOSSARY = '## 12. Glossary';
-const ISSUES_AREA = "  { name: 'api-issues', prefixes: ['apps/api/src/features/issues/'] },";
-const ISSUES_MUTATIONS_IMPORT = "import { API_ISSUES } from './api-issues';\n";
-const ISSUES_MUTATIONS = "  'api-issues': API_ISSUES,";
+const PROJECTS_AREA = "  { name: 'api-projects', prefixes: ['apps/api/src/features/projects/'] },";
+const PROJECTS_MUTATIONS_IMPORT = "import { API_PROJECTS } from './api-projects';\n";
+const PROJECTS_MUTATIONS = "  'api-projects': API_PROJECTS,";
 const CROSS_TENANT_INBOX = "  'GET /api/workspaces/:workspaceId/inbox': {";
 const ENDPOINTS_END = '] as const satisfies readonly EndpointSpec[];';
 
-const WEB_REGISTRY_IMPORT = "import { issues } from '../features/issues/manifest';\n";
+const WEB_REGISTRY_IMPORT = "import { projects } from '../features/projects/manifest';\n";
 /** The end of the list of manifests, whatever the number of modules before it. */
 const WEB_REGISTRY_LIST = '] as const;\n\nexport type ModuleManifestOf';
-const WEB_API_IMPORT = "import { createIssuesApi, type IssuesApi } from './endpoints/issues';\n";
-const WEB_API_EXTENDS = '    IssuesApi,\n';
-const WEB_API_SPREAD = '  ...createIssuesApi(http),\n';
-const WEB_FAKE_API = "  deleteIssue: unexpected('deleteIssue'),\n";
-const WEB_KEY = "  issues: (workspaceId: string) => ['issues', workspaceId] as const,\n";
-const WEB_ACCESS = "  keys.issues('')[0],\n";
-const WEB_ROUTE_OWNER = "  issues: 'issues',\n";
-const WEB_WORDS_EN = "  'issues.more': 'Load more',\n";
-const WEB_WORDS_TR = "  'issues.more': 'Daha fazla yükle',\n";
+const WEB_API_IMPORT =
+  "import { createProjectsApi, type ProjectsApi } from './endpoints/projects';\n";
+const WEB_API_EXTENDS = '    ProjectsApi,\n';
+const WEB_API_SPREAD = '  ...createProjectsApi(http),\n';
+const WEB_FAKE_API = "  deleteWorkItem: unexpected('deleteWorkItem'),\n";
+const WEB_KEY = "  workItems: (workspaceId: string) => ['work-items', workspaceId] as const,\n";
+const WEB_ACCESS = "  keys.workItems('')[0],\n";
+/** The first of the core's routes after the modules' ones. */
+const WEB_ROUTES_AFTER_MODULES = '  welcome: null,\n';
+const WEB_WORDS_EN = "  'projects.items.more': 'Load more',\n";
+const WEB_WORDS_TR = "  'projects.items.more': 'Daha fazla yükle',\n";
 
 const EDITS: readonly Edit[] = [
   {
     file: 'apps/api/src/composition.ts',
-    anchor: ISSUES_MODULE_IMPORT,
-    text: `${ISSUES_MODULE_IMPORT}import { __CAMEL__Module } from './features/__ID__/module';\n`,
+    anchor: PROJECTS_MODULE_IMPORT,
+    text: `${PROJECTS_MODULE_IMPORT}import { __CAMEL__Module } from './features/__ID__/module';\n`,
   },
   {
     file: 'apps/api/src/composition.ts',
-    anchor: ISSUES_IN_THE_BUNDLE,
-    text: `${ISSUES_IN_THE_BUNDLE}  __CAMEL__Module,\n`,
+    anchor: PROJECTS_IN_THE_BUNDLE,
+    text: `${PROJECTS_IN_THE_BUNDLE}  __CAMEL__Module,\n`,
   },
   {
     file: 'packages/types/src/modules.ts',
-    anchor: ISSUES_ID,
-    text: "Type.Literal('issues'), Type.Literal('__ID__')",
+    anchor: PROJECTS_ID,
+    text: "Type.Literal('projects'), Type.Literal('__ID__')",
   },
   {
     file: 'packages/types/src/index.ts',
-    anchor: ISSUES_EXPORT,
-    text: `${ISSUES_EXPORT}export * from './__ID__';\n`,
+    anchor: PROJECTS_EXPORT,
+    text: `${PROJECTS_EXPORT}export * from './__ID__';\n`,
   },
   {
     file: 'packages/types/src/facts.ts',
@@ -84,8 +94,8 @@ const EDITS: readonly Edit[] = [
   },
   {
     file: 'packages/types/src/endpoints.ts',
-    anchor: ISSUES_ENDPOINT_IMPORT,
-    text: `${ISSUES_ENDPOINT_IMPORT}import { Create__PASCAL__ItemRequest, __PASCAL__ItemList, __PASCAL__Item } from './__ID__';\n`,
+    anchor: PROJECTS_ENDPOINT_IMPORT,
+    text: `${PROJECTS_ENDPOINT_IMPORT}import { Create__PASCAL__ItemRequest, __PASCAL__ItemList, __PASCAL__Item } from './__ID__';\n`,
   },
   {
     file: 'packages/types/src/endpoints.ts',
@@ -109,28 +119,28 @@ ${ENDPOINTS_END}`,
   },
   {
     file: 'packages/db/src/migrator.ts',
-    anchor: ISSUES_SET,
-    text: `${ISSUES_SET}  { id: '__ID__', directory: join(MIGRATIONS_DIRECTORY, '__ID__') },\n`,
+    anchor: PROJECTS_SET,
+    text: `${PROJECTS_SET}  { id: '__ID__', directory: join(MIGRATIONS_DIRECTORY, '__ID__') },\n`,
   },
   {
     file: 'packages/db/src/migrator.ts',
-    anchor: ISSUES_REQUIRES,
-    text: `${ISSUES_REQUIRES}  '__ID__': [__REQUIRES__],\n`,
+    anchor: PROJECTS_REQUIRES,
+    text: `${PROJECTS_REQUIRES}  '__ID__': [__REQUIRES__],\n`,
   },
   {
     file: 'packages/db/src/table-owners.ts',
-    anchor: ISSUES_OWNER,
-    text: `${ISSUES_OWNER}\n  // __PASCAL__ (its own set, \`migrations/__ID__/\`).\n  __SNAKE__: '__ID__',\n`,
+    anchor: PROJECTS_OWNER,
+    text: `${PROJECTS_OWNER}\n  // __PASCAL__ (its own set, \`migrations/__ID__/\`).\n  __SNAKE__: '__ID__',\n`,
   },
   {
     file: 'packages/db/src/table-lifecycle.ts',
-    anchor: ISSUES_LIFECYCLE,
-    text: `${ISSUES_LIFECYCLE}\n  // __PASCAL__: rows that name nobody (its own set, \`migrations/__ID__/\`).\n  __SNAKE__: decided({ nobody: 'a row is a title and names no person' }, 'until-removed'),\n`,
+    anchor: PROJECTS_LIFECYCLE,
+    text: `${PROJECTS_LIFECYCLE}\n  // __PASCAL__: rows that name nobody (its own set, \`migrations/__ID__/\`).\n  __SNAKE__: decided({ nobody: 'a row is a title and names no person' }, 'until-removed'),\n`,
   },
   {
     file: 'apps/api/src/cli/budget-latency.ts',
-    anchor: ISSUES_HOT_PATH,
-    text: `${ISSUES_HOT_PATH}  '__ID__': { none: '${NO_HOT_PATH_YET}' },\n`,
+    anchor: PROJECTS_HOT_PATH,
+    text: `${PROJECTS_HOT_PATH}  '__ID__': { none: '${NO_HOT_PATH_YET}' },\n`,
   },
   {
     file: 'apps/api/src/cli/budget-latency.test.ts',
@@ -139,18 +149,18 @@ ${ENDPOINTS_END}`,
   },
   {
     file: 'scripts/mutations/areas.ts',
-    anchor: ISSUES_AREA,
-    text: `${ISSUES_AREA}\n  { name: 'api-__ID__', prefixes: ['apps/api/src/features/__ID__/'] },`,
+    anchor: PROJECTS_AREA,
+    text: `${PROJECTS_AREA}\n  { name: 'api-__ID__', prefixes: ['apps/api/src/features/__ID__/'] },`,
   },
   {
     file: 'scripts/mutations/index.ts',
-    anchor: ISSUES_MUTATIONS_IMPORT,
-    text: `${ISSUES_MUTATIONS_IMPORT}import { API___UPPER__ } from './api-__ID__';\n`,
+    anchor: PROJECTS_MUTATIONS_IMPORT,
+    text: `${PROJECTS_MUTATIONS_IMPORT}import { API___UPPER__ } from './api-__ID__';\n`,
   },
   {
     file: 'scripts/mutations/index.ts',
-    anchor: ISSUES_MUTATIONS,
-    text: `${ISSUES_MUTATIONS}\n  'api-__ID__': API___UPPER__,`,
+    anchor: PROJECTS_MUTATIONS,
+    text: `${PROJECTS_MUTATIONS}\n  'api-__ID__': API___UPPER__,`,
   },
   {
     file: 'apps/api/src/testing/cross-tenant.ts',
@@ -211,8 +221,8 @@ ${CROSS_TENANT_INBOX}`,
   },
   {
     file: 'apps/web/src/router/route-modules.test.ts',
-    anchor: WEB_ROUTE_OWNER,
-    text: `${WEB_ROUTE_OWNER}  __CAMEL__: '__ID__',\n`,
+    anchor: WEB_ROUTES_AFTER_MODULES,
+    text: `  __CAMEL__: '__ID__',\n${WEB_ROUTES_AFTER_MODULES}`,
   },
   {
     file: 'apps/web/src/i18n/catalogue/en.ts',
@@ -246,8 +256,8 @@ ${CROSS_TENANT_INBOX}`,
   },
   {
     file: 'docs/SCHEMA.md',
-    anchor: SCHEMA_LAST_FILE,
-    text: `${SCHEMA_LAST_FILE}__ID__/0001___ID__.sql             __SNAKE__: a workspace's rows, the __ID__ module's set  (D-__DECISION__)\n`,
+    anchor: SCHEMA_FILES_END,
+    text: `__ID__/0001___ID__.sql             __SNAKE__: a workspace's rows, the __ID__ module's set  (D-__DECISION__)\n${SCHEMA_FILES_END}`,
   },
   {
     file: 'docs/SCHEMA.md',
@@ -269,10 +279,9 @@ ${SCHEMA_SECTION_8}`,
   },
   {
     file: 'docs/ARCHITECTURE.md',
-    anchor: TREE_ISSUES,
-    text: `│   │       │   ├── __ID__/       a workspace's rows (D-__DECISION__): its manifest and data hooks, with a migration
-│   │       │   │              set of its own (\`packages/db/migrations/__ID__/\`)
-${TREE_ISSUES}`,
+    anchor: TREE_AFTER_CHAT,
+    text: `${TREE_AFTER_CHAT}│   │       │   ├── __ID__/       a workspace's rows (D-__DECISION__): its manifest and data hooks, with a migration
+│   │       │   │              set of its own (\`packages/db/migrations/__ID__/\`)\n`,
   },
   {
     file: 'docs/CONFIG.md',
@@ -281,20 +290,20 @@ ${TREE_ISSUES}`,
   },
   {
     file: 'docs/DATA.md',
-    anchor: DATA_ISSUES,
-    text: `| \`__SNAKE__\` | A workspace's row: a title | The __ID__ module, run only where the operator chose it (D-__DECISION__) | Until the workspace is deleted; names no person, so an erasure leaves it |\n${DATA_ISSUES}`,
+    anchor: DATA_AFTER_MODULES,
+    text: `| \`__SNAKE__\` | A workspace's row: a title | The __ID__ module, run only where the operator chose it (D-__DECISION__) | Until the workspace is deleted; names no person, so an erasure leaves it |\n${DATA_AFTER_MODULES}`,
   },
   {
     file: 'docs/API.md',
-    anchor: API_ISSUES,
+    anchor: API_AFTER_MODULES,
     text: `| ○ | \`GET\` | \`/api/workspaces/:workspaceId/__ID__\` | Member — the __ID__ module's rows, newest first (D-__DECISION__). |
 | ○ | \`POST\` | \`/api/workspaces/:workspaceId/__ID__\` | Member — \`Create__PASCAL__ItemRequest\`: \`title\`, one line of at most \`__UPPER___TITLE_MAX\` characters; \`201\` with the row. |
-${API_ISSUES}`,
+${API_AFTER_MODULES}`,
   },
   {
     file: 'docs/MODULES.md',
-    anchor: MODULES_ROW,
-    text: `${MODULES_ROW}| \`__ID__\` | __REQUIRES_CELL__ | __OPTIONAL_CELL__ | — |\n`,
+    anchor: MODULES_TABLE_END,
+    text: `\n| \`__ID__\` | __REQUIRES_CELL__ | __OPTIONAL_CELL__ | — |${MODULES_TABLE_END}`,
   },
   {
     file: 'docs/MODULES.md',

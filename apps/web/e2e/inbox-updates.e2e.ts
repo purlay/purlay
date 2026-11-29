@@ -1,6 +1,6 @@
 /**
- * The inbox's Updates section, end to end (D-286): somebody assigns an issue through the API, the assignee's inbox carries a dot
- * and lists it under Updates in the person's words, opening it reads it on the server and goes to issues, and a second assignment
+ * The inbox's Updates section, end to end (D-286): somebody assigns a work item through the API, the assignee's inbox carries a dot
+ * and lists it under Updates in the person's words, opening it reads it on the server and goes to the items with no project, and a second assignment
  * reaches the open page live. The real routes, the real database, the real page, on every engine the suite runs.
  *
  * The people are newcomers in a workspace of their own, so the dot is not on the seeded people's inbox for the other specs.
@@ -13,15 +13,15 @@ interface InboxCount {
 }
 
 test.describe('the inbox’s Updates', () => {
-  test('an assignment is listed, opening it reads it and goes to issues, and the next one arrives live', async ({
+  test('an assignment is listed, opening it reads it and goes to the items with no project, and the next one arrives live', async ({
     newcomer,
     expectNoAxe,
   }) => {
     const owner = await newcomer('assigns');
     const reader = await newcomer('assigned');
     const workspace = await workspaceFor(owner, reader);
-    const issues = `/api/workspaces/${workspace.id}/issues`;
-    await owner.api.post(issues, { title: 'Ship the bus', assigneeId: reader.userId });
+    const workItems = `/api/workspaces/${workspace.id}/work-items`;
+    await owner.api.post(workItems, { title: 'Ship the bus', assigneeId: reader.userId });
 
     const page = await reader.page();
     await page.goto(`/w/${workspace.slug}`);
@@ -45,14 +45,14 @@ test.describe('the inbox’s Updates', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
     await page.getByRole('button', { name: 'Updates' }).click();
 
-    const row = page.getByRole('button', { name: /assigned an issue to you/ });
+    const row = page.getByRole('button', { name: /assigned an item to you/ });
     await expect(row).toContainText('unread');
     // The sentence names who, never the title.
     await expect(row).not.toContainText('Ship the bus');
     await expectNoAxe(page.getByRole('list', { name: 'Updates' }));
 
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/w/${workspace.slug}/issues$`));
+    await expect(page).toHaveURL(new RegExp(`/w/${workspace.slug}/projects/none$`));
     // Read on the server, not only on this screen.
     await expect.poll(unread).toBe(0);
     if (!isNarrow(page)) {
@@ -60,7 +60,7 @@ test.describe('the inbox’s Updates', () => {
     }
 
     // A second assignment, to the open page: told live, the dot is back with no reload.
-    await owner.api.post(issues, { title: 'Ship the second', assigneeId: reader.userId });
+    await owner.api.post(workItems, { title: 'Ship the second', assigneeId: reader.userId });
     await expect.poll(unread).toBe(1);
     if (!isNarrow(page)) {
       await expect(inbox()).toContainText('unread');

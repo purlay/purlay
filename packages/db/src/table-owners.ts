@@ -147,11 +147,8 @@ export const TABLE_OWNERS = {
   channel_group_channels: 'chat',
   channel_level_timers: 'chat',
 
-  // Issues: a workspace's issues (its own set, `migrations/issues/`).
-  issues: 'issues',
-
-  // Projects (its own set, `migrations/projects/`).
-  projects: 'projects',
+  // Projects: a workspace's work items, every issue among them (its own set, `migrations/projects/`, D-364).
+  work_items: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;
 
 /** The tables one owner has, as a union of their names: what a module's handle is made of (`module-db.ts`). */

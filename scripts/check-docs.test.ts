@@ -373,27 +373,27 @@ describe('the document check', () => {
     test('fails when ARCHITECTURE.md’s features tree does not name one', () => {
       const root = aCopy();
       edit(root, 'docs/ARCHITECTURE.md', (text) =>
-        text.replace('└── issues/', '└── issue-tracker/'),
+        text.replace('└── projects/', '└── project-tracker/'),
       );
       const { status, output } = run(root);
       expect(status).toBe(1);
       expect(output).toContain('a bundled module is missing from ARCHITECTURE.md');
-      expect(output).toContain('issues');
+      expect(output).toContain('projects');
     });
 
     test('fails when CONFIG.md’s MODULES row does not name one', () => {
       const root = aCopy();
-      edit(root, 'docs/CONFIG.md', (text) => text.replace('`chat`, `issues`', '`chat`'));
+      edit(root, 'docs/CONFIG.md', (text) => text.replace('`chat`, `projects`', '`chat`'));
       const { status, output } = run(root);
       expect(status).toBe(1);
       expect(output).toContain('a bundled module is missing from CONFIG.md');
-      expect(output).toContain('issues');
+      expect(output).toContain('projects');
     });
 
     test('fails when a module is bundled and no document knows it', () => {
       const root = aCopy();
       edit(root, 'apps/api/src/composition.ts', (text) =>
-        text.replace('  issuesModule,\n', '  issuesModule,\n  zzfixtureModule,\n'),
+        text.replace('  projectsModule,\n', '  projectsModule,\n  zzfixtureModule,\n'),
       );
       const { status, output } = run(root);
       expect(status).toBe(1);

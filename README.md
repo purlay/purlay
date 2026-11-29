@@ -25,7 +25,8 @@ entitlements, and an administrator's console. The core knows no module by name.
 Modules are the things people do in a workspace. Two exist today:
 
 - **Chat** — channels, direct messages and threads that end in an answer.
-- **Issues** — a workspace's issues, assignable, with their own list and search.
+- **Projects** — a workspace's work items, assignable, with their own list and search (the issues of
+  earlier releases are its items with no project).
 
 A third, **tasks**, is the next one planned and is not built yet. Which modules a process runs is a
 setting (`MODULES`), and which a workspace may use is an entitlement; the data of a module that is
@@ -40,12 +41,12 @@ off is kept, exported and erased like any other.
   personal headings. The writing box is formatted by default (Markdown source one click away) and
   takes emoji by name (`:tada`); a message can be **sent later** at a time chosen, and any message
   can carry a **reminder** that comes back in the inbox.
-- **Issues.** A module of its own over the same core; assigning an issue tells the assignee in the
+- **Projects.** A module of its own over the same core; assigning a work item tells the assignee in the
   inbox and by push, in the same step as the assignment.
 - **Realtime.** Messages and updates arrive over a socket and survive an API restart; every action
   paints first and reconciles after, and a failed send shows as failed with a retry.
 - **Search.** One workspace-wide find that answers a group of hits per source (messages a person
-  may read, the workspace's issues) and says which source it skipped and why, so a slow module
+  may read, the workspace's work items) and says which source it skipped and why, so a slow module
   cannot hold the others up. It works with chat turned off.
 - **Notifications and inbox.** Quiet by default: a direct `@username`, a DM, or a reply in a thread
   you joined. `@here` and `@channel` do not exist. The inbox lists Mentions, Direct, Threads and

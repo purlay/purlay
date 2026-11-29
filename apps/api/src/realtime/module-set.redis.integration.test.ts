@@ -137,7 +137,7 @@ describe('integration: a cluster whose nodes run different module sets', () => {
   test('each node says so and serves on, and says when the nodes agree again', async () => {
     const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
     // A developer's other deployment shares Redis, not this fixture's database or cluster.
-    const outside = aNode('chat,issues', key, outsideNamespace, OUTSIDE_NAME);
+    const outside = aNode('chat,projects', key, outsideNamespace, OUTSIDE_NAME);
     nodes.push(outside);
     await eventually(
       'the unrelated deployment is ready',

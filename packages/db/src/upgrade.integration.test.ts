@@ -39,6 +39,9 @@ const EXPAND_RELEASE_STARTS_AT = '0079_attachment_claims.sql';
 const CONTRACT_STARTS_AT = '0005_message_attachments_contract.sql';
 const CONTRACT_MIGRATION = 'chat/0005_message_attachments_contract';
 
+/** The issues set the expand release shipped, kept as exact copies since projects took its table over (D-364). */
+const RETIRED_ISSUES_DIRECTORY = join(import.meta.dir, 'testing/retired-issues-set');
+
 const directories: string[] = [];
 const databases: string[] = [];
 
@@ -82,10 +85,10 @@ const previousRelease = (): string => copiedBelow(MIGRATIONS_DIRECTORY, EXPAND_R
  */
 const expandRelease = (): { core: string; sets: MigrationSet[] } => ({
   core: copiedBelow(MIGRATIONS_DIRECTORY, undefined),
-  sets: PRODUCT_MIGRATION_SETS.map((set) => ({
-    id: set.id,
-    directory: copiedBelow(set.directory, set.id === 'chat' ? CONTRACT_STARTS_AT : undefined),
-  })),
+  sets: [
+    { id: 'chat', directory: copiedBelow(join(MIGRATIONS_DIRECTORY, 'chat'), CONTRACT_STARTS_AT) },
+    { id: 'issues', directory: copiedBelow(RETIRED_ISSUES_DIRECTORY, undefined) },
+  ],
 });
 
 /**
@@ -385,8 +388,8 @@ describe('integration: upgrading from the previous release', () => {
         'chat/0020_webhook_retention_indexes',
         'chat/0021_channel_level_timers',
         'chat/0022_urgent_message_repeats',
-        'issues/0001_issues',
-        'issues/0002_issues_search',
+        'projects/0001_projects',
+        'projects/0002_projects_search',
       ]);
       const urgent = await sql<{ urgent_messages_enabled: boolean }>`
         select urgent_messages_enabled from workspaces where id = ${workspace}`.execute(db);
@@ -515,6 +518,8 @@ describe('integration: the contract release on a database that has run the expan
         'chat/0020_webhook_retention_indexes',
         'chat/0021_channel_level_timers',
         'chat/0022_urgent_message_repeats',
+        'projects/0001_projects',
+        'projects/0002_projects_search',
       ]);
 
       expect(await columnsOfAttachments(db)).toEqual([
@@ -802,7 +807,7 @@ describe('integration: APNs joins the durable push queue', () => {
           insert into push_intents (source_kind, source_id, record_id, workspace_id, user_id, module, kind,
                                     created_at, expires_at, next_check_at)
           select 'inbox', gen_random_uuid(), gen_random_uuid(), workspace.id, person.id,
-                 'issues', 'assigned', now(), now() + interval '1 hour', now()
+                 'projects', 'assigned', now(), now() + interval '1 hour', now()
           from workspace, person returning id
         ), delivery as (
           insert into push_deliveries (intent_id, subscription_id, generation, session_id, next_attempt_at)

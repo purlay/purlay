@@ -3,7 +3,7 @@
  * `modules/quotas/command.ts`'s; this reads the configuration, opens the database and prints.
  */
 import { createDatabase } from '@purlay/db';
-import { ISSUES_PER_WORKSPACE_MAX } from '@purlay/types';
+import { WORK_ITEMS_PER_WORKSPACE_MAX } from '@purlay/types';
 import { runQuota } from '../modules/quotas/command';
 import { sendAuditLinesTo } from '../modules/audit/lines';
 import { systemClock } from '../platform/clock';
@@ -23,7 +23,7 @@ try {
     clock: systemClock,
     defaults: {
       deliveries_per_minute: config.WORKSPACE_DELIVERIES_PER_MINUTE ?? null,
-      'issues:rows': ISSUES_PER_WORKSPACE_MAX,
+      'projects:items': WORK_ITEMS_PER_WORKSPACE_MAX,
     },
   });
   process.stdout.write(run.out);

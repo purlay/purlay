@@ -2,7 +2,7 @@
  * An assignment and its notice are one commit (D-286): on a cloned database, because what a rollback leaves and what two
  * commits leave is the behaviour under test, and the harness's one rolled-back transaction has neither (D-46).
  *
- * @needs-modules issues
+ * @needs-modules projects
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -20,7 +20,7 @@ import { atomicallyOn } from '../../../platform/transactions';
 import { notificationSink } from '../../../modules/inbox/sink';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
-import { createIssue, updateIssue } from '../issues';
+import { createWorkItem, updateWorkItem } from '../work-items';
 
 let cloned: ClonedDatabase;
 
@@ -33,9 +33,9 @@ afterAll(async () => {
 }, DROP_HOOK_MS);
 
 const sink: NotificationSink = notificationSink({
-  module: 'issues',
+  module: 'projects',
   clock: fixedClock(NOW),
-  kinds: new Map([['issue_assigned', 'issues']]),
+  kinds: new Map([['work_item_assigned', 'projects']]),
   pushedKinds: new Set(),
   bus: {
     publish: () => Promise.resolve(),
@@ -76,14 +76,14 @@ describe('integration: an assignment and its notice, together', () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
       const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-      return (await createIssue(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
-        .issue;
+      return (await createWorkItem(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
+        .item;
     });
     let failed: unknown;
     try {
       await atomicallyOn(cloned.db)(async (transaction) => {
         const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-        const { told } = await updateIssue(
+        const { told } = await updateWorkItem(
           transaction,
           fixedClock(NOW),
           context,
@@ -100,7 +100,7 @@ describe('integration: an assignment and its notice, together', () => {
     }
     expect(failed).toBeInstanceOf(Error);
     const row = await cloned.db
-      .selectFrom('issues')
+      .selectFrom('work_items')
       .select('assignee_id')
       .where('id', '=', made.id)
       .executeTakeFirstOrThrow();
@@ -112,8 +112,8 @@ describe('integration: an assignment and its notice, together', () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
       const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-      return (await createIssue(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
-        .issue;
+      return (await createWorkItem(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
+        .item;
     });
     const broken: NotificationSink = {
       notify: () => Promise.reject(new Error('the inbox is down')),
@@ -124,7 +124,7 @@ describe('integration: an assignment and its notice, together', () => {
     };
     const outcome = await atomicallyOn(cloned.db)(async (transaction) => {
       const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-      return await updateIssue(
+      return await updateWorkItem(
         transaction,
         fixedClock(NOW),
         context,
@@ -135,24 +135,24 @@ describe('integration: an assignment and its notice, together', () => {
     }).catch((error: unknown) => (error instanceof Error ? error.message : 'other'));
     expect(outcome).toBe('the inbox is down');
     const row = await cloned.db
-      .selectFrom('issues')
+      .selectFrom('work_items')
       .select('assignee_id')
       .where('id', '=', made.id)
       .executeTakeFirstOrThrow();
     expect(row.assignee_id).toBeNull();
   });
 
-  test('a commit leaves both; two assignments of one issue to one person at once leave one unread notice', async () => {
+  test('a commit leaves both; two assignments of one item to one person at once leave one unread notice', async () => {
     const { workspaceId, ada, bob } = await aWorkspaceOf();
     const made = await atomicallyOn(cloned.db)(async (transaction) => {
       const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-      return (await createIssue(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
-        .issue;
+      return (await createWorkItem(transaction, fixedClock(NOW), context, { title: 'Open' }, sink))
+        .item;
     });
     const assign = async (): Promise<void> => {
       await atomicallyOn(cloned.db)(async (transaction) => {
         const context = await requireWorkspaceMembership(transaction, ada, workspaceId);
-        await updateIssue(
+        await updateWorkItem(
           transaction,
           fixedClock(NOW),
           context,
@@ -166,7 +166,7 @@ describe('integration: an assignment and its notice, together', () => {
     };
     await Promise.all([assign(), assign()]);
     const row = await cloned.db
-      .selectFrom('issues')
+      .selectFrom('work_items')
       .select('assignee_id')
       .where('id', '=', made.id)
       .executeTakeFirstOrThrow();

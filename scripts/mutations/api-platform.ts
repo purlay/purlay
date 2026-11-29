@@ -859,7 +859,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     file: 'apps/api/src/platform/tenancy.ts',
     find: 'export const requireWorkspaceMembership = inTheCore(workspaceMembership);',
     replace: 'export const requireWorkspaceMembership = workspaceMembership;',
-    tests: ['apps/api/src/features/issues/http/budget.integration.test.ts'],
+    tests: ['apps/api/src/features/projects/http/budget.integration.test.ts'],
   },
   {
     id: 'metrics-registry-forgets-its-labels',
@@ -1061,7 +1061,7 @@ export const API_PLATFORM: readonly Mutation[] = [
   },
   {
     id: 'module-share-ignores-core-reserve',
-    why: 'the modules together may take the whole pool, so chat and issues busy at once queue the core’s sign-in and session reads (D-269)',
+    why: 'the modules together may take the whole pool, so chat and projects busy at once queue the core’s sign-in and session reads (D-269)',
     file: 'apps/api/src/platform/module-budget.ts',
     find: 'const together = slots(modulesPool(poolMax));',
     replace: 'const together = slots(poolMax);',
@@ -1683,7 +1683,7 @@ export const API_PLATFORM: readonly Mutation[] = [
     replace: '',
     tests: [
       'apps/api/src/platform/ports/module-ports.test.ts',
-      'apps/api/src/features/issues/records.integration.test.ts',
+      'apps/api/src/features/projects/records.integration.test.ts',
     ],
   },
   {
@@ -1703,7 +1703,7 @@ export const API_PLATFORM: readonly Mutation[] = [
       "      if (found === undefined) throw new Error('no such record');\n      return { status: 'available', ref, label: found.label };",
     tests: [
       'apps/api/src/platform/ports/module-ports.test.ts',
-      'apps/api/src/features/issues/records.integration.test.ts',
+      'apps/api/src/features/projects/records.integration.test.ts',
     ],
   },
   {
@@ -1947,7 +1947,7 @@ export const API_PLATFORM: readonly Mutation[] = [
   },
   {
     id: 'quota-limit-reads-any-kind',
-    why: 'an issues limit is read as the deliveries limit of the same workspace (#1306)',
+    why: 'a work items limit is read as the deliveries limit of the same workspace (#1306)',
     file: 'apps/api/src/platform/quotas.ts',
     find: "    .where('workspace_id', '=', workspaceId)\n    .where('kind', '=', kind)\n",
     replace: "    .where('workspace_id', '=', workspaceId)\n",

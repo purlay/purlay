@@ -23,10 +23,10 @@ const id = (n: number): string =>
 
 const entry = (n: number, over: Partial<InboxEntry> = {}): InboxEntry => ({
   id: id(n),
-  module: 'issues',
-  kind: 'issue_assigned',
+  module: 'projects',
+  kind: 'work_item_assigned',
   actorId: ALICE.id,
-  subject: { type: 'issue', id: id(100 + n) },
+  subject: { type: 'work_item', id: id(100 + n) },
   params: { title: 'A title nobody should see in the sentence' },
   readAt: null,
   createdAt: '2026-09-09T08:00:00.000Z',
@@ -39,8 +39,8 @@ const page = (data: readonly InboxEntry[], unreadCount?: number): InboxPage => (
   unreadCount: unreadCount ?? data.filter((one) => one.readAt === null).length,
 });
 
-/** A server that runs issues beside chat, or chat alone. */
-const session = (modules: MeResponse['modules'] = ['chat', 'issues']): MeResponse => ({
+/** A server that runs projects beside chat, or chat alone. */
+const session = (modules: MeResponse['modules'] = ['chat', 'projects']): MeResponse => ({
   ...aSession(),
   modules,
 });
@@ -132,7 +132,7 @@ describe('the Updates section', () => {
     held.unmount();
   });
 
-  test('says an assignment in the person’s words, never with the title, and opening it reads it, goes to issues and takes the dot away', async () => {
+  test('says an assignment in the person’s words, never with the title, and opening it reads it, goes to the items with no project and takes the dot away', async () => {
     const reads: MarkInboxReadRequest[] = [];
     let read = false;
     const view = await visit({
@@ -149,7 +149,7 @@ describe('the Updates section', () => {
     expect(inboxButton(view).textContent).toContain('unread');
     const panel = await openUpdates(view);
     const row = await within(panel).findByRole('button', {
-      name: /Alice assigned an issue to you/,
+      name: /Alice assigned an item to you/,
     });
     expect(row.textContent).not.toContain('nobody should see');
     await expectNoAxeViolations(panel);
@@ -157,7 +157,7 @@ describe('the Updates section', () => {
     await person().click(row);
     await settle();
     expect(reads).toEqual([{ ids: [id(1)] }]);
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/issues');
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
     expect(inboxButton(view).textContent.trim()).toBe('Inbox');
     view.unmount();
   });
@@ -219,12 +219,12 @@ describe('the Updates section', () => {
       },
       '/w/acme/inbox?category=updates',
     );
-    const onPage = await view.findByRole('button', { name: /assigned an issue to you/ });
+    const onPage = await view.findByRole('button', { name: /assigned an item to you/ });
     expect(onPage.textContent).toContain('Deleted user');
     await person().click(view.getByRole('button', { name: 'Load more' }));
     await settle();
     expect(before).toBe(id(1));
-    expect(view.getAllByRole('button', { name: /assigned an issue to you/ })).toHaveLength(2);
+    expect(view.getAllByRole('button', { name: /assigned an item to you/ })).toHaveLength(2);
     view.unmount();
   });
 
@@ -258,7 +258,7 @@ describe('the Updates section', () => {
     const panel = await openUpdates(view);
     const before = asked;
     await person().click(
-      await within(panel).findByRole('button', { name: /Alice assigned an issue/ }),
+      await within(panel).findByRole('button', { name: /Alice assigned an item/ }),
     );
     await settle();
     expect(asked).toBeGreaterThan(before);

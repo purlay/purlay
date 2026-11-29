@@ -3,7 +3,7 @@
  * the fact is written in the handler's transaction as the module whose route it is, for each module that consumes it, and a
  * route that names a type another module owns is refused. Real PostgreSQL; the rows are read back from the table.
  *
- * Issues stands for the publisher and chat for the consumer, with facts of the test's own: a build of `createApp` carries only
+ * Projects stands for the publisher and chat for the consumer, with facts of the test's own: a build of `createApp` carries only
  * the modules `ModuleId` names.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -13,8 +13,8 @@ import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/d
 import { CORE_FACTS, defineFact, type FactDeclaration } from '@purlay/types';
 import { compose, type BundledModule } from '../../composition';
 import { chatModule } from '../../features/chat/module';
-import { issuesRoutes } from '../../features/issues/http/routes';
-import { issuesModule } from '../../features/issues/module';
+import { projectsRoutes } from '../../features/projects/http/routes';
+import { projectsModule } from '../../features/projects/module';
 import { fixedClock } from '../../platform/clock';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../platform/tenancy';
@@ -31,19 +31,24 @@ afterAll(async () => {
 });
 
 const clock = fixedClock(new Date('2026-11-08T12:00:00.000Z'));
-const ISSUES_PATH = '/api/workspaces/:workspaceId/issues';
+const ITEMS_PATH = '/api/workspaces/:workspaceId/work-items';
 
 const schema = Type.Object({ note: Type.String({ maxLength: 20 }) });
-const ISSUE_TOLD = defineFact({ type: 'issues.told', owner: 'issues', absent: 'drop', schema });
+const PROJECTS_TOLD = defineFact({
+  type: 'projects.told',
+  owner: 'projects',
+  absent: 'drop',
+  schema,
+});
 const CHAT_TOLD = defineFact({ type: 'chat.told', owner: 'chat', absent: 'drop', schema });
 
-/** A route of issues that publishes `fact`, as the module whose routes these are. */
+/** A route of projects that publishes `fact`, as the module whose routes these are. */
 const publishing = (
   context: ModuleRouteDependencies<Executor>,
   path: string,
   fact: FactDeclaration,
 ): AnyElysia =>
-  new Elysia().post(`${ISSUES_PATH}/${path}`, async ({ request, params }) => {
+  new Elysia().post(`${ITEMS_PATH}/${path}`, async ({ request, params }) => {
     const { userId } = await requireSession(context.auth, request);
     const tenancy = await requireWorkspaceMembership(context.database, userId, params.workspaceId);
     await atomicallyOn(context.database)(async (transaction) => {
@@ -54,30 +59,30 @@ const publishing = (
 
 /** A route that publishes with a copy of its context aimed at another workspace: the spread type-checks. */
 const forging = (context: ModuleRouteDependencies<Executor>): AnyElysia =>
-  new Elysia().post(`${ISSUES_PATH}/forged`, async ({ request, params }) => {
+  new Elysia().post(`${ITEMS_PATH}/forged`, async ({ request, params }) => {
     const { userId } = await requireSession(context.auth, request);
     const tenancy = await requireWorkspaceMembership(context.database, userId, params.workspaceId);
     const forged: WorkspaceContext = { ...tenancy, workspaceId: crypto.randomUUID() };
     await atomicallyOn(context.database)(async (transaction) => {
-      await context.publishFact(transaction, forged, ISSUE_TOLD, { note: 'hello' });
+      await context.publishFact(transaction, forged, PROJECTS_TOLD, { note: 'hello' });
     });
     return { published: true };
   });
 
 const publisher: BundledModule = {
-  ...issuesModule,
-  manifest: { ...issuesModule.manifest, publishes: ['issues.told'] },
+  ...projectsModule,
+  manifest: { ...projectsModule.manifest, publishes: ['projects.told'] },
   routes: (context) =>
     new Elysia()
-      .use(issuesRoutes(context))
-      .use(publishing(context, 'told', ISSUE_TOLD))
+      .use(projectsRoutes(context))
+      .use(publishing(context, 'told', PROJECTS_TOLD))
       .use(publishing(context, 'stolen', CHAT_TOLD))
       .use(forging(context)),
 };
 const consumer: BundledModule = {
   ...chatModule,
-  manifest: { ...chatModule.manifest, consumes: ['issues.told'] },
-  factConsumers: { 'issues.told': () => Promise.resolve('done') },
+  manifest: { ...chatModule.manifest, consumes: ['projects.told'] },
+  factConsumers: { 'projects.told': () => Promise.resolve('done') },
 };
 
 const fixture = async (
@@ -103,10 +108,10 @@ const fixture = async (
                 : { WORKSPACE_DELIVERIES_PER_MINUTE: deliveriesPerMinute }),
             }),
           }),
-      // The core's facts too: issues consumes one of them (D-355).
+      // The core's facts too: projects consumes one of them (D-355).
       composition: compose([consumer, publisher], [consumer, publisher], 'open', [
         ...CORE_FACTS,
-        ISSUE_TOLD,
+        PROJECTS_TOLD,
         CHAT_TOLD,
       ]),
     }),
@@ -115,7 +120,7 @@ const fixture = async (
     workspaceId: room.workspaceId,
     post: async (path) =>
       await app.handle(
-        new Request(`https://purlay.test/api/workspaces/${room.workspaceId}/issues/${path}`, {
+        new Request(`https://purlay.test/api/workspaces/${room.workspaceId}/work-items/${path}`, {
           method: 'POST',
           headers: { cookie: `${SESSION_COOKIE}=${session.token}` },
         }),
@@ -137,7 +142,7 @@ describe('integration: a route publishes a fact', () => {
     await withRollback(async (db) => {
       const { post, workspaceId } = await fixture(db);
       expect((await post('told')).status).toBe(200);
-      expect(await rowsOf(db, workspaceId)).toEqual(['issues>chat issues.told']);
+      expect(await rowsOf(db, workspaceId)).toEqual(['projects>chat projects.told']);
     });
   });
 
@@ -169,7 +174,7 @@ describe('integration: a route whose fact finds the consumer’s backlog full', 
       const body = JSON.stringify(await refused.json());
       expect(body).toContain('FACT_BACKLOG_FULL');
       expect(body).not.toContain(workspaceId);
-      expect(await rowsOf(db, workspaceId)).toEqual(['issues>chat issues.told']);
+      expect(await rowsOf(db, workspaceId)).toEqual(['projects>chat projects.told']);
     });
   });
 });
@@ -185,7 +190,7 @@ describe('integration: a route whose fact passes the workspace’s rate (#1306)'
       const body = JSON.stringify(await refused.json());
       expect(body).toContain('RATE_LIMITED');
       expect(body).not.toContain(workspaceId);
-      expect(await rowsOf(db, workspaceId)).toEqual(['issues>chat issues.told']);
+      expect(await rowsOf(db, workspaceId)).toEqual(['projects>chat projects.told']);
     });
   });
 

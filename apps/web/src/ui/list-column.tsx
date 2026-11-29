@@ -109,7 +109,7 @@ interface ListFilterProps<V extends string> {
 }
 
 /**
- * The bar over a list screen (Saved, Inbox, Drafts, Unreads, Followed, Questions, Shared, Search, Issues): a
+ * The bar over a list screen (Saved, Inbox, Drafts, Unreads, Followed, Questions, Shared, Search, No project): a
  * header's height, one hairline under it, the column's gutter. Each screen drew its own copy of these classes, so
  * a change to the bar was nine edits and the nine drifted.
  */

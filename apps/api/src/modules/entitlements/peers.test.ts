@@ -4,11 +4,11 @@ import { requirePeersReady, requireStopPeersReady } from './peers';
 
 const catalogue = (mode: EntitlementCatalogue['mode']): EntitlementCatalogue => ({
   mode,
-  carried: [{ id: 'issues', requires: [] }],
+  carried: [{ id: 'tickets', requires: [] }],
 });
 const write = (state: EntitlementWrite['state']): EntitlementWrite => ({
   workspaceId: crypto.randomUUID(),
-  module: 'issues',
+  module: 'tickets',
   state,
 });
 

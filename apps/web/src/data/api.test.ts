@@ -222,65 +222,67 @@ describe('the endpoints', () => {
     expect(remove.calls[0]?.method).toBe('DELETE');
     expect(remove.calls[0]?.url).toBe(`/api/workspaces/${ID}/saved-searches/${ID}`);
   });
-  test('the issues module’s four endpoints, each at its path with its method and body, decoded and refused', async () => {
-    const issue = {
+  test('the projects module’s four work-item endpoints, each at its path with its method and body, decoded and refused', async () => {
+    const item = {
       id: ID,
       title: 'Fix it',
       body: '',
-      status: 'open' as const,
+      state: 'open' as const,
       assigneeId: null,
       createdBy: ID,
       createdAt: WHEN,
       updatedAt: WHEN,
     };
-    const list = harness({ data: [issue], nextCursor: ID });
-    expect((await list.api.issues(ID)).data).toEqual([issue]);
-    expect(list.calls[0]).toMatchObject({ method: 'GET', url: `/api/workspaces/${ID}/issues` });
+    const list = harness({ data: [item], nextCursor: ID });
+    expect((await list.api.workItems(ID)).data).toEqual([item]);
+    expect(list.calls[0]).toMatchObject({ method: 'GET', url: `/api/workspaces/${ID}/work-items` });
     const narrowed = harness({ data: [], nextCursor: null });
-    await narrowed.api.issues(ID, { status: 'done', before: ID });
-    expect(narrowed.calls[0]?.url).toBe(`/api/workspaces/${ID}/issues?status=done&before=${ID}`);
+    await narrowed.api.workItems(ID, { project: 'none', state: 'done', before: ID });
+    expect(narrowed.calls[0]?.url).toBe(
+      `/api/workspaces/${ID}/work-items?project=none&state=done&before=${ID}`,
+    );
 
-    const make = harness(issue);
-    expect(await make.api.createIssue(ID, { title: 'Fix it' })).toEqual(issue);
+    const make = harness(item);
+    expect(await make.api.createWorkItem(ID, { title: 'Fix it' })).toEqual(item);
     expect(make.calls[0]).toEqual({
       method: 'POST',
-      url: `/api/workspaces/${ID}/issues`,
+      url: `/api/workspaces/${ID}/work-items`,
       body: { title: 'Fix it' },
     });
-    const change = harness({ ...issue, status: 'done' });
-    expect((await change.api.updateIssue(ID, ID, { status: 'done' })).status).toBe('done');
+    const change = harness({ ...item, state: 'done' });
+    expect((await change.api.updateWorkItem(ID, ID, { state: 'done' })).state).toBe('done');
     expect(change.calls[0]).toEqual({
       method: 'PATCH',
-      url: `/api/workspaces/${ID}/issues/${ID}`,
-      body: { status: 'done' },
+      url: `/api/workspaces/${ID}/work-items/${ID}`,
+      body: { state: 'done' },
     });
     const remove = harness(null);
-    await remove.api.deleteIssue(ID, ID);
+    await remove.api.deleteWorkItem(ID, ID);
     expect(remove.calls[0]).toMatchObject({
       method: 'DELETE',
-      url: `/api/workspaces/${ID}/issues/${ID}`,
+      url: `/api/workspaces/${ID}/work-items/${ID}`,
     });
 
-    // A refusal is an ApiError carrying the server's code, and a body that is no issue is refused too.
+    // A refusal is an ApiError carrying the server's code, and a body that is no item is refused too.
     const refusing = createApi(
       createHttp(() =>
         Promise.resolve(
           new Response(
-            JSON.stringify({ error: { code: 'ISSUES_LIMIT', message: 'full', details: {} } }),
+            JSON.stringify({ error: { code: 'WORK_ITEMS_LIMIT', message: 'full', details: {} } }),
             { status: 409 },
           ),
         ),
       ),
     );
-    const failure = await refusing.createIssue(ID, { title: 'x' }).then(
+    const failure = await refusing.createWorkItem(ID, { title: 'x' }).then(
       () => null,
       (error: unknown) => error,
     );
     expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe('ISSUES_LIMIT');
+    expect((failure as ApiError).code).toBe('WORK_ITEMS_LIMIT');
     const malformed = harness({ id: ID });
     expect(
-      await malformed.api.updateIssue(ID, ID, { title: 'x' }).then(
+      await malformed.api.updateWorkItem(ID, ID, { title: 'x' }).then(
         () => 'taken',
         () => 'refused',
       ),
@@ -781,10 +783,10 @@ describe('the endpoints', () => {
   test('the core’s inbox (D-286): the workspace in the path, the page in the query, reading in the body, and the answer read against the contract', async () => {
     const entry = {
       id: ID,
-      module: 'issues',
-      kind: 'issue_assigned',
+      module: 'projects',
+      kind: 'work_item_assigned',
       actorId: null,
-      subject: { type: 'issue', id: ID },
+      subject: { type: 'work_item', id: ID },
       params: {},
       readAt: null,
       createdAt: WHEN,

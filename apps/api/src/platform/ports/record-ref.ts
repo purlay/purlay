@@ -11,7 +11,7 @@ import type { Executor } from '@purlay/db';
 export interface ModuleRef {
   /** The id of the module that owns the record. */
   readonly module: string;
-  /** The provider's own word for the kind of record (`issue`). */
+  /** The provider's own word for the kind of record (`work_item`). */
   readonly type: string;
   readonly id: string;
 }

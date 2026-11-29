@@ -21,12 +21,12 @@ const manifest = (overrides: Partial<ModuleManifest> & { id: string }): ModuleMa
 });
 
 const unchanged = manifest({
-  id: 'issues',
+  id: 'tickets',
   optional: ['chat'],
-  provides: ['issues.link'],
-  routes: ['/api/issues/**'],
-  jobs: ['issues:remind'],
-  frames: ['ISSUE_WATCH'],
+  provides: ['tickets.link'],
+  routes: ['/api/tickets/**'],
+  jobs: ['tickets:remind'],
+  frames: ['TICKET_WATCH'],
 });
 const before = [releasedFrom(unchanged)];
 
@@ -37,12 +37,12 @@ describe('what a release promised of a manifest', () => {
 
   test('a module, capability, route, job or optional partner added is not a break', () => {
     const richer = manifest({
-      id: 'issues',
+      id: 'tickets',
       optional: ['chat', 'notes'],
-      provides: ['issues.link', 'issues.search'],
-      routes: ['/api/issues/**', '/api/boards/**'],
-      jobs: ['issues:remind', 'issues:digest'],
-      frames: ['ISSUE_WATCH', 'ISSUE_TYPING'],
+      provides: ['tickets.link', 'tickets.search'],
+      routes: ['/api/tickets/**', '/api/boards/**'],
+      jobs: ['tickets:remind', 'tickets:digest'],
+      frames: ['TICKET_WATCH', 'TICKET_TYPING'],
     });
     expect(incompatibilities(before, [richer, manifest({ id: 'notes' })])).toEqual([]);
   });
@@ -50,35 +50,35 @@ describe('what a release promised of a manifest', () => {
   test('an optional partner that becomes required is said, as such', () => {
     const now = manifest({ ...unchanged, requires: ['chat'], optional: [] });
     expect(incompatibilities(before, [now])).toEqual([
-      "module 'issues' now requires 'chat', which the last release did not (it was optional)",
+      "module 'tickets' now requires 'chat', which the last release did not (it was optional)",
     ]);
   });
 
   test('a requirement of a module the release did not mention is said', () => {
     const now = manifest({ ...unchanged, requires: ['mail'] });
     expect(incompatibilities(before, [now])).toEqual([
-      "module 'issues' now requires 'mail', which the last release did not ask of it",
+      "module 'tickets' now requires 'mail', which the last release did not ask of it",
     ]);
   });
 
   test('a requirement dropped is not a break', () => {
-    const released = [releasedFrom(manifest({ id: 'issues', requires: ['chat'] }))];
-    expect(incompatibilities(released, [manifest({ id: 'issues' })])).toEqual([]);
+    const released = [releasedFrom(manifest({ id: 'tickets', requires: ['chat'] }))];
+    expect(incompatibilities(released, [manifest({ id: 'tickets' })])).toEqual([]);
   });
 
   test('a capability, a route, a socket operation and a job that went are each said', () => {
-    const now = manifest({ id: 'issues', optional: ['chat'] });
+    const now = manifest({ id: 'tickets', optional: ['chat'] });
     expect(incompatibilities(before, [now])).toEqual([
-      "module 'issues' no longer provides 'issues.link'",
-      "module 'issues' no longer owns the route '/api/issues/**'",
-      "module 'issues' no longer runs the job 'issues:remind'",
-      "module 'issues' no longer owns the socket operation 'ISSUE_WATCH'",
+      "module 'tickets' no longer provides 'tickets.link'",
+      "module 'tickets' no longer owns the route '/api/tickets/**'",
+      "module 'tickets' no longer runs the job 'tickets:remind'",
+      "module 'tickets' no longer owns the socket operation 'TICKET_WATCH'",
     ]);
   });
 
   test('a module that is gone, or whose id changed, is said', () => {
-    expect(incompatibilities(before, [manifest({ id: 'tickets' })])).toEqual([
-      "module 'issues' is no longer in the build, or its id changed: operators name it in MODULES",
+    expect(incompatibilities(before, [manifest({ id: 'tasks' })])).toEqual([
+      "module 'tickets' is no longer in the build, or its id changed: operators name it in MODULES",
     ]);
   });
 });
@@ -258,7 +258,7 @@ describe('the schema of a fact a release wrote', () => {
 });
 
 describe('exceptions', () => {
-  const change = "module 'issues' no longer provides 'issues.link'";
+  const change = "module 'tickets' no longer provides 'tickets.link'";
   const snapshot = (exceptions: ReleasedSnapshot['exceptions']): ReleasedSnapshot => ({
     manifests: before,
     exceptions,
@@ -271,7 +271,7 @@ describe('exceptions', () => {
   });
 
   test('a dated exception for exactly that break excuses it', () => {
-    const excused = snapshot([{ change, on: '2026-11-03', reason: 'replaced by issues.links' }]);
+    const excused = snapshot([{ change, on: '2026-11-03', reason: 'replaced by tickets.links' }]);
     expect(unexcused([change], excused)).toEqual([]);
   });
 

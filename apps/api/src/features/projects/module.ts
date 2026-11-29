@@ -1,17 +1,52 @@
 /**
- * Projects, as a module (`MODULES.md` §11): its manifest and what it contributes to the places the core leaves open.
- * Its data is held whether or not it runs, as every bundled module's is (`composition.ts`).
+ * Projects, as a module (D-364, `MODULES.md` §11): it absorbed issues (D-254), whose table is its `work_items`, with a
+ * migration set of its own, so its tables exist only where the set was applied — and wherever the retired issues set was
+ * (`RETIRED_SETS`, `packages/db/src/migrator.ts`). It contributes to the places the core leaves open what it has: what an erased
+ * account leaves of it, what a deleted workspace's purge takes, and the tables of the two exports.
+ *
+ * **Held whether or not it runs**, as every bundled module's data is (`composition.ts`): where the set was applied and the
+ * module was then turned off, a deleted workspace's titles and bodies are still purged, an export still holds them, and
+ * an erased account is still taken off its assignments. Where the set was never applied there is no table, and each hook
+ * asks `tableExists` at the moment it needs it (the purge does so for every table it names, the exports through
+ * `ownSet`, which asks `tableExists` for them). `module-lifecycle.integration.test.ts` runs every step in every database state and process.
  */
+import { tableExists } from '@purlay/db';
+import {
+  CORE_MEMBER_LEFT,
+  PROJECTS_AUDIT_ACTIONS,
+  PROJECTS_HISTORICAL_AUDIT_ACTIONS,
+  PROJECTS_NOTIFICATION_KINDS,
+} from '@purlay/types';
 import type { WorkspacePurge } from '../../modules/workspaces/deletion-purge';
 import { projectsBudget } from './budget';
+import type { PermissionDeclaration } from '../../platform/module-kit/manifest';
+import type { CapabilityPorts } from '../../platform/ports/module-ports';
+import { PROJECTS_DELETE_ANY } from './work-items';
 import { projectsExport } from './export';
 import { projectsFactConsumers } from './facts';
+import { projectsNoticeWords } from './notice-words';
 import { projectsRoutes } from './http/routes';
 import { projectsPersonalExport } from './personal-export';
+import { projectsRecords } from './records';
+import { projectsSearchSource } from './search';
+import type { ProjectsTx } from './schema';
 import { projectsWorkers } from './workers';
 
-/** A purged workspace keeps its row as a tombstone and the cascade never fires, so the purge names the table. */
-const projectsWorkspacePurge: WorkspacePurge = { before: [], after: [], tables: ['projects'] };
+/**
+ * An erased account's work items stay, under the anonymised person, as a message does (D-139 §5): the workspace's. What
+ * goes is the assignment, which means nothing to a person who is no longer there to do it.
+ */
+const unassignErasedPerson = async (transaction: ProjectsTx, userId: string): Promise<void> => {
+  if (!(await tableExists(transaction, 'work_items'))) return;
+  await transaction
+    .updateTable('work_items')
+    .set({ assignee_id: null })
+    .where('assignee_id', '=', userId)
+    .execute();
+};
+
+/** The purge takes the workspace's work items with the tables that still name it, once its content is gone. */
+const projectsWorkspacePurge: WorkspacePurge = { before: [], after: [], tables: ['work_items'] };
 
 export const projectsModule = {
   manifest: {
@@ -19,17 +54,42 @@ export const projectsModule = {
     requires: [],
     optional: [],
     degrades: {},
-    provides: [],
+    // A module that links to a work item asks for it by id and is told its title, or that it is not available (D-291).
+    provides: ['projects.records'],
+    // A third of the pool, so that a module whose queries are slow cannot make chat's sends queue (`budget.ts`).
     budget: { poolShare: projectsBudget },
-    routes: ['/api/workspaces/:workspaceId/projects'],
+    // Past its own queue (1 s) and statement limit (5 s), well under the default: a list of items is not a long request.
+    deadline: { ms: 8_000 },
+    routes: [
+      '/api/workspaces/:workspaceId/work-items',
+      '/api/workspaces/:workspaceId/work-items/**',
+    ],
     jobs: [],
-    publishes: [],
-    consumes: [],
+    permissions: [
+      { name: PROJECTS_DELETE_ANY, minimumRole: 'admin' },
+    ] satisfies readonly PermissionDeclaration[],
+    // Its own actions, and the issues module's it absorbed, which the trail still holds and reads (D-364).
+    auditActions: [
+      {
+        read: 'audit.read',
+        actions: [...PROJECTS_AUDIT_ACTIONS, ...PROJECTS_HISTORICAL_AUDIT_ACTIONS],
+      },
+    ],
+    // What the workspace-wide find reads of projects: an item's title or body that holds the words.
+    searchSources: ['projects'],
+    // An assignment tells the assignee, in the core's inbox and in the assignment's transaction (D-286).
+    notifications: PROJECTS_NOTIFICATION_KINDS,
+    // A person who stops being a member is taken off the workspace's open items (D-355, `facts.ts`).
+    consumes: [CORE_MEMBER_LEFT.type],
   },
+  noticeWords: projectsNoticeWords,
+  userErased: unassignErasedPerson,
   workspacePurge: projectsWorkspacePurge,
   export: projectsExport,
   personalExport: projectsPersonalExport,
+  searchSources: [projectsSearchSource],
   routes: projectsRoutes,
   workers: projectsWorkers,
   factConsumers: projectsFactConsumers,
+  ports: { 'projects.records': projectsRecords } satisfies Partial<CapabilityPorts>,
 };

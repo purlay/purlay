@@ -119,28 +119,28 @@ describe('the capabilities a module uses', () => {
 
   test('are provided by a partner it requires or lists as optional', () => {
     expect(
-      problemsOf([chat, module('issues', { optional: ['chat'], uses: ['chat.channel-access'] })]),
+      problemsOf([chat, module('tickets', { optional: ['chat'], uses: ['chat.channel-access'] })]),
     ).toEqual([]);
     expect(
-      problemsOf([chat, module('issues', { requires: ['chat'], uses: ['chat.channel-access'] })]),
+      problemsOf([chat, module('tickets', { requires: ['chat'], uses: ['chat.channel-access'] })]),
     ).toEqual([]);
   });
 
   test('may not be provided by a module that is neither', () => {
-    expect(problemsOf([chat, module('issues', { uses: ['chat.channel-access'] })])).toEqual([
-      '"issues" uses "chat.channel-access", provided by "chat", which it neither requires nor lists as optional',
+    expect(problemsOf([chat, module('tickets', { uses: ['chat.channel-access'] })])).toEqual([
+      '"tickets" uses "chat.channel-access", provided by "chat", which it neither requires nor lists as optional',
     ]);
   });
 
   test('may not be one nothing in the build provides', () => {
-    expect(problemsOf([module('issues', { uses: ['chat.channel-access'] })])).toEqual([
-      '"issues" uses "chat.channel-access", which nothing in this build provides',
+    expect(problemsOf([module('tickets', { uses: ['chat.channel-access'] })])).toEqual([
+      '"tickets" uses "chat.channel-access", which nothing in this build provides',
     ]);
   });
 
   test('may not be a malformed name', () => {
-    expect(problemsOf([module('issues', { uses: ['channel'] })])).toContain(
-      '"issues" uses "channel", which is not a capability name like "chat.post-system-message"',
+    expect(problemsOf([module('tickets', { uses: ['channel'] })])).toContain(
+      '"tickets" uses "channel", which is not a capability name like "chat.post-system-message"',
     );
   });
 

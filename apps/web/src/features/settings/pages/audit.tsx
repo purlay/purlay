@@ -117,6 +117,10 @@ export const AuditPage = (): React.JSX.Element => {
     }
   };
 
+  /** A work item's state as the sentence says it: done, or open for anything else. */
+  const stateWord = (state: string | undefined): string =>
+    t(state === 'done' ? 'projects.items.state.done' : 'projects.items.state.open').toLowerCase();
+
   const sentence = (entry: AuditEntry): string => {
     const actor = entry.actor?.displayName ?? t('audit.someone');
     const action = known(entry.action);
@@ -425,20 +429,30 @@ export const AuditPage = (): React.JSX.Element => {
       }
       case 'workspace.deletion_cancelled':
         return t('audit.action.workspace.deletion_cancelled', { actor });
-      // By id, never by words (D-254): who, and for a change of status, to what.
+      // By id, never by words (D-254, D-364): who, and for a change of state, to what. `issue.*` is the history the
+      // issues module wrote before projects absorbed it, read as it was written.
       case 'issue.created':
         return t('audit.action.issue.created', { actor });
       case 'issue.status_changed':
         return t('audit.action.issue.status_changed', {
           actor,
-          to: t(
-            entry.metadata['to'] === 'done' ? 'issues.status.done' : 'issues.status.open',
-          ).toLowerCase(),
+          to: stateWord(entry.metadata['to']),
         });
       case 'issue.assigned':
         return t('audit.action.issue.assigned', { actor });
       case 'issue.deleted':
         return t('audit.action.issue.deleted', { actor });
+      case 'work_item.created':
+        return t('audit.action.work_item.created', { actor });
+      case 'work_item.status_changed':
+        return t('audit.action.work_item.status_changed', {
+          actor,
+          to: stateWord(entry.metadata['to']),
+        });
+      case 'work_item.assigned':
+        return t('audit.action.work_item.assigned', { actor });
+      case 'work_item.deleted':
+        return t('audit.action.work_item.deleted', { actor });
       case undefined:
         return t('audit.unknown', { actor, action: entry.action });
     }

@@ -20,7 +20,7 @@
  * opt out (`cross-tenant.test.ts`). The crossings are in
  * `channel-visibility.integration.test.ts`. (D-64)
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -81,8 +81,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly incidentId: string;
   /** A bookmark of the channel: what removing one acts on (D-218). */
   readonly bookmarkId: string;
-  /** An issue of the workspace: what changing and deleting one act on (D-254). */
-  readonly issueId: string;
+  /** A work item of the workspace: what changing and deleting one act on (D-254, D-364). */
+  readonly itemId: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -118,7 +118,7 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'versionId') return ids.versionId;
     if (name === 'incidentId') return ids.incidentId;
     if (name === 'bookmarkId') return ids.bookmarkId;
-    if (name === 'issueId') return ids.issueId;
+    if (name === 'itemId') return ids.itemId;
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
     if (name === 'deliveryId') return ids.deliveryId;
     if (name === 'webhookId') return ids.webhookId;
@@ -849,31 +849,22 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'MESSAGE_NOT_FOUND',
     visibility: MESSAGE,
   },
-  'GET /api/workspaces/:workspaceId/issues': {
+  'GET /api/workspaces/:workspaceId/work-items': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
   },
-  'POST /api/workspaces/:workspaceId/issues': {
+  'POST /api/workspaces/:workspaceId/work-items': {
     refusal: 'WORKSPACE_NOT_FOUND',
     body: () => ({ title: 'Crossing' }),
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
   },
-  'PATCH /api/workspaces/:workspaceId/issues/:issueId': {
+  'PATCH /api/workspaces/:workspaceId/work-items/:itemId': {
     refusal: 'WORKSPACE_NOT_FOUND',
-    body: () => ({ status: 'done' }),
+    body: () => ({ state: 'done' }),
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
   },
-  'DELETE /api/workspaces/:workspaceId/issues/:issueId': {
+  'DELETE /api/workspaces/:workspaceId/work-items/:itemId': {
     refusal: 'WORKSPACE_NOT_FOUND',
-    visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
-  },
-  'GET /api/workspaces/:workspaceId/projects': {
-    refusal: 'WORKSPACE_NOT_FOUND',
-    visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
-  },
-  'POST /api/workspaces/:workspaceId/projects': {
-    refusal: 'WORKSPACE_NOT_FOUND',
-    body: () => ({ title: 'Crossing' }),
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
   },
   'GET /api/workspaces/:workspaceId/inbox': {

@@ -1,17 +1,16 @@
 /**
- * Issues (D-254): a workspace's list of things to do — make one, mark it done or open again, change its title,
- * details and assignee, delete it. The smallest screen that exercises the module end to end; nothing hangs off an
- * issue.
+ * The work items with no project (D-364; every issue of D-254, which projects absorbed, is one): a workspace's list of
+ * things to do — make one, mark it done or open again, change its title, details and assignee, delete it.
  *
  * - **Painted from the server's answer**, not guessed: every change asks, then reads the list again, and a refusal
  *   is a toast that says why.
- * - **Delete is offered to the one who made the issue and to the workspace's owners and admins**, the rule the server
- *   holds (`features/issues/issues.ts`); anyone else is not shown the button.
+ * - **Delete is offered to the one who made the item and to the workspace's owners and admins**, the rule the server
+ *   holds (`features/projects/work-items.ts`); anyone else is not shown the button.
  * - **The details are shown as the text they are**, a few lines of them: rendering markdown is chat's work, and the
  *   module does not borrow it.
  *
  * This file is the module's chunk (`manifest.ts`): nothing the shell loads first imports it, and `budget:web` looks for
- * `ISSUES_SCREEN` in the initial chunks.
+ * `PROJECTS_SCREEN` in the initial chunks.
  */
 import { useId, useMemo, useState } from 'react';
 import {
@@ -21,12 +20,12 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import {
-  ISSUE_BODY_MAX,
-  ISSUE_TITLE_MAX,
-  type Issue,
-  type IssuePage,
-  type IssueStatus,
-  type UpdateIssueRequest,
+  WORK_ITEM_BODY_MAX,
+  WORK_ITEM_TITLE_MAX,
+  type WorkItem,
+  type WorkItemPage,
+  type WorkItemState,
+  type UpdateWorkItemRequest,
   type WorkspaceMember,
 } from '@purlay/types';
 import { Icon, type GlyphName } from '../../components/icon';
@@ -56,39 +55,41 @@ import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { NavToggle } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
-import type { IssuesScreens } from './manifest';
+import { IssuesRedirect } from './issues-redirect';
+import type { ProjectsScreens } from './manifest';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 
 /** What `budget:web` looks for in the initial chunks: this screen's code must never be among them. */
-export const ISSUES_SCREEN = 'screen-of-the-issues-module';
+export const PROJECTS_SCREEN = 'screen-of-the-projects-module';
 
 const FILTERS = ['all', 'open', 'done'] as const;
 type Filter = (typeof FILTERS)[number];
 
 /** The filter an address names; All for anything else. */
 export const filterIn = (search: string): Filter => {
-  const named = new URLSearchParams(search).get('status');
+  const named = new URLSearchParams(search).get('state');
   return FILTERS.find((filter) => filter === named) ?? 'all';
 };
 
 const pagesKey = (workspaceId: string, filter: Filter): readonly unknown[] => [
-  ...keys.issues(workspaceId),
+  ...keys.workItems(workspaceId),
   'pages',
   filter,
 ];
 
-const useIssues = (
+const useWorkItems = (
   workspaceId: string,
   filter: Filter,
-): UseInfiniteQueryResult<InfiniteData<IssuePage>> => {
+): UseInfiniteQueryResult<InfiniteData<WorkItemPage>> => {
   const api = useApi();
   return useInfiniteQuery({
     queryKey: pagesKey(workspaceId, filter),
     queryFn: ({ pageParam, signal }) =>
-      api.issues(
+      api.workItems(
         workspaceId,
         {
-          ...(filter === 'all' ? {} : { status: filter }),
+          project: 'none',
+          ...(filter === 'all' ? {} : { state: filter }),
           ...(pageParam === undefined ? {} : { before: pageParam }),
         },
         signal,
@@ -112,12 +113,12 @@ const useChange = (): ((ask: () => Promise<unknown>, failed: string) => Promise<
       show({ message: `${failed} ${describe(failure)}` });
       return false;
     } finally {
-      await client.invalidateQueries({ queryKey: keys.issues(workspace.id) });
+      await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
     }
   };
 };
 
-const NewIssue = (): React.JSX.Element => {
+const NewWorkItem = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useApi();
@@ -131,8 +132,8 @@ const NewIssue = (): React.JSX.Element => {
         event.preventDefault();
         setBusy(true);
         void change(
-          () => api.createIssue(workspace.id, { title: title.trim() }),
-          t('issues.new.failed'),
+          () => api.createWorkItem(workspace.id, { title: title.trim() }),
+          t('projects.items.new.failed'),
         ).then((made) => {
           if (made) setTitle('');
           setBusy(false);
@@ -141,10 +142,10 @@ const NewIssue = (): React.JSX.Element => {
     >
       <div className="min-w-0 flex-1">
         <TextField
-          label={t('issues.new.title')}
-          placeholder={t('issues.new.placeholder')}
+          label={t('projects.items.new.title')}
+          placeholder={t('projects.items.new.placeholder')}
           value={title}
-          maxLength={ISSUE_TITLE_MAX}
+          maxLength={WORK_ITEM_TITLE_MAX}
           autoComplete="off"
           onChange={(event) => {
             setTitle(event.target.value);
@@ -158,36 +159,36 @@ const NewIssue = (): React.JSX.Element => {
         busy={busy}
         disabled={title.trim() === ''}
       >
-        {t('issues.new.add')}
+        {t('projects.items.new.add')}
       </Button>
     </form>
   );
 };
 
 interface EditFormProps {
-  readonly issue: Issue;
+  readonly item: WorkItem;
   readonly members: readonly WorkspaceMember[];
   readonly onDone: () => void;
 }
 
-const EditForm = ({ issue, members, onDone }: EditFormProps): React.JSX.Element => {
+const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const { workspace } = useWorkspace();
   const api = useApi();
   const change = useChange();
   const bodyId = useId();
   const assigneeId = useId();
-  const [title, setTitle] = useState(issue.title);
-  const [body, setBody] = useState(issue.body);
-  const [assignee, setAssignee] = useState(issue.assigneeId ?? '');
+  const [title, setTitle] = useState(item.title);
+  const [body, setBody] = useState(item.body);
+  const [assignee, setAssignee] = useState(item.assigneeId ?? '');
   const [busy, setBusy] = useState(false);
-  const known = members.some((member) => member.user.id === issue.assigneeId);
+  const known = members.some((member) => member.user.id === item.assigneeId);
 
   const save = (): void => {
-    const input: UpdateIssueRequest = {
-      ...(title.trim() === issue.title ? {} : { title: title.trim() }),
-      ...(body === issue.body ? {} : { body }),
-      ...(assignee === (issue.assigneeId ?? '')
+    const input: UpdateWorkItemRequest = {
+      ...(title.trim() === item.title ? {} : { title: title.trim() }),
+      ...(body === item.body ? {} : { body }),
+      ...(assignee === (item.assigneeId ?? '')
         ? {}
         : { assigneeId: assignee === '' ? null : assignee }),
     };
@@ -197,8 +198,8 @@ const EditForm = ({ issue, members, onDone }: EditFormProps): React.JSX.Element 
     }
     setBusy(true);
     void change(
-      () => api.updateIssue(workspace.id, issue.id, input),
-      t('issues.updateFailed'),
+      () => api.updateWorkItem(workspace.id, item.id, input),
+      t('projects.items.updateFailed'),
     ).then((saved) => {
       setBusy(false);
       if (saved) onDone();
@@ -214,9 +215,9 @@ const EditForm = ({ issue, members, onDone }: EditFormProps): React.JSX.Element 
       }}
     >
       <TextField
-        label={t('issues.editTitle')}
+        label={t('projects.items.editTitle')}
         value={title}
-        maxLength={ISSUE_TITLE_MAX}
+        maxLength={WORK_ITEM_TITLE_MAX}
         autoComplete="off"
         onChange={(event) => {
           setTitle(event.target.value);
@@ -224,13 +225,13 @@ const EditForm = ({ issue, members, onDone }: EditFormProps): React.JSX.Element 
       />
       <div className="flex flex-col gap-1">
         <label htmlFor={bodyId} className="text-label text-ink">
-          {t('issues.editBody')}
+          {t('projects.items.editBody')}
         </label>
         <textarea
           id={bodyId}
           rows={5}
           value={body}
-          maxLength={ISSUE_BODY_MAX}
+          maxLength={WORK_ITEM_BODY_MAX}
           aria-describedby={`${bodyId}-hint`}
           className="w-full resize-y rounded-md border-hairline border-border-strong bg-surface-100 px-3 py-2 text-body text-ink max-narrow:text-title max-narrow:font-normal"
           onChange={(event) => {
@@ -238,12 +239,12 @@ const EditForm = ({ issue, members, onDone }: EditFormProps): React.JSX.Element 
           }}
         />
         <p id={`${bodyId}-hint`} className="text-caption text-ink-muted">
-          {t('issues.editBodyHint', { max: format.number(ISSUE_BODY_MAX) })}
+          {t('projects.items.editBodyHint', { max: format.number(WORK_ITEM_BODY_MAX) })}
         </p>
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={assigneeId} className="text-label text-ink">
-          {t('issues.editAssignee')}
+          {t('projects.items.editAssignee')}
         </label>
         <Select
           id={assigneeId}
@@ -253,10 +254,10 @@ const EditForm = ({ issue, members, onDone }: EditFormProps): React.JSX.Element 
             setAssignee(event.target.value);
           }}
         >
-          <option value="">{t('issues.nobody')}</option>
-          {/* Somebody who left stays what the issue says, until it is given to somebody else. */}
-          {!known && issue.assigneeId !== null && (
-            <option value={issue.assigneeId}>{t('issues.assignedFormer')}</option>
+          <option value="">{t('projects.items.nobody')}</option>
+          {/* Somebody who left stays what the item says, until it is given to somebody else. */}
+          {!known && item.assigneeId !== null && (
+            <option value={item.assigneeId}>{t('projects.items.assignedFormer')}</option>
           )}
           {members.map((member) => (
             <option key={member.user.id} value={member.user.id}>
@@ -270,32 +271,32 @@ const EditForm = ({ issue, members, onDone }: EditFormProps): React.JSX.Element 
           {t('common.cancel')}
         </Button>
         <Button type="submit" variant="primary" busy={busy} disabled={title.trim() === ''}>
-          {t('issues.save')}
+          {t('projects.items.save')}
         </Button>
       </div>
     </form>
   );
 };
 
-/** Where an issue stands, as a pill: open is neutral, done is the success the work came to. */
+/** Where an item stands, as a pill: open is neutral, done is the success the work came to. */
 const statusPillClasses =
   'inline-flex h-badge shrink-0 items-center gap-1 rounded-pill px-2 text-caption font-medium';
-const statusTone: Record<IssueStatus, string> = {
+const statusTone: Record<WorkItemState, string> = {
   open: 'bg-surface-200 text-ink-muted',
   done: 'bg-success-subtle text-success-text',
 };
-/** One mark for each status, on its pill and on the button that moves an issue to it. */
-const statusGlyph: Record<IssueStatus, GlyphName> = { open: 'issues', done: 'resolved' };
+/** One mark for each status, on its pill and on the button that moves an item to it. */
+const statusGlyph: Record<WorkItemState, GlyphName> = { open: 'projects', done: 'resolved' };
 
 interface RowProps {
-  readonly issue: Issue;
+  readonly item: WorkItem;
   readonly members: readonly WorkspaceMember[];
   readonly canDelete: boolean;
-  /** Drawn arriving once, when this issue was just added to the list on screen. */
+  /** Drawn arriving once, when this item was just added to the list on screen. */
   readonly arrival: ArrivalProps;
 }
 
-const Row = ({ issue, members, canDelete, arrival }: RowProps): React.JSX.Element => {
+const Row = ({ item, members, canDelete, arrival }: RowProps): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useApi();
@@ -303,16 +304,16 @@ const Row = ({ issue, members, canDelete, arrival }: RowProps): React.JSX.Elemen
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const assignee =
-    issue.assigneeId === null
+    item.assigneeId === null
       ? null
-      : (members.find((member) => member.user.id === issue.assigneeId)?.user.displayName ?? null);
-  const moved: IssueStatus = issue.status === 'open' ? 'done' : 'open';
+      : (members.find((member) => member.user.id === item.assigneeId)?.user.displayName ?? null);
+  const moved: WorkItemState = item.state === 'open' ? 'done' : 'open';
 
   if (editing) {
     return (
       <li className={listRowClasses}>
         <EditForm
-          issue={issue}
+          item={item}
           members={members}
           onDone={() => {
             setEditing(false);
@@ -327,26 +328,26 @@ const Row = ({ issue, members, canDelete, arrival }: RowProps): React.JSX.Elemen
         <div className="flex items-baseline gap-3">
           <h2
             className={
-              issue.status === 'done'
+              item.state === 'done'
                 ? 'min-w-0 flex-1 text-body font-semibold text-ink-muted line-through'
                 : 'min-w-0 flex-1 text-body font-semibold text-ink'
             }
           >
-            {issue.title}
+            {item.title}
           </h2>
-          <span className={cn(statusPillClasses, statusTone[issue.status])}>
-            <Icon name={statusGlyph[issue.status]} size="sm" />
-            {t(`issues.status.${issue.status}`)}
+          <span className={cn(statusPillClasses, statusTone[item.state])}>
+            <Icon name={statusGlyph[item.state]} size="sm" />
+            {t(`projects.items.state.${item.state}`)}
           </span>
         </div>
-        {issue.body !== '' && (
-          <p className="line-clamp-3 whitespace-pre-wrap text-body text-ink-muted">{issue.body}</p>
+        {item.body !== '' && (
+          <p className="line-clamp-3 whitespace-pre-wrap text-body text-ink-muted">{item.body}</p>
         )}
-        {issue.assigneeId !== null && (
+        {item.assigneeId !== null && (
           <p className="text-caption text-ink-muted">
             {assignee === null
-              ? t('issues.assignedFormer')
-              : t('issues.assignedTo', { name: assignee })}
+              ? t('projects.items.assignedFormer')
+              : t('projects.items.assignedTo', { name: assignee })}
           </p>
         )}
         {/* Ghost buttons have no edge: drawn out by their inset, their glyphs stand under the title's first letter. */}
@@ -356,12 +357,12 @@ const Row = ({ issue, members, canDelete, arrival }: RowProps): React.JSX.Elemen
             glyph={statusGlyph[moved]}
             onClick={() => {
               void change(
-                () => api.updateIssue(workspace.id, issue.id, { status: moved }),
-                t('issues.updateFailed'),
+                () => api.updateWorkItem(workspace.id, item.id, { state: moved }),
+                t('projects.items.updateFailed'),
               );
             }}
           >
-            {t(issue.status === 'open' ? 'issues.markDone' : 'issues.reopen')}
+            {t(item.state === 'open' ? 'projects.items.markDone' : 'projects.items.reopen')}
           </Button>
           <Button
             variant="ghost"
@@ -370,7 +371,7 @@ const Row = ({ issue, members, canDelete, arrival }: RowProps): React.JSX.Elemen
               setEditing(true);
             }}
           >
-            {t('issues.edit')}
+            {t('projects.items.edit')}
           </Button>
           {canDelete && (
             <Button
@@ -380,7 +381,7 @@ const Row = ({ issue, members, canDelete, arrival }: RowProps): React.JSX.Elemen
                 setAsking(true);
               }}
             >
-              {t('issues.delete')}
+              {t('projects.items.delete')}
             </Button>
           )}
         </div>
@@ -388,73 +389,73 @@ const Row = ({ issue, members, canDelete, arrival }: RowProps): React.JSX.Elemen
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={t('issues.deleteTitle')}
-        description={t('issues.deleteBody')}
-        confirmLabel={t('issues.delete')}
+        title={t('projects.items.deleteTitle')}
+        description={t('projects.items.deleteBody')}
+        confirmLabel={t('projects.items.delete')}
         confirmGlyph="delete"
         onConfirm={() => {
-          void change(() => api.deleteIssue(workspace.id, issue.id), t('issues.deleteFailed'));
+          void change(
+            () => api.deleteWorkItem(workspace.id, item.id),
+            t('projects.items.deleteFailed'),
+          );
         }}
       />
     </li>
   );
 };
 
-export const IssuesScreen = (): React.JSX.Element => {
+export const NoProjectScreen = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { navigate, search } = useRoute();
   const { user } = useSession();
   const role = useWorkspaceRole();
   const filter = filterIn(search);
-  const query = useIssues(workspace.id, filter);
+  const query = useWorkItems(workspace.id, filter);
   const members = useMembers(workspace.id).data ?? [];
-  const issues = useMemo(
-    () => (query.data?.pages ?? []).flatMap((page) => page.data),
-    [query.data],
-  );
+  const items = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data]);
   const admin = role === 'owner' || role === 'admin';
-  // An issue just added rises into the list where it now stands; the first page, and a filter's, are not arrivals.
+  // An item just added rises into the list where it now stands; the first page, and a filter's, are not arrivals.
   const arrival = useArrivals(
-    query.data === undefined ? undefined : issues.map((issue) => issue.id),
+    query.data === undefined ? undefined : items.map((item) => item.id),
     filter,
   );
 
   let body: React.JSX.Element;
   if (query.isPending) {
-    body = <ListSkeleton label={t('issues.loading')} />;
+    body = <ListSkeleton label={t('projects.items.loading')} />;
   } else if (query.isError && query.data === undefined) {
     body = (
       <ErrorState
         framed
-        title={t('issues.error.title')}
-        body={t('issues.error.body')}
+        title={t('projects.items.error.title')}
+        body={t('projects.items.error.body')}
         retryLabel={t('common.retry')}
         onRetry={() => {
           void query.refetch();
         }}
       />
     );
-  } else if (issues.length === 0) {
+  } else if (items.length === 0) {
     body = (
       <GlyphEmptyState
-        glyph="issues"
+        glyph="projects"
         tone="accent"
-        title={t(`issues.empty.${filter}`)}
-        body={t('issues.empty.body')}
+        title={t(`projects.items.empty.${filter}`)}
+        body={t('projects.items.empty.body')}
       />
     );
   } else {
     body = (
       <>
-        <ListCard label={t('issues.title')}>
-          {issues.map((issue) => (
+        <ListCard label={t('projects.none.title')}>
+          {items.map((item) => (
             <Row
-              key={issue.id}
-              arrival={arrival(issue.id)}
-              issue={issue}
+              key={item.id}
+              arrival={arrival(item.id)}
+              item={item}
               members={members}
-              canDelete={admin || issue.createdBy === user.id}
+              canDelete={admin || item.createdBy === user.id}
             />
           ))}
         </ListCard>
@@ -467,7 +468,7 @@ export const IssuesScreen = (): React.JSX.Element => {
                 void query.fetchNextPage();
               }}
             >
-              {t('issues.more')}
+              {t('projects.items.more')}
             </Button>
           </div>
         )}
@@ -476,7 +477,7 @@ export const IssuesScreen = (): React.JSX.Element => {
   }
 
   return (
-    <div data-screen={ISSUES_SCREEN} className="flex min-h-0 flex-1 flex-col">
+    <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col">
       <ListHeader>
         <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
           <NavToggle />
@@ -484,25 +485,25 @@ export const IssuesScreen = (): React.JSX.Element => {
             aria-hidden="true"
             className="inline-flex shrink-0 text-ink-subtle max-narrow:hidden"
           >
-            <Icon name="issues" size="lg" />
+            <Icon name="projects" size="lg" />
           </span>
-          <h1 className="whitespace-nowrap text-heading text-ink">{t('issues.title')}</h1>
+          <h1 className="whitespace-nowrap text-heading text-ink">{t('projects.none.title')}</h1>
         </div>
       </ListHeader>
       <ListColumn>
-        <NewIssue />
+        <NewWorkItem />
         <ListFilter
-          label={t('issues.filter')}
+          label={t('projects.items.filter')}
           value={filter}
           choices={FILTERS.map((choice) => ({
             value: choice,
-            label: t(`issues.filter.${choice}`),
+            label: t(`projects.items.filter.${choice}`),
           }))}
           onChange={(choice) => {
             navigate(
               choice === 'all'
-                ? href('issues', { slug: workspace.slug })
-                : `${href('issues', { slug: workspace.slug })}?status=${choice}`,
+                ? href('projectsNone', { slug: workspace.slug })
+                : `${href('projectsNone', { slug: workspace.slug })}?state=${choice}`,
             );
           }}
         />
@@ -513,4 +514,7 @@ export const IssuesScreen = (): React.JSX.Element => {
 };
 
 /** What the manifest's `load` reads: the screen of each of the module's routes. */
-export const screens: IssuesScreens = { issues: IssuesScreen };
+export const screens: ProjectsScreens = {
+  projectsNone: NoProjectScreen,
+  issuesRedirect: IssuesRedirect,
+};

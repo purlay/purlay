@@ -127,84 +127,93 @@ describe('the rail', () => {
     expect(marked).toEqual([current]);
   });
 
-  describe('Issues, a place a module adds', () => {
-    const withIssues = (): Api =>
+  describe('Projects, a place a module adds', () => {
+    const withProjects = (): Api =>
       aSignedInApi({
-        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'issues'] }),
-        issues: () => Promise.resolve({ data: [], nextCursor: null }),
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
       });
     const railOf = async (view: View): Promise<HTMLElement> =>
       await view.findByRole('navigation', { name: 'Places' });
 
     test('is the current page on its own screen, and the only one', async () => {
-      const view = await renderApp(<Outlet />, { path: '/w/acme/issues', api: withIssues() });
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none',
+        api: withProjects(),
+      });
       const rail = await railOf(view);
-      expect(within(rail).getByRole('link', { name: 'Issues' }).getAttribute('aria-current')).toBe(
-        'page',
-      );
+      expect(
+        within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current'),
+      ).toBe('page');
       expect(
         [...rail.querySelectorAll('[aria-current]')].map((link) => link.textContent.trim()),
-      ).toEqual(['Issues']);
+      ).toEqual(['Projects']);
     });
 
     test('is still the current page at an address the router reads the same, with a trailing slash, which the link’s own comparison does not', async () => {
-      const view = await renderApp(<Outlet />, { path: '/w/acme/issues/', api: withIssues() });
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none/',
+        api: withProjects(),
+      });
       const rail = await railOf(view);
-      expect(within(rail).getByRole('link', { name: 'Issues' }).getAttribute('aria-current')).toBe(
-        'page',
-      );
+      expect(
+        within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current'),
+      ).toBe('page');
     });
 
     test('is not marked on another page', async () => {
-      const view = await renderApp(<Outlet />, { path: '/w/acme/search', api: withIssues() });
+      const view = await renderApp(<Outlet />, { path: '/w/acme/search', api: withProjects() });
       const rail = await railOf(view);
-      expect(within(rail).getByRole('link', { name: 'Issues' }).hasAttribute('aria-current')).toBe(
-        false,
-      );
+      expect(
+        within(rail).getByRole('link', { name: 'Projects' }).hasAttribute('aria-current'),
+      ).toBe(false);
     });
   });
 
   describe('a workspace that is not granted a module (D-289)', () => {
-    /** The server runs chat and issues, and each workspace says which of them it may use. */
+    /** The server runs chat and projects, and each workspace says which of them it may use. */
     const granted = (modules: MeResponse['memberships'][number]['modules']): Api =>
       aSignedInApi({
         me: () => {
           const session = aSession();
           return Promise.resolve({
             ...session,
-            modules: ['chat', 'issues'],
+            modules: ['chat', 'projects'],
             memberships: session.memberships.map((membership) =>
               modules === undefined ? membership : { ...membership, modules },
             ),
           });
         },
-        issues: () => Promise.resolve({ data: [], nextCursor: null }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
       });
 
     test('draws no place for it, though the server runs it', async () => {
       const view = await renderApp(<Outlet />, { path: '/w/acme/search', api: granted(['chat']) });
       const rail = await view.findByRole('navigation', { name: 'Places' });
-      expect(within(rail).queryByRole('link', { name: 'Issues' })).toBeNull();
+      expect(within(rail).queryByRole('link', { name: 'Projects' })).toBeNull();
     });
 
     test('draws it where the workspace is granted it', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/search',
-        api: granted(['chat', 'issues']),
+        api: granted(['chat', 'projects']),
       });
       const rail = await view.findByRole('navigation', { name: 'Places' });
-      expect(within(rail).getByRole('link', { name: 'Issues' })).toBeDefined();
+      expect(within(rail).getByRole('link', { name: 'Projects' })).toBeDefined();
     });
 
     test('answers its address as not found', async () => {
-      const view = await renderApp(<Outlet />, { path: '/w/acme/issues', api: granted(['chat']) });
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none',
+        api: granted(['chat']),
+      });
       expect(await view.findByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
     });
 
     test('takes what the server runs when the server says nothing of the workspace', async () => {
       const view = await renderApp(<Outlet />, { path: '/w/acme/search', api: granted(undefined) });
       const rail = await view.findByRole('navigation', { name: 'Places' });
-      expect(within(rail).getByRole('link', { name: 'Issues' })).toBeDefined();
+      expect(within(rail).getByRole('link', { name: 'Projects' })).toBeDefined();
     });
   });
 

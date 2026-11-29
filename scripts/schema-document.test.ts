@@ -138,7 +138,7 @@ const sqlFilesIn = (directory: string): string[] =>
     .filter((file) => file.endsWith('.sql'))
     .sort()
     .map((file) => readFileSync(join(directory, file), 'utf8'));
-/** The core's migrations, then each module's own set (`chat/`, `issues/`, and any module added later): the tables a module owns are described here too. */
+/** The core's migrations, then each module's own set (`chat/`, `projects/`, and any module added later): the tables a module owns are described here too. */
 const setDirectories = readdirSync(MIGRATIONS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => join(MIGRATIONS, entry.name))
@@ -188,7 +188,7 @@ describe('SCHEMA.md describes the applied tables exactly', () => {
     expect(documented.size).toBeGreaterThanOrEqual(applied.size);
     expect(sorted(applied.get('messages')?.columns)).toContain('content');
     // The sets' tables count (D09 of the audit: a document's `issues` could drift unseen), and a column a set drops is gone.
-    expect([...applied.keys()]).toContain('issues');
+    expect([...applied.keys()]).toContain('work_items');
     expect(sorted(applied.get('channel_members')?.columns)).not.toContain('unread_since');
   });
 

@@ -95,7 +95,7 @@ describe('integration: restricted guest delivery', () => {
             guest_expires_at: null,
             ...(state === 'expired' ? { guest_expires_at: new Date(now.getTime() - 1_000) } : {}),
             ...(state === 'future' ? { guest_since: new Date(now.getTime() + 3_600_000) } : {}),
-            ...(state === 'module' ? { guest_modules: ['issues'] } : {}),
+            ...(state === 'module' ? { guest_modules: ['projects'] } : {}),
           })
           .where('workspace_id', '=', room.workspaceId)
           .where('user_id', '=', guestId)

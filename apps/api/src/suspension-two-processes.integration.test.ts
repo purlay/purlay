@@ -7,7 +7,7 @@
  * The part that does need Redis — a stop waits for a process that does not read the stops — is
  * `suspension-two-processes.redis.integration.test.ts`.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -97,12 +97,12 @@ const cluster = async (): Promise<{
   return { one, two, operator, workspaceId: (made.body as { id: string }).id };
 };
 
-const issuesStatus = async (
+const workItemsStatus = async (
   node: ClusterNode,
   workspaceId: string,
   who: SignedInUser,
 ): Promise<number> =>
-  (await call(node, 'GET', `/api/workspaces/${workspaceId}/issues`, who)).status;
+  (await call(node, 'GET', `/api/workspaces/${workspaceId}/work-items`, who)).status;
 
 /** Waits for a process to answer `status`, and says how long it took. */
 const believes = async (
@@ -113,8 +113,8 @@ const believes = async (
 ): Promise<number> => {
   const started = performance.now();
   await eventually(
-    `a process answers ${String(status)} for the issues of a workspace`,
-    async () => (await issuesStatus(node, workspaceId, who)) === status,
+    `a process answers ${String(status)} for the work items of a workspace`,
+    async () => (await workItemsStatus(node, workspaceId, who)) === status,
     BELIEVED_MS,
   );
   return performance.now() - started;
@@ -123,28 +123,28 @@ const believes = async (
 describe('integration: two API processes on one database', () => {
   test('a stop through one process is believed by the other within the TTL, with no word from the first, and so is the resume', async () => {
     const { one, two, operator, workspaceId } = await cluster();
-    expect(await issuesStatus(one, workspaceId, operator)).toBe(200);
-    expect(await issuesStatus(two, workspaceId, operator)).toBe(200);
+    expect(await workItemsStatus(one, workspaceId, operator)).toBe(200);
+    expect(await workItemsStatus(two, workspaceId, operator)).toBe(200);
 
-    const stopped = await call(one, 'POST', '/api/server/modules/issues/suspension', operator, {
+    const stopped = await call(one, 'POST', '/api/server/modules/projects/suspension', operator, {
       state: 'suspended',
       reason: 'misbehaving in production',
     });
     expect(stopped.status).toBe(200);
     // The process that wrote it believes it at once; the other when its cache is older than the TTL.
-    expect(await issuesStatus(one, workspaceId, operator)).toBe(404);
+    expect(await workItemsStatus(one, workspaceId, operator)).toBe(404);
     const waited = await believes(two, workspaceId, operator, 404);
     expect(waited).toBeLessThanOrEqual(BELIEVED_MS);
     const me = (await call(two, 'GET', '/api/me', operator)).body as { modules: string[] };
-    expect(me.modules).not.toContain('issues');
+    expect(me.modules).not.toContain('projects');
     expect(me.modules).toContain('chat');
 
     // The data is where it was, and the other process lifts it as it found it.
-    const resumed = await call(two, 'POST', '/api/server/modules/issues/suspension', operator, {
+    const resumed = await call(two, 'POST', '/api/server/modules/projects/suspension', operator, {
       state: 'running',
     });
     expect(resumed.status).toBe(200);
-    expect(await issuesStatus(two, workspaceId, operator)).toBe(200);
+    expect(await workItemsStatus(two, workspaceId, operator)).toBe(200);
     await believes(one, workspaceId, operator, 200);
   }, 120_000);
 
@@ -167,13 +167,13 @@ describe('integration: two API processes on one database', () => {
       );
       return { code: done.exitCode, out: done.stdout.toString() };
     };
-    expect(command('suspend', 'issues', '--reason', 'stopped from the command').code).toBe(0);
+    expect(command('suspend', 'projects', '--reason', 'stopped from the command').code).toBe(0);
     await believes(one, workspaceId, operator, 404);
     await believes(two, workspaceId, operator, 404);
     expect(one.process.exitCode).toBeNull();
     expect(two.process.exitCode).toBeNull();
 
-    expect(command('resume', 'issues').code).toBe(0);
+    expect(command('resume', 'projects').code).toBe(0);
     await believes(one, workspaceId, operator, 200);
     await believes(two, workspaceId, operator, 200);
   }, 120_000);

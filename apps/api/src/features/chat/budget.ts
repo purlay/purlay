@@ -1,8 +1,8 @@
 /**
  * What chat may take from the shared database (`MODULES.md` §7, D-266): nearly all of what the modules may take
  * together, since chat is the product and the others are kept from slowing it. It is capped so that the core keeps
- * its reserve (`coreReserve`) and issues is left a connection of its own, so no module is starved by chat either.
- * Measured at a pool of ten with chat and issues both saturating their shares: the core's reads kept their p95 of a
+ * its reserve (`coreReserve`) and projects is left a connection of its own, so no module is starved by chat either.
+ * Measured at a pool of ten with chat and projects both saturating their shares: the core's reads kept their p95 of a
  * few tens of milliseconds, where with no cap they waited half a second for a connection (D-266).
  */
 import { POOL_DEFAULTS } from '@purlay/db';

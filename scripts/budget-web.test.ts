@@ -64,17 +64,17 @@ ${preload.map((href) => `<link rel="modulepreload" crossorigin href="/${href}">`
 const incompressible = (bytes: number): Buffer =>
   Buffer.from(crypto.getRandomValues(new Uint8Array(bytes)));
 
-/** The files of a build whose shell has a source map listing `sources`, and whose chunks of chat and issues are these. */
+/** The files of a build whose shell has a source map listing `sources`, and whose chunks of chat and projects are these. */
 const aShell = (
   sources: string[],
   chat: Buffer | string | null = 'x',
-  issues: Buffer | string | null = 'x',
+  projects: Buffer | string | null = 'x',
 ): Record<string, string | Buffer> => ({
   'assets/index-aaa.js': 'x',
   'assets/index-aaa.js.map': JSON.stringify({ sources, sourcesContent: sources.map(() => 'x') }),
   'theme-init.js': 'x',
   ...(chat === null ? {} : { 'assets/chat-ccc.js': chat }),
-  ...(issues === null ? {} : { 'assets/issues-screen-ddd.js': issues }),
+  ...(projects === null ? {} : { 'assets/no-project-screen-ddd.js': projects }),
 });
 
 describe('which files are initial', () => {
@@ -199,9 +199,12 @@ describe('the shape the budget protects', () => {
     }
     const clean = aBuild({ 'assets/index-aaa.js': 'const shell = 1;', 'theme-init.js': 'x' });
     expect(shapeProblems(clean, measure(clean))).toEqual([]);
-    // The word lives in the screen's file, not in a manifest the shell carries. Chat is found by its sources instead.
+    // The word lives in the screen's file, the one `load` imports, not in a manifest the shell carries. Chat is found by
+    // its sources instead.
     for (const module of webModules().filter(({ id }) => id !== 'chat')) {
-      const [screen] = screenSources(module, GRAPH);
+      const screen = screenSources(module, GRAPH).find((file) =>
+        file.startsWith(`features/${module.entry ?? ''}.`),
+      );
       expect(readFileSync(join(FEATURES_DIRECTORY, '..', screen ?? ''), 'utf8')).toContain(
         `'screen-of-the-${module.id}-module'`,
       );
@@ -309,7 +312,10 @@ describe("where each module's code is", () => {
     expect(sources['chat']).toContain('features/chat/unreads/unreads-screen.tsx');
     expect(sources['chat']).toContain('features/chat/composer/composer.tsx');
     expect(sources['chat']).toContain('features/chat/threads/thread.tsx');
-    expect(sources['issues']).toEqual(['features/issues/issues-screen.tsx']);
+    expect(sources['projects']).toEqual([
+      'features/projects/issues-redirect.tsx',
+      'features/projects/no-project-screen.tsx',
+    ]);
     // The manifest and the tests are not held, nor what the shell imports with a listed reason or what that imports.
     expect(sources['chat']?.some((file) => file.endsWith('manifest.ts'))).toBe(false);
     expect(sources['chat']?.some((file) => file.endsWith('.test.tsx'))).toBe(false);
@@ -333,10 +339,12 @@ describe("where each module's code is", () => {
     expect(problem).not.toContain('feed-ports');
   });
 
-  test("issues' screen in the shell is named", () => {
-    const [problem, ...rest] = problemsOf(aShell(['../../src/features/issues/issues-screen.tsx']));
+  test("projects' screen in the shell is named", () => {
+    const [problem, ...rest] = problemsOf(
+      aShell(['../../src/features/projects/no-project-screen.tsx']),
+    );
     expect(rest).toEqual([]);
-    expect(problem).toContain("assets/index-aaa.js contains the issues module's code");
+    expect(problem).toContain("assets/index-aaa.js contains the projects module's code");
   });
 
   test('a shell with no source map is a failure that says how to build one, not a pass', () => {
@@ -344,7 +352,7 @@ describe("where each module's code is", () => {
       'assets/index-aaa.js': 'x',
       'theme-init.js': 'x',
       'assets/chat-ccc.js': 'x',
-      'assets/issues-screen-ddd.js': 'x',
+      'assets/no-project-screen-ddd.js': 'x',
     });
     expect(problem).toContain('no source map');
     expect(problem).toContain('bun run build:web:mapped');
@@ -355,8 +363,8 @@ describe("where each module's code is", () => {
     expect(chat).toContain(
       "the chat module's screens have no chunk of their own (assets/chat-*.js)",
     );
-    const [issues] = problemsOf(aShell([], 'x', null));
-    expect(issues).toContain('no chunk of their own (assets/issues-screen-*.js)');
+    const [projects] = problemsOf(aShell([], 'x', null));
+    expect(projects).toContain('no chunk of their own (assets/no-project-screen-*.js)');
   });
 
   test('a shell over its bound, and a chunk over its module’s, are named', () => {
@@ -371,11 +379,11 @@ describe("where each module's code is", () => {
     expect(chat[0]).toContain(
       `over the chat module's ${((MODULE_BYTES['chat'] ?? 0) / 1024).toFixed(2)} KB bound`,
     );
-    const issues = problemsOf(
-      aShell([], 'x', incompressible((MODULE_BYTES['issues'] ?? 0) + 2_000)),
+    const projects = problemsOf(
+      aShell([], 'x', incompressible((MODULE_BYTES['projects'] ?? 0) + 2_000)),
     );
-    expect(issues).toHaveLength(1);
-    expect(issues[0]).toContain("over the issues module's 3.00 KB bound");
+    expect(projects).toHaveLength(1);
+    expect(projects[0]).toContain("over the projects module's 3.00 KB bound");
   });
 
   test('a module with no bound, and a manifest that loads no entry, are named', () => {

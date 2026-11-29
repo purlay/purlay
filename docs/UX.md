@@ -1176,7 +1176,7 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   tip — grows out of the control in 150ms and leaves in 100ms; a dialog's backdrop
   fades as the dialog opens like the palette; a toast rises into its corner (D-211), above the sidebar's account row and not over it (D-322). No message entry
   animation — at conversational speed it reads as lag. The selected tab of a side-by-side group, and of every list's filter, slides to
-  its new place in 200ms. What the person adds to a list — an issue, a bookmark, a reaction — rises into its
+  its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
   place in 200ms over a fill of the accent that fades in four times that, so the eye finds it without a toast;
   a message never does. The one longer motion is a celebration: a new release's notes opening throws
   confetti over the screen (about 3.6s, never looping, the token gate's single exception; sending 🎉 sets off nothing, D-361). Everything

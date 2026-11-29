@@ -14,7 +14,7 @@ import { installDom } from '../testing/dom';
 import { renderApp } from '../testing/render';
 import { ShortcutList } from '../features/shortcuts/shortcuts-dialog';
 import type { ModuleSettingsPage, ModuleShortcut } from './manifest';
-import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, ISSUES_NOTIFICATION_KINDS } from '@purlay/types';
+import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
 import { MODULES, auditActionsOf, noticesOf, running } from './registry';
 
 installDom();
@@ -118,9 +118,9 @@ describe('the registry', () => {
 describe('the modules a server runs', () => {
   test('are the registry’s that its list names, in the registry’s order', () => {
     expect(running([]).map((module) => module.id)).toEqual([]);
-    expect(running(['issues', 'chat', 'unknown']).map((module) => module.id)).toEqual([
+    expect(running(['projects', 'chat', 'unknown']).map((module) => module.id)).toEqual([
       'chat',
-      'issues',
+      'projects',
     ]);
   });
 });
@@ -137,9 +137,9 @@ describe('the audit actions a server offers to filter by (D-265)', () => {
 
   test('are the core’s and the running modules’, in the wire’s order', () => {
     expect(auditActionsOf(allIds)).toEqual(AUDIT_ACTIONS);
-    const withoutIssues = auditActionsOf(['chat']);
-    expect(withoutIssues).toContain('channel.created');
-    expect(withoutIssues).not.toContain('issue.created');
+    const withoutProjects = auditActionsOf(['chat']);
+    expect(withoutProjects).toContain('channel.created');
+    expect(withoutProjects).not.toContain('work_item.created');
     const core = auditActionsOf([]);
     expect(core).toEqual(
       AUDIT_ACTIONS.filter((action) => CORE_AUDIT_ACTIONS.includes(action as never)),
@@ -167,12 +167,12 @@ describe('every module’s notices (D-286)', () => {
   });
 
   test('are the kinds the server’s manifest declares for the module, and only where it runs', () => {
-    const issues = MODULES.find((module) => module.id === 'issues');
-    expect(Object.keys(issues?.notices ?? {})).toEqual(
-      ISSUES_NOTIFICATION_KINDS.map((kind) => kind.type),
+    const projects = MODULES.find((module) => module.id === 'projects');
+    expect(Object.keys(projects?.notices ?? {})).toEqual(
+      PROJECTS_NOTIFICATION_KINDS.map((kind) => kind.type),
     );
     expect(Object.keys(noticesOf(['chat']))).toEqual([]);
-    expect(Object.keys(noticesOf(['chat', 'issues']))).toEqual(['issue_assigned']);
+    expect(Object.keys(noticesOf(['chat', 'projects']))).toEqual(['work_item_assigned']);
     expect(Object.keys(noticesOf([]))).toEqual([]);
   });
 });

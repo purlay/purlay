@@ -289,12 +289,12 @@ const aTenant = async (
   });
   expect(bookmark.status).toBe(201);
   const { id: bookmarkId } = (await bookmark.json()) as { id: string };
-  // An issue of the workspace (D-254).
-  const issue = await call(db, 'POST', `/api/workspaces/${workspaceId}/issues`, cookie, {
+  // A work item of the workspace (D-254, D-364).
+  const item = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
     title: 'Crossing',
   });
-  expect(issue.status).toBe(201);
-  const { id: issueId } = (await issue.json()) as { id: string };
+  expect(item.status).toBe(201);
+  const { id: itemId } = (await item.json()) as { id: string };
   // What a module made by `module:new` keeps of the workspace: a row, so that its list is proved not to show another workspace's.
   for (const seedModule of (await moduleSeeders()).values()) await seedModule(db, workspaceId);
   // An incoming webhook to revoke (D-245).
@@ -357,10 +357,10 @@ const aTenant = async (
       id: messageId(new Date(NOW.getTime() + 8)),
       workspace_id: workspaceId,
       user_id: ownerId,
-      module: 'issues',
-      kind: 'issue_assigned',
-      subject_type: 'issue',
-      subject_id: issueId,
+      module: 'projects',
+      kind: 'work_item_assigned',
+      subject_type: 'work_item',
+      subject_id: itemId,
       params: JSON.stringify({ title: 'Crossing' }),
       created_at: NOW,
     })
@@ -417,7 +417,7 @@ const aTenant = async (
     versionId: version.id,
     incidentId,
     bookmarkId,
-    issueId,
+    itemId,
     webhookId,
     outgoingWebhookId,
     deliveryId,
@@ -440,7 +440,7 @@ const NEVER_EXISTED: Ids = {
   versionId: '00000000-0000-4000-8000-000000000000',
   incidentId: '00000000-0000-4000-8000-000000000000',
   bookmarkId: '00000000-0000-4000-8000-000000000000',
-  issueId: '00000000-0000-4000-8000-000000000000',
+  itemId: '00000000-0000-4000-8000-000000000000',
   webhookId: '00000000-0000-4000-8000-000000000000',
   outgoingWebhookId: '00000000-0000-4000-8000-000000000000',
   deliveryId: '00000000-0000-4000-8000-000000000000',
@@ -462,7 +462,7 @@ const NOT_A_UUID: Ids = {
   versionId: 'not-a-uuid',
   incidentId: 'not-a-uuid',
   bookmarkId: 'not-a-uuid',
-  issueId: 'not-a-uuid',
+  itemId: 'not-a-uuid',
   webhookId: 'not-a-uuid',
   outgoingWebhookId: 'not-a-uuid',
   deliveryId: 'not-a-uuid',

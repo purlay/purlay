@@ -110,8 +110,13 @@ import {
 } from './api';
 import { FindQuery, FindResponse } from './find';
 import { InboxPage, InboxQuery, MarkInboxReadRequest } from './inbox';
-import { CreateIssueRequest, Issue, IssuePage, IssueQuery, UpdateIssueRequest } from './issues';
-import { CreateProjectsItemRequest, ProjectsItemList, ProjectsItem } from './projects';
+import {
+  CreateWorkItemRequest,
+  UpdateWorkItemRequest,
+  WorkItem,
+  WorkItemPage,
+  WorkItemQuery,
+} from './projects';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
 import { InstanceInfo } from './server-administration';
@@ -1007,51 +1012,36 @@ export const ENDPOINTS = [
     body: UnfurlRequest,
     responses: { 200: UnfurlResponse },
   }),
-  // ── Issues, the module of D-254 (D-273): a server that does not run it answers each as a path nobody has
+  // ── Projects, the module of D-364 (D-273): a server that does not run it answers each as a path nobody has
   read({
-    id: 'listIssues',
+    id: 'listWorkItems',
     method: 'GET',
-    path: '/api/workspaces/:workspaceId/issues',
+    path: '/api/workspaces/:workspaceId/work-items',
     auth: 'session',
-    query: IssueQuery,
-    responses: { 200: IssuePage },
+    query: WorkItemQuery,
+    responses: { 200: WorkItemPage },
   }),
   read({
-    id: 'createIssue',
+    id: 'createWorkItem',
     method: 'POST',
-    path: '/api/workspaces/:workspaceId/issues',
+    path: '/api/workspaces/:workspaceId/work-items',
     auth: 'session',
-    body: CreateIssueRequest,
-    responses: { 201: Issue },
+    body: CreateWorkItemRequest,
+    responses: { 201: WorkItem },
   }),
   read({
-    id: 'updateIssue',
+    id: 'updateWorkItem',
     method: 'PATCH',
-    path: '/api/workspaces/:workspaceId/issues/:issueId',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId',
     auth: 'session',
-    body: UpdateIssueRequest,
-    responses: { 200: Issue },
+    body: UpdateWorkItemRequest,
+    responses: { 200: WorkItem },
   }),
   read({
-    id: 'deleteIssue',
+    id: 'deleteWorkItem',
     method: 'DELETE',
-    path: '/api/workspaces/:workspaceId/issues/:issueId',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId',
     auth: 'session',
     responses: { 204: null },
-  }),
-  read({
-    id: 'listProjects',
-    method: 'GET',
-    path: '/api/workspaces/:workspaceId/projects',
-    auth: 'session',
-    responses: { 200: ProjectsItemList },
-  }),
-  read({
-    id: 'createProjectsItem',
-    method: 'POST',
-    path: '/api/workspaces/:workspaceId/projects',
-    auth: 'session',
-    body: CreateProjectsItemRequest,
-    responses: { 201: ProjectsItem },
   }),
 ] as const satisfies readonly EndpointSpec[];

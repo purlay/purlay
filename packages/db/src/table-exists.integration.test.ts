@@ -1,7 +1,7 @@
 /**
  * The one question about a table that may be absent: whether the database has it (`MODULES.md` §5).
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { sql } from 'kysely';
@@ -30,9 +30,9 @@ afterAll(async () => {
 describe('integration: tables that may not be there', () => {
   test('says whether one table is', async () => {
     await withRollback(async (db) => {
-      expect(await tableExists(db, 'issues')).toBe(true);
-      await sql`drop table issues`.execute(db);
-      expect(await tableExists(db, 'issues')).toBe(false);
+      expect(await tableExists(db, 'work_items')).toBe(true);
+      await sql`drop table work_items`.execute(db);
+      expect(await tableExists(db, 'work_items')).toBe(false);
       expect(await tableExists(db, 'users')).toBe(true);
     }, own.db);
   });
@@ -40,12 +40,12 @@ describe('integration: tables that may not be there', () => {
   test('names those of a list that are not, in the order given', async () => {
     await withRollback(async (db) => {
       expect(await absentTables(db, [])).toEqual([]);
-      expect(await absentTables(db, ['issues', 'users'])).toEqual([]);
-      await sql`drop table issues`.execute(db);
+      expect(await absentTables(db, ['work_items', 'users'])).toEqual([]);
+      await sql`drop table work_items`.execute(db);
       await sql`drop table message_reminders`.execute(db);
       expect(
-        await absentTables(db, ['message_reminders', 'users', 'issues', 'workspaces']),
-      ).toEqual(['message_reminders', 'issues']);
+        await absentTables(db, ['message_reminders', 'users', 'work_items', 'workspaces']),
+      ).toEqual(['message_reminders', 'work_items']);
     }, own.db);
   });
 });

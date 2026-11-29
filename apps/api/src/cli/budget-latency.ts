@@ -18,15 +18,15 @@
  * a trial, so the lowest is the run's own floor, and a real slowdown raises every trial and with it
  * the floor. Never retry until a pass (D-49).
  *
- * **With issues busy** (`MODULES.md` §7): after those, the same trials run again while people read issues' list as
- * fast as the API answers, in the same process and on the same pool. Chat is not budgeted and issues is, so chat's
+ * **With projects busy** (`MODULES.md` §7): after those, the same trials run again while people read projects' list of
+ * items as fast as the API answers, in the same process and on the same pool. Chat is not budgeted and projects is, so chat's
  * p95 must stay within the budget's own rule — past `REGRESSION_FACTOR` times the quiet trials of the same run and
  * past the noise floor is a regression — with the same second look. The comparison is with this run's quiet
- * numbers, the baseline mechanism above, because what is asked is what issues adds, not what this machine does today.
+ * numbers, the baseline mechanism above, because what is asked is what projects adds, not what this machine does today.
  *
  * **Every module's hot path, with the others busy** (D-250 rule 6): `HOT_PATHS` says, for each bundled module, how its hot
- * path is timed and how it is made busy, or why it has none. Chat's is the send above. Issues' is the list of a
- * workspace's issues through its route, timed while chat's senders hold chat's share of the pool, and is judged as the
+ * path is timed and how it is made busy, or why it has none. Chat's is the send above. Projects' is the list of a
+ * workspace's items in no project through its route, timed while chat's senders hold chat's share of the pool, and is judged as the
  * quiet trials are: the lowest of three trials against the number recorded for it in the baseline file, by `limitOf`.
  *
  * **A regression must happen twice** (D-227): a run that regressed is measured again, three more trials,
@@ -61,14 +61,14 @@ const NOISE_FLOOR_MS = 20;
 export const FLOOR_SPREAD_MS = 10;
 /**
  * The same allowance for a hot path timed with the others busy (D-333). Measured: the lowest of three trials of
- * issues' list with chat busy, in the 36 measurements CI's `api-latency` artifacts still kept (2026-11-20 to
+ * issues' list (projects' since D-364) with chat busy, in the 36 measurements CI's `api-latency` artifacts still kept (2026-11-20 to
  * 2026-11-24, main's and each candidate's), ran from 15.1 to 35.8 ms, a spread of 20.7 ms, against 7.2 ms for chat's ACK.
  * Judged with `FLOOR_SPREAD_MS`, identical code failed 15.2% of the ordered pairs of those 36; with this, 0.2%.
  */
 export const LOADED_FLOOR_SPREAD_MS = 20;
 
 /**
- * Starvation, not slowness: with issues busy chat's p95 may be this many times the quiet p95 of the same run before
+ * Starvation, not slowness: with projects busy chat's p95 may be this many times the quiet p95 of the same run before
  * the gate says the pool was taken. Evidence, in the order it was measured: on a two-core CI runner, with the budget
  * in place, a busy issues module cost chat 2.4 to 3.7 times (database backends and the shared host's CPU, not the
  * pool); on a laptop with the budget removed, the same scenario cost 727 to 774 ms against 36 ms quiet, about 20
@@ -111,11 +111,11 @@ const ANSWERED_WITHIN_MS = 60_000;
  */
 const LOCKED_MS = 800;
 const UNLOCKED_MS = 50;
-/** Trials with issues busy: the lower of two, since a slowdown the share causes is in both. */
+/** Trials with projects busy: the lower of two, since a slowdown the share causes is in both. */
 const BUSY_TRIALS = 2;
 
-/** The list of issues' hot path: a workspace of this many, read this many times a trial, this far apart. */
-const ISSUES_LISTED = 50;
+/** The list of projects' hot path: a workspace of this many items, read this many times a trial, this far apart. */
+const ITEMS_LISTED = 50;
 const READS_PER_TRIAL = 60;
 const READ_PACE_MS = 50;
 
@@ -127,8 +127,8 @@ export interface Latency {
   readonly ackP95Ms: number;
   readonly fanOutP95Ms: number;
   readonly messages: number;
-  /** What the people reading issues were answered while the messages were timed; only when they were there. */
-  readonly issues?: Tally;
+  /** What the people reading projects were answered while the messages were timed; only when they were there. */
+  readonly projects?: Tally;
   /** In a run's summary only: each other module's hot path with the others busy, by `<module>/<metric>` (`HOT_PATHS`). */
   readonly loaded?: Loaded;
   /** Diagnostic only. The floor and the regression verdict use the existing round trips. */
@@ -349,13 +349,13 @@ const answered = (socket: Socket, id: string): Promise<void> =>
   });
 
 /**
- * What a reader of issues was told: an answer, or the share's own refusal of a request it has no room for, which
+ * What a reader of projects was told: an answer, or the share's own refusal of a request it has no room for, which
  * is expected and counted. Anything else is a defect of the scenario, not a number.
  */
 export const countAnswer = (tally: { answered: number; refused: number }, status: number): void => {
   if (status === 200) tally.answered += 1;
   else if (status === 503) tally.refused += 1;
-  else throw new Error(`issues answered ${String(status)}`);
+  else throw new Error(`projects answered ${String(status)}`);
 };
 
 /** A busy sender succeeds or is refused database capacity; any other answer invalidates the scenario. */
@@ -519,11 +519,11 @@ export const busyWith = (
 /** Takes the table in turns, until `stopped`, so that the statements of the module that reads or writes it wait for it. */
 const lockInTurns = async (
   clone: ClonedDatabase,
-  table: 'issues' | 'messages',
+  table: 'work_items' | 'messages',
   stopped: () => boolean,
 ): Promise<void> => {
   const lock = {
-    issues: sql`lock table issues in access exclusive mode`,
+    work_items: sql`lock table work_items in access exclusive mode`,
     messages: sql`lock table messages in access exclusive mode`,
   }[table];
   while (!stopped()) {
@@ -535,17 +535,20 @@ const lockInTurns = async (
   }
 };
 
-/** Reads issues' list until `stopped`, one request at a time, thinking between them. */
-const readIssues = async (
+/** Reads projects' list of items in no project until `stopped`, one request at a time, thinking between them. */
+const readWorkItems = async (
   scene: Scene,
   who: Person,
   stopped: () => boolean,
   tally: Tally,
 ): Promise<void> => {
   while (!stopped()) {
-    const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/issues`, {
-      headers: { cookie: who.cookie, origin: scene.origin },
-    });
+    const response = await fetch(
+      `${scene.origin}/api/workspaces/${scene.workspaceId}/work-items?project=none`,
+      {
+        headers: { cookie: who.cookie, origin: scene.origin },
+      },
+    );
     await response.arrayBuffer();
     countAnswer(tally, response.status);
     await Bun.sleep(BUSY_THINK_MS);
@@ -554,7 +557,7 @@ const readIssues = async (
 
 /**
  * Sends messages until `stopped`, one at a time with a pause after each answer. Only ACK and the database-capacity
- * refusal are valid answers; another error fails the scenario, as `countAnswer` does for issues.
+ * refusal are valid answers; another error fails the scenario, as `countAnswer` does for projects.
  */
 const sendMessages = async (
   scene: Scene,
@@ -598,7 +601,7 @@ const sendMessages = async (
  * What a module declares for D-250 rule 6: how its hot path is timed (`prepare` readies the scene, `time` answers
  * every metric's samples, which are p95'd) and how it is made busy (`makeBusy`, lifting the other modules' hot paths
  * to their share), and which rule judges it: `quiet-and-starvation` is the send path's own (the quiet trials against the
- * baseline, then with issues busy against the quiet trials), `baseline` is the one a module added after chat has (its
+ * baseline, then with projects busy against the quiet trials), `baseline` is the one a module added after chat has (its
  * hot path with the others busy, against the number recorded for it). A module with no hot path says why.
  */
 type HotPath =
@@ -673,12 +676,12 @@ const timeSends = async (scene: Scene): Promise<(count: number) => Promise<Timed
 };
 
 /**
- * The list of a workspace's issues, through its route, one request at a time; a request the share refuses is timed
+ * The list of a workspace's items in no project, through its route, one request at a time; a request the share refuses is timed
  * at what it waited, since a module starved of its connections is what this measures, and counted by `countAnswer`.
  */
-const timeIssuesList = async (scene: Scene): Promise<(count: number) => Promise<TimedPath>> => {
-  for (let n = 0; n < ISSUES_LISTED; n += 1) {
-    const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/issues`, {
+const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promise<TimedPath>> => {
+  for (let n = 0; n < ITEMS_LISTED; n += 1) {
+    const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/work-items`, {
       method: 'POST',
       headers: {
         cookie: scene.sender.cookie,
@@ -688,16 +691,19 @@ const timeIssuesList = async (scene: Scene): Promise<(count: number) => Promise<
       body: JSON.stringify({ title: `latency ${String(n)}` }),
     });
     if (response.status !== 201)
-      throw new Error(`creating an issue answered ${String(response.status)}`);
+      throw new Error(`creating a work item answered ${String(response.status)}`);
   }
   return async (count) => {
     const timed: number[] = [];
     const tally = { answered: 0, refused: 0 };
     for (let n = 0; n < count; n += 1) {
       const started = performance.now();
-      const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/issues`, {
-        headers: { cookie: scene.listener.cookie, origin: scene.origin },
-      });
+      const response = await fetch(
+        `${scene.origin}/api/workspaces/${scene.workspaceId}/work-items?project=none`,
+        {
+          headers: { cookie: scene.listener.cookie, origin: scene.origin },
+        },
+      );
       await response.arrayBuffer();
       timed.push(performance.now() - started);
       countAnswer(tally, response.status);
@@ -708,17 +714,17 @@ const timeIssuesList = async (scene: Scene): Promise<(count: number) => Promise<
 };
 
 /**
- * Issues busy: people reading its list throughout, from the same process and the same pool, while its table is
+ * Projects busy: people reading its list throughout, from the same process and the same pool, while its table is
  * locked in turns, so that the readers that got a slot hold a connection each for the whole of the lock.
  */
-const issuesBusy = async (scene: Scene): Promise<Busy> => {
+const projectsBusy = async (scene: Scene): Promise<Busy> => {
   const readers = await Promise.all(
     Array.from({ length: BUSY_PEOPLE }, (_, n) => scene.member(`budget-reader-${String(n)}`)),
   );
   const tally = { answered: 0, refused: 0 };
   return busyWith(tally, (stopped) => [
-    lockInTurns(scene.clone, 'issues', stopped),
-    ...readers.map((reader) => readIssues(scene, reader, stopped, tally)),
+    lockInTurns(scene.clone, 'work_items', stopped),
+    ...readers.map((reader) => readWorkItems(scene, reader, stopped, tally)),
   ]);
 };
 
@@ -746,10 +752,7 @@ const chatBusy = async (scene: Scene): Promise<Busy> => {
 /** Every bundled module's hot path, or why it has none; `budget-latency.test.ts` holds the keys to the bundle. */
 export const HOT_PATHS: Readonly<Record<ModuleId, HotPath>> = {
   chat: { judged: 'quiet-and-starvation', prepare: timeSends, makeBusy: chatBusy },
-  issues: { judged: 'baseline', prepare: timeIssuesList, makeBusy: issuesBusy },
-  projects: {
-    none: 'a scaffolded list has no measured path yet; give it one of the baseline shape before it carries traffic',
-  },
+  projects: { judged: 'baseline', prepare: timeWorkItemsList, makeBusy: projectsBusy },
 };
 
 /**
@@ -789,19 +792,19 @@ export const measureUnder = async (
     }
   });
 
-/** Chat's latency, `count` messages; with `issuesBusy`, while people read issues' list throughout. */
-export const measureLatency = async (count: number, issuesBusy = false): Promise<Latency> => {
+/** Chat's latency, `count` messages; with `projectsBusy`, while people read projects' list throughout. */
+export const measureLatency = async (count: number, projectsBusy = false): Promise<Latency> => {
   const { samples, busy, sendEvidence } = await measureUnder(
     'chat',
     count,
-    issuesBusy ? ['issues'] : [],
+    projectsBusy ? ['projects'] : [],
   );
   const fanOutP95Ms = p95(samples['fanOut'] ?? []);
   return {
     ackP95Ms: p95(samples['ack'] ?? []),
     fanOutP95Ms,
     messages: count,
-    ...(busy.issues === undefined ? {} : { issues: busy.issues }),
+    ...(busy.projects === undefined ? {} : { projects: busy.projects }),
     ...(sendEvidence === undefined
       ? {}
       : {
@@ -915,7 +918,7 @@ export const main = async (
 ): Promise<{
   readonly lines: readonly string[];
   readonly code: number;
-  /** What the quiet trials came to, for the trials with issues busy to be judged against. */
+  /** What the quiet trials came to, for the trials with projects busy to be judged against. */
   readonly quiet: Latency;
 }> => {
   const keepFile = optionOf(args, '--keep');
@@ -988,14 +991,14 @@ export const lowestOf = (trials: readonly Latency[]): Latency => ({
 });
 
 /**
- * Chat's latency with issues busy, against the quiet trials of the same run: the trials again, each with people
- * reading issues' list throughout, the lower of the two judged by `judge` at `STARVATION_FACTOR` — past it and the noise floor is
+ * Chat's latency with projects busy, against the quiet trials of the same run: the trials again, each with people
+ * reading projects' list throughout, the lower of the two judged by `judge` at `STARVATION_FACTOR` — past it and the noise floor is
  * starvation — and measured once more if it regressed, as D-227 has it. Trials in which nobody was answered are an error: a
  * measurement with nothing busy proves nothing.
  */
-export const withIssuesBusy = async (
+export const withProjectsBusy = async (
   quiet: Latency,
-  measure: (count: number, issuesBusy: boolean) => Promise<Latency> = measureLatency,
+  measure: (count: number, projectsBusy: boolean) => Promise<Latency> = measureLatency,
 ): Promise<{ readonly regressed: boolean; readonly lines: readonly string[] }> => {
   const once = async (): Promise<{
     readonly regressed: boolean;
@@ -1004,9 +1007,9 @@ export const withIssuesBusy = async (
     const trials: Latency[] = [];
     for (let trial = 0; trial < BUSY_TRIALS; trial += 1) {
       const latency = await measure(MESSAGES_PER_TRIAL, true);
-      if ((latency.issues?.answered ?? 0) === 0) {
+      if ((latency.projects?.answered ?? 0) === 0) {
         throw new Error(
-          'nobody was answered while issues were meant to be busy: nothing was measured',
+          'nobody was answered while projects was meant to be busy: nothing was measured',
         );
       }
       trials.push(latency);
@@ -1015,13 +1018,13 @@ export const withIssuesBusy = async (
     const verdict = judge(lowest, quiet, STARVATION_FACTOR);
     const detail = trials.map(
       (trial, index) =>
-        `trial ${String(index + 1)}/${String(BUSY_TRIALS)}: ACK p95 ${trial.ackP95Ms.toFixed(1)} ms, fan-out p95 ${trial.fanOutP95Ms.toFixed(1)} ms; issues answered ${String(trial.issues?.answered)}, refused ${String(trial.issues?.refused)}${sendTimingLine(trial)}`,
+        `trial ${String(index + 1)}/${String(BUSY_TRIALS)}: ACK p95 ${trial.ackP95Ms.toFixed(1)} ms, fan-out p95 ${trial.fanOutP95Ms.toFixed(1)} ms; projects answered ${String(trial.projects?.answered)}, refused ${String(trial.projects?.refused)}${sendTimingLine(trial)}`,
     );
     const ratios = `ratio to the quiet p95: ACK ${(lowest.ackP95Ms / quiet.ackP95Ms).toFixed(1)}x, fan-out ${(lowest.fanOutP95Ms / quiet.fanOutP95Ms).toFixed(1)}x; starved past ${String(STARVATION_FACTOR)}x`;
     return { regressed: verdict.regressed, lines: [...verdict.lines, ratios, ...detail] };
   };
   const first = await once();
-  const heading = 'with issues busy, against the quiet trials of this run:';
+  const heading = 'with projects busy, against the quiet trials of this run:';
   if (!first.regressed) return { regressed: false, lines: [heading, ...first.lines] };
   const again = await once();
   return {
@@ -1029,7 +1032,7 @@ export const withIssuesBusy = async (
     lines: [
       heading,
       ...first.lines,
-      'first measurement with issues busy regressed; measured again:',
+      'first measurement with projects busy regressed; measured again:',
       ...again.lines,
     ],
   };
@@ -1037,15 +1040,15 @@ export const withIssuesBusy = async (
 
 /**
  * The whole gate: the quiet trials and each other module's hot path with the others busy, against the baseline; then
- * chat with issues busy against the quiet trials.
+ * chat with projects busy against the quiet trials.
  */
 export const gate = async (
   args: readonly string[],
-  measure: (count: number, issuesBusy: boolean) => Promise<Latency> = measureLatency,
+  measure: (count: number, projectsBusy: boolean) => Promise<Latency> = measureLatency,
   measureLoadedPath: LoadedMeasure = measureLoaded,
 ): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
   const quiet = await main(args, (count) => measure(count, false), measureLoadedPath);
-  const busy = await withIssuesBusy(quiet.quiet, measure);
+  const busy = await withProjectsBusy(quiet.quiet, measure);
   return {
     lines: [...quiet.lines, ...busy.lines],
     code: quiet.code === 0 && !busy.regressed ? 0 : 1,

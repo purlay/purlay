@@ -99,27 +99,27 @@ describe('integration: bun run entitlements:apply', () => {
     'applies an edition, says what changed by module, and again changes nothing',
     async () => {
       const path = aFile({
-        editions: { free: ['chat'], team: ['chat', 'issues'] },
+        editions: { free: ['chat'], team: ['chat', 'projects'] },
         workspaces: { [server.slug]: { edition: 'free' } },
       });
       const first = run(server.url, ['--file', path]);
       expect(first.code).toBe(0);
       expect(first.err).toBe('');
-      expect(first.out).toEndWith('changed 1 of 1 grants\n  issues off: 1\n');
+      expect(first.out).toEndWith('changed 1 of 1 grants\n  projects off: 1\n');
       // The trail's line is written, by id (D-222), with nobody as the actor.
       expect(first.out).toContain('"action":"server.module_withdrawn"');
-      expect(await server.rows()).toEqual(['issues:off:file:editions.json']);
+      expect(await server.rows()).toEqual(['projects:off:file:editions.json']);
       const again = run(server.url, ['--file', path]);
       expect(again.out).toBe('changed 0 of 1 grants\n');
       // Another edition for the same workspace is a change, and the trail has all of them.
       const upgraded = aFile({
-        editions: { team: ['chat', 'issues'] },
+        editions: { team: ['chat', 'projects'] },
         workspaces: { [server.slug]: { edition: 'team' } },
       });
       expect(run(server.url, ['--file', upgraded]).out).toEndWith(
-        'changed 1 of 1 grants\n  issues on: 1\n',
+        'changed 1 of 1 grants\n  projects on: 1\n',
       );
-      expect(await server.rows()).toEqual(['issues:on:file:editions.json']);
+      expect(await server.rows()).toEqual(['projects:on:file:editions.json']);
     },
     CLI_CASE_MS,
   );
@@ -135,7 +135,7 @@ describe('integration: bun run entitlements:apply', () => {
       // Each address in the file is said with the workspace it found, for the operator to read against their customers.
       expect(dry.out).toMatch(
         new RegExp(
-          `^workspace ${server.slug} = [0-9a-f-]{36}\\nwould change 1 of 1 grants\\n  issues off: 1\\n$`,
+          `^workspace ${server.slug} = [0-9a-f-]{36}\\nwould change 1 of 1 grants\\n  projects off: 1\\n$`,
         ),
       );
       expect(await server.rows()).toEqual([]);
@@ -157,12 +157,12 @@ describe('integration: bun run entitlements:apply', () => {
       expect(await server.rows()).toEqual([]);
       // Granting needs no word; saying it lets the withdrawal through.
       const gives = aFile({
-        editions: { team: ['chat', 'issues'] },
+        editions: { team: ['chat', 'projects'] },
         workspaces: { [server.slug]: { edition: 'team' } },
       });
       expect(run(server.url, ['--file', gives], clustered).code).toBe(0);
       expect(run(server.url, ['--file', takes, '--cluster-ready'], clustered).code).toBe(0);
-      expect(await server.rows()).toEqual(['issues:off:file:editions.json']);
+      expect(await server.rows()).toEqual(['projects:off:file:editions.json']);
     },
     CLI_CASE_MS,
   );
@@ -194,7 +194,7 @@ describe('integration: bun run entitlements:apply', () => {
   test(
     'a workspace written twice in one file is refused with nothing applied, since the parser would keep the last and say nothing',
     async () => {
-      const twice = `{"editions":{"free":["chat"],"team":["chat","issues"]},"workspaces":{"${server.slug}":{"edition":"free"},"${server.slug}":{"edition":"team"}}}`;
+      const twice = `{"editions":{"free":["chat"],"team":["chat","projects"]},"workspaces":{"${server.slug}":{"edition":"free"},"${server.slug}":{"edition":"team"}}}`;
       const refused = run(server.url, ['--file', aFile(twice)]);
       expect(refused.code).toBe(2);
       expect(refused.err).toContain(`"${server.slug}" is written more than once`);

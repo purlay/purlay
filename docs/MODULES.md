@@ -5,7 +5,7 @@
 > holds a module to (§9) and the words it uses (§12). To add a module, run the steps of `MODULE-GUIDE.md`. How it was built, and what was
 > measured on the way, is in `MODULES-HISTORY.md`.
 >
-> **Status.** Built and held by tests, for chat and issues: the manifest and registry, `MODULES`, isolation by budget (§7), the data
+> **Status.** Built and held by tests, for chat and projects: the manifest and registry, `MODULES`, isolation by budget (§7), the data
 > hooks, the matrix of cells (§8), the web registry, facts, the outbox, the inbox and the find, per-workspace grants (D-289, D-292) and
 > `module:new` (D-294). **Not built, each with what would start it: the table at the end of §10** (D-295). A line marked **built** in
 > §8 or §10 is; one not marked is intent.
@@ -14,7 +14,7 @@
 
 ## 1. What a module is
 
-A unit of product — chat, issues, notes, mail — that registers with the core and can be turned off. The
+A unit of product — chat, projects, notes, mail — that registers with the core and can be turned off. The
 **core** (identity, workspaces and tenancy, permissions, audit, the socket and its event bus, attachments, the erasure and
 export catalogues, the registry) knows no module by name. Chat's own notifications and its search of messages are
 chat's: the `notifications` table is bound to a message and a channel, and stays chat's. What the core holds is the kinds
@@ -87,7 +87,7 @@ declares:
   and the running modules' and nothing else, so a permission of a module that is off is held by nobody, the owner included;
 - `auditActions` (D-265): the actions the module writes to the trail, in groups of `{ read, actions }`, `read` being the
   permission that reads those rows (the core's `audit.read`, or one the module declares). The wire's `AUDIT_ACTIONS` is
-  every action there is; `CORE_AUDIT_ACTIONS`, `CHAT_AUDIT_ACTIONS` and `ISSUES_AUDIT_ACTIONS` in `@purlay/types` say who
+  every action there is; `CORE_AUDIT_ACTIONS`, `CHAT_AUDIT_ACTIONS` and `PROJECTS_AUDIT_ACTIONS` in `@purlay/types` say who
   owns each, and a test holds the three to the wire's list, each action once;
 - `notifications` (D-265): the kinds of notification the module sends, each `{ type, needsYou, pushed, mailed }` (chat's are
   `CHAT_NOTIFICATION_KINDS` in `@purlay/types`): whether it counts for the badge, the title and a background alert, is
@@ -105,8 +105,8 @@ declares:
 The communication fields were built in step 14b (D-283 §3). The manifest declares `publishes` (the fact types the module owns,
 each named `<id>.<what>` and declared in `@purlay/types`), `consumes` (the fact types it handles, a publisher in the build or the core
 for each, and a handler in the slot's `factConsumers`) and `uses` (the capabilities it asks, each provided by a module in its
-`requires` or `optional`; the slot's `ports` is what a module implements of its `provides`). Issues provides
-`issues.records` (D-291). The record integration test declares a consumer with `uses` and reads the port through its workspace scope.
+`requires` or `optional`; the slot's `ports` is what a module implements of its `provides`). Projects provides
+`projects.records` (D-291). The record integration test declares a consumer with `uses` and reads the port through its workspace scope.
 What a module contributes besides is a slot of `BundledModule` in `composition.ts`, which the composition reads: `jobWork`, the work of
 each job its manifest names under `jobs` or `retention` and of no other (a build where the names and the work differ does
 not start; `bun run job` takes the work from the composition and names no module, D-260),
@@ -123,7 +123,7 @@ anything:** the role rules that are not yet a named permission, which are in eac
 
 1. Parse `MODULES` (`module-kit`'s `resolve`). Unset or blank means every bundled module (a blank variable is read as unset everywhere in the configuration); `none` means the core alone. An
    unknown or repeated id, an id outside the grammar (lowercase letters, digits and hyphens: `CHAT`, `None` and
-   `chat;issues` are refused, never corrected), an empty item, `none` listed with another id (it must stand alone),
+   `chat;projects` are refused, never corrected), an empty item, `none` listed with another id (it must stand alone),
    or a missing requirement stops the process before it listens; a cycle, a reserved id or a repeated capability
    are caught earlier, when the build's registry is made. **One reading serves both commands:**
    `parseModulesSetting` (`packages/db`) is the tokenizer and validator of the setting's shape, and `resolve`
@@ -163,7 +163,7 @@ of every **bundled** module and uses them in one `.use(moduleRoutes)`; it regist
 so a module is added by its slot and not by an edit of the core's door, and the table is the same whether or not a module runs.
 The application's hooks (the deadline's `wrap`, the edge, the closed-path check, the rate limit, the error handler) apply to a
 plugin's routes as to the chain's. The aggregate type of the table is read by nobody: `createApp` returns `HttpApplication`, and
-the web's types are the contract's (D-280 §4). **Both modules are built this way** (D-280, **built**): issues' four routes and chat's 97, in `features/issues/http/` and `features/chat/http/` (one file per resource, each exporting its plugin, joined in `routes.ts`), and `app.ts` registers none of a module's paths. What a plugin shares across its resources it makes once from the context (chat's `wiring.ts`: the limiters of GitHub's deliveries and calls, the workspaces GitHub told to wait, the count of deliveries in hand). **A route about a module's feature is the module's, wherever its path is:** `GET` and `PUT /api/me/missed-mail` are chat's (its manifest lists them, `features/chat/http/missed-mail.ts` registers them beside `POST /api/missed-mail/stop`), at the same public URL and with the same bytes on the wire; in a process without chat they answer the plain `404 ROUTE_NOT_FOUND` of any unknown path, and the web asks for them only where chat runs (D-280 §7). The effect is that a request for a closed path gets the plain
+the web's types are the contract's (D-280 §4). **Both modules are built this way** (D-280, **built**): projects' four routes and chat's 97, in `features/projects/http/` and `features/chat/http/` (one file per resource, each exporting its plugin, joined in `routes.ts`), and `app.ts` registers none of a module's paths. What a plugin shares across its resources it makes once from the context (chat's `wiring.ts`: the limiters of GitHub's deliveries and calls, the workspaces GitHub told to wait, the count of deliveries in hand). **A route about a module's feature is the module's, wherever its path is:** `GET` and `PUT /api/me/missed-mail` are chat's (its manifest lists them, `features/chat/http/missed-mail.ts` registers them beside `POST /api/missed-mail/stop`), at the same public URL and with the same bytes on the wire; in a process without chat they answer the plain `404 ROUTE_NOT_FOUND` of any unknown path, and the web asks for them only where chat runs (D-280 §7). The effect is that a request for a closed path gets the plain
 `404` of any unknown route, with the generic body and no code that says *disabled*, so what a closed route says is the
 same as what an unknown path says (its status, for a caller with no session, is not: see below). A closed job exits `0` (`closedJob`), a closed frame is answered as an
 operation nobody has (`closedFrame`), and a closed event is not delivered (`closedEvent`).
@@ -207,8 +207,8 @@ and the work is called with one of them and no other; a plain `work`, or a job t
 **What an anonymous caller can still infer.** A closed route hides its body and its code: both are those of an
 unknown path. It does not hide its status. For a caller with no session, a route of a module that runs answers `401`
 and the same route of a module that does not answers `404 ROUTE_NOT_FOUND`, while an unknown path is always `404`
-(`GET /api/channels/x/messages`, `GET /api/workspaces/x/issues` and `GET /api/notifications` each tell whether chat or
-issues runs). `GET /api/client` does not list modules (PR #963), but it carries `capabilities` flags that are true only
+(`GET /api/channels/x/messages`, `GET /api/workspaces/x/work-items` and `GET /api/notifications` each tell whether chat or
+projects runs). `GET /api/client` does not list modules (PR #963), but it carries `capabilities` flags that are true only
 when chat runs (`scheduledMessages`, `messageReminders`, `personalMessageDeletion`, D-58; `client-info.ts`), and they
 stay because a native client needs them before it signs in. So the module set is observable without a session, from
 that status and from those three flags. This is accepted. To remove the status signal, answer `401` before `404` for
@@ -238,7 +238,7 @@ In this order:
 1. **Events.** A hint, which may be lost, is a frame on the socket `EventBus`, which reaches every node through the
    backplane; nobody listening is not an error. There is no in-process bus between modules: one was built, never used and
    removed (D-352). A fact that must not be lost is an outbox delivery, decided and **built**, below (D-283 §1, §2); the first
-   in the product is the core's `core.member-left`, which issues consumes (D-355).
+   in the product is the core's `core.member-left`, which projects consumes (D-355).
 2. **A port the core defines**, only where two modules use it or a test needs the boundary. Built: `WorkspaceChannels` and
    `PushNotices`, each with a null object where the module is absent, `PresenceAnnouncer` and `FrameProjection`, which the
    socket is handed through the composition and which are `undefined` where no module provides them (D-352), and the slots
@@ -250,27 +250,27 @@ In this order:
    A module is handed its ports as `ports` of its route dependencies, of a worker's context and of a fact consumer's third argument
    (`platform/ports/module-ports.ts`, `Composition.portsFor`): `ports.of(scope)` has the port of each capability the manifest `uses`
    whose provider runs, is not stopped and is granted to the workspace of `scope` (a request's `WorkspaceContext`, or a delivered
-   fact, which carries its workspace's modules), and `undefined` for the rest. Issues provides the first, `issues.records`.
+   fact, which carries its workspace's modules), and `undefined` for the rest. Projects provides the first, `projects.records`.
 
 **Which interaction uses which (D-283 §1).** The rule is what the receiver must be told:
 
 | The interaction | The mechanism | Built in step (§10) | State |
 |---|---|---|---|
-| A read whose answer shapes the caller's request (search sources, is this person in that channel) | a port call with a deadline and an abort signal; `undefined` where the provider is not run | 14b the contract, 14k the search | the contract and the search built (`SearchSource`, D-285); `ports.of` and `resolveRef` built, with `issues.records` the first port a module can `use` (D-291) |
-| A fact written to a row the core keeps, to a receiver that is always there (an assignment notice) | a port call inside the caller's transaction, announced after commit | 14f, 14h | the sink and its table built (14f), called by issues' assignment (14h, **built**) |
+| A read whose answer shapes the caller's request (search sources, is this person in that channel) | a port call with a deadline and an abort signal; `undefined` where the provider is not run | 14b the contract, 14k the search | the contract and the search built (`SearchSource`, D-285); `ports.of` and `resolveRef` built, with `projects.records` the first port a module can `use` (D-291) |
+| A fact written to a row the core keeps, to a receiver that is always there (an assignment notice) | a port call inside the caller's transaction, announced after commit | 14f, 14h | the sink and its table built (14f), called by projects' assignment (14h, **built**) |
 | An asynchronous effect on a receiver that may be absent or slow | a transactional outbox, one row for each (fact, consumer), for facts of human scale; never a fact for each message | 14c to 14e | the table and `publishFact` (14c), the claim, the delivery and the worker (14d), the sweep, the metrics and the overview line (14e) built (D-288) |
 | A hint: a cache nudge, presence, "read again" | the socket's `EventBus` | — | built; presence is the one hint, chat's, told through the `announcePresence` slot (D-352) |
 
 **What each step built (D-283, steps 14b to 14l).** The outbox was built ahead of a production consumer on the owner's decision and
 proven by a fake third module's test. Its first fact in the product is the core's: `core.member-left` (`CORE_FACTS`), published in the
 transaction that deletes a membership (leaving, a removal, a projection of provisioned access that ends somebody's), and consumed by
-issues, which takes the person off the workspace's open issues (D-355). Each row below is a step of §10 step 14, and each is built (14b to 14l); what is not built is in the table at the end of §10, which is the one list of it.
+projects, which takes the person off the workspace's open work items (D-355). Each row below is a step of §10 step 14, and each is built (14b to 14l); what is not built is in the table at the end of §10, which is the one list of it.
 
 - *The contract surface* — **built** (14b) as far as the names go: `FactDeclaration`, `defineFact` and the lists `CORE_FACTS` and
   `FACTS` in `@purlay/types` (a module's `<ID>_FACTS` joins `FACTS` when it has a fact), `platform/ports/` with `Port<T>`,
   `platform/fact-consumers.ts`, the manifest's `publishes`, `consumes` and `uses`, the slot's `factConsumers` and `ports`, and the
-  refusals of §8. Issues provides `issues.records`. Its integration test verifies that a consumer with `uses` gets the port for
-  a workspace where Issues is granted. The outbox integration test uses a stand-in publisher and consumer. A static scan of
+  refusals of §8. Projects provides `projects.records`. Its integration test verifies that a consumer with `uses` gets the port for
+  a workspace where Projects is granted. The outbox integration test uses a stand-in publisher and consumer. A static scan of
   port usage is deferred until a product module uses a partner's capability. The shape of a delivery (a consumer is given
   the fact and the transaction it is delivered in, and says `done` or `skipped`) and the release
   snapshot's hold on `publishes` and `consumes`, with the three fields in the contract bundle's module structure, are **built** in
@@ -285,13 +285,13 @@ issues, which takes the person off the workspace's open issues (D-355). Each row
   Each delivery has a deadline of three seconds that stops it alone, and a full batch is followed by another until one is not (D-288 §14). An operator can list, inspect, requeue and discard dead and stuck facts (`/api/server/outbox`, audited, D-288 §12), a dead fact is kept 180 days, and the alert rules and the runbook are in `docker/alerts/` and `DEPLOY.md`.
 - *The inbox* (D-286). **Built:** 14f, `inbox_entries`, the `NotificationSink` port, the sink, `sweep:inbox` and the table's
   erasure, purge and export; 14g, the routes `inbox` and `inbox/read`, the sink's `announce` and the frame `INBOX_UPDATED`; 14h,
-  issues' assignment notice; 14i, the push of a notice of a `pushed` kind, held while the person is in Deep Work or their quiet
+  projects' assignment notice; 14i, the push of a notice of a `pushed` kind, held while the person is in Deep Work or their quiet
   hours and sent when they end; 14j, the web's *Updates* section (a category of the inbox, loaded on its own) and the rail's dot
   for an unread update. A notice to many people at once (`notifyMany`, `notifyManyIn`) is one batch in the caller's
   transaction: one membership read, one insert and one update for the cap, however many it reaches (D-327). **Not built:** an
   inbox for a server that runs no chat (the screen is chat's). Chat's `notifications` stays chat's and unmoved.
 - *The search fan-out* (14k to 14m): **built** in 14k and 14l (D-285): the `SearchSource` port, the route `find`, a deadline and a
-  `skipped` list (`off`, `slow`, `error`) and the sources of chat and issues; each source's time and skips are counted
+  `skipped` list (`off`, `slow`, `error`) and the sources of chat and projects; each source's time and skips are counted
   (`purlay_search_source_*`, with an alert rule, D-326). **Not built:** the web's groups (14m).
 
 **Not built and not decided here, each with what would start it.** *`AttachmentOwner`*: the first module that is not chat to
@@ -319,7 +319,7 @@ plain text and never an error, and deleting the target never cascades. The refer
 `provides` and implements `RecordResolver`; the asker lists it under `uses`. The answer is `{ status: 'available', ref, label }` or
 the one value `{ status: 'unavailable' }`, for a provider that is not run, was stopped, is not granted to the workspace, a record that
 is gone, of another workspace or of a kind the provider does not have, and for a capability the asker does not `use`; only a
-failure of the database is thrown. Built, with issues as the first provider (`features/issues/records.ts`); the wire type of a link
+failure of the database is thrown. Built, with issues as the first provider (now projects, `features/projects/records.ts`); the wire type of a link
 is the referrer's own, as its table is.
 
 **Reads are bounded the same way.** A module's functions take a handle typed with *its own tables and the
@@ -367,7 +367,7 @@ moves into that module.
   the attachment reader) waits for it to run. There was a `dataInCore` flag for this, and it was dropped: every bundled
   module set it, and a `false` would have made a person's erasure wait for a setting (rule 5), so it had no safe value.
   **A module's own set makes some of those tables** (chat's `message_attachments`, `scheduled_messages`,
-  `message_reminders`, `hidden_messages` and `scheduled_message_attachments`; all of issues'), and a database migrated
+  `message_reminders`, `hidden_messages` and `scheduled_message_attachments`; all of projects'), and a database migrated
   without the set — a fresh install that runs `MODULES=none` — has none of them. Where they exist the hooks reach them
   whether or not the module runs, so the right to be erased does not wait for a setting; where they do not there is
   nothing to reach. **`tableExists` (`@purlay/db`) is the one primitive for that**, asked at the moment the table is
@@ -480,7 +480,7 @@ What each module is held to, written from the manifests (`bun run docs:sync`; a 
 | Module | Request or frame | Job run | Worker iteration | Pool share (pool of 10) |
 | --- | --- | --- | --- | --- |
 | `chat` | 20 s (default) | 10 min (default) | 1 min (default) | 7 of 10, queue 3 s, statement 30 s |
-| `issues` | 8 s | 10 min (default) | 1 min (default) | 3 of 10, queue 1 s, statement 5 s |
+| `projects` | 8 s | 10 min (default) | 1 min (default) | 3 of 10, queue 1 s, statement 5 s |
 
 A request deadline is declared from 1 s to 2 min, a job deadline from 1 s to 60 min; the pool's own statement limit is 30 s.
 <!-- /generated:module-limits -->
@@ -500,10 +500,10 @@ In detail:
   whether it may be made (`requireWorkspaceMembership`, through `inTheCore`) take their connections as the pool gives
   them, so a person who is not in a workspace holds no slot of a module they have no part in. And the modules **together**
   may take the pool less what the core keeps (`coreReserve`: a fifth, at least one, none in a pool of one), so that
-  signing in and reading a session are never queued behind a busy module (D-269). **Issues has a share**
-  (`features/issues/budget.ts`): a third of `DATABASE_POOL_MAX`, never more than the pool less one and never fewer than
+  signing in and reading a session are never queued behind a busy module (D-269). **Projects has a share**
+  (`features/projects/budget.ts`): a third of `DATABASE_POOL_MAX`, never more than the pool less one and never fewer than
   one (a pool of one has nothing to leave), a queue timeout of one second and a statement limit of five. A request over
-  the share waits its turn and, past the timeout, is answered `503 DATABASE_UNAVAILABLE` (`The issues module's share of
+  the share waits its turn and, past the timeout, is answered `503 DATABASE_UNAVAILABLE` (`The projects module's share of
   the database is in use. Try again.`); a statement past the limit is cancelled by the database and answered the same,
   which a client retries. **Chat** (`features/chat/budget.ts`) has what the modules may take
   together less one, so that no module can take every connection the modules share: seven of a pool of ten, a queue
@@ -514,7 +514,7 @@ In detail:
   first), which is the price of the core's reserve, and the table in D-269 says by how much. The share caps the
   connections a module holds; it does not cap what a module costs the event loop, which all modules share;
 - a deadline per request and frame, and an error boundary (`platform/request-deadline.ts`, D-270). **A module's request or
-  frame that runs past its deadline** (`deadline` in the manifest: 20 s by default, 8 s for issues) **is answered
+  frame that runs past its deadline** (`deadline` in the manifest: 20 s by default, 8 s for projects) **is answered
   `504 REQUEST_TIMEOUT`** in the error envelope, with its request id, **whatever it is waiting for**: the framework's `wrap`
   hook runs the whole request against the deadline (`docs/spikes/elysia.md`), and `routeFrame` runs a frame, answering the
   frame that was sent. **The work stops with the answer**: the request's signal aborts, the lease cancels the statement each
@@ -571,7 +571,7 @@ In detail:
   deadline of 1.5 s or the module's own if shorter, and the response says which was skipped and why; each source's time and each
   skip are counted by module and source (`purlay_search_source_*`, D-326), with an alert on a source that keeps being skipped;
 - the CI latency gate refuses **starvation**, and only that (`budget:latency`): after the quiet trials it runs
-  two more with twelve people reading issues' list, one request at a time with a pause between, while the issues
+  two more with twelve people reading projects' list, one request at a time with a pause between, while the `work_items`
   table is locked in turns, so that the readers hold their share of connections and there are more of them than
   the pool has. The lower of the two is compared with the quiet p95 of the same run, and chat is starved when it
   is **more than eight times** that (`STARVATION_FACTOR`, with the noise floor of the gate's other rule under it);
@@ -579,17 +579,17 @@ In detail:
   costs up to about three times chat's p95 on a two-core shared host (database backends and CPU contention, which the share of the
   pool does not remove), and that is not starvation and is not refused. **The other direction is built, in the same
   harness** (D-250 rule 6 asks for both): `HOT_PATHS` in `cli/budget-latency.ts` says, for each bundled module, how its
-  hot path is timed and how the module is made busy, or why it has none. Chat's is the send above; **issues' is the list of a
-  workspace's issues through its route** (`GET /api/workspaces/:id/issues`, fifty issues, sixty reads a trial), timed while twelve
+  hot path is timed and how the module is made busy, or why it has none. Chat's is the send above; **projects' is the list of a
+  workspace's work items with no project through its route** (`GET /api/workspaces/:id/work-items?project=none`, fifty items, sixty reads a trial), timed while twelve
   people send messages one at a time with a pause between, more than chat's share of connections, while `messages` is locked in
   turns, so that chat holds all of its share throughout. It is judged as the quiet trials are (D-267): the lowest of three
-  independent processes' p95 against the number recorded for it in the baseline file (`loaded`, `issues/list`), failing past
+  independent processes' p95 against the number recorded for it in the baseline file (`loaded`, `projects`), failing past
   the factor of 1.5, 20 ms (the spread of this path's floor on CI's runners, D-333) and 20 ms, measured again once (D-227); a baseline from before it existed is not compared and the
   run records one. A module added
   without a line in the table fails `budget-latency.test.ts`, and one with no hot path is a line there with its reason
   (empty today), as for `module-budgets.test.ts`; the gate takes about fifteen seconds more. **Not measured:** the CPU and the
   event loop. They are shared by every module in a process, so a module that serves a great many requests, or heavy ones, can
-  still slow chat's sends and issues' list, budget or no budget (an unpaced reader of issues' list, three hundred requests a
+  still slow chat's sends and projects' list, budget or no budget (an unpaced reader of issues' list, three hundred requests a
   second, tripled chat's p95 on a laptop): the share is of the pool, and the gate catches what the pool's connections cost;
 - metrics and logs name the module. **Built**: the HTTP request histogram and the scheduled-job series carry `module`
   (`core`, a module id, or `none` for a route no one owns), read from the core's claims and the manifests' `routes` and
@@ -602,7 +602,7 @@ In detail:
   every letter is the core's (invitations and sign-in links; a module's job posts from the job command, which keeps no
   counters). The label is one of `core`, a module id the build carries or, for the rate counter, `none`, and each series is made at
   zero from the start (`serverMetrics` is given the ids). **Not built**: the label on a log line that is not a request's or a
-  job's, and a counter of the share's own refusals (they are visible as `module="issues",status="5xx"` of the request histogram).
+  job's, and a counter of the share's own refusals (they are visible as `module="projects",status="5xx"` of the request histogram).
 
 ## 8. What holds each rule
 
@@ -629,7 +629,7 @@ requires every selected entry to be caught, even if it declares equivalence.
 | No raw `sql` in a module | the lint, found per folder under `features/` and shown by `verify:enforcement` — **built**; chat is the exemption, and is policed by the text scan below, not ended (D-271) | 5 |
 | A module's raw `sql` and string-named tables name only its own tables and the core tables it reads | `module-tables.test.ts`, for every folder under `features/` (found, not listed): the tables from `TABLE_OWNERS` and `features/<id>/schema.ts`'s `CORE_READS`, a template's `from`, `join`, `into`, `update`, a column written `table.column`, `tableExists`, `Database['table']`, with comments stripped; a module with no `schema.ts` fails; a write of a core table is held to `CORE_WRITES`, which only shrinks and is capped (`MAX_CORE_WRITES`, raised only in the change that adds a write); and the lint, which bans `sql.raw`, `sql.table`, `sql.id` and `sql.lit` in every feature (they build a name at run time) — **built** (D-271), as far as a scan for a literal sees; mutations `module-tables-scan-ignores-sql-templates`, `module-tables-scan-allows-every-owner` and `module-tables-core-writes-not-held-to-list` | 9 |
 | A module takes its typed handle and not the whole database's executor | the lint: `Executor`, `Transaction`, `Database` and `DB` from `@purlay/db` are refused in every feature, found per folder under `features/`, not in tests; shown by `verify:enforcement`, with chat's file as one of its cases — **built** (D-271) | 9 |
-| No read of another module's tables | the typed handle (`ModuleSchema`, `features/<id>/schema.ts`): a module's functions take it, and a query over a table that is neither the module's nor named in the schema does not compile; `module-db.test.ts` asks the compiler about it, in both directions of assignability — **built** (D-271) for both modules: issues and every file of chat take `IssuesDb`/`IssuesTx` and `ChatDb`/`ChatTx`, and the lint above keeps it so; the mutations `module-schema-ignores-ownership` and `module-schema-forgets-core-reads` | 9 |
+| No read of another module's tables | the typed handle (`ModuleSchema`, `features/<id>/schema.ts`): a module's functions take it, and a query over a table that is neither the module's nor named in the schema does not compile; `module-db.test.ts` asks the compiler about it, in both directions of assignability — **built** (D-271) for both modules: projects and every file of chat take `ProjectsDb`/`ProjectsTx` and `ChatDb`/`ChatTx`, and the lint above keeps it so; the mutations `module-schema-ignores-ownership` and `module-schema-forgets-core-reads` | 9 |
 | Every table has one owner; no foreign key across owners | the ownership list and its test, a ratchet that only shrinks | 2 |
 | Chat's pagination and message reader are not the core's helpers | moved to `platform/`; a count of cross-imports that only falls | 5 |
 | A fact is not lost between commit and publish | **decided** (D-283 §2, D-288), **built** (14c, 14d): an outbox row written in the publisher's transaction, rolled back with it, refused when its payload does not fit, its publisher is not the fact's owner or it is not given a transaction (`outbox.integration.test.ts`); claimed with `FOR UPDATE SKIP LOCKED` and delivered in the consumer's own transaction with its mark (`outbox-drain.integration.test.ts`: two drainers on two pools run each fact once, a node that fails between the handler and the mark leaves no effect, attempts counted at the claim reach the ceiling, an older node leaves the type and the shape it does not know, a newer node delivers an older node's shape upgraded); mutations `outbox-claim-without-skip-locked`, `outbox-attempts-not-counted-at-claim`, `outbox-claim-ignores-the-type`, `outbox-claim-ignores-the-shape`, `outbox-delivery-checks-the-current-shape`, `module-compat-ignores-a-shape-no-longer-read`, `outbox-failure-effect-survives` and the rest of `outbox-*` and `publish-*` | 14c, 14d |
@@ -640,16 +640,16 @@ requires every selected entry to be caught, even if it declares equivalence.
 | A module writes no `inbox_entries` row but through the sink | **built** (D-286 §4, step 14f): `core-tables.test.ts` fails for a file of a module that names the table, and a module's typed handle does not hold it; mutation `module-names-the-inbox-table` | 14f |
 | A notice is for a current member who is not the actor, of a kind the calling module declares (the sink is bound to its module, D-286 §11), in the caller's transaction; the inbox keeps what the rules say | **built** (D-286 §3, §5, step 14f): `sink.integration.test.ts` (a kind no running module declares, a member of another workspace, one who left, an erased account, the actor, telling again, a rollback, a notice that is not short and plain, Unicode and markup as plain data) and `sweep.integration.test.ts` (30 days read, 180 days all, a backlog over a batch); `table-lifecycle.integration.test.ts` holds the erasure and the sweep to `TABLE_LIFECYCLE`; mutations `sink-accepts-an-undeclared-kind`, `sink-writes-a-kind-another-module-declares`, `sink-notifies-a-non-member`, `sink-notifies-the-actor`, `sink-takes-the-module-from-the-caller`, `sink-skips-the-params-check`, `sink-adds-a-second-unread-notice`, `sweep-inbox-keeps-what-was-read-long-ago`, `sweep-inbox-keeps-the-oldest` | 14f |
 | The inbox lists, counts and reads only the notices of modules that run, of the caller's own, in the workspace asked for | **built** (D-286 §6, step 14g): `inbox.integration.test.ts` and `ingress/http/inbox.integration.test.ts` (a module that is off, another person, another workspace, a stranger and a signed-out caller, refused queries and bodies, pages of zero, one, a page and a page and one, the other tabs told once); the cross-tenant and endpoint harnesses hold both routes; mutations `inbox-count-includes-modules-that-are-off`, `inbox-list-crosses-people`, `inbox-list-crosses-workspaces`, `inbox-list-includes-modules-that-are-off`, `inbox-read-crosses-people`, `inbox-read-crosses-workspaces`, `inbox-read-reads-modules-that-are-off`, `inbox-list-skips-the-membership`, `inbox-routes-count-modules-that-are-not-run` | 14g |
-| A search asks only the sources of modules that run, each as its own module and under a deadline, and shows only what the caller may read of the workspace | **built** (D-285, steps 14k and 14l): `compose` stops a build whose manifests and slots disagree on a source (`module-communication.test.ts`); `find.integration.test.ts` of the route, of the fan-out with a fake third module's source (off and never asked, slow and cancelled while the others answer, a throw, a limit) and of issues' source; the cross-tenant and channel-visibility matrices drive the route as a read that spans channels; mutations `composition-accepts-a-listed-search-source-with-nothing-behind-it`, `composition-accepts-a-search-source-its-manifest-does-not-list`, `composition-asks-the-find-of-sources-that-are-off`, `composition-reports-the-sources-that-run-as-off`, `find-answers-more-than-the-limit`, `find-error-aborts-the-find`, `find-module-deadline-ignored`, `find-source-deadline-ignored`, `find-source-not-noted-as-its-module`, `find-source-signal-not-passed`, `chat-find-reads-the-channels-the-caller-cannot-see`, `issues-find-forgets-its-workspace-filter`, `issues-find-keeps-a-duplicate`, `issues-find-matches-a-pattern`, `issues-find-skips-the-body` and `issues-find-skips-the-fold` | 14k, 14l |
-| A module cannot starve the others of connections | the application's one database is leased (`leasingExecutor`, `@purlay/db`) by the share of the module a request belongs to (`moduleConnections`, `platform/module-budget.ts`): a cap on the requests holding a connection, a queue timeout and a `statement_timeout` per module, the modules together held to the pool less the core's reserve — **built, applied from each manifest's `budget`** (issues a third of the pool, chat seven of ten); `features/issues/http/budget.integration.test.ts` and `ingress/http/chat-budget.integration.test.ts` (§9 item 4) fill a share on a pool of their own and find the other module and the core answered, `module-budget.integration.test.ts` and `leasing.integration.test.ts` hold the lease, and the mutations `module-routes-not-noted-as-their-module`, `frames-not-noted-as-their-module`, `application-database-not-leased`, `module-share-ignores-core-reserve`, `membership-read-inside-a-module-share` and `module-budget-declaration-ignored` hold the wiring | 5 |
+| A search asks only the sources of modules that run, each as its own module and under a deadline, and shows only what the caller may read of the workspace | **built** (D-285, steps 14k and 14l): `compose` stops a build whose manifests and slots disagree on a source (`module-communication.test.ts`); `find.integration.test.ts` of the route, of the fan-out with a fake third module's source (off and never asked, slow and cancelled while the others answer, a throw, a limit) and of projects' source; the cross-tenant and channel-visibility matrices drive the route as a read that spans channels; mutations `composition-accepts-a-listed-search-source-with-nothing-behind-it`, `composition-accepts-a-search-source-its-manifest-does-not-list`, `composition-asks-the-find-of-sources-that-are-off`, `composition-reports-the-sources-that-run-as-off`, `find-answers-more-than-the-limit`, `find-error-aborts-the-find`, `find-module-deadline-ignored`, `find-source-deadline-ignored`, `find-source-not-noted-as-its-module`, `find-source-signal-not-passed`, `chat-find-reads-the-channels-the-caller-cannot-see`, `projects-find-forgets-its-workspace-filter`, `projects-find-keeps-a-duplicate`, `projects-find-matches-a-pattern`, `projects-find-skips-the-body` and `projects-find-skips-the-fold` | 14k, 14l |
+| A module cannot starve the others of connections | the application's one database is leased (`leasingExecutor`, `@purlay/db`) by the share of the module a request belongs to (`moduleConnections`, `platform/module-budget.ts`): a cap on the requests holding a connection, a queue timeout and a `statement_timeout` per module, the modules together held to the pool less the core's reserve — **built, applied from each manifest's `budget`** (projects a third of the pool, chat seven of ten); `features/projects/http/budget.integration.test.ts` and `ingress/http/chat-budget.integration.test.ts` (§9 item 4) fill a share on a pool of their own and find the other module and the core answered, `module-budget.integration.test.ts` and `leasing.integration.test.ts` hold the lease, and the mutations `module-routes-not-noted-as-their-module`, `frames-not-noted-as-their-module`, `application-database-not-leased`, `module-share-ignores-core-reserve`, `membership-read-inside-a-module-share` and `module-budget-declaration-ignored` hold the wiring | 5 |
 | A module's handler cannot take the pool without its module's share | there is no other handle: `app.ts` uses the database it was given once, to lease it, and no feature or door opens a pool (`module-seams.test.ts`); the mutation `application-hands-handlers-a-raw-database` — **built** (D-266) | 12 |
 | A module's request or frame that runs past its deadline is answered and its database work cancelled; a throw in one handler is that request's | `deadline` in the manifest (`request-deadline.ts`): the framework's `wrap` around a module's request, `routeFrame` around its frames, the lease's signal cancelling the statement — **built** (D-270); `deadline.integration.test.ts` (a request waiting on a lock, over `handle` and a started server, the statement gone from `pg_stat_activity`; a handler that throws, the share of one connection still whole), `router.test.ts`, `leasing.integration.test.ts`, `module-deadlines.test.ts`, `registry.test.ts`; mutations `module-requests-have-no-deadline`, `deadline-signal-not-on-the-request`, `deadline-does-not-cancel-the-statement`, `lease-takes-a-connection-past-the-deadline`, `frame-deadline-ignored`, `registry-accepts-any-deadline` and `registry-accepts-a-deadline-none-without-a-reason` | 12 |
-| Every module says what it may take of the pool, or says `none` and why | `budget` is a required field of `ModuleManifest`: a manifest without it does not compile (`@ts-expect-error` in `registry.test.ts` and `composition.test.ts`), and the registry refuses at run time a missing one, a `none` with no reason and a share that gives the module no connection or leaves the others none, in a pool of one to a hundred; a `none` is a line of `module-budgets.test.ts`, and `composition.test.ts` holds that no share takes every connection the modules may share — **built** (D-260, D-266, D-269); mutations `chat-declares-no-budget`, `issues-declares-no-budget-unlisted`, `registry-accepts-a-module-without-a-budget`, `registry-accepts-a-budget-none-without-a-reason` and `registry-accepts-a-share-of-the-whole-pool` | 12 |
+| Every module says what it may take of the pool, or says `none` and why | `budget` is a required field of `ModuleManifest`: a manifest without it does not compile (`@ts-expect-error` in `registry.test.ts` and `composition.test.ts`), and the registry refuses at run time a missing one, a `none` with no reason and a share that gives the module no connection or leaves the others none, in a pool of one to a hundred; a `none` is a line of `module-budgets.test.ts`, and `composition.test.ts` holds that no share takes every connection the modules may share — **built** (D-260, D-266, D-269); mutations `chat-declares-no-budget`, `projects-declares-no-budget-unlisted`, `registry-accepts-a-module-without-a-budget`, `registry-accepts-a-budget-none-without-a-reason` and `registry-accepts-a-share-of-the-whole-pool` | 12 |
 | A module's purge and sweeps are run by the core's job command without the command naming it | `retention` and `jobs` in the manifest, `jobWork` in `BundledModule`: `compose` stops a build whose named jobs and supplied work differ either way, the registry counts a retention job among the jobs two modules may not both own, and `core-claims.test.ts` holds the command's own list to the core's — **built** (D-260); retention runs in every process and `jobs` only where the module runs (`composition.test.ts`, `cli/jobs.integration.test.ts`); mutations `composition-accepts-a-job-with-no-work`, `composition-accepts-work-no-manifest-names`, `composition-retention-work-only-of-running-modules`, `composition-retention-closed-with-its-module`, `registry-retention-jobs-not-claimed`, `job-command-drops-the-modules-work` | 12 |
 | A module cannot forge a `WorkspaceContext`, take a name the core owns, or load code round the import fences | **built** (D-250 rule 10): `assertMinted` in the notice sink, the fact publisher and the find (`tenancy.integration.test.ts`, `sink.integration.test.ts`, `module-publish.integration.test.ts`, `find.integration.test.ts`); `RESERVED_MODULE_IDS` in the registry, `module:new` and the contract bundle (`registry.test.ts`, `module-new.test.ts`, `bundle.test.ts`); the lint on `import()`, `require`, paths into `packages/`, aliases of `sql` and `as never` (`verify:enforcement`), read again from the text by `module-seams.test.ts` and `module-tables.test.ts`; mutations `workspace-context-copy-accepted`, `notification-sink-trusts-any-context`, `fact-publisher-trusts-any-context`, `find-trusts-any-context`, `module-reserved-core-areas`, `module-reserved-core-tables`, `module-reserved-core-words`, `contract-accepts-a-reserved-module-id`, `module-new-help-not-recognised`, `module-seams-scan-misses-dynamic-import`, `module-tables-scan-misses-built-names` and `feature-fences-skip-bypass-patterns` | — |
 | A module's routes are handed a picked context, and a leak of a secret, the Better Auth instance or another module's table is a compile error | **built** (D-250 rule 10 (d)): `createApp` builds the context field by field and `config`, `auth` and `database` are narrower than what they come from (`module-routes.test.ts`, whose `@ts-expect-error` lines are the red-team's session forgery, channel read and key read); mutations `module-context-spreads-the-dependencies`, `module-context-hands-the-whole-config`, `module-context-hands-the-auth-instance` and `session-auth-accepts-a-copy` | — |
 | A module imports only the core files opened to it | **built** (D-250 rule 10 (e)): `scripts/module-reach.mjs` is the list (`module-reach.test.ts`, `feature-fences.test.ts`, the probes of `verify:enforcement`; `module-seams.test.ts` holds chat's extra lines to the files that still import them and to a cap); mutations `feature-fences-skip-the-core-reach`, `module-reach-leaves-the-core-open`, `module-reach-opens-sessions-to-every-name`, `module-reach-opens-the-door-to-every-folder` and `module-reach-shares-one-modules-lines` | — |
-| `cli/`, `ingress/` and `realtime/` name a module's files only in its route handlers and the composition root | `module-seams.test.ts`: the process entry `index.ts` is read as a door and imports no feature, `cli/` imports no feature but `erase-content.ts`'s one, `ingress/` only the files listed for the feature they serve and `ingress/http/app.ts`, `realtime/` none (chat's socket operations are `frameHandlers` of its slot, D-276); a list that only shrinks, as `core-tables.test.ts`'s is — **built** (D-260); mutations `job-command-names-a-chat-file`, `ingress-file-names-a-chat-file` and `realtime-file-names-a-chat-file` and `boot-entry-names-a-feature`. What is left in the list is the real remainder of the core's doors: `erase-content` (one entry, and the cap is one); the socket reaches chat's presence and frame checks through slots, and the release check is `platform/`'s (D-352). A module whose HTTP is in its folder (both today, D-280) is in no list, and `route-ownership.test.ts` fails for a module that has routes and supplies no plugin, for a path of a module registered in `app.ts` or the core's route groups (`ingress/http/routes/`), and for a path its plugin registers that its manifest does not own (mutations `issues-routes-slot-dropped`, `chat-routes-slot-dropped`, `chat-routes-leave-out-a-resource`, `issues-route-outside-its-manifest`, `application-leaves-out-the-modules-routes`); the lint holds the folder: `features/<id>/http/` may import the framework and the door's helpers and not the socket door, `ingress/http/app` or the composition (`feature-fences.mjs`, mutation `module-http-folder-keeps-the-transport-fence`); the rest of a feature's code may import none of them or the composition either, and its tests may import the composition (D-286 §11, mutation `module-code-may-import-the-composition`) | 12 |
+| `cli/`, `ingress/` and `realtime/` name a module's files only in its route handlers and the composition root | `module-seams.test.ts`: the process entry `index.ts` is read as a door and imports no feature, `cli/` imports no feature but `erase-content.ts`'s one, `ingress/` only the files listed for the feature they serve and `ingress/http/app.ts`, `realtime/` none (chat's socket operations are `frameHandlers` of its slot, D-276); a list that only shrinks, as `core-tables.test.ts`'s is — **built** (D-260); mutations `job-command-names-a-chat-file`, `ingress-file-names-a-chat-file` and `realtime-file-names-a-chat-file` and `boot-entry-names-a-feature`. What is left in the list is the real remainder of the core's doors: `erase-content` (one entry, and the cap is one); the socket reaches chat's presence and frame checks through slots, and the release check is `platform/`'s (D-352). A module whose HTTP is in its folder (both today, D-280) is in no list, and `route-ownership.test.ts` fails for a module that has routes and supplies no plugin, for a path of a module registered in `app.ts` or the core's route groups (`ingress/http/routes/`), and for a path its plugin registers that its manifest does not own (mutations `projects-routes-slot-dropped`, `chat-routes-slot-dropped`, `chat-routes-leave-out-a-resource`, `projects-route-outside-its-manifest`, `application-leaves-out-the-modules-routes`); the lint holds the folder: `features/<id>/http/` may import the framework and the door's helpers and not the socket door, `ingress/http/app` or the composition (`feature-fences.mjs`, mutation `module-http-folder-keeps-the-transport-fence`); the rest of a feature's code may import none of them or the composition either, and its tests may import the composition (D-286 §11, mutation `module-code-may-import-the-composition`) | 12 |
 | A module's background loop runs in its module's share, against its deadline, and a failure of one iteration is that iteration's | `workers` in `BundledModule` and `workerDeadline` in the manifest: `compose` lists the workers of the modules that run and stops a build with a repeated name or an interval outside a second to an hour, `startWorkers` runs each iteration in the module's scope over the leased database and the application's own slots, and cancels, logs and counts what throws or overruns (`module-workers.test.ts`, `module-workers.integration.test.ts`, `composition.test.ts`, `module-seams.test.ts` for what `index.ts` hands them) — **built** (D-281); mutations `worker-deadline-ignored`, `worker-deadline-signal-not-passed`, `worker-failure-not-counted`, `worker-failure-stops-the-loop`, `worker-not-noted-as-its-module`, `composition-workers-of-modules-not-run-started`, `application-ignores-the-shares-it-is-given`, `boot-workers-on-the-raw-database` | 12 |
 | A client survives a frame it does not know; a module catches up after reconnect | a client test (D-82) — **built** for the first half; the manifest's replay hook is **not built** (design intent, D-272) | 4 |
 | The core's own list names no module (channel visibility, erasure, export entries are chat's) | a test of `platform/` against the manifests | 9 |
@@ -664,12 +664,12 @@ requires every selected entry to be caught, even if it declares equivalence.
 | A core migration keeps module schemas valid | `migration-cells.integration.test.ts` migrates each set on the core at head and `upgrade.integration.test.ts` migrates from the previous state by hand-written rows; and CI's `modules` job runs `bun run modules:upgrade` (`testing/module-upgrade.ts`): `packages/db` as the **last release tag** has it is extracted with `git archive`, its own migrator makes a database under each `MODULES` an operator could have kept (the cell's modules that release carried, and everything it carried), a copy of each is migrated to head under every cell of the matrix, and each must exit `0` and record the core's files and the cell's sets — an edited released migration fails it by checksum. `module-upgrade.integration.test.ts` runs the same on a release made from this tree less its newest migrations, and the mutations `upgrade-check-starts-from-an-empty-database` and `upgrade-check-migrates-the-core-alone` hold it — **built**. Not covered: a release that wrote rows (the check migrates the schema the release's migrator makes, empty, so a migration that fails only on data is `upgrade.integration.test.ts`'s and `migration-safety.test.ts`'s), and the tag's own dependencies (its migrator runs on the kysely and pg this tree installed) | 10 |
 | One module set in a cluster; a rolling deploy still passes | each node's set in the shared Redis record (`realtime/module-set.ts`), a log line when nodes differ and nothing else, a two-process test with different sets; no bus channel per set, which would stop a sign-out reaching the other set's sockets — **built** | 12 |
 | Optional never becomes required silently | `module-compat.test.ts` holds the manifests to the last release's, kept in `released-manifests.json` and rewritten by `bun run release` (`manifests:snapshot`): no new requirement, no capability, route, job, socket operation, retention job or published or consumed fact gone, no id changed, no change of `entitlement` (a module served to every workspace that becomes a grant, or the other way), and for a fact a fingerprint of the schema of each shape it writes or reads: a schema changed under the same `shape` (a new required field, a narrower bound, a value more in an enum) or a reader whose schema changed is a break, until the shape is raised and the old schema kept as its reader — unless a dated exception in that file says so. An added optional field changes the fingerprint too: it is excused by an exception, which the release clears. The release rewrites the fingerprints with the rest of the snapshot — **built** (mutations `module-compat-digest-depends-on-the-order-of-required`, `module-compat-ignores-a-changed-fact-schema`, `module-compat-ignores-a-changed-reader-schema`, `module-compat-ignores-a-dropped-retention-job`, `module-compat-ignores-an-entitlement-change`, `module-compat-ignores-a-shape-no-longer-read`) | 12 |
-| Chat is not starved by a module | `budget:latency` runs the send path again with issues' readers holding their share of connections (the table locked, paced readers) and fails if chat's p95 is more than eight times the same run's quiet p95 — **built** in both directions (chat's sends while issues is busy, and issues' list while chat is saturated, which is judged on its own recorded number, D-267; CPU and event-loop share are not measured); it refuses starvation, not slowness: 2–4 times with the budget on a 2-core CI runner, 18–23 times without it on a laptop; a busy module's database and CPU use can still cost chat up to about three times its p95 on a shared host | 12 |
-| Shell chunk holds no module code | `budget:web` reads the shell chunk's source map and fails if any file of a module's folder is in it (derived from the folder: less what the core may import and what that imports statically, `screenSources`; D-277), or its chunk is gone, or either is over its bound; the mutation `web-chat-screen-imported-statically` and `chat-chunk.test.ts` hold the import side — **built** for chat, and for issues, whose screen is a chunk of its own and whose marker the check looks for in the initial chunks | 11 |
+| Chat is not starved by a module | `budget:latency` runs the send path again with projects' readers holding their share of connections (the table locked, paced readers) and fails if chat's p95 is more than eight times the same run's quiet p95 — **built** in both directions (chat's sends while projects is busy, and projects' list while chat is saturated, which is judged on its own recorded number, D-267; CPU and event-loop share are not measured); it refuses starvation, not slowness: 2–4 times with the budget on a 2-core CI runner, 18–23 times without it on a laptop; a busy module's database and CPU use can still cost chat up to about three times its p95 on a shared host | 12 |
+| Shell chunk holds no module code | `budget:web` reads the shell chunk's source map and fails if any file of a module's folder is in it (derived from the folder: less what the core may import and what that imports statically, `screenSources`; D-277), or its chunk is gone, or either is over its bound; the mutation `web-chat-screen-imported-statically` and `chat-chunk.test.ts` hold the import side — **built** for chat, and for projects, whose screen is a chunk of its own and whose marker the check looks for in the initial chunks | 11 |
 | A module's code names no event or socket operation its manifest does not list | `module-emissions.test.ts` reads each bundled module's own source (its folder under `features/`, its `http/` included, and the files of `ingress/` that import it) for every `ServerFrame` event and `ClientFrame` operation written as a string literal and holds it to the module's `events` and `frames` or the core's (`core-claims.ts`); with `core-claims.test.ts`, which holds the lists to the schema (a name in the schema is the core's or exactly one module's), and the mutation `chat-sends-an-event-its-manifest-does-not-list` — **built**, as far as a scan for a literal sees: a name built at run time is not seen, and the events chat's services publish through the core's builders in `platform/events.ts` are named in the core's file, so only the schema test holds those | 12 |
 | A suite that is about no module passes whichever modules run; one that needs a module says so | `bun run modules:suites` (CI's `module-suites` job): for each cell but the one with every module, the integration suites that need no module the cell lacks run on a database of only the cell's sets with `MODULES` set, which the harness reads (`@purlay/db`'s `testing.ts` migrates `setsNamedBy(MODULES)`, `testDependencies` composes `compositionFor(MODULES)`). What a suite needs is what it imports of `features/<id>/` (its own helpers included) and what it declares, `// @needs-modules chat` in the file or a helper, or `testNeeding('chat')(…)` for one test (`testing/module-needs.ts`, `testing/needs.ts`); `module-suites.test.ts` holds every declared id to the build's modules and leaves at least the suites that import nothing in every cell — **built**; mutations `harness-ignores-modules-for-the-schema` and `harness-composes-every-module` | 12 |
 | Every audit action a module's code records is in its manifest, and every one its manifest lists is recorded | `audit-emissions.test.ts` reads each module's source (the same files, and the core's) as `module-emissions.test.ts` reads events', `core-claims.test.ts` holds the manifests' actions and the core's to the wire's `AUDIT_ACTIONS`, each once, the registry refuses an action two owners list and a reading permission that is another module's, and the composition's `auditAccess` judges every module the build carries — **built** (D-265); mutations `audit-trail-read-by-a-member`, `trail-shows-what-the-role-cannot-read`, `registry-accepts-an-audit-action-read-by-a-foreign-permission` and `chat-stops-declaring-its-audit-actions` | 12 |
-| Every permission a module's code asks is in its manifest, and every one its manifest lists is asked | `permission-emissions.test.ts` reads each module's source (the same files, and the core's) as `module-emissions.test.ts` reads events', the registry refuses a permission not named for its module and one declared twice, and the composition's `permissions` have a module's own only while it runs — **built** (D-265); mutations `issues-delete-ignores-its-permission`, `issues-permission-asked-is-not-the-one-declared`, `composition-holds-the-permissions-of-a-module-that-is-not-run` and `registry-accepts-a-permission-not-named-for-its-module` | 12 |
+| Every permission a module's code asks is in its manifest, and every one its manifest lists is asked | `permission-emissions.test.ts` reads each module's source (the same files, and the core's) as `module-emissions.test.ts` reads events', the registry refuses a permission not named for its module and one declared twice, and the composition's `permissions` have a module's own only while it runs — **built** (D-265); mutations `projects-delete-ignores-its-permission`, `projects-permission-asked-is-not-the-one-declared`, `composition-holds-the-permissions-of-a-module-that-is-not-run` and `registry-accepts-a-permission-not-named-for-its-module` | 12 |
 | Every kind of notification and search source a module sends is declared, and the wire's and the database's lists are the declarations | `notification-kinds.test.ts` holds `NotificationType`, `NEEDS_YOU` and the database's enum to the manifests' kinds, each once; the registry refuses a kind or a source two modules both list; `composition.notificationKinds` and `composition.searchSources` have a module's only while it runs — **built** (D-265); mutations `chat-stops-declaring-its-notification-kinds`, `missed-mail-takes-every-pushed-kind`, `composition-queries-the-search-sources-of-modules-that-are-off` and `registry-lets-two-modules-send-one-notification-kind` | 12 |
 | A workspace is served only the modules it is granted | `requireWorkspaceMembership` reads `workspace_modules` with the membership and turns a request of a module the workspace may not use away as `routeNotFound()`, after the membership; `effectiveModules` is the one function that decides; `entitlement.integration.test.ts` crosses every endpoint of a module that is a grant (read from `CROSS_TENANT`) against a process without the module, byte for byte with nothing written, and a stranger against every combination of grant and mode — **built** (D-289, the guard); mutations `entitlement-closure-ignores-requires`, `entitlement-expired-grant-still-counts`, `entitlement-managed-mode-treats-no-row-as-on`, `entitlement-off-row-is-ignored`, `membership-guard-ignores-entitlement`, `membership-guard-tells-a-stranger-the-module-is-off`, `membership-guard-reads-another-workspaces-grants`, `membership-guard-answers-a-missing-grant-differently`, `membership-guard-does-not-count-a-refusal` and `registry-accepts-a-grant-with-frames` | 12 |
 | What asks several modules at once asks only those the workspace may use | `find` skips a source whose module is not in `context.modules` and says `off`; the inbox filters its modules by `entitledTo`; `GET /api/me`, `GET /api/workspaces` and an accepted invitation carry `memberships[].modules` and the web draws from it; the build refuses a grant with jobs or workers — **built** (D-289); `entitlement.integration.test.ts`, `rail.test.tsx`, `composition.test.ts`; mutations `find-asks-sources-of-modules-the-workspace-lacks`, `inbox-lists-entries-of-modules-the-workspace-lacks`, `inbox-reads-entries-of-modules-the-workspace-lacks`, `membership-list-omits-the-workspaces-modules`, `invitation-accept-forgets-the-workspaces-modules`, `workspace-list-forgets-the-grants`, `me-forgets-the-grants`, `web-draws-the-modules-the-server-runs-in-every-workspace` and `composition-lets-a-grant-run-unguarded-work` | 12 |
@@ -706,7 +706,7 @@ first) that need no module the cell lacks. The harness reads the setting twice, 
 composition (`compositionFor`), so an application a test builds with `testDependencies` is the one that `MODULES` starts, and a table of a
 module that is off is not there. **The rule for the subset is the suite's own need, not a list.** A suite needs the modules whose files it
 imports (the closure of its relative imports, helpers included, cut at the files that put the modules together:
-`composition.ts`, `index.ts`, `ingress/http/app.ts`, `ingress/ws/socket.ts`) and the ones it declares: `@needs-modules chat, issues` in the
+`composition.ts`, `index.ts`, `ingress/http/app.ts`, `ingress/ws/socket.ts`) and the ones it declares: `@needs-modules chat, projects` in the
 file's header or in a helper it imports (a fixture that writes chat's rows says so once, `testing/channels.ts`), or `testNeeding('chat')(…)` /
 `describeNeeding(…)` (`testing/needs.ts`) for one test or group in a file that is otherwise about no module, which is skipped in a cell
 without it under a name that says why (`… (needs chat)`). A cell leaves out the whole files whose needs it lacks and says how many of each kind
@@ -728,7 +728,7 @@ source and any database already present are never claimed by a failed allocation
 
 Written from what building issues (D-254) needed, in the order a change is made. Each item names the file or test
 that fails if it is skipped; an item with no such thing is said to have none. `issues` is the worked example: read its
-commit beside this list. **Start with `bun run module:new <id>`** (D-294, `MODULE-GUIDE.md`): it makes the folder, the migration set,
+commit beside this list (its code is now projects', `features/projects/`, D-364). **Start with `bun run module:new <id>`** (D-294, `MODULE-GUIDE.md`): it makes the folder, the migration set,
 the types, the registry lines, the documents' rows, a decision skeleton and the starter mutations, and
 `module-new.integration.test.ts` runs it on a copy of the repository and requires the compilers and the guards below to accept
 the result with no hand edit. This list is what a reviewer holds the result to, and what is still the author's: the decision,
@@ -768,7 +768,7 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   its source writes that its manifest does not list (its source is its folder and the files of the doors that import it).
 - Its id in `ModuleId` (`packages/types/src/modules.ts`): the contract bundle lists the module from its manifest, and
   `contract/bundle.test.ts` and `bun run contract:bundle` fail until the type names it (D-273).
-- `budget` (D-260, D-266, D-269): required. `{ poolShare: (poolMax) => limits }` (`features/issues/budget.ts`,
+- `budget` (D-260, D-266, D-269): required. `{ poolShare: (poolMax) => limits }` (`features/projects/budget.ts`,
   `features/chat/budget.ts`) or `{ none: '<reason>' }`, which is also a line in `module-budgets.test.ts`: an exemption is a
   decision a reviewer sees (there is none today). A manifest without it does not compile; the registry refuses it at run
   time, and a `none` with no reason, and a share that gives the module no connection or leaves the others none;
@@ -842,7 +842,7 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   and the same list as the web manifest's `auditActions`, which is what the page's filter offers while the module runs.
   A role rule that is the module's own is a permission in the manifest's `permissions`, asked of
   `permissions.holds(context.role, NAME)` with the table the composition makes and the route hands the service
-  (`issues.delete-any`). `audit-emissions.test.ts` fails for an action the module's source records and its manifest does not
+  (`projects.delete-any`). `audit-emissions.test.ts` fails for an action the module's source records and its manifest does not
   list and for a declared one its source no longer records; `permission-emissions.test.ts` for a permission asked at `holds`
   that is not declared and for a declared name its source no longer writes; `core-claims.test.ts` for an action the wire
   names that nobody owns, and the registry for a permission not named `<id>.<what>`, one two modules both declare, and a
@@ -856,7 +856,7 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
 
 - **Route handlers and their registration in the module's folder** (D-280): `apps/api/src/features/<id>/http/handlers.ts` (or
   one file per resource) and `routes.ts`, whose function takes `ModuleRouteDependencies` and returns an Elysia plugin
-  (`features/issues/http/routes.ts` is the model), supplied as `routes` in the module's slot in `bundledModules`. Nothing is
+  (`features/projects/http/routes.ts` is the model), supplied as `routes` in the module's slot in `bundledModules`. Nothing is
   edited in `ingress/http/app.ts`: it uses every bundled module's plugin. The folder may import Elysia and the door's helpers
   (`ingress/http/session`, `validate`), the lint says no more of it; a module's tests of its routes live there and drive
   `createApp`. `route-ownership.test.ts` fails if the module has `routes` in its manifest and no plugin in its slot, if a path
@@ -882,8 +882,8 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   features to no pool of their own. What is yours is a read that decides whether a request may be made at all (a
   membership, a session): the core's guards in `platform/tenancy.ts` take their connections outside every share
   (`inTheCore`), so a person with no part in the module holds none of its slots. A module with a `poolShare` has an
-  integration test of it, `features/<id>/http/budget.integration.test.ts`, copied from issues' (the first such test,
-  `features/issues/http/budget.integration.test.ts`): a lock on a table its routes read, the share filled, the next request
+  integration test of it, `features/<id>/http/budget.integration.test.ts`, copied from issues' (the first such test, now
+  `features/projects/http/budget.integration.test.ts`): a lock on a table its routes read, the share filled, the next request
   refused as busy and another module's answered meanwhile, with `@needs-modules` naming the module. Chat's is the one
   exception, `ingress/http/chat-budget.integration.test.ts`, left where its handlers were. `module-budgets.test.ts` fails for
   a module with a `poolShare` and no test at that path (or the one path its table of exceptions gives, which only shrinks) and
@@ -899,7 +899,7 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   it is cancelled on the server, and the next iteration runs), its failure to the log and `purlay_worker_failures_total`, and a
   worker of a module that is off to not starting; `module-deadlines.test.ts` lists a `workerDeadline: { none }`.
 - **Its hot path in `budget:latency`**: a line of `HOT_PATHS` in `cli/budget-latency.ts` (D-250 rule 6): how to time the
-  module's hot path through its real route or frame, and how to make the module busy up to its share (copy `issues`: people
+  module's hot path through its real route or frame, and how to make the module busy up to its share (copy `projects`: people
   asking, the table its statements use locked in turns), or `{ none: '<reason>' }`, which is also a line in
   `WITHOUT_A_HOT_PATH` of `budget-latency.test.ts`. **`budget-latency.test.ts` fails for a bundled module with no line**, for a
   `none` that is not listed, and for one listed that has a path. The gate then times the module's path while every other
@@ -944,21 +944,21 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   all of them), which the `changes` job runs and the matrix reads with `fromJSON`; `module-suites.test.ts` holds the workflow to that.
 - **The lifecycle seed**: `module-lifecycle.integration.test.ts` seeds a row for each module's data so that erasure, purge
   and export are proven on something; a module with a `features/<id>/testing.ts` exporting `seedLifecycle` is seeded by it, found by the folder
-  (`module:new` writes it; `testing/module-seeders.ts`, which the cross-tenant crossing uses for its list check too); chat's and issues' are written out in
+  (`module:new` writes it; `testing/module-seeders.ts`, which the cross-tenant crossing uses for its list check too); chat's and projects' are written out in
   `seed`, behind `hasSet(state, '<id>')`. Or the test fails for each table the module owns that the seed leaves empty, unless it is in `UNSEEDED` with a reason (capped,
   `MAX_UNSEEDED`, and only shrinking).
 - The **smoke cell**: nothing to edit — `modules:smoke` makes its cells from the bundle and its paths from the manifest's `routes`, so a
   module with routes is asked for in every cell. A module whose manifest claims no path fails it (nothing would show it runs).
 - The **no-module browser spec**: `apps/web/e2e/modules-none.e2e.ts` (run as `bun run test:modules-none`) holds the module
   out of the frame when the server runs none, and asks for none of the paths in the manifests' `routes`. The words it
-  looks for in the rail and the sidebar (`Inbox`, `Issues`) are the module's labels and are edited with a module that has UI.
+  looks for in the rail and the sidebar (`Inbox`, `Projects`) are the module's labels and are edited with a module that has UI.
   **Nothing holds them, and they are not derived from the manifests on purpose:** a manifest holds i18n keys, which the page
   resolves from a catalogue the Playwright project does not load, and the spec's words are not the manifests' labels (the
   front door's `Channels` and the palette's `Unreads` are matched by patterns of their own), so a derived list would need a
   table of exceptions, a second list. A label left out leaves the spec passing, so a module with UI adds its words by hand.
 - A **module-listing** row (§11, above) and `composition.test.ts` for what the module contributes.
 - **Mutations**: for each rule above the tests are the only guard of, a mutation in `scripts/mutations/` that breaks the
-  rule and names the test that must fail (read `issues-*` there). A mutation goes in the file
+  rule and names the test that must fail (read `projects-*` there). A mutation goes in the file
   of the area of the code it mutates (`scripts/mutations/areas.ts`, `areaOf`), at the place its id sorts, never at the end of
   the file (`CONTRIBUTING.md` §5); `scripts/mutations.test.ts` refuses an entry in the wrong file or out of order.
 
@@ -1020,11 +1020,11 @@ telling the inbox and appearing in the find; every item is a defect or a gap of 
 - Closed (D-286 §13, D-283 §11): a consumer's handler and a per-workspace worker's visit are given `notify` and `publishFact`, bound to the module and the workspace the framework handed out, in their transaction (`platform/ports/module-seams.ts`, `module-seams.integration.test.ts`; mutations `seam-publishes-as-the-fact-owner`, `workspace-turn-accepts-any-scope`, `outbox-chain-of-facts-has-no-end`, `delivery-notice-never-announced`).
 - Closed (D-286 §11): a feature's code imports `composition.ts` no more (the lint refuses it, `verify:enforcement` proves it, mutation
   `module-code-may-import-the-composition`), and the sink a module is handed is bound to that module, so a notice of another module's
-  kind (`zz` writing `issue_assigned`) is refused and written as no one else's (`sink.test.ts`, `sink.integration.test.ts`, mutation
+  kind (`zz` writing `work_item_assigned`) is refused and written as no one else's (`sink.test.ts`, `sink.integration.test.ts`, mutation
   `sink-writes-a-kind-another-module-declares`).
 - Held, tried on `zz`: leaving out `requireWorkspaceMembership` in a handler fails the generated route test, the cross-tenant matrix
   and `entitlement.integration.test.ts`; importing another module, `Executor`, raw `sql`, `ingress` or a table of another owner
-  (`issues`, `inbox_entries`, `outbox`) fails the lint or the compiler.
+  (`work_items`, `inbox_entries`, `outbox`) fails the lint or the compiler.
 
 **What still goes unnoticed (silent gaps).** `db:migrate` validating `requires` (#985), the cross-owner key list (#986),
 the typed lifecycle decision per table (#990), the core-enum guard (#994), the member-of-two-workspaces list check
@@ -1090,7 +1090,7 @@ of each module's section (§9).
 **What is not built of how modules talk and are entitled, and what would start each (D-295).** Audited 2026-11-08 against the code
 (`git grep` for each claim, a throwaway pair of modules made with `bun run module:new` on a copy, `docs/DECISIONS.md` D-295). Built,
 and proved by the tests named in §8 and by fake modules, with **no production publisher, consumer or port in the product** at the time
-(the core's `core.member-left` and issues' consumer of it are the first since, D-355): the
+(the core's `core.member-left` and issues' consumer of it, now projects', are the first since, D-355): the
 contract (`publishes`, `consumes`, `uses`, `degrades`), the outbox with its claim, worker, sweep and metrics, the core's inbox with
 its sink, routes, push and Updates section, the workspace find, the per-workspace grant with its guard, administrator route, edition
 file and cluster check, and the scaffold. Not built:
@@ -1128,8 +1128,7 @@ beyond the threshold is held by review.
 | Module | Requires | Optional | Provides |
 |---|---|---|---|
 | `chat` | — | — | — |
-| `issues` | — | — | `issues.records` |
-| `projects` | — | — | — |
+| `projects` | — | — | `projects.records` |
 
 ### `chat`
 
@@ -1141,56 +1140,54 @@ nothing, **provides** nothing, as its row says.
   server without it is `MODULES`, not a removal from the build. A measurable rule is needed before a package is sold
   (§10, *Before a package is sold*); there is none yet. Its tables stay until an operator drops them (D-250 rule 5).
 
-### `issues`
+### `projects`
 
-The second module (D-254), the smallest that exercises every seam, and written so that the next one can be compared with
-it. **Requires** nothing, **optional** nothing, **provides** nothing: it uses no other module and no other module uses it.
+The work a workspace tracks (D-364): it absorbed issues, the second module (D-254), whose table is its `work_items`, and
+keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records`, as its row says.
 
-- **Migration set.** `migrations/issues/0001_issues.sql`, one table, `issues`, owned by `issues` in the ownership list, with
-  `SCHEMA.md` §7.12 and `DATA.md`. Its keys go to `workspaces` and `users` only; a core migration never names it.
-- **`data` hooks.** `userErased` takes an erased account off the issues assigned to it (what it made stays, under the
+- **Migration set.** `migrations/projects/0001_projects.sql` and `0002_projects_search.sql`, one table, `work_items`, owned by
+  `projects` in the ownership list, with `SCHEMA.md` §7.12 and `DATA.md`. On a database that ran the retired issues set the
+  first renames `issues` to `work_items` in place (its type, column, indexes and constraints with it), losing no row; on any
+  other it makes the table in the same shape. The set is applied wherever the issues set was, whatever `MODULES` names
+  (`RETIRED_SETS`, `packages/db/src/migrator.ts`), and the `issues/…` rows are reported dormant. Its keys go to `workspaces`
+  and `users` only; a core migration never names it.
+- **`data` hooks.** `userErased` takes an erased account off the work items assigned to it (what it made stays, under the
   anonymised row); `workspacePurge` empties the table by name, because a purged workspace keeps its row as a tombstone and
   the cascade never fires; `export` and `personalExport` write the table whole and the person's own. **All four are held
   whether or not the module runs** (every bundled module is, `composition.ts`), and each asks `tableExists` first, so a database that never had the
-  set is no failure and one that ran issues and was then turned off is erased, purged and exported whole: its rows stay
+  set is no failure and one that ran projects and was then turned off is erased, purged and exported whole: its rows stay
   while the module is off, and the right to be erased and a deleted workspace's purge do not wait for a setting
   (D-254 §4). The exports skip the table through the contribution's `ownSet`.
-- **Audit and permissions.** Its four actions (`issue.created`, `issue.status_changed`, `issue.assigned`, `issue.deleted`) are
-  on the workspace's trail and in the manifest's `auditActions`; the role rule — any member makes and changes, only the
-  creator or whoever holds `issues.delete-any` (an owner or an admin) deletes — is the manifest's `permissions`, tested
+- **Audit and permissions.** Its four actions (`work_item.created`, `work_item.status_changed`, `work_item.assigned`,
+  `work_item.deleted`) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
+  history, read under the same permission and never written; the role rule — any member makes and changes, only the
+  creator or whoever holds `projects.delete-any` (an owner or an admin) deletes — is the manifest's `permissions`, tested
   through the route.
-- **Events and notifications.** An issue has no frame of its own; a client reads again. An assignment to somebody else tells
+- **Events and notifications.** A work item has no frame of its own; a client reads again. An assignment to somebody else tells
   the assignee, once, through the core's `NotificationSink` **inside the assignment's own transaction** (D-286): the notice is
   committed with the assignment or not at all, and the route announces it to the person's tabs (`INBOX_UPDATED`) after the
-  commit. One kind, `issue_assigned`, declared in the manifest's `notifications`; it is `pushed` (a device is told, held while the
+  commit. One kind, `work_item_assigned`, declared in the manifest's `notifications`; it is `pushed` (a device is told, held while the
   person is in Deep Work or their quiet hours; words in `notice-words.ts`, never the title) and `needsYou` (the inbox's dot counts
-  it; §10, 14j). A retitle, a status change, an
-  unassignment, an assignment to oneself and an issue with nobody tell nobody.
-- **Facts.** Issues consumes the core's `core.member-left` (`facts.ts`, D-355): a person who stops being a member is taken off the
-  workspace's open issues, each on the trail as `issue.assigned` with no actor, unless they may be given an issue again by the time
-  it is delivered; a finished issue keeps its assignee. Its `outbox:consume` worker delivers it.
-- **Search.** One source, `issues`, for the workspace-wide find (D-285): a title or a body that holds the words, in two queries on
-  the two trigram indexes of `migrations/issues/0002_issues_search.sql`. Any member reads any issue, so the workspace is the only
-  narrowing. A process without issues answers the source `off`.
-- **Web.** The screen at `/w/:slug/issues`, one `import()` from `features/issues/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; the rail
-  link and the palette entry only where the session lists the module. `budget:web` holds the shell chunk to carrying none of
-  the screen.
-- **Smoke test and matrix cell.** `module-lifecycle.integration.test.ts` for every lifecycle step in each state of the database (core alone, chat's set, issues' set, every set) against each process,
+  it; §10, 14j). A retitle, a state change, an
+  unassignment, an assignment to oneself and an item with nobody tell nobody.
+- **Facts.** Projects consumes the core's `core.member-left` (`facts.ts`, D-355): a person who stops being a member is taken off the
+  workspace's open work items, each on the trail as `work_item.assigned` with no actor, unless they may be given an item again by the time
+  it is delivered; a finished item keeps its assignee. Its `outbox:consume` worker delivers it.
+- **Search.** One source, `projects`, for the workspace-wide find (D-285): an item's title or body that holds the words, in two queries on
+  the two trigram indexes of `migrations/projects/0002_projects_search.sql`. Any member reads any work item, so the workspace is the only
+  narrowing. A process without projects answers the source `off`.
+- **Web.** The screen at `/w/:slug/projects/none` (the work items with no project), one `import()` from
+  `features/projects/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; `/w/:slug/issues` redirects to it, so a
+  bookmark still lands. The rail link and the palette entry only where the session lists the module. `budget:web` holds the shell
+  chunk to carrying none of the screen.
+- **Smoke test and matrix cell.** `module-lifecycle.integration.test.ts` for every lifecycle step in each state of the database (core alone, chat's set, projects' set, every set) against each process,
   `modules-off.integration.test.ts` for the routes per cell, and a real process per `MODULES` in
   `migrate-on-start.integration.test.ts`.
-- **Latency.** Its hot path is the list of a workspace's issues, an indexed read, and `budget:latency` times it through its route while chat is saturated (§7), against its own recorded number.
+- **Latency.** Its hot path is the list of a workspace's work items with no project, an indexed read, and `budget:latency` times it through its route while chat is saturated (§7), against its own recorded number.
 - **What a user sees for each partner that is absent.** There are no partners.
 - **Removal threshold.** Decided by the owner at each release, against the measured use. A measurable rule is needed
   before a package is sold (§10, *Before a package is sold*); there is none yet. Its table stays until an operator drops
   it (D-250 rule 5).
-
-### `projects`
-
-Made by `bun run module:new projects` (D-364, `docs/MODULE-GUIDE.md`): a workspace's rows, each a title. **Requires** —,
-**optional** —, **provides** nothing.
-
-- **Migration set.** `migrations/projects/0001_projects.sql`, one table, `projects`, owned by `projects`; its keys go to `workspaces` only.
-- **Removal threshold.** Decided by the owner at each release, against the measured use.
 
 ## 12. Glossary
 
@@ -1269,7 +1266,7 @@ table, so that §11's listing test reads only the modules.
   delivery, the worker, the sweep and the metrics are **built** (D-288), with no publisher in the product.
 - **Port** — an interface the core defines and a module implements, handed to the module that `uses` it as `Port<T>`, the
   implementation or `undefined` where the provider is not run or the workspace is not granted it (`platform/ports/`,
-  `Composition.portsFor`, step 14b; `issues.records` is the first). Built before it: `WorkspaceChannels`, `PushNotices`, `SearchSource` (D-285), `NotificationSink` (D-286).
+  `Composition.portsFor`, step 14b; `projects.records` is the first). Built before it: `WorkspaceChannels`, `PushNotices`, `SearchSource` (D-285), `NotificationSink` (D-286).
 - **Capability** — a name a module lists under `provides`, held to no repeat by the registry and to the last release's by
   `module-compat.test.ts`. A module that `uses` one receives the implementation when the provider is available in its workspace.
   The scoped port lookup returns `undefined` when the provider is unavailable (§4, D-283 §3).

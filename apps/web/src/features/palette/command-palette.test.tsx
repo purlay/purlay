@@ -266,23 +266,23 @@ describe('on a server that runs no chat', () => {
   });
 });
 
-describe('issues, a module of its own', () => {
+describe('projects, a module of its own', () => {
   test('is offered where the server runs it, beside chat or alone, and takes the person to the screen', async () => {
-    for (const modules of [['chat', 'issues'], ['issues']] satisfies ModuleId[][]) {
+    for (const modules of [['chat', 'projects'], ['projects']] satisfies ModuleId[][]) {
       const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules }) });
       const { options, view } = await mount(where, '/w/acme');
       const row = view
         .queryAllByRole('option')
-        .find((option) => option.textContent.startsWith('Issues'));
+        .find((option) => option.textContent.startsWith('Projects'));
       expect(row).toBeDefined();
-      expect(options().filter((text) => text.startsWith('Issues'))).toHaveLength(1);
+      expect(options().filter((text) => text.startsWith('Projects'))).toHaveLength(1);
     }
   });
 
   test('is listed after the places of chat, in the order of the client’s modules, whichever order the server names them in', async () => {
     for (const modules of [
-      ['chat', 'issues'],
-      ['issues', 'chat'],
+      ['chat', 'projects'],
+      ['projects', 'chat'],
     ] satisfies ModuleId[][]) {
       const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules }) });
       const { options } = await mount(where, '/w/acme');
@@ -294,7 +294,7 @@ describe('issues, a module of its own', () => {
           'Drafts and sent',
           'All unreads',
           'Search',
-          'Issues',
+          'Projects',
         ].includes(text),
       );
       expect(views).toEqual([
@@ -304,23 +304,23 @@ describe('issues, a module of its own', () => {
         'Drafts and sent',
         'All unreads',
         'Search',
-        'Issues',
+        'Projects',
       ]);
     }
   });
 
-  test('choosing it goes to the issues screen of the workspace', async () => {
-    const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules: ['issues'] }) });
+  test('choosing it goes to the items with no project of the workspace', async () => {
+    const where = apiWith({ me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }) });
     const { input, here } = await mount(where, '/w/acme');
-    await person().type(input(), 'issues');
+    await person().type(input(), 'projects');
     await person().keyboard('{Enter}');
     await settle();
-    expect(here()).toBe('/w/acme/issues');
+    expect(here()).toBe('/w/acme/projects/none');
   });
 
   test('is not offered where the server does not run it', async () => {
     const { options } = await mount(apiWith(), '/w/acme');
-    expect(options().some((text) => text.startsWith('Issues'))).toBe(false);
+    expect(options().some((text) => text.startsWith('Projects'))).toBe(false);
   });
 });
 

@@ -8,7 +8,7 @@
  * `audit(context, '…', …)` where a feature builds its entries. A name built is not seen by it.
  */
 import { describe, expect, test } from 'bun:test';
-import { AUDIT_ACTIONS } from '@purlay/types';
+import { AUDIT_ACTIONS, PROJECTS_HISTORICAL_AUDIT_ACTIONS } from '@purlay/types';
 import { bundledModules, type BundledModule } from './composition';
 import { CORE_CLAIMS } from './platform/module-kit/core-claims';
 import { coreSources, shown, sourcesOf, textOf } from './testing/module-sources';
@@ -16,6 +16,14 @@ import { coreSources, shown, sourcesOf, textOf } from './testing/module-sources'
 const carried: readonly BundledModule[] = bundledModules;
 const CORE_ACTIONS: readonly string[] = CORE_CLAIMS.auditActions;
 const IDS = carried.map((module) => module.manifest.id);
+
+/** The actions a module declares to be read and never records, each with why that is right. */
+const READ_NOT_WRITTEN: ReadonlyMap<string, string> = new Map(
+  PROJECTS_HISTORICAL_AUDIT_ACTIONS.map((action) => [
+    action,
+    "D-364: the issues module's actions, history that projects absorbed; read, never written",
+  ]),
+);
 
 /** Each of `actions` that `text` records: `action: 'x'` but not the first of a union of types, and `audit(context, 'x'`. */
 const recordedIn = (text: string, actions: readonly string[]): string[] =>
@@ -31,15 +39,15 @@ const declaredActions = (module: BundledModule): string[] =>
 
 describe('what the sweep sees', () => {
   test('finds an action recorded in either shape, and not a type or a mention', () => {
-    const names = ['issue.created', 'issue.deleted', 'issue.assigned'];
-    expect(recordedIn("{ action: 'issue.created', targetType: 'issue' }", names)).toEqual([
-      'issue.created',
+    const names = ['work_item.created', 'work_item.deleted', 'work_item.assigned'];
+    expect(recordedIn("{ action: 'work_item.created', targetType: 'work_item' }", names)).toEqual([
+      'work_item.created',
     ]);
-    expect(recordedIn("audit(context, 'issue.deleted', issueId)", names)).toEqual([
-      'issue.deleted',
+    expect(recordedIn("audit(context, 'work_item.deleted', itemId)", names)).toEqual([
+      'work_item.deleted',
     ]);
     expect(
-      recordedIn("action: 'issue.created' | 'issue.deleted'; // issue.assigned", names),
+      recordedIn("action: 'work_item.created' | 'work_item.deleted'; // work_item.assigned", names),
     ).toEqual([]);
   });
 });
@@ -59,7 +67,11 @@ describe('the audit actions a module records are the ones it declares', () => {
       }
       expect(unlisted).toEqual([]);
       const written = recordedIn(textOf(sourcesOf(id)), own);
-      expect(own.filter((action) => !written.includes(action))).toEqual([]);
+      expect(
+        own.filter((action) => !written.includes(action) && !READ_NOT_WRITTEN.has(action)),
+      ).toEqual([]);
+      // An action excepted as read only is one nobody records any more.
+      expect(written.filter((action) => READ_NOT_WRITTEN.has(action))).toEqual([]);
     },
   );
 
@@ -73,6 +85,10 @@ describe('the audit actions a module records are the ones it declares', () => {
       }
     }
     expect(foreign).toEqual([]);
+    // An exception for an action no module declares is a reason nobody can check.
+    expect(
+      [...READ_NOT_WRITTEN.keys()].filter((action) => !moduleActions.includes(action)),
+    ).toEqual([]);
     const written = recordedIn(textOf(files), CORE_ACTIONS);
     expect(CORE_ACTIONS.filter((action) => !written.includes(action))).toEqual([]);
   });

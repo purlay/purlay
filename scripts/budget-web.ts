@@ -22,14 +22,14 @@
  * number moves.
  *
  * **The shell holds no module's screen** (D-250, `docs/MODULES.md` §6): a module's screens are a chunk of their own,
- * which the shell asks for with `import()` and which is not initial — chat's `assets/chat-*.js`, issues'
- * `assets/issues-screen-*.js`. The modules and their entries are read from the manifests (`load: () => import('./x')`),
+ * which the shell asks for with `import()` and which is not initial — chat's `assets/chat-*.js`, projects'
+ * `assets/no-project-screen-*.js`. The modules and their entries are read from the manifests (`load: () => import('./x')`),
  * so a module added later is held without a line here, and its files are derived from its folder (`screenSources`, D-277); one with no bound in `MODULE_BYTES` fails. The check reads
  * the source maps of the initial chunks, so it needs `bun run build:web:mapped`, and fails — rather than passing
  * unproven — when there is none. A bound goes with each chunk, and one with the shell's, set from the measured build
  * with a margin for a feature or two: the shell's 261 KB (2026-11-03: 242.04 KB gzipped, set at 250; 2026-11-07: 250.07 KB with the find's and the inbox's shared contract types, so raised by 6; 2026-11-11: owned departure probes measured 256.58 KB and incoming webhook setup/test contracts bring the combined v0.6.4 build to 256.87 KB, within the one KB added; 2026-11-12: Shared contracts/copy/cache integration measure 257.24 KB versus 256.87 KB in v0.6.4, so D-306 adds one KB; 2026-11-19: v0.7.1 measures 258.00 KB, the settings menu's marks and the top band having used the margin, and the clock times of D-319 bring it to 258.01, so D-319 adds one KB; 2026-11-21: 258.99 KB with the timed mute of D-329, and the conversation's profile and heading drawing a status line's emoji and end (D-330) bring it to 259.26, so D-330 adds one KB; 2026-11-24: 260.15 KB with the account menu's theme and language choices and the screens' shared ground, so D-331 adds one KB) so the 400 KB
- * backstop above is no longer what catches a screen that crept back; chat's 56 KB (45.65 KB, initially set at 50; 2026-11-10: 50.12 KB, raised to 52 for the composer/feed split; 2026-11-17: 52.11 KB, raised to 53 for the owner's editable formatted default, native-command bridge and preserved Markdown source selection; 2026-11-18: 53.51 KB, raised to 54 for message reminders: the More menu's Remind me… and mark, the reminders list and its Saved tab, while the date dialog loads in the deferred chunk. The editor engine is a separate on-demand chunk; link details and the emoji grid load when opened. 2026-11-18: 55.35 KB with both, raised to 56 for Send later: its button and menu, the schedule request with its retry id and refusals, and the Scheduled tab's count; its date and time dialog and its Scheduled list with Cancel, Undo and Edit are chunks of their own, loaded when first wanted. Shell bounds are unchanged); issues' 3 KB
- * (2026-11-06: 2.70 KB, 11% above). They move up in a commit that says why, as the backstop does.
+ * backstop above is no longer what catches a screen that crept back; chat's 56 KB (45.65 KB, initially set at 50; 2026-11-10: 50.12 KB, raised to 52 for the composer/feed split; 2026-11-17: 52.11 KB, raised to 53 for the owner's editable formatted default, native-command bridge and preserved Markdown source selection; 2026-11-18: 53.51 KB, raised to 54 for message reminders: the More menu's Remind me… and mark, the reminders list and its Saved tab, while the date dialog loads in the deferred chunk. The editor engine is a separate on-demand chunk; link details and the emoji grid load when opened. 2026-11-18: 55.35 KB with both, raised to 56 for Send later: its button and menu, the schedule request with its retry id and refusals, and the Scheduled tab's count; its date and time dialog and its Scheduled list with Cancel, Undo and Edit are chunks of their own, loaded when first wanted. Shell bounds are unchanged); projects' 3 KB
+ * (issues' until D-364 took them in; 2026-11-06: 2.70 KB, 11% above). They move up in a commit that says why, as the backstop does.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,7 +46,7 @@ export const SHELL_BYTES = 261 * 1024;
  */
 export const MODULE_BYTES: Readonly<Record<string, number>> = {
   chat: 56 * 1024,
-  issues: 3 * 1024,
+  projects: 3 * 1024,
 };
 
 export interface Chunk {
@@ -137,7 +137,7 @@ const MODULE_CHUNK = /^assets\/[^/]+\.js$/;
 /**
  * What a module's lazy screen carries that nothing else does, by the id in the module's manifest (`MODULES.md` §6,
  * D-254): found in an initial chunk, the module is no longer a chunk of its own. The word is not in the manifest, which
- * the shell does carry: it is in the screen's file, as `ISSUES_SCREEN` is, and a module with a manifest is
+ * the shell does carry: it is in the screen's file, as `PROJECTS_SCREEN` is, and a module with a manifest is
  * looked for without a line here. (Every file of a module is also looked for by its source, `screenSources`.)
  */
 const screenMarker = (moduleId: string): string => `screen-of-the-${moduleId}-module`;

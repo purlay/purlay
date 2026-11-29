@@ -6,7 +6,7 @@
  * third module's source, a slow one and one that throws, is `modules/find/find.integration.test.ts`; the crossing of workspaces
  * is in `testing/cross-tenant-suite.ts`.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
@@ -71,7 +71,7 @@ const send = async (
   expect(response.status).toBe(201);
 };
 
-const anIssue = async (
+const aWorkItem = async (
   db: Executor,
   workspaceId: string,
   title: string,
@@ -79,7 +79,7 @@ const anIssue = async (
 ): Promise<string> =>
   (
     await db
-      .insertInto('issues')
+      .insertInto('work_items')
       .values({ id: messageId(NOW), workspace_id: workspaceId, title, body })
       .returning('id')
       .executeTakeFirstOrThrow()
@@ -122,12 +122,12 @@ describe('integration: find', () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       await send(db, world.room.channelId, world.alice, 'the deploy is at noon');
-      await anIssue(db, world.room.workspaceId, 'Deploy checklist', 'run the script at noon');
+      await aWorkItem(db, world.room.workspaceId, 'Deploy checklist', 'run the script at noon');
       const found = await answer(await call(db, find(world, '  DEPLOY '), world.bob));
       expect(found.groups.map((group) => group.source)).toEqual(SOURCES);
       expect(found.skipped).toEqual([]);
       expect(titlesOf(found, 'messages')).toEqual(['the deploy is at noon']);
-      expect(titlesOf(found, 'issues')).toEqual(['Deploy checklist']);
+      expect(titlesOf(found, 'projects')).toEqual(['Deploy checklist']);
       const [message] = found.groups[0]?.hits ?? [];
       expect(message?.target).toEqual({
         type: 'message',
@@ -151,23 +151,21 @@ describe('integration: find', () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       for (let at = 0; at < FIND_HITS_MAX + 1; at += 1) {
-        await anIssue(db, world.room.workspaceId, `Release ${String(at)}`);
+        await aWorkItem(db, world.room.workspaceId, `Release ${String(at)}`);
       }
       for (const title of ['Çizelge bir', 'Çizelge iki', 'Çizelge üç']) {
-        await anIssue(db, world.room.workspaceId, title);
+        await aWorkItem(db, world.room.workspaceId, title);
       }
-      const issuesOf = async (
-        path: string,
-      ): Promise<FindResponse['groups'][number] | undefined> => {
+      const itemsOf = async (path: string): Promise<FindResponse['groups'][number] | undefined> => {
         const found = await answer(await call(db, path, world.alice));
         expect(found.partial).toBe(false);
-        return found.groups.find((group) => group.source === 'issues');
+        return found.groups.find((group) => group.source === 'projects');
       };
-      const past = await issuesOf(find(world, 'release'));
+      const past = await itemsOf(find(world, 'release'));
       expect([past?.hits.length, past?.more]).toEqual([FIND_HITS_MAX, true]);
-      const exactly = await issuesOf(`${find(world, 'çizelge')}&limit=3`);
+      const exactly = await itemsOf(`${find(world, 'çizelge')}&limit=3`);
       expect([exactly?.hits.length, exactly?.more]).toEqual([3, false]);
-      const fewer = await issuesOf(`${find(world, 'çizelge')}&limit=2`);
+      const fewer = await itemsOf(`${find(world, 'çizelge')}&limit=2`);
       expect([fewer?.hits.length, fewer?.more]).toEqual([2, true]);
     });
   });
@@ -197,17 +195,17 @@ describe('integration: find', () => {
     });
   });
 
-  test('never finds another workspace’s words or issues, with the same words in both', async () => {
+  test('never finds another workspace’s words or work items, with the same words in both', async () => {
     await withRollback(async (db) => {
       const mine = await aWorld(db);
       const theirs = await aWorld(db);
       await send(db, theirs.room.channelId, theirs.alice, 'their deploy is at dawn');
-      await anIssue(db, theirs.room.workspaceId, 'Their deploy checklist');
+      await aWorkItem(db, theirs.room.workspaceId, 'Their deploy checklist');
       await send(db, mine.room.channelId, mine.alice, 'our deploy is at noon');
-      await anIssue(db, mine.room.workspaceId, 'Our deploy checklist');
+      await aWorkItem(db, mine.room.workspaceId, 'Our deploy checklist');
       const found = await answer(await call(db, find(mine, 'deploy'), mine.alice));
       expect(titlesOf(found, 'messages')).toEqual(['our deploy is at noon']);
-      expect(titlesOf(found, 'issues')).toEqual(['Our deploy checklist']);
+      expect(titlesOf(found, 'projects')).toEqual(['Our deploy checklist']);
       const other = await call(db, find(theirs, 'deploy'), mine.alice);
       expect(other.status).toBe(404);
     });
@@ -217,19 +215,19 @@ describe('integration: find', () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       await send(db, world.room.channelId, world.alice, 'the deploy is at noon');
-      await anIssue(db, world.room.workspaceId, 'Deploy checklist');
+      await aWorkItem(db, world.room.workspaceId, 'Deploy checklist');
       const chatOff = await answer(
-        await call(db, find(world, 'deploy'), world.alice, composeFor(bundledModules, 'issues')),
+        await call(db, find(world, 'deploy'), world.alice, composeFor(bundledModules, 'projects')),
       );
-      expect(chatOff.groups.map((group) => group.source)).toEqual(['issues']);
-      expect(chatOff.skipped).toEqual(othersOff('issues'));
+      expect(chatOff.groups.map((group) => group.source)).toEqual(['projects']);
+      expect(chatOff.skipped).toEqual(othersOff('projects'));
       // A module that is not run does not make the answer partial: nothing more would come of asking again.
       expect(chatOff.partial).toBe(false);
-      const issuesOff = await answer(
+      const projectsOff = await answer(
         await call(db, find(world, 'deploy'), world.alice, composeFor(bundledModules, 'chat')),
       );
-      expect(issuesOff.groups.map((group) => group.source)).toEqual(['messages']);
-      expect(issuesOff.skipped).toEqual(othersOff('messages'));
+      expect(projectsOff.groups.map((group) => group.source)).toEqual(['messages']);
+      expect(projectsOff.skipped).toEqual(othersOff('messages'));
     });
   });
 });

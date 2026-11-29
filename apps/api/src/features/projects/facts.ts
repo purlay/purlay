@@ -1,21 +1,40 @@
 /**
- * What projects does when another module tells it something (`docs/MODULE-GUIDE.md` §5, `MODULES.md` §4): none yet. A fact it handles
- * is listed under `consumes` in its manifest, with the module that publishes it under `requires` or `optional` (the registry refuses
- * a fact of a module it does not name, D-353), and has a handler here made with `consumerOf`, which hands it the payload typed by the
- * fact's declaration:
+ * What projects does when the core tells it something (`MODULES.md` §4, D-355): a person who stopped being a member of a workspace
+ * is taken off its open work items, since an item assigned to somebody who can no longer open it is stuck and nobody is told. A
+ * finished item keeps its assignee, as the record of who did it.
  *
- *   export const projectsFactConsumers: FactConsumers = {
- *     ...consumerOf(OTHER_CREATED, async (fact, transaction, ports, seam) => {
- *       // Delivered at least once and in no order: the same `fact.factId` may come again, after a later fact.
- *       // Read the state now (it may have changed since the fact was published), in `fact.workspaceId` and no other.
- *       return 'done';
- *     }),
- *   };
- *
- * What projects tells others is declared in `PROJECTS_FACTS` (`packages/types/src/projects.ts`), listed under `publishes` and published
- * with `publishFact` in the transaction of what it reports. `publishAndDeliver` (`apps/api/src/testing/fact-delivery.ts`) runs a
- * publish and its delivery in an integration test.
+ * Delivered at least once and late (D-288): the person's membership is read now, and one who may be given an item again (they
+ * came back) keeps what they hold; a second delivery finds nothing assigned and changes nothing.
  */
-import type { FactConsumers } from '../../platform/fact-consumers';
+import { CORE_MEMBER_LEFT } from '@purlay/types';
+import { recordAudit } from '../../modules/audit/audit';
+import { fixedClock } from '../../platform/clock';
+import { consumerOf, type FactConsumers } from '../../platform/fact-consumers';
+import { isAssignable } from './work-items';
 
-export const projectsFactConsumers: FactConsumers = {};
+export const projectsFactConsumers: FactConsumers = {
+  ...consumerOf(CORE_MEMBER_LEFT, async (fact, transaction) => {
+    const { workspaceId, payload, deliveredAt } = fact;
+    if (await isAssignable(transaction, workspaceId, payload.userId)) return 'skipped';
+    const unassigned = await transaction
+      .updateTable('work_items')
+      .set({ assignee_id: null, updated_at: deliveredAt })
+      .where('workspace_id', '=', workspaceId)
+      .where('assignee_id', '=', payload.userId)
+      .where('state', '=', 'open')
+      .returning('id')
+      .execute();
+    // On the trail as a taking back by hand is, with nobody as the actor: the core's fact did it, not a person (D-254 §5).
+    for (const { id } of unassigned) {
+      await recordAudit(transaction, fixedClock(deliveredAt), {
+        workspaceId,
+        actorUserId: null,
+        action: 'work_item.assigned',
+        targetType: 'work_item',
+        targetId: id,
+        metadata: { from: payload.userId, to: '' },
+      });
+    }
+    return 'done';
+  }),
+};

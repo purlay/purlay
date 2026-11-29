@@ -41,7 +41,7 @@ needs to edit that has moved stops the run before anything is written.
 them and fails until none is left): the decision (what the module is and is not, who may do what, what happens to its data when it
 is off, what reversing costs), the removal threshold of its section, and the sentence of each optional partner, and the Turkish words of the screen (`tr.ts`: the title and two sentences carry a placeholder, English until you say them). Then replace what is
 scaffold: the table and the routes are a title and a list; give the module its own shape, and its own web feature when it has a screen.
-The hot path is declared as having none, with a reason, until you give it a measured one (`HOT_PATHS`: copy issues').
+The hot path is declared as having none, with a reason, until you give it a measured one (`HOT_PATHS`: copy projects').
 
 **What proves it.** `module-new.integration.test.ts` runs exactly this on a copy of the repository: the generator twice (a module and a
 second that consumes a fact of the first), the declarations an author writes (a fact, a kind of notice, a search source), the schema held
@@ -71,17 +71,17 @@ provides. The composition hands you the implementation of the modules that run a
 `ports` of its slot in `apps/api/src/composition.ts`; `compose` stops a build where the two differ.
 
 You read them from `ports` of what you are handed: a route's dependencies, a worker's context, a fact consumer's third argument.
-`ports.of(context)['issues.records']` is asked for each workspace, because a port is there only when its provider runs, was not
+`ports.of(context)['projects.records']` is asked for each workspace, because a port is there only when its provider runs, was not
 stopped by the administrator and is granted to *that* workspace, and only for the capabilities your manifest `uses`. Its type is
 `CapabilityPorts` (`platform/ports/module-ports.ts`): `<id>.records` is a `RecordResolver` for any module.
 
 **Link another module's record** (D-291). Your manifest lists the partner in `optional` (with its `degrades` sentence) and
-`uses: ['issues.records']`; your table stores `(module, type, id)` and the label the record had, with no key to the partner's table.
-To show the link, `await ports.resolveRef({ module: 'issues', type: 'issue', id }, context)`: `available` has the live `label`;
+`uses: ['projects.records']`; your table stores `(module, type, id)` and the label the record had, with no key to the partner's table.
+To show the link, `await ports.resolveRef({ module: 'projects', type: 'work_item', id }, context)`: `available` has the live `label`;
 `unavailable` means draw the saved label as text with "not available here" and no link. It is one answer whether the partner is off,
 stopped or not granted, or the record is gone or another workspace's: never a `404` or `500`, and never told apart. Only a failure of
 the database throws. To be a target, list `<your id>.records` under `provides` and implement `RecordResolver` in your slot's `ports`
-(`features/issues/records.ts` is the model).
+(`features/projects/records.ts` is the model).
 
 ## 4. Say, and prove, what you do without a partner
 
@@ -109,7 +109,7 @@ export const acmeFactConsumers: FactConsumers = {
 };
 ```
 
-A real one is issues' handler of the core's `core.member-left` (`apps/api/src/features/issues/facts.ts`, D-355): it reads the person's membership as it is now, skips one who came back, and takes whoever did not off the workspace's open issues, writing `fact.deliveredAt` as the time, since a handler is handed no clock. A fact of the core needs no partner under `requires` or `optional`.
+A real one is projects' handler of the core's `core.member-left` (`apps/api/src/features/projects/facts.ts`, D-355): it reads the person's membership as it is now, skips one who came back, and takes whoever did not off the workspace's open work items, writing `fact.deliveredAt` as the time, since a handler is handed no clock. A fact of the core needs no partner under `requires` or `optional`.
 
 The handler's database effects commit with the delivery's mark, so only an effect outside the database (a mail, a call) can happen twice: key it on `fact.factId`. A later fact may arrive first, so compare a version or read the state, never the sequence. A throw is tried again (from five seconds to an hour) and is dead at the eighth try; `'skipped'` ends it. `ports.of(fact)` (the third argument) has the ports the manifest `uses` for that workspace.
 **Prove it** in the module's integration test: `publishAndDeliver(database, compose([issues, acme], [issues, acme]), { workspaceId, fact, payload })` (`apps/api/src/testing/fact-delivery.ts`) publishes the fact as its owner, runs every `outbox:consume` worker once and answers what became of it for each consumer: `{ acme: 'delivered' }`, `'skipped'`, `'pending'` after a throw, nothing where the workspace is not granted it.

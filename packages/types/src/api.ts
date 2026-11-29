@@ -959,11 +959,19 @@ export const AUDIT_ACTIONS = [
   'audit.exported',
   'workspace.deletion_requested',
   'workspace.deletion_cancelled',
-  /** An issue made, finished or opened again, given to somebody or taken back, or deleted: by id, never by its words (D-254). */
+  /**
+   * An issue made, finished or opened again, given to somebody or taken back, or deleted: by id, never by its words (D-254).
+   * History since D-364: read on the trail as it was written, never written again.
+   */
   'issue.created',
   'issue.status_changed',
   'issue.assigned',
   'issue.deleted',
+  /** A work item made, finished or opened again, given to somebody or taken back, or deleted: by id, never by its words (D-364). */
+  'work_item.created',
+  'work_item.status_changed',
+  'work_item.assigned',
+  'work_item.deleted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -1062,7 +1070,18 @@ export const CHAT_AUDIT_ACTIONS = [
   'retention.purged',
 ] as const satisfies readonly AuditAction[];
 
-export const ISSUES_AUDIT_ACTIONS = [
+/**
+ * Projects' actions (D-364). The issues module's `issue.*`, which it absorbed, are its history: read under the same
+ * permission (`PROJECTS_HISTORICAL_AUDIT_ACTIONS`), never written again.
+ */
+export const PROJECTS_AUDIT_ACTIONS = [
+  'work_item.created',
+  'work_item.status_changed',
+  'work_item.assigned',
+  'work_item.deleted',
+] as const satisfies readonly AuditAction[];
+
+export const PROJECTS_HISTORICAL_AUDIT_ACTIONS = [
   'issue.created',
   'issue.status_changed',
   'issue.assigned',

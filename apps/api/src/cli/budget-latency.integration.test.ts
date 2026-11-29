@@ -3,7 +3,7 @@
  * every message answered and delivered. The numbers are this machine's; what is held is that they
  * were taken — every message timed both ways — and are not absurd.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { describe, expect, test } from 'bun:test';
 import { measureLatency, measureUnder } from './budget-latency';
@@ -18,18 +18,18 @@ describe('integration: measuring the latency budget', () => {
     }
   }, 120_000);
 
-  test('with issues busy, answers every message and says what the readers of issues were answered', async () => {
+  test('with projects busy, answers every message and says what the readers of projects were answered', async () => {
     const latency = await measureLatency(5, true);
     expect(latency.messages).toBe(5);
-    expect(latency.issues?.answered).toBeGreaterThan(0);
+    expect(latency.projects?.answered).toBeGreaterThan(0);
     for (const value of [latency.ackP95Ms, latency.fanOutP95Ms]) {
       expect(value).toBeGreaterThan(0);
       expect(value).toBeLessThan(5_000);
     }
   }, 120_000);
 
-  test('times issues’ list through its route while chat’s senders are answered, each request of it', async () => {
-    const { samples, busy } = await measureUnder('issues', 5, ['chat']);
+  test('times projects’ list through its route while chat’s senders are answered, each request of it', async () => {
+    const { samples, busy } = await measureUnder('projects', 5, ['chat']);
     expect(samples['list']).toHaveLength(5);
     for (const value of samples['list'] ?? []) {
       expect(value).toBeGreaterThan(0);

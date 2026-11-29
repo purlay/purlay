@@ -456,7 +456,7 @@ describe('the modules in the contract (D-273)', () => {
     expect(chat?.frames).toContain('MESSAGE_SEND');
     expect(chat?.events).toContain('MESSAGE_CREATED');
     expect(chat?.notificationTypes).toContain('mention');
-    expect(byId.get('issues')?.routes).toContain('/api/workspaces/:workspaceId/issues/**');
+    expect(byId.get('projects')?.routes).toContain('/api/workspaces/:workspaceId/work-items/**');
     for (const manifest of manifests) {
       expect(byId.get(manifest.id)?.requires).toEqual([...manifest.requires].sort());
       expect(byId.get(manifest.id)?.optional).toEqual([...manifest.optional].sort());
@@ -494,8 +494,8 @@ describe('the modules in the contract (D-273)', () => {
       contract.endpoints.find((endpoint) => endpoint.id === id)?.module;
     expect(owner('getMe')).toBe('core');
     expect(owner('listNotifications')).toBe('chat');
-    expect(owner('listIssues')).toBe('issues');
-    expect(owner('deleteIssue')).toBe('issues');
+    expect(owner('listWorkItems')).toBe('projects');
+    expect(owner('deleteWorkItem')).toBe('projects');
     expect(contract.endpoints.some((endpoint) => endpoint.module === 'chat')).toBe(true);
   });
 

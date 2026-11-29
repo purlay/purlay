@@ -12,7 +12,7 @@ import { editsFor } from './module-new/edits';
 import { applyEdit, fill, idProblem, namesOf, templateFiles } from './module-new/plan';
 
 const ROOT = join(import.meta.dir, '../../../..');
-const OPTIONS = { requires: [], optional: ['issues'], decision: 999 };
+const OPTIONS = { requires: [], optional: ['projects'], decision: 999 };
 
 describe('the names of a module', () => {
   test('are one word in each case the code needs', () => {
@@ -72,10 +72,10 @@ describe('the editor', () => {
 
 describe('the arguments', () => {
   test('are an id and the flags it knows', () => {
-    expect(parseArguments(['zz', '--optional', 'issues', '--dry-run'])).toEqual({
+    expect(parseArguments(['zz', '--optional', 'projects', '--dry-run'])).toEqual({
       id: 'zz',
       dryRun: true,
-      options: { requires: [], optional: ['issues'] },
+      options: { requires: [], optional: ['projects'] },
     });
     expect(parseArguments(['zz', '--wat'])).toBe('unknown flag --wat');
     expect(parseArguments([])).toContain('usage');
@@ -153,11 +153,11 @@ describe('against the repository as it is', () => {
     );
     if (edit === undefined) throw new Error('the registry list has no edit');
     const tail = '] as const;\n\nexport type ModuleManifestOf = 1;';
-    expect(applyEdit(`export const MODULES = [chat, issues${tail}`, edit)).toContain(
-      '[chat, issues, zz] as const',
+    expect(applyEdit(`export const MODULES = [chat, projects${tail}`, edit)).toContain(
+      '[chat, projects, zz] as const',
     );
-    expect(applyEdit(`export const MODULES = [\n  chat,\n  issues,\n${tail}`, edit)).toContain(
-      '  issues,\n  zz,\n] as const',
+    expect(applyEdit(`export const MODULES = [\n  chat,\n  projects,\n${tail}`, edit)).toContain(
+      '  projects,\n  zz,\n] as const',
     );
   });
 
@@ -171,7 +171,7 @@ describe('against the repository as it is', () => {
         made.set(edit.file, applyEdit(contentOf(edit.file), edit));
       }
     }
-    expect(made.get('docs/CONFIG.md')).toContain('`chat`, `issues`, `projects`, `zz`, `yy`, `xx`. **Unset');
+    expect(made.get('docs/CONFIG.md')).toContain('`chat`, `projects`, `zz`, `yy`, `xx`. **Unset');
     expect(made.get('packages/types/src/facts.ts')).toContain(
       '...CORE_FACTS, ...XX_FACTS, ...YY_FACTS, ...ZZ_FACTS',
     );
@@ -200,14 +200,14 @@ describe('against the repository as it is', () => {
           (content, edit) => applyEdit(content, edit),
           readFileSync(join(ROOT, file), 'utf8'),
         );
-    expect(edited('docs/MODULES.md')).toContain('| `zz` | — | `issues` | — |');
+    expect(edited('docs/MODULES.md')).toContain('| `zz` | — | `projects` | — |');
     expect(edited('docs/MODULES.md')).toContain('### `zz`');
     expect(edited('docs/SCHEMA.md')).toContain('CREATE TABLE zz');
     expect(edited('docs/API.md')).toContain('`/api/workspaces/:workspaceId/zz`');
     expect(edited('apps/api/src/testing/cross-tenant.ts')).toContain(
       "'POST /api/workspaces/:workspaceId/zz'",
     );
-    expect(edited('apps/api/src/composition.ts')).toContain('  issuesModule,\n  zzModule,\n');
+    expect(edited('apps/api/src/composition.ts')).toContain('  projectsModule,\n  zzModule,\n');
     expect(edited('packages/db/src/migrator.ts')).toContain("id: 'zz'");
     const decision = templateFiles(names, OPTIONS).find((file) =>
       file.path.startsWith(`docs/decisions/architecture/D-${String(OPTIONS.decision)}-zz-`),
@@ -223,7 +223,7 @@ describe('against the repository as it is', () => {
   });
 
   test('a manifest says what it does without each optional partner it lists', () => {
-    expect(fill('__DEGRADES__', names, OPTIONS)).toContain("issues: 'Works without issues");
+    expect(fill('__DEGRADES__', names, OPTIONS)).toContain("projects: 'Works without projects");
   });
 
   test('a dry run says what it would do and writes nothing', () => {
@@ -236,8 +236,8 @@ describe('against the repository as it is', () => {
 
   test('a module that exists is left alone, and a bad id or partner is refused', () => {
     const said: string[] = [];
-    expect(main(['issues'], ROOT, (line) => said.push(line))).toBe(0);
-    expect(said).toEqual(['issues exists already: nothing to do']);
+    expect(main(['projects'], ROOT, (line) => said.push(line))).toBe(0);
+    expect(said).toEqual(['projects exists already: nothing to do']);
     expect(main(['Bad'], ROOT, () => undefined)).toBe(2);
     expect(main(['zz', '--optional', 'nope', '--dry-run'], ROOT, () => undefined)).toBe(2);
   });

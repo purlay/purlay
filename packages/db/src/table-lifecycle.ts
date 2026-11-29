@@ -272,9 +272,6 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   channel_group_channels: decided('deleted', 'with-parent'),
   channel_level_timers: decided('deleted', 'with-parent'),
 
-  // Issues.
-  issues: decided('anonymised', 'until-removed'),
-
-  // Projects: rows that name nobody (its own set, `migrations/projects/`).
-  projects: decided({ nobody: 'a row is a title and names no person' }, 'until-removed'),
+  // Projects: a work item stays under an erased author, anonymised; the assignment goes (D-364, was issues').
+  work_items: decided('anonymised', 'until-removed'),
 };

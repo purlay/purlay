@@ -2,7 +2,7 @@
  * The integration suites that do not belong to one module, run once per cell of the matrix (D-250 rule 6, `MODULES.md` §8).
  *
  *   bun run modules:suites            every cell
- *   bun run modules:suites -- none    only the cells whose `MODULES` is given (`none`, `chat`, `chat,issues`), to work on one
+ *   bun run modules:suites -- none    only the cells whose `MODULES` is given (`none`, `chat`, `chat,projects`), to work on one
  *
  * For each cell (`moduleCells`: the core alone, each module with what it requires, everything but the last), a database of
  * its own is migrated with only the sets that cell's `MODULES` names and every integration suite that does not need a module the

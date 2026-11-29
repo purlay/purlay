@@ -28,10 +28,10 @@ const importOf = (target: string): string =>
 describe('what a suite declares', () => {
   test('is the ids on a `@needs-modules` line, in a comment, however they are separated', () => {
     expect(
-      declaredNeeds('/**\n * About a thing.\n *\n * @needs-modules chat, issues\n */\n'),
-    ).toEqual(['chat', 'issues']);
+      declaredNeeds('/**\n * About a thing.\n *\n * @needs-modules chat, projects\n */\n'),
+    ).toEqual(['chat', 'projects']);
     expect(declaredNeeds('// @needs-modules chat\nconst x = 1;\n')).toEqual(['chat']);
-    expect(declaredNeeds('  * @needs-modules   issues  \n')).toEqual(['issues']);
+    expect(declaredNeeds('  * @needs-modules   projects  \n')).toEqual(['projects']);
   });
 
   test('is nothing where the words are in the middle of a line or of a statement', () => {
@@ -81,9 +81,9 @@ describe('which modules a suite needs', () => {
   });
 
   test('what a helper declares reaches every suite that imports it, and a cycle among helpers ends', () => {
-    aFile('fixture.ts', "// @needs-modules issues\nimport './fixture-back';\n");
+    aFile('fixture.ts', "// @needs-modules projects\nimport './fixture-back';\n");
     aFile('fixture-back.ts', "import './fixture';\n");
-    expect(needs(aFile('uses-fixture.test.ts', "import './fixture';\n"))).toEqual(['issues']);
+    expect(needs(aFile('uses-fixture.test.ts', "import './fixture';\n"))).toEqual(['projects']);
   });
 
   test('not a module, for a suite that imports the files that put the modules together or only a type of one', () => {

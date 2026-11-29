@@ -2,7 +2,7 @@
  * The edition file (D-292): which workspaces get which modules, as config in a file, read by `bun run entitlements:apply`.
  *
  * ```json
- * { "editions": { "team": ["chat", "issues"], "business": ["chat", "issues", "tasks"] },
+ * { "editions": { "team": ["chat", "projects"], "business": ["chat", "projects", "tasks"] },
  *   "workspaces": { "acme": { "edition": "business", "validUntil": "2027-01-01T00:00:00Z" } } }
  * ```
  *

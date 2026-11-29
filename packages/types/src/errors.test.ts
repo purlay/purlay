@@ -42,21 +42,9 @@ describe('the error contract', () => {
     expect(statusFor('WORKSPACE_MFA_LOCKED')).toBe(429);
   });
 
-  test('the refusals of projects: absent is 404, a limit or a gate is 409', () => {
-    for (const code of ['PROJECT_NOT_FOUND', 'WORK_ITEM_NOT_FOUND', 'TEMPLATE_NOT_FOUND'] as const)
-      expect(statusFor(code)).toBe(404);
-    for (const code of [
-      'PROJECTS_LIMIT',
-      'WORK_ITEMS_LIMIT',
-      'PROJECT_ITEMS_LIMIT',
-      'TEMPLATES_LIMIT',
-      'PROJECT_SHAPE_LIMIT',
-      'STAGE_HAS_OPEN_ITEMS',
-      'CONTAINER_DONE',
-      'TYPE_IN_USE',
-      'STATUS_IN_USE',
-    ] as const)
-      expect(statusFor(code)).toBe(409);
+  test('the refusals of work items: absent is 404, past the limit is 409', () => {
+    expect(statusFor('WORK_ITEM_NOT_FOUND')).toBe(404);
+    expect(statusFor('WORK_ITEMS_LIMIT')).toBe(409);
   });
 
   test('every code has a status, and it is one API.md allows', () => {

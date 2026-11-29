@@ -56,22 +56,22 @@ describe('the TTL is the contract', () => {
   });
 
   test('a node holds nothing before it has read, and reads once for any number of askers within the TTL', async () => {
-    const { cache, reads, stored, advance } = aCache(set('issues'));
+    const { cache, reads, stored, advance } = aCache(set('projects'));
     expect(cache.current().size).toBe(0);
-    expect([...(await cache.fresh())]).toEqual(['issues']);
+    expect([...(await cache.fresh())]).toEqual(['projects']);
     stored.current = set();
     advance(SUSPENSION_TTL_MS - 1);
     for (let asked = 0; asked < 50; asked += 1) await cache.fresh();
     expect(reads()).toBe(1);
-    expect([...cache.current()]).toEqual(['issues']);
+    expect([...cache.current()]).toEqual(['projects']);
   });
 
   test('believes a change once the TTL has passed, in either direction', async () => {
     const { cache, reads, stored, advance } = aCache();
     await cache.fresh();
-    stored.current = set('issues');
+    stored.current = set('projects');
     advance(SUSPENSION_TTL_MS);
-    expect([...(await cache.fresh())]).toEqual(['issues']);
+    expect([...(await cache.fresh())]).toEqual(['projects']);
     stored.current = set();
     advance(SUSPENSION_TTL_MS);
     expect((await cache.fresh()).size).toBe(0);
@@ -94,12 +94,12 @@ describe('the TTL is the contract', () => {
 
 describe('a read that fails', () => {
   test('keeps the set last read, says so once, and says when it can read again', async () => {
-    const { cache, stored, advance, lines } = aCache(set('issues'));
+    const { cache, stored, advance, lines } = aCache(set('projects'));
     await cache.fresh();
     stored.fail = true;
     for (let round = 0; round < 3; round += 1) {
       advance(SUSPENSION_TTL_MS);
-      expect([...(await cache.fresh())]).toEqual(['issues']);
+      expect([...(await cache.fresh())]).toEqual(['projects']);
     }
     expect(lines.filter((line) => line['level'] === 'warn')).toHaveLength(1);
     stored.fail = false;
@@ -129,11 +129,11 @@ describe('a change made on this node', () => {
       release = resolve;
     });
     const reading = cache.fresh();
-    cache.replace(set('issues'));
-    expect([...cache.current()]).toEqual(['issues']);
+    cache.replace(set('projects'));
+    expect([...cache.current()]).toEqual(['projects']);
     release();
     await reading;
-    expect([...cache.current()]).toEqual(['issues']);
+    expect([...cache.current()]).toEqual(['projects']);
   });
 });
 
@@ -182,25 +182,25 @@ describe('without a database', () => {
 
 describe('a fact for a stopped module', () => {
   const routing: FactRouting = {
-    consumersOf: () => ['issues', 'chat'],
+    consumersOf: () => ['projects', 'chat'],
     runs: (module) => module !== 'mail',
     mayPublish: () => true,
   };
 
   test('is a fact for a module this process does not run, and every other answer of the routing is the same', () => {
-    const judged = withoutStopped(routing, () => set('issues'));
-    expect(judged.runs('issues')).toBe(false);
+    const judged = withoutStopped(routing, () => set('projects'));
+    expect(judged.runs('projects')).toBe(false);
     expect(judged.runs('chat')).toBe(true);
     expect(judged.runs('mail')).toBe(false);
-    expect(judged.consumersOf('x')).toEqual(['issues', 'chat']);
+    expect(judged.consumersOf('x')).toEqual(['projects', 'chat']);
     expect(judged.mayPublish('chat', 'x')).toBe(true);
   });
 
   test('asks the set as it is when the fact is published, not as it was when the routing was made', () => {
     let stopped = set();
     const judged = withoutStopped(routing, () => stopped);
-    expect(judged.runs('issues')).toBe(true);
-    stopped = set('issues');
-    expect(judged.runs('issues')).toBe(false);
+    expect(judged.runs('projects')).toBe(true);
+    stopped = set('projects');
+    expect(judged.runs('projects')).toBe(false);
   });
 });

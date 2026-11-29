@@ -12,7 +12,7 @@
  * `anonymised` is held the same way (`KEPT_PROBES`, `UNSEEDED_KEPT`, and the cap on the latter): the erasure leaves
  * the row, which still names the tombstone. A deletion that goes further than the decision is what these catch.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
@@ -194,10 +194,10 @@ const anInboxEntry = async (
       id: anId(entry.at),
       workspace_id: world.workspaceId,
       user_id: world.adaId,
-      module: 'issues',
-      kind: 'issue_assigned',
+      module: 'projects',
+      kind: 'work_item_assigned',
       actor_id: world.bobId,
-      subject_type: 'issue',
+      subject_type: 'work_item',
       subject_id: entry.subjectId ?? anId(),
       read_at: entry.read ? entry.at : null,
       created_at: entry.at,
@@ -1424,7 +1424,7 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       .insertInto('workspace_modules')
       .values({
         workspace_id: world.workspaceId,
-        module: 'issues',
+        module: 'projects',
         state: 'off',
         source: 'operator',
         changed_by: world.adaId,
@@ -1436,7 +1436,7 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
     await db
       .insertInto('suspended_modules')
       .values({
-        module: 'issues',
+        module: 'projects',
         reason: 'misbehaving',
         source: 'operator',
         suspended_by: world.adaId,
@@ -1456,13 +1456,13 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
-  issues: by('issues', 'created_by', adas, async (db, world) => {
+  work_items: by('work_items', 'created_by', adas, async (db, world) => {
     await db
-      .insertInto('issues')
+      .insertInto('work_items')
       .values({
         id: anId(),
         workspace_id: world.workspaceId,
-        title: 'an issue',
+        title: 'a work item',
         created_by: world.adaId,
       })
       .execute();

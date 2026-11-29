@@ -138,7 +138,7 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
   },
   {
     id: 'sink-adds-a-second-unread-notice',
-    why: 'a retried request, or two assignments of one issue, leave the person two unread notices for one thing (D-286)',
+    why: 'a retried request, or two assignments of one work item, leave the person two unread notices for one thing (D-286)',
     file: 'apps/api/src/modules/inbox/sink.ts',
     find: "          .where('read_at', 'is', null)\n",
     replace: "          .where('read_at', 'is not', null)\n",
@@ -178,7 +178,7 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
   },
   {
     id: 'sink-announce-tells-a-person-once-for-each-notice',
-    why: 'a person assigned five issues at once has their inbox read again five times (D-286)',
+    why: 'a person assigned five work items at once has their inbox read again five times (D-286)',
     file: 'apps/api/src/modules/inbox/sink.ts',
     find: 'people.set(`${notice.workspaceId}:${notice.recipientId}`, notice)',
     replace: 'people.set(notice.entryId, notice)',
@@ -236,7 +236,7 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
   },
   {
     id: 'sink-notifies-a-non-member',
-    why: 'a person who left the workspace, or is of another, is told of its issues: a cross-tenant leak through a notice (D-286)',
+    why: 'a person who left the workspace, or is of another, is told of its work items: a cross-tenant leak through a notice (D-286)',
     file: 'apps/api/src/modules/inbox/sink.ts',
     find: '    const told = owed.filter((notice) => current.has(notice.recipientId));',
     replace: '    const told = owed;',
@@ -244,7 +244,7 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
   },
   {
     id: 'sink-notifies-the-actor',
-    why: 'a person who assigns an issue to themselves is told of their own act, and the badge counts it (D-286)',
+    why: 'a person who assigns a work item to themselves is told of their own act, and the badge counts it (D-286)',
     file: 'apps/api/src/modules/inbox/sink.ts',
     find: 'lastOfEachSubject(notices).filter((notice) => notice.recipientId !== who.actorId)',
     replace: 'lastOfEachSubject(notices)',

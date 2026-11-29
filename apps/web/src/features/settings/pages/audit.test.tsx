@@ -345,20 +345,20 @@ describe('the audit log', () => {
               action: 'quota.changed',
               actor: null,
               targetType: 'workspace',
-              metadata: { kind: 'issues:rows', from: '50' },
+              metadata: { kind: 'projects:items', from: '50' },
             }),
             anEntry(1, {
               action: 'quota.changed',
               actor: null,
               targetType: 'workspace',
-              metadata: { kind: 'issues:rows', to: '50' },
+              metadata: { kind: 'projects:items', to: '50' },
             }),
           ]),
         ),
     });
     expect(lines(view)).toEqual([
-      'The limit issues:rows was changed from 50 to the default',
-      'The limit issues:rows was changed from the default to 50',
+      'The limit projects:items was changed from 50 to the default',
+      'The limit projects:items was changed from the default to 50',
     ]);
   });
 
@@ -733,7 +733,34 @@ describe('the audit log', () => {
     ]);
   });
 
-  test('the issues module’s actions are said by who did them and to what, never by words, in English and in Turkish (D-254)', async () => {
+  test('the projects module’s actions are said by who did them and to what, never by words (D-364)', async () => {
+    const entries = page([
+      anEntry(4, { action: 'work_item.created', targetType: 'work_item', targetId: entryId(60) }),
+      anEntry(3, {
+        action: 'work_item.status_changed',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        metadata: { from: 'open', to: 'done' },
+      }),
+      anEntry(2, {
+        action: 'work_item.assigned',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        metadata: { from: '', to: IDS.alice },
+      }),
+      anEntry(1, { action: 'work_item.deleted', targetType: 'work_item', targetId: entryId(60) }),
+    ]);
+    const view = await openPage({ audit: () => Promise.resolve(entries) });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} made an item`,
+      `${ME.displayName} marked an item done`,
+      `${ME.displayName} changed who an item is given to`,
+      `${ME.displayName} deleted an item`,
+    ]);
+    view.unmount();
+  });
+
+  test('the issues module’s actions, history since projects absorbed it, are still said by who did them and to what, never by words, in English and in Turkish (D-254, D-364)', async () => {
     const entries = page([
       anEntry(6, { action: 'issue.created', targetType: 'issue', targetId: entryId(60) }),
       anEntry(5, {
@@ -1015,10 +1042,12 @@ describe('the audit log, narrowed and downloaded', () => {
       view.unmount();
       return names;
     };
-    const withIssues = await optionsOf(['chat', 'issues']);
-    expect(withIssues).toContain('Issue made');
-    expect(withIssues).toContain('Channel created');
+    const withProjects = await optionsOf(['chat', 'projects']);
+    expect(withProjects).toContain('Item made');
+    expect(withProjects).toContain('Issue made');
+    expect(withProjects).toContain('Channel created');
     const chatOnly = await optionsOf(['chat']);
+    expect(chatOnly).not.toContain('Item made');
     expect(chatOnly).not.toContain('Issue made');
     expect(chatOnly).toContain('Channel created');
     const none = await optionsOf([]);

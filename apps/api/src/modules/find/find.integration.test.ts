@@ -1,11 +1,11 @@
 /**
- * The find's fan-out (D-285) with a third module's source beside chat's and issues': a fake `notes` module, as
+ * The find's fan-out (D-285) with a third module's source beside chat's and projects': a fake `notes` module, as
  * `frame-handlers.test.ts` has a fake module for the frames. What is proved is the part that is not any module's: a source is
  * asked as its own module, a source of a module that is off is answered `off` and never asked, a slow source is answered `slow`
  * at its deadline while the others' groups come back without waiting for it and its database work is cancelled, one that throws
  * is answered `error` with nothing of its message in the answer, and one that answers too many has its answer cut.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
@@ -47,7 +47,7 @@ const aHit = (title: string): FindHit => ({
   title,
   excerpt: null,
   at: NOW.toISOString(),
-  target: { type: 'issue', issueId: messageId(NOW) },
+  target: { type: 'work_item', itemId: messageId(NOW) },
 });
 
 const dependenciesFor = (
@@ -72,7 +72,7 @@ const asAlice = async (db: Executor): Promise<Parameters<typeof findAcross>[1]> 
   const room = await aRoom(db, ['alice']);
   const userId = room.members['alice']?.userId ?? '';
   await db
-    .insertInto('issues')
+    .insertInto('work_items')
     .values({ id: messageId(NOW), workspace_id: room.workspaceId, title: 'Deploy checklist' })
     .execute();
   return await requireWorkspaceMembership(db, userId, room.workspaceId);
@@ -94,7 +94,7 @@ describe('integration: find fan-out', () => {
         },
       });
       const found = await findAcross(dependenciesFor(db, notes), context, 'deploy', 7);
-      expect(sourcesOf(found)).toEqual(['messages', 'issues', 'notes']);
+      expect(sourcesOf(found)).toEqual(['messages', 'projects', 'notes']);
       expect(seen).toEqual([['notes', 'deploy', 8, context]]);
       expect(found.skipped).toEqual([]);
       expect(found.partial).toBe(false);
@@ -137,7 +137,7 @@ describe('integration: find fan-out', () => {
       });
       const running = bundledModules;
       const found = await findAcross(dependenciesFor(db, notes, running), context, 'deploy', 10);
-      expect(sourcesOf(found)).toEqual(['messages', 'issues']);
+      expect(sourcesOf(found)).toEqual(['messages', 'projects']);
       expect(found.skipped).toEqual([{ source: 'notes', reason: 'off' }]);
       expect(found.partial).toBe(false);
       expect(asked).toBe(0);
@@ -161,7 +161,7 @@ describe('integration: find fan-out', () => {
       expect(found.skipped).toEqual([{ source: 'notes', reason: 'slow' }]);
       // What finished in time is answered, and the answer says it is not all there is.
       expect(found.partial).toBe(true);
-      expect(sourcesOf(found)).toEqual(['messages', 'issues']);
+      expect(sourcesOf(found)).toEqual(['messages', 'projects']);
       expect(found.groups[1]?.hits.map((hit) => hit.title)).toEqual(['Deploy checklist']);
       expect(took).toBeGreaterThanOrEqual(DEADLINE_MS - 20);
       expect(took).toBeLessThan(DEADLINE_MS * 4);
@@ -209,7 +209,7 @@ describe('integration: find fan-out', () => {
       expect(found.skipped).toEqual([{ source: 'notes', reason: 'error' }]);
       expect(found.partial).toBe(true);
       expect(JSON.stringify(found)).not.toContain('on fire');
-      expect(sourcesOf(found)).toEqual(['messages', 'issues']);
+      expect(sourcesOf(found)).toEqual(['messages', 'projects']);
     });
   });
 
@@ -236,7 +236,7 @@ describe('integration: find fan-out', () => {
       expect(group?.hits).toHaveLength(10);
       expect(group?.hits[0]?.title).toBe('note 0');
       expect(group?.more).toBe(true);
-      expect(found.groups.find(({ source }) => source === 'issues')?.more).toBe(false);
+      expect(found.groups.find(({ source }) => source === 'projects')?.more).toBe(false);
       expect(found.partial).toBe(false);
     });
   });
@@ -257,7 +257,7 @@ describe('integration: find fan-out', () => {
 
 describe('integration: what the find counts of each source', () => {
   const NOTES = { module: 'notes', source: 'notes' };
-  const ISSUES = { module: 'issues', source: 'issues' };
+  const PROJECTS = { module: 'projects', source: 'projects' };
 
   /** The find asked once with `notes` beside the bundled sources, and the page its metrics make. */
   const findOnce = async (
@@ -281,7 +281,7 @@ describe('integration: what the find counts of each source', () => {
     await withRollback(async (db) => {
       const page = await findOnce(db, () => Promise.resolve([aHit('a note')]));
       expect(sampleOf(page, 'purlay_search_source_duration_seconds_count', NOTES)).toBe(1);
-      expect(sampleOf(page, 'purlay_search_source_duration_seconds_count', ISSUES)).toBe(1);
+      expect(sampleOf(page, 'purlay_search_source_duration_seconds_count', PROJECTS)).toBe(1);
       expect(skips(page, NOTES)).toEqual([0, 0, 0]);
     });
   });
@@ -290,7 +290,7 @@ describe('integration: what the find counts of each source', () => {
     await withRollback(async (db) => {
       const page = await findOnce(db, () => new Promise<readonly FindHit[]>(() => undefined));
       expect(skips(page, NOTES)).toEqual([0, 1, 0]);
-      expect(skips(page, ISSUES)).toEqual([0, 0, 0]);
+      expect(skips(page, PROJECTS)).toEqual([0, 0, 0]);
       expect(sampleOf(page, 'purlay_search_source_duration_seconds_count', NOTES)).toBe(1);
       const took = sampleOf(page, 'purlay_search_source_duration_seconds_sum', NOTES) ?? 0;
       expect(took).toBeGreaterThanOrEqual((DEADLINE_MS - 20) / 1_000);
@@ -317,7 +317,7 @@ describe('integration: what the find counts of each source', () => {
         sampleOf(page, 'purlay_search_source_duration_seconds_count', MESSAGES),
       ).toBeUndefined();
       expect(skips(page, NOTES)).toEqual([1, 0, 0]);
-      expect(sampleOf(page, 'purlay_search_source_duration_seconds_count', ISSUES)).toBe(1);
+      expect(sampleOf(page, 'purlay_search_source_duration_seconds_count', PROJECTS)).toBe(1);
     });
   });
 });

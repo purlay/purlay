@@ -1,8 +1,9 @@
 /**
- * Issues' source of the workspace-wide find (D-285): a workspace's issues whose title or body hold the words, ignoring case,
- * newest first. Any member may read any issue (D-254), so the workspace is the only narrowing, and it is in each query.
+ * Projects' source of the workspace-wide find (D-285, D-364): a workspace's work items whose title or body hold the words,
+ * ignoring case, newest first. Any member may read any item (D-254), so the workspace is the only narrowing, and it is in each
+ * query.
  *
- * The title and the body are two queries, each on its own trigram index (`issues/0002_issues_search.sql`) and not one `OR`,
+ * The title and the body are two queries, each on its own trigram index (`projects/0002_projects_search.sql`) and not one `OR`,
  * which no index serves (chat's search learned that, #1019); their answers are merged under one order and cut to the limit.
  * Both compare `purlay_fold` of the column with the folded words, as chat does, so I, ı, İ and i are one letter (#700).
  */
@@ -10,7 +11,7 @@ import type { FindHit } from '@purlay/types';
 import { literalPattern } from '../../platform/like-pattern';
 import { oneLine } from '../../platform/one-line';
 import type { SearchSource } from '../../platform/ports/search-source';
-import type { IssuesDb } from './schema';
+import type { ProjectsDb } from './schema';
 
 const LINE_MAX = 200;
 
@@ -19,14 +20,14 @@ const SEARCH_COLUMNS = ['id', 'title', 'body', 'created_at'] as const;
 type Column = 'title' | 'body';
 
 const matching = async (
-  database: IssuesDb,
+  database: ProjectsDb,
   workspaceId: string,
   column: Column,
   pattern: string,
   limit: number,
-): Promise<readonly IssueMatch[]> =>
+): Promise<readonly ItemMatch[]> =>
   await database
-    .selectFrom('issues')
+    .selectFrom('work_items')
     .select(SEARCH_COLUMNS)
     .where('workspace_id', '=', workspaceId)
     .where((eb) =>
@@ -40,23 +41,23 @@ const matching = async (
     .limit(limit)
     .execute();
 
-interface IssueMatch {
+interface ItemMatch {
   readonly id: string;
   readonly title: string;
   readonly body: string;
   readonly created_at: Date;
 }
 
-const toHit = (row: IssueMatch): FindHit => ({
+const toHit = (row: ItemMatch): FindHit => ({
   id: row.id,
   title: oneLine(row.title, LINE_MAX),
   excerpt: row.body === '' ? null : oneLine(row.body, LINE_MAX),
   at: row.created_at.toISOString(),
-  target: { type: 'issue', issueId: row.id },
+  target: { type: 'work_item', itemId: row.id },
 });
 
-export const issuesSearchSource: SearchSource = {
-  id: 'issues',
+export const projectsSearchSource: SearchSource = {
+  id: 'projects',
   search: async ({ database, context, query, limit }) => {
     const pattern = literalPattern(query);
     const found = await Promise.all(

@@ -11,32 +11,48 @@
  * project and container only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`,
  * and a delete takes its items before it removes anything, so the item's write is either before it or after it.
  */
-import { sql } from '@purlay/db';
 import type { ProjectsTx } from './schema';
 
-const itemsInLockOrder = (transaction: ProjectsTx) =>
-  transaction
-    .selectFrom('work_items')
-    .leftJoin('project_types', 'project_types.id', 'work_items.type_id')
-    .select('work_items.id')
-    // An item in no project has no type, and holds no others.
-    .orderBy(sql`coalesce(project_types.contains, false)`)
-    .orderBy('work_items.id');
-
-/** The items a writer is about to change, narrowed from every item by the conditions it adds. */
-export type ItemsToLock = ReturnType<typeof itemsInLockOrder>;
+/** Which items a writer is about to change: every condition given narrows the last. */
+export interface ItemsToLock {
+  readonly workspaceId?: string;
+  readonly projectId?: string;
+  readonly assigneeId?: string;
+  readonly openOnly?: boolean;
+  /** An item and the items it holds. */
+  readonly withItemsOf?: string;
+}
 
 /**
- * Locks the items `which` selects, in the order above: `update` for a writer that deletes them, `no key update` for one that
+ * Locks the items `which` names, in the order above: `update` for a writer that deletes them, `no key update` for one that
  * changes a column no key reads (an assignee), which leaves an item made in a stage or put in one free to name it meanwhile.
  * PostgreSQL sorts before it locks, so the rows are locked in the order asked for.
  */
 export const lockItems = async (
   transaction: ProjectsTx,
   strength: 'update' | 'no key update',
-  which: (items: ItemsToLock) => ItemsToLock,
+  which: ItemsToLock,
 ): Promise<void> => {
-  const items = which(itemsInLockOrder(transaction));
+  let items = transaction
+    .selectFrom('work_items')
+    .leftJoin('project_types', 'project_types.id', 'work_items.type_id')
+    .select('work_items.id')
+    // An item in no project has no type, and holds no others.
+    .orderBy((order) => order.fn.coalesce('project_types.contains', order.lit(false)))
+    .orderBy('work_items.id');
+  if (which.workspaceId !== undefined)
+    items = items.where('work_items.workspace_id', '=', which.workspaceId);
+  if (which.projectId !== undefined)
+    items = items.where('work_items.project_id', '=', which.projectId);
+  if (which.assigneeId !== undefined)
+    items = items.where('work_items.assignee_id', '=', which.assigneeId);
+  if (which.openOnly === true) items = items.where('work_items.state', '=', 'open');
+  const holder = which.withItemsOf;
+  if (holder !== undefined) {
+    items = items.where((where) =>
+      where.or([where('work_items.parent_id', '=', holder), where('work_items.id', '=', holder)]),
+    );
+  }
   await (
     strength === 'update' ? items.forUpdate('work_items') : items.forNoKeyUpdate('work_items')
   ).execute();

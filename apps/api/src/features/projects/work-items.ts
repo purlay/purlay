@@ -1000,13 +1000,10 @@ export const deleteWorkItem = async (
   // A container's items are deleted with it, and an item's write locks the item and then its container (`requireOpenParent`):
   // so the items and the container are locked here first, in the one order of `lock-order.ts` (the items, which hold no others,
   // before the container), and no write, sweep or project's delete waits for this in a circle.
-  await lockItems(transaction, 'update', (items) =>
-    items
-      .where((where) =>
-        where.or([where('work_items.parent_id', '=', itemId), where('work_items.id', '=', itemId)]),
-      )
-      .where('work_items.workspace_id', '=', context.workspaceId),
-  );
+  await lockItems(transaction, 'update', {
+    workspaceId: context.workspaceId,
+    withItemsOf: itemId,
+  });
   const item = await transaction
     .selectFrom('work_items')
     .select(['created_by', 'type_id'])

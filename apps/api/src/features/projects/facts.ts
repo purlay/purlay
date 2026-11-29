@@ -38,12 +38,11 @@ export const projectsFactConsumers: FactConsumers = {
         metadata: { from: payload.userId, to: '' },
       });
     }
-    await lockItems(transaction, 'no key update', (items) =>
-      items
-        .where('work_items.workspace_id', '=', workspaceId)
-        .where('work_items.assignee_id', '=', payload.userId)
-        .where('work_items.state', '=', 'open'),
-    );
+    await lockItems(transaction, 'no key update', {
+      workspaceId,
+      assigneeId: payload.userId,
+      openOnly: true,
+    });
     const unassigned = await transaction
       .updateTable('work_items')
       .set({ assignee_id: null, updated_at: deliveredAt })

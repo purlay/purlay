@@ -57,9 +57,7 @@ const takeErasedPersonOffTheWork = async (
   }
   if (await tableExists(transaction, 'work_items')) {
     if (withProjects) {
-      await lockItems(transaction, 'no key update', (items) =>
-        items.where('work_items.assignee_id', '=', userId),
-      );
+      await lockItems(transaction, 'no key update', { assigneeId: userId });
     }
     await transaction
       .updateTable('work_items')

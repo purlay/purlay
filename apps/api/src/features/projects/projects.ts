@@ -420,11 +420,10 @@ export const deleteProject = async (
       'Only the one who made a project, its lead, or an owner or an admin, can delete it.',
     );
   }
-  await lockItems(transaction, 'update', (items) =>
-    items
-      .where('work_items.project_id', '=', project.id)
-      .where('work_items.workspace_id', '=', context.workspaceId),
-  );
+  await lockItems(transaction, 'update', {
+    workspaceId: context.workspaceId,
+    projectId: project.id,
+  });
   // Its items, types and statuses go with it, by their keys.
   await transaction.deleteFrom('projects').where('id', '=', project.id).execute();
   await recordAudit(transaction, clock, audit(context, 'project.deleted', project.id));

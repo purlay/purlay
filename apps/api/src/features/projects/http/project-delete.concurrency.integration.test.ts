@@ -172,7 +172,7 @@ const WRITES: readonly {
 }[] = [
   {
     name: 'an item retitled',
-    first: async (transaction, _owner, round) => {
+    first: async (transaction, _owner, round): Promise<void> => {
       await lockItem(transaction, round.itemId);
     },
     write: update(
@@ -182,7 +182,7 @@ const WRITES: readonly {
   },
   {
     name: 'an item put in a stage',
-    first: async (transaction, _owner, round) => {
+    first: async (transaction, _owner, round): Promise<void> => {
       await lockItem(transaction, round.itemId);
     },
     write: update(
@@ -192,10 +192,10 @@ const WRITES: readonly {
   },
   {
     name: 'an item made in a stage',
-    first: async (transaction, owner) => {
+    first: async (transaction, owner): Promise<void> => {
       await lockWorkspace(transaction, owner.workspaceId);
     },
-    write: async (transaction, context, round) => {
+    write: async (transaction, context, round): Promise<void> => {
       await createWorkItem(
         transaction,
         clock,
@@ -208,7 +208,7 @@ const WRITES: readonly {
   },
   {
     name: 'an item moved in',
-    first: async (transaction, owner) => {
+    first: async (transaction, owner): Promise<void> => {
       await lockWorkspace(transaction, owner.workspaceId);
     },
     write: update(
@@ -219,14 +219,14 @@ const WRITES: readonly {
   {
     // The departure sweep (`facts.ts`): the projects the person led, then the items, each statement locking what it changes.
     name: 'a sweep that takes the lead off the project and then its items',
-    first: async (transaction, _owner, round) => {
+    first: async (transaction, _owner, round): Promise<void> => {
       await transaction
         .updateTable('projects')
         .set({ lead_id: null })
         .where('id', '=', round.projectId)
         .execute();
     },
-    write: async (transaction, _context, round) => {
+    write: async (transaction, _context, round): Promise<void> => {
       await transaction
         .updateTable('work_items')
         .set({ assignee_id: null })

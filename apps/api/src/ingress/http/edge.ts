@@ -184,42 +184,6 @@ export const bodyRefusal = (request: Request, limit: number): AppError | null =>
   return null;
 };
 
-const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true });
-
-/**
- * A JSON body read as UTF-8 that refuses a byte sequence it cannot decode, where the framework's own reading replaces each with
- * U+FFFD and stores what nobody sent. Given to a route group as its parse hook (`onParse`): the framework then reads every
- * body of that group through it, so a group whose routes read their own bytes (a webhook, an upload) must not take it. A body
- * of no other type is left to the framework; an empty one is `null`, for the route's schema to judge if it reads one. A
- * refusal thrown here reaches the error hook as the cause of the framework's parse error (`errors.ts`).
- */
-export const strictJsonBody = async (
-  { request }: { readonly request: Request },
-  contentType: string,
-): Promise<unknown> => {
-  if (contentType !== 'application/json') return undefined;
-  let text: string;
-  try {
-    text = STRICT_UTF8.decode(await request.arrayBuffer());
-  } catch {
-    throw new AppError({
-      code: 'VALIDATION_FAILED',
-      message: 'The request body is not valid UTF-8.',
-      details: { fields: { body: 'is not valid UTF-8' } },
-    });
-  }
-  if (text === '') return null;
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new AppError({
-      code: 'VALIDATION_FAILED',
-      message: 'The request body is not valid JSON.',
-      details: { fields: { body: 'is not valid JSON' } },
-    });
-  }
-};
-
 /**
  * A refusal the edge decided about a body, in the API's own error shape — and the connection closed,
  * so the server does not read the rest of what it refused (up to the upload limit) to keep it alive.

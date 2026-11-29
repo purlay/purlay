@@ -3,7 +3,7 @@
  * statuses are the handlers' own, set here as the application sets any: `201` for a made item or project, `204` for a deleted one.
  */
 import { Elysia, type AnyElysia } from 'elysia';
-import { strictJsonBody } from '../../../ingress/http/edge';
+import { strictJsonBody } from '../../../ingress/http/validate';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { ProjectsDb } from '../schema';
 import {

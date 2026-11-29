@@ -55,7 +55,7 @@ export const validated = <T extends TSchema>(
   );
   // Every issue was a length that fits once counted in characters: the body is what the contract describes. TypeBox has no
   // way to count a length in code points, so its narrowing is restated here, on that one ground.
-  if (issues.length === 0) return body as Static<T>;
+  if (issues.length === 0) return body;
   const fields: Record<string, string> = {};
   for (const issue of issues) {
     const field = issue.path.replace(/^\//, '') || 'body';
@@ -101,4 +101,41 @@ export const queryOf = (
     if (value === 'true' || value === 'false') query[key] = value === 'true';
   }
   return query;
+};
+
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/**
+ * A JSON body read as UTF-8 that refuses a byte sequence it cannot decode, where the framework's own reading replaces each with
+ * U+FFFD and stores what nobody sent. Given to a route group as its parse hook (`onParse`): the framework then reads every
+ * body of that group through it, so a group whose routes read their own bytes (a webhook, an upload) must not take it, and
+ * it is not the whole application's for that reason. A body
+ * of no other type is left to the framework; an empty one is `null`, for the route's schema to judge if it reads one. A
+ * refusal thrown here reaches the error hook as the cause of the framework's parse error (`errors.ts`).
+ */
+export const strictJsonBody = async (
+  { request }: { readonly request: Request },
+  contentType: string,
+): Promise<unknown> => {
+  if (contentType !== 'application/json') return undefined;
+  let text: string;
+  try {
+    text = STRICT_UTF8.decode(await request.arrayBuffer());
+  } catch {
+    throw new AppError({
+      code: 'VALIDATION_FAILED',
+      message: 'The request body is not valid UTF-8.',
+      details: { fields: { body: 'is not valid UTF-8' } },
+    });
+  }
+  if (text === '') return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new AppError({
+      code: 'VALIDATION_FAILED',
+      message: 'The request body is not valid JSON.',
+      details: { fields: { body: 'is not valid JSON' } },
+    });
+  }
 };

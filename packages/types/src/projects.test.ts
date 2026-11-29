@@ -139,9 +139,9 @@ describe('a work item on the wire', () => {
     expect(Value.Check(CreateWorkItemRequest, { title: 'x', dueOn: '2026-13-01' })).toBe(false);
   });
 
-  test('a change may give a status, a parent, a project and a due day, each cleared with null but the status', () => {
+  test('a change may give a status (`status`, as the list filters by it), a parent, a project and a due day, each cleared with null but the status', () => {
     for (const change of [
-      { statusId: ID },
+      { status: ID },
       { parentId: null },
       { parentId: ID },
       { projectId: null },
@@ -154,7 +154,8 @@ describe('a work item on the wire', () => {
         valid: true,
       });
     }
-    expect(Value.Check(UpdateWorkItemRequest, { statusId: null })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { status: null })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { statusId: ID })).toBe(false);
     expect(Value.Check(UpdateWorkItemRequest, { dueOn: '2026-02-30' })).toBe(false);
   });
 

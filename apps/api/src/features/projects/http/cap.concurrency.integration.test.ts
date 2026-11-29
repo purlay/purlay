@@ -11,15 +11,17 @@ import {
   sql,
   type ClonedDatabase,
 } from '@purlay/db';
-import { WORK_ITEMS_PER_WORKSPACE_MAX } from '@purlay/types';
+import { WORK_ITEMS_PER_PROJECT_MAX, WORK_ITEMS_PER_WORKSPACE_MAX } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
+import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { AppError } from '../../../platform/errors';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
-import { createWorkItem } from '../work-items';
+import { createProject } from '../projects';
+import { createWorkItem, updateWorkItem } from '../work-items';
 
 /** Nobody is assigned here, so nobody is told: a sink that is never asked. */
 const noInbox: NotificationSink = {
@@ -29,6 +31,9 @@ const noInbox: NotificationSink = {
   notifyManyIn: () => Promise.resolve([]),
   announce: () => Promise.resolve(),
 };
+
+/** A move that keeps the item's state is no change of status, so it tells the build nothing. */
+const noFacts: FactPublisher = () => Promise.reject(new Error('a move publishes no fact here'));
 
 let cloned: ClonedDatabase;
 
@@ -116,5 +121,65 @@ describe('integration: making work items at the cap, together', () => {
       .where('workspace_id', '=', workspace.id)
       .execute();
     expect(held).toHaveLength(1);
+  }, 60_000);
+
+  test('one of two moves into a project one below its limit is the last, and the other is refused PROJECT_ITEMS_LIMIT', async () => {
+    const user = await aUserRow(cloned.db, 'cap-move');
+    const workspace = await cloned.db
+      .insertInto('workspaces')
+      .values({ name: 'W', slug: aUniqueSlug('capmove') })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await cloned.db
+      .insertInto('workspace_members')
+      .values({ workspace_id: workspace.id, user_id: user.userId, role: 'owner' })
+      .execute();
+    const { project, loose } = await atomicallyOn(cloned.db)(async (transaction) => {
+      const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+      const made = await createProject(transaction, fixedClock(NOW), context, {
+        templateId: 'simple-list',
+        name: 'Almost full',
+      });
+      const items: string[] = [];
+      for (const title of ['first', 'second']) {
+        items.push(
+          (await createWorkItem(transaction, fixedClock(NOW), context, { title }, noInbox)).item.id,
+        );
+      }
+      return { project: made, loose: items };
+    });
+    const [task] = project.types;
+    const [toDo] = project.statuses;
+    if (task === undefined || toDo === undefined) throw new Error('no shape');
+    await sql`
+      insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id)
+      select ('0199155e-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
+             ${workspace.id}, 'filler', ${user.userId}, ${project.id}, ${task.id}, ${toDo.id}
+      from generate_series(1, ${WORK_ITEMS_PER_PROJECT_MAX - 1}) as n`.execute(cloned.db);
+
+    const move = async (itemId: string): Promise<string> =>
+      await atomicallyOn(cloned.db)(async (transaction) => {
+        const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+        await updateWorkItem(
+          transaction,
+          fixedClock(NOW),
+          context,
+          itemId,
+          { projectId: project.id },
+          noInbox,
+          noFacts,
+        );
+        // Held a moment, so that the other has looked before this commits.
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return 'moved';
+      }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
+    const outcomes = await Promise.all(loose.map(move));
+    expect(outcomes.sort()).toEqual(['PROJECT_ITEMS_LIMIT', 'moved']);
+    const held = await cloned.db
+      .selectFrom('work_items')
+      .select('id')
+      .where('project_id', '=', project.id)
+      .execute();
+    expect(held).toHaveLength(WORK_ITEMS_PER_PROJECT_MAX);
   }, 60_000);
 });

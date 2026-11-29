@@ -148,7 +148,8 @@ export const UpdateWorkItemRequest = FromClient(
     title: Type.Optional(ItemTitle),
     body: Type.Optional(ItemBody),
     state: Type.Optional(WorkItemState),
-    statusId: Type.Optional(Uuid),
+    /** A status id of the item's project, named as the list's filter names it. */
+    status: Type.Optional(Uuid),
     assigneeId: Type.Optional(Type.Union([Uuid, Type.Null()])),
     parentId: Type.Optional(Type.Union([Uuid, Type.Null()])),
     projectId: Type.Optional(Type.Union([Uuid, Type.Null()])),

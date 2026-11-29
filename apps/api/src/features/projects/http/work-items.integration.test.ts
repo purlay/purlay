@@ -1245,7 +1245,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       const item = await make(call, w, ada, { title: 'Ship', projectId: project.id });
       const path = `${w.path}/${item.id}`;
       const doing = await call('PATCH', path, ada, {
-        statusId: statusNamed(project, 'In progress'),
+        status: statusNamed(project, 'In progress'),
       });
       expect(doing.body).toMatchObject({
         statusId: statusNamed(project, 'In progress'),
@@ -1264,20 +1264,20 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         state: 'open',
       });
       expect(
-        (await call('PATCH', path, ada, { statusId: statusNamed(project, 'Not needed') })).body,
+        (await call('PATCH', path, ada, { status: statusNamed(project, 'Not needed') })).body,
       ).toMatchObject({ state: 'done' });
       const both = await call('PATCH', path, ada, {
-        statusId: statusNamed(project, 'To do'),
+        status: statusNamed(project, 'To do'),
         state: 'open',
       });
       expect([both.status, code(both)]).toEqual([400, 'VALIDATION_FAILED']);
-      expect(JSON.stringify(both.body)).toContain('statusId');
+      expect(JSON.stringify(both.body)).toContain('status');
       const elsewhere = await aShapedProject(call, w, ada, 'Elsewhere');
-      const foreign = await call('PATCH', path, ada, { statusId: statusNamed(elsewhere, 'To do') });
+      const foreign = await call('PATCH', path, ada, { status: statusNamed(elsewhere, 'To do') });
       expect([foreign.status, code(foreign)]).toEqual([400, 'VALIDATION_FAILED']);
       const loose = await make(call, w, ada, { title: 'Loose' });
       const noProject = await call('PATCH', `${w.path}/${loose.id}`, ada, {
-        statusId: statusNamed(project, 'To do'),
+        status: statusNamed(project, 'To do'),
       });
       expect([noProject.status, code(noProject)]).toEqual([400, 'VALIDATION_FAILED']);
       const row = await db
@@ -1426,8 +1426,8 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       const project = await aShapedProject(call, w, ada);
       const item = await make(call, w, ada, { title: 'Secret', projectId: project.id });
       const path = `${w.path}/${item.id}`;
-      await call('PATCH', path, ada, { statusId: statusNamed(project, 'In progress') });
-      await call('PATCH', path, ada, { statusId: statusNamed(project, 'In progress') });
+      await call('PATCH', path, ada, { status: statusNamed(project, 'In progress') });
+      await call('PATCH', path, ada, { status: statusNamed(project, 'In progress') });
       await call('PATCH', path, ada, { state: 'done' });
       await call('PATCH', path, ada, { dueOn: '2026-12-01', title: 'Secret again' });
       const trail = await db

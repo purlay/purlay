@@ -311,9 +311,14 @@ const firstStatusOf = (shape: Shape, state: WorkItemState): Shape['statuses'][nu
   return status;
 };
 
-const statusOf = (shape: Shape, statusId: string): Shape['statuses'][number] => {
+/** A status of the project, named on a make as `statusId` and on a change as `status`. */
+const statusOf = (
+  shape: Shape,
+  statusId: string,
+  field: 'statusId' | 'status',
+): Shape['statuses'][number] => {
   const status = shape.statuses.find((row) => row.id === statusId);
-  if (status === undefined) throw invalid('statusId', 'Choose a status of this project.');
+  if (status === undefined) throw invalid(field, 'Choose a status of this project.');
   return status;
 };
 
@@ -367,7 +372,9 @@ const placeOfNew = async (
       : shape.types.find((row) => row.id === input.typeId);
   if (type === undefined) throw invalid('typeId', 'Choose a type of this project.');
   const status =
-    input.statusId === undefined ? firstStatusOf(shape, 'open') : statusOf(shape, input.statusId);
+    input.statusId === undefined
+      ? firstStatusOf(shape, 'open')
+      : statusOf(shape, input.statusId, 'statusId');
   if (input.parentId !== undefined)
     await requireParent(transaction, shape.projectId, input.parentId, type.contains);
   return {
@@ -549,8 +556,8 @@ const placeAfter = async (
   const projectId = input.projectId === undefined ? before.project_id : input.projectId;
   const moves = projectId !== before.project_id;
   if (projectId === null) {
-    if (input.statusId !== undefined)
-      throw invalid('statusId', 'An item in no project has no status: give it a state.');
+    if (input.status !== undefined)
+      throw invalid('status', 'An item in no project has no status: give it a state.');
     if (input.parentId !== undefined && input.parentId !== null)
       throw invalid('parentId', 'Only an item in a project sits inside another.');
     return moves ? await moved(transaction, before, state, null) : { ...NO_PROJECT, state };
@@ -566,8 +573,8 @@ const placeAfter = async (
         ? before
         : { ...before, status_id: firstStatusOf(shape, state).id, state };
   }
-  if (input.statusId !== undefined) {
-    const status = statusOf(shape, input.statusId);
+  if (input.status !== undefined) {
+    const status = statusOf(shape, input.status, 'status');
     place = { ...place, status_id: status.id, state: status.category };
   }
   if (input.parentId !== undefined) {
@@ -645,8 +652,8 @@ export const updateWorkItem = async (
   publishFact: FactPublisher,
 ): Promise<WorkItemWrite> => {
   requireItemId(itemId);
-  if (input.state !== undefined && input.statusId !== undefined)
-    throw invalid('statusId', 'Give a status or a state, not both.');
+  if (input.state !== undefined && input.status !== undefined)
+    throw invalid('status', 'Give a status or a state, not both.');
   const changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),
@@ -656,6 +663,9 @@ export const updateWorkItem = async (
   if (input.assigneeId !== undefined && input.assigneeId !== null) {
     await requireAssignable(transaction, context, input.assigneeId);
   }
+  // A move counts the destination under the workspace's row lock. Taken before the item's, as a make takes it before the parent's,
+  // so a move and a make that both reach for the two rows take them in one order and never wait on each other in a circle.
+  if (input.projectId !== undefined) await lockWorkspace(transaction, context);
   const before = await transaction
     .selectFrom('work_items')
     .select(ITEM_COLUMNS)

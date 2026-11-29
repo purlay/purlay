@@ -134,10 +134,10 @@ describe('integration: a status change tells the build, once for each granted co
     const path = `${items}/${item.id}`;
     expect((await call('PATCH', path, ada, { title: 'Ship it' })).status).toBe(200);
     expect((await call('PATCH', path, ada, { dueOn: '2026-12-01' })).status).toBe(200);
-    expect((await call('PATCH', path, ada, { statusId: toDo.id })).status).toBe(200);
+    expect((await call('PATCH', path, ada, { status: toDo.id })).status).toBe(200);
     expect(await outboxOf(workspaceId)).toEqual([]);
 
-    expect((await call('PATCH', path, ada, { statusId: done.id })).status).toBe(200);
+    expect((await call('PATCH', path, ada, { status: done.id })).status).toBe(200);
     expect(await outboxOf(workspaceId)).toEqual([{ consumer: 'chat', state: 'pending' }]);
     clock.advance(1_000);
     await deliverPending(cloned.db, build, { clock });
@@ -158,8 +158,7 @@ describe('integration: a status change tells the build, once for each granted co
     const loose = (await call('POST', items, ada, { title: 'Loose' })).body as WorkItem;
     expect((await call('PATCH', `${items}/${loose.id}`, ada, { state: 'done' })).status).toBe(200);
     expect(
-      (await call('PATCH', `${items}/${loose.id}`, ada, { state: 'open', statusId: toDo.id }))
-        .status,
+      (await call('PATCH', `${items}/${loose.id}`, ada, { state: 'open', status: toDo.id })).status,
     ).toBe(400);
     clock.advance(1_000);
     await deliverPending(cloned.db, build, { clock });

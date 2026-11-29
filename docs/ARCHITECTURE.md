@@ -1040,7 +1040,8 @@ was run, and the failure in the last-but-one paragraph was reproduced, not reaso
 2. **Upgrade by changing `PURLAY_IMAGE`** in `production.env` to the new digest (or commit tag) and running
    `docker compose -f docker-compose.production.yml --env-file production.env up -d --wait`. With
    `MIGRATE_ON_START=true` the new API container migrates when it starts; the old one drains (D-72), so
-   clients reconnect rather than see an outage.
+   clients reconnect rather than see an outage. The exception is an upgrade whose release notes say to stop the old
+   nodes first: the one from a release that ran issues (D-364, `DEPLOY.md`).
 3. **Expect `/health/ready` to answer 503 for as long as the migration takes** — measured, about 18 s for a
    15 s migration with two replicas starting together. The proxy sends no traffic to a node that is not
    ready, and `--wait` returns when the API reports healthy, which is when to look at the site. A migration

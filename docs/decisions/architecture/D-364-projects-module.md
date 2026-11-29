@@ -31,5 +31,10 @@ is `work_items` in `projects`' set. §5: `ISSUES_PER_WORKSPACE_MAX` / `ISSUES_LI
 (a boundary crossed by every overview row and every gate, with no transaction over both); live-linked schemes; hand-set
 project status; a warning-only gate; projects knowing chat (the registry allows one direction, and the posting is chat's).
 
+**Upgrading.** The one exception to the rolling upgrade of `ARCHITECTURE.md` §11: a backup is required before it, and every
+node of the old release, and its scheduler, is stopped before the new one migrates, not drained while it does, since an old node writing during
+`0138_projects_absorb_issues` leaves rows that name `issues` after they were renamed, which nothing reads (`DEPLOY.md`,
+*Upgrading from a release that ran issues*; the release notes say it).
+
 **Cost of reversing.** Before release, deleting a folder. After, restoring the backup taken before the upgrade (no down
 migrations, D-86), losing later writes; once projects hold items, going back to Issues is a data migration of its own.

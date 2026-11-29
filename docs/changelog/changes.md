@@ -33,6 +33,7 @@ have it.
 
 ### Changed
 
+- **Operations** — upgrading from a release that ran issues needs a backup first, and every old node stopped before the new one migrates: the issues table becomes projects' in place, and only the backup goes back (D-364)
 - **Sign-in** — Turkish says *oturum aç* and *oturumu kapat* wherever it signs in and out, as the Apple apps do, and English says *Delete my account* in place of *Erase my account*; one glossary lists every product term (D-359)
 
 ### Deprecated

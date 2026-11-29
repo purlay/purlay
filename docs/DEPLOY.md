@@ -365,6 +365,19 @@ withholds it from a workspace (below, *Workspaces and modules*).
 applied the `issues` set, the projects set is applied on the next migration whatever `MODULES` names, and renames the
 `issues` table to `work_items` in place: no row is copied or lost, every issue becomes a work item with no project, and
 the `issues/…` rows of the history are reported dormant. Going back is restoring the backup taken before the upgrade (D-86).
+This upgrade is the one exception to the rolling upgrade of [ARCHITECTURE.md](ARCHITECTURE.md#11-deployment) (“Upgrading and
+rolling back”, step 2), where the new container migrates while the old one drains:
+
+1. **Take the backup first; it is required**, not advised: it is the only way back (step 1 there, and check it as a restore
+   would).
+2. **Stop every API node of the old release, and its scheduler, before the new one migrates** (`docker compose -f
+   docker-compose.production.yml --env-file production.env stop api scheduler`, then change `PURLAY_IMAGE` and `up -d
+   --wait`, which starts both on the new image). An old node or job still running while
+   migration `0138_projects_absorb_issues` runs fails its issues requests against the renamed table, and what it writes after
+   the step that renames its kind of row — a workspace's grant turned off, a notice, a guest's access — keeps the name
+   `issues` for good: nothing reads that name any more, so the module opens for a workspace that turned it off, the notice is
+   never shown and the guest's access does nothing. The site is down from the stop until the new node is ready; the
+   migration renames in place and rewrites only the rows that name the module.
 
 **A fresh install under `MODULES=none`, then adding chat.** The install works with the core alone. The core's own
 migrations also create chat's original tables, which stay empty and inert; chat's own set (`chat/0001` to `chat/0004`) is

@@ -825,6 +825,26 @@ const recordStatusChange = async (
   });
 };
 
+/** The words, the assignee and the due day a change gives, as the row stores them. */
+interface Changes {
+  readonly title?: string;
+  readonly body?: string;
+  readonly assignee_id?: string | null;
+  readonly due_on?: string | null;
+}
+
+/** Whether a change leaves the item as it was: every field it gives already holds that value, and it stays where it is. */
+const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolean =>
+  (changes.title === undefined || changes.title === before.title) &&
+  (changes.body === undefined || changes.body === before.body) &&
+  (changes.assignee_id === undefined || changes.assignee_id === before.assignee_id) &&
+  (changes.due_on === undefined || changes.due_on === dayOf(before.due_on)) &&
+  place.project_id === before.project_id &&
+  place.type_id === before.type_id &&
+  place.status_id === before.status_id &&
+  place.parent_id === before.parent_id &&
+  place.state === before.state;
+
 export const updateWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -838,7 +858,7 @@ export const updateWorkItem = async (
   requireItemId(itemId);
   if (input.state !== undefined && input.status !== undefined)
     throw invalid('status', 'Give a status or a state, not both.');
-  const changes = {
+  const changes: Changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),
     ...(input.assigneeId === undefined ? {} : { assignee_id: input.assigneeId }),
@@ -860,6 +880,8 @@ export const updateWorkItem = async (
   if (before === undefined) throw itemNotFound();
   const place = await placeAfter(transaction, context, before, input);
   await passContainerGate(transaction, context, permissions, before, place);
+  // A save of what is already there is answered with the item as it is: its time of change stays, and the trail has nothing.
+  if (changesNothing(before, changes, place)) return { item: toWorkItem(before), told: [] };
   const row = await transaction
     .updateTable('work_items')
     .set({

@@ -127,13 +127,17 @@ export const WorkItemQuery = /* @__PURE__ */ FromClient({
 });
 export type WorkItemQuery = Static<typeof WorkItemQuery>;
 
-/** One line a person can read as it is: no newline, control or bidi override, which spoof `gpj<RLO>exe`. */
+/**
+ * One line a person can read as it is: no newline, control or bidi override, which spoof `gpj<RLO>exe`. Its length is in
+ * characters, code points as JSON Schema counts a string's length and the table's `char_length` does: the API judges it so,
+ * where TypeBox alone would count UTF-16 units and take half as many emoji.
+ */
 const ItemTitle = /* @__PURE__ */ Type.String({
   minLength: 1,
   maxLength: WORK_ITEM_TITLE_MAX,
   format: 'name',
 });
-/** Text that may span lines, and that the database can store: no NUL, no lone surrogate. */
+/** Text that may span lines, and that the database can store: no NUL, no lone surrogate. Its length is in characters too. */
 const ItemBody = /* @__PURE__ */ Type.String({
   maxLength: WORK_ITEM_BODY_MAX,
   format: 'plain-text',

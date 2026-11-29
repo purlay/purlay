@@ -199,6 +199,8 @@ export const refusalFor = (
   // A body that is not JSON never reaches a handler: the framework raises PARSE.
   // It is the client's mistake like any other, and its message quotes the body.
   if (code === 'PARSE') {
+    // A route's own parse hook refused the body in words of its own (`strictJsonBody`); the framework wraps what it threw.
+    if (error instanceof Error && error.cause instanceof AppError) return respond(error.cause.body);
     return respond({
       code: 'VALIDATION_FAILED',
       message: 'The request body is not valid JSON.',

@@ -24,6 +24,9 @@ import {
   workItemPage,
 } from '../work-items';
 
+/** A title's and a body's limits are characters, as the table's checks count them (`char_length`), not UTF-16 units. */
+const IN_CHARACTERS = { codePoints: true } as const;
+
 // Every statement these routes run is held to the projects module's share of the database by the database they are
 // handed (`../budget.ts`, `platform/module-budget.ts`). Who may ask is settled first, by the core's read of
 // the membership, outside the share: a person who is not in the workspace must not be able to hold its slots.
@@ -67,7 +70,7 @@ export const postWorkItem = async (
   body: unknown,
 ): Promise<WorkItem> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(CreateWorkItemRequest, body);
+  const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { item, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
@@ -86,7 +89,7 @@ export const patchWorkItem = async (
   body: unknown,
 ): Promise<WorkItem> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(UpdateWorkItemRequest, body);
+  const input = validated(UpdateWorkItemRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { item, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);

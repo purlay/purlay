@@ -662,6 +662,181 @@ describe('integration: what a title and a body may hold', () => {
   });
 });
 
+describe('integration: how a title and a body are measured and refused', () => {
+  /** A character outside the basic plane: one code point, two UTF-16 units, four bytes. */
+  const ROCKET = '\u{1F680}';
+
+  const fieldsOf = (answer: Answer): unknown =>
+    (answer.body as { error?: { details?: { fields?: unknown } } }).error?.details?.fields;
+
+  test('the limits count characters as code points, as the table does, on make and on change, and say the limit when passed', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const made = await call('POST', w.path, ada, {
+        title: ROCKET.repeat(WORK_ITEM_TITLE_MAX),
+        body: ROCKET.repeat(WORK_ITEM_BODY_MAX),
+      });
+      expect(made.status).toBe(201);
+      const stored = await db
+        .selectFrom('work_items')
+        .select([
+          sql<number>`char_length(title)`.as('title'),
+          sql<number>`char_length(body)`.as('body'),
+        ])
+        .where('id', '=', (made.body as WorkItem).id)
+        .executeTakeFirstOrThrow();
+      expect(stored).toEqual({ title: WORK_ITEM_TITLE_MAX, body: WORK_ITEM_BODY_MAX });
+      const path = `${w.path}/${(made.body as WorkItem).id}`;
+      expect((await call('PATCH', path, ada, { title: `${ROCKET.repeat(199)}é` })).status).toBe(
+        200,
+      );
+      for (const [method, target] of [
+        ['POST', w.path],
+        ['PATCH', path],
+      ] as const) {
+        const title = await call(method, target, ada, {
+          title: ROCKET.repeat(WORK_ITEM_TITLE_MAX + 1),
+        });
+        expect({ method, status: title.status, fields: fieldsOf(title) }).toEqual({
+          method,
+          status: 400,
+          fields: { title: `At most ${String(WORK_ITEM_TITLE_MAX)} characters.` },
+        });
+        const body = await call(method, target, ada, {
+          title: 'Kısa',
+          body: ROCKET.repeat(WORK_ITEM_BODY_MAX + 1),
+        });
+        expect({ method, status: body.status, fields: fieldsOf(body) }).toEqual({
+          method,
+          status: 400,
+          fields: { body: `At most ${String(WORK_ITEM_BODY_MAX)} characters.` },
+        });
+      }
+    });
+  });
+
+  test('a refused title says which rule it broke, on the field it names', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      for (const title of ['gpj\u202Eexe', 'a\nb', '\u200B\u00A0']) {
+        const answer = await call('POST', w.path, person(w, 'ada'), { title });
+        expect({ title, status: answer.status, fields: fieldsOf(answer) }).toEqual({
+          title,
+          status: 400,
+          fields: {
+            title:
+              'One line of visible text, without line breaks, control characters or text-direction overrides.',
+          },
+        });
+      }
+    });
+  });
+
+  test('a body that is not UTF-8 is refused, not stored with its bytes replaced', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+      const bytes = new Uint8Array([
+        ...new TextEncoder().encode('{"title":"a'),
+        0xff,
+        0xfe,
+        ...new TextEncoder().encode('b"}'),
+      ]);
+      const response = await app.handle(
+        new Request(`${ORIGIN}${w.path}`, {
+          method: 'POST',
+          headers: { cookie: ada.cookie, 'content-type': 'application/json' },
+          body: bytes,
+        }),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'The request body is not valid UTF-8.',
+          details: { fields: { body: 'is not valid UTF-8' } },
+        },
+      });
+      const rows = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', w.id)
+        .execute();
+      expect(rows).toEqual([]);
+      // A replacement character sent as itself is a character like any other.
+      const call = caller(db);
+      expect((await call('POST', w.path, ada, { title: 'a\uFFFDb' })).status).toBe(201);
+      // Cut short, it is the JSON refusal it always was.
+      const cut = await app.handle(
+        new Request(`${ORIGIN}${w.path}`, {
+          method: 'POST',
+          headers: { cookie: ada.cookie, 'content-type': 'application/json' },
+          body: '{"title":',
+        }),
+      );
+      expect([cut.status, await cut.json()]).toEqual([
+        400,
+        {
+          error: {
+            code: 'VALIDATION_FAILED',
+            message: 'The request body is not valid JSON.',
+            details: { fields: { body: 'is not valid JSON' } },
+          },
+        },
+      ]);
+    });
+  });
+
+  test('a save that changes nothing writes nothing: the time it was changed stays, and the trail has no entry', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      const made = (
+        await call('POST', w.path, ada, {
+          title: 'Aynı',
+          body: 'Gövde',
+          assigneeId: bob.userId,
+          dueOn: '2026-12-31',
+        })
+      ).body as WorkItem;
+      const path = `${w.path}/${made.id}`;
+      const trail = async (): Promise<number> =>
+        (
+          await db
+            .selectFrom('audit_log')
+            .select('id')
+            .where('workspace_id', '=', w.id)
+            .where('target_id', '=', made.id)
+            .execute()
+        ).length;
+      const before = await trail();
+      for (const change of [
+        { title: '  Aynı  ' },
+        { body: 'Gövde' },
+        { assigneeId: bob.userId },
+        { dueOn: '2026-12-31' },
+        { state: 'open' },
+        { title: 'Aynı', body: 'Gövde', assigneeId: bob.userId, dueOn: '2026-12-31' },
+      ]) {
+        const answer = await call('PATCH', path, ada, change);
+        expect({ change, status: answer.status, body: answer.body }).toEqual({
+          change,
+          status: 200,
+          body: made,
+        });
+      }
+      expect(await trail()).toBe(before);
+      const changed = (await call('PATCH', path, ada, { title: 'Başka' })).body as WorkItem;
+      expect(changed.updatedAt > made.updatedAt).toBe(true);
+    });
+  });
+});
+
 describe('integration: what projects leaves on the audit trail', () => {
   test('making, finishing, giving and deleting are recorded by id, never by words; a rewrite of the words is not', async () => {
     await withRollback(async (db) => {

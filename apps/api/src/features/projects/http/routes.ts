@@ -3,6 +3,7 @@
  * statuses are the handlers' own, set here as the application sets any: `201` for a made item or project, `204` for a deleted one.
  */
 import { Elysia, type AnyElysia } from 'elysia';
+import { strictJsonBody } from '../../../ingress/http/edge';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { ProjectsDb } from '../schema';
 import {
@@ -25,6 +26,8 @@ import {
 
 export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): AnyElysia =>
   new Elysia()
+    // Every body here is JSON a person wrote: one that is not UTF-8 is refused, not stored with its bytes replaced.
+    .onParse(strictJsonBody)
     .get(
       '/api/workspaces/:workspaceId/work-items',
       async ({ request, params }) => await listWorkItems(context, request, params.workspaceId),

@@ -584,6 +584,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-update-rewrites-what-it-was-given',
+    why: 'a save of what is already there moves the item’s time of change, so a list ordered by it, and a person reading it, see a change nobody made',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: '  if (changesNothing(before, changes, place)) return { item: toWorkItem(before), told: [] };\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
     id: 'projects-update-tells-on-every-change',
     why: 'a retitle or a status change tells the assignee again that the item was assigned to them (D-286)',
     file: 'apps/api/src/features/projects/work-items.ts',

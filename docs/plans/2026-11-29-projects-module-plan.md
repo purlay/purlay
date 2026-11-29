@@ -100,7 +100,7 @@ project from *Simple list* and read the overview.
 
 ### Task 1.1: Scaffold the module and write its decision
 
-**Model:** mechanical (smaller model). Runs first; everything else waits on it.
+**Order:** Runs first; everything else waits on it.
 
 **Files:**
 - Create (by `bun run module:new projects`): `apps/api/src/features/projects/{module,budget,schema,items,export,personal-export,workers,facts,testing}.ts`,
@@ -132,7 +132,7 @@ project from *Simple list* and read the overview.
 
 ### Task 1.2: The health function
 
-**Model:** careful. After Task 1.1 (both edit `packages/types/src/index.ts`); then parallel with Task 1.3.
+**Order:** After Task 1.1 (both edit `packages/types/src/index.ts`); then parallel with Task 1.3.
 
 **Files:**
 - Create: `packages/types/src/projects-health.ts`, `packages/types/src/projects-health.test.ts`
@@ -195,7 +195,7 @@ open and due before today" lives here once, not in SQL as well (counts per date,
 
 ### Task 1.3: The work-item contract and the limits
 
-**Model:** careful. After Task 1.1; parallel with Task 1.2.
+**Order:** After Task 1.1; parallel with Task 1.2.
 
 Each later shape joins the contract in the task that first serves it, so no declaration waits for its emitter
 (`audit-emissions.test.ts`, `fact-owners.test.ts` and `core-claims.test.ts` hold a declared action, fact or kind to code
@@ -226,7 +226,7 @@ statuses. `ISSUE_NOT_FOUND`, `ISSUES_LIMIT` and the issues shapes stay until Tas
 
 ### Task 1.4: Issues become work items of the projects module
 
-**Model:** careful; one model, not parallel (it moves code every later task builds on). The largest single change of the
+**Order:** Not parallel with any other task (it moves code every later task builds on). The largest single change of the
 plan, kept as one task because the tree is green only once both halves have moved.
 
 **Files:**
@@ -336,7 +336,7 @@ pending" for a `MODULES` value (readiness, `db:migrate`, the upgrade check) must
 
 ### Task 1.5: Rewrite the core's stored values that name `issues`
 
-**Model:** careful. Not parallel with any other migration task (one migration number at a time, `CONTRIBUTING.md` §7.2).
+**Order:** Not parallel with any other migration task (one migration number at a time, `CONTRIBUTING.md` §7.2).
 
 **Files:**
 - Create: `packages/db/migrations/0138_projects_absorb_issues.sql` (the next core number today; renumber at rebase if taken)
@@ -367,8 +367,6 @@ and `audit_log` (history), and every GitHub `issues` value (feeds' `events`, `me
 
 ### Task 1.6: Retire the id `issues`
 
-**Model:** careful.
-
 **Files:**
 - Modify: `packages/db/src/modules-setting.ts` (`RETIRED_MODULE_IDS = { issues: { successor: 'projects', refusedFrom: '<the minor version after the one that ships Projects>' } }`),
   `apps/api/src/platform/module-kit/registry.ts` (`RESERVED_MODULE_IDS` includes every retired id),
@@ -397,7 +395,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.7: Projects, types, statuses and the widened work item
 
-**Model:** careful. Not parallel with another migration task.
+**Order:** Not parallel with another migration task.
 
 **Files:**
 - Create: `packages/db/migrations/projects/0003_projects_tables.sql` (transactional: `projects`, `project_types`,
@@ -426,8 +424,6 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 - [ ] **Step 6: Commit** `feat(db): add projects, their types and statuses, templates, and an item's place in a project`
 
 ### Task 1.8: Projects, types and statuses through the API
-
-**Model:** careful.
 
 **Files:**
 - Create: `apps/api/src/features/projects/projects.ts` (create, read, list, patch, archive, delete),
@@ -465,7 +461,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.9: Work items inside projects
 
-**Model:** careful. After Task 1.8.
+**Order:** After Task 1.8.
 
 **Files:**
 - Create: `apps/api/src/features/projects/move.ts` (pure: `moveTarget(item, destination): MovePlan | MoveRefusal`)
@@ -498,7 +494,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.10: Gates
 
-**Model:** careful. After Task 1.9.
+**Order:** After Task 1.9.
 
 **Files:**
 - Modify: `apps/api/src/features/projects/work-items.ts`, `module.ts` (permission `projects.close-any-stage`, minimum role
@@ -522,7 +518,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.11: The overview route
 
-**Model:** careful. After Tasks 1.2 and 1.9.
+**Order:** After Tasks 1.2 and 1.9.
 
 **Files:**
 - Create: `apps/api/src/features/projects/overview.ts` (`overviewOf(transaction, context, today)`: one grouped statement over
@@ -549,7 +545,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.12: Data hooks for the new tables
 
-**Model:** mechanical (smaller model). After Tasks 1.7–1.9; before Task 1.13 (both edit `module.ts`).
+**Order:** After Tasks 1.7–1.9; before Task 1.13 (both edit `module.ts`).
 
 **Files:**
 - Modify: `apps/api/src/features/projects/module.ts` (`userErased`: off every assignment and every lead;
@@ -571,7 +567,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.13: Search and records reach projects
 
-**Model:** mechanical (smaller model). After Task 1.12.
+**Order:** After Task 1.12.
 
 **Files:**
 - Modify: `apps/api/src/features/projects/search.ts` (projects by name beside items by title and body, workspace the only
@@ -591,7 +587,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.14: Wiring: tenancy rows, budget, hot path, mutations
 
-**Model:** mechanical (smaller model). After Tasks 1.8–1.13.
+**Order:** After Tasks 1.8–1.13.
 
 **Files:**
 - Modify: `apps/api/src/testing/cross-tenant.ts` (`Ids` gains `projectId`, `itemId`, `templateId`; a row per endpoint of
@@ -612,7 +608,7 @@ the parser stays pure): before `refusedFrom` it reads `issues` as `projects` and
 
 ### Task 1.15: Rehearse the upgrade on realistic data, and verify M1 end to end
 
-**Model:** careful. Last task of the milestone.
+**Order:** Last task of the milestone.
 
 **Files:** none committed but what a failure forces (each fix test-first, its own commit). The seeding script for the
 rehearsal lives in the scratch directory, not in the repository.
@@ -685,7 +681,7 @@ projects asked. `bun run demo -- --modules projects`: sign in at `/__demo/login?
 
 ### Task 2.1: Product doors on the rail
 
-**Model:** careful (shared shell). Before Tasks 2.2–2.3.
+**Order:** Before Tasks 2.2–2.3.
 
 **Files:**
 - Modify: `apps/web/src/modules/manifest.ts` (`ModuleLink` gains `readonly door?: true`), `apps/web/src/features/chat/manifest.ts`
@@ -707,7 +703,7 @@ projects asked. `bun run demo -- --modules projects`: sign in at `/__demo/login?
 
 ### Task 2.2: The module's sidebar
 
-**Model:** careful. After Task 2.1.
+**Order:** After Task 2.1.
 
 **Files:**
 - Modify: `apps/web/src/modules/manifest.ts` (`ModuleManifest.sidebar?: { readonly load: () => Promise<{ readonly default: React.ComponentType }> }`,
@@ -733,7 +729,7 @@ projects asked. `bun run demo -- --modules projects`: sign in at `/__demo/login?
 
 ### Task 2.3: The front door
 
-**Model:** mechanical (smaller model). After Task 2.1.
+**Order:** After Task 2.1.
 
 **Files:** Modify `apps/web/src/features/shell/workspace-home.tsx` (chat's front door where the workspace has chat; else the first
 door of the registry; else today's core notice). Test: create `apps/web/src/features/shell/workspace-home.test.tsx`; extend `chatless-shell.test.tsx`.
@@ -746,7 +742,7 @@ door of the registry; else today's core notice). Test: create `apps/web/src/feat
 
 ### Task 2.4: Updates in the core
 
-**Model:** careful (moves a file across the fence). Parallel with Task 2.5.
+**Order:** Parallel with Task 2.5.
 
 **Files:**
 - Move: `apps/web/src/features/chat/inbox/updates{.tsx,.test.tsx}` and `updates-lazy.tsx` → `apps/web/src/features/updates/`
@@ -767,7 +763,7 @@ door of the registry; else today's core notice). Test: create `apps/web/src/feat
 
 ### Task 2.5: The find in the palette
 
-**Model:** careful. Parallel with Task 2.4.
+**Order:** Parallel with Task 2.4.
 
 **Files:**
 - Modify: `apps/web/src/data/endpoints/search.ts` (`find(workspaceId, q)` over `GET /api/workspaces/:id/find`),
@@ -784,8 +780,6 @@ door of the registry; else today's core notice). Test: create `apps/web/src/feat
 - [ ] **Step 5: Commit** `feat(web): show the workspace find's groups in the palette`
 
 ### Task 2.6: The package matrix, proven
-
-**Model:** careful.
 
 **Files:**
 - Modify: `apps/web/playwright.config.ts` (`PURLAY_E2E_MODULES` accepts `none` or `projects`; `projects` passes
@@ -849,7 +843,7 @@ open item and read the refusal; open `/w/<slug>/projects/i/<id>` directly.
 
 ### Task 3.1: The client for projects and items
 
-**Model:** mechanical (smaller model). First of M3.
+**Order:** First of M3.
 
 **Files:** Modify `apps/web/src/data/endpoints/projects.ts`, `apps/web/src/data/keys.ts`, `apps/web/src/testing/fake-api.ts`.
 Test: `apps/web/src/data/endpoints/projects.test.ts`.
@@ -861,8 +855,6 @@ Test: `apps/web/src/data/endpoints/projects.test.ts`.
 - [ ] **Step 5: Commit** `feat(web): a client for projects, their shapes and their items`
 
 ### Task 3.2: New project and the project's header
-
-**Model:** careful.
 
 **Files:** Create `apps/web/src/features/projects/new-project-dialog.tsx`, `project-screen.tsx` (header: name, health word
 and glyph from `project-overview`, lead, dates, current stage; a menu with Edit, Save as template (M5), Archive, Delete with
@@ -879,8 +871,6 @@ the counts), `project-tabs.tsx` (an ARIA tablist, its choice in the address; Lis
 
 ### Task 3.3: The List tab
 
-**Model:** careful.
-
 **Files:** Create `apps/web/src/features/projects/list-tab.tsx`, `item-row.tsx` (type glyph, title, status, assignee, due date
 marked overdue with `isOverdue` from `@purlay/types`). Test: `list-tab.test.tsx`.
 
@@ -892,8 +882,6 @@ marked overdue with `isOverdue` from `@purlay/types`). Test: `list-tab.test.tsx`
 - [ ] **Step 5: Commit** `feat(web): list a project's stages and items`
 
 ### Task 3.4: The item panel
-
-**Model:** careful.
 
 **Files:** Create `apps/web/src/features/projects/item-panel.tsx` (the thread panel's 440 px place, `UX.md` §2: title, body as
 text, type, status, assignee, due, parent, project; every edit painted from the server's answer), route
@@ -910,7 +898,7 @@ text, type, status, assignee, due, parent, project; every edit painted from the 
 
 ### Task 3.5: Edit a project's shape and lead
 
-**Model:** mechanical (smaller model). Parallel with Task 3.6.
+**Order:** Parallel with Task 3.6.
 
 **Files:** Create `apps/web/src/features/projects/edit-project-dialog.tsx` (name, description, dates, lead — offered only to
 the lead and admins —, the types and statuses lists with add, rename, reorder by buttons, remove). Test: `edit-project-dialog.test.tsx`.
@@ -924,7 +912,7 @@ the lead and admins —, the types and statuses lists with add, rename, reorder 
 
 ### Task 3.6: My work and No project
 
-**Model:** mechanical (smaller model). Parallel with Task 3.5.
+**Order:** Parallel with Task 3.5.
 
 **Files:** Create `apps/web/src/features/projects/my-work-screen.tsx` (my open items across projects by due date, then my done
 items), modify `no-project-screen.tsx` (the old issues screen gains due date and **Move to project**), route
@@ -937,8 +925,6 @@ items), modify `no-project-screen.tsx` (the old issues screen gains due date and
 - [ ] **Step 5: Commit** `feat(web): see my work across projects, and the items with no project`
 
 ### Task 3.7: Palette entries and keys
-
-**Model:** mechanical (smaller model).
 
 **Files:** Modify the projects manifest (`palette`: Overview, My work, New project, New item; `shortcuts` rows that reuse no key
 chat binds), `apps/web/src/features/palette/use-palette-items.ts` (each project by name). Test: `command-palette.test.tsx`,
@@ -989,8 +975,6 @@ an at-risk one; Done folded; narrow the window and see Lead and Why move to the 
 
 ### Task 4.1: The overview screen
 
-**Model:** careful.
-
 **Files:** Modify `apps/web/src/features/projects/overview-screen.tsx`; create `overview-reason.ts` (one function from
 `HealthReason` to the sentence, EN and TR, dates in the person's language with the web's shared formatter); catalogues.
 Test: `overview-screen.test.tsx`, `overview-reason.test.ts`.
@@ -1005,8 +989,6 @@ Test: `overview-screen.test.tsx`, `overview-reason.test.ts`.
 
 ### Task 4.2: Narrow layout, and today at midnight
 
-**Model:** careful.
-
 **Files:** Modify `overview-screen.tsx`; create `apps/web/e2e/projects-overview.e2e.ts`.
 
 - [ ] **Step 1: Write the failing spec:** with Playwright's `timezoneId: 'Europe/Istanbul'` and `page.clock` at 23:30 and then
@@ -1016,8 +998,6 @@ Test: `overview-screen.test.tsx`, `overview-reason.test.ts`.
 - [ ] **Step 5: Commit** `test(web): hold the overview to the viewer's date across midnight and to the narrow layout`
 
 ### Task 4.3: The overview's hot path
-
-**Model:** mechanical (smaller model).
 
 **Files:** Modify `apps/api/src/cli/budget-latency.ts` (`HOT_PATHS.projects` times `GET project-overview` for a workspace of
 500 projects and 50 000 items while chat is busy), its baseline entry, `apps/api/src/cli/budget-latency.test.ts`.
@@ -1064,7 +1044,7 @@ project is unchanged.
 
 ### Task 5.1: The two other shipped templates
 
-**Model:** careful for the validator, then mechanical. Before Task 5.2 (which uses the validator).
+**Order:** Before Task 5.2 (which uses the validator).
 
 **Files:** Modify `packages/types/src/projects.ts` (`templateDefinitionProblems(definition): readonly string[]`: more than
 12 types or statuses, more than 300 items, more than 65 536 octets, no `done` status, a parent that is not a container, a
@@ -1081,8 +1061,6 @@ shipped shapes), `apps/api/src/features/projects/shipped-templates.test.ts` (off
 - [ ] **Step 5: Commit** `feat(projects): check a template's definition, and ship the software team and staged delivery templates`
 
 ### Task 5.2: Save as template, and the workspace's templates
-
-**Model:** careful.
 
 **Files:** (after Task 5.1) Create `apps/api/src/features/projects/templates.ts` (save: types, statuses, containers and their items, due dates
 turned into offsets from the project's start; list shipped and the workspace's; rename; delete), `http/templates.ts`; modify
@@ -1101,7 +1079,7 @@ routes, `module.ts` (permission `projects.manage-templates`, audit `template.cre
 
 ### Task 5.3: Templates in the web
 
-**Model:** mechanical (smaller model). After Task 5.2.
+**Order:** After Task 5.2.
 
 **Files:** Modify `new-project-dialog.tsx` (template choice: shipped, then the workspace's), `project-screen.tsx` (menu **Save as
 template**), the projects manifest (`settings`: a page `templates`, `for: 'admins'`), create `apps/web/src/features/projects/templates-page.tsx`.
@@ -1152,8 +1130,6 @@ Administration → Modules: the item still changes, no line, no error.
 
 ### Task 6.1: Chat names projects as an optional partner
 
-**Model:** careful.
-
 **Files:** Modify `apps/api/src/features/chat/module.ts` (`optional: ['projects']`, `uses: ['projects.records']`,
 `consumes: ['projects.item-status-changed']`, `degrades: { projects: 'no message becomes an item, nothing has a conversation, no status line is posted' }`);
 create `apps/api/src/features/chat/degradation.testing.ts` (the scenario: with projects out of the world,
@@ -1168,7 +1144,7 @@ Test: `apps/api/src/degradation.test.ts`, `apps/api/src/platform/module-kit/regi
 
 ### Task 6.2: Chat's table of conversations
 
-**Model:** careful. Not parallel with another migration task.
+**Order:** Not parallel with another migration task.
 
 **Files:** Create `packages/db/migrations/chat/0023_record_conversations.sql` (`record_conversations`: `workspace_id`, `module`,
 `record_type`, `record_id` with no key to projects (D-291 §3), `channel_id` key to `channels` cascade, `root_message_id`
@@ -1185,8 +1161,6 @@ nullable, unique on `(workspace_id, module, record_type, record_id)`; and `messa
 - [ ] **Step 5: Commit** `feat(db): keep which chat conversation belongs to a record of another module`
 
 ### Task 6.3: The conversation routes
-
-**Model:** careful.
 
 **Files:** Create `apps/api/src/features/chat/record-conversations.ts`, `apps/api/src/features/chat/http/record-conversations.ts`
 (`PUT`/`DELETE /api/workspaces/:workspaceId/record-conversations` for a project's channel; `POST` for an item's thread, made
@@ -1205,8 +1179,6 @@ Test: `apps/api/src/features/chat/http/record-conversations.integration.test.ts`
 
 ### Task 6.4: Status lines
 
-**Model:** careful.
-
 **Files:** Modify `apps/api/src/features/chat/facts.ts` (or create it if chat has none: the consumer of
 `projects.item-status-changed`: where a thread is mapped, post an event reply with `metadata.kind = 'work_item_status'`, the
 actor id and the two status names; else `'skipped'`; key on `fact.factId`), chat's module slot `factConsumers`. How a
@@ -1224,8 +1196,6 @@ posts messages nobody typed today. Test: `apps/api/src/features/chat/record-conv
 
 ### Task 6.5: The second world of degradation
 
-**Model:** careful (framework change).
-
 **Files:** Modify `apps/api/src/testing/degradation.ts` and `apps/api/src/degradation.test.ts` (each scenario runs twice: the
 partner left out of the build, and the partner run but not granted to the workspace), `docs/MODULES.md` §8 and §10 (the row
 "a partner that runs but is not granted" turns to built). Mutation `degradation-skips-the-ungranted-world`.
@@ -1238,7 +1208,7 @@ partner left out of the build, and the partner run but not granted to the worksp
 
 ### Task 6.6: The chat link in the web
 
-**Model:** careful. After Tasks 6.3–6.4.
+**Order:** After Tasks 6.3–6.4.
 
 **Files:** Modify `apps/web/src/features/chat/messages/message-actions.tsx` (**Create item…** where `useRuns('projects')`, title prefilled with the message's first
 line, body empty, the warning when the channel is not public; two calls: `POST work-items`, then `POST record-conversations`,
@@ -1288,8 +1258,6 @@ a drop the gate refuses snaps back with the server's words. **Calendar**: the mo
 
 ### Task 7.1: The board
 
-**Model:** careful.
-
 **Files:** Create `apps/web/src/features/projects/board-tab.tsx`, `board-column.tsx` (paged per column with
 `work-items?project=&status=`), routes `projectBoard: '/w/:slug/projects/p/:projectId/board'`; modify `project-tabs.tsx`.
 Test: `board-tab.test.tsx`, `apps/web/e2e/projects-board.e2e.ts`.
@@ -1304,7 +1272,7 @@ Test: `board-tab.test.tsx`, `apps/web/e2e/projects-board.e2e.ts`.
 
 ### Task 7.2: The calendar
 
-**Model:** careful. Parallel with Task 7.1 (different files; `project-tabs.tsx` edited last by whichever lands second).
+**Order:** Parallel with Task 7.1 (different files; `project-tabs.tsx` edited last by whichever lands second).
 
 **Files:** Create `apps/web/src/features/projects/calendar-tab.tsx` (reads `due_from`/`due_to` for the month, keyset by
 `(due_on, id)`), route `projectCalendar: '/w/:slug/projects/p/:projectId/calendar'`. Test: `calendar-tab.test.tsx`.
@@ -1350,7 +1318,7 @@ below on a copy and watch it restore.
 
 ### Task 8.1: The documents
 
-**Model:** mechanical (smaller model). Parallel with Tasks 8.2–8.4.
+**Order:** Parallel with Tasks 8.2–8.4.
 
 **Files:** Modify `docs/UX.md` (a Projects section: rail doors, sidebar, overview, project tabs, item panel, states,
 keyboard, narrow), `docs/API.md`, `docs/SCHEMA.md`, `docs/DATA.md`, `docs/GLOSSARY.md` (the rows of design §6.10 in English and
@@ -1365,8 +1333,6 @@ Changed: the rail's doors; first line of the release notes: **back up before upg
 
 ### Task 8.2: Budgets
 
-**Model:** mechanical (smaller model).
-
 **Files:** Modify `scripts/budget-web.ts` (`MODULE_BYTES.projects` set from the measured chunk with the house's margin and a
 dated reason), the latency baseline if M4's moved.
 
@@ -1374,8 +1340,6 @@ dated reason), the latency baseline if M4's moved.
 - [ ] **Step 2: Commit** `perf(web): bound the projects chunk at its measured size`
 
 ### Task 8.3: Accessibility
-
-**Model:** careful.
 
 **Files:** Modify `apps/web/e2e/a11y.e2e.ts` (overview, project List, Board, Calendar, item panel, New project, templates
 page, projects sidebar; both themes), `apps/web/e2e/visual.e2e.ts` (a snapshot per screen and theme), create
@@ -1388,8 +1352,6 @@ stage, open from the palette).
 
 ### Task 8.4: Performance with a realistic volume
 
-**Model:** careful.
-
 **Files:** Create `apps/api/src/testing/projects-volume.ts` (a test seeder: 500 projects, 50 000 items, a third with stages,
 Turkish names), used by `apps/api/src/features/projects/http/overview-volume.integration.test.ts`.
 
@@ -1400,14 +1362,14 @@ Turkish names), used by `apps/api/src/features/projects/http/overview-volume.int
 
 ### Task 8.5: The release rehearsal and the whole gate
 
-**Model:** careful. Last.
+**Order:** Last.
 
 - [ ] **Step 1:** Repeat Task 1.15 Steps 1–6 from the tip of the branch (upgrade from `v0.9.1` with seeded issues, both
   `MODULES` values, API versus database, backup restored and opened on the previous release).
 - [ ] **Step 2:** Every mutation of the plan: `bun run mutate --changed=origin/main`. Expected: all caught.
 - [ ] **Step 3:** `bun run verify` with the database. Expected: every step passes; paste the output.
 - [ ] **Step 4:** `bun run test:e2e`, `bun run test:modules-none`, `bun run test:modules-projects`. Expected: PASS.
-- [ ] **Step 5:** Hand the diff and the design (not this plan's account) to a reviewer who did not write it, and ask for
+- [ ] **Step 5:** Hand the diff and the design (not this plan's account) to someone who did not write it, and ask for
   the failing case (`CONTRIBUTING.md` §6.9).
 
 ### M8 end-to-end verification
@@ -1460,6 +1422,4 @@ M8  8.1 docs ║ 8.2 budgets ║ 8.3 a11y ║ 8.4 volume ── 8.5 rehearsal + 
 
 `║` marks tasks that may run at once. Their only shared files are the catalogues (`en.ts`, `tr.ts`) and, for 3.5 ║ 3.6 and
 7.1 ║ 7.2, the projects manifest and `project-tabs.tsx`: each adds its own keys and routes, and the second to land rebases
-onto the first. Migration tasks (1.4, 1.5, 1.7, 6.2) never run at once: one migration number at a time. Mechanical tasks,
-suitable for a smaller model: 1.1, 1.12, 1.13, 1.14, 2.3, 3.1, 3.5, 3.6, 3.7, 4.3, 5.3, 8.1, 8.2, and 5.1 after its
-validator. Every other task needs a careful model.
+onto the first. Migration tasks (1.4, 1.5, 1.7, 6.2) never run at once: one migration number at a time.

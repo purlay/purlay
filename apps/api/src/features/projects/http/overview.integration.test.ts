@@ -1,0 +1,627 @@
+/**
+ * The overview over HTTP, on a real database (D-364, design §6.4, §6.5): every project in use with the health `projectHealth`
+ * gives the same facts, against the viewer's today; the archived absent; the two counts the sidebar shows; a today too far
+ * from the server's refused; and five hundred projects in one answer, in as many statements as five.
+ *
+ * Dates are written as `YYYY-MM-DD` text and read back by the database, so running this file with `TZ=Europe/Istanbul`,
+ * `TZ=Pacific/Auckland`, `TZ=Pacific/Honolulu` and `TZ=UTC` answers the same.
+ *
+ * @needs-modules projects
+ */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { Value } from '@sinclair/typebox/value';
+import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
+import {
+  PROJECTS_PER_WORKSPACE_MAX,
+  ProjectOverview,
+  messageId,
+  projectHealth,
+  type DatedCount,
+  type OverviewRow,
+  type ProjectFacts,
+  type StageFacts,
+  type UserRole,
+} from '@purlay/types';
+import { composition } from '../../../composition';
+import { fixedClock } from '../../../platform/clock';
+import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { NOW, testDependencies } from '../../../testing/doubles';
+import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { aUniqueSlug } from '../../../testing/users';
+import { createApp } from '../../../ingress/http/app';
+import { overviewOf } from '../overview';
+
+afterAll(async () => {
+  await closeIntegrationDatabase();
+});
+
+const ORIGIN = 'https://purlay.test';
+/** The doubles' `NOW` is noon in UTC on this day. */
+const TODAY = '2026-09-09';
+let tick = 0;
+const nextClock = (): ReturnType<typeof fixedClock> =>
+  fixedClock(new Date(NOW.getTime() + (tick += 5)));
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+const caller =
+  (db: Executor) =>
+  async (path: string, who: SignedInUser | null): Promise<Answer> => {
+    const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+    const response = await app.handle(
+      new Request(`${ORIGIN}${path}`, { headers: who === null ? {} : { cookie: who.cookie } }),
+    );
+    const text = await response.text();
+    return { status: response.status, body: text === '' ? null : (JSON.parse(text) as unknown) };
+  };
+
+const refusal = (answer: Answer): unknown => {
+  const error = (
+    answer.body as { error?: { code?: string; details?: { fields?: Record<string, string> } } }
+  ).error;
+  return {
+    status: answer.status,
+    code: error?.code,
+    fields: Object.keys(error?.details?.fields ?? {}),
+  };
+};
+
+interface Workspace {
+  readonly id: string;
+  readonly people: Readonly<Record<string, SignedInUser>>;
+}
+
+const aWorkspace = async (
+  db: Executor,
+  roles: Readonly<Record<string, UserRole>>,
+): Promise<Workspace> => {
+  const workspace = await db
+    .insertInto('workspaces')
+    .values({ name: 'Overview', slug: aUniqueSlug('ov') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const people: Record<string, SignedInUser> = {};
+  for (const [name, role] of Object.entries(roles)) {
+    const person = await aSignedInUser(db, nextClock(), name);
+    people[name] = person;
+    await db
+      .insertInto('workspace_members')
+      .values({ workspace_id: workspace.id, user_id: person.userId, role })
+      .execute();
+  }
+  return { id: workspace.id, people };
+};
+
+const person = (workspace: Workspace, name: string): SignedInUser => {
+  const found = workspace.people[name];
+  if (found === undefined) throw new Error(`no ${name}`);
+  return found;
+};
+
+const overviewPath = (workspace: Workspace, today: string = TODAY): string =>
+  `/api/workspaces/${workspace.id}/project-overview?today=${today}`;
+
+interface Shape {
+  readonly projectId: string;
+  readonly stageType: string;
+  readonly taskType: string;
+  readonly open: string;
+  readonly done: string;
+}
+
+/** A project with a container type (Stage) and a plain one (Task), an open status and a done one, written by hand. */
+const aProject = async (
+  db: Executor,
+  workspace: Workspace,
+  name: string,
+  more: { readonly dueOn?: string; readonly archived?: true; readonly leadId?: string } = {},
+): Promise<Shape> => {
+  const now = nextClock().now();
+  const projectId = messageId(now);
+  await db
+    .insertInto('projects')
+    .values({
+      id: projectId,
+      workspace_id: workspace.id,
+      name,
+      lead_id: more.leadId ?? null,
+      due_on: more.dueOn ?? null,
+      archived_at: more.archived === true ? now : null,
+    })
+    .execute();
+  const owned = { workspace_id: workspace.id, project_id: projectId };
+  const shape = {
+    projectId,
+    stageType: messageId(nextClock().now()),
+    taskType: messageId(nextClock().now()),
+    open: messageId(nextClock().now()),
+    done: messageId(nextClock().now()),
+  };
+  await db
+    .insertInto('project_types')
+    .values([
+      { ...owned, id: shape.stageType, name: 'Stage', position: 0, glyph: 'stage', contains: true },
+      { ...owned, id: shape.taskType, name: 'Task', position: 1, glyph: 'task', contains: false },
+    ])
+    .execute();
+  await db
+    .insertInto('project_statuses')
+    .values([
+      { ...owned, id: shape.open, name: 'To do', position: 0, category: 'open' },
+      { ...owned, id: shape.done, name: 'Done', position: 1, category: 'done' },
+    ])
+    .execute();
+  return shape;
+};
+
+interface ItemSpec {
+  readonly title?: string;
+  readonly stage?: true;
+  readonly done?: true;
+  readonly dueOn?: string;
+  readonly parentId?: string;
+  readonly assigneeId?: string;
+}
+
+/** An item of the project, written by hand; one made later than the last, so stages tie on their date by creation. */
+const anItem = async (
+  db: Executor,
+  workspace: Workspace,
+  shape: Shape,
+  spec: ItemSpec = {},
+): Promise<string> => {
+  const now = nextClock().now();
+  const id = messageId(now);
+  await db
+    .insertInto('work_items')
+    .values({
+      id,
+      workspace_id: workspace.id,
+      title: spec.title ?? 'An item',
+      project_id: shape.projectId,
+      type_id: spec.stage === true ? shape.stageType : shape.taskType,
+      status_id: spec.done === true ? shape.done : shape.open,
+      state: spec.done === true ? 'done' : 'open',
+      due_on: spec.dueOn ?? null,
+      parent_id: spec.parentId ?? null,
+      assignee_id: spec.assigneeId ?? null,
+      created_at: now,
+    })
+    .execute();
+  return id;
+};
+
+/** An item in no project, as every migrated issue is. */
+const aLooseItem = async (
+  db: Executor,
+  workspace: Workspace,
+  spec: { readonly done?: true; readonly assigneeId?: string } = {},
+): Promise<void> => {
+  await db
+    .insertInto('work_items')
+    .values({
+      id: messageId(nextClock().now()),
+      workspace_id: workspace.id,
+      title: 'A migrated issue',
+      state: spec.done === true ? 'done' : 'open',
+      assignee_id: spec.assigneeId ?? null,
+    })
+    .execute();
+};
+
+/**
+ * What `projectHealth` reads of each project in use, folded here from the items read one by one, the days read by the
+ * database itself: not the overview's grouped statements, so the comparison below is with another reading of the same rows.
+ */
+const factsFromTheRows = async (
+  db: Executor,
+  workspaceId: string,
+): Promise<
+  ReadonlyMap<
+    string,
+    { readonly row: { name: string; leadId: string | null }; readonly facts: ProjectFacts }
+  >
+> => {
+  const projects = await db
+    .selectFrom('projects')
+    .select(['id', 'name', 'lead_id', sql<string | null>`to_char(due_on, 'YYYY-MM-DD')`.as('due')])
+    .where('workspace_id', '=', workspaceId)
+    .where('archived_at', 'is', null)
+    .execute();
+  const items = await db
+    .selectFrom('work_items')
+    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
+    .select([
+      'work_items.id',
+      'work_items.project_id',
+      'work_items.parent_id',
+      'work_items.title',
+      'work_items.state',
+      'work_items.created_at',
+      'project_types.contains',
+      sql<string | null>`to_char(work_items.due_on, 'YYYY-MM-DD')`.as('due'),
+    ])
+    .where('work_items.workspace_id', '=', workspaceId)
+    .execute();
+  const facts = new Map<
+    string,
+    { row: { name: string; leadId: string | null }; facts: ProjectFacts }
+  >();
+  for (const project of projects) {
+    const own = items.filter((item) => item.project_id === project.id);
+    const open = own.filter((item) => item.state === 'open');
+    const perDate = new Map<string, number>();
+    for (const item of open)
+      if (!item.contains && item.due !== null)
+        perDate.set(item.due, (perDate.get(item.due) ?? 0) + 1);
+    const openTaskDueDates: DatedCount[] = [...perDate].map(([dueOn, count]) => ({ dueOn, count }));
+    const openStages: StageFacts[] = open
+      .filter((item) => item.contains)
+      .map((stage) => ({
+        id: stage.id,
+        title: stage.title,
+        dueOn: stage.due,
+        createdAt: stage.created_at.toISOString(),
+        openChildren: open.filter((child) => child.parent_id === stage.id).length,
+      }));
+    facts.set(project.id, {
+      row: { name: project.name, leadId: project.lead_id },
+      facts: {
+        dueOn: project.due,
+        items: own.length,
+        openItems: open.length,
+        openTaskDueDates,
+        openStages,
+      },
+    });
+  }
+  return facts;
+};
+
+/** The overview's row for a project, as the pure rule says it from the facts the test read. */
+const expectedRow = (
+  projectId: string,
+  from: { readonly row: { name: string; leadId: string | null }; readonly facts: ProjectFacts },
+  today: string,
+): OverviewRow => {
+  const health = projectHealth(from.facts, today);
+  return {
+    projectId,
+    name: from.row.name,
+    leadId: from.row.leadId,
+    health: health.health,
+    reason: health.reason,
+    stage: health.currentStage?.title ?? null,
+    date: health.date,
+    daysOver: health.daysOver,
+    openItems: health.openItems,
+    overdueItems: health.overdueItems,
+  };
+};
+
+/** One project of each health, and the reasons between them. */
+type Portfolio = Readonly<
+  Record<
+    | 'lateByStage'
+    | 'lateByDate'
+    | 'riskByItems'
+    | 'stageSoon'
+    | 'projectSoon'
+    | 'dueToday'
+    | 'done'
+    | 'empty',
+    Shape
+  >
+>;
+
+const aPortfolio = async (db: Executor, w: Workspace): Promise<Portfolio> => {
+  const ada = person(w, 'ada');
+  const lateByStage = await aProject(db, w, 'Customer A rollout', { leadId: ada.userId });
+  const trial = await anItem(db, w, lateByStage, {
+    title: 'Trial',
+    stage: true,
+    dueOn: '2026-09-01',
+  });
+  await anItem(db, w, lateByStage, { parentId: trial });
+  await anItem(db, w, lateByStage, { title: 'Handover', stage: true, dueOn: '2026-10-01' });
+
+  const lateByDate = await aProject(db, w, 'Office move', { dueOn: '2026-09-05' });
+  await anItem(db, w, lateByDate, { dueOn: '2026-12-01' });
+
+  const riskByItems = await aProject(db, w, 'Customer C launch');
+  const prepare = await anItem(db, w, riskByItems, {
+    title: 'Prepare',
+    stage: true,
+    dueOn: '2026-12-20',
+  });
+  await anItem(db, w, riskByItems, { parentId: prepare, dueOn: '2026-09-08' });
+  await anItem(db, w, riskByItems, { parentId: prepare, dueOn: '2026-09-08' });
+  await anItem(db, w, riskByItems, { dueOn: '2026-09-02' });
+  await anItem(db, w, riskByItems, { dueOn: '2026-09-02', done: true });
+
+  const stageSoon = await aProject(db, w, 'Milestone three');
+  await anItem(db, w, stageSoon, { title: 'Milestone 3', stage: true, dueOn: '2026-09-13' });
+
+  const projectSoon = await aProject(db, w, 'Fair stand', { dueOn: '2026-09-16' });
+  await anItem(db, w, projectSoon);
+
+  // Due on the viewer's day: not overdue there, overdue for a viewer already on the next one.
+  const dueToday = await aProject(db, w, 'Customer B onboarding');
+  await anItem(db, w, dueToday, { title: 'Plan', stage: true, dueOn: '2026-12-13' });
+  await anItem(db, w, dueToday, { dueOn: TODAY });
+
+  const done = await aProject(db, w, 'Closed out');
+  await anItem(db, w, done, { done: true });
+  await anItem(db, w, done, { stage: true, done: true });
+
+  const empty = await aProject(db, w, 'Empty');
+  return { lateByStage, lateByDate, riskByItems, stageSoon, projectSoon, dueToday, done, empty };
+};
+
+describe('integration: the overview', () => {
+  test('every project in use with the health projectHealth gives the facts the rows hold, in the overview’s order', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const p = await aPortfolio(db, w);
+      const answer = await call(overviewPath(w), person(w, 'bob'));
+      expect(answer.status).toBe(200);
+      expect(Value.Check(ProjectOverview, answer.body)).toBe(true);
+      const overview = answer.body as ProjectOverview;
+
+      const facts = await factsFromTheRows(db, w.id);
+      expect([...overview.rows].sort((a, b) => a.projectId.localeCompare(b.projectId))).toEqual(
+        [...facts]
+          .map(([id, from]) => expectedRow(id, from, TODAY))
+          .sort((a, b) => a.projectId.localeCompare(b.projectId)),
+      );
+
+      // And by hand, so the rule is seen to have been fed what the rows say.
+      const rowOf = (projectId: string): OverviewRow | undefined =>
+        overview.rows.find((row) => row.projectId === projectId);
+      expect(rowOf(p.lateByStage.projectId)).toEqual({
+        projectId: p.lateByStage.projectId,
+        name: 'Customer A rollout',
+        leadId: person(w, 'ada').userId,
+        health: 'late',
+        reason: { code: 'stage_overdue', stage: 'Trial', date: '2026-09-01' },
+        stage: 'Trial',
+        date: '2026-09-01',
+        daysOver: 8,
+        openItems: 3,
+        overdueItems: 0,
+      });
+      expect(rowOf(p.lateByDate.projectId)).toMatchObject({
+        health: 'late',
+        reason: { code: 'project_overdue', date: '2026-09-05' },
+        stage: null,
+        daysOver: 4,
+      });
+      expect(rowOf(p.riskByItems.projectId)).toMatchObject({
+        health: 'at_risk',
+        reason: { code: 'items_overdue', count: 3 },
+        stage: 'Prepare',
+        date: '2026-12-20',
+        openItems: 4,
+        overdueItems: 3,
+      });
+      expect(rowOf(p.stageSoon.projectId)).toMatchObject({
+        health: 'at_risk',
+        reason: { code: 'stage_due_soon', stage: 'Milestone 3', days: 4, open: 0 },
+      });
+      expect(rowOf(p.projectSoon.projectId)).toMatchObject({
+        health: 'at_risk',
+        reason: { code: 'project_due_soon', days: 7, open: 1 },
+      });
+      expect(rowOf(p.dueToday.projectId)).toMatchObject({
+        health: 'on_track',
+        reason: null,
+        overdueItems: 0,
+      });
+      expect(rowOf(p.done.projectId)).toMatchObject({
+        health: 'done',
+        reason: { code: 'all_done' },
+        daysOver: null,
+        openItems: 0,
+      });
+      expect(rowOf(p.empty.projectId)).toMatchObject({
+        health: 'on_track',
+        openItems: 0,
+        date: null,
+      });
+
+      expect(overview.rows.map((row) => row.name)).toEqual([
+        'Customer A rollout',
+        'Office move',
+        'Milestone three',
+        'Fair stand',
+        'Customer C launch',
+        'Customer B onboarding',
+        'Empty',
+        'Closed out',
+      ]);
+    });
+  });
+
+  test('follows the viewer’s date: a day ahead of the server, what fell due today is overdue; two days ahead is refused', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const p = await aPortfolio(db, w);
+      const tomorrow = '2026-09-10';
+      const answer = await call(overviewPath(w, tomorrow), ada);
+      expect(answer.status).toBe(200);
+      const overview = answer.body as ProjectOverview;
+      const facts = await factsFromTheRows(db, w.id);
+      for (const row of overview.rows) {
+        const from = facts.get(row.projectId);
+        if (from === undefined) throw new Error('a project the rows do not hold');
+        expect(row).toEqual(expectedRow(row.projectId, from, tomorrow));
+      }
+      expect(overview.rows.find((row) => row.projectId === p.dueToday.projectId)).toMatchObject({
+        health: 'at_risk',
+        reason: { code: 'items_overdue', count: 1 },
+        overdueItems: 1,
+      });
+      // A day behind (Honolulu, before the server's midnight in UTC) is still a day the server takes.
+      expect((await call(overviewPath(w, '2026-09-08'), ada)).status).toBe(200);
+      for (const far of ['2026-09-11', '2026-09-07', '2026-02-30', 'tomorrow'])
+        expect(refusal(await call(overviewPath(w, far), ada))).toEqual({
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          fields: ['today'],
+        });
+      expect(refusal(await call(`/api/workspaces/${w.id}/project-overview`, ada))).toEqual({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        fields: ['today'],
+      });
+      expect(refusal(await call(`${overviewPath(w)}&limit=5`, ada))).toMatchObject({
+        status: 400,
+        fields: ['limit'],
+      });
+    });
+  });
+
+  test('an archived project is absent, and its items count nowhere: not in My work, not as no project', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const bob = person(w, 'bob');
+      const archived = await aProject(db, w, 'Put away', { archived: true, dueOn: '2026-01-01' });
+      await anItem(db, w, archived, { assigneeId: bob.userId, dueOn: '2026-01-01' });
+      await anItem(db, w, archived, { stage: true, assigneeId: bob.userId });
+      const inUse = await aProject(db, w, 'In use');
+      await anItem(db, w, inUse, { assigneeId: bob.userId });
+      await anItem(db, w, inUse, { assigneeId: bob.userId, done: true });
+      await anItem(db, w, inUse, { assigneeId: person(w, 'ada').userId });
+      await aLooseItem(db, w, { assigneeId: bob.userId });
+      await aLooseItem(db, w, { assigneeId: bob.userId, done: true });
+      const answer = await call(overviewPath(w), bob);
+      expect(answer.status).toBe(200);
+      const overview = answer.body as ProjectOverview;
+      expect(overview.rows.map((row) => row.projectId)).toEqual([inUse.projectId]);
+      expect(overview.rows[0]).toMatchObject({ health: 'on_track', openItems: 2 });
+      // Bob's open items: one in the project in use and one in none; the done one and the archived project's are not.
+      expect(overview.myOpenCount).toBe(2);
+      // Every item in no project, the done one too: the No project list's length.
+      expect(overview.noProjectCount).toBe(2);
+      // Ada's own count is hers.
+      expect(
+        ((await call(overviewPath(w), person(w, 'ada'))).body as ProjectOverview).myOpenCount,
+      ).toBe(1);
+    });
+  });
+
+  test('a workspace whose only items are migrated issues in no project answers no rows and their count', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      await aLooseItem(db, w);
+      await aLooseItem(db, w);
+      await aLooseItem(db, w, { done: true });
+      expect(await call(overviewPath(w), person(w, 'ada'))).toEqual({
+        status: 200,
+        body: { rows: [], noProjectCount: 3, myOpenCount: 0 },
+      });
+      const bare = await aWorkspace(db, { bea: 'owner' });
+      expect(await call(overviewPath(bare), person(bare, 'bea'))).toEqual({
+        status: 200,
+        body: { rows: [], noProjectCount: 0, myOpenCount: 0 },
+      });
+    });
+  });
+
+  test('another workspace’s projects are not in it, a stranger is told the workspace is not there, and nobody signed in is 401', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const other = await aWorkspace(db, { olga: 'owner' });
+      const theirs = await aProject(db, other, 'Theirs');
+      await anItem(db, other, theirs);
+      await aLooseItem(db, other, { assigneeId: person(other, 'olga').userId });
+      expect((await call(overviewPath(w), person(w, 'ada'))).body).toEqual({
+        rows: [],
+        noProjectCount: 0,
+        myOpenCount: 0,
+      });
+      expect(refusal(await call(overviewPath(w), person(other, 'olga')))).toEqual({
+        status: 404,
+        code: 'WORKSPACE_NOT_FOUND',
+        fields: [],
+      });
+      expect((await call(overviewPath(w), null)).status).toBe(401);
+    });
+  });
+
+  test(`${String(PROJECTS_PER_WORKSPACE_MAX)} projects answer in one response, in the statements five take`, async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const small = await aWorkspace(db, { sam: 'owner' });
+      for (let n = 0; n < 5; n += 1) {
+        const shape = await aProject(db, small, `Small ${String(n)}`);
+        await anItem(db, small, shape, { stage: true, dueOn: '2026-09-20' });
+        await anItem(db, small, shape, { dueOn: '2026-09-01' });
+      }
+      // Each project with a type of each kind, an open status, and three open items: a stage and two dated tasks.
+      await sql`
+        with made as (
+          insert into projects (id, workspace_id, name, due_on)
+          select gen_random_uuid(), ${w.id}, 'Project ' || n, date '2026-09-01' + n
+          from generate_series(1, ${PROJECTS_PER_WORKSPACE_MAX}) as n
+          returning id, workspace_id
+        ), types as (
+          insert into project_types (id, workspace_id, project_id, name, position, glyph, contains)
+          select gen_random_uuid(), workspace_id, id, kind.name, kind.position, kind.glyph, kind.contains
+          from made, (values ('Stage', 0, 'stage', true), ('Task', 1, 'task', false)) as kind(name, position, glyph, contains)
+          returning id, project_id, contains
+        ), statuses as (
+          insert into project_statuses (id, workspace_id, project_id, name, position, category)
+          select gen_random_uuid(), workspace_id, id, 'To do', 0, 'open' from made
+          returning id, project_id
+        )
+        insert into work_items (id, workspace_id, title, project_id, type_id, status_id, state, due_on)
+        select gen_random_uuid(), ${w.id}, 'Item ' || copy, types.project_id, types.id, statuses.id, 'open',
+               date '2026-09-05' + copy
+        from types join statuses using (project_id), generate_series(1, 2) as copy
+        where not types.contains or copy = 1`.execute(db);
+
+      const answer = await call(overviewPath(w), ada);
+      expect(answer.status).toBe(200);
+      expect(Value.Check(ProjectOverview, answer.body)).toBe(true);
+      const overview = answer.body as ProjectOverview;
+      expect(overview.rows).toHaveLength(PROJECTS_PER_WORKSPACE_MAX);
+      expect(new Set(overview.rows.map((row) => row.projectId)).size).toBe(
+        PROJECTS_PER_WORKSPACE_MAX,
+      );
+      expect(overview.rows.reduce((sum, row) => sum + row.openItems, 0)).toBe(
+        3 * PROJECTS_PER_WORKSPACE_MAX,
+      );
+
+      // No statement per project: as many for five hundred as for five.
+      const statementsFor = async (workspaceId: string, userId: string): Promise<number> => {
+        let statements = 0;
+        const counted = db.withPlugin({
+          transformQuery: (args) => args.node,
+          transformResult: (args) => {
+            statements += 1;
+            return Promise.resolve(args.result);
+          },
+        });
+        const context = await requireWorkspaceMembership(db, userId, workspaceId);
+        await overviewOf(counted, context, TODAY);
+        return statements;
+      };
+      const forFive = await statementsFor(small.id, person(small, 'sam').userId);
+      expect(await statementsFor(w.id, ada.userId)).toBe(forFive);
+      // The projects, the items counted, the open stages, the reader’s language and the sidebar’s counts.
+      expect(forFive).toBe(5);
+    });
+  });
+});

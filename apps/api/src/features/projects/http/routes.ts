@@ -6,6 +6,7 @@ import { Elysia, type AnyElysia } from 'elysia';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { ProjectsDb } from '../schema';
 import { listWorkItems, patchWorkItem, postWorkItem, removeWorkItem } from './handlers';
+import { getProjectOverview } from './overview';
 import {
   getProject,
   listProjects,
@@ -73,4 +74,8 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/projects/:projectId/statuses',
       async ({ request, params, body }) =>
         await putProjectStatuses(context, request, params.workspaceId, params.projectId, body),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/project-overview',
+      async ({ request, params }) => await getProjectOverview(context, request, params.workspaceId),
     );

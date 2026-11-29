@@ -187,9 +187,9 @@ const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): 
   }
 };
 
-/** The language the person reads Purlay in, which a shipped template's names are copied in. */
-const languageOf = async (transaction: ProjectsTx, userId: string): Promise<PushLocale> => {
-  const person = await transaction
+/** The language the person reads Purlay in: a shipped template's names are copied in it, and the overview sorts names by it. */
+export const languageOf = async (executor: ProjectsDb, userId: string): Promise<PushLocale> => {
+  const person = await executor
     .selectFrom('users')
     .select('locale')
     .where('id', '=', userId)

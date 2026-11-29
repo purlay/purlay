@@ -296,6 +296,69 @@ export const PutProjectStatusesRequest = FromClient({
 });
 export type PutProjectStatusesRequest = Static<typeof PutProjectStatusesRequest>;
 
+/** `GET /api/workspaces/:workspaceId/project-overview?today=` — `today` is the viewer's own date (design §6.4). */
+export const OverviewQuery = FromClient({ today: Day });
+export type OverviewQuery = Static<typeof OverviewQuery>;
+
+/** A project's health, derived by `projectHealth` (`./projects-health`) and never stored. */
+export const OverviewHealth = Type.Union([
+  Type.Literal('late'),
+  Type.Literal('at_risk'),
+  Type.Literal('on_track'),
+  Type.Literal('done'),
+]);
+
+/** The rule that set the health, with the values its words need: `HealthReason` on the wire. */
+export const OverviewReason = Type.Union([
+  Type.Object({ code: Type.Literal('stage_overdue'), stage: Type.String(), date: Day }),
+  Type.Object({ code: Type.Literal('project_overdue'), date: Day }),
+  Type.Object({ code: Type.Literal('items_overdue'), count: Type.Integer() }),
+  Type.Object({
+    code: Type.Literal('stage_due_soon'),
+    stage: Type.String(),
+    days: Type.Integer(),
+    open: Type.Integer(),
+  }),
+  Type.Object({
+    code: Type.Literal('project_due_soon'),
+    days: Type.Integer(),
+    open: Type.Integer(),
+  }),
+  Type.Object({ code: Type.Literal('all_done') }),
+]);
+
+/**
+ * One project of the overview, against the viewer's today. `date` is the one that set the health (the earliest missed date
+ * when late, else the current stage's, else the project's); `daysOver` is today less it, positive when late, `null` without
+ * a date and when done. `stage` is the current stage's title: the open container due first.
+ */
+export const OverviewRow = Type.Object({
+  projectId: Uuid,
+  name: Type.String(),
+  leadId: Type.Union([Uuid, Type.Null()]),
+  health: OverviewHealth,
+  reason: Type.Union([OverviewReason, Type.Null()]),
+  stage: Type.Union([Type.String(), Type.Null()]),
+  date: Type.Union([Day, Type.Null()]),
+  daysOver: Type.Union([Type.Integer(), Type.Null()]),
+  openItems: Type.Integer(),
+  overdueItems: Type.Integer(),
+});
+export type OverviewRow = Static<typeof OverviewRow>;
+
+/**
+ * Every project in use, in the overview's order, in one answer: bounded by `PROJECTS_PER_WORKSPACE_MAX`, and sorted by
+ * derived values no keyset follows. `noProjectCount` and `myOpenCount` are what the sidebar's No project and My work show.
+ */
+export const ProjectOverview = Type.Object({
+  rows: Type.Array(OverviewRow),
+  /** Every item in no project, open or done: the No project list's length. */
+  noProjectCount: Type.Integer(),
+  /** The caller's open items, in no project or in one in use. */
+  myOpenCount: Type.Integer(),
+});
+export type ProjectOverview = Static<typeof ProjectOverview>;
+
 const TemplateKey = Type.String({ minLength: 1, maxLength: 64 });
 
 /**

@@ -5,6 +5,8 @@ import './formats';
 import {
   CreateProjectRequest,
   CreateWorkItemRequest,
+  OverviewQuery,
+  OverviewRow,
   PROJECTS_PER_WORKSPACE_MAX,
   PutProjectStatusesRequest,
   TemplateDefinition,
@@ -27,6 +29,7 @@ import {
   WorkItemPage,
   WorkItemQuery,
 } from './projects';
+import { projectHealth, type ProjectFacts } from './projects-health';
 
 const ID = '0199155c-6200-7b7f-8c11-2a4d3f9e1b70';
 
@@ -278,5 +281,64 @@ describe('a project on the wire', () => {
     expect([...known.matchAll(/'([a-z]+)'/g)].map((match) => match[1])).toEqual([
       ...WORK_ITEM_GLYPHS,
     ]);
+  });
+});
+
+describe('the overview on the wire', () => {
+  test('its query is the viewer’s day, a day that exists, and nothing else', () => {
+    expect(Value.Check(OverviewQuery, { today: '2026-11-29' })).toBe(true);
+    expect(Value.Check(OverviewQuery, { today: '2026-02-30' })).toBe(false);
+    expect(Value.Check(OverviewQuery, {})).toBe(false);
+    expect(Value.Check(OverviewQuery, { today: '2026-11-29', limit: 5 })).toBe(false);
+  });
+
+  test('a row carries every health and reason the rule gives', () => {
+    const none: ProjectFacts = {
+      dueOn: null,
+      items: 0,
+      openItems: 0,
+      openTaskDueDates: [],
+      openStages: [],
+    };
+    const stage = {
+      id: 's',
+      title: 'Trial',
+      createdAt: '2026-11-01T00:00:00.000Z',
+      openChildren: 2,
+    };
+    const facts: readonly ProjectFacts[] = [
+      none,
+      { ...none, items: 2 },
+      { ...none, dueOn: '2026-11-20' },
+      { ...none, items: 1, openItems: 1, openStages: [{ ...stage, dueOn: '2026-11-21' }] },
+      { ...none, items: 3, openItems: 3, openTaskDueDates: [{ dueOn: '2026-11-25', count: 3 }] },
+      { ...none, items: 1, openItems: 1, openStages: [{ ...stage, dueOn: '2026-12-02' }] },
+      { ...none, items: 1, openItems: 1, dueOn: '2026-12-03' },
+    ];
+    const healths = facts.map((fact) => projectHealth(fact, '2026-11-29'));
+    expect(healths.map((health) => health.reason?.code ?? null)).toEqual([
+      null,
+      'all_done',
+      'project_overdue',
+      'stage_overdue',
+      'items_overdue',
+      'stage_due_soon',
+      'project_due_soon',
+    ]);
+    for (const health of healths) {
+      const row = {
+        projectId: '0199155c-6200-7b7f-8c11-000000000001',
+        name: 'Proje İşleri 🚀',
+        leadId: null,
+        health: health.health,
+        reason: health.reason,
+        stage: health.currentStage?.title ?? null,
+        date: health.date,
+        daysOver: health.daysOver,
+        openItems: health.openItems,
+        overdueItems: health.overdueItems,
+      };
+      expect(Value.Check(OverviewRow, row)).toBe(true);
+    }
   });
 });

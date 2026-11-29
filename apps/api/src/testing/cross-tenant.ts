@@ -923,6 +923,15 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
       reason: 'the workspace’s own project; no channel is named or listed',
     },
   },
+  // The viewer's today is held to a day of the server's: the day of `NOW` in `doubles.ts`, the clock every crossing runs on.
+  'GET /api/workspaces/:workspaceId/project-overview': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'today=2026-09-09',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own projects; no channel is named or listed',
+    },
+  },
   'GET /api/workspaces/:workspaceId/inbox': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: {

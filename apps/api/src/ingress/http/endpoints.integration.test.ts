@@ -289,6 +289,12 @@ const STEPS: readonly Step[] = [
     spec: (c) => ({ params: { workspaceId: c.workspaceId, projectId: c.projectId } }),
     status: 200,
   },
+  // Before the project is archived, so the answer holds a row for the contract to describe.
+  {
+    id: 'getProjectOverview',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { today: '2026-10-26' } }),
+    status: 200,
+  },
   {
     id: 'updateProject',
     spec: (c) => ({

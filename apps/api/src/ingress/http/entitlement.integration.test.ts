@@ -23,7 +23,14 @@ import { chatModule } from '../../features/chat/module';
 import { fixedClock } from '../../platform/clock';
 import { serverMetrics, renderMetrics } from '../../platform/metrics';
 import { ownsPath } from '../../platform/module-kit/routes';
-import { CROSS_TENANT, UNSCOPED, pathFor, requestInit, type Ids } from '../../testing/cross-tenant';
+import {
+  CROSS_TENANT,
+  UNSCOPED,
+  pathFor,
+  queryFor,
+  requestInit,
+  type Ids,
+} from '../../testing/cross-tenant';
 import { NOW, testDependencies } from '../../testing/doubles';
 import { readExposition, sampleOf } from '../../testing/exposition';
 import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
@@ -154,7 +161,10 @@ const crossings = (
       workspaceId,
       channelId: ids.channelId,
     };
-    return [{ key, method, path, body: crossing.body?.(NOW, owner) }];
+    // With the query the case needs, so the request is one the module would answer: the overview's `today`.
+    return [
+      { key, method, path: `${path}${queryFor(crossing)}`, body: crossing.body?.(NOW, owner) },
+    ];
   });
 };
 

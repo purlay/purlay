@@ -113,7 +113,9 @@ import { InboxPage, InboxQuery, MarkInboxReadRequest } from './inbox';
 import {
   CreateProjectRequest,
   CreateWorkItemRequest,
+  OverviewQuery,
   ProjectDetail,
+  ProjectOverview,
   ProjectPage,
   ProjectQuery,
   PutProjectStatusesRequest,
@@ -1104,5 +1106,13 @@ export const ENDPOINTS = [
     auth: 'session',
     body: PutProjectStatusesRequest,
     responses: { 200: ProjectDetail },
+  }),
+  read({
+    id: 'getProjectOverview',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/project-overview',
+    auth: 'session',
+    query: OverviewQuery,
+    responses: { 200: ProjectOverview },
   }),
 ] as const satisfies readonly EndpointSpec[];

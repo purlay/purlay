@@ -42,18 +42,19 @@ const takeErasedPersonOffTheWork = async (
   transaction: ProjectsTx,
   userId: string,
 ): Promise<void> => {
-  if (await tableExists(transaction, 'work_items')) {
-    await transaction
-      .updateTable('work_items')
-      .set({ assignee_id: null })
-      .where('assignee_id', '=', userId)
-      .execute();
-  }
+  // The projects before their items, the order a project's delete locks them in, so that the two never wait on each other.
   if (await tableExists(transaction, 'projects')) {
     await transaction
       .updateTable('projects')
       .set({ lead_id: null })
       .where('lead_id', '=', userId)
+      .execute();
+  }
+  if (await tableExists(transaction, 'work_items')) {
+    await transaction
+      .updateTable('work_items')
+      .set({ assignee_id: null })
+      .where('assignee_id', '=', userId)
       .execute();
   }
 };

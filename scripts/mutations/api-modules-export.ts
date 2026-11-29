@@ -368,8 +368,8 @@ export const API_MODULES_EXPORT: readonly Mutation[] = [
     id: 'projects-personal-export-of-everybody',
     why: 'a person’s export of their own data carries the work items everybody else made (D-241, D-254)',
     file: 'apps/api/src/modules/export/personal-catalogue.ts',
-    find: "(userId) => ({ where: sql`${sql.ref(column)} = ${userId}`, order: 'id' });",
-    replace: "(userId) => ({ where: sql`${userId}::text is not null`, order: 'id' });",
+    find: 'columns.map((column) => sql`${sql.ref(column)} = ${userId}`),',
+    replace: 'columns.map(() => sql`${userId}::text is not null`),',
     tests: ['apps/api/src/modules/export/personal.integration.test.ts'],
   },
   {

@@ -17,6 +17,24 @@ export const projectsFactConsumers: FactConsumers = {
   ...consumerOf(CORE_MEMBER_LEFT, async (fact, transaction) => {
     const { workspaceId, payload, deliveredAt } = fact;
     if (await isAssignable(transaction, workspaceId, payload.userId)) return 'skipped';
+    // The projects before their items, the order a project's delete locks them in, so that the two never wait on each other.
+    const unled = await transaction
+      .updateTable('projects')
+      .set({ lead_id: null, updated_at: deliveredAt })
+      .where('workspace_id', '=', workspaceId)
+      .where('lead_id', '=', payload.userId)
+      .returning('id')
+      .execute();
+    for (const { id } of unled) {
+      await recordAudit(transaction, fixedClock(deliveredAt), {
+        workspaceId,
+        actorUserId: null,
+        action: 'project.lead_changed',
+        targetType: 'project',
+        targetId: id,
+        metadata: { from: payload.userId, to: '' },
+      });
+    }
     const unassigned = await transaction
       .updateTable('work_items')
       .set({ assignee_id: null, updated_at: deliveredAt })
@@ -32,23 +50,6 @@ export const projectsFactConsumers: FactConsumers = {
         actorUserId: null,
         action: 'work_item.assigned',
         targetType: 'work_item',
-        targetId: id,
-        metadata: { from: payload.userId, to: '' },
-      });
-    }
-    const unled = await transaction
-      .updateTable('projects')
-      .set({ lead_id: null, updated_at: deliveredAt })
-      .where('workspace_id', '=', workspaceId)
-      .where('lead_id', '=', payload.userId)
-      .returning('id')
-      .execute();
-    for (const { id } of unled) {
-      await recordAudit(transaction, fixedClock(deliveredAt), {
-        workspaceId,
-        actorUserId: null,
-        action: 'project.lead_changed',
-        targetType: 'project',
         targetId: id,
         metadata: { from: payload.userId, to: '' },
       });

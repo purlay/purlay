@@ -108,6 +108,15 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-cap-of-projects-without-the-lock',
+    why: 'two makes of the last project a workspace may hold both pass, and the overview it bounds holds one more than it may (design §6.3)',
+    file: 'apps/api/src/features/projects/projects.ts',
+    find: "    .where('id', '=', context.workspaceId)\n    .forNoKeyUpdate()\n    .executeTakeFirst();\n  const held = await transaction\n    .selectFrom('projects')",
+    replace:
+      "    .where('id', '=', context.workspaceId)\n    .executeTakeFirst();\n  const held = await transaction\n    .selectFrom('projects')",
+    tests: ['apps/api/src/features/projects/http/cap.concurrency.integration.test.ts'],
+  },
+  {
     id: 'projects-cap-off-by-one',
     why: 'a workspace holds one more item than the cap says (D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',

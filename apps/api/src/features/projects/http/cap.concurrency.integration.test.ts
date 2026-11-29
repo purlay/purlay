@@ -11,7 +11,11 @@ import {
   sql,
   type ClonedDatabase,
 } from '@purlay/db';
-import { WORK_ITEMS_PER_PROJECT_MAX, WORK_ITEMS_PER_WORKSPACE_MAX } from '@purlay/types';
+import {
+  PROJECTS_PER_WORKSPACE_MAX,
+  WORK_ITEMS_PER_PROJECT_MAX,
+  WORK_ITEMS_PER_WORKSPACE_MAX,
+} from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
@@ -186,5 +190,41 @@ describe('integration: making work items at the cap, together', () => {
       .where('project_id', '=', project.id)
       .execute();
     expect(held).toHaveLength(WORK_ITEMS_PER_PROJECT_MAX);
+  }, 60_000);
+
+  test('two makes of the 500th project together: one is made and the other is refused PROJECTS_LIMIT', async () => {
+    const user = await aUserRow(cloned.db, 'cap-projects');
+    const workspace = await cloned.db
+      .insertInto('workspaces')
+      .values({ name: 'W', slug: aUniqueSlug('capprj') })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await cloned.db
+      .insertInto('workspace_members')
+      .values({ workspace_id: workspace.id, user_id: user.userId, role: 'owner' })
+      .execute();
+    await sql`
+      insert into projects (id, workspace_id, name, created_by)
+      select uuidv7(), ${workspace.id}, 'Proje ' || n, ${user.userId}
+      from generate_series(1, ${PROJECTS_PER_WORKSPACE_MAX - 1}) as n`.execute(cloned.db);
+    const make = async (name: string): Promise<string> =>
+      await atomicallyOn(cloned.db)(async (transaction) => {
+        const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+        await createProject(transaction, fixedClock(NOW), context, {
+          templateId: 'simple-list',
+          name,
+        });
+        // Held a moment, so that the other has counted before this commits.
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return 'made';
+      }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
+    const outcomes = await Promise.all([make('İlk proje'), make('İkinci proje')]);
+    expect(outcomes.sort()).toEqual(['PROJECTS_LIMIT', 'made']);
+    const held = await cloned.db
+      .selectFrom('projects')
+      .select('id')
+      .where('workspace_id', '=', workspace.id)
+      .execute();
+    expect(held).toHaveLength(PROJECTS_PER_WORKSPACE_MAX);
   }, 60_000);
 });

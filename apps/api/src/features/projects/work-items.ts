@@ -268,9 +268,10 @@ const requireProjectRoom = async (
   }
 };
 
-/** A project's types and statuses, each in its order, as an item is placed by them. */
+/** A project's types and statuses, each in its order, as an item is placed by them, and whether it is archived. */
 interface Shape extends Destination {
   readonly statuses: readonly (Destination['statuses'][number] & { readonly name: string })[];
+  readonly archived: boolean;
 }
 
 /**
@@ -285,7 +286,7 @@ const requireShape = async (
 ): Promise<Shape> => {
   const project = await transaction
     .selectFrom('projects')
-    .select('id')
+    .select('archived_at')
     .where('id', '=', projectId)
     .where('workspace_id', '=', context.workspaceId)
     .forKeyShare()
@@ -305,7 +306,17 @@ const requireShape = async (
     .orderBy('position')
     .forKeyShare()
     .execute();
-  return { projectId, types, statuses };
+  return { projectId, types, statuses, archived: project.archived_at !== null };
+};
+
+/**
+ * An archived project is out of sight (design §6.4): nothing is made in it or moved into it, where nobody would see it arrive.
+ * What it holds can still be changed and moved out. A make that meets an archiving at the same moment may land just before it:
+ * the item is then one more of the project's, hidden with the rest, which nothing here needs to prevent.
+ */
+const requireNotArchived = (shape: Shape): void => {
+  if (shape.archived)
+    throw invalid('projectId', 'This project is archived: restore it first to add items to it.');
 };
 
 /** The project's first status of a category: what a state given in a project means. */
@@ -449,6 +460,7 @@ const placeOfNew = async (
     return { ...NO_PROJECT, state: 'open' };
   }
   const shape = await requireShape(transaction, context, input.projectId);
+  requireNotArchived(shape);
   await requireProjectRoom(transaction, context, shape.projectId);
   const type =
     input.typeId === undefined
@@ -540,6 +552,20 @@ export const workItemPage = async (
   if (query.project === 'none') statement = statement.where('project_id', 'is', null);
   else if (query.project !== undefined)
     statement = statement.where('project_id', '=', query.project);
+  // An archived project's items drop out of every list that does not name it, as they drop out of every count (design §6.4).
+  // In the query and not after it, so a page is as long as it says.
+  else
+    statement = statement.where((where) =>
+      where.not(
+        where.exists(
+          where
+            .selectFrom('projects')
+            .select('projects.id')
+            .whereRef('projects.id', '=', 'work_items.project_id')
+            .where('projects.archived_at', 'is not', null),
+        ),
+      ),
+    );
   if (query.state !== undefined) statement = statement.where('state', '=', query.state);
   if (query.status !== undefined) statement = statement.where('status_id', '=', query.status);
   if (query.assignee !== undefined)
@@ -654,6 +680,7 @@ const placeAfter = async (
   const shape = await requireShape(transaction, context, projectId);
   let place: Place;
   if (moves) {
+    requireNotArchived(shape);
     await requireProjectRoom(transaction, context, projectId);
     place = await moved(transaction, before, state, shape);
   } else {

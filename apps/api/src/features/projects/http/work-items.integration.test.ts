@@ -1655,6 +1655,89 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     });
   });
 
+  test('an archived project’s items leave every list that does not name it, as they leave My work’s count; it takes no new item and none moved in', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const archived = await aShapedProject(call, w, ada, 'Rafta');
+      const kept = await aShapedProject(call, w, ada, 'Sürüyor');
+      const mine = { assigneeId: ada.userId };
+      const shelved = [
+        await make(call, w, ada, { title: 'Shelved 1', projectId: archived.id, ...mine }),
+        await make(call, w, ada, { title: 'Shelved 2', projectId: archived.id, ...mine }),
+      ];
+      await make(call, w, ada, { title: 'Kept', projectId: kept.id, ...mine });
+      const loose = await make(call, w, ada, { title: 'Loose 1', ...mine });
+      await make(call, w, ada, { title: 'Loose 2', ...mine });
+      const projectPath = `/api/workspaces/${w.id}/projects/${archived.id}`;
+      const today = NOW.toISOString().slice(0, 10);
+      const myOpenCount = async (): Promise<unknown> =>
+        (
+          (await call('GET', `/api/workspaces/${w.id}/project-overview?today=${today}`, ada))
+            .body as { myOpenCount: number }
+        ).myOpenCount;
+      const myWork = `${w.path}?assignee=me&state=open&order=due`;
+      expect((await allPages(call, ada, myWork, 2, 'after')).length).toBe(5);
+      expect(await myOpenCount()).toBe(5);
+      expect((await call('PATCH', projectPath, ada, { archived: true })).status).toBe(200);
+      // Pages stay full: the archived items are left out by the query, not after it.
+      const first = await call('GET', `${myWork}&limit=2`, ada);
+      expect((first.body as WorkItemPage).data.length).toBe(2);
+      expect((first.body as WorkItemPage).nextCursor).not.toBeNull();
+      const listed = await allPages(call, ada, myWork, 2, 'after');
+      expect(listed.toSorted()).toEqual(['Kept', 'Loose 1', 'Loose 2']);
+      expect(await myOpenCount()).toBe(listed.length);
+      expect((await allPages(call, ada, w.path, 2)).toSorted()).toEqual([
+        'Kept',
+        'Loose 1',
+        'Loose 2',
+      ]);
+      // Asked for by name, the archived project still shows what it holds.
+      expect((await allPages(call, ada, `${w.path}?project=${archived.id}`, 1)).toSorted()).toEqual(
+        ['Shelved 1', 'Shelved 2'],
+      );
+      const refusals: [string, string, Readonly<Record<string, unknown>>][] = [
+        ['POST', w.path, { title: 'New', projectId: archived.id }],
+        ['PATCH', `${w.path}/${loose.id}`, { projectId: archived.id }],
+      ];
+      for (const [method, path, body] of refusals) {
+        const answer = await call(method, path, ada, body);
+        expect({ method, status: answer.status, body: answer.body }).toEqual({
+          method,
+          status: 400,
+          body: {
+            error: {
+              code: 'VALIDATION_FAILED',
+              message: expect.any(String) as string,
+              details: { fields: { projectId: expect.stringContaining('archived') as string } },
+            },
+          },
+        });
+      }
+      const held = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('project_id', '=', archived.id)
+        .execute();
+      expect(held.map((row) => row.id).toSorted()).toEqual(
+        shelved.map((item) => item.id).toSorted(),
+      );
+      // What it holds can still be worded and finished, and moved out.
+      const [one] = shelved;
+      if (one === undefined) throw new Error('no item');
+      expect((await call('PATCH', `${w.path}/${one.id}`, ada, { title: 'Reworded' })).status).toBe(
+        200,
+      );
+      expect((await call('PATCH', projectPath, ada, { archived: false })).status).toBe(200);
+      expect((await allPages(call, ada, myWork, 2, 'after')).length).toBe(5);
+      expect(await myOpenCount()).toBe(5);
+      expect(
+        (await call('PATCH', `${w.path}/${loose.id}`, ada, { projectId: archived.id })).status,
+      ).toBe(200);
+    });
+  });
+
   test('a due day is the day it was given, written and read back whatever the process’s zone, and set and cleared by a change', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

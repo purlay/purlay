@@ -389,8 +389,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-purge-forgets-its-table',
     why: 'a deleted workspace’s items stay in the database, a title and a body of a workspace that was erased (D-242, D-254)',
     file: 'apps/api/src/features/projects/module.ts',
-    find: "tables: ['work_items']",
-    replace: 'tables: []',
+    find: "tables: ['work_items', 'project_statuses', 'project_types', 'projects', 'project_templates'],",
+    replace: "tables: ['project_statuses', 'project_types', 'projects', 'project_templates'],",
     tests: [
       'apps/api/src/ingress/http/workspace-purge.integration.test.ts',
       'apps/api/src/module-lifecycle.integration.test.ts',
@@ -497,8 +497,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'purge-forgets-a-modules-table',
     why: 'a module owns a table with a workspace_id and forgets to list it in its workspacePurge.tables: the workspace keeps its tombstone row, no key cascades, and the module’s rows stay for ever (#901)',
     file: 'apps/api/src/features/projects/module.ts',
-    find: "{ before: [], after: [], tables: ['work_items'] }",
-    replace: '{ before: [], after: [], tables: [] }',
+    find: "  tables: ['work_items', 'project_statuses', 'project_types', 'projects', 'project_templates'],\n};",
+    replace: '  tables: [],\n};',
     tests: ['apps/api/src/ingress/http/workspace-purge.integration.test.ts'],
   },
 ];

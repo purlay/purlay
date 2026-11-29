@@ -383,7 +383,10 @@ describe('the document check', () => {
 
     test('fails when CONFIG.md’s MODULES row does not name one', () => {
       const root = aCopy();
-      edit(root, 'docs/CONFIG.md', (text) => text.replace('`chat`, `projects`', '`chat`'));
+      // Every mention in the row goes: it also says that the retired `issues` is read as `projects` (D-364).
+      edit(root, 'docs/CONFIG.md', (text) =>
+        text.replace(/^\| `MODULES` \|.*$/m, (row) => row.replaceAll('`projects`', '`zz`')),
+      );
       const { status, output } = run(root);
       expect(status).toBe(1);
       expect(output).toContain('a bundled module is missing from CONFIG.md');

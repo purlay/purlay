@@ -309,7 +309,7 @@ What belongs here is the discipline around them:
   startup banner prints `/__demo/login?as=dogancan`, which hands the browser the genuine session
   cookie GitHub would have (use Chromium or Firefox: the cookie is `Secure`, which they accept on
   `localhost`). That login is a route of the demo's front server only — the API has none and never
-  will. `bun run preview` is the same harness with a richer world beside the demo's (`purlay_demo_preview`, port 4300,
+  will. `bun run preview` is the same harness with a richer world in a scratch database of its own (port 4300,
   `apps/api/src/testing/preview/`): every role, a member who left, an erased account, ~300 work items of every shape, a
   workspace at its limit, one without projects; it prints where to sign in and what each workspace shows.
   `bun run test:e2e:install` fetches Chromium once (CI runs it too); `bun run test:e2e` runs Playwright against the same harness in a database named

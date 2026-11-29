@@ -20,19 +20,24 @@ export interface Measure {
   readonly codePoints?: boolean;
 }
 
-/** The measure of a route whose limits are characters, as the tables' checks count them (`char_length`), not UTF-16 units. */
+/**
+ * The measure of a route whose limits are characters, as the tables' checks count them (`char_length`), not UTF-16 units. A
+ * route that takes it stores every `name` field trimmed, as that field is counted.
+ */
 export const IN_CHARACTERS: Measure = { codePoints: true };
 
 /**
  * Whether the issue is a `maxLength` the string keeps once it is counted in code points: TypeBox counts UTF-16 units, so a
  * character outside the basic plane (an emoji, a rare ideograph) counts twice there, and once in JSON Schema's own definition
- * of a string's length and in PostgreSQL's `char_length`, which the tables' checks use.
+ * of a string's length and in PostgreSQL's `char_length`, which the tables' checks use. A `name` is counted without the
+ * spaces at its edges, which the routes of such a measure trim before they store it, so padding never pushes a name over.
  */
 const fitsInCodePoints = (issue: ValueError): boolean =>
   issue.type === ValueErrorType.StringMaxLength &&
   typeof issue.value === 'string' &&
   typeof issue.schema['maxLength'] === 'number' &&
-  Array.from(issue.value).length <= issue.schema['maxLength'];
+  Array.from(issue.schema['format'] === 'name' ? issue.value.trim() : issue.value).length <=
+    issue.schema['maxLength'];
 
 /** A field's refusal in words a person reads: the rule it broke, never the schema's own vocabulary. */
 const wordsFor = (issue: ValueError): string => {

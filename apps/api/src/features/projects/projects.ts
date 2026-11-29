@@ -486,6 +486,12 @@ const changesNothing = <Row extends { readonly id: string }>(
     return Object.entries(row).every(([key, value]) => held.get(key) === value);
   });
 
+/** A type or status as it is stored: its name without the spaces at its edges, which the contract counted it without. */
+const trimmedName = <Row extends { readonly name: string }>(row: Row): Row => ({
+  ...row,
+  name: row.name.trim(),
+});
+
 export const replaceProjectTypes = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -496,7 +502,7 @@ export const replaceProjectTypes = async (
   const project = await lockedProject(transaction, context, projectId);
   const used = await usedIn(transaction, 'project_types', 'type_id', project.id);
   const current = await typesOf(transaction, project.id);
-  const plan = planned(TYPE_RULES, current, input.types, used);
+  const plan = planned(TYPE_RULES, current, input.types.map(trimmedName), used);
   // A save of what is already there is answered with the project as it is: its time of change stays.
   if (changesNothing(current, plan)) return await detailOf(transaction, project);
   const now = clock.now();
@@ -530,7 +536,7 @@ export const replaceProjectStatuses = async (
   const project = await lockedProject(transaction, context, projectId);
   const used = await usedIn(transaction, 'project_statuses', 'status_id', project.id);
   const current = await statusesOf(transaction, project.id);
-  const plan = planned(STATUS_RULES, current, input.statuses, used);
+  const plan = planned(STATUS_RULES, current, input.statuses.map(trimmedName), used);
   // A save of what is already there is answered with the project as it is: its time of change stays.
   if (changesNothing(current, plan)) return await detailOf(transaction, project);
   const now = clock.now();

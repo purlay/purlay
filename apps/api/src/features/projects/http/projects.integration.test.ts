@@ -496,6 +496,49 @@ describe('integration: how a project’s words are measured', () => {
       });
     });
   });
+
+  test('a name and a type’s or status’s name are counted and stored once their edges are trimmed', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const longest = ROCKET.repeat(PROJECT_NAME_MAX);
+      const project = await aProject(call, w, ada, { name: `  ${longest} ` });
+      expect(project.name).toBe(longest);
+      const path = `${w.path}/${project.id}`;
+      const renamed = await call('PATCH', path, ada, { name: ` ${longest}  ` });
+      expect(renamed.status).toBe(200);
+      expect((renamed.body as ProjectDetail).name).toBe(longest);
+
+      const [todo, done] = project.statuses;
+      const [type] = project.types;
+      if (todo === undefined || done === undefined || type === undefined) {
+        throw new Error('Simple list has a type and two statuses');
+      }
+      const longName = ROCKET.repeat(PROJECT_SHAPE_NAME_MAX);
+      const statuses = await call('PUT', `${path}/statuses`, ada, {
+        statuses: [
+          { id: todo.id, name: ` ${longName} `, category: 'open' },
+          { id: done.id, name: 'Done ', category: 'done' },
+        ],
+      });
+      expect(statuses.status).toBe(200);
+      expect((statuses.body as ProjectDetail).statuses.map((status) => status.name)).toEqual([
+        longName,
+        'Done',
+      ]);
+      const types = await call('PUT', `${path}/types`, ada, {
+        types: [{ id: type.id, name: `${longName}  `, glyph: type.glyph, contains: type.contains }],
+      });
+      expect(types.status).toBe(200);
+      expect((types.body as ProjectDetail).types.map((each) => each.name)).toEqual([longName]);
+      // A save of the same names, padded again, changes nothing.
+      const again = await call('PUT', `${path}/types`, ada, {
+        types: [{ id: type.id, name: ` ${longName}`, glyph: type.glyph, contains: type.contains }],
+      });
+      expect((again.body as ProjectDetail).updatedAt).toBe((types.body as ProjectDetail).updatedAt);
+    });
+  });
 });
 
 describe('integration: changing a project', () => {

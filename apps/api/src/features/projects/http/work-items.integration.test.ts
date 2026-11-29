@@ -717,6 +717,29 @@ describe('integration: how a title and a body are measured and refused', () => {
     });
   });
 
+  test('a title is counted once its edges are trimmed, as it is stored: padding never pushes it over the limit', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const longest = ROCKET.repeat(WORK_ITEM_TITLE_MAX);
+      const made = await call('POST', w.path, ada, { title: ` ${longest}  ` });
+      expect(made.status).toBe(201);
+      expect((made.body as WorkItem).title).toBe(longest);
+      const plain = 'a'.repeat(WORK_ITEM_TITLE_MAX);
+      const NO_BREAK_SPACE = ' ';
+      const path = `${w.path}/${(made.body as WorkItem).id}`;
+      const changed = await call('PATCH', path, ada, { title: `${NO_BREAK_SPACE}${plain}  ` });
+      expect(changed.status).toBe(200);
+      expect((changed.body as WorkItem).title).toBe(plain);
+      const over = await call('PATCH', path, ada, { title: ` ${ROCKET.repeat(201)} ` });
+      expect({ status: over.status, fields: fieldsOf(over) }).toEqual({
+        status: 400,
+        fields: { title: `At most ${String(WORK_ITEM_TITLE_MAX)} characters.` },
+      });
+    });
+  });
+
   test('a title of up to 200 emoji is assigned like any other, on make and on change, and the assignee is told it whole', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

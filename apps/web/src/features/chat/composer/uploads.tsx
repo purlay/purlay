@@ -327,6 +327,18 @@ const uploadRefusal = (
     case 'PASSWORD_RESET_NOT_FOUND':
     case 'THREAD_NOT_RESOLVABLE':
     case 'ISSUE_NOT_FOUND':
+    case 'PROJECT_NOT_FOUND':
+    case 'WORK_ITEM_NOT_FOUND':
+    case 'TEMPLATE_NOT_FOUND':
+    case 'PROJECTS_LIMIT':
+    case 'WORK_ITEMS_LIMIT':
+    case 'PROJECT_ITEMS_LIMIT':
+    case 'TEMPLATES_LIMIT':
+    case 'PROJECT_SHAPE_LIMIT':
+    case 'STAGE_HAS_OPEN_ITEMS':
+    case 'CONTAINER_DONE':
+    case 'TYPE_IN_USE':
+    case 'STATUS_IN_USE':
     case 'USER_NOT_FOUND':
     case 'VALIDATION_FAILED':
     case 'WEBHOOK_SIGNATURE_INVALID':

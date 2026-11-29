@@ -107,6 +107,10 @@ export const ErrorCode = Type.Union([
   Type.Literal('INCIDENT_NOT_FOUND'),
   /** An issue that is not there, or not this workspace's (D-254, D-21). */
   Type.Literal('ISSUE_NOT_FOUND'),
+  /** A project, a work item or a template that is not there, or not this workspace's (D-364, D-21). */
+  Type.Literal('PROJECT_NOT_FOUND'),
+  Type.Literal('WORK_ITEM_NOT_FOUND'),
+  Type.Literal('TEMPLATE_NOT_FOUND'),
   /** A module granted to a workspace that is not granted one it requires (D-289): grant that one first. */
   Type.Literal('MODULE_REQUIRES'),
   /** A restriction of a workspace's modules while a node of the cluster does not yet read them (D-292): finish the rollout first. */
@@ -126,6 +130,20 @@ export const ErrorCode = Type.Union([
   Type.Literal('SAVED_SEARCH_LIMIT'),
   /** A workspace already holds as many issues as it may (D-254). */
   Type.Literal('ISSUES_LIMIT'),
+  /** A workspace or a project already holds as many as it may of what was made (D-364). */
+  Type.Literal('PROJECTS_LIMIT'),
+  Type.Literal('WORK_ITEMS_LIMIT'),
+  Type.Literal('PROJECT_ITEMS_LIMIT'),
+  Type.Literal('TEMPLATES_LIMIT'),
+  /** A project's types or statuses past twelve (D-364). */
+  Type.Literal('PROJECT_SHAPE_LIMIT'),
+  /** A stage closed while an item in it is open: the gate (D-364). */
+  Type.Literal('STAGE_HAS_OPEN_ITEMS'),
+  /** An item added under, or reopened in, a stage that is done: reopen the stage first (D-364). */
+  Type.Literal('CONTAINER_DONE'),
+  /** A type or a status that items use, removed or changed in what its items rely on (D-364). */
+  Type.Literal('TYPE_IN_USE'),
+  Type.Literal('STATUS_IN_USE'),
   /**
    * Resolving a message that cannot be resolved: a reply (only roots resolve), or a
    * root nobody has replied to (a resolved thread has at least one reply, I-8).
@@ -362,6 +380,9 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   MESSAGE_VERSION_NOT_FOUND: 404,
   INCIDENT_NOT_FOUND: 404,
   ISSUE_NOT_FOUND: 404,
+  PROJECT_NOT_FOUND: 404,
+  WORK_ITEM_NOT_FOUND: 404,
+  TEMPLATE_NOT_FOUND: 404,
   MODULE_REQUIRES: 409,
   PEERS_BEHIND: 409,
   USER_NOT_FOUND: 404,
@@ -376,6 +397,15 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   SAVED_SEARCH_NOT_FOUND: 404,
   SAVED_SEARCH_LIMIT: 409,
   ISSUES_LIMIT: 409,
+  PROJECTS_LIMIT: 409,
+  WORK_ITEMS_LIMIT: 409,
+  PROJECT_ITEMS_LIMIT: 409,
+  TEMPLATES_LIMIT: 409,
+  PROJECT_SHAPE_LIMIT: 409,
+  STAGE_HAS_OPEN_ITEMS: 409,
+  CONTAINER_DONE: 409,
+  TYPE_IN_USE: 409,
+  STATUS_IN_USE: 409,
   THREAD_NOT_RESOLVABLE: 409,
   ACCOUNT_EMAIL_CONFLICT: 409,
   GITHUB_ACCOUNT_TAKEN: 409,

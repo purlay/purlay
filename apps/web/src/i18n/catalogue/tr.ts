@@ -2831,6 +2831,21 @@ export const tr = {
     'Çok geç: çalışma alanı silinmeye başladı, silme işlemi artık geri alınamaz.',
   'failure.issuesLimit':
     'Bu çalışma alanı alabileceği en çok sorunu taşıyor. Önce bazılarını silin.',
+  'failure.projectsLimit':
+    'Bu çalışma alanı alabileceği en çok projeyi taşıyor. Önce bazılarını arşivleyin ya da silin.',
+  'failure.workItemsLimit':
+    'Bu çalışma alanı alabileceği en çok işi taşıyor. Önce bazılarını silin.',
+  'failure.projectItemsLimit':
+    'Bu proje alabileceği en çok işi taşıyor. Bazılarını silin ya da başka bir projeye taşıyın.',
+  'failure.templatesLimit':
+    'Bu çalışma alanı alabileceği en çok şablonu taşıyor. Önce birini silin.',
+  'failure.projectShapeLimit': 'Bir projede en çok on iki tür ve on iki durum olabilir.',
+  'failure.stageHasOpenItems':
+    'Bu aşamada hâlâ açık işler var. Önce onları bitirin ya da gereksiz olarak işaretleyin.',
+  'failure.containerDone': 'Bu aşama bitti. Önce aşamayı yeniden açın.',
+  'failure.typeInUse': 'Bu türü kullanan işler var; kaldırılamaz ya da bu şekilde değiştirilemez.',
+  'failure.statusInUse':
+    'Bu durumu kullanan işler var; kaldırılamaz ya da bu şekilde değiştirilemez.',
   'failure.generic': 'Bizim tarafta bir şey ters gitti. Birazdan tekrar deneyin.',
   'failure.signOut': 'Oturum kapatılamadı.',
   'failure.copy': 'Kopyalanamadı. Metni seçip kendiniz kopyalayın.',

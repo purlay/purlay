@@ -36,6 +36,15 @@ export type FailureKey =
   | 'failure.refused'
   | 'failure.deletionStarted'
   | 'failure.issuesLimit'
+  | 'failure.projectsLimit'
+  | 'failure.workItemsLimit'
+  | 'failure.projectItemsLimit'
+  | 'failure.templatesLimit'
+  | 'failure.projectShapeLimit'
+  | 'failure.stageHasOpenItems'
+  | 'failure.containerDone'
+  | 'failure.typeInUse'
+  | 'failure.statusInUse'
   | 'failure.savedLimit'
   | 'failure.pinsLimit'
   | 'failure.bookmarksLimit'
@@ -133,6 +142,9 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'BOOKMARK_NOT_FOUND':
     case 'MESSAGE_VERSION_NOT_FOUND':
     case 'ISSUE_NOT_FOUND':
+    case 'PROJECT_NOT_FOUND':
+    case 'WORK_ITEM_NOT_FOUND':
+    case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
     case 'ATTACHMENT_NOT_FOUND':
     case 'SESSION_NOT_FOUND':
@@ -160,6 +172,25 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.savedLimit';
     case 'ISSUES_LIMIT':
       return 'failure.issuesLimit';
+    case 'PROJECTS_LIMIT':
+      return 'failure.projectsLimit';
+    case 'WORK_ITEMS_LIMIT':
+      return 'failure.workItemsLimit';
+    case 'PROJECT_ITEMS_LIMIT':
+      return 'failure.projectItemsLimit';
+    case 'TEMPLATES_LIMIT':
+      return 'failure.templatesLimit';
+    case 'PROJECT_SHAPE_LIMIT':
+      return 'failure.projectShapeLimit';
+    // A gate (D-364): the way on is to finish, or drop as not needed, what is open in the stage.
+    case 'STAGE_HAS_OPEN_ITEMS':
+      return 'failure.stageHasOpenItems';
+    case 'CONTAINER_DONE':
+      return 'failure.containerDone';
+    case 'TYPE_IN_USE':
+      return 'failure.typeInUse';
+    case 'STATUS_IN_USE':
+      return 'failure.statusInUse';
     case 'PINS_LIMIT':
       return 'failure.pinsLimit';
     case 'BOOKMARKS_LIMIT':

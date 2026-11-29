@@ -2843,6 +2843,18 @@ export const en = {
   'failure.deletionStarted':
     'Too late: the workspace is already being erased, and its deletion can no longer be taken back.',
   'failure.issuesLimit': 'This workspace holds as many issues as it may. Delete some first.',
+  'failure.projectsLimit':
+    'This workspace holds as many projects as it may. Archive or delete some first.',
+  'failure.workItemsLimit': 'This workspace holds as many items as it may. Delete some first.',
+  'failure.projectItemsLimit':
+    'This project holds as many items as it may. Delete some, or move them to another project.',
+  'failure.templatesLimit': 'This workspace holds as many templates as it may. Delete one first.',
+  'failure.projectShapeLimit': 'A project has at most twelve types and twelve statuses.',
+  'failure.stageHasOpenItems':
+    'This stage still has open items. Finish them, or mark them not needed, first.',
+  'failure.containerDone': 'This stage is done. Reopen the stage first.',
+  'failure.typeInUse': 'Items use this type, so it cannot be removed or changed that way.',
+  'failure.statusInUse': 'Items use this status, so it cannot be removed or changed that way.',
   'failure.generic': 'Something went wrong on our side. Try again in a moment.',
   'failure.signOut': 'Couldn’t sign you out.',
   'failure.copy': 'Couldn’t copy. Select the text and copy it yourself.',

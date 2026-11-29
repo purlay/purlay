@@ -4,7 +4,7 @@
  */
 import { OverviewQuery, type ProjectOverview } from '@purlay/types';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
+import { snapshotOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import { requireSession } from '../../../ingress/http/session';
 import { queryOf, validated } from '../../../ingress/http/validate';
@@ -22,8 +22,9 @@ export const getProjectOverview = async (
   const query = validated(OverviewQuery, queryOf(new URL(request.url)));
   const today = parseToday(query.today, clock.now());
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  // One transaction, so the projects and the items they are read with are one moment's.
-  return await atomicallyOn(database)(
+  // One snapshot, so the projects, their items and the counts are read as the database was at one moment, whatever an
+  // item's write commits between the statements.
+  return await snapshotOn(database)(
     async (transaction) => await overviewOf(transaction, context, today),
   );
 };

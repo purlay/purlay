@@ -451,7 +451,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-routes-not-in-its-manifest',
     why: 'a process that does not run projects serves its routes, whose table may not exist, instead of the 404 of any unknown path (D-250, D-254)',
     file: 'apps/api/src/features/projects/module.ts',
-    find: "    routes: [\n      '/api/workspaces/:workspaceId/work-items',\n      '/api/workspaces/:workspaceId/work-items/**',\n      '/api/workspaces/:workspaceId/projects',\n      '/api/workspaces/:workspaceId/projects/**',\n    ],",
+    find: "    routes: [\n      '/api/workspaces/:workspaceId/work-items',\n      '/api/workspaces/:workspaceId/work-items/**',\n      '/api/workspaces/:workspaceId/projects',\n      '/api/workspaces/:workspaceId/projects/**',\n      '/api/workspaces/:workspaceId/project-overview',\n    ],",
     replace: '    routes: [],',
     tests: [
       'apps/api/src/ingress/http/route-ownership.test.ts',

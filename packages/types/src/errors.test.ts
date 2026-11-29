@@ -57,6 +57,17 @@ describe('the error contract', () => {
     expect(statusFor('STATUS_IN_USE')).toBe(409);
   });
 
+  test('the refusals of a gate are 409, and a stage with open items says how many', () => {
+    expect(statusFor('STAGE_HAS_OPEN_ITEMS')).toBe(409);
+    expect(statusFor('CONTAINER_DONE')).toBe(409);
+    const body = { code: 'STAGE_HAS_OPEN_ITEMS', message: 'Open items.', details: { open: 2 } };
+    expect(Value.Check(AppErrorBody, body)).toBe(true);
+    expect(Value.Check(AppErrorBody, { ...body, details: { open: 0 } })).toBe(false);
+    expect(Value.Check(AppErrorBody, { code: 'STAGE_HAS_OPEN_ITEMS', message: 'Open.' })).toBe(
+      false,
+    );
+  });
+
   test('every code has a status, and it is one API.md allows', () => {
     expect(codes.length).toBeGreaterThan(0);
     // The table was read: a pattern that matched nothing would allow nothing and

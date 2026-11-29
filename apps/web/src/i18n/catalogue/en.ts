@@ -2864,6 +2864,9 @@ export const en = {
     'Items have this type, so it stays, and so does whether it holds other items. Move the items first.',
   'failure.statusInUse':
     'Items have this status, so it stays, open or done as it is. Move the items first.',
+  'failure.stageHasOpenItems':
+    'Some items in this stage are still open. Finish them, or mark them not needed, first.',
+  'failure.containerDone': 'This stage is done. Reopen the stage first.',
   'failure.generic': 'Something went wrong on our side. Try again in a moment.',
   'failure.signOut': 'Couldn’t sign you out.',
   'failure.copy': 'Couldn’t copy. Select the text and copy it yourself.',

@@ -2851,6 +2851,9 @@ export const tr = {
     'Bu türde işler var; tür ve başka işleri içerip içermediği değiştirilemez. Önce işleri taşıyın.',
   'failure.statusInUse':
     'Bu durumda işler var; durum ve açık ya da bitti oluşu değiştirilemez. Önce işleri taşıyın.',
+  'failure.stageHasOpenItems':
+    'Bu aşamada hâlâ açık işler var. Önce onları bitirin ya da gerekmiyor olarak işaretleyin.',
+  'failure.containerDone': 'Bu aşama bitti. Önce aşamayı yeniden açın.',
   'failure.generic': 'Bizim tarafta bir şey ters gitti. Birazdan tekrar deneyin.',
   'failure.signOut': 'Oturum kapatılamadı.',
   'failure.copy': 'Kopyalanamadı. Metni seçip kendiniz kopyalayın.',

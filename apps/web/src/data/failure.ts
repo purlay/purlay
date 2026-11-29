@@ -41,6 +41,8 @@ export type FailureKey =
   | 'failure.projectShapeLimit'
   | 'failure.typeInUse'
   | 'failure.statusInUse'
+  | 'failure.stageHasOpenItems'
+  | 'failure.containerDone'
   | 'failure.savedLimit'
   | 'failure.pinsLimit'
   | 'failure.bookmarksLimit'
@@ -177,6 +179,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.typeInUse';
     case 'STATUS_IN_USE':
       return 'failure.statusInUse';
+    case 'STAGE_HAS_OPEN_ITEMS':
+      return 'failure.stageHasOpenItems';
+    case 'CONTAINER_DONE':
+      return 'failure.containerDone';
     case 'PINS_LIMIT':
       return 'failure.pinsLimit';
     case 'BOOKMARKS_LIMIT':

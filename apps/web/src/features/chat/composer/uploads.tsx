@@ -334,6 +334,8 @@ const uploadRefusal = (
     case 'PROJECT_SHAPE_LIMIT':
     case 'TYPE_IN_USE':
     case 'STATUS_IN_USE':
+    case 'STAGE_HAS_OPEN_ITEMS':
+    case 'CONTAINER_DONE':
     case 'USER_NOT_FOUND':
     case 'VALIDATION_FAILED':
     case 'WEBHOOK_SIGNATURE_INVALID':

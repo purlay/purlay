@@ -13,6 +13,7 @@ import {
 } from '@purlay/db';
 import { WORK_ITEMS_PER_PROJECT_MAX, WORK_ITEMS_PER_WORKSPACE_MAX } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
+import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
 import { AppError } from '../../../platform/errors';
@@ -34,6 +35,9 @@ const noInbox: NotificationSink = {
 
 /** A move that keeps the item's state is no change of status, so it tells the build nothing. */
 const noFacts: FactPublisher = () => Promise.reject(new Error('a move publishes no fact here'));
+
+/** Nothing here passes a gate, so no permission is asked. */
+const noPermissions = permissionTable([]);
 
 let cloned: ClonedDatabase;
 
@@ -164,6 +168,7 @@ describe('integration: making work items at the cap, together', () => {
           transaction,
           fixedClock(NOW),
           context,
+          noPermissions,
           itemId,
           { projectId: project.id },
           noInbox,

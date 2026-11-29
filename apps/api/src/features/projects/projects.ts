@@ -45,10 +45,7 @@ import {
 } from './shape';
 import { shippedTemplate } from './shipped-templates';
 import { rowsFromTemplate, wordsIn } from './template-copy';
-import { PROJECTS_DELETE_ANY, isAssignable } from './work-items';
-
-/** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
-export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
+import { PROJECTS_CLOSE_ANY_STAGE, PROJECTS_DELETE_ANY, isAssignable } from './work-items';
 
 const projectNotFound = (): AppError =>
   new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });

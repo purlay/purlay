@@ -12,6 +12,7 @@ import {
   type ClonedDatabase,
 } from '@purlay/db';
 import { fixedClock } from '../../../platform/clock';
+import { permissionTable } from '../../../platform/module-kit/permissions';
 import { NO_LOG } from '../../../platform/events';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
@@ -35,6 +36,9 @@ afterAll(async () => {
 
 /** An assignment is no change of status, so it tells the build nothing. */
 const noFacts: FactPublisher = () => Promise.reject(new Error('an assignment publishes no fact'));
+
+/** Nothing here passes a gate, so no permission is asked. */
+const noPermissions = permissionTable([]);
 
 const sink: NotificationSink = notificationSink({
   module: 'projects',
@@ -91,6 +95,7 @@ describe('integration: an assignment and its notice, together', () => {
           transaction,
           fixedClock(NOW),
           context,
+          noPermissions,
           made.id,
           { assigneeId: bob },
           sink,
@@ -133,6 +138,7 @@ describe('integration: an assignment and its notice, together', () => {
         transaction,
         fixedClock(NOW),
         context,
+        noPermissions,
         made.id,
         { assigneeId: bob },
         broken,
@@ -162,6 +168,7 @@ describe('integration: an assignment and its notice, together', () => {
           transaction,
           fixedClock(NOW),
           context,
+          noPermissions,
           made.id,
           { assigneeId: bob },
           sink,

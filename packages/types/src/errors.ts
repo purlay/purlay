@@ -140,6 +140,10 @@ export const ErrorCode = Type.Union([
   Type.Literal('TYPE_IN_USE'),
   /** A status an item has cannot be removed, nor can its category change (D-364). */
   Type.Literal('STATUS_IN_USE'),
+  /** A container closed while some of its items are still open: a gate is passed once they are done (D-364). */
+  Type.Literal('STAGE_HAS_OPEN_ITEMS'),
+  /** An item put in, or reopened in, a container that is done: the container is reopened first (D-364). */
+  Type.Literal('CONTAINER_DONE'),
   /**
    * Resolving a message that cannot be resolved: a reply (only roots resolve), or a
    * root nobody has replied to (a resolved thread has at least one reply, I-8).
@@ -397,6 +401,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   PROJECT_SHAPE_LIMIT: 409,
   TYPE_IN_USE: 409,
   STATUS_IN_USE: 409,
+  STAGE_HAS_OPEN_ITEMS: 409,
+  CONTAINER_DONE: 409,
   THREAD_NOT_RESOLVABLE: 409,
   ACCOUNT_EMAIL_CONFLICT: 409,
   GITHUB_ACCOUNT_TAKEN: 409,
@@ -567,6 +573,12 @@ export const PasswordRejectedDetails = Type.Object({
 });
 export type PasswordRejectedDetails = Static<typeof PasswordRejectedDetails>;
 
+/** How many of a container's items are still open when its close was refused (`409 STAGE_HAS_OPEN_ITEMS`). */
+export const StageHasOpenItemsDetails = Type.Object({
+  open: Type.Integer({ minimum: 1 }),
+});
+export type StageHasOpenItemsDetails = Static<typeof StageHasOpenItemsDetails>;
+
 export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
@@ -615,6 +627,11 @@ export const AppErrorBody = Type.Union([
     details: PasswordRejectedDetails,
   }),
   Type.Object({
+    code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),
+    message: Type.String(),
+    details: StageHasOpenItemsDetails,
+  }),
+  Type.Object({
     // Derived, so the codes are listed once. A new code lands here automatically
     // rather than in a second list somebody has to remember to update.
     code: Type.Exclude(
@@ -629,6 +646,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('SERVER_CHANGE_REFUSED'),
         Type.Literal('CLIENT_TOO_OLD'),
         Type.Literal('PASSWORD_REJECTED'),
+        Type.Literal('STAGE_HAS_OPEN_ITEMS'),
       ]),
     ),
     message: Type.String(),

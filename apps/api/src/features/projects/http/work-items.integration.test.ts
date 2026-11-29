@@ -1680,4 +1680,264 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       expect((await call('PATCH', path, ada, { dueOn: null })).body).toMatchObject({ dueOn: null });
     });
   });
+
+  describe('gates (design §6.6, §6.7)', () => {
+    const stateOf = async (db: Executor, itemId: string): Promise<string | undefined> =>
+      (
+        await db
+          .selectFrom('work_items')
+          .select('state')
+          .where('id', '=', itemId)
+          .executeTakeFirst()
+      )?.state;
+
+    test('a stage with an open item does not close, says how many are open, and closes once the item is not needed', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const stage = await make(call, w, ada, {
+          title: 'Aşama 1',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const open = await make(call, w, ada, {
+          title: 'Açık iş',
+          projectId: project.id,
+          parentId: stage.id,
+        });
+        await make(call, w, ada, {
+          title: 'Bitmiş iş',
+          projectId: project.id,
+          parentId: stage.id,
+          statusId: statusNamed(project, 'Done'),
+        });
+        const stagePath = `${w.path}/${stage.id}`;
+        for (const change of [{ state: 'done' }, { status: statusNamed(project, 'Not needed') }]) {
+          const refused = await call('PATCH', stagePath, ada, change);
+          expect({ change, status: refused.status, body: refused.body }).toEqual({
+            change,
+            status: 409,
+            body: {
+              error: {
+                code: 'STAGE_HAS_OPEN_ITEMS',
+                message: expect.any(String) as string,
+                details: { open: 1 },
+              },
+            },
+          });
+        }
+        expect(await stateOf(db, stage.id)).toBe('open');
+        // Within the open statuses a stage only moves along; nothing is passed.
+        const along = await call('PATCH', stagePath, ada, {
+          status: statusNamed(project, 'In progress'),
+        });
+        expect(along.status).toBe(200);
+        const dropped = await call('PATCH', `${w.path}/${open.id}`, ada, {
+          status: statusNamed(project, 'Not needed'),
+        });
+        expect(dropped.body).toMatchObject({ state: 'done' });
+        const closed = await call('PATCH', stagePath, ada, { state: 'done' });
+        expect([closed.status, closed.body]).toEqual([
+          200,
+          expect.objectContaining({ state: 'done' }),
+        ]);
+      });
+    });
+
+    test('a done stage takes no new item and reopens none of its own, until it is reopened; what passes no gate still changes', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const stage = await make(call, w, ada, {
+          title: 'Stage',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const child = await make(call, w, ada, {
+          title: 'Child',
+          projectId: project.id,
+          parentId: stage.id,
+          statusId: statusNamed(project, 'Done'),
+        });
+        const loose = await make(call, w, ada, { title: 'Loose', projectId: project.id });
+        const stagePath = `${w.path}/${stage.id}`;
+        const childPath = `${w.path}/${child.id}`;
+        expect((await call('PATCH', stagePath, ada, { state: 'done' })).status).toBe(200);
+        const refusals: [string, string, string, Readonly<Record<string, unknown>>][] = [
+          [
+            'POST',
+            w.path,
+            'a new open item',
+            { title: 'New', projectId: project.id, parentId: stage.id },
+          ],
+          [
+            'POST',
+            w.path,
+            'a new done item',
+            {
+              title: 'New',
+              projectId: project.id,
+              parentId: stage.id,
+              statusId: statusNamed(project, 'Done'),
+            },
+          ],
+          ['PATCH', childPath, 'its child reopened by state', { state: 'open' }],
+          [
+            'PATCH',
+            childPath,
+            'its child reopened by status',
+            { status: statusNamed(project, 'In progress') },
+          ],
+          ['PATCH', `${w.path}/${loose.id}`, 'an item put in it', { parentId: stage.id }],
+        ];
+        for (const [method, path, what, body] of refusals) {
+          const answer = await call(method, path, ada, body);
+          expect({ what, status: answer.status, code: code(answer) }).toEqual({
+            what,
+            status: 409,
+            code: 'CONTAINER_DONE',
+          });
+        }
+        expect(await stateOf(db, child.id)).toBe('done');
+        const under = await db
+          .selectFrom('work_items')
+          .select('id')
+          .where('parent_id', '=', stage.id)
+          .execute();
+        expect(under.map((row) => row.id)).toEqual([child.id]);
+        // A done child may be reworded and moved between done statuses; that opens nothing.
+        expect(
+          (await call('PATCH', childPath, ada, { title: 'Yeniden adlandırıldı' })).status,
+        ).toBe(200);
+        expect(
+          (await call('PATCH', childPath, ada, { status: statusNamed(project, 'Not needed') }))
+            .status,
+        ).toBe(200);
+        expect((await call('PATCH', stagePath, ada, { state: 'open' })).status).toBe(200);
+        expect((await call('PATCH', childPath, ada, { state: 'open' })).body).toMatchObject({
+          state: 'open',
+          parentId: stage.id,
+        });
+        expect(
+          (await call('PATCH', `${w.path}/${loose.id}`, ada, { parentId: stage.id })).status,
+        ).toBe(200);
+      });
+    });
+
+    test('the lead closes and reopens a stage, an admin or the owner too; another member is refused both ways, and with no lead only an admin or the owner may', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, {
+          ada: 'owner',
+          lea: 'member',
+          bob: 'member',
+          dee: 'admin',
+        });
+        const [ada, lea, bob, dee] = [
+          person(w, 'ada'),
+          person(w, 'lea'),
+          person(w, 'bob'),
+          person(w, 'dee'),
+        ];
+        const project = await aShapedProject(call, w, ada);
+        const projectPath = `/api/workspaces/${w.id}/projects/${project.id}`;
+        expect((await call('PATCH', projectPath, ada, { leadId: lea.userId })).status).toBe(200);
+        const stage = await make(call, w, bob, {
+          title: 'Stage',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const path = `${w.path}/${stage.id}`;
+        const asks = async (
+          who: SignedInUser,
+          state: 'open' | 'done',
+        ): Promise<readonly [number, unknown]> => {
+          const answer = await call('PATCH', path, who, { state });
+          return [answer.status, code(answer)];
+        };
+        expect(await asks(bob, 'done')).toEqual([403, 'FORBIDDEN']);
+        expect(await stateOf(db, stage.id)).toBe('open');
+        expect(await asks(lea, 'done')).toEqual([200, undefined]);
+        expect(await asks(bob, 'open')).toEqual([403, 'FORBIDDEN']);
+        expect(await stateOf(db, stage.id)).toBe('done');
+        expect(await asks(lea, 'open')).toEqual([200, undefined]);
+        expect(await asks(dee, 'done')).toEqual([200, undefined]);
+        expect(await asks(ada, 'open')).toEqual([200, undefined]);
+        // What passes no gate is any member's: the stage's words, and its place among the open statuses.
+        expect(
+          (
+            await call('PATCH', path, bob, {
+              title: 'Renamed',
+              status: statusNamed(project, 'In progress'),
+            })
+          ).status,
+        ).toBe(200);
+        expect((await call('PATCH', projectPath, ada, { leadId: null })).status).toBe(200);
+        expect(await asks(lea, 'done')).toEqual([403, 'FORBIDDEN']);
+        expect(await asks(bob, 'done')).toEqual([403, 'FORBIDDEN']);
+        expect(await asks(dee, 'done')).toEqual([200, undefined]);
+        expect(await asks(lea, 'open')).toEqual([403, 'FORBIDDEN']);
+        expect(await asks(ada, 'open')).toEqual([200, undefined]);
+        // An item that is no container is anybody's to finish.
+        const task = await make(call, w, ada, { title: 'Task', projectId: project.id });
+        expect((await call('PATCH', `${w.path}/${task.id}`, bob, { state: 'done' })).status).toBe(
+          200,
+        );
+      });
+    });
+
+    test('deleting a stage deletes its items, and the trail records the stage with how many went with it', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const stage = await make(call, w, ada, {
+          title: 'Stage',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const empty = await make(call, w, ada, {
+          title: 'Empty stage',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const children = [
+          await make(call, w, ada, { title: 'One', projectId: project.id, parentId: stage.id }),
+          await make(call, w, ada, {
+            title: 'Two',
+            projectId: project.id,
+            parentId: stage.id,
+            statusId: statusNamed(project, 'Done'),
+          }),
+        ];
+        const kept = await make(call, w, ada, { title: 'Kept', projectId: project.id });
+        expect((await call('DELETE', `${w.path}/${stage.id}`, ada)).status).toBe(204);
+        expect((await call('DELETE', `${w.path}/${empty.id}`, ada)).status).toBe(204);
+        expect((await call('DELETE', `${w.path}/${kept.id}`, ada)).status).toBe(204);
+        const left = await db
+          .selectFrom('work_items')
+          .select('id')
+          .where('id', 'in', [stage.id, ...children.map((child) => child.id)])
+          .execute();
+        expect(left).toEqual([]);
+        const trail = await db
+          .selectFrom('audit_log')
+          .select(['target_id', 'metadata'])
+          .where('workspace_id', '=', w.id)
+          .where('action', '=', 'work_item.deleted')
+          .orderBy('id')
+          .execute();
+        expect(trail).toEqual([
+          { target_id: stage.id, metadata: { children: '2' } },
+          { target_id: empty.id, metadata: { children: '0' } },
+          { target_id: kept.id, metadata: {} },
+        ]);
+      });
+    });
+  });
 });

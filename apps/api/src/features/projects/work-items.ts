@@ -8,12 +8,15 @@
  *   It moves between projects by category and position (`move.ts`, design §6.1), and a project holds at most
  *   `WORK_ITEMS_PER_PROJECT_MAX`, counted under the workspace's row lock as the workspace's own count is.
  * - **A change of status** tells the build (`projects.item-status-changed`) in the change's own transaction.
+ * - **Every container is a gate** (design §6.6): it closes only once none of its items is open, and while it is closed nothing is
+ *   put in it or reopened in it. Passing a gate, either way, is for the project's lead or whoever holds
+ *   `projects.close-any-stage`; with no lead, only the latter (design §6.7).
  * - **The assignee is a current member** of the workspace, or a guest whose live access lets them into projects, checked
  *   under the membership row's share lock so a member removed at that moment is not assigned. One who leaves later is
  *   taken off the open items when the core's fact of it is delivered (`facts.ts`, D-355).
  * - **An assignee is told** in the core's inbox, in the same transaction as the assignment (D-286): the notice is committed with
  *   the assignment or not at all, and the caller announces what was written once it has committed.
- * - **Only its creator, or an owner or admin, deletes it.** Deleting is for real.
+ * - **Only its creator, or an owner or admin, deletes it.** Deleting is for real, and a container's items go with it.
  */
 import { Value } from '@sinclair/typebox/value';
 import {
@@ -185,6 +188,8 @@ const requireAssignable = async (
     throw invalid('assigneeId', 'Choose a current member of this workspace.');
 };
 
+const forbidden = (message: string): AppError => new AppError({ code: 'FORBIDDEN', message });
+
 /** What the trail says of an item: who, what, which one, and for a change from what to what — never its words. */
 const audit = (
   context: WorkspaceContext,
@@ -327,7 +332,8 @@ const holdsOthers = (shape: Shape, typeId: string | null): boolean =>
 
 /**
  * A parent is an item of the same project whose type holds others, and only an item that holds none sits in one: nesting is two
- * levels (design §6.1). Read under a key-share lock, so it is not deleted between this read and the write that names it.
+ * levels (design §6.1). Read under a share lock, so it is not deleted between this read and the write that names it; the same
+ * lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked for in two strengths.
  */
 const requireParent = async (
   transaction: ProjectsTx,
@@ -343,10 +349,42 @@ const requireParent = async (
     .select('project_types.contains')
     .where('work_items.id', '=', parentId)
     .where('work_items.project_id', '=', projectId)
-    .forKeyShare()
+    .forShare()
     .executeTakeFirst();
   if (parent === undefined) throw invalid('parentId', 'Choose an item of the same project.');
   if (!parent.contains) throw invalid('parentId', 'Choose an item whose type holds others.');
+};
+
+/**
+ * The gate an item's write passes (design §6.6): put in a container it was not in, or reopened in one, it needs the container
+ * open. The container is read under a share lock, which conflicts with the lock for update its close takes before it counts
+ * its open items (`passContainerGate`): whichever asks second waits for the other's commit and then reads what it wrote, so a
+ * close and this write never both pass.
+ *
+ * Rows are always taken in one order, so no two writes wait for each other in a circle: the workspace's row (a make, a move:
+ * `lockWorkspace`), then the item's own, then its container's. A close takes the workspace's only when it also moves, then the
+ * container's, and never an item's; a delete takes a container's items before the container (`deleteWorkItem`).
+ */
+const requireOpenParent = async (
+  transaction: ProjectsTx,
+  before: Place | null,
+  after: Place,
+): Promise<void> => {
+  if (after.parent_id === null) return;
+  const joins = before?.parent_id !== after.parent_id;
+  const reopens = before?.state === 'done' && after.state === 'open';
+  if (!joins && !reopens) return;
+  const parent = await transaction
+    .selectFrom('work_items')
+    .select('state')
+    .where('id', '=', after.parent_id)
+    .forShare()
+    .executeTakeFirstOrThrow();
+  if (parent.state === 'done')
+    throw new AppError({
+      code: 'CONTAINER_DONE',
+      message: 'The stage this item is in is done. Reopen the stage first.',
+    });
 };
 
 const NO_PROJECT = { project_id: null, type_id: null, status_id: null, parent_id: null } as const;
@@ -377,13 +415,15 @@ const placeOfNew = async (
       : statusOf(shape, input.statusId, 'statusId');
   if (input.parentId !== undefined)
     await requireParent(transaction, shape.projectId, input.parentId, type.contains);
-  return {
+  const place: Place = {
     project_id: shape.projectId,
     type_id: type.id,
     status_id: status.id,
     parent_id: input.parentId ?? null,
     state: status.category,
   };
+  await requireOpenParent(transaction, null, place);
+  return place;
 };
 
 export const createWorkItem = async (
@@ -587,7 +627,50 @@ const placeAfter = async (
       );
     place = { ...place, parent_id: input.parentId };
   }
+  await requireOpenParent(transaction, before, place);
   return place;
+};
+
+/** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
+export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
+
+/**
+ * The gate a container's change of state passes (design §6.6, §6.7): only the project's lead, or whoever holds the permission
+ * to pass any, closes or reopens it, and it closes only with none of its items open. The container's row is locked for update
+ * by then (`updateWorkItem`), so an item's write that reads it open has committed and is counted here, or waits for this
+ * change and then reads it done (`requireOpenParent`).
+ */
+const passContainerGate = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  before: ItemRow,
+  after: Place,
+): Promise<void> => {
+  if (after.state === before.state || after.type_id === null) return;
+  const gate = await transaction
+    .selectFrom('project_types')
+    .innerJoin('projects', 'projects.id', 'project_types.project_id')
+    .select(['project_types.contains', 'projects.lead_id'])
+    .where('project_types.id', '=', after.type_id)
+    .executeTakeFirstOrThrow();
+  if (!gate.contains) return;
+  if (gate.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE))
+    throw forbidden('Only the project’s lead, or an owner or an admin, can close or reopen this.');
+  if (after.state === 'open') return;
+  const held = await transaction
+    .selectFrom('work_items')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('parent_id', '=', before.id)
+    .where('state', '=', 'open')
+    .executeTakeFirstOrThrow();
+  const open = Number(held.count);
+  if (open > 0)
+    throw new AppError({
+      code: 'STAGE_HAS_OPEN_ITEMS',
+      message: 'Some of its items are still open: finish them, or mark them not needed, first.',
+      details: { open },
+    });
 };
 
 const statusNameOf = async (
@@ -646,6 +729,7 @@ export const updateWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
+  permissions: PermissionTable,
   itemId: string,
   input: UpdateWorkItemRequest,
   inbox: NotificationSink,
@@ -675,6 +759,7 @@ export const updateWorkItem = async (
     .executeTakeFirst();
   if (before === undefined) throw itemNotFound();
   const place = await placeAfter(transaction, context, before, input);
+  await passContainerGate(transaction, context, permissions, before, place);
   const row = await transaction
     .updateTable('work_items')
     .set({
@@ -734,6 +819,27 @@ const mayDelete = (
   createdBy: string | null,
 ): boolean => permissions.holds(context.role, PROJECTS_DELETE_ANY) || createdBy === context.userId;
 
+/** How many items a container holds, which go with it; `null` for an item that is no container. */
+const childrenOf = async (
+  transaction: ProjectsTx,
+  typeId: string | null,
+  itemId: string,
+): Promise<number | null> => {
+  if (typeId === null) return null;
+  const type = await transaction
+    .selectFrom('project_types')
+    .select('contains')
+    .where('id', '=', typeId)
+    .executeTakeFirstOrThrow();
+  if (!type.contains) return null;
+  const held = await transaction
+    .selectFrom('work_items')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('parent_id', '=', itemId)
+    .executeTakeFirstOrThrow();
+  return Number(held.count);
+};
+
 export const deleteWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -742,9 +848,19 @@ export const deleteWorkItem = async (
   itemId: string,
 ): Promise<void> => {
   requireItemId(itemId);
+  // A container's items are deleted with it, and an item's write locks the item and then its container (`requireOpenParent`):
+  // so the items are locked here first, in that same order, and the two never wait for each other in a circle.
+  await transaction
+    .selectFrom('work_items')
+    .select('id')
+    .where('parent_id', '=', itemId)
+    .where('workspace_id', '=', context.workspaceId)
+    .orderBy('id')
+    .forUpdate()
+    .execute();
   const item = await transaction
     .selectFrom('work_items')
-    .select('created_by')
+    .select(['created_by', 'type_id'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
     .forUpdate()
@@ -756,6 +872,16 @@ export const deleteWorkItem = async (
       message: 'Only the one who made an item, or an owner or an admin, can delete it.',
     });
   }
+  const children = await childrenOf(transaction, item.type_id, itemId);
   await transaction.deleteFrom('work_items').where('id', '=', itemId).execute();
-  await recordAudit(transaction, clock, audit(context, 'work_item.deleted', itemId));
+  await recordAudit(
+    transaction,
+    clock,
+    audit(
+      context,
+      'work_item.deleted',
+      itemId,
+      children === null ? {} : { children: String(children) },
+    ),
+  );
 };

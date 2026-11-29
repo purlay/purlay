@@ -79,9 +79,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-assignment-not-announced',
     why: 'an assignee is written a notice and their open tabs never read the inbox again (D-286)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: '    return await updateWorkItem(transaction, clock, context, itemId, input, inbox, publishFact);\n  });\n  await inbox.announce(told);\n',
-    replace:
-      '    return await updateWorkItem(transaction, clock, context, itemId, input, inbox, publishFact);\n  });\n  void told;\n',
+    find: '      publishFact,\n    );\n  });\n  await inbox.announce(told);\n',
+    replace: '      publishFact,\n    );\n  });\n  void told;\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -123,6 +122,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: '    .forNoKeyUpdate()\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/cap.concurrency.integration.test.ts'],
+  },
+  {
+    id: 'projects-child-write-skips-the-parent-lock',
+    why: 'an item reopened in a stage reads the stage open without locking it, while the stage closes over it: a closed gate is left over open work (design §6.6)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: "    .where('id', '=', after.parent_id)\n    .forShare()\n",
+    replace: "    .where('id', '=', after.parent_id)\n",
+    tests: ['apps/api/src/features/projects/http/gate.concurrency.integration.test.ts'],
   },
   {
     id: 'projects-create-not-audited',
@@ -193,8 +200,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-crosses-workspaces',
     why: 'an item is deleted through another workspace’s path by anybody who is an admin there (D-21, D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: "    .select('created_by')\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)",
-    replace: "    .select('created_by')\n    .where('id', '=', itemId)",
+    find: "    .select(['created_by', 'type_id'])\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)",
+    replace: "    .select(['created_by', 'type_id'])\n    .where('id', '=', itemId)",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -217,7 +224,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-not-audited',
     why: 'an item is deleted for good and the trail never says by whom (D-222, D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: "  await recordAudit(transaction, clock, audit(context, 'work_item.deleted', itemId));\n",
+    find: "  await recordAudit(\n    transaction,\n    clock,\n    audit(\n      context,\n      'work_item.deleted',\n      itemId,\n      children === null ? {} : { children: String(children) },\n    ),\n  );\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
@@ -295,6 +302,17 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "eb.fn<string>('purlay_fold', [column]),",
     replace: 'eb.ref(column),',
     tests: ['apps/api/src/features/projects/search.integration.test.ts'],
+  },
+  {
+    id: 'projects-gate-skips-the-open-child-count',
+    why: 'a stage closes while items in it are still open, so the overview calls a project on track over open work (design §6.6)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: '  if (open > 0)\n',
+    replace: '  if (open > 0 && false)\n',
+    tests: [
+      'apps/api/src/features/projects/http/work-items.integration.test.ts',
+      'apps/api/src/features/projects/http/gate.concurrency.integration.test.ts',
+    ],
   },
   {
     id: 'projects-limit-ignores-the-operators',

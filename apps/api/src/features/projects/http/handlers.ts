@@ -59,7 +59,7 @@ export const postWorkItem = async (
 
 /** `PATCH /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now; a change of status tells the build. */
 export const patchWorkItem = async (
-  { auth, database, clock, inbox, publishFact }: ModuleRouteDependencies<ProjectsDb>,
+  { auth, database, clock, inbox, publishFact, permissions }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   itemId: string,
@@ -70,7 +70,16 @@ export const patchWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const { item, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
-    return await updateWorkItem(transaction, clock, context, itemId, input, inbox, publishFact);
+    return await updateWorkItem(
+      transaction,
+      clock,
+      context,
+      permissions,
+      itemId,
+      input,
+      inbox,
+      publishFact,
+    );
   });
   await inbox.announce(told);
   return item;

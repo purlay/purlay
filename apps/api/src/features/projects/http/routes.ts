@@ -5,7 +5,13 @@
 import { Elysia, type AnyElysia } from 'elysia';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { ProjectsDb } from '../schema';
-import { listWorkItems, patchWorkItem, postWorkItem, removeWorkItem } from './handlers';
+import {
+  getWorkItem,
+  listWorkItems,
+  patchWorkItem,
+  postWorkItem,
+  removeWorkItem,
+} from './handlers';
 import { getProjectOverview } from './overview';
 import {
   getProject,
@@ -28,6 +34,11 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       set.status = 201;
       return item;
     })
+    .get(
+      '/api/workspaces/:workspaceId/work-items/:itemId',
+      async ({ request, params }) =>
+        await getWorkItem(context, request, params.workspaceId, params.itemId),
+    )
     .patch(
       '/api/workspaces/:workspaceId/work-items/:itemId',
       async ({ request, params, body }) =>

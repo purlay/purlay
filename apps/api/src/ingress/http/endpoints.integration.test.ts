@@ -260,6 +260,11 @@ const STEPS: readonly Step[] = [
     status: 200,
   },
   {
+    id: 'getWorkItem',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 200,
+  },
+  {
     id: 'updateWorkItem',
     spec: (c) => ({
       params: { workspaceId: c.workspaceId, itemId: c.itemId },

@@ -1039,6 +1039,13 @@ export const ENDPOINTS = [
     responses: { 201: WorkItem },
   }),
   read({
+    id: 'getWorkItem',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId',
+    auth: 'session',
+    responses: { 200: WorkItem },
+  }),
+  read({
     id: 'updateWorkItem',
     method: 'PATCH',
     path: '/api/workspaces/:workspaceId/work-items/:itemId',

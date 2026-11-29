@@ -623,6 +623,26 @@ export const workItemPage = async (
   };
 };
 
+/**
+ * One item of the workspace, by its id (design §6.6): as the list and a change answer it. Named by its id, an archived project's
+ * item is read as any other. One of another workspace, or an id that is no UUID, is not found, as one that never was.
+ */
+export const workItemOf = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  itemId: string,
+): Promise<WorkItem> => {
+  requireItemId(itemId);
+  const row = await executor
+    .selectFrom('work_items')
+    .select(ITEM_COLUMNS)
+    .where('id', '=', itemId)
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirst();
+  if (row === undefined) throw itemNotFound();
+  return toWorkItem(row);
+};
+
 /** What the move rule reads of an item: whether its type holds others, and whether it holds any now. */
 const movingOf = async (
   transaction: ProjectsTx,

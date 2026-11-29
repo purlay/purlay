@@ -189,6 +189,7 @@ describe('integration: work items over HTTP', () => {
       const routes: readonly (readonly [string, string, unknown?])[] = [
         ['GET', w.path],
         ['POST', w.path, { title: 'x' }],
+        ['GET', `${w.path}/${item.id}`],
         ['PATCH', `${w.path}/${item.id}`, { state: 'done' }],
         ['DELETE', `${w.path}/${item.id}`],
       ];
@@ -225,6 +226,7 @@ describe('integration: work items over HTTP', () => {
       const ada = person(a, 'ada');
       expect(((await call('GET', a.path, ada)).body as WorkItemPage).data).toEqual([]);
       for (const [method, body] of [
+        ['GET', undefined],
         ['PATCH', { title: 'Hijacked' }],
         ['DELETE', undefined],
       ] as const) {
@@ -240,6 +242,7 @@ describe('integration: work items over HTTP', () => {
           'WORK_ITEM_NOT_FOUND',
         );
         expect(code(await call('DELETE', `${a.path}/${id}`, ada))).toBe('WORK_ITEM_NOT_FOUND');
+        expect(code(await call('GET', `${a.path}/${id}`, ada))).toBe('WORK_ITEM_NOT_FOUND');
       }
       const kept = await db
         .selectFrom('work_items')
@@ -309,6 +312,33 @@ describe('integration: work items over HTTP', () => {
           status: 400,
         });
       }
+    });
+  });
+
+  test('one item is read by its id, for any member, as the list and the change answer it; gone, it is not found', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      const made = (
+        await call('POST', w.path, ada, {
+          title: 'Okunacak iş',
+          body: '# Notlar',
+          assigneeId: bob.userId,
+          dueOn: '2026-12-31',
+        })
+      ).body as WorkItem;
+      const read = await call('GET', `${w.path}/${made.id}`, bob);
+      expect(read.status).toBe(200);
+      expect(Value.Check(WorkItem, read.body)).toBe(true);
+      expect(read.body).toEqual(made);
+      const changed = (await call('PATCH', `${w.path}/${made.id}`, bob, { state: 'done' }))
+        .body as WorkItem;
+      expect((await call('GET', `${w.path}/${made.id}`, ada)).body).toEqual(changed);
+      expect(((await call('GET', w.path, ada)).body as WorkItemPage).data).toEqual([changed]);
+      expect((await call('DELETE', `${w.path}/${made.id}`, ada)).status).toBe(204);
+      const gone = await call('GET', `${w.path}/${made.id}`, ada);
+      expect([gone.status, code(gone)]).toEqual([404, 'WORK_ITEM_NOT_FOUND']);
     });
   });
 

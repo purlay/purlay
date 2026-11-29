@@ -214,7 +214,10 @@ const audit = (
  * Whether the workspace may hold one more, counted under the workspace's row locked so that two makes at the cap
  * cannot both be the last. A count and not bytes: see `WORK_ITEMS_PER_WORKSPACE_MAX`.
  */
-const lockWorkspace = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
+export const lockWorkspace = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+): Promise<void> => {
   await transaction
     .selectFrom('workspaces')
     .select('id')
@@ -376,7 +379,8 @@ const requireParent = async (
  *
  * This file's writes take rows in one order, so no two of them wait for each other in a circle: the workspace's row (a make,
  * a move: `lockWorkspace`), then the item's own, then its container's. A close takes the workspace's only when it also moves,
- * then the container's, and never an item's; a delete takes a container's items before the container (`deleteWorkItem`).
+ * then the container's, and never an item's; a delete takes a container's items before the container (`deleteWorkItem`). A
+ * project's delete takes them all in that order too, the workspace's first (`deleteProject`).
  */
 const requireOpenParent = async (
   transaction: ProjectsTx,

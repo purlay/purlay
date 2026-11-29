@@ -45,7 +45,12 @@ import {
 } from './shape';
 import { shippedTemplate } from './shipped-templates';
 import { rowsFromTemplate, wordsIn } from './template-copy';
-import { PROJECTS_CLOSE_ANY_STAGE, PROJECTS_DELETE_ANY, isAssignable } from './work-items';
+import {
+  PROJECTS_CLOSE_ANY_STAGE,
+  PROJECTS_DELETE_ANY,
+  isAssignable,
+  lockWorkspace,
+} from './work-items';
 
 const projectNotFound = (): AppError =>
   new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });
@@ -392,12 +397,29 @@ export const deleteProject = async (
   permissions: PermissionTable,
   projectId: string,
 ): Promise<void> => {
+  // Its items go with it, and an item's write takes the item before it asks for the project or a stage (`work-items.ts`). So the
+  // delete takes every row it will remove before it removes the project: the workspace's, which a make and a move take first;
+  // the project's, for no key update, which no item's write waits on, before its items, as the departure sweep takes them
+  // (`facts.ts`); then the items, those that hold no others before the stages, as a write takes an item before the stage it is
+  // in or is put in. Removing the project before its items were held, a write holding its item and reaching for the project
+  // waited on the delete while the delete's cascade waited on it, and one of the two failed.
+  await lockWorkspace(transaction, context);
   const project = await lockedProject(transaction, context, projectId);
   if (!mayDelete(permissions, context, project)) {
     throw forbidden(
       'Only the one who made a project, its lead, or an owner or an admin, can delete it.',
     );
   }
+  await transaction
+    .selectFrom('work_items')
+    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
+    .select('work_items.id')
+    .where('work_items.project_id', '=', project.id)
+    .where('work_items.workspace_id', '=', context.workspaceId)
+    .orderBy('project_types.contains')
+    .orderBy('work_items.id')
+    .forUpdate('work_items')
+    .execute();
   // Its items, types and statuses go with it, by their keys.
   await transaction.deleteFrom('projects').where('id', '=', project.id).execute();
   await recordAudit(transaction, clock, audit(context, 'project.deleted', project.id));

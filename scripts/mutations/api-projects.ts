@@ -214,6 +214,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-delete-holds-no-item-before-the-project',
+    why: 'a project is removed before its items are held, so a write holding one of its items and reaching for the project meets a deadlock, which a request answers with a 500 (design §6.6)',
+    file: 'apps/api/src/features/projects/projects.ts',
+    find: "    .forUpdate('work_items')\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/project-delete.concurrency.integration.test.ts'],
+  },
+  {
     id: 'projects-delete-ignores-a-ended-session',
     why: 'a session that ended after it was read still deletes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',

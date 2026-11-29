@@ -31,6 +31,8 @@ const POOL = 6;
 const ORIGIN = 'https://purlay.test';
 const clock = fixedClock(NOW);
 const TEST_MS = 60_000;
+/** The viewer's today the overview is asked with: the clock's own day. */
+const TODAY = NOW.toISOString().slice(0, 10);
 
 let cloned: ClonedDatabase;
 let pool: ReturnType<typeof createDatabase>;
@@ -99,9 +101,12 @@ const until = async (what: string, ready: () => boolean): Promise<void> => {
   }
 };
 
-/** Every request the projects routes answer, as a signed-in person who is not in the workspace makes it. */
-const asOutsider = async (path: string, method = 'GET', body?: unknown): Promise<number> =>
-  (await call(method, `/api/workspaces/${workspaceId}${path}`, body, outsider)).status;
+/** A projects route asked by a signed-in person who is not in the workspace: its status and its code. */
+const asOutsider = async (path: string, method = 'GET', body?: unknown): Promise<string> => {
+  const answer = await call(method, `/api/workspaces/${workspaceId}${path}`, body, outsider);
+  const { error } = answer.body as { error: { code: string } };
+  return `${String(answer.status)} ${error.code}`;
+};
 
 describe('integration: the share of the pool projects may take', () => {
   test('is a third of it, at least one and never all of it but for a pool of one', () => {
@@ -154,6 +159,13 @@ describe('integration: projects over the share of the pool', () => {
         });
         expect(sent.status).toBe(201);
         expect(settled).toHaveLength(requests - share);
+
+        // The share is the module's, not the route's: its other routes, the overview's snapshot among them, are refused too.
+        for (const path of ['/projects', `/project-overview?today=${TODAY}`]) {
+          const other = await call('GET', `/api/workspaces/${workspaceId}${path}`);
+          expect(other.status).toBe(503);
+          expect(other.body).toMatchObject({ error: { code: 'DATABASE_UNAVAILABLE' } });
+        }
       } finally {
         release();
         await lock;
@@ -191,14 +203,31 @@ describe('integration: projects over the share of the pool', () => {
           return call('GET', `/api/workspaces/${workspaceId}/work-items?project=none`);
         });
         await until('the share to be taken', () => started === share);
-        // The members' requests hold every slot, so a request that took one first would be refused as busy.
-        const statuses = [
+        // The members' requests hold every slot, so a request that took one first would be refused as busy. Each body is
+        // one the contract takes, as the contract is read before the membership.
+        const someId = messageId(NOW);
+        const answers = [
           await asOutsider('/work-items?project=none'),
           await asOutsider('/work-items', 'POST', { title: 'not theirs to make' }),
-          await asOutsider(`/work-items/${messageId(NOW)}`, 'PATCH', { title: 'x' }),
-          await asOutsider(`/work-items/${messageId(NOW)}`, 'DELETE'),
+          await asOutsider(`/work-items/${someId}`, 'PATCH', { title: 'x' }),
+          await asOutsider(`/work-items/${someId}`, 'DELETE'),
+          await asOutsider('/projects'),
+          await asOutsider('/projects', 'POST', { templateId: 'simple-list', name: 'not theirs' }),
+          await asOutsider(`/projects/${someId}`),
+          await asOutsider(`/projects/${someId}`, 'PATCH', { name: 'x' }),
+          await asOutsider(`/projects/${someId}`, 'DELETE'),
+          await asOutsider(`/projects/${someId}/types`, 'PUT', {
+            types: [{ name: 'Task', glyph: 'task', contains: false }],
+          }),
+          await asOutsider(`/projects/${someId}/statuses`, 'PUT', {
+            statuses: [
+              { name: 'To do', category: 'open' },
+              { name: 'Done', category: 'done' },
+            ],
+          }),
+          await asOutsider(`/project-overview?today=${TODAY}`),
         ];
-        expect(statuses).toEqual([404, 404, 404, 404]);
+        expect(answers).toEqual(answers.map(() => '404 WORKSPACE_NOT_FOUND'));
       } finally {
         release();
         await lock;

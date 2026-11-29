@@ -535,6 +535,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-today-takes-any-day',
+    why: 'a today two days from the server’s date is taken, so a client with a wrong clock reads every project a day early or late, and two people see two healths for one project (D-364, design §6.4)',
+    file: 'apps/api/src/features/projects/today.ts',
+    find: '  if (Math.abs(daysBetween(serverDay, raw)) > 1)\n',
+    replace: '  if (Math.abs(daysBetween(serverDay, raw)) > 2)\n',
+    tests: ['apps/api/src/features/projects/today.test.ts'],
+  },
+  {
     id: 'projects-update-crosses-workspaces',
     why: 'a member of two workspaces rewrites an item of the one they asked about through the other’s path, and a stranger who learns an id could too (D-21, D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',

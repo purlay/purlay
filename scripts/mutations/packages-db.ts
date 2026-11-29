@@ -639,6 +639,14 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/migration-sets.test.ts'],
   },
   {
+    id: 'retired-set-successor-not-applied',
+    why: 'a database that ran issues and is upgraded with MODULES=chat keeps a table named issues that no hook erases, purges or exports, and a later run with projects finds its rows under the old name (D-364)',
+    file: 'packages/db/src/migrator.ts',
+    find: '  const owed = new Set(recorded.flatMap((name) => RETIRED_SETS[prefixOf(name)] ?? []));\n',
+    replace: '  const owed = new Set<string>();\n',
+    tests: ['packages/db/src/projects-migration.integration.test.ts'],
+  },
+  {
     id: 'scratch-clone-forgets-random-identity',
     why: 'A source receives the same clone identifier on each allocation.',
     file: 'packages/db/src/scratch-databases.ts',

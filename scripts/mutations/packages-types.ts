@@ -378,6 +378,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-health-reads-overdue-items-before-a-missed-date',
+    why: 'a project whose stage is past its date is called at risk because some of its tasks are overdue too, and the meeting reads a late project as one that may still make it (D-364, design §6.4)',
+    file: 'packages/types/src/projects-health.ts',
+    find: '  if (miss !== null) {\n',
+    replace: '  if (miss !== null && overdueItems === 0) {\n',
+    tests: ['packages/types/src/projects-health.test.ts'],
+  },
+  {
     id: 'projects-title-takes-a-newline',
     why: 'a title spans lines or carries a bidi override, so one item reads as another in a list (D-254)',
     file: 'packages/types/src/projects.ts',

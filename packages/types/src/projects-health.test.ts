@@ -50,6 +50,22 @@ describe('late', () => {
     expect(health.daysOver).toBe(4);
   });
 
+  test('a missed date makes it late even with overdue tasks: late comes before at risk', () => {
+    const trial = stage({ title: 'Trial', dueOn: '2026-11-21', openChildren: 2 });
+    const health = projectHealth(
+      facts({
+        items: 3,
+        openItems: 3,
+        openTaskDueDates: [{ dueOn: '2026-11-20', count: 2 }],
+        openStages: [trial],
+      }),
+      TODAY,
+    );
+    expect(health.health).toBe('late');
+    expect(health.reason).toEqual({ code: 'stage_overdue', stage: 'Trial', date: '2026-11-21' });
+    expect(health.overdueItems).toBe(2);
+  });
+
   test('with two missed dates the earliest is the row’s date', () => {
     const plan = stage({ title: 'Plan', dueOn: '2026-11-20' });
     const health = projectHealth(

@@ -391,6 +391,9 @@ describe('integration: upgrading from the previous release', () => {
         'chat/0022_urgent_message_repeats',
         'projects/0001_projects',
         'projects/0002_projects_search',
+        'projects/0003_projects_tables',
+        'projects/0004_projects_indexes',
+        'projects/0005_projects_keys',
       ]);
       const urgent = await sql<{ urgent_messages_enabled: boolean }>`
         select urgent_messages_enabled from workspaces where id = ${workspace}`.execute(db);
@@ -521,6 +524,9 @@ describe('integration: the contract release on a database that has run the expan
         'chat/0022_urgent_message_repeats',
         'projects/0001_projects',
         'projects/0002_projects_search',
+        'projects/0003_projects_tables',
+        'projects/0004_projects_indexes',
+        'projects/0005_projects_keys',
       ]);
 
       expect(await columnsOfAttachments(db)).toEqual([
@@ -1383,6 +1389,41 @@ describe('integration: the core forgets the id issues', () => {
           await sql.raw(statement).execute(db);
         }
         expect(await digests()).toEqual(once);
+      } finally {
+        await db.destroy();
+      }
+    },
+    CLONE_HOOK_MS,
+  );
+
+  test(
+    'more twins than a batch holds: every issues grant and quota goes, every projects one stays, nothing collides',
+    async () => {
+      const db = open(await emptyDatabase(), '-c synchronous_commit=off');
+      try {
+        const previous = copiedBelow(MIGRATIONS_DIRECTORY, ABSORB_ISSUES);
+        expect((await migrateToLatest(db, previous)).error).toBeUndefined();
+        const at = new Date('2026-11-20T09:00:00.000Z');
+        // Past one batch of the file (a thousand rows): twins the first round's delete has not reached yet.
+        await sql`insert into workspaces (name, slug)
+          select 'Çalışma ' || n, 'ikiz-' || n from generate_series(1, 1500) as n`.execute(db);
+        await sql`insert into workspace_modules (workspace_id, module, state, source, changed_at)
+          select id, module, 'on', 'operator', ${at} from workspaces, (values ('issues'), ('projects')) as m(module)`.execute(
+          db,
+        );
+        await sql`insert into workspace_quotas (workspace_id, kind, limit_value, reason, changed_at)
+          select id, kind, 10, 'ikiz', ${at} from workspaces, (values ('issues:rows'), ('projects:items')) as k(kind)`.execute(
+          db,
+        );
+        expect((await migrateToLatest(db)).error).toBeUndefined();
+        const left = await sql<{ grants: string; quotas: string; issues: string }>`
+          select (select count(*) from workspace_modules where module = 'projects')::text as grants,
+                 (select count(*) from workspace_quotas where kind = 'projects:items')::text as quotas,
+                 ((select count(*) from workspace_modules where module = 'issues')
+                  + (select count(*) from workspace_quotas where kind = 'issues:rows'))::text as issues`.execute(
+          db,
+        );
+        expect(left.rows).toEqual([{ grants: '1500', quotas: '1500', issues: '0' }]);
       } finally {
         await db.destroy();
       }

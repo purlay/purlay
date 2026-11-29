@@ -20,9 +20,14 @@ BEGIN
        AND workspace_id IN (SELECT old.workspace_id FROM workspace_modules AS old
                               JOIN workspace_modules AS twin ON twin.workspace_id = old.workspace_id AND twin.module = 'projects'
                              WHERE old.module = 'issues' LIMIT 1000);
+    -- Only rows with no twin: one the delete above has not reached yet is left for the next round, never collided with.
     UPDATE workspace_modules SET module = 'projects'
      WHERE module = 'issues'
-       AND workspace_id IN (SELECT workspace_id FROM workspace_modules WHERE module = 'issues' LIMIT 1000);
+       AND workspace_id IN (SELECT old.workspace_id FROM workspace_modules AS old
+                             WHERE old.module = 'issues'
+                               AND NOT EXISTS (SELECT 1 FROM workspace_modules AS twin
+                                                WHERE twin.workspace_id = old.workspace_id AND twin.module = 'projects')
+                             LIMIT 1000);
     EXIT WHEN NOT EXISTS (SELECT 1 FROM workspace_modules WHERE module = 'issues');
     COMMIT;
   END LOOP;
@@ -173,7 +178,11 @@ BEGIN
                              WHERE old.kind = 'issues:rows' LIMIT 1000);
     UPDATE workspace_quotas SET kind = 'projects:items'
      WHERE kind = 'issues:rows'
-       AND workspace_id IN (SELECT workspace_id FROM workspace_quotas WHERE kind = 'issues:rows' LIMIT 1000);
+       AND workspace_id IN (SELECT old.workspace_id FROM workspace_quotas AS old
+                             WHERE old.kind = 'issues:rows'
+                               AND NOT EXISTS (SELECT 1 FROM workspace_quotas AS twin
+                                                WHERE twin.workspace_id = old.workspace_id AND twin.kind = 'projects:items')
+                             LIMIT 1000);
     EXIT WHEN NOT EXISTS (SELECT 1 FROM workspace_quotas WHERE kind = 'issues:rows');
     COMMIT;
   END LOOP;

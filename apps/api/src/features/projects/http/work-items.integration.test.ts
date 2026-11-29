@@ -1969,6 +1969,55 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     });
   });
 
+  test('an item of an archived project is given to nobody new, so nobody is told of an item out of sight; it can be taken back, or moved out and given', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      const shelf = await aShapedProject(call, w, ada, 'Rafta');
+      const item = await make(call, w, ada, { title: 'Shelved', projectId: shelf.id });
+      const held = await make(call, w, ada, {
+        title: 'Held',
+        projectId: shelf.id,
+        assigneeId: ada.userId,
+      });
+      const projectPath = `/api/workspaces/${w.id}/projects/${shelf.id}`;
+      expect((await call('PATCH', projectPath, ada, { archived: true })).status).toBe(200);
+      const given = await call('PATCH', `${w.path}/${item.id}`, ada, { assigneeId: bob.userId });
+      expect({ status: given.status, body: given.body }).toEqual({
+        status: 400,
+        body: {
+          error: {
+            code: 'VALIDATION_FAILED',
+            message: expect.any(String) as string,
+            details: { fields: { assigneeId: expect.stringContaining('archived') as string } },
+          },
+        },
+      });
+      expect(
+        (await call('PATCH', `${w.path}/${held.id}`, ada, { assigneeId: bob.userId })).status,
+      ).toBe(400);
+      expect(
+        (await call('GET', `/api/workspaces/${w.id}/inbox`, bob)).body as InboxPage,
+      ).toMatchObject({ data: [] });
+      // The same assignee again is no change, and taking it back is allowed.
+      expect(
+        (await call('PATCH', `${w.path}/${held.id}`, ada, { assigneeId: ada.userId })).status,
+      ).toBe(200);
+      expect((await call('PATCH', `${w.path}/${held.id}`, ada, { assigneeId: null })).status).toBe(
+        200,
+      );
+      const moved = await call('PATCH', `${w.path}/${item.id}`, ada, {
+        projectId: null,
+        assigneeId: bob.userId,
+      });
+      expect({ status: moved.status, assigneeId: (moved.body as WorkItem).assigneeId }).toEqual({
+        status: 200,
+        assigneeId: bob.userId,
+      });
+    });
+  });
+
   test('a due day is the day it was given, written and read back whatever the process’s zone, and set and cleared by a change', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

@@ -549,6 +549,71 @@ describe('integration: changing a project', () => {
     });
   });
 
+  test('a save of what the project already holds answers it as it was: its time of change stays and the trail has nothing', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aProject(call, w, ada, { startsOn: '2026-12-01' });
+      const path = `${w.path}/${project.id}`;
+      const archived = (await call('PATCH', path, ada, { archived: true })).body as Project;
+      const trail = await trailOf(db, w.id);
+      for (const same of [
+        { name: project.name },
+        { name: `  ${project.name} ` },
+        { description: project.description },
+        { startsOn: '2026-12-01', dueOn: null },
+        { leadId: project.leadId },
+        { archived: true },
+        { name: project.name, archived: true, startsOn: '2026-12-01' },
+      ]) {
+        const saved = await call('PATCH', path, ada, same);
+        expect({ same, status: saved.status, body: saved.body }).toEqual({
+          same,
+          status: 200,
+          body: archived,
+        });
+      }
+      expect(await trailOf(db, w.id)).toEqual(trail);
+      const renamed = (await call('PATCH', path, ada, { name: 'Yeni ad' })).body as Project;
+      expect(renamed.updatedAt > archived.updatedAt).toBe(true);
+    });
+  });
+
+  test('a PUT of the types or statuses the project already has answers it as it was; a rename marks it changed', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aProject(call, w, ada);
+      const path = `${w.path}/${project.id}`;
+      const types = project.types.map(({ id, name, glyph, contains }) => ({
+        id,
+        name,
+        glyph,
+        contains,
+      }));
+      const statuses = project.statuses.map(({ id, name, category }) => ({ id, name, category }));
+      for (const [target, body] of [
+        [`${path}/types`, { types }],
+        [`${path}/statuses`, { statuses }],
+      ] as const) {
+        const saved = await call('PUT', target, ada, body);
+        expect({ target, status: saved.status, body: saved.body }).toEqual({
+          target,
+          status: 200,
+          body: project,
+        });
+      }
+      const [first, ...rest] = statuses;
+      if (first === undefined) throw new Error('Simple list has statuses');
+      const renamed = await call('PUT', `${path}/statuses`, ada, {
+        statuses: [{ ...first, name: 'Sırada' }, ...rest],
+      });
+      expect((renamed.body as Project).updatedAt > project.updatedAt).toBe(true);
+    });
+  });
+
   test('refuses an empty change, dates out of order with what is stored, and a field the contract does not know', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

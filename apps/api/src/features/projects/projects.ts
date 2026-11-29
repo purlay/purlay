@@ -339,20 +339,29 @@ export const updateProject = async (
   );
   const now = clock.now();
   const wasArchived = before.archived_at !== null;
+  const name = input.name?.trim();
+  // Only what differs from what the project holds: archived again keeps when it was first put away.
+  const changes = {
+    ...(name === undefined || name === before.name ? {} : { name }),
+    ...(input.description === undefined || input.description === before.description
+      ? {}
+      : { description: input.description }),
+    ...(leadChanges ? { lead_id: input.leadId } : {}),
+    ...(input.startsOn === undefined || input.startsOn === dayOf(before.starts_on)
+      ? {}
+      : { starts_on: input.startsOn }),
+    ...(input.dueOn === undefined || input.dueOn === dayOf(before.due_on)
+      ? {}
+      : { due_on: input.dueOn }),
+    ...(input.archived === undefined || input.archived === wasArchived
+      ? {}
+      : { archived_at: input.archived ? now : null }),
+  };
+  // A save of what is already there is answered with the project as it is: its time of change stays, and the trail has nothing.
+  if (Object.keys(changes).length === 0) return await detailOf(transaction, before);
   const row = await transaction
     .updateTable('projects')
-    .set({
-      ...(input.name === undefined ? {} : { name: input.name.trim() }),
-      ...(input.description === undefined ? {} : { description: input.description }),
-      ...(input.leadId === undefined ? {} : { lead_id: input.leadId }),
-      ...(input.startsOn === undefined ? {} : { starts_on: input.startsOn }),
-      ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
-      // Archived again keeps when it was first put away.
-      ...(input.archived === undefined
-        ? {}
-        : { archived_at: input.archived ? (before.archived_at ?? now) : null }),
-      updated_at: now,
-    })
+    .set({ ...changes, updated_at: now })
     // By id alone: the row is this workspace's and locked above.
     .where('id', '=', before.id)
     .returning(PROJECT_COLUMNS)
@@ -464,6 +473,20 @@ const planned = <Row extends { readonly id: string }>(
   return plan;
 };
 
+/** Whether a replaced list is the list as it is: nothing removed, nothing added, and every row as it was, in its place. */
+const changesNothing = <Row extends { readonly id: string }>(
+  current: readonly Row[],
+  plan: ShapePlan<Row>,
+): boolean =>
+  plan.removed.length === 0 &&
+  plan.rows.length === current.length &&
+  plan.rows.every((row) => {
+    const was = current.find((candidate) => candidate.id === row.id);
+    if (was === undefined) return false;
+    const held = new Map(Object.entries(was));
+    return Object.entries(row).every(([key, value]) => held.get(key) === value);
+  });
+
 export const replaceProjectTypes = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -475,6 +498,8 @@ export const replaceProjectTypes = async (
   const used = await usedIn(transaction, 'project_types', 'type_id', project.id);
   const current = await typesOf(transaction, project.id);
   const plan = planned(TYPE_RULES, current, input.types, used);
+  // A save of what is already there is answered with the project as it is: its time of change stays.
+  if (changesNothing(current, plan)) return await detailOf(transaction, project);
   const now = clock.now();
   if (plan.removed.length > 0)
     await transaction.deleteFrom('project_types').where('id', 'in', plan.removed).execute();
@@ -507,6 +532,8 @@ export const replaceProjectStatuses = async (
   const used = await usedIn(transaction, 'project_statuses', 'status_id', project.id);
   const current = await statusesOf(transaction, project.id);
   const plan = planned(STATUS_RULES, current, input.statuses, used);
+  // A save of what is already there is answered with the project as it is: its time of change stays.
+  if (changesNothing(current, plan)) return await detailOf(transaction, project);
   const now = clock.now();
   if (plan.removed.length > 0)
     await transaction.deleteFrom('project_statuses').where('id', 'in', plan.removed).execute();

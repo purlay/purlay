@@ -501,6 +501,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-project-save-rewrites-what-it-was-given',
+    why: 'a save of what a project already holds moves its time of change, as an item’s once did',
+    file: 'apps/api/src/features/projects/projects.ts',
+    find: '  if (Object.keys(changes).length === 0) return await detailOf(transaction, before);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/projects.integration.test.ts'],
+  },
+  {
     id: 'projects-purge-forgets-its-table',
     why: 'a deleted workspace’s items stay in the database, a title and a body of a workspace that was erased (D-242, D-254)',
     file: 'apps/api/src/features/projects/module.ts',
@@ -614,6 +622,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/work-items.ts',
     find: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)\n    .forUpdate()",
     replace: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)\n    .forUpdate()",
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
+    id: 'projects-update-gives-an-archived-item',
+    why: 'an item of an archived project is given to somebody, who is told of an item in none of their lists (design §6.4)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: '    await requireProjectInSight(transaction, changes.assignee_id, place.project_id);\n',
+    replace: '',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

@@ -405,6 +405,29 @@ const requireOpenParent = async (
     });
 };
 
+/**
+ * An item of an archived project is given to nobody new (design §6.4): its project is out of sight, so the notice would point
+ * at an item in none of the person's lists. Taking it back stays allowed, and so does a move out with a new assignee. Read
+ * without a lock, as a make reads it: an assignment that meets an archiving at the same moment may land just before it.
+ */
+const requireProjectInSight = async (
+  transaction: ProjectsTx,
+  assigneeId: string | null,
+  projectId: string | null,
+): Promise<void> => {
+  if (assigneeId === null || projectId === null) return;
+  const project = await transaction
+    .selectFrom('projects')
+    .select('archived_at')
+    .where('id', '=', projectId)
+    .executeTakeFirstOrThrow();
+  if (project.archived_at !== null)
+    throw invalid(
+      'assigneeId',
+      'This project is archived: restore it first to give its items to somebody.',
+    );
+};
+
 const NO_PROJECT = { project_id: null, type_id: null, status_id: null, parent_id: null } as const;
 
 /** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
@@ -881,6 +904,9 @@ export const updateWorkItem = async (
   if (before === undefined) throw itemNotFound();
   const place = await placeAfter(transaction, context, before, input);
   await passContainerGate(transaction, context, permissions, before, place);
+  if (changes.assignee_id !== undefined && changes.assignee_id !== before.assignee_id) {
+    await requireProjectInSight(transaction, changes.assignee_id, place.project_id);
+  }
   // A save of what is already there is answered with the item as it is: its time of change stays, and the trail has nothing.
   if (changesNothing(before, changes, place)) return { item: toWorkItem(before), told: [] };
   const row = await transaction

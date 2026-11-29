@@ -116,7 +116,8 @@ DEPLOY_ROOT=/srv/purlay IMAGE_REPOSITORY=ghcr.io/<owner>/<repo>-api scripts/depl
 `ENV_FILE` optionally names the environment file (default: `$DEPLOY_ROOT/production.env`), and
 `COMPOSE_OVERRIDES` optionally lists space-separated absolute override paths. The script verifies the
 image revision, smoke-tests, backs up before switching and checks running revisions and health.
-It restores its backup and previous release on a failed switch. The operator must verify the commit's
+It stops the old scheduler before the new API starts, so that no job of the old release runs beside
+the new one's migration. It restores its backup and previous release on a failed switch. The operator must verify the commit's
 CI results before invoking it; the script does not query Actions. Retain the previous image when
 managing the host's Docker cache.
 
@@ -170,7 +171,8 @@ not Nginx Proxy Manager's or Cloudflare's.
 
 The `release-image` workflow promotes the tested image to `:release` and `:vX.Y.Z` (D-262).
 Existing Dockhand stacks that follow `:release` can keep their `*/15 * * * *` per-container
-schedule for API and scheduler. Keep `storage-init` excluded with its `dockhand.update=false`
+schedule for API and scheduler, except for the upgrade from a release that ran issues, which needs a
+backup and the old scheduler stopped first ([Modules](#modules-operator-runbook)): turn the schedule off for it. Keep `storage-init` excluded with its `dockhand.update=false`
 label. Per-container updates can leave the initializer in `created`, and Docker can report
 exit code 0 in that state before the command has run. Verify completion by exact digest
 before recording the rollout. Use the staged command below for a release whose initializer
@@ -372,12 +374,27 @@ rolling back”, step 2), where the new container migrates while the old one dra
    would).
 2. **Stop every API node of the old release, and its scheduler, before the new one migrates** (`docker compose -f
    docker-compose.production.yml --env-file production.env stop api scheduler`, then change `PURLAY_IMAGE` and `up -d
-   --wait`, which starts both on the new image). An old node or job still running while
-   migration `0138_projects_absorb_issues` runs fails its issues requests against the renamed table, and what it writes after
-   the step that renames its kind of row — a workspace's grant turned off, a notice, a guest's access — keeps the name
-   `issues` for good: nothing reads that name any more, so the module opens for a workspace that turned it off, the notice is
-   never shown and the guest's access does nothing. The site is down from the stop until the new node is ready; the
-   migration renames in place and rewrites only the rows that name the module.
+   --wait`, which starts both on the new image). An old node or job still running while the migration runs writes rows
+   under the old name after core migration `0138_projects_absorb_issues` has renamed its kind of row — a workspace's grant
+   turned off, a notice, a guest's access — and they keep the name `issues` for good: nothing reads that name any more, so the
+   module opens for a workspace that turned it off, the notice is never shown and the guest's access does nothing. Once
+   `projects/0001_projects`, applied after the core's files, has renamed the table, its issues requests fail. The site is
+   down from the stop until the new node is ready; the migration renames in place and rewrites only the rows that name the
+   module.
+
+How each way of upgrading meets these two steps:
+
+- **`scripts/deploy.sh`** ([Manual updates](#manual-updates-and-recovery)) takes the backup and stops the old scheduler
+  itself before the new API starts, and its stack's one API is replaced before the new one migrates. An API node outside
+  that stack (a second node behind the same load balancer) is not the script's to stop: stop it by hand first.
+- **The staged Dockhand release** (`scripts/stage-dockhand-release.sh`, run by hand or by the
+  [timer](#schedule-staged-releases-every-15-minutes)) checks a dump, or takes one under the timer, and stops the old
+  scheduler before it starts the new API.
+- **Dockhand's own per-container updates** of a stack that follows `:release` (the `*/15 * * * *` schedule,
+  [above](#on-a-server-managed-with-dockhand)) take no backup and replace the API and the scheduler each on its own, so
+  nothing stops the old scheduler while the new API migrates, and no script can. For this upgrade, turn those schedules off
+  for the API and the scheduler before the release is published, then use the staged release, or take a backup and stop
+  `api` and `scheduler` in Dockhand before updating them by hand; turn the schedules back on once both run the new release.
 
 **A fresh install under `MODULES=none`, then adding chat.** The install works with the core alone. The core's own
 migrations also create chat's original tables, which stay empty and inert; chat's own set (`chat/0001` to `chat/0004`) is

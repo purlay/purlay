@@ -635,6 +635,23 @@ describe('a deploy', () => {
     expect(callsWith(outcome, ' up ')).toHaveLength(1);
   });
 
+  test('stops the old scheduler after the backup and before the new API migrates, so no old job runs beside the migration', () => {
+    const place = sandbox();
+    const outcome = deploy(place);
+    expect(outcome.code).toBe(0);
+    const stop = indexOfCall(outcome, 'stop scheduler');
+    expect(stop).toBeGreaterThan(indexOfCall(outcome, 'backup.sh'));
+    expect(stop).toBeLessThan(indexOfCall(outcome, ' up '));
+  });
+
+  test('an old scheduler that does not stop: the new API is never started beside it', () => {
+    const place = sandbox();
+    const outcome = deploy(place, { STOP_EXIT: '1' });
+    expect(outcome.code).not.toBe(0);
+    expect(outcome.stderr).toContain('the old scheduler could not be stopped');
+    expect(called(outcome, ' up ')).toBe(false);
+  });
+
   test('the wait is bounded, and the bound is the one asked for', () => {
     const place = sandbox();
     deploy(place, { WAIT_TIMEOUT: '120' });

@@ -373,8 +373,9 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     id: 'projects-body-takes-a-nul',
     why: 'a NUL in a body is a 500 INTERNAL from the database instead of a 400 naming the field (D-254)',
     file: 'packages/types/src/projects.ts',
-    find: "const ItemBody = Type.String({ maxLength: WORK_ITEM_BODY_MAX, format: 'plain-text' });",
-    replace: 'const ItemBody = Type.String({ maxLength: WORK_ITEM_BODY_MAX });',
+    find: "const ItemBody = /* @__PURE__ */ Type.String({\n  maxLength: WORK_ITEM_BODY_MAX,\n  format: 'plain-text',\n});",
+    replace:
+      'const ItemBody = /* @__PURE__ */ Type.String({\n  maxLength: WORK_ITEM_BODY_MAX,\n});',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -389,17 +390,18 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     id: 'projects-title-takes-a-newline',
     why: 'a title spans lines or carries a bidi override, so one item reads as another in a list (D-254)',
     file: 'packages/types/src/projects.ts',
-    find: "const ItemTitle = Type.String({ minLength: 1, maxLength: WORK_ITEM_TITLE_MAX, format: 'name' });",
+    find: "const ItemTitle = /* @__PURE__ */ Type.String({\n  minLength: 1,\n  maxLength: WORK_ITEM_TITLE_MAX,\n  format: 'name',\n});",
     replace:
-      "const ItemTitle = Type.String({ minLength: 1, maxLength: WORK_ITEM_TITLE_MAX, format: 'plain-text' });",
+      "const ItemTitle = /* @__PURE__ */ Type.String({\n  minLength: 1,\n  maxLength: WORK_ITEM_TITLE_MAX,\n  format: 'plain-text',\n});",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
     id: 'projects-title-takes-a-nul',
     why: 'a NUL in a title is a 500 INTERNAL from the database instead of a 400 naming the field (D-254)',
     file: 'packages/types/src/projects.ts',
-    find: "const ItemTitle = Type.String({ minLength: 1, maxLength: WORK_ITEM_TITLE_MAX, format: 'name' });",
-    replace: 'const ItemTitle = Type.String({ minLength: 1, maxLength: WORK_ITEM_TITLE_MAX });',
+    find: "const ItemTitle = /* @__PURE__ */ Type.String({\n  minLength: 1,\n  maxLength: WORK_ITEM_TITLE_MAX,\n  format: 'name',\n});",
+    replace:
+      'const ItemTitle = /* @__PURE__ */ Type.String({\n  minLength: 1,\n  maxLength: WORK_ITEM_TITLE_MAX,\n});',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

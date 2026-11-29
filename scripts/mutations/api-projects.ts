@@ -488,6 +488,15 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-read-one-crosses-workspaces',
+    why: 'a member of two workspaces reads an item of the other one through this one’s path, and a stranger who learns an id could too (D-21)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: "    .where('workspace_id', '=', context.workspaceId)\n    .executeTakeFirst();\n  if (row === undefined) throw itemNotFound();\n  return toWorkItem(row);",
+    replace:
+      '    .executeTakeFirst();\n  if (row === undefined) throw itemNotFound();\n  return toWorkItem(row);',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
     id: 'projects-record-of-a-project-resolved-across-workspaces',
     why: 'a module that links to a project is told the name of a project of another workspace, which it then shows to a person who has no part in it (D-21, D-291)',
     file: 'apps/api/src/features/projects/records.ts',
@@ -579,8 +588,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-update-crosses-workspaces',
     why: 'a member of two workspaces rewrites an item of the one they asked about through the other’s path, and a stranger who learns an id could too (D-21, D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)",
-    replace: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)",
+    find: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)\n    .forUpdate()",
+    replace: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)\n    .forUpdate()",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

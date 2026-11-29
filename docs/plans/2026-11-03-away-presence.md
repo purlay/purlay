@@ -1,7 +1,5 @@
 # Away Presence Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** A person online but idle for five minutes, or away by their own choice, is shown away (a hollow ring) instead of active (the green dot), told to the same people and on the same frame as online.
 
 **Architecture:** The page's existing `ACTIVE` word (D-143) is also the presence heartbeat: the server keeps each person's last word and lapses them to idle after `AWAY_AFTER_MS`, in memory on one node (`realtime/online.ts`) and in the per-person hash on several (`realtime/redis-presence.ts`). `PresenceChange` gains `away`; the presence layer's `away` is idleness only, and the announcer and the snapshot OR it with the stored choice (`users.away_chosen`). A new `PUT /api/me/away` writes the choice and re-tells the person at a new version.

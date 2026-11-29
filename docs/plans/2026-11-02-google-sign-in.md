@@ -1,7 +1,5 @@
 # Google Sign-in Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** A separate "Continue with Google" sign-in beside GitHub, configured like GitHub (seed env + Administration → Server), reusing the D-200 OIDC verification core.
 
 **Architecture:** `createOidcProvider` (`apps/api/src/modules/auth/oidc.ts`) is parameterised by a small provider definition (id, accepted issuers, account key, error codes, log prefix, optional admit hook) so the generic OIDC slot keeps its exact behaviour and a second instance — fixed issuer `https://accounts.google.com`, id `google` — is registered with Better Auth by its own plugin. Settings, admin API, contract and web follow the existing GitHub/OIDC patterns one-for-one. Google-specific rules: link by address only for addresses Google is authoritative for; an account Google made gets a "use Google" letter instead of a sign-in link.

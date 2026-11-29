@@ -1,7 +1,5 @@
 # Claim and derived board status Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** `bun run claim <n>` assigns an issue and refuses collisions, and `bun run queue --apply` writes all five board stages derived from assignee, open pull request and blockers.
 
 **Architecture:** The rules are pure functions in one module (`scripts/board-rules.ts`), tested without GitHub. A thin module (`scripts/board-github.ts`) owns every `gh` call. `queue.ts` and the new `claim.ts` are small callers. A workflow runs `queue --apply` on events.

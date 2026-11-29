@@ -1467,6 +1467,30 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  projects: by('projects', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('projects')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        name: 'a project',
+        lead_id: world.adaId,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
+  project_templates: by('project_templates', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('project_templates')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        name: 'a template',
+        definition: JSON.stringify({ version: 1, types: [], statuses: [], items: [] }),
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
   personal_exports: ofAda('personal_exports', async (db, world) => {
     await db
       .insertInto('personal_exports')

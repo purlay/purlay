@@ -688,10 +688,15 @@ const UNSEEDED: Readonly<Record<string, string>> = Object.fromEntries(
     'scheduled_message_attachments',
     'pinned_messages',
     'reactions',
+    // Projects and their shapes have no hook of the purge, the erasure or the exports to prove on a row yet.
+    'projects',
+    'project_types',
+    'project_statuses',
+    'project_templates',
   ].map((table) => [table, NO_PROBE_YET]),
 );
 /** The size of the list above today: it falls as a table is seeded, and rises only in a change that says why. */
-const MAX_UNSEEDED = 21;
+const MAX_UNSEEDED = 25;
 
 /** Every table `TABLE_OWNERS` gives the module, those the legacy core migrations made as well as its own set's. */
 const tablesOwnedBy = (id: string): string[] =>

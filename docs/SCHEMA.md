@@ -3086,6 +3086,19 @@ a database that never ran it has none. It was the issues module's `issues`: on a
 issues set, `projects/0001` renames the table, its type, its `status` column, its indexes and its constraints in place,
 and the set is applied there whatever `MODULES` names (`RETIRED_SETS`); elsewhere it makes the table in this shape.
 
+**Projects, their types and statuses, and templates.** An item may sit in a **project** (`projects/0003`–`0005`, design §6.2): then it has the project's type and status, and
+optionally a parent of the same project; outside one it has none of the four, and only its state. A project's types and
+statuses are its own rows, copied from a template, so a change in one project never reaches another. Composite keys make a
+mismatch unrepresentable: a type, a status or a parent is named with its project, so an item cannot hold another
+project's. Deleting a project deletes its items, types and statuses; the type and status keys take the default action, so
+that cascade passes, and the service refuses to remove a type or a status an item uses. A status's category is what every
+derived rule reads; that an item's `state` equals its status's category, that a parent's type `contains` and a child's
+does not, and that a done container has no open child are the service's invariants, not checks. Positions are unique in a
+project at the end of the transaction (`DEFERRABLE INITIALLY DEFERRED`), because the list is replaced whole in its new
+order and two rows swap their positions on the way. A template is one JSONB document the contract validates, only ever
+read whole and copied whole. Every table keys to its workspace and is emptied by name in the purge, as `work_items` is;
+the people a row names outlive their rows as `NULL`.
+
 ```sql
 CREATE TYPE work_item_state AS ENUM ('open', 'done');
 
@@ -3098,7 +3111,26 @@ CREATE TABLE work_items (
     assignee_id  UUID REFERENCES users(id) ON DELETE SET NULL,
     created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- projects/0003: an item's place, NULL for every item made before it
+    project_id   UUID,
+    type_id      UUID,
+    status_id    UUID,
+    parent_id    UUID,
+    due_on       DATE,
+    -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
+    CONSTRAINT work_items_project_shape
+        CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
+            OR (project_id IS NOT NULL AND type_id IS NOT NULL AND status_id IS NOT NULL)),
+    -- projects/0005: added NOT VALID, then validated, outside a transaction
+    CONSTRAINT work_items_project_id_fkey
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    CONSTRAINT work_items_project_id_type_id_fkey
+        FOREIGN KEY (project_id, type_id) REFERENCES project_types(project_id, id),
+    CONSTRAINT work_items_project_id_status_id_fkey
+        FOREIGN KEY (project_id, status_id) REFERENCES project_statuses(project_id, id),
+    CONSTRAINT work_items_project_id_parent_id_fkey
+        FOREIGN KEY (project_id, parent_id) REFERENCES work_items(project_id, id) ON DELETE CASCADE
 );
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
@@ -3107,6 +3139,75 @@ CREATE INDEX idx_work_items_created_by ON work_items (created_by) WHERE created_
 -- (`purlay_fold`, §7); built CONCURRENTLY, outside the migrator's transaction
 CREATE INDEX idx_work_items_search_title ON work_items USING gin (workspace_id, purlay_fold(title) gin_trgm_ops);
 CREATE INDEX idx_work_items_search_body  ON work_items USING gin (workspace_id, purlay_fold(body) gin_trgm_ops);
+-- projects/0004, built CONCURRENTLY: the unique index the parent's key names; My work; the overview and the board; the
+-- calendar; a container's children; a type or a status in use
+CREATE UNIQUE INDEX idx_work_items_project_item ON work_items (project_id, id);
+CREATE INDEX idx_work_items_my_work       ON work_items (workspace_id, assignee_id, state, due_on, id);
+CREATE INDEX idx_work_items_project_state ON work_items (project_id, state, due_on) WHERE project_id IS NOT NULL;
+CREATE INDEX idx_work_items_project_due   ON work_items (project_id, due_on, id) WHERE project_id IS NOT NULL;
+CREATE INDEX idx_work_items_parent        ON work_items (parent_id) WHERE parent_id IS NOT NULL;
+CREATE INDEX idx_work_items_type          ON work_items (type_id) WHERE type_id IS NOT NULL;
+CREATE INDEX idx_work_items_status        ON work_items (status_id) WHERE status_id IS NOT NULL;
+
+CREATE TABLE projects (
+    id            UUID PRIMARY KEY,                      -- UUIDv7 made by the application: the page's cursor
+    workspace_id  UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 120),
+    description   TEXT NOT NULL DEFAULT '' CHECK (char_length(description) <= 10000),
+    lead_id       UUID REFERENCES users(id) ON DELETE SET NULL,
+    starts_on     DATE,
+    due_on        DATE,
+    archived_at   TIMESTAMPTZ,
+    template_name TEXT CHECK (char_length(template_name) <= 120),  -- the template's name when copied: words, not a key
+    created_by    UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT projects_dates_in_order CHECK (starts_on IS NULL OR due_on IS NULL OR due_on >= starts_on)
+);
+CREATE INDEX idx_projects_workspace  ON projects (workspace_id, id DESC);
+CREATE INDEX idx_projects_lead       ON projects (lead_id) WHERE lead_id IS NOT NULL;
+CREATE INDEX idx_projects_created_by ON projects (created_by) WHERE created_by IS NOT NULL;
+-- projects/0004: the find reads a project's name as it reads an item's title
+CREATE INDEX idx_projects_search_name ON projects USING gin (workspace_id, purlay_fold(name) gin_trgm_ops);
+
+CREATE TABLE project_types (
+    id           UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    position     SMALLINT NOT NULL,
+    glyph        TEXT NOT NULL,                          -- one of the contract's WORK_ITEM_GLYPHS
+    contains     BOOLEAN NOT NULL DEFAULT false,         -- may contain other items, and so is a gate
+    CONSTRAINT project_types_glyph_known
+        CHECK (glyph IN ('item', 'task', 'bug', 'milestone', 'stage', 'document')),
+    UNIQUE (project_id, id),
+    UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX idx_project_types_workspace ON project_types (workspace_id);
+
+CREATE TABLE project_statuses (
+    id           UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+    position     SMALLINT NOT NULL,
+    category     work_item_state NOT NULL,
+    UNIQUE (project_id, id),
+    UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE INDEX idx_project_statuses_workspace ON project_statuses (workspace_id);
+
+CREATE TABLE project_templates (
+    id           UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 120),
+    definition   JSONB NOT NULL CHECK (octet_length(definition::text) <= 65536),
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_project_templates_workspace  ON project_templates (workspace_id, id DESC);
+CREATE INDEX idx_project_templates_created_by ON project_templates (created_by) WHERE created_by IS NOT NULL;
 ```
 
 ## 8. GitHub Integration
@@ -4674,6 +4775,9 @@ chat/0021_channel_level_timers.sql channel_level_timers: a notification level fo
 chat/0022_urgent_message_repeats.sql urgent_message_repeats: the next slot for an original Urgent notification (D-358)
 projects/0001_projects.sql         work_items: the projects module's set; renames the retired issues set's `issues` in place, or makes it  (D-364)
 projects/0002_projects_search.sql  work_items: the trigram indexes of the folded title and body, for the workspace-wide find  (D-285, D-364)
+projects/0003_projects_tables.sql  projects, project_types, project_statuses, project_templates; work_items gains its place and the shape check, NOT VALID  (D-364)
+projects/0004_projects_indexes.sql work_items: the unique (project_id, id) and the indexes of My work, the overview, the calendar and a place; projects: the trigram index of the name; CONCURRENTLY  (D-364)
+projects/0005_projects_keys.sql    work_items: the keys to its project, type, status and parent, NOT VALID then validated, and the shape check validated; outside a transaction  (D-364)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

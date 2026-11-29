@@ -23,12 +23,26 @@ const tables = [
       created_by: 'export',
       created_at: 'export',
       updated_at: 'export',
+      project_id: 'export',
+      type_id: 'export',
+      status_id: 'export',
+      parent_id: 'export',
+      due_on: 'export',
       // Another person's: who the item was given to.
       assignee_id: 'omit',
     },
     ownedBy('created_by'),
   ),
 ] as const;
+
+/** The tables no export of a person writes, each with why. */
+const excluded = {
+  projects:
+    'no project is written to a person’s export: only the items they made, with the ids of their projects',
+  project_types: 'a project’s types are the workspace’s, not a person’s',
+  project_statuses: 'a project’s statuses are the workspace’s, not a person’s',
+  project_templates: 'the workspace’s templates are not written to a person’s export',
+} as const satisfies Readonly<Record<string, string>>;
 
 export const projectsPersonalExport = {
   id: 'projects',
@@ -37,4 +51,5 @@ export const projectsPersonalExport = {
   workspaces: (userId: string): RawBuilder<unknown>[] => [
     workspacesOwnedBy('work_items', 'created_by', userId),
   ],
+  excluded,
 } satisfies PersonalContribution;

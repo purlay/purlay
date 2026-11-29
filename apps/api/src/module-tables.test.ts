@@ -197,7 +197,13 @@ describe('the tables a module names', () => {
   test('are found: every folder under features, with its tables from the owners list', () => {
     expect(moduleIds).toContain('chat');
     expect(moduleIds).toContain('projects');
-    expect(ownTablesOf('projects')).toEqual(['work_items']);
+    expect(ownTablesOf('projects')).toEqual([
+      'work_items',
+      'projects',
+      'project_types',
+      'project_statuses',
+      'project_templates',
+    ]);
     expect(ownTablesOf('chat')).toContain('messages');
     expect(coreTables).toContain('users');
   });

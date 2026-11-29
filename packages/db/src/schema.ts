@@ -639,6 +639,50 @@ export interface PinnedMessages {
   workspace_id: string;
 }
 
+export interface Projects {
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  description: Generated<string>;
+  due_on: Timestamp | null;
+  id: string;
+  lead_id: string | null;
+  name: string;
+  starts_on: Timestamp | null;
+  template_name: string | null;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
+export interface ProjectStatuses {
+  category: WorkItemState;
+  id: string;
+  name: string;
+  position: number;
+  project_id: string;
+  workspace_id: string;
+}
+
+export interface ProjectTemplates {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  id: string;
+  name: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
+export interface ProjectTypes {
+  contains: Generated<boolean>;
+  glyph: string;
+  id: string;
+  name: string;
+  position: number;
+  project_id: string;
+  workspace_id: string;
+}
+
 export interface PushDeliveries {
   apns_session_id: string | null;
   attempts: Generated<number>;
@@ -994,9 +1038,14 @@ export interface WorkItems {
   body: Generated<string>;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  due_on: Timestamp | null;
   id: string;
+  parent_id: string | null;
+  project_id: string | null;
   state: Generated<WorkItemState>;
+  status_id: string | null;
   title: string;
+  type_id: string | null;
   updated_at: Generated<Timestamp>;
   workspace_id: string;
 }
@@ -1563,6 +1612,10 @@ export interface DB {
   outgoing_webhooks: OutgoingWebhooks;
   personal_exports: PersonalExports;
   pinned_messages: PinnedMessages;
+  project_statuses: ProjectStatuses;
+  project_templates: ProjectTemplates;
+  project_types: ProjectTypes;
+  projects: Projects;
   push_deliveries: PushDeliveries;
   push_intents: PushIntents;
   push_notice_budgets: PushNoticeBudgets;

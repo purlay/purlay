@@ -124,25 +124,42 @@ const digestOf = async (
   return { rows: Number(rows[0]?.rows), digest: rows[0]?.digest ?? '' };
 };
 
+/** The work items that sit in no project. */
+const outsideAnyProject = async (db: Kysely<unknown>): Promise<number> => {
+  const { rows } = await sql<{ count: string }>`
+    select count(*)::text as count from work_items where project_id is null`.execute(db);
+  return Number(rows[0]?.count);
+};
+
 const exists = async (db: Kysely<unknown>, table: string): Promise<boolean> => {
   const { rows } = await sql<{ present: boolean }>`
     select to_regclass(${table}) is not null as present`.execute(db);
   return rows[0]?.present === true;
 };
 
-/** The catalogue of `work_items`: columns, constraints, indexes and the state's labels, each ordered by name. */
+/** The module's tables: the work items, and the projects they may sit in with their types, statuses and templates. */
+const MODULE_TABLES = [
+  'work_items',
+  'projects',
+  'project_types',
+  'project_statuses',
+  'project_templates',
+] as const;
+
+/** The catalogue of the module's tables: columns, constraints, indexes and the state's labels, each ordered by name. */
 const catalogueOf = async (db: Kysely<unknown>): Promise<readonly string[]> => {
+  const tables = sql.join(MODULE_TABLES.map((table) => sql.lit(table)));
   const { rows } = await sql<{ line: string }>`
     select line from (
-      select 'column ' || column_name || ' ' || data_type || ' ' || udt_name || ' ' || is_nullable
-             || ' ' || coalesce(column_default, '') as line
-      from information_schema.columns where table_schema = current_schema() and table_name = 'work_items'
+      select 'column ' || table_name || ' ' || column_name || ' ' || data_type || ' ' || udt_name || ' '
+             || is_nullable || ' ' || coalesce(column_default, '') as line
+      from information_schema.columns where table_schema = current_schema() and table_name in (${tables})
       union all
-      select 'constraint ' || conname || ' ' || pg_get_constraintdef(oid)
-      from pg_constraint where conrelid = 'work_items'::regclass
+      select 'constraint ' || conrelid::regclass::text || ' ' || conname || ' ' || pg_get_constraintdef(oid)
+      from pg_constraint where conrelid::regclass::text in (${tables})
       union all
-      select 'index ' || indexname || ' ' || indexdef from pg_indexes
-      where schemaname = current_schema() and tablename = 'work_items'
+      select 'index ' || tablename || ' ' || indexname || ' ' || indexdef from pg_indexes
+      where schemaname = current_schema() and tablename in (${tables})
       union all
       select 'label ' || enumlabel || ' ' || enumsortorder::text from pg_enum
       where enumtypid = 'work_item_state'::regtype
@@ -175,6 +192,7 @@ describe('integration: issues become work items', () => {
         expect(dormant).toEqual(['issues/0001_issues', 'issues/0002_issues_search']);
         expect(await exists(db, 'issues')).toBe(false);
         expect(await digestOf(db, 'work_items', 'state')).toEqual(before);
+        expect(await outsideAnyProject(db)).toBe(SEEDED_ISSUES);
       } finally {
         await db.destroy();
       }
@@ -241,7 +259,9 @@ describe('integration: issues become work items', () => {
         await migrated(upgraded, setsNamedBy('chat,projects'));
         expect(await migrated(fresh, setsNamedBy('chat,projects'))).toEqual([]);
         const shape = await catalogueOf(upgraded);
-        expect(shape.length).toBeGreaterThan(10);
+        for (const table of MODULE_TABLES) {
+          expect(shape.some((line) => line.startsWith(`column ${table} `))).toBe(true);
+        }
         expect(await catalogueOf(fresh)).toEqual(shape);
       } finally {
         await upgraded.destroy();
@@ -258,6 +278,234 @@ describe('integration: issues become work items', () => {
       try {
         await migrated(db, setsNamedBy('chat'));
         expect(await exists(db, 'work_items')).toBe(false);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
+describe("integration: an item's place in a project", () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b001';
+  const FIRST = '00000000-0000-7000-8000-00000000c001';
+  const SECOND = '00000000-0000-7000-8000-00000000c002';
+
+  /** Two projects of one workspace, each with a type and a container type, and an open and a done status. */
+  const twoProjects = async (): Promise<Kysely<unknown>> => {
+    const db = await scratch();
+    await migrated(db, setsNamedBy('chat,projects'));
+    await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
+      db,
+    );
+    for (const [project, digit] of [
+      [FIRST, '1'],
+      [SECOND, '2'],
+    ] as const) {
+      await sql`insert into projects (id, workspace_id, name) values (${project}, ${WORKSPACE}, ${`Proje ${digit}`})`.execute(
+        db,
+      );
+      await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains) values
+          (${`00000000-0000-7000-8000-00000000d${digit}01`}, ${WORKSPACE}, ${project}, 'Görev', 0, 'task', false),
+          (${`00000000-0000-7000-8000-00000000d${digit}02`}, ${WORKSPACE}, ${project}, 'Aşama', 1, 'stage', true)`.execute(
+        db,
+      );
+      await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category) values
+          (${`00000000-0000-7000-8000-00000000e${digit}01`}, ${WORKSPACE}, ${project}, 'Yapılacak', 0, 'open'),
+          (${`00000000-0000-7000-8000-00000000e${digit}02`}, ${WORKSPACE}, ${project}, 'Bitti', 1, 'done')`.execute(
+        db,
+      );
+    }
+    return db;
+  };
+
+  /** Inserts an item of the first project's workspace; each part of its place may be left out. */
+  const anItem = (
+    db: Kysely<unknown>,
+    place: {
+      readonly id?: string;
+      readonly project?: string;
+      readonly type?: string;
+      readonly status?: string;
+      readonly parent?: string;
+    },
+  ): Promise<unknown> =>
+    sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id)
+        values (${place.id ?? crypto.randomUUID()}, ${WORKSPACE}, 'İş', ${place.project ?? null},
+                ${place.type ?? null}, ${place.status ?? null}, ${place.parent ?? null})`.execute(
+      db,
+    );
+
+  /** The SQLSTATE a statement failed with, or `none`. */
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  const CHECK_VIOLATION = '23514';
+  const FOREIGN_KEY_VIOLATION = '23503';
+  const UNIQUE_VIOLATION = '23505';
+
+  test(
+    'an item in a project has a type and a status, both of its own project, and a parent of its own project',
+    async () => {
+      const db = await twoProjects();
+      try {
+        expect(await refusal(anItem(db, { project: FIRST }))).toBe(CHECK_VIOLATION);
+        expect(await refusal(anItem(db, { status: '00000000-0000-7000-8000-00000000e101' }))).toBe(
+          CHECK_VIOLATION,
+        );
+        expect(
+          await refusal(
+            anItem(db, {
+              project: FIRST,
+              type: '00000000-0000-7000-8000-00000000d101',
+              status: '00000000-0000-7000-8000-00000000e201',
+            }),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION);
+        expect(
+          await refusal(
+            anItem(db, {
+              project: FIRST,
+              type: '00000000-0000-7000-8000-00000000d201',
+              status: '00000000-0000-7000-8000-00000000e101',
+            }),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION);
+        const stage = '00000000-0000-7000-8000-00000000f201';
+        await anItem(db, {
+          id: stage,
+          project: SECOND,
+          type: '00000000-0000-7000-8000-00000000d202',
+          status: '00000000-0000-7000-8000-00000000e201',
+        });
+        expect(
+          await refusal(
+            anItem(db, {
+              project: FIRST,
+              type: '00000000-0000-7000-8000-00000000d101',
+              status: '00000000-0000-7000-8000-00000000e101',
+              parent: stage,
+            }),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION);
+        expect(
+          await refusal(
+            anItem(db, {
+              project: SECOND,
+              type: '00000000-0000-7000-8000-00000000d201',
+              status: '00000000-0000-7000-8000-00000000e201',
+              parent: stage,
+            }),
+          ),
+        ).toBe('none');
+        expect(await refusal(anItem(db, {}))).toBe('none');
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'a type has one of the item glyphs',
+    async () => {
+      const db = await twoProjects();
+      try {
+        expect(
+          await refusal(
+            sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains)
+                values (${crypto.randomUUID()}, ${WORKSPACE}, ${FIRST}, 'Epik', 2, 'epic', false)`.execute(
+              db,
+            ),
+          ),
+        ).toBe(CHECK_VIOLATION);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'deleting a project removes its items, its types and its statuses, and leaves the other project whole',
+    async () => {
+      const db = await twoProjects();
+      try {
+        const stage = '00000000-0000-7000-8000-00000000f101';
+        await anItem(db, {
+          id: stage,
+          project: FIRST,
+          type: '00000000-0000-7000-8000-00000000d102',
+          status: '00000000-0000-7000-8000-00000000e101',
+        });
+        await anItem(db, {
+          project: FIRST,
+          type: '00000000-0000-7000-8000-00000000d101',
+          status: '00000000-0000-7000-8000-00000000e102',
+          parent: stage,
+        });
+        await anItem(db, {
+          project: SECOND,
+          type: '00000000-0000-7000-8000-00000000d201',
+          status: '00000000-0000-7000-8000-00000000e201',
+        });
+        await anItem(db, {});
+        await sql`delete from projects where id = ${FIRST}`.execute(db);
+        const { rows } = await sql<{ place: string; count: string }>`
+          select 'item ' || coalesce(project_id::text, 'none') as place, count(*)::text as count from work_items group by 1
+          union all select 'type ' || project_id::text, count(*)::text from project_types group by 1
+          union all select 'status ' || project_id::text, count(*)::text from project_statuses group by 1
+          order by 1`.execute(db);
+        expect(rows).toEqual([
+          { place: 'item 00000000-0000-7000-8000-00000000c002', count: '1' },
+          { place: 'item none', count: '1' },
+          { place: 'status 00000000-0000-7000-8000-00000000c002', count: '2' },
+          { place: 'type 00000000-0000-7000-8000-00000000c002', count: '2' },
+        ]);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'two statuses or two types swap their positions in one transaction, and two at one position do not commit',
+    async () => {
+      const db = await twoProjects();
+      try {
+        for (const table of ['project_statuses', 'project_types'] as const) {
+          const [first, second] =
+            table === 'project_statuses'
+              ? ['00000000-0000-7000-8000-00000000e101', '00000000-0000-7000-8000-00000000e102']
+              : ['00000000-0000-7000-8000-00000000d101', '00000000-0000-7000-8000-00000000d102'];
+          await db.transaction().execute(async (trx) => {
+            await sql`update ${sql.table(table)} set position = 1 where id = ${first}`.execute(trx);
+            await sql`update ${sql.table(table)} set position = 0 where id = ${second}`.execute(
+              trx,
+            );
+          });
+          const { rows } = await sql<{ id: string }>`
+            select id from ${sql.table(table)} where project_id = ${FIRST} order by position`.execute(
+            db,
+          );
+          expect(rows.map((row) => row.id)).toEqual([second, first]);
+          expect(
+            await refusal(
+              db.transaction().execute(async (trx) => {
+                await sql`update ${sql.table(table)} set position = 0 where id = ${first}`.execute(
+                  trx,
+                );
+              }),
+            ),
+          ).toBe(UNIQUE_VIOLATION);
+        }
       } finally {
         await db.destroy();
       }

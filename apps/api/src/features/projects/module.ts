@@ -45,8 +45,15 @@ const unassignErasedPerson = async (transaction: ProjectsTx, userId: string): Pr
     .execute();
 };
 
-/** The purge takes the workspace's work items with the tables that still name it, once its content is gone. */
-const projectsWorkspacePurge: WorkspacePurge = { before: [], after: [], tables: ['work_items'] };
+/**
+ * The purge takes the workspace's work items, projects and templates with the tables that still name it, once its content
+ * is gone: the items before the types and statuses their keys name, and those before the projects they belong to.
+ */
+const projectsWorkspacePurge: WorkspacePurge = {
+  before: [],
+  after: [],
+  tables: ['work_items', 'project_statuses', 'project_types', 'projects', 'project_templates'],
+};
 
 export const projectsModule = {
   manifest: {

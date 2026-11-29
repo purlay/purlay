@@ -25,10 +25,24 @@ const tables = [
       created_by: 'export',
       created_at: 'export',
       updated_at: 'export',
+      project_id: 'export',
+      type_id: 'export',
+      status_id: 'export',
+      parent_id: 'export',
+      due_on: 'export',
     },
     inWorkspace,
   ),
 ] as const;
+
+/** The tables this export does not write, each with why. */
+const excluded = {
+  projects:
+    'no project is written to the export: only the items, with the ids of the project they sit in',
+  project_types: 'a project’s types are not written to the export, as its project is not',
+  project_statuses: 'a project’s statuses are not written to the export, as its project is not',
+  project_templates: 'the workspace’s templates are not written to the export',
+} as const satisfies Readonly<Record<string, string>>;
 
 export const projectsExport = {
   id: 'projects',
@@ -44,4 +58,5 @@ export const projectsExport = {
   audit: (rows: Readonly<Record<string, number>>): Record<string, string> => ({
     work_items: String(rows['work_items'] ?? 0),
   }),
+  excluded,
 } satisfies ExportContribution;

@@ -141,6 +141,13 @@ describe('at risk', () => {
     expect(health.daysOver).toBe(-4);
   });
 
+  test('the project’s own date of today is not missed yet: at risk with what is open, not late', () => {
+    const health = projectHealth(facts({ dueOn: TODAY, items: 2, openItems: 2 }), TODAY);
+    expect(health.health).toBe('at_risk');
+    expect(health.reason).toEqual({ code: 'project_due_soon', days: 0, open: 2 });
+    expect(health.daysOver).toBe(0);
+  });
+
   test('the project’s date inside the window with nothing open is on track', () => {
     expect(projectHealth(facts({ dueOn: '2026-12-03' }), TODAY).health).toBe('on_track');
   });

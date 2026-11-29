@@ -206,12 +206,13 @@ interface World {
   };
   /**
    * Projects': undefined where its tables are not there. `bobsOnAda` is bob's item given to ada, `adas` ada's given to bob,
-   * `adaLeads` a project ada made and leads.
+   * `adaLeads` a project ada made and leads, `bobLeads` one bob made and leads.
    */
   readonly projects?: {
     readonly bobsOnAda: string;
     readonly adas: string;
     readonly adaLeads: string;
+    readonly bobLeads: string;
   };
   /** An upload nobody sent. */
   readonly unsentFile: string;
@@ -344,23 +345,25 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
             .returning('id')
             .executeTakeFirstOrThrow()
         ).id;
-      const adaLeads = (
-        await tx
-          .insertInto('projects')
-          .values({
-            id: anId(),
-            workspace_id: workspaceId,
-            name: 'ada leads it',
-            lead_id: ada.userId,
-            created_by: ada.userId,
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow()
-      ).id;
+      const ledBy = async (lead: Person, name: string): Promise<string> =>
+        (
+          await tx
+            .insertInto('projects')
+            .values({
+              id: anId(),
+              workspace_id: workspaceId,
+              name,
+              lead_id: lead.userId,
+              created_by: lead.userId,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow()
+        ).id;
       projects = {
         bobsOnAda: await make(bob, ada, 'bob made, ada has it'),
         adas: await make(ada, bob, 'ada made, bob has it'),
-        adaLeads,
+        adaLeads: await ledBy(ada, 'ada leads it'),
+        bobLeads: await ledBy(bob, 'bob leads it'),
       };
     }
     for (const [id, seedModule] of SEEDERS) {
@@ -893,6 +896,14 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
                   .where('id', '=', world.projects.adaLeads)
                   .executeTakeFirstOrThrow(),
               ).toEqual({ lead_id: null, created_by: world.ada.userId });
+              // Only what the erased person led: bob still leads his.
+              expect(
+                await database
+                  .selectFrom('projects')
+                  .select('lead_id')
+                  .where('id', '=', world.projects.bobLeads)
+                  .executeTakeFirstOrThrow(),
+              ).toEqual({ lead_id: world.bob.userId });
             }
             if (world.chat !== undefined) {
               // The team keeps its words under the anonymised row, and bob keeps what is bob's.
@@ -978,7 +989,7 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
             );
             expect(workspaceExport.manifest.blobs.count).toBe(world.chat === undefined ? 0 : 2);
             // Projects' rows leave with the workspace where its tables are there, whatever the process runs; where not, none.
-            // The two people's items and ada's project, and a row of each table from the seeder.
+            // The two people's items and their projects, and a row of each table from the seeder.
             expect(
               Object.fromEntries(
                 PROJECTS_TABLES.map((table) => [table, workspaceExport.manifest.tables[table]]),
@@ -987,7 +998,7 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
               world.projects === undefined
                 ? Object.fromEntries(PROJECTS_TABLES.map((table) => [table, 0]))
                 : {
-                    projects: 2,
+                    projects: 3,
                     project_types: 1,
                     project_statuses: 1,
                     work_items: 3,

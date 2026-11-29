@@ -78,6 +78,15 @@ import { aUniqueSlug, aUserRow } from './testing/users';
 import { requireManualWorkspaceSource } from './modules/workspaces/provisioning/native-state';
 import { lockWorkspaceProjectionScope } from './modules/workspaces/provisioning/scope';
 
+/** Every table projects' own set makes, in the order its export writes them. */
+const PROJECTS_TABLES = [
+  'projects',
+  'project_types',
+  'project_statuses',
+  'work_items',
+  'project_templates',
+] as const;
+
 /** Every table chat keeps of a person, by the column that names them. */
 const CHAT_PERSONAL_TABLES = [
   'hidden_messages',
@@ -195,8 +204,15 @@ interface World {
     readonly recentFile: string;
     readonly oldFile: string;
   };
-  /** Projects': undefined where its table is not there. `bobsOnAda` is bob's item given to ada, `adas` ada's given to bob. */
-  readonly projects?: { readonly bobsOnAda: string; readonly adas: string };
+  /**
+   * Projects': undefined where its tables are not there. `bobsOnAda` is bob's item given to ada, `adas` ada's given to bob,
+   * `adaLeads` a project ada made and leads.
+   */
+  readonly projects?: {
+    readonly bobsOnAda: string;
+    readonly adas: string;
+    readonly adaLeads: string;
+  };
   /** An upload nobody sent. */
   readonly unsentFile: string;
   readonly store: MemoryStore;
@@ -309,7 +325,8 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
         })
         .execute();
     const unsentFile = await upload(tx, store, workspaceId, ada.userId);
-    // What projects keeps, where its table is there: a work item each made and gave to the other.
+    // What projects keeps of the two, where its tables are there: a work item each made and gave to the other, and a project ada
+    // leads. Its rows that name nobody come from its seeder, below.
     let projects: World['projects'];
     if (hasSet(state, 'projects')) {
       const make = async (by: Person, to: Person, title: string): Promise<string> =>
@@ -327,9 +344,23 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
             .returning('id')
             .executeTakeFirstOrThrow()
         ).id;
+      const adaLeads = (
+        await tx
+          .insertInto('projects')
+          .values({
+            id: anId(),
+            workspace_id: workspaceId,
+            name: 'ada leads it',
+            lead_id: ada.userId,
+            created_by: ada.userId,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id;
       projects = {
         bobsOnAda: await make(bob, ada, 'bob made, ada has it'),
         adas: await make(ada, bob, 'ada made, bob has it'),
+        adaLeads,
       };
     }
     for (const [id, seedModule] of SEEDERS) {
@@ -688,15 +719,10 @@ const UNSEEDED: Readonly<Record<string, string>> = Object.fromEntries(
     'scheduled_message_attachments',
     'pinned_messages',
     'reactions',
-    // Projects and their shapes have no hook of the purge, the erasure or the exports to prove on a row yet.
-    'projects',
-    'project_types',
-    'project_statuses',
-    'project_templates',
   ].map((table) => [table, NO_PROBE_YET]),
 );
 /** The size of the list above today: it falls as a table is seeded, and rises only in a change that says why. */
-const MAX_UNSEEDED = 25;
+const MAX_UNSEEDED = 21;
 
 /** Every table `TABLE_OWNERS` gives the module, those the legacy core migrations made as well as its own set's. */
 const tablesOwnedBy = (id: string): string[] =>
@@ -859,6 +885,14 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
                 assignee_id: world.bob.userId,
                 created_by: world.ada.userId,
               });
+              // Taken off what they led; the project they made stays theirs, under the anonymised row.
+              expect(
+                await database
+                  .selectFrom('projects')
+                  .select(['lead_id', 'created_by'])
+                  .where('id', '=', world.projects.adaLeads)
+                  .executeTakeFirstOrThrow(),
+              ).toEqual({ lead_id: null, created_by: world.ada.userId });
             }
             if (world.chat !== undefined) {
               // The team keeps its words under the anonymised row, and bob keeps what is bob's.
@@ -943,9 +977,22 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
               world.chat === undefined ? 0 : 2,
             );
             expect(workspaceExport.manifest.blobs.count).toBe(world.chat === undefined ? 0 : 2);
-            // Projects' rows leave with the workspace where its table is there, whatever the process runs; where not, none.
-            expect(workspaceExport.manifest.tables['work_items']).toBe(
-              world.projects === undefined ? 0 : 2,
+            // Projects' rows leave with the workspace where its tables are there, whatever the process runs; where not, none.
+            // The two people's items and ada's project, and a row of each table from the seeder.
+            expect(
+              Object.fromEntries(
+                PROJECTS_TABLES.map((table) => [table, workspaceExport.manifest.tables[table]]),
+              ),
+            ).toEqual(
+              world.projects === undefined
+                ? Object.fromEntries(PROJECTS_TABLES.map((table) => [table, 0]))
+                : {
+                    projects: 2,
+                    project_types: 1,
+                    project_statuses: 1,
+                    work_items: 3,
+                    project_templates: 1,
+                  },
             );
 
             const personExport = await exportPerson(
@@ -959,8 +1006,11 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
               world.chat === undefined ? 0 : 2,
             );
             expect(personExport.manifest.blobs.count).toBe(world.chat === undefined ? 0 : 2);
-            // Only the items the person made.
+            // Only the items the person made or was given, and the project they lead.
             expect(personExport.manifest.tables['work_items']).toBe(
+              world.projects === undefined ? 0 : 2,
+            );
+            expect(personExport.manifest.tables['projects']).toBe(
               world.projects === undefined ? 0 : 1,
             );
           });

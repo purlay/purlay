@@ -100,8 +100,37 @@ const assigneeOf = async (itemId: string): Promise<string | null> =>
       .executeTakeFirstOrThrow()
   ).assignee_id;
 
+/** A project of the workspace led by the person, or by nobody. */
+const aProject = async (workspace: Workspace, leadId: string | null): Promise<string> => {
+  clock.advance(1);
+  const at = clock.now();
+  const row = await cloned.db
+    .insertInto('projects')
+    .values({
+      id: messageId(at),
+      workspace_id: workspace.id,
+      name: 'Launch',
+      lead_id: leadId,
+      created_at: at,
+      updated_at: at,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+};
+
+const leadOf = async (projectId: string): Promise<string | null> =>
+  (
+    await cloned.db
+      .selectFrom('projects')
+      .select('lead_id')
+      .where('id', '=', projectId)
+      .executeTakeFirstOrThrow()
+  ).lead_id;
+
 const trailOf = async (
   workspaceId: string,
+  action: 'work_item.assigned' | 'project.lead_changed' = 'work_item.assigned',
 ): Promise<
   readonly { target_id: string | null; actor_user_id: string | null; metadata: unknown }[]
 > =>
@@ -109,7 +138,7 @@ const trailOf = async (
     .selectFrom('audit_log')
     .select(['target_id', 'actor_user_id', 'metadata'])
     .where('workspace_id', '=', workspaceId)
-    .where('action', '=', 'work_item.assigned')
+    .where('action', '=', action)
     .execute();
 
 const leave = async (workspace: Workspace, name: string): Promise<void> => {
@@ -206,6 +235,61 @@ describe('integration: a member who leaves is taken off their open work items (D
     }
     expect(await assigneeOf(open)).toBeNull();
     expect(await trailOf(w.id)).toHaveLength(1);
+  });
+
+  test('a lead who leaves is taken off every project they lead there, on the trail with nobody as the actor, once', async () => {
+    const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
+    const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);
+    const [ada, bob] = [who(w, 'ada').userId, who(w, 'bob').userId];
+    const led = await aProject(w, bob);
+    const archived = await aProject(w, bob);
+    await cloned.db
+      .updateTable('projects')
+      .set({ archived_at: clock.now() })
+      .where('id', '=', archived)
+      .execute();
+    const adas = await aProject(w, ada);
+    const theirs = await aProject(elsewhere, bob);
+    const done = await anItem(w, 'done', bob);
+    await leave(w, 'bob');
+    clock.advance(1_000);
+    await deliverPending(cloned.db, composition, { clock });
+    const deliveredAt = clock.now();
+    // The same fact again finds nobody to take off.
+    clock.advance(1_000);
+    expect(
+      await publishAndDeliver(cloned.db, composition, {
+        workspaceId: w.id,
+        fact: CORE_MEMBER_LEFT,
+        payload: { userId: bob, reason: 'left' },
+        clock,
+      }),
+    ).toEqual({ projects: 'delivered' });
+    expect({
+      led: await leadOf(led),
+      archived: await leadOf(archived),
+      adas: await leadOf(adas),
+      theirs: await leadOf(theirs),
+      done: await assigneeOf(done),
+    }).toEqual({ led: null, archived: null, adas: ada, theirs: bob, done: bob });
+    const changed = await cloned.db
+      .selectFrom('projects')
+      .select('updated_at')
+      .where('id', '=', led)
+      .executeTakeFirstOrThrow();
+    expect(changed.updated_at).toEqual(deliveredAt);
+    expect(
+      (await trailOf(w.id, 'project.lead_changed')).toSorted((x, y) =>
+        String(x.target_id).localeCompare(String(y.target_id)),
+      ),
+    ).toEqual(
+      [led, archived].toSorted().map((id) => ({
+        target_id: id,
+        actor_user_id: null,
+        metadata: { from: bob, to: '' },
+      })),
+    );
+    expect(await trailOf(elsewhere.id, 'project.lead_changed')).toEqual([]);
   });
 
   test('a person who came back before the delivery keeps what they hold; one back as a guest kept out of projects does not', async () => {

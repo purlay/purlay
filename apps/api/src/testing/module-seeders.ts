@@ -1,7 +1,8 @@
 /**
  * What the tests that walk every module need written for each (`MODULES.md` §9): a module with a `features/<id>/testing.ts` that
  * exports `seedLifecycle` is seeded by the lifecycle matrix and by the cross-tenant crossing, found by its folder so that a
- * module made by `module:new` is seeded with no edit of either. Chat's and projects' are written out in those tests.
+ * module made by `module:new` is seeded with no edit of either. Chat's is written out in those tests, and so is what projects
+ * keeps of a person; projects' rows that name nobody are its seeder's.
  */
 import type { Executor } from '@purlay/db';
 

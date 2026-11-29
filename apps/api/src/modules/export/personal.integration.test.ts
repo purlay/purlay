@@ -160,7 +160,7 @@ const footprint = async (
       then_level: 'all',
     })
     .execute();
-  // A work item they made, given to somebody else, and the item somebody else made for them: only the first is theirs.
+  // A work item they made, given to nobody.
   await db
     .insertInto('work_items')
     .values({
@@ -318,6 +318,38 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
       })),
     )
     .execute();
+
+  // Work given across: ann's item for pat is pat's to be given, and so is pat's for ann, without who the other is. A project pat
+  // leads is pat's too; one ann leads is not.
+  const anItem = async (by: Member, to: Member, title: string): Promise<void> => {
+    await db
+      .insertInto('work_items')
+      .values({
+        id: messageId(next()),
+        workspace_id: a.workspaceId,
+        title,
+        created_by: by.userId,
+        assignee_id: to.userId,
+      })
+      .execute();
+  };
+  await anItem(ann, pat, 'handed to pat');
+  await anItem(pat, ann, 'pat handed on');
+  for (const [lead, name] of [
+    [pat, 'pat leads it'],
+    [ann, 'ann leads it'],
+  ] as const) {
+    await db
+      .insertInto('projects')
+      .values({
+        id: messageId(next()),
+        workspace_id: a.workspaceId,
+        name,
+        lead_id: lead.userId,
+        created_by: ann.userId,
+      })
+      .execute();
+  }
 
   // pat's secrets, each in its own table: none may ride out.
   const passwordHash = `scrypt:${crypto.randomUUID()}`;
@@ -479,7 +511,7 @@ describe('integration: exporting a person’s own data', () => {
           .sort();
         for (const row of rows) {
           expect({ table, columns: Object.keys(row).sort() }).toEqual({ table, columns: decided });
-          for (const column of ['user_id', 'sender_id', 'added_by', 'uploader_id']) {
+          for (const column of ['user_id', 'sender_id', 'added_by', 'uploader_id', 'lead_id']) {
             if (column in row)
               expect({ table, [column]: row[column] }).toEqual({ table, [column]: pat.userId });
           }
@@ -499,6 +531,29 @@ describe('integration: exporting a person’s own data', () => {
       );
       expect(written.map((row) => row.id)).toContain(before.message.id);
       expect(written).toHaveLength(3);
+
+      // The work items are exactly those pat made or was given, and the projects those pat leads.
+      const items = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where((where) =>
+          where.or([where('created_by', '=', pat.userId), where('assignee_id', '=', pat.userId)]),
+        )
+        .orderBy('id')
+        .execute();
+      expect((await lines(target, 'work_items')).map((row) => row['id'])).toEqual(
+        items.map((row) => row.id),
+      );
+      expect(items).toHaveLength(4);
+      const led = await db
+        .selectFrom('projects')
+        .select('id')
+        .where('lead_id', '=', pat.userId)
+        .execute();
+      expect((await lines(target, 'projects')).map((row) => row['id'])).toEqual(
+        led.map((row) => row.id),
+      );
+      expect(led).toHaveLength(1);
 
       // Every place a row names is there, and no other.
       const channels = new Set((await lines(target, 'channels')).map((row) => row['id']));
@@ -533,6 +588,7 @@ describe('integration: exporting a person’s own data', () => {
         'ann in acme',
         'ann is told',
         'qui in beta',
+        'ann leads it',
         'regretted words',
         regretted.message.id,
         ann.userId,
@@ -557,6 +613,9 @@ describe('integration: exporting a person’s own data', () => {
         'said before leaving',
         'mentions',
         'pat is told',
+        'handed to pat',
+        'pat handed on',
+        'pat leads it',
       ]) {
         expect(everything).toContain(present);
       }
@@ -701,7 +760,8 @@ describe('integration: a person’s export that fails', () => {
  * `users` it added to a person's own export after this was first frozen; `away_chosen` is away presence's, D-257;
  * `message_attachments` is chat's link of a file to its message and channel, which `attachments` carried as two
  * columns until chat/0005; `inbox_entries` is the core's inbox of what modules told a person, D-286; `work_items` is issues' table as projects
- * holds it, its `status` now `state`, D-364.)
+ * holds it, its `status` now `state`, D-364; with `projects` it holds what the person was given or leads as well as what
+ * they made, and so no longer who made an item, which may be somebody else.)
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 const FROZEN_SHAPE: Record<string, unknown> = {
@@ -727,6 +787,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_level_timers',
     'thread_follows',
     'channel_bookmarks',
+    'projects',
     'work_items',
   ],
   files: [
@@ -743,6 +804,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'manifest.json',
     'message_attachments.ndjson',
     'messages.ndjson',
+    'projects.ndjson',
     'reactions.ndjson',
     'saved_messages.ndjson',
     'saved_searches.ndjson',
@@ -959,12 +1021,27 @@ const FROZEN_SHAPE: Record<string, unknown> = {
       rows: 2,
       columns: ['added_at', 'added_by', 'channel_id', 'id', 'title', 'url', 'workspace_id'],
     },
+    projects: {
+      rows: 1,
+      columns: [
+        'archived_at',
+        'created_at',
+        'description',
+        'due_on',
+        'id',
+        'lead_id',
+        'name',
+        'starts_on',
+        'template_name',
+        'updated_at',
+        'workspace_id',
+      ],
+    },
     work_items: {
-      rows: 2,
+      rows: 4,
       columns: [
         'body',
         'created_at',
-        'created_by',
         'due_on',
         'id',
         'parent_id',

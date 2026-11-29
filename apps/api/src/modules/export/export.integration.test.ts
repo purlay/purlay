@@ -96,16 +96,67 @@ const fill = async (
       added_by: member(room, other).userId,
     })
     .execute();
-  // Projects' own table: made by the author, given to the other, and never the other workspace's.
+  // Projects' own tables: a project the other leads, its type and status, an item in it made by the author and given to
+  // the other, and a template the author saved; never the other workspace's.
+  const inWorkspace = { workspace_id: room.workspaceId };
+  const project = messageId(next());
+  await db
+    .insertInto('projects')
+    .values({
+      id: project,
+      ...inWorkspace,
+      name: 'Runbooks',
+      lead_id: member(room, other).userId,
+      created_by: author.userId,
+    })
+    .execute();
+  const type = messageId(next());
+  await db
+    .insertInto('project_types')
+    .values({
+      id: type,
+      ...inWorkspace,
+      project_id: project,
+      name: 'Task',
+      position: 0,
+      glyph: 'task',
+    })
+    .execute();
+  const status = messageId(next());
+  await db
+    .insertInto('project_statuses')
+    .values({
+      id: status,
+      ...inWorkspace,
+      project_id: project,
+      name: 'To do',
+      position: 0,
+      category: 'open',
+    })
+    .execute();
   const item = messageId(next());
   await db
     .insertInto('work_items')
     .values({
       id: item,
-      workspace_id: room.workspaceId,
+      ...inWorkspace,
       title: 'Fix the runbook',
       body: 'It says restart twice.',
       assignee_id: member(room, other).userId,
+      created_by: author.userId,
+      project_id: project,
+      type_id: type,
+      status_id: status,
+    })
+    .execute();
+  const template = messageId(next());
+  await db
+    .insertInto('project_templates')
+    .values({
+      id: template,
+      ...inWorkspace,
+      name: 'Runbook review',
+      definition: JSON.stringify({ version: 1, types: [], statuses: [], items: [] }),
       created_by: author.userId,
     })
     .execute();
@@ -229,7 +280,7 @@ const fill = async (
     .execute();
   return {
     secrets: [feedSecret, tokenHash, storageKey, outgoingSecret, outgoingUrl],
-    ids: [id, fileId, incident, item, outgoingId],
+    ids: [id, fileId, incident, item, outgoingId, project, type, status, template],
   };
 };
 
@@ -788,6 +839,10 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'messages.ndjson',
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
+      'project_statuses.ndjson',
+      'project_templates.ndjson',
+      'project_types.ndjson',
+      'projects.ndjson',
       'reactions.ndjson',
       'users.ndjson',
       'work_items.ndjson',
@@ -993,6 +1048,43 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'status_id',
           'title',
           'type_id',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      projects: {
+        rows: 1,
+        columns: [
+          'archived_at',
+          'created_at',
+          'created_by',
+          'description',
+          'due_on',
+          'id',
+          'lead_id',
+          'name',
+          'starts_on',
+          'template_name',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      project_types: {
+        rows: 1,
+        columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_statuses: {
+        rows: 1,
+        columns: ['category', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_templates: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'name',
           'updated_at',
           'workspace_id',
         ],
@@ -1083,6 +1175,10 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'messages.ndjson',
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
+      'project_statuses.ndjson',
+      'project_templates.ndjson',
+      'project_types.ndjson',
+      'projects.ndjson',
       'reactions.ndjson',
       'users.ndjson',
       'work_items.ndjson',
@@ -1288,6 +1384,43 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'status_id',
           'title',
           'type_id',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      projects: {
+        rows: 1,
+        columns: [
+          'archived_at',
+          'created_at',
+          'created_by',
+          'description',
+          'due_on',
+          'id',
+          'lead_id',
+          'name',
+          'starts_on',
+          'template_name',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      project_types: {
+        rows: 1,
+        columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_statuses: {
+        rows: 1,
+        columns: ['category', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_templates: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'name',
           'updated_at',
           'workspace_id',
         ],

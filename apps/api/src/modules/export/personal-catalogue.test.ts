@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { sql, unconnectedDatabase, type RawBuilder } from '@purlay/db';
 import {
   assemblePersonalCatalogue,
+  ownedBy,
   personalTableExport,
   type CorePersonalContribution,
   type PersonalContribution,
@@ -79,5 +80,23 @@ describe('the personal export catalogue', () => {
     expect(
       await assemblePersonalCatalogue(core, [chat]).files('u', unconnectedDatabase()),
     ).toBeDefined();
+  });
+
+  test('bounds a table to the rows any of the columns names the person in, by their id', async () => {
+    const compiled = async (...columns: [string, ...string[]]): Promise<unknown> => {
+      const { where, order } = await ownedBy(...columns)('u', sql`select 1`, unconnectedDatabase());
+      const { sql: text, parameters } = where.compile(unconnectedDatabase());
+      return { text, parameters, order };
+    };
+    expect(await compiled('created_by')).toEqual({
+      text: '"created_by" = $1',
+      parameters: ['u'],
+      order: 'id',
+    });
+    expect(await compiled('created_by', 'assignee_id')).toEqual({
+      text: '"created_by" = $1 or "assignee_id" = $2',
+      parameters: ['u', 'u'],
+      order: 'id',
+    });
   });
 });

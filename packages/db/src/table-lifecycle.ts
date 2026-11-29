@@ -274,7 +274,8 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
 
   // Projects: a work item stays under an erased author, anonymised; the assignment goes (D-364, was issues').
   work_items: decided('anonymised', 'until-removed'),
-  // A project and a template stay under an erased lead or maker, who keep naming the anonymised account (D-256).
+  // A project and a template stay under an erased maker, who keeps naming the anonymised account (D-256); an erased lead is
+  // taken off the project.
   projects: decided('anonymised', 'until-removed'),
   project_templates: decided('anonymised', 'until-removed'),
   // A project's own types and statuses go with it, by the key that cascades.

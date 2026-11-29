@@ -60,10 +60,19 @@ export const personalTableExport = <T extends keyof Database>(
   },
 });
 
-/** The rows of a table whose `column` names the person, in the order of their `id`: what a person made or owns. */
+/**
+ * The rows of a table where any of the `columns` names the person, in the order of their `id`: what a person made or owns,
+ * or was given.
+ */
 export const ownedBy =
-  (column: string): PersonalTableExport['bounds'] =>
-  (userId) => ({ where: sql`${sql.ref(column)} = ${userId}`, order: 'id' });
+  (...columns: readonly [string, ...string[]]): PersonalTableExport['bounds'] =>
+  (userId) => ({
+    where: sql.join(
+      columns.map((column) => sql`${sql.ref(column)} = ${userId}`),
+      sql` or `,
+    ),
+    order: 'id',
+  });
 
 /** The workspaces the rows of a table with a `workspace_id` of its own name, where `column` is the person: for `workspaces`. */
 export const workspacesOwnedBy = <T extends keyof Database>(

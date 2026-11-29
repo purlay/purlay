@@ -1,7 +1,8 @@
 /**
- * What projects puts in a workspace's export (D-140, D-250, D-364): every work item of the workspace, whole — an item is
- * the team's, so nothing of it is a person's own state to leave out. The two people it names are named in the
- * export's people, so a reader can say who made it and who it was for.
+ * What projects puts in a workspace's export (D-140, D-250, D-364): every project of the workspace with its types and
+ * statuses, every work item, and the workspace's own templates, whole — they are the team's, so nothing of them is a
+ * person's own state to leave out. The people they name (who made an item or a project, who it was given to, who leads
+ * it, who saved a template) are named in the export's people, so a reader can say who each one is.
  */
 import type { RawBuilder } from '@purlay/db';
 import {
@@ -12,7 +13,51 @@ import {
   type Scope,
 } from '../../modules/export/catalogue';
 
+// Parents before their children: a project, then its types and statuses, then the items that name all three.
 const tables = [
+  tableExport(
+    'projects',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      name: 'export',
+      description: 'export',
+      lead_id: 'export',
+      starts_on: 'export',
+      due_on: 'export',
+      archived_at: 'export',
+      template_name: 'export',
+      created_by: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'project_types',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      name: 'export',
+      position: 'export',
+      glyph: 'export',
+      contains: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'project_statuses',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      name: 'export',
+      position: 'export',
+      category: 'export',
+    },
+    inWorkspace,
+  ),
   tableExport(
     'work_items',
     {
@@ -33,30 +78,44 @@ const tables = [
     },
     inWorkspace,
   ),
+  tableExport(
+    'project_templates',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      name: 'export',
+      definition: 'export',
+      created_by: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspace,
+  ),
 ] as const;
 
-/** The tables this export does not write, each with why. */
-const excluded = {
-  projects:
-    'no project is written to the export: only the items, with the ids of the project they sit in',
-  project_types: 'a project’s types are not written to the export, as its project is not',
-  project_statuses: 'a project’s statuses are not written to the export, as its project is not',
-  project_templates: 'the workspace’s templates are not written to the export',
-} as const satisfies Readonly<Record<string, string>>;
+const OWN_SET = [
+  'projects',
+  'project_types',
+  'project_statuses',
+  'work_items',
+  'project_templates',
+] as const;
 
 export const projectsExport = {
   id: 'projects',
   tables,
-  ownSet: ['work_items'],
+  ownSet: OWN_SET,
   people: (scope: Scope): RawBuilder<unknown>[] =>
-    scope.absent?.includes('work_items') === true
+    OWN_SET.some((table) => scope.absent?.includes(table) === true)
       ? []
       : [
           namedInWorkspace('work_items', 'created_by', scope),
           namedInWorkspace('work_items', 'assignee_id', scope),
+          namedInWorkspace('projects', 'lead_id', scope),
+          namedInWorkspace('projects', 'created_by', scope),
+          namedInWorkspace('project_templates', 'created_by', scope),
         ],
   audit: (rows: Readonly<Record<string, number>>): Record<string, string> => ({
     work_items: String(rows['work_items'] ?? 0),
   }),
-  excluded,
 } satisfies ExportContribution;

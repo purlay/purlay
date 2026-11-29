@@ -1,7 +1,8 @@
 /**
- * What projects puts in a person's export of their own data (D-241, D-250, D-364): the work items they made, as they stand.
- * Who each was assigned to is somebody else's and stays out; so do the items others made that name them, which are
- * the workspace's.
+ * What projects puts in a person's export of their own data (D-241, D-250, D-364): the work items they made or were given,
+ * and the projects they lead, as they stand (design §6.8). Who else an item or a project names — the one who made an item
+ * given to them, the one they gave theirs to, whoever made the project they lead — is somebody else's and stays out, so
+ * those columns are not written: the same column names the person on one row and somebody else on the next.
  */
 import type { RawBuilder } from '@purlay/db';
 import {
@@ -11,7 +12,27 @@ import {
   type PersonalContribution,
 } from '../../modules/export/personal-catalogue';
 
+// The projects before the items that name them.
 const tables = [
+  personalTableExport(
+    'projects',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      name: 'export',
+      description: 'export',
+      lead_id: 'export',
+      starts_on: 'export',
+      due_on: 'export',
+      archived_at: 'export',
+      template_name: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+      // Another person's, on a project somebody else made.
+      created_by: 'omit',
+    },
+    ownedBy('lead_id'),
+  ),
   personalTableExport(
     'work_items',
     {
@@ -20,7 +41,6 @@ const tables = [
       title: 'export',
       body: 'export',
       state: 'export',
-      created_by: 'export',
       created_at: 'export',
       updated_at: 'export',
       project_id: 'export',
@@ -28,17 +48,17 @@ const tables = [
       status_id: 'export',
       parent_id: 'export',
       due_on: 'export',
-      // Another person's: who the item was given to.
+      // Another person's on one row or the other: who an item was given to, and who made one given to them.
       assignee_id: 'omit',
+      created_by: 'omit',
     },
-    ownedBy('created_by'),
+    // An item they made, or one given to them.
+    ownedBy('created_by', 'assignee_id'),
   ),
 ] as const;
 
 /** The tables no export of a person writes, each with why. */
 const excluded = {
-  projects:
-    'no project is written to a person’s export: only the items they made, with the ids of their projects',
   project_types: 'a project’s types are the workspace’s, not a person’s',
   project_statuses: 'a project’s statuses are the workspace’s, not a person’s',
   project_templates: 'the workspace’s templates are not written to a person’s export',
@@ -47,9 +67,12 @@ const excluded = {
 export const projectsPersonalExport = {
   id: 'projects',
   tables,
-  ownSet: ['work_items'],
+  // `workspaces` reads both, so a database without either asks neither.
+  ownSet: ['projects', 'work_items'],
   workspaces: (userId: string): RawBuilder<unknown>[] => [
     workspacesOwnedBy('work_items', 'created_by', userId),
+    workspacesOwnedBy('work_items', 'assignee_id', userId),
+    workspacesOwnedBy('projects', 'lead_id', userId),
   ],
   excluded,
 } satisfies PersonalContribution;

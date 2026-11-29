@@ -1,7 +1,8 @@
 /**
  * What projects does when the core tells it something (`MODULES.md` §4, D-355): a person who stopped being a member of a workspace
  * is taken off its open work items, since an item assigned to somebody who can no longer open it is stuck and nobody is told. A
- * finished item keeps its assignee, as the record of who did it.
+ * finished item keeps its assignee, as the record of who did it. They are taken off as the lead of its projects too, open or
+ * archived: a lead who left is a lead nobody can ask (design §6.8).
  *
  * Delivered at least once and late (D-288): the person's membership is read now, and one who may be given an item again (they
  * came back) keeps what they hold; a second delivery finds nothing assigned and changes nothing.
@@ -31,6 +32,23 @@ export const projectsFactConsumers: FactConsumers = {
         actorUserId: null,
         action: 'work_item.assigned',
         targetType: 'work_item',
+        targetId: id,
+        metadata: { from: payload.userId, to: '' },
+      });
+    }
+    const unled = await transaction
+      .updateTable('projects')
+      .set({ lead_id: null, updated_at: deliveredAt })
+      .where('workspace_id', '=', workspaceId)
+      .where('lead_id', '=', payload.userId)
+      .returning('id')
+      .execute();
+    for (const { id } of unled) {
+      await recordAudit(transaction, fixedClock(deliveredAt), {
+        workspaceId,
+        actorUserId: null,
+        action: 'project.lead_changed',
+        targetType: 'project',
         targetId: id,
         metadata: { from: payload.userId, to: '' },
       });

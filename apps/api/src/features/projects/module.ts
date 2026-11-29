@@ -6,7 +6,7 @@
  *
  * **Held whether or not it runs**, as every bundled module's data is (`composition.ts`): where the set was applied and the
  * module was then turned off, a deleted workspace's titles and bodies are still purged, an export still holds them, and
- * an erased account is still taken off its assignments. Where the set was never applied there is no table, and each hook
+ * an erased account is still taken off its assignments and its leads. Where the set was never applied there is no table, and each hook
  * asks `tableExists` at the moment it needs it (the purge does so for every table it names, the exports through
  * `ownSet`, which asks `tableExists` for them). `module-lifecycle.integration.test.ts` runs every step in every database state and process.
  */
@@ -34,16 +34,28 @@ import type { ProjectsTx } from './schema';
 import { projectsWorkers } from './workers';
 
 /**
- * An erased account's work items stay, under the anonymised person, as a message does (D-139 §5): the workspace's. What
- * goes is the assignment, which means nothing to a person who is no longer there to do it.
+ * An erased account's work items and projects stay, under the anonymised person, as a message does (D-139 §5): the
+ * workspace's. What goes is every assignment and every lead, which mean nothing of a person who is no longer there to do
+ * the work or to be asked about it.
  */
-const unassignErasedPerson = async (transaction: ProjectsTx, userId: string): Promise<void> => {
-  if (!(await tableExists(transaction, 'work_items'))) return;
-  await transaction
-    .updateTable('work_items')
-    .set({ assignee_id: null })
-    .where('assignee_id', '=', userId)
-    .execute();
+const takeErasedPersonOffTheWork = async (
+  transaction: ProjectsTx,
+  userId: string,
+): Promise<void> => {
+  if (await tableExists(transaction, 'work_items')) {
+    await transaction
+      .updateTable('work_items')
+      .set({ assignee_id: null })
+      .where('assignee_id', '=', userId)
+      .execute();
+  }
+  if (await tableExists(transaction, 'projects')) {
+    await transaction
+      .updateTable('projects')
+      .set({ lead_id: null })
+      .where('lead_id', '=', userId)
+      .execute();
+  }
 };
 
 /**
@@ -92,13 +104,13 @@ export const projectsModule = {
     searchSources: ['projects'],
     // An assignment tells the assignee, in the core's inbox and in the assignment's transaction (D-286).
     notifications: PROJECTS_NOTIFICATION_KINDS,
-    // A person who stops being a member is taken off the workspace's open items (D-355, `facts.ts`).
+    // A person who stops being a member is taken off the workspace's open items and its projects' leads (D-355, `facts.ts`).
     consumes: [CORE_MEMBER_LEFT.type],
     // A change of an item's status, for a module that shows it where the item is discussed (design §6.9).
     publishes: [PROJECTS_ITEM_STATUS_CHANGED.type],
   },
   noticeWords: projectsNoticeWords,
-  userErased: unassignErasedPerson,
+  userErased: takeErasedPersonOffTheWork,
   workspacePurge: projectsWorkspacePurge,
   export: projectsExport,
   personalExport: projectsPersonalExport,

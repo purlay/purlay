@@ -198,6 +198,22 @@ const aLivedInWorkspace = async (
     title: 'Fix the runbook',
     assigneeId: member.userId,
   });
+  // A project with its type and status, and a template the workspace saved, which no route makes yet.
+  await call('POST', `/api/workspaces/${workspaceId}/projects`, owner, {
+    templateId: 'simple-list',
+    name: 'Runbooks',
+    leadId: member.userId,
+  });
+  await db
+    .insertInto('project_templates')
+    .values({
+      id: anId(),
+      workspace_id: workspaceId,
+      name: 'Runbook review',
+      definition: JSON.stringify({ version: 1, types: [], statuses: [], items: [] }),
+      created_by: owner.userId,
+    })
+    .execute();
   await atomicallyOn(db)(async (tx) => {
     await makeAndMailInvitation(
       tx,
@@ -391,6 +407,10 @@ describe('integration: the workspace purge', () => {
           'outbox',
           'push_intents',
           'pinned_messages',
+          'project_statuses',
+          'project_templates',
+          'project_types',
+          'projects',
           'saved_messages',
           'saved_searches',
           'thread_follows',

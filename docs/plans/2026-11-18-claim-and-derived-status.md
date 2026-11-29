@@ -8,7 +8,7 @@
 
 **Tech Stack:** Bun, TypeScript, `bun:test`, the `gh` CLI (GraphQL for the board). No new dependency.
 
-**Spec:** `docs/superpowers/specs/2026-11-18-claim-and-derived-status-design.md`
+**Spec:** `docs/specs/2026-11-18-claim-and-derived-status-design.md`
 
 ## Global Constraints
 

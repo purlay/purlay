@@ -8,7 +8,7 @@
 
 **Tech Stack:** Bun, TypeScript, Elysia, Kysely/Postgres, Redis Lua scripts, React + zustand store, TypeBox contracts.
 
-**Spec:** `docs/superpowers/specs/2026-11-03-away-presence-design.md`
+**Spec:** `docs/specs/2026-11-03-away-presence-design.md`
 
 ## Global Constraints
 

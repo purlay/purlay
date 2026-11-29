@@ -8,7 +8,7 @@
 
 **Tech Stack:** Bun, TypeScript, Elysia-style HTTP in `apps/api`, Better Auth, `jose`, Kysely + Postgres, React (`apps/web`), TypeBox contract (`@purlay/types`).
 
-**Spec:** `docs/superpowers/specs/2026-11-02-google-sign-in-design.md` (Turkish; read it first).
+**Spec:** `docs/specs/2026-11-02-google-sign-in-design.md` (Turkish; read it first).
 
 ## Global Constraints
 

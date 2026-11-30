@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Icon, type GlyphName } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
+import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
@@ -26,22 +27,25 @@ import { navRowAwayClasses, navRowClasses, navRowHereClasses } from '../../ui/na
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkspace } from '../shell/workspace';
 import { HealthMark } from './health';
-import { useProjectOverview } from './overview-query';
+import { useOverviewFailure, useProjectOverview } from './overview-query';
 
 const headingClasses = 'px-2 text-caption font-semibold text-nav-ink-muted';
 
 /** A list's failure where the list stands: what failed and Retry, nothing more. */
 const ListFailure = ({
   words,
+  reason,
   onRetry,
 }: {
   readonly words: PlainKey;
+  /** Why, as the failure says it: a refusal is not a server that did not answer. */
+  readonly reason: string;
   readonly onRetry: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <div role="alert" className="flex flex-col items-start gap-1 px-2 py-1">
-      <p className="text-caption text-nav-ink-muted">{t(words)}</p>
+      <p className="text-caption text-nav-ink-muted">{`${t(words)} ${reason}`}</p>
       <Button variant="ghost" onClick={onRetry}>
         {t('common.retry')}
       </Button>
@@ -116,6 +120,7 @@ const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React
   const { t } = useI18n();
   const api = useApi();
   const { workspace } = useWorkspace();
+  const describe = useDescribeFailure();
   const archived = useInfiniteQuery({
     queryKey: keys.archivedProjects(workspace.id),
     queryFn: ({ pageParam, signal }) =>
@@ -139,6 +144,7 @@ const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React
     return (
       <ListFailure
         words="projects.sidebar.error"
+        reason={describe(archived.error)}
         onRetry={() => {
           void archived.refetch();
         }}
@@ -178,6 +184,7 @@ const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React
 const ProjectsSidebar = (): React.JSX.Element => {
   const { t, locale } = useI18n();
   const overview = useProjectOverview();
+  const failure = useOverviewFailure();
   const [archivedOpen, setArchivedOpen] = useState(false);
   // By name, as the person's language sorts: `İ` and `ı` where Turkish puts them.
   const collator = useMemo(() => new Intl.Collator(locale, { sensitivity: 'base' }), [locale]);
@@ -192,6 +199,7 @@ const ProjectsSidebar = (): React.JSX.Element => {
     projects = (
       <ListFailure
         words="projects.sidebar.error"
+        reason={failure(overview.error)}
         onRetry={() => {
           void overview.refetch();
         }}

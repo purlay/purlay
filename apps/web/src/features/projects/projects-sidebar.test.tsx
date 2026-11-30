@@ -349,6 +349,28 @@ describe('the Overview', () => {
     expect(card.textContent).toContain('This project is not in use');
   });
 
+  test('a refused day is said as the device’s clock, and a withdrawn module as gone, never as a server that did not answer', async () => {
+    const clock = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'today')),
+      }),
+    );
+    expect(clock.getAllByText(/This device’s date looks wrong/)).toHaveLength(2);
+    expect(clock.queryByText(/did not answer/)).toBeNull();
+    clock.unmount();
+
+    const gone = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.reject(new ApiError(404, 'ROUTE_NOT_FOUND', 'gone')),
+      }),
+    );
+    expect(gone.getAllByText(/This is no longer available/)).toHaveLength(2);
+    expect(gone.queryByText(/did not answer/)).toBeNull();
+    gone.unmount();
+  });
+
   test('asks the overview once for the screen and the sidebar together, with the viewer’s own day', async () => {
     const days: string[] = [];
     await visit(

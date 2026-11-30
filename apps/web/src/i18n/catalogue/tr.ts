@@ -1980,7 +1980,8 @@ export const tr = {
   'projects.overview.title': 'Genel bakış',
   'projects.overview.loading': 'Genel bakış yükleniyor',
   'projects.overview.error.title': 'Genel bakış yüklenemedi',
-  'projects.overview.error.body': 'Sunucu yanıt vermedi. Hiçbir şey kaybolmadı.',
+  'projects.overview.error.clock':
+    'Bu cihazın tarihi yanlış görünüyor. Tarihini ve saatini düzeltip tekrar deneyin.',
   'projects.overview.empty.title': 'Henüz proje yok',
   'projects.overview.empty.body': 'Projeler burada, her birinin gidişatıyla birlikte listelenir.',
   'projects.overview.health': 'Projelerin gidişatı',
@@ -1996,7 +1997,6 @@ export const tr = {
   'projects.sidebar.more': 'Daha fazla göster',
   'projects.items.loading': 'İşler yükleniyor',
   'projects.items.error.title': 'İşler yüklenemedi',
-  'projects.items.error.body': 'Sunucu yanıt vermedi. Hiçbir şey kaybolmadı.',
   'projects.items.empty.all': 'Henüz iş yok',
   'projects.items.empty.open': 'Açık bir şey yok',
   'projects.items.empty.done': 'Henüz biten bir şey yok',

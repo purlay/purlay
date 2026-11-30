@@ -15,7 +15,7 @@ import { ErrorState, GlyphEmptyState } from '../../ui/states';
 import { NavToggle } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { HEALTHS, HEALTH_TONE, HEALTH_WORD, HealthMark } from './health';
-import { useProjectOverview } from './overview-query';
+import { useOverviewFailure, useProjectOverview } from './overview-query';
 
 // Its own chunk: only an address the find made asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
@@ -74,6 +74,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   const { search } = useRoute();
   const opened = projectInSearch(search);
   const overview = useProjectOverview();
+  const failure = useOverviewFailure();
   const rows = overview.data?.rows ?? [];
 
   let body: React.JSX.Element;
@@ -84,7 +85,7 @@ export const OverviewScreen = (): React.JSX.Element => {
       <ErrorState
         framed
         title={t('projects.overview.error.title')}
-        body={t('projects.overview.error.body')}
+        body={failure(overview.error)}
         retryLabel={t('common.retry')}
         onRetry={() => {
           void overview.refetch();

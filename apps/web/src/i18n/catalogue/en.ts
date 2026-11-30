@@ -1970,7 +1970,8 @@ export const en = {
   'projects.overview.title': 'Overview',
   'projects.overview.loading': 'Loading the overview',
   'projects.overview.error.title': 'The overview could not be loaded',
-  'projects.overview.error.body': 'The server did not answer. Nothing was lost.',
+  'projects.overview.error.clock':
+    'This device’s date looks wrong. Set its date and time, then try again.',
   'projects.overview.empty.title': 'No projects yet',
   'projects.overview.empty.body': 'Projects are listed here, each with how it is going.',
   'projects.overview.health': 'How the projects are going',
@@ -1989,7 +1990,6 @@ export const en = {
   'projects.sidebar.more': 'Show more',
   'projects.items.loading': 'Loading the items',
   'projects.items.error.title': 'The items could not be loaded',
-  'projects.items.error.body': 'The server did not answer. Nothing was lost.',
   'projects.items.empty.all': 'No items yet',
   'projects.items.empty.open': 'Nothing open',
   'projects.items.empty.done': 'Nothing done yet',

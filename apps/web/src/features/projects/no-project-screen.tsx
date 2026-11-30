@@ -22,6 +22,7 @@ import {
 import type { WorkItem, WorkItemPage } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
+import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -168,6 +169,7 @@ export const NoProjectScreen = (): React.JSX.Element => {
   const view = viewIn(search);
   const opened = itemInSearch(search);
   const query = useWorkItems(workspace.id, filter);
+  const describe = useDescribeFailure();
   const members = useMembers(workspace.id).data ?? [];
   const items = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data]);
   const admin = role === 'owner' || role === 'admin';
@@ -198,7 +200,7 @@ export const NoProjectScreen = (): React.JSX.Element => {
       <ErrorState
         framed
         title={t('projects.items.error.title')}
-        body={t('projects.items.error.body')}
+        body={describe(query.error)}
         retryLabel={t('common.retry')}
         onRetry={() => {
           void query.refetch();

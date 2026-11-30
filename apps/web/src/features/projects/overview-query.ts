@@ -6,6 +6,8 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { ProjectOverview } from '@purlay/types';
 import { useApi } from '../../data/api-provider';
+import { codeOf, useDescribeFailure } from '../../data/failure';
+import { useI18n } from '../../i18n/i18n-provider';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
 import { useToday } from './today';
@@ -18,4 +20,17 @@ export const useProjectOverview = (): UseQueryResult<ProjectOverview> => {
     queryKey: keys.projectOverview(workspace.id, today),
     queryFn: ({ signal }) => api.projectOverview(workspace.id, today, signal),
   });
+};
+
+/**
+ * Why the overview could not be read, in words the person can act on. The one value the client sends is its own day, so a
+ * refusal is the device's clock (the server takes a day within a day of its own); anything else is said as any failure is.
+ */
+export const useOverviewFailure = (): ((failure: unknown) => string) => {
+  const { t } = useI18n();
+  const describe = useDescribeFailure();
+  return (failure) =>
+    codeOf(failure) === 'VALIDATION_FAILED'
+      ? t('projects.overview.error.clock')
+      : describe(failure);
 };

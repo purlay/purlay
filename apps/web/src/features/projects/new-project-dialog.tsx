@@ -7,7 +7,12 @@
  */
 import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { PROJECT_KEY_PATTERN, PROJECT_NAME_MAX, projectKeyFrom } from '@purlay/types';
+import {
+  PROJECT_KEY_PATTERN,
+  PROJECT_NAME_MAX,
+  projectKeyFrom,
+  type WorkspaceMember,
+} from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
@@ -17,11 +22,11 @@ import type { PlainKey, Translate } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
-import { Dialog } from '../../ui/dialog';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { Face } from './parts/face';
 import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
+import { WorkDialog } from './parts/work-dialog';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
@@ -142,6 +147,67 @@ const TemplateCard = ({
   );
 };
 
+/** The lead as the design's select-like field: the face, the name, "(you)", a chevron; a menu of the members. */
+export const LeadPicker = ({
+  lead,
+  me,
+  members,
+  onChange,
+}: {
+  readonly lead: string;
+  readonly me: string;
+  readonly members: readonly WorkspaceMember[];
+  readonly onChange: (lead: string) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const chosen = members.find((member) => member.user.id === lead)?.user;
+  return (
+    <WorkMenu
+      trigger={
+        <button
+          type="button"
+          aria-label={`${t('projects.newProject.lead')}: ${chosen?.displayName ?? t('projects.overview.lead.none')}`}
+          className={cn(fieldClasses, 'flex items-center gap-2 text-left')}
+        >
+          {chosen === undefined ? (
+            <span className="text-ink-tertiary">{t('projects.overview.lead.none')}</span>
+          ) : (
+            <>
+              <Face name={chosen.displayName} username={chosen.username} size="sm" />
+              <span className="min-w-0 truncate">{chosen.displayName}</span>
+              {chosen.id === me ? (
+                <span className="text-ink-tertiary">{t('projects.newProject.you')}</span>
+              ) : null}
+            </>
+          )}
+          <WorkGlyph name="chevron" className="ml-auto text-ink-tertiary" />
+        </button>
+      }
+    >
+      <WorkMenuChoice
+        checked={lead === ''}
+        onSelect={() => {
+          onChange('');
+        }}
+      >
+        {t('projects.overview.lead.none')}
+      </WorkMenuChoice>
+      {members.map((member) => (
+        <WorkMenuChoice
+          key={member.user.id}
+          checked={lead === member.user.id}
+          mark={<Face name={member.user.displayName} username={member.user.username} size="sm" />}
+          onSelect={() => {
+            onChange(member.user.id);
+          }}
+        >
+          {member.user.displayName}
+        </WorkMenuChoice>
+      ))}
+    </WorkMenu>
+  );
+};
+
 export const NewProjectDialog = ({
   onClose,
 }: {
@@ -185,7 +251,6 @@ export const NewProjectDialog = ({
     start !== '' && due !== '' && due < start ? t('projects.newProject.dueBeforeStart') : null;
   const ready = nameReason(t, name, true) === null && keySaid === null && datesSaid === null;
   const chosen = TEMPLATES.find((each) => each.id === template) ?? TEMPLATES[0];
-  const leadMember = members.find((member) => member.user.id === lead)?.user;
 
   const create = (): void => {
     setTried(true);
@@ -218,12 +283,8 @@ export const NewProjectDialog = ({
   };
 
   return (
-    <Dialog
-      open
-      size="work"
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <WorkDialog
+      onClose={onClose}
       title={t('projects.newProject.title')}
       description={t('projects.newProject.about')}
       closeLabel={t('common.close')}
@@ -303,59 +364,7 @@ export const NewProjectDialog = ({
         <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">
           <div>
             <span className={fieldLabelClasses}>{t('projects.newProject.lead')}</span>
-            <WorkMenu
-              trigger={
-                <button
-                  type="button"
-                  aria-label={`${t('projects.newProject.lead')}: ${leadMember?.displayName ?? t('projects.overview.lead.none')}`}
-                  className={cn(fieldClasses, 'flex items-center gap-2 text-left')}
-                >
-                  {leadMember === undefined ? (
-                    <span className="text-ink-tertiary">{t('projects.overview.lead.none')}</span>
-                  ) : (
-                    <>
-                      <Face
-                        name={leadMember.displayName}
-                        username={leadMember.username}
-                        size="sm"
-                      />
-                      <span className="min-w-0 truncate">{leadMember.displayName}</span>
-                      {leadMember.id === user.id ? (
-                        <span className="text-ink-tertiary">{t('projects.newProject.you')}</span>
-                      ) : null}
-                    </>
-                  )}
-                  <WorkGlyph name="chevron" className="ml-auto text-ink-tertiary" />
-                </button>
-              }
-            >
-              <WorkMenuChoice
-                checked={lead === ''}
-                onSelect={() => {
-                  setLead('');
-                }}
-              >
-                {t('projects.overview.lead.none')}
-              </WorkMenuChoice>
-              {members.map((member) => (
-                <WorkMenuChoice
-                  key={member.user.id}
-                  checked={lead === member.user.id}
-                  mark={
-                    <Face
-                      name={member.user.displayName}
-                      username={member.user.username}
-                      size="sm"
-                    />
-                  }
-                  onSelect={() => {
-                    setLead(member.user.id);
-                  }}
-                >
-                  {member.user.displayName}
-                </WorkMenuChoice>
-              ))}
-            </WorkMenu>
+            <LeadPicker lead={lead} me={user.id} members={members} onChange={setLead} />
           </div>
           <div>
             <label className={fieldLabelClasses} htmlFor={keyId}>
@@ -424,7 +433,7 @@ export const NewProjectDialog = ({
           {t('projects.newProject.create')}
         </button>
       </form>
-    </Dialog>
+    </WorkDialog>
   );
 };
 

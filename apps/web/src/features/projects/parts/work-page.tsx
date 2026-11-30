@@ -6,6 +6,7 @@
 import { forwardRef } from 'react';
 import { cn } from '../../../ui/cn';
 import { NavToggle } from '../../shell/nav';
+import { WorkToaster } from './work-toast';
 
 export const WorkPage = forwardRef<
   HTMLDivElement,
@@ -43,6 +44,7 @@ export const WorkPage = forwardRef<
       </div>
     </div>
     {overlays}
+    <WorkToaster />
   </div>
 ));
 WorkPage.displayName = 'WorkPage';

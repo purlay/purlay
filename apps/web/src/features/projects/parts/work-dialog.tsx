@@ -1,0 +1,93 @@
+/**
+ * The Projects product's dialog (approved design, 2026-11-30): up to 720px over a softer scrim that dims the work area only,
+ * radius 16, settling from a hair smaller in 150ms; its title 18/26 in a head band with the close button on its line, a
+ * line under it, the form, and a footer under a hairline with a note at its start and the buttons at its end. On a phone it
+ * is a sheet from the bottom, 92% tall at most, its top corners rounded. Focus follows the shared dialog's rules
+ * (`ui/dialog`): in to the first control, back to whatever opened it.
+ */
+import * as RadixDialog from '@radix-ui/react-dialog';
+import { useRef } from 'react';
+import { firstControl, openerOf } from '../../../ui/dialog';
+import { WorkIconButton } from './work-button';
+
+interface WorkDialogProps {
+  readonly onClose: () => void;
+  readonly title: string;
+  readonly description: string;
+  readonly closeLabel: string;
+  readonly children: React.ReactNode;
+  /** The buttons, the primary last. */
+  readonly footer: React.ReactNode;
+  /** A quiet line at the footer's start. */
+  readonly note?: React.ReactNode;
+}
+
+export const WorkDialog = ({
+  onClose,
+  title,
+  description,
+  closeLabel,
+  children,
+  footer,
+  note,
+}: WorkDialogProps): React.JSX.Element => {
+  const returnTo = useRef<HTMLElement | null>(null);
+  return (
+    <RadixDialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="work-type fixed inset-0 z-palette grid place-items-center overflow-hidden bg-work-scrim p-6 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out narrow:left-84 max-phone:place-items-end max-phone:p-0">
+          <RadixDialog.Content
+            className="relative flex max-h-full w-full max-w-dialog-wide flex-col overflow-y-auto rounded-3xl bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none"
+            onOpenAutoFocus={(event) => {
+              returnTo.current = openerOf(document.activeElement);
+              const content = event.currentTarget;
+              if (!(content instanceof HTMLElement)) return;
+              const first = firstControl(content);
+              if (
+                (first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement) &&
+                first.value !== '' &&
+                first.selectionStart !== null
+              ) {
+                // The caret goes to the end of what is there, never selecting it for the first key to replace.
+                event.preventDefault();
+                first.focus();
+                first.setSelectionRange(first.value.length, first.value.length);
+              }
+            }}
+            onCloseAutoFocus={(event) => {
+              const opener = returnTo.current;
+              if (opener?.isConnected !== true) return;
+              event.preventDefault();
+              opener.focus();
+            }}
+          >
+            <div className="flex h-14 items-center px-6 pt-5 pb-1">
+              <RadixDialog.Title className="m-0 min-w-0 text-dialog-title text-ink wrap-anywhere">
+                {title}
+              </RadixDialog.Title>
+            </div>
+            <div className="px-6 py-2">
+              <RadixDialog.Description className="m-0 text-control font-normal text-ink-tertiary">
+                {description}
+              </RadixDialog.Description>
+              {children}
+            </div>
+            <div className="mt-4 flex items-center gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5">
+              <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>
+              {footer}
+            </div>
+            {/* Last in the tree, first in the corner: the form takes the first focus, not the close button. */}
+            <RadixDialog.Close asChild>
+              <WorkIconButton glyph="close" label={closeLabel} className="absolute top-5 right-6" />
+            </RadixDialog.Close>
+          </RadixDialog.Content>
+        </RadixDialog.Overlay>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+};

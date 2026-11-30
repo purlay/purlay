@@ -9,26 +9,24 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ProjectDetail, WorkItemGlyph, WorkItemState } from '@purlay/types';
-import { Icon } from '../../components/icon';
 import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
-import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { cn } from '../../ui/cn';
-import { DateField } from '../../ui/date-field';
-import { Dialog } from '../../ui/dialog';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../ui/flip';
-import { IconButton } from '../../ui/icon-button';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { Select } from '../../ui/select';
-import { TextField } from '../../ui/text-field';
 import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
-import { nameReason } from './new-project-dialog';
+import { LeadPicker, nameReason } from './new-project-dialog';
+import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
+import { WorkDialog } from './parts/work-dialog';
+import { WorkButton, WorkIconButton } from './parts/work-button';
+import { WorkGlyph } from './parts/work-glyph';
 import { useProjectsApi } from './projects-api';
 
 interface ShapeRow {
@@ -80,9 +78,9 @@ const ShapeList = ({
   };
   const changed = JSON.stringify(list) !== JSON.stringify(rows);
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-label text-ink">{title}</h3>
-      <ul className="flex flex-col rounded-lg border-hairline border-border-subtle">
+    <section className="flex flex-col">
+      <h3 className="m-0 mb-2 text-control font-semibold text-ink">{title}</h3>
+      <ul className="flex flex-col border-t-hairline border-table-divider">
         {list.map((row, at) => (
           <li
             key={row.key}
@@ -90,7 +88,7 @@ const ShapeList = ({
               if (element === null) elements.current.delete(row.key);
               else elements.current.set(row.key, element);
             }}
-            className="flex items-center gap-2 bg-surface-100 px-2 py-1 not-first:border-t-hairline not-first:border-border-subtle"
+            className="flex min-h-10 items-center gap-2 border-b-hairline border-table-divider px-1"
           >
             <input
               aria-label={title}
@@ -101,10 +99,11 @@ const ShapeList = ({
                   was.map((each) => (each.key === row.key ? { ...each, name } : each)),
                 );
               }}
-              className="h-control min-w-0 flex-1 rounded-md bg-transparent px-2 text-body text-ink hover:bg-surface-200 focus:bg-surface-200 max-narrow:h-touch"
+              className="h-small min-w-0 flex-1 rounded-segment bg-transparent px-2 text-row text-ink transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus focus:outline-none max-narrow:h-touch"
             />
             {kind === 'statuses' ? (
               <Select
+                className={cn(fieldClasses, 'h-small w-auto text-control')}
                 aria-label={t('projects.panel.status')}
                 value={row.category}
                 onChange={(event) => {
@@ -118,7 +117,7 @@ const ShapeList = ({
                 <option value="done">{t('projects.edit.category.done')}</option>
               </Select>
             ) : (
-              <label className="flex items-center gap-1 text-caption text-ink-muted">
+              <label className="flex items-center gap-1-5 text-meta text-ink-tertiary">
                 <Checkbox
                   checked={row.contains === true}
                   onChange={(event) => {
@@ -131,28 +130,28 @@ const ShapeList = ({
                 {t('projects.edit.contains')}
               </label>
             )}
-            <IconButton
-              size="tool"
+            <WorkIconButton
+              size="sm"
               label={t('projects.edit.up', { name: row.name })}
-              glyph="previous"
+              glyph="chevron-up"
               disabled={at === 0}
               onClick={() => {
                 move(at, -1);
               }}
             />
-            <IconButton
-              size="tool"
+            <WorkIconButton
+              size="sm"
               label={t('projects.edit.down', { name: row.name })}
-              glyph="next"
+              glyph="chevron"
               disabled={at === list.length - 1}
               onClick={() => {
                 move(at, 1);
               }}
             />
-            <IconButton
-              size="tool"
+            <WorkIconButton
+              size="sm"
               label={t('projects.edit.remove', { name: row.name })}
-              glyph="delete"
+              glyph="trash"
               disabled={list.length === 1}
               onClick={() => {
                 setList((was) => was.filter((each) => each.key !== row.key));
@@ -161,15 +160,12 @@ const ShapeList = ({
           </li>
         ))}
       </ul>
-      {refusal !== null && (
-        <p role="alert" className="text-caption text-danger-text">
-          {refusal}
-        </p>
-      )}
-      <div className="flex justify-between gap-2">
-        <Button
-          variant="ghost"
-          glyph="add"
+      {refusal !== null && <FieldError>{refusal}</FieldError>}
+      <div className="mt-2 flex justify-between gap-2">
+        <WorkButton
+          tier="ghost"
+          small
+          glyph="plus"
           onClick={() => {
             made.current += 1;
             setList((was) => [
@@ -190,11 +186,12 @@ const ShapeList = ({
           }}
         >
           {t('projects.edit.add')}
-        </Button>
+        </WorkButton>
         {changed && (
-          <Button
-            variant="secondary"
-            busy={busy}
+          <WorkButton
+            small
+            aria-busy={busy || undefined}
+            disabled={busy}
             onClick={() => {
               setBusy(true);
               setRefusal(null);
@@ -206,7 +203,7 @@ const ShapeList = ({
             }}
           >
             {t('projects.edit.saveShape')}
-          </Button>
+          </WorkButton>
         )}
       </div>
     </section>
@@ -230,6 +227,10 @@ const EditProjectDialog = ({
   const members = useMembers(workspace.id).data ?? [];
   const leadId = useId();
   const descriptionId = useId();
+  const nameId = useId();
+  const nameErrorId = useId();
+  const startId = useId();
+  const dueId = useId();
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [lead, setLead] = useState(project.leadId ?? '');
@@ -301,86 +302,102 @@ const EditProjectDialog = ({
   };
 
   return (
-    <Dialog
-      open
-      size="wide"
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <WorkDialog
+      onClose={onClose}
       title={t('projects.edit.title')}
       description={project.name}
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="primary" busy={busy} onClick={save}>
+          <WorkButton onClick={onClose}>{t('common.cancel')}</WorkButton>
+          <WorkButton
+            tier="primary"
+            aria-busy={busy || undefined}
+            disabled={busy || nameSaid !== null}
+            onClick={save}
+          >
             {t('projects.edit.save')}
-          </Button>
+          </WorkButton>
         </>
       }
     >
-      <div className="flex flex-col gap-5">
-        <TextField
-          label={t('projects.newProject.name')}
+      <div className="flex flex-col">
+        <label className={fieldLabelClasses} htmlFor={nameId}>
+          {t('projects.newProject.name')}
+        </label>
+        <WorkInput
+          id={nameId}
           value={name}
-          {...(nameSaid === null ? {} : { error: nameSaid })}
+          invalid={nameSaid !== null}
+          {...(nameSaid === null ? {} : { 'aria-describedby': nameErrorId })}
           onChange={(event) => {
             setName(event.target.value);
           }}
         />
-        <div className="flex flex-col gap-1">
-          <label htmlFor={descriptionId} className="text-label text-ink">
-            {t('projects.edit.description')}
-          </label>
-          <textarea
-            id={descriptionId}
-            rows={3}
-            value={description}
-            onChange={(event) => {
-              setDescription(event.target.value);
-            }}
-            className="field-sizing-content min-h-16 w-full resize-y rounded-md border-hairline border-border-strong bg-surface-100 px-3 py-2 text-body text-ink"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={leadId} className="text-label text-ink">
-            {t('projects.newProject.lead')}
-          </label>
-          {mayLead ? (
-            <Select
-              id={leadId}
-              value={lead}
-              onChange={(event) => {
-                setLead(event.target.value);
-              }}
-            >
-              <option value="">{t('projects.overview.lead.none')}</option>
-              {members.map((member) => (
-                <option key={member.user.id} value={member.user.id}>
-                  {member.user.displayName}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <p id={leadId} className="flex items-center gap-2 text-body text-ink">
-              <Icon name="lock" size="sm" />
-              {leadName}
-              <span className="text-caption text-ink-muted">{t('projects.edit.leadOnly')}</span>
-            </p>
+        {nameSaid === null ? null : <FieldError id={nameErrorId}>{nameSaid}</FieldError>}
+        <label htmlFor={descriptionId} className={fieldLabelClasses}>
+          {t('projects.edit.description')}
+        </label>
+        <textarea
+          id={descriptionId}
+          rows={3}
+          value={description}
+          onChange={(event) => {
+            setDescription(event.target.value);
+          }}
+          className={cn(
+            fieldClasses,
+            'field-sizing-content h-auto min-h-20 resize-y py-2-5 text-prose',
           )}
+        />
+        <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">
+          <div>
+            <span id={leadId} className={fieldLabelClasses}>
+              {t('projects.newProject.lead')}
+            </span>
+            {mayLead ? (
+              <LeadPicker lead={lead} me={user.id} members={members} onChange={setLead} />
+            ) : (
+              <p
+                aria-labelledby={leadId}
+                className="m-0 flex h-input items-center gap-2 text-row text-ink"
+              >
+                <WorkGlyph name="lock" size="sm" className="text-ink-tertiary" />
+                {leadName}
+                <span className="text-meta text-ink-tertiary">{t('projects.edit.leadOnly')}</span>
+              </p>
+            )}
+          </div>
+          <div />
+          <div>
+            <label className={fieldLabelClasses} htmlFor={startId}>
+              {t('projects.newProject.start')}
+            </label>
+            <WorkInput
+              id={startId}
+              type="date"
+              value={start}
+              onChange={(event) => {
+                setStart(event.target.value);
+              }}
+            />
+          </div>
+          <div>
+            <label className={fieldLabelClasses} htmlFor={dueId}>
+              {t('projects.newProject.due')}
+            </label>
+            <WorkInput
+              id={dueId}
+              type="date"
+              value={due}
+              onChange={(event) => {
+                setDue(event.target.value);
+              }}
+            />
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 max-narrow:grid-cols-1">
-          <DateField label={t('projects.newProject.start')} value={start} onChange={setStart} />
-          <DateField label={t('projects.newProject.due')} value={due} onChange={setDue} />
-        </div>
-        {refused !== null && (
-          <p role="alert" className={cn('text-caption text-danger-text')}>
-            {refused}
-          </p>
-        )}
-        <div className="grid grid-cols-2 gap-5 max-narrow:grid-cols-1">
+        {refused !== null && <FieldError>{refused}</FieldError>}
+        <div className="mt-7 grid grid-cols-2 gap-6 max-phone:grid-cols-1">
           <ShapeList
             title={t('projects.edit.types')}
             kind="types"
@@ -406,7 +423,7 @@ const EditProjectDialog = ({
           />
         </div>
       </div>
-    </Dialog>
+    </WorkDialog>
   );
 };
 

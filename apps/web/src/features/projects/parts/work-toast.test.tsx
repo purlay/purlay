@@ -1,0 +1,85 @@
+/**
+ * The Projects toast (approved design, 2026-11-30): bottom centre and apart from chat's, its glyph or face, its words, a
+ * quieter line and one action; an error said at once; at most three, the oldest sinking away when a fourth comes.
+ */
+import { describe, expect, mock, test } from 'bun:test';
+import { act, fireEvent, render } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { ToastProvider, Toaster } from '../../../ui/toast';
+import { TooltipProvider } from '../../../ui/tooltip';
+import { useWorkToast, WorkToaster, type WorkToast } from './work-toast';
+
+installDom();
+
+const mount = (): { readonly container: HTMLElement; readonly toast: () => WorkToast } => {
+  let toast: WorkToast | null = null;
+  const Grab = (): null => {
+    toast = useWorkToast();
+    return null;
+  };
+  const { container } = render(
+    <TooltipProvider>
+      <ToastProvider>
+        <Grab />
+        <Toaster dismissLabel="Dismiss" />
+        <WorkToaster />
+      </ToastProvider>
+    </TooltipProvider>,
+  );
+  return {
+    container,
+    toast: (): WorkToast => {
+      if (toast === null) throw new Error('not mounted');
+      return toast;
+    },
+  };
+};
+
+const stack = (container: HTMLElement): Element[] => [
+  ...(container.querySelector('[aria-live="polite"]')?.children ?? []),
+];
+
+describe('the Projects toast', () => {
+  test('stands apart from chat’s: a face, its words, a quieter line and one action', () => {
+    const { container, toast } = mount();
+    const useMine = mock(() => undefined);
+    act(() => {
+      toast().show({
+        face: { name: 'Ayşe Kaya', username: 'ayse' },
+        message: 'Ayşe Kaya changed the due date while you were editing.',
+        detail: 'Showing her value, Nov 20.',
+        actionLabel: 'Use mine',
+        onAction: useMine,
+      });
+    });
+    const [only] = stack(container);
+    expect(only?.textContent).toBe(
+      'AKAyşe Kaya changed the due date while you were editing.Showing her value, Nov 20.Use mine',
+    );
+    expect(only?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('');
+    fireEvent.click(only?.querySelector('button') ?? container);
+    expect(useMine).toHaveBeenCalledTimes(1);
+  });
+
+  test('an error is said at once; a fourth takes the oldest away, which sinks before it is gone', async () => {
+    const { container, toast } = mount();
+    act(() => {
+      toast().show({ tone: 'error', message: 'Couldn’t save the status.' });
+    });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Couldn’t save');
+    act(() => {
+      for (const n of [2, 3, 4]) toast().show({ message: `Toast ${String(n)}` });
+    });
+    expect(stack(container)).toHaveLength(4);
+    expect(stack(container)[0]?.className).toContain('animate-work-toast-out');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(stack(container).map((each) => each.textContent)).toEqual([
+      'Toast 2',
+      'Toast 3',
+      'Toast 4',
+    ]);
+  });
+});

@@ -1,9 +1,15 @@
 /**
- * The Projects screens' toast (approved design, 2026-11-30): the shared toast store in its `work` look — dark, bottom
- * centre, at most three — with the design's lead (a glyph, or a person's face for "changed by"), a quieter second line and
- * one action. An error leads with the alert glyph in red and is said at once.
+ * The Projects screens' toast (approved design, 2026-11-30): the shared toast store's `work` toasts — dark, bottom centre,
+ * at most three, rising 12px in and sinking as they go — with the design's lead (a glyph, or a person's face for "changed
+ * by"), a quieter second line and one action. An error leads with the alert glyph in red and is said at once. Its own store,
+ * made as chat's is (`createToastStore`), drawn by `WorkToaster`, which the Projects page mounts; it loads with the module,
+ * so the shell carries none of it.
  */
-import { useToast } from '../../../ui/toast';
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from 'zustand';
+import { cn } from '../../../ui/cn';
+import { browserSchedule } from '../../../lib/schedule';
+import { createToastStore, type Toast } from '../../../ui/toast';
 import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -27,8 +33,11 @@ export interface WorkToast {
   readonly dismiss: (id: number) => void;
 }
 
+/** One store for every Projects screen: a toast outlives the screen that showed it, as a move's Undo must. */
+const workStore = createToastStore(browserSchedule);
+
 export const useWorkToast = (): WorkToast => {
-  const { show, dismiss } = useToast();
+  const { show, dismiss } = workStore.getState();
   return {
     dismiss,
     show: ({ face, glyph, tone, ...input }): number => {
@@ -41,11 +50,111 @@ export const useWorkToast = (): WorkToast => {
           <WorkGlyph name={glyph} />
         );
       return show({
-        look: 'work',
         ...(lead === undefined ? {} : { lead }),
         ...(tone === undefined ? {} : { tone }),
         ...input,
       });
     },
   };
+};
+
+/** At most three at once: the oldest goes when a fourth comes. */
+export const WORK_TOAST_MAX = 3;
+/** How long a toast takes to sink away (`duration-opening`). */
+const LEAVE_MS = 150;
+
+const stackClasses =
+  'pointer-events-none fixed inset-x-4 bottom-6 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
+const toastClasses =
+  'work-type pointer-events-auto flex w-full items-start gap-2-5 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
+
+/** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
+export const WorkToaster = (): React.JSX.Element => {
+  const live = useStore(workStore, (state) => state.toasts);
+  const { dismiss, pause, resume } = workStore.getState();
+  // A toast gone from the store stays drawn while it sinks away.
+  const [leaving, setLeaving] = useState<readonly Toast[]>([]);
+  const shown = useRef<readonly Toast[]>([]);
+  useEffect(() => {
+    const gone = shown.current.filter((was) => !live.some((toast) => toast.id === was.id));
+    shown.current = live;
+    if (gone.length === 0) return;
+    setLeaving((was) => [...was, ...gone]);
+    const timer = setTimeout(() => {
+      setLeaving((was) => was.filter((toast) => !gone.includes(toast)));
+    }, LEAVE_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [live]);
+  useEffect(() => {
+    for (const old of live.slice(0, Math.max(0, live.length - WORK_TOAST_MAX))) dismiss(old.id);
+  }, [live, dismiss]);
+  const drawn = [
+    ...leaving.map((toast) => ({ toast, out: true })),
+    ...live.map((toast) => ({ toast, out: false })),
+  ];
+  return (
+    <div aria-live="polite" className={stackClasses}>
+      {drawn.map(({ toast, out }) => (
+        <div
+          key={toast.id}
+          {...(toast.tone === 'error' ? { role: 'alert' } : {})}
+          className={cn(toastClasses, out ? 'animate-work-toast-out' : 'animate-work-toast-in')}
+          onPointerEnter={() => {
+            pause(toast.id);
+          }}
+          onPointerLeave={(event) => {
+            if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
+          }}
+          onFocus={() => {
+            pause(toast.id);
+          }}
+          onBlur={(event) => {
+            if (
+              !event.currentTarget.contains(event.relatedTarget) &&
+              !event.currentTarget.matches(':hover')
+            )
+              resume(toast.id);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') dismiss(toast.id);
+          }}
+        >
+          {toast.lead === undefined ? null : (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'mt-hair inline-flex shrink-0',
+                toast.tone === 'error' ? 'text-toast-danger' : 'text-toast-ink-muted',
+              )}
+            >
+              {toast.lead}
+            </span>
+          )}
+          <span className="min-w-0 flex-1 break-words">
+            {toast.title === undefined ? null : (
+              <strong className="block font-semibold">{toast.title}</strong>
+            )}
+            {toast.message}
+            {toast.detail === undefined ? null : (
+              <span className="block text-toast-ink-muted">{toast.detail}</span>
+            )}
+          </span>
+          {toast.action === null || out ? null : (
+            <button
+              type="button"
+              className="h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action hover:underline"
+              onClick={() => {
+                toast.action?.run();
+                dismiss(toast.id);
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 };

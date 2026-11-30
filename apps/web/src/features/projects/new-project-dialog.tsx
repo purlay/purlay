@@ -207,11 +207,7 @@ export const LeadPicker = ({
   );
 };
 
-const NewProjectDialog = ({
-  onClose,
-}: {
-  readonly onClose: () => void;
-}): React.JSX.Element => {
+const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();

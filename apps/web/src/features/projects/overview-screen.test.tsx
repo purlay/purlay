@@ -220,7 +220,8 @@ describe('the table', () => {
     ]);
     const [late, lateByDate, soon, overdueItems, onTrack, empty] = rowsOf(view).map(cellsOf);
     expect(late?.slice(1)).toEqual([
-      '9 days late',
+      // The days say whose date they count from: the stage's here, beside the project's own Due.
+      'Stage 9 days late',
       // The project's own due date, never the stage's that set the health: that one is beside its stage.
       'Dec 25',
       'Kira ve tadilat · due Nov 21',
@@ -229,7 +230,7 @@ describe('the table', () => {
       'Stage “Kira ve tadilat” was due on Nov 21',
     ]);
     expect(lateByDate?.slice(1)).toEqual([
-      '1 day late',
+      'Project 1 day late',
       'Nov 29',
       '—',
       'Former member',
@@ -237,7 +238,7 @@ describe('the table', () => {
       'The project was due on Nov 29',
     ]);
     expect(soon?.slice(1)).toEqual([
-      '4 days left',
+      'Stage due in 4 days',
       'Dec 30',
       'Sayım · due Dec 4',
       'Bob',
@@ -252,7 +253,11 @@ describe('the table', () => {
       '63 overdue',
       '3 items are past their due date',
     ]);
-    expect(onTrack?.slice(1, 4)).toEqual(['21 days left', 'Jan 29', 'Hazırlık · due Dec 21']);
+    expect(onTrack?.slice(1, 4)).toEqual([
+      'Stage due in 21 days',
+      'Jan 29',
+      'Hazırlık · due Dec 21',
+    ]);
     expect(onTrack?.at(-1)).toBe('—');
     expect(empty?.at(-1)).toBe('No items yet');
     // The health is a word to a screen reader, never the colour of the days alone.
@@ -297,7 +302,7 @@ describe('the table', () => {
     ).toEqual(['Proje', 'Gidişat', 'Son tarih', 'Aşama', 'Sorumlu', 'Açık', 'Neden']);
     const [late, lateByDate, soon, overdueItems, , empty] = rowsOf(view).map(cellsOf);
     expect(late?.slice(1)).toEqual([
-      '9 gün gecikti',
+      'Aşama 9 gün gecikti',
       '25 Ara',
       'Kira ve tadilat · son tarih 21 Kas',
       'Alice',
@@ -305,6 +310,8 @@ describe('the table', () => {
       '“Kira ve tadilat” aşaması 21 Kas tarihinde bitmeliydi',
     ]);
     expect(lateByDate?.at(-1)).toBe('Proje 29 Kas tarihinde bitmeliydi');
+    expect(lateByDate?.[1]).toBe('Proje 1 gün gecikti');
+    expect(soon?.[1]).toBe('Aşamaya 4 gün kaldı');
     expect(lateByDate?.[4]).toBe('Eski üye');
     expect(soon?.at(-1)).toBe('“Sayım” aşamasının bitmesine 4 gün var, 9 iş açık');
     expect(overdueItems?.at(-1)).toBe('3 işin son tarihi geçti');

@@ -45,13 +45,35 @@ export const shortDay = (locale: Locale, day: string): string => {
   }).format(Date.UTC(year, month - 1, date));
 };
 
-/** The days beside the health: late by, left, today, or no date to count from. */
+/** Whose date the days count from: the current stage's or the project's own, which the Due column shows. */
+const countsFrom = (row: OverviewRow): 'stage' | 'project' => {
+  const code = row.reason?.code;
+  if (code === 'project_overdue' || code === 'project_due_soon') return 'project';
+  if (code === 'stage_overdue' || code === 'stage_due_soon') return 'stage';
+  return row.stageDueOn !== null && row.date === row.stageDueOn ? 'stage' : 'project';
+};
+
+const DAYS = {
+  stage: {
+    late: 'projects.overview.days.stageLate',
+    left: 'projects.overview.days.stageLeft',
+    today: 'projects.overview.days.stageToday',
+  },
+  project: {
+    late: 'projects.overview.days.projectLate',
+    left: 'projects.overview.days.projectLeft',
+    today: 'projects.overview.days.projectToday',
+  },
+} as const;
+
+/** The days beside the health, naming whose date they count from, so they never read against the project's Due. */
 const daysWords = (t: Translate, row: OverviewRow): string => {
   if (row.health === 'done') return t(HEALTH_WORD.done);
   if (row.daysOver === null) return t('projects.overview.days.none');
-  if (row.daysOver > 0) return t('projects.overview.days.late', { count: row.daysOver });
-  if (row.daysOver === 0) return t('projects.overview.days.today');
-  return t('projects.overview.days.left', { count: -row.daysOver });
+  const words = DAYS[countsFrom(row)];
+  if (row.daysOver > 0) return t(words.late, { count: row.daysOver });
+  if (row.daysOver === 0) return t(words.today);
+  return t(words.left, { count: -row.daysOver });
 };
 
 /** The reason the health function gave, in words (design §6.4); an empty project says so, any other none is a dash. */

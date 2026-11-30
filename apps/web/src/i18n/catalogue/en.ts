@@ -1996,9 +1996,24 @@ export const en = {
   'projects.overview.column.lead': 'Lead',
   'projects.overview.column.open': 'Open',
   'projects.overview.column.why': 'Why',
-  'projects.overview.days.late': { one: '{count} day late', other: '{count} days late' },
-  'projects.overview.days.left': { one: '{count} day left', other: '{count} days left' },
-  'projects.overview.days.today': 'Due today',
+  'projects.overview.days.stageLate': {
+    one: 'Stage {count} day late',
+    other: 'Stage {count} days late',
+  },
+  'projects.overview.days.stageLeft': {
+    one: 'Stage due in {count} day',
+    other: 'Stage due in {count} days',
+  },
+  'projects.overview.days.stageToday': 'Stage due today',
+  'projects.overview.days.projectLate': {
+    one: 'Project {count} day late',
+    other: 'Project {count} days late',
+  },
+  'projects.overview.days.projectLeft': {
+    one: 'Project due in {count} day',
+    other: 'Project due in {count} days',
+  },
+  'projects.overview.days.projectToday': 'Project due today',
   'projects.overview.days.none': 'No date',
   'projects.overview.reason.stageOverdue': 'Stage “{stage}” was due on {date}',
   'projects.overview.reason.projectOverdue': 'The project was due on {date}',

@@ -5,12 +5,7 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import {
-  WORK_ITEM_DEPTH_MAX,
-  type ProjectDetail,
-  type ProjectStatus,
-  type SnapshotItem,
-} from '@purlay/types';
+import { WORK_ITEM_DEPTH_MAX, type ProjectDetail, type SnapshotItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
@@ -82,12 +77,6 @@ export const allowedParents = (
       candidate.depth + height <= WORK_ITEM_DEPTH_MAX,
   );
 };
-
-/** The first status of a category, in the project's order: what a state alone moves to. */
-const firstStatusOf = (
-  project: ProjectDetail,
-  category: ProjectStatus['category'],
-): ProjectStatus | undefined => project.statuses.find((status) => status.category === category);
 
 /**
  * Why the server refused a change to `item`, in the words of design §6.11 for the refusals a project's rules make, else the

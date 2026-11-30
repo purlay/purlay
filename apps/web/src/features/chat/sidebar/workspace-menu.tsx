@@ -17,7 +17,6 @@ import { useDeferred } from '../../../app/deferred-door';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
-import { Icon } from '../../../components/icon';
 import { Avatar, initialsOf } from '../../../ui/avatar';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';

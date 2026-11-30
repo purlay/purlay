@@ -145,7 +145,7 @@ export const colorTokens = [
 
 export const spacingTokens = [
   'space-0',
-  'space-px',
+  'space-hair',
   'space-0-5',
   'space-0-75',
   'space-1',
@@ -295,6 +295,9 @@ export const sizeTokens = [
   'size-sub-row',
   'size-composer',
   'size-tip',
+  'size-phone',
+  'size-laptop',
+  'size-desk',
 ] as const;
 
 export const zIndexTokens = [
@@ -371,6 +374,8 @@ export const textStyles = [
   'initials',
   'initials-md',
   'initials-lg',
+  'fine-loose',
+  'meta-loose',
 ] as const;
 
 /** Every token that is a CSS custom property, by name (type styles are `text-*` utilities). */

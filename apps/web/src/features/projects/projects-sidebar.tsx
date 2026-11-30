@@ -39,7 +39,8 @@ const rowClasses =
   'flex h-control w-full shrink-0 min-w-0 items-center gap-2-5 rounded-md pr-2 pl-2-5 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
 const hereClasses = 'bg-nav-selected hover:bg-nav-selected [&>svg]:text-accent-text';
 const glyphClasses = 'text-nav-ink-muted';
-const headClasses = 'flex h-7 items-center pr-1 pl-2-5 text-fine font-semibold text-nav-ink-muted';
+const headClasses =
+  'flex h-7 items-center pr-1 pl-2-5 text-fine-loose font-semibold text-nav-ink-muted';
 
 /** A list's failure where the list stands: what failed and Retry, nothing more. */
 const ListFailure = ({
@@ -101,7 +102,7 @@ const Place = ({
       <span className="min-w-0 truncate">{label}</span>
       {count !== undefined && (
         // Heard as it is seen: the place's name and its figure, so the name a person says is the one a voice control knows.
-        <span className="ml-auto text-fine font-medium text-nav-ink-muted tabular-nums">
+        <span className="ml-auto text-fine-loose font-medium text-nav-ink-muted tabular-nums">
           {format.number(count)}
         </span>
       )}
@@ -341,9 +342,7 @@ const ProjectsSidebar = (): React.JSX.Element => {
       />
       <section aria-labelledby="projects-sidebar-projects" className="mt-5 flex shrink-0 flex-col">
         <div className={cn(headClasses, 'mb-0-5')}>
-          <h2 id="projects-sidebar-projects" className="text-fine font-semibold">
-            {t('projects.title')}
-          </h2>
+          <h2 id="projects-sidebar-projects">{t('projects.title')}</h2>
           <Tooltip look="slip" side="bottom" content={t('projects.newProject.title')}>
             <Link
               to="projectsNew"

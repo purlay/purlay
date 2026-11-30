@@ -230,7 +230,7 @@ describe('the table', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent.trim()),
-    ).toEqual(['Project', 'Health', 'Due', 'Stage', 'Lead', 'Open', 'Why']);
+    ).toEqual(['Project', 'Health', 'Due', 'Lead', 'Open items', 'Why']);
     // Done is folded until asked for: the meeting reads what needs it first.
     expect(namesOf(view)).toEqual([
       'Yeni şube açılışı',
@@ -241,51 +241,41 @@ describe('the table', () => {
       'Boş proje',
     ]);
     const [late, lateByDate, soon, overdueItems, onTrack, empty] = rowsOf(view).map(cellsOf);
-    expect(late?.slice(1)).toEqual([
-      // The days say whose date they count from: the stage's here, beside the project's own Due.
-      'Stage 9 days late',
-      // The project's own due date, never the stage's that set the health: that one is beside its stage.
-      'Dec 25',
-      'Kira ve tadilat · due Nov 21',
-      'Alice',
+    // The project's name, and its current stage under it.
+    expect(late?.[0]).toBe('Yeni şube açılışıStage: Kira ve tadilat');
+    expect(lateByDate?.[0]).toBe('Ofis taşımaNo stages yet');
+    // The health is a word to a screen reader, then its reason in a few words: never the colour alone.
+    expect([late, lateByDate, soon, overdueItems, onTrack, empty].map((row) => row?.[1])).toEqual([
+      'Late: Stage 9 days late',
+      'Late: Project 1 day late',
+      'At risk: Stage due in 4 days',
+      'At risk: 3 items overdue',
+      'On track: On track',
+      'No items yet: No items yet',
+    ]);
+    // The project's own due date, with how far it is from today under it; none, a dash.
+    expect(late?.[2]).toMatch(/^Dec 25(in \d+ days?|today|\d+ days? ago)$/);
+    expect(overdueItems?.[2]).toBe('—');
+    // The open items, and how many of them are overdue (or that none is, or that there are none).
+    expect([late, lateByDate, empty].map((row) => row?.[4])).toEqual([
       '51 overdue',
-      'Stage “Kira ve tadilat” was due on Nov 21',
+      '2none overdue',
+      '0no items',
     ]);
-    expect(lateByDate?.slice(1)).toEqual([
-      'Project 1 day late',
-      'Nov 29',
-      '—',
-      'Former member',
-      '2',
-      'The project was due on Nov 29',
+    // The reason, naming the stage or the item and how many are open.
+    expect([late, lateByDate, soon, overdueItems, onTrack, empty].map((row) => row?.[5])).toEqual([
+      'Stage “Kira ve tadilat” was due on Nov 21 with 5 items open',
+      'The project was due on Nov 29 and 2 items are still open',
+      'Stage “Sayım” is due on Dec 4 with 9 items open',
+      '“Depo B sayım listesi” was due on Nov 26',
+      'Next stage, “Hazırlık”, is due on Dec 21',
+      'Add the first item to see how this project is going',
     ]);
-    expect(soon?.slice(1)).toEqual([
-      'Stage due in 4 days',
-      'Dec 30',
-      'Sayım · due Dec 4',
-      'Bob',
-      '9',
-      'Stage “Sayım” is due in 4 days, with 9 still open',
-    ]);
-    expect(overdueItems?.slice(1)).toEqual([
-      'No date',
-      '—',
-      '—',
-      'No lead',
-      '63 overdue',
-      '3 items are past their due date',
-    ]);
-    expect(onTrack?.slice(1, 4)).toEqual([
-      'Stage due in 21 days',
-      'Jan 29',
-      'Hazırlık · due Dec 21',
-    ]);
-    expect(onTrack?.at(-1)).toBe('—');
-    expect(empty?.at(-1)).toBe('No items yet');
-    // The health is a word to a screen reader, never the colour of the days alone.
+    // The lead is the face's name to a screen reader: once, at every width.
     expect(
-      rowsOf(view).map((row) => within(row).getByRole('img').getAttribute('aria-label')),
-    ).toEqual(['Late', 'Late', 'At risk', 'At risk', 'On track', 'On track']);
+      rowsOf(view).map((row) => within(row).queryByRole('img')?.getAttribute('aria-label') ?? null),
+    ).toEqual(['Alice', null, 'Bob', null, 'Alice', null]);
+    expect([lateByDate, overdueItems].map((row) => row?.[3])).toEqual(['Former member', 'No lead']);
     await expectNoAxeViolations(view.getByRole('main'));
   });
 
@@ -296,12 +286,14 @@ describe('the table', () => {
       .getAllByRole('rowheader')
       .map((cell) => cell.textContent.trim());
     expect(headers).toEqual(['Late2', 'At risk2', 'On track2', 'Done1']);
+    // A finished project says when, and how its finish met its due date.
     const done = within(table).getByRole('button', { name: /Done/ });
     expect(done.getAttribute('aria-expanded')).toBe('false');
     await person().click(done);
     expect(done.getAttribute('aria-expanded')).toBe('true');
     expect(namesOf(view).at(-1)).toBe('Bahar kataloğu');
-    expect(cellsOf(nth(rowsOf(view), -1)).at(-1)).toBe('All items are done');
+    expect(cellsOf(nth(rowsOf(view), -1)).at(1)).toBe('Done: Finished Nov 24');
+    expect(cellsOf(nth(rowsOf(view), -1)).at(-1)).toBe('All 46 items done');
     await person().click(done);
     expect(namesOf(view)).not.toContain('Bahar kataloğu');
   });
@@ -343,24 +335,25 @@ describe('the table', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent.trim()),
-    ).toEqual(['Proje', 'Gidişat', 'Son tarih', 'Aşama', 'Sorumlu', 'Açık', 'Neden']);
-    const [late, lateByDate, soon, overdueItems, , empty] = rowsOf(view).map(cellsOf);
-    expect(late?.slice(1)).toEqual([
-      'Aşama 9 gün gecikti',
-      '25 Ara',
-      'Kira ve tadilat · son tarih 21 Kas',
-      'Alice',
-      '51 iş gecikti',
-      '“Kira ve tadilat” aşaması 21 Kas tarihinde bitmeliydi',
-    ]);
-    expect(lateByDate?.at(-1)).toBe('Proje 29 Kas tarihinde bitmeliydi');
-    expect(lateByDate?.[1]).toBe('Proje 1 gün gecikti');
-    expect(soon?.[1]).toBe('Aşamaya 4 gün kaldı');
-    expect(lateByDate?.[4]).toBe('Eski üye');
-    expect(soon?.at(-1)).toBe('“Sayım” aşamasının bitmesine 4 gün var, 9 iş açık');
-    expect(overdueItems?.at(-1)).toBe('3 işin son tarihi geçti');
-    expect(overdueItems?.[4]).toBe('Sorumlu yok');
-    expect(empty?.at(-1)).toBe('Henüz iş yok');
+    ).toEqual(['Proje', 'Gidişat', 'Son tarih', 'Sorumlu', 'Açık işler', 'Neden']);
+    const [late, lateByDate, soon, overdueItems, onTrack, empty] = rowsOf(view).map(cellsOf);
+    expect(late?.[0]).toBe('Yeni şube açılışıAşama: Kira ve tadilat');
+    expect(late?.[1]).toBe('Gecikmiş: Aşama 9 gün gecikti');
+    expect(late?.[4]).toBe('51 iş gecikti');
+    expect(late?.at(-1)).toBe(
+      '“Kira ve tadilat” aşaması 21 Kas tarihinde bitmeliydi, 5 iş hâlâ açık',
+    );
+    expect(lateByDate?.at(-1)).toBe('Proje 29 Kas tarihinde bitmeliydi, 2 iş hâlâ açık');
+    expect(lateByDate?.[1]).toBe('Gecikmiş: Proje 1 gün gecikti');
+    expect(lateByDate?.[3]).toBe('Eski üye');
+    expect(soon?.[1]).toBe('Riskte: Aşamaya 4 gün kaldı');
+    expect(soon?.at(-1)).toBe('“Sayım” aşaması 4 Ara tarihinde bitiyor, 9 iş açık');
+    expect(overdueItems?.[1]).toBe('Riskte: 3 iş gecikmiş');
+    expect(overdueItems?.at(-1)).toBe('“Depo B sayım listesi” 26 Kas tarihinde bitmeliydi');
+    expect(overdueItems?.[3]).toBe('Sorumlu yok');
+    expect(onTrack?.at(-1)).toBe('Sıradaki aşama “Hazırlık”, 21 Ara tarihinde bitiyor');
+    expect(empty?.[4]).toBe('0iş yok');
+    expect(empty?.at(-1)).toBe('Projenin nasıl gittiğini görmek için ilk işi ekle');
   });
 });
 
@@ -411,13 +404,12 @@ describe('the health counts are the table’s filters', () => {
 });
 
 describe('the reason', () => {
-  test('is never cut short: it wraps to as many lines as it needs, and a pointer’s tooltip is only extra', async () => {
+  test('is two lines at most, as the approved design draws it; the whole of it is its tooltip and is heard whole', async () => {
     const view = await visit('/w/acme/projects', serving(), 'tr');
     for (const row of rowsOf(view)) {
-      const why = within(row).getAllByRole('cell').at(-1);
-      const clipped = why?.querySelector('.truncate, [class*="line-clamp"]') ?? null;
-      expect(clipped).toBeNull();
-      expect(why?.className ?? '').not.toMatch(/truncate|line-clamp|whitespace-nowrap/);
+      const why = within(row).getAllByRole('cell').at(-1)?.firstElementChild;
+      expect(why?.className ?? '').toContain('line-clamp-2');
+      expect(why?.getAttribute('title')).toBe(why?.textContent ?? null);
     }
   });
 });
@@ -458,17 +450,18 @@ describe('a filter and a project the find opened', () => {
 });
 
 describe('on a phone', () => {
-  test('the reason, lead and date the hidden columns hold are the row’s second line, read by a screen reader too', async () => {
+  test('each project is a card: its name and health, its reason, then its due date, lead and open items', async () => {
     const view = await visit();
-    const line = rowsOf(view)[0]?.querySelector('[data-phone-line]');
-    expect(line?.textContent).toBe(
-      'Stage “Kira ve tadilat” was due on Nov 21 · Alice · due Dec 25',
+    const cards = view.container.querySelectorAll('[data-project-card]');
+    expect(cards.length).toBe(6);
+    const first = cards[0];
+    expect(first?.getAttribute('href')).toBe(`/w/acme/projects/p/${id(1)}`);
+    expect(first?.textContent).toBe(
+      'Yeni şube açılışıLate: Stage 9 days lateStage “Kira ve tadilat” was due on Nov 21 with 5 items openDue Dec 25AL5 open · 1 overdue'.replace(
+        'AL',
+        'ALAlice',
+      ),
     );
-    // A reason that already names the project's date is not followed by it again.
-    expect(rowsOf(view)[1]?.querySelector('[data-phone-line]')?.textContent).toBe(
-      'The project was due on Nov 29 · Former member',
-    );
-    expect(line?.closest('[aria-hidden="true"]') ?? null).toBeNull();
   });
 });
 

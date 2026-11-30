@@ -148,7 +148,7 @@
 
   /* Spacing: p-, m-, gap-, inset- … (the 4px grid; there is no multiplier) */
   --spacing-0: var(--space-0);
-  --spacing-px: var(--space-px);
+  --spacing-hair: var(--space-hair);
   --spacing-0-5: var(--space-0-5);
   --spacing-0-75: var(--space-0-75);
   --spacing-1: var(--space-1);
@@ -251,6 +251,9 @@
   --height-composer: var(--size-composer);
   --container-tip: var(--size-tip);
   --breakpoint-narrow: 900px;
+  --breakpoint-phone: 720px;
+  --breakpoint-laptop: 1180px;
+  --breakpoint-desk: 1360px;
 
   /* Stroke widths */
   --border-width-hairline: var(--stroke-hairline);
@@ -551,6 +554,22 @@
   line-height: var(--text-initials-lg-leading);
   font-weight: var(--text-initials-lg-weight);
   letter-spacing: var(--text-initials-lg-tracking);
+}
+
+@utility text-fine-loose {
+  font-family: var(--text-fine-loose-family);
+  font-size: var(--text-fine-loose-size);
+  line-height: var(--text-fine-loose-leading);
+  font-weight: var(--text-fine-loose-weight);
+  letter-spacing: var(--text-fine-loose-tracking);
+}
+
+@utility text-meta-loose {
+  font-family: var(--text-meta-loose-family);
+  font-size: var(--text-meta-loose-size);
+  line-height: var(--text-meta-loose-leading);
+  font-weight: var(--text-meta-loose-weight);
+  letter-spacing: var(--text-meta-loose-tracking);
 }
 
 @utility rounded-hair {

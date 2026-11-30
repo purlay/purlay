@@ -113,6 +113,12 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
 
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */
 const BREAKPOINT = { token: 'size-narrow', variable: '--breakpoint-narrow' } as const;
+/** The approved Projects design's other widths (2026-11-30): `max-phone:`, `max-laptop:`, `max-desk:`. */
+const MORE_BREAKPOINTS = [
+  { token: 'size-phone', variable: '--breakpoint-phone' },
+  { token: 'size-laptop', variable: '--breakpoint-laptop' },
+  { token: 'size-desk', variable: '--breakpoint-desk' },
+] as const;
 
 /** The icon's line is an SVG presentation property with no theme namespace, so it is a utility rather than a theme key. */
 const ICON_STROKE = 'stroke-icon';
@@ -287,12 +293,22 @@ const emitThemeCss = (model: Model): string => {
   for (const shadow of model.shadows)
     map(`--shadow-${suffix(shadow.name, 'shadow-')}`, shadow.name);
   section('Sizes');
-  for (const [token, target] of bound(model.size, SIZE_BINDING, [BREAKPOINT.token], 'size')) {
+  for (const [token, target] of bound(
+    model.size,
+    SIZE_BINDING,
+    [BREAKPOINT.token, ...MORE_BREAKPOINTS.map((each) => each.token)],
+    'size',
+  )) {
     map(target, token.name);
   }
   const breakpoint = model.size.find((token) => token.name === BREAKPOINT.token);
   if (breakpoint === undefined) throw new Error(`tokens.json has no ${BREAKPOINT.token}`);
   lines.push(declaration(BREAKPOINT.variable, breakpoint.value));
+  for (const each of MORE_BREAKPOINTS) {
+    const token = model.size.find((size) => size.name === each.token);
+    if (token === undefined) throw new Error(`tokens.json has no ${each.token}`);
+    lines.push(declaration(each.variable, token.value));
+  }
   section('Stroke widths');
   for (const [token, target] of bound(
     model.borderWidth,

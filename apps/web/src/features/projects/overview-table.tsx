@@ -15,26 +15,22 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { OverviewRow, WorkspaceMember } from '@purlay/types';
-import { Icon } from '../../components/icon';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { Translate } from '../../i18n/types';
 import { PROJECT_PARAM } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { Avatar } from '../../ui/avatar';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
-import {
-  HEALTHS,
-  HEALTH_TABLE_TONE,
-  HEALTH_TONE,
-  HEALTH_WORD,
-  HealthMark,
-  type Health,
-} from './health';
-import { daysWords, reasonWords, shortDay } from './health-words';
+import { HEALTHS, HEALTH_WORD, type Health } from './health';
+import { dueWords, healthWords, reasonIsQuiet, reasonWords, shortDay } from './health-words';
+import { useDensity } from './parts/density';
+import { Face } from './parts/face';
+import { HealthGlyph, Pill, type Hue } from './parts/pill';
+import { WorkGlyph } from './parts/work-glyph';
+import { healthShapeOf } from './projects-sidebar';
+import { useToday } from './today';
 
 const HEALTH_PARAM = 'health';
 
@@ -44,7 +40,34 @@ export const healthIn = (search: string): Health | null => {
   return HEALTHS.find((health) => health === named) ?? null;
 };
 
-/** The lead's face and name; nobody, or somebody no longer in the workspace, said as that. */
+/** A health's hue (spec §1.5): late red, at risk amber, on track green, done grey. */
+export const HEALTH_HUE: Readonly<Record<Health, Hue>> = {
+  late: 'red',
+  at_risk: 'amber',
+  on_track: 'green',
+  done: 'neutral',
+};
+
+/** The health's pill: its shape, its word for a screen reader, and the reason in a few words. */
+export const HealthPill = ({
+  row,
+  small = false,
+}: {
+  readonly row: OverviewRow;
+  readonly small?: boolean;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const shape = healthShapeOf(row);
+  return (
+    <Pill hue={shape === 'empty' ? 'neutral' : HEALTH_HUE[row.health]} size={small ? 'sm' : 'md'}>
+      <HealthGlyph health={shape} size={8} />
+      <VisuallyHidden>{`${t(shape === 'empty' ? 'projects.health.empty' : HEALTH_WORD[row.health])}: `}</VisuallyHidden>
+      {healthWords(t, locale, row)}
+    </Pill>
+  );
+};
+
+/** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
 const Lead = ({
   leadId,
   members,
@@ -54,31 +77,23 @@ const Lead = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   if (leadId === null) {
-    return <span className="text-ink-muted">{t('projects.overview.lead.none')}</span>;
+    return <span className="text-ink-tertiary">{t('projects.overview.lead.none')}</span>;
   }
   // While the members load, a former member is not yet known to be one.
-  if (members === undefined) return <span className="text-ink-muted">…</span>;
+  if (members === undefined) return <span className="text-ink-tertiary">…</span>;
   const lead = members.find((member) => member.user.id === leadId)?.user;
   if (lead === undefined) {
-    return <span className="text-ink-muted">{t('projects.overview.lead.former')}</span>;
+    return <span className="text-ink-tertiary">{t('projects.overview.lead.former')}</span>;
   }
+  // The face says who to a screen reader at every width; the name beside it is what is seen, dropped below 1360px.
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <Avatar size="sm" name={lead.displayName} username={lead.username} />
-      <span className="break-words">{lead.displayName}</span>
+    <span className="inline-flex min-w-0 items-center gap-2 text-ink">
+      <Face name={lead.displayName} username={lead.username} label={lead.displayName} />
+      <span aria-hidden="true" className="min-w-0 truncate max-desk:hidden">
+        {lead.displayName}
+      </span>
     </span>
   );
-};
-
-/** The lead's name for the phone's second line: nobody, or a former member, said as that; nothing while the members load. */
-const leadName = (
-  t: Translate,
-  leadId: string | null,
-  members: readonly WorkspaceMember[] | undefined,
-): string => {
-  if (leadId === null) return t('projects.overview.lead.none');
-  const lead = members?.find((member) => member.user.id === leadId)?.user;
-  return lead?.displayName ?? (members === undefined ? '' : t('projects.overview.lead.former'));
 };
 
 /** The rows of the table in the Tab order's reach: the project rows, in the order they are drawn. */
@@ -92,8 +107,11 @@ const KEY_STEP: Readonly<Record<string, (at: number, last: number) => number>> =
   End: (_at, last) => last,
 };
 
-/** A muted dash for a cell with nothing to say. */
-const NONE = <span className="text-ink-muted">—</span>;
+/** The line under a project's name: its current stage, or that its stages are closed, or that it has none yet. */
+const stageLine = (t: ReturnType<typeof useI18n>['t'], row: OverviewRow): string => {
+  if (row.stage !== null) return t('projects.overview.stageLine', { stage: row.stage });
+  return t(row.health === 'done' ? 'projects.overview.stagesClosed' : 'projects.overview.noStages');
+};
 
 const ProjectRow = ({
   row,
@@ -109,19 +127,19 @@ const ProjectRow = ({
   readonly onFocusRow: () => void;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
+  const today = useToday();
+  const density = useDensity();
   const reason = reasonWords(t, locale, row);
-  // The project's own due date, never the date that set the health: a stage's date is said beside its stage.
   const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
-  const stageDue = row.stageDueOn === null ? null : shortDay(locale, row.stageDueOn);
-  const lead = leadName(t, row.leadId, members);
+  const dueLine = dueWords(t, row, today);
+  const overdue = row.health !== 'done' && row.dueOn !== null && row.dueOn < today;
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const to = href('project', { slug: workspace.slug, projectId: row.projectId });
-  // On a phone the date follows the reason, unless the reason already names the project's date.
-  const phoneDue =
-    due === null || row.reason?.code.startsWith('project_') === true
-      ? null
-      : t('projects.overview.phoneDue', { date: due });
+  const cell = cn(
+    'border-b-hairline border-table-divider px-3 py-2-5 align-middle',
+    density === 'compact' ? 'h-row-overview-compact' : 'h-row-overview',
+  );
   return (
     <tr
       data-project-row=""
@@ -138,115 +156,151 @@ const ProjectRow = ({
         navigate(to);
       }}
       className={cn(
-        'group cursor-pointer border-t-hairline border-table-divider align-middle outline-none transition-colors duration-hover ease-standard',
-        // Chosen by a click as by the keyboard: the focused row is the selected one, so it shows either way.
-        'hover:bg-table-hover focus:bg-table-selected',
-        opened && 'bg-table-selected',
+        'cursor-pointer transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
+        opened && 'bg-table-selected hover:bg-table-selected-hover',
       )}
     >
-      {/* The edge says late before a word is read, and only late: the word and glyph still say it. */}
-      <td
-        className={cn(
-          'border-l-marker py-3 pr-3 pl-4 group-focus:border-accent',
-          opened ? 'border-accent' : row.health === 'late' ? 'border-danger' : 'border-transparent',
-        )}
-      >
-        <span
+      <td className={cell}>
+        <Link
+          to="project"
+          params={{ slug: workspace.slug, projectId: row.projectId }}
+          tabIndex={-1}
           data-project-name=""
+          className="line-clamp-2 text-row font-medium text-ink"
+        >
+          {row.name}
+        </Link>
+        <div className="mt-0-5 truncate text-meta-loose text-ink-tertiary">{stageLine(t, row)}</div>
+      </td>
+      <td className={cell}>
+        <HealthPill row={row} />
+      </td>
+      <td className={cell}>
+        <div
           className={cn(
-            'block text-body break-words text-ink',
-            row.health === 'late' && 'font-semibold',
-            row.health !== 'late' && 'font-medium',
+            'whitespace-nowrap tabular-nums',
+            overdue ? 'text-pill-red-ink' : 'text-ink',
           )}
         >
-          <Link
-            to="project"
-            params={{ slug: workspace.slug, projectId: row.projectId }}
-            tabIndex={-1}
-            className="hover:underline"
-          >
-            {row.name}
-          </Link>
-        </span>
-        {/* On a phone the columns that do not fit are this line; there their cells are not drawn, so it is what is read. */}
-        <span
-          data-phone-line=""
-          className="hidden text-caption text-ink-muted wrap-anywhere max-narrow:block"
-        >
-          {[reason, lead, phoneDue]
-            .filter((part) => part !== null && part !== '' && part !== '—')
-            .join(' · ')}
-        </span>
-      </td>
-      <td className="py-3 pr-3">
-        <span
-          className={cn(
-            'inline-flex items-start gap-2 text-label tabular-nums',
-            HEALTH_TABLE_TONE[row.health],
-            row.health === 'late' && 'font-semibold',
+          {due ?? <span className="text-ink-faint">—</span>}
+          {dueLine === null ? null : (
+            <small
+              className={cn(
+                'block text-fine-loose',
+                overdue ? 'text-pill-red-ink' : 'text-ink-tertiary',
+              )}
+            >
+              {dueLine}
+            </small>
           )}
-        >
-          <HealthMark health={row.health} onTable />
-          {daysWords(t, row)}
-        </span>
+        </div>
       </td>
-      <td className="py-3 pr-3 text-label whitespace-nowrap text-ink-muted tabular-nums max-narrow:hidden">
-        {due ?? NONE}
-      </td>
-      <td className="py-3 pr-3 text-label text-ink-muted max-narrow:hidden">
-        {row.stage === null ? (
-          NONE
-        ) : (
-          <span className="block break-words">
-            {stageDue === null
-              ? row.stage
-              : t('projects.overview.stageDue', { stage: row.stage, date: stageDue })}
-          </span>
-        )}
-      </td>
-      <td className="py-3 pr-3 text-label text-ink max-narrow:hidden">
+      <td className={cell}>
         <Lead leadId={row.leadId} members={members} />
       </td>
-      <td className="py-3 pr-3 text-right text-label whitespace-nowrap text-ink tabular-nums max-narrow:hidden">
-        {format.number(row.openItems)}
-        {/* Beneath the count, not beside it: one task past its date is a warning, said with its noun. */}
-        {row.overdueItems > 0 && (
-          <span className="block text-caption font-medium whitespace-normal text-table-danger-text">
-            {t('projects.overview.overdue', { count: row.overdueItems })}
-          </span>
-        )}
+      <td className={cell}>
+        <div className="tabular-nums text-ink">
+          {format.number(row.openItems)}
+          {row.overdueItems > 0 ? (
+            <small className="block text-fine-loose font-medium text-pill-red-ink">
+              {t('projects.overview.overdue', { count: row.overdueItems })}
+            </small>
+          ) : (
+            <small className="block text-fine-loose text-ink-tertiary">
+              {t(row.openItems > 0 ? 'projects.overview.noneOverdue' : 'projects.overview.noItems')}
+            </small>
+          )}
+        </div>
       </td>
-      <td className="py-3 pr-4 pl-3 text-label text-ink-muted max-narrow:hidden">
-        {/* Whole, on as many lines as it takes: the reason is what the screen is for. */}
-        <span className="block break-words">{reason === '—' ? NONE : reason}</span>
+      <td className={cell}>
+        {/* The reason is what the screen is for: two lines, the rest a tip away. */}
+        <span
+          title={reason}
+          className={cn(
+            'line-clamp-2 text-note',
+            reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
+          )}
+        >
+          {reason}
+        </span>
       </td>
     </tr>
   );
 };
 
+/** A project on a phone (approved design ≤720): its name and health, the reason, then its due date, lead and open items. */
+const ProjectCard = ({
+  row,
+  members,
+}: {
+  readonly row: OverviewRow;
+  readonly members: readonly WorkspaceMember[] | undefined;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const { workspace } = useWorkspace();
+  const lead =
+    row.leadId === null
+      ? undefined
+      : members?.find((member) => member.user.id === row.leadId)?.user;
+  const reason = reasonWords(t, locale, row);
+  return (
+    <Link
+      to="project"
+      params={{ slug: workspace.slug, projectId: row.projectId }}
+      data-project-card=""
+      className="block w-full border-b-hairline border-table-divider py-3-5 text-left first:border-t-hairline"
+    >
+      <span className="flex items-start gap-3">
+        <span className="line-clamp-2 min-w-0 flex-1 text-row font-medium text-ink">
+          {row.name}
+        </span>
+        <HealthPill row={row} small />
+      </span>
+      <span
+        className={cn(
+          'mt-2 line-clamp-2 text-note',
+          reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
+        )}
+      >
+        {reason}
+      </span>
+      <span className="mt-2-5 flex flex-wrap items-center gap-4 text-meta-loose text-ink-tertiary tabular-nums">
+        {row.dueOn === null ? null : (
+          <span>{t('projects.overview.cardDue', { date: shortDay(locale, row.dueOn) })}</span>
+        )}
+        {lead === undefined ? null : (
+          <span className="inline-flex min-w-0 items-center gap-2 text-ink">
+            <Face name={lead.displayName} username={lead.username} size="sm" />
+            <span className="truncate">{lead.displayName}</span>
+          </span>
+        )}
+        <span>
+          {t('projects.overview.cardOpen', { count: row.openItems })}
+          {row.overdueItems > 0 ? (
+            <span className="font-medium text-pill-red-ink">
+              {` · ${t('projects.overview.overdue', { count: row.overdueItems })}`}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    </Link>
+  );
+};
+
 const COLUMNS = [
-  { key: 'project', label: 'projects.overview.column.project', className: '' },
-  { key: 'health', label: 'projects.overview.column.health', className: 'w-1/8 max-narrow:w-1/3' },
-  { key: 'due', label: 'projects.overview.column.due', className: 'w-1/12 max-narrow:hidden' },
+  { key: 'project', label: 'projects.overview.column.project', className: 'w-27/100' },
+  { key: 'health', label: 'projects.overview.column.health', className: 'w-col-health' },
+  { key: 'due', label: 'projects.overview.column.due', className: 'w-col-due' },
   {
-    key: 'stage',
-    label: 'projects.overview.column.stage',
-    className: 'w-1/8 max-narrow:hidden',
+    key: 'lead',
+    label: 'projects.overview.column.lead',
+    className: 'w-col-lead max-desk:w-col-lead-narrow',
   },
-  { key: 'lead', label: 'projects.overview.column.lead', className: 'w-1/8 max-narrow:hidden' },
-  {
-    key: 'open',
-    label: 'projects.overview.column.open',
-    className: 'w-1/12 text-right max-narrow:hidden',
-  },
-  {
-    key: 'why',
-    label: 'projects.overview.column.why',
-    className: 'w-1/4 pr-4 pl-3 max-narrow:hidden',
-  },
+  { key: 'open', label: 'projects.overview.column.open', className: 'w-col-open' },
+  { key: 'why', label: 'projects.overview.column.why', className: '' },
 ] as const;
 
-/** The four health counts as the table's filters, with All before them: what a click shows is said by its count. */
+/** The four health counts as the table's filters, All before them, as tabs over the table: the chosen one underlined. */
 const HealthFilter = ({
   rows,
   chosen,
@@ -257,48 +311,52 @@ const HealthFilter = ({
   readonly onChoose: (health: Health | null) => void;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
-  const choice = (
-    value: Health | null,
-    label: string,
-    count: number,
-    mark: React.ReactNode,
-  ): React.JSX.Element => (
-    <button
-      key={value ?? 'all'}
-      type="button"
-      aria-pressed={chosen === value}
-      onClick={() => {
-        onChoose(value);
-      }}
-      className={cn(
-        'inline-flex h-control items-center gap-2 rounded-lg border-hairline px-3 text-label transition-colors duration-hover ease-standard max-narrow:h-touch',
-        chosen === value
-          ? 'border-border-default bg-surface-100 text-ink shadow-card'
-          : 'border-transparent text-ink-muted hover:bg-surface-200 hover:text-ink',
-        count === 0 && chosen !== value && 'text-ink-subtle',
-      )}
-    >
-      {mark}
-      <span>{label}</span>
-      <span className="text-label text-ink tabular-nums">{format.number(count)}</span>
-    </button>
-  );
+  const choice = (value: Health | null, label: string, count: number): React.JSX.Element => {
+    const pressed = chosen === value;
+    return (
+      <button
+        key={value ?? 'all'}
+        type="button"
+        aria-pressed={pressed}
+        onClick={() => {
+          onChoose(value);
+        }}
+        className={cn(
+          'group relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-counter whitespace-nowrap transition-colors duration-hover ease-standard',
+          pressed ? 'text-ink' : 'text-ink-secondary hover:text-ink',
+        )}
+      >
+        {value === null ? null : <HealthGlyph health={value} size={8} />}
+        {label}
+        <span
+          className={cn(
+            'font-medium tabular-nums',
+            pressed ? 'text-ink' : 'text-ink-tertiary',
+            value === 'late' && 'text-pill-red-ink',
+            value === 'at_risk' && 'text-pill-amber-ink',
+          )}
+        >
+          {format.number(count)}
+        </span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute inset-x-2 -bottom-hair h-0-5 origin-center rounded-sm bg-accent transition-transform duration-opening ease-standard',
+            pressed ? 'scale-x-100' : 'scale-x-0',
+          )}
+        />
+      </button>
+    );
+  };
   return (
     <div
       role="group"
       aria-label={t('projects.overview.filter.label')}
-      className="flex flex-wrap items-center gap-1"
+      className="mt-6 flex gap-1 overflow-x-auto border-b-hairline border-table-divider"
     >
-      {choice(null, t('projects.overview.filter.all'), rows.length, null)}
+      {choice(null, t('projects.overview.filter.all'), rows.length)}
       {HEALTHS.map((health) =>
-        choice(
-          health,
-          t(HEALTH_WORD[health]),
-          rows.filter((row) => row.health === health).length,
-          <span aria-hidden="true" className={cn('inline-flex', HEALTH_TONE[health])}>
-            <HealthMark health={health} />
-          </span>,
-        ),
+        choice(health, t(HEALTH_WORD[health]), rows.filter((row) => row.health === health).length),
       )}
     </div>
   );
@@ -310,6 +368,41 @@ const FILTER_EMPTY = {
   on_track: 'projects.overview.filter.empty.onTrack',
   done: 'projects.overview.filter.empty.done',
 } as const satisfies Readonly<Record<Health, string>>;
+
+/** A group's heading: a chevron that turns, and the health's pill with its count. */
+const GroupToggle = ({
+  health,
+  count,
+  open,
+  onToggle,
+}: {
+  readonly health: Health;
+  readonly count: number;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="inline-flex items-center gap-2 rounded-pill"
+    >
+      <WorkGlyph
+        name="chevron"
+        size="sm"
+        turned={!open}
+        className="text-ink-tertiary transition-transform duration-opening ease-standard"
+      />
+      <Pill hue={HEALTH_HUE[health]} size="group">
+        <HealthGlyph health={health} size={8} />
+        {t(HEALTH_WORD[health])}
+        <span className="font-medium tabular-nums">{format.number(count)}</span>
+      </Pill>
+    </button>
+  );
+};
 
 const OverviewTable = ({
   rows,
@@ -348,6 +441,18 @@ const OverviewTable = ({
   const tabStopId = shown.some((row) => row.projectId === focusedId)
     ? focusedId
     : (shown[0]?.projectId ?? null);
+  const toggle = (health: Health): void => {
+    if (health === 'done') {
+      setDoneAsked(!doneOpen);
+      return;
+    }
+    setClosed((was) => {
+      const next = new Set(was);
+      if (next.has(health)) next.delete(health);
+      else next.add(health);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (openedId === null || !focusOpened) return;
@@ -370,22 +475,19 @@ const OverviewTable = ({
   };
 
   return (
-    <section aria-labelledby="projects-overview-table" className="flex flex-col gap-3">
+    <section aria-labelledby="projects-overview-table">
       <VisuallyHidden asChild>
         <h2 id="projects-overview-table">{t('projects.overview.table.label')}</h2>
       </VisuallyHidden>
       <HealthFilter rows={rows} chosen={chosen} onChoose={choose} />
       {groups.length === 0 && chosen !== null ? (
-        <p className="rounded-xl border-hairline border-table-border bg-table-surface px-4 py-6 text-center text-body text-ink-muted shadow-card">
-          {t(FILTER_EMPTY[chosen])}
-        </p>
+        <p className="py-12 text-center text-row text-ink-tertiary">{t(FILTER_EMPTY[chosen])}</p>
       ) : (
-        <div className="overflow-hidden rounded-xl border-hairline border-table-border bg-table-surface shadow-card">
+        <>
           <table
             ref={table}
-            // Fixed columns on a wide window; on a phone, where four columns are hidden, the two left share the width.
             aria-labelledby="projects-overview-table"
-            className="w-full table-fixed border-collapse text-left max-narrow:table-auto"
+            className="w-full table-fixed border-collapse text-left text-row max-phone:hidden"
             onKeyDown={(event) => {
               const step = KEY_STEP[event.key];
               if (step === undefined) return;
@@ -396,15 +498,14 @@ const OverviewTable = ({
               all[step(at, all.length - 1)]?.focus();
             }}
           >
-            <thead className="bg-table-head">
+            <thead>
               <tr>
                 {COLUMNS.map((column) => (
                   <th
                     key={column.key}
                     scope="col"
                     className={cn(
-                      'py-2 pr-3 text-caption font-medium text-ink-muted',
-                      column.key === 'project' && 'pl-4',
+                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-tertiary',
                       column.className,
                     )}
                   >
@@ -415,28 +516,20 @@ const OverviewTable = ({
             </thead>
             {groups.map((group) => (
               <tbody key={group.health}>
-                <tr className="border-t-hairline border-table-divider bg-table-group">
-                  <th scope="rowgroup" colSpan={COLUMNS.length} className="py-2 pr-3 pl-4">
-                    <button
-                      type="button"
-                      aria-expanded={isOpen(group.health)}
-                      onClick={() => {
-                        if (group.health === 'done') {
-                          setDoneAsked(!doneOpen);
-                          return;
-                        }
-                        setClosed((was) => {
-                          const next = new Set(was);
-                          if (next.has(group.health)) next.delete(group.health);
-                          else next.add(group.health);
-                          return next;
-                        });
+                <tr>
+                  <th
+                    scope="rowgroup"
+                    colSpan={COLUMNS.length}
+                    className="h-14 px-0 pt-5 pb-2 text-left align-bottom"
+                  >
+                    <GroupToggle
+                      health={group.health}
+                      count={group.rows.length}
+                      open={isOpen(group.health)}
+                      onToggle={() => {
+                        toggle(group.health);
                       }}
-                      className="inline-flex items-center gap-2 rounded-sm text-label text-ink hover:text-accent-text max-narrow:min-h-touch"
-                    >
-                      <Icon name={isOpen(group.health) ? 'collapse' : 'expand'} size="sm" />
-                      <GroupName health={group.health} count={group.rows.length} />
-                    </button>
+                    />
                   </th>
                 </tr>
                 {!folded(group.health) &&
@@ -455,33 +548,29 @@ const OverviewTable = ({
               </tbody>
             ))}
           </table>
-        </div>
+          <div className="hidden max-phone:block">
+            {groups.map((group) => (
+              <div key={group.health} className="mt-5">
+                <div className="mb-2">
+                  <GroupToggle
+                    health={group.health}
+                    count={group.rows.length}
+                    open={isOpen(group.health)}
+                    onToggle={() => {
+                      toggle(group.health);
+                    }}
+                  />
+                </div>
+                {!folded(group.health) &&
+                  group.rows.map((row) => (
+                    <ProjectCard key={row.projectId} row={row} members={members} />
+                  ))}
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </section>
-  );
-};
-
-/** A group's health in its tone, then how many it holds. */
-const GroupName = ({
-  health,
-  count,
-}: {
-  readonly health: Health;
-  readonly count: number;
-}): React.JSX.Element => {
-  const { t, format } = useI18n();
-  // A pill of the group's tone with its count: the group is told apart by its word and glyph, the colour only follows them.
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-pill border-hairline border-current px-2 py-0',
-        HEALTH_TABLE_TONE[health],
-      )}
-    >
-      <HealthMark health={health} onTable />
-      <span className="font-semibold">{t(HEALTH_WORD[health])}</span>
-      <span className="text-ink-muted tabular-nums">{format.number(count)}</span>
-    </span>
   );
 };
 

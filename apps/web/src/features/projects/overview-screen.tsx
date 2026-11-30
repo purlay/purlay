@@ -4,16 +4,14 @@
  * project. With no project in use, the overview's empty state.
  */
 import { lazy, Suspense, useRef, useState } from 'react';
-import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useMembers } from '../../data/queries';
 import { itemInSearch, projectInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { ListColumn, ListHeader, ListSkeleton } from '../../ui/list-column';
-import { Button } from '../../ui/button';
+import { ListSkeleton } from '../../ui/list-column';
 import { ErrorState, GlyphEmptyState } from '../../ui/states';
-import { NavToggle, useNav } from '../shell/nav';
+import { useNav } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { useCanDelete } from './item-change';
 import {
@@ -23,6 +21,15 @@ import {
   useProjectOverview,
 } from './overview-query';
 import { ITEM_VIEWS } from './views/item-views';
+import { DensitySwitch } from './parts/density-switch';
+import { WorkButton, workButtonClasses } from './parts/work-button';
+
+/** New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button. */
+const workButtonLinkClasses = workButtonClasses('primary');
+import { WorkGlyph } from './parts/work-glyph';
+import { PageHead, WorkPage, pageTitleClasses } from './parts/work-page';
+import { useToday } from './today';
+import { shortDay } from './health-words';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
@@ -37,13 +44,13 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
   const { workspace } = useWorkspace();
   if (count === 0) return null;
   return (
-    <p className="text-body text-ink-muted">
+    <p className="mt-6 text-control text-ink-tertiary">
       <Link
         to="projectsNone"
         params={{ slug: workspace.slug }}
-        className="inline-flex items-center gap-1 rounded-sm text-accent-text hover:underline"
+        className="inline-flex items-center gap-2 rounded-sm font-medium text-accent-text hover:underline"
       >
-        <Icon name="task-list" size="sm" />
+        <WorkGlyph name="tray" size="sm" />
         {t('projects.overview.noProject', { count })}
       </Link>
     </p>
@@ -51,7 +58,7 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
 };
 
 export const OverviewScreen = (): React.JSX.Element => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { search, navigate } = useRoute();
   const { workspace } = useWorkspace();
   const opened = projectInSearch(search);
@@ -91,8 +98,14 @@ export const OverviewScreen = (): React.JSX.Element => {
 
   // With no project in use, "no projects yet" is said only where none is archived either: an archive is not nothing.
   const none = overview.data !== undefined && rows.length === 0;
-  const archive = useArchivedProjects(none);
-  const allArchived = none && (archive.data?.pages[0]?.data.length ?? 0) > 0;
+  const archive = useArchivedProjects(true);
+  const archivedFirst = archive.data?.pages[0];
+  const allArchived = none && (archivedFirst?.data.length ?? 0) > 0;
+  const archivedCount =
+    archivedFirst !== undefined && archive.hasNextPage !== true
+      ? archivedFirst.data.length
+      : undefined;
+  const today = useToday();
   const nav = useNav();
   /** To the sidebar's archive: open where the sidebar is an overlay, then focus on its Archived section. */
   const showArchived = (): void => {
@@ -135,9 +148,9 @@ export const OverviewScreen = (): React.JSX.Element => {
             title={t('projects.overview.allArchived.title')}
             body={t('projects.overview.allArchived.body')}
             action={
-              <Button variant="secondary" onClick={showArchived}>
+              <WorkButton onClick={showArchived}>
                 {t('projects.overview.allArchived.show')}
-              </Button>
+              </WorkButton>
             }
           />
         ) : (
@@ -170,33 +183,58 @@ export const OverviewScreen = (): React.JSX.Element => {
             focusOpened={openedItem === null}
           />
         </Suspense>
-        <NoProjectLine count={overview.data.noProjectCount} />
+        {archivedCount === undefined || archivedCount === 0 ? null : (
+          <p className="mt-6 flex items-center gap-2 text-control font-normal text-ink-tertiary">
+            <WorkGlyph name="archive" size="sm" />
+            {t('projects.overview.archivedNote', { count: archivedCount })}
+            <button
+              type="button"
+              onClick={showArchived}
+              className="rounded-sm font-medium text-accent-text hover:underline"
+            >
+              {t('projects.overview.showArchived')}
+            </button>
+          </p>
+        )}
       </>
     );
   }
 
+  // The week the overview is read in: the Monday of the viewer's own day.
+  const monday = ((): string => {
+    const [year = 1970, month = 1, date = 1] = today.split('-').map(Number);
+    const at = new Date(Date.UTC(year, month - 1, date));
+    at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
+    return at.toISOString().slice(0, 10);
+  })();
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-table-page">
-      <ListHeader>
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <span
-            aria-hidden="true"
-            className="inline-flex shrink-0 text-ink-subtle max-narrow:hidden"
-          >
-            <Icon name="table" size="lg" />
-          </span>
-          <h1 ref={heading} tabIndex={-1} className="whitespace-nowrap text-heading text-ink">
-            {t('projects.overview.title')}
-          </h1>
-          {rows.length > 0 && (
-            <span className="truncate text-label text-ink-muted max-narrow:hidden">
-              {t('projects.overview.count', { count: rows.length })}
-            </span>
-          )}
-        </div>
-      </ListHeader>
-      <ListColumn ground="work">{body}</ListColumn>
-    </div>
+    <WorkPage title={t('projects.overview.title')}>
+      <PageHead
+        actions={
+          <>
+            <DensitySwitch className="max-phone:hidden" />
+            <Link
+              to="projectsNew"
+              params={{ slug: workspace.slug }}
+              className={workButtonLinkClasses}
+            >
+              <WorkGlyph name="plus" />
+              <span>{t('projects.newProject.title')}</span>
+            </Link>
+          </>
+        }
+      >
+        <h1 ref={heading} tabIndex={-1} className={pageTitleClasses}>
+          {t('projects.overview.title')}
+        </h1>
+        {rows.length > 0 && (
+          <div className="mt-1 text-control font-normal text-ink-tertiary">
+            {t('projects.overview.week', { count: rows.length, date: shortDay(locale, monday) })}
+          </div>
+        )}
+      </PageHead>
+      {body}
+    </WorkPage>
   );
 };

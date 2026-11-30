@@ -35,7 +35,7 @@ export const DOT_TEXT: Readonly<Record<Hue, string>> = {
 const PILL_SIZE = {
   md: 'h-pill gap-1-5 pr-2-25 pl-2 text-pill',
   sm: 'h-pill-sm gap-1 pr-1-75 pl-1-5 text-pill-small',
-  group: 'h-group-pill gap-2 pr-2-75 pl-2-25 text-group-pill',
+  group: 'h-group-pill gap-1-5 pr-2-75 pl-2-25 text-group-pill',
 } as const;
 
 export const pillLook = (hue: Hue, size: keyof typeof PILL_SIZE): string =>

@@ -1,0 +1,54 @@
+/**
+ * The rows' density as a two-way segmented control (approved design, 2026-11-30): its track the well, the chosen half raised
+ * with a card's shadow; each half a glyph whose name is its tip.
+ */
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { Tooltip } from '../../../ui/tooltip';
+import { setDensity, useDensity, type Density } from './density';
+import { WorkGlyph } from './work-glyph';
+
+const CHOICES = [
+  { value: 'comfortable', glyph: 'density', label: 'projects.density.comfortable' },
+  { value: 'compact', glyph: 'list', label: 'projects.density.compact' },
+] as const;
+
+export const segmentTrackClasses = 'inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
+
+export const segmentClasses = (chosen: boolean): string =>
+  cn(
+    'inline-flex h-small items-center gap-1-5 rounded-segment px-2-5 text-pill transition-[background-color,color,box-shadow] duration-hover ease-standard',
+    chosen ? 'bg-table-surface text-ink shadow-card' : 'text-ink-secondary hover:text-ink',
+  );
+
+export const DensitySwitch = ({
+  className,
+}: {
+  readonly className?: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const density = useDensity();
+  return (
+    <div
+      role="group"
+      aria-label={t('projects.density.label')}
+      className={cn(segmentTrackClasses, className)}
+    >
+      {CHOICES.map((choice) => (
+        <Tooltip key={choice.value} look="slip" side="bottom" content={t(choice.label)}>
+          <button
+            type="button"
+            aria-pressed={density === choice.value}
+            aria-label={t(choice.label)}
+            onClick={() => {
+              setDensity(choice.value satisfies Density);
+            }}
+            className={segmentClasses(density === choice.value)}
+          >
+            <WorkGlyph name={choice.glyph} size="sm" />
+          </button>
+        </Tooltip>
+      ))}
+    </div>
+  );
+};

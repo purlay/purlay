@@ -602,7 +602,7 @@
 
 :root {
   --space-0: 0px;
-  --space-px: 1px;
+  --space-hair: 1px;
   --space-0-5: 2px;
   --space-0-75: 3px;
   --space-1: 4px;
@@ -726,6 +726,9 @@
   --size-sub-row: 30px;
   --size-composer: 42px;
   --size-tip: 260px;
+  --size-phone: 720px;
+  --size-laptop: 1180px;
+  --size-desk: 1360px;
   --z-sticky: 10;
   --z-overlay: 20;
   --z-popover: 30;
@@ -921,6 +924,16 @@
   --text-initials-lg-leading: 1.2593;
   --text-initials-lg-weight: var(--weight-semibold);
   --text-initials-lg-tracking: 0em;
+  --text-fine-loose-family: var(--font-work);
+  --text-fine-loose-size: 12px;
+  --text-fine-loose-leading: 1.6667;
+  --text-fine-loose-weight: var(--weight-normal);
+  --text-fine-loose-tracking: 0em;
+  --text-meta-loose-family: var(--font-work);
+  --text-meta-loose-size: 12.5px;
+  --text-meta-loose-leading: 1.6;
+  --text-meta-loose-weight: var(--weight-normal);
+  --text-meta-loose-tracking: 0em;
 }
 
 @media (prefers-reduced-motion: reduce) {

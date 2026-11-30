@@ -68,7 +68,7 @@ export const RailItemContent = ({
     <RailMark glyph={glyph} />
     <VisuallyHidden>{label}</VisuallyHidden>
     {signal?.kind === 'count' ? (
-      <span className="absolute top-0-75 right-px inline-flex h-3-5 min-w-3-5 items-center justify-center rounded-pill border-marker border-nav-rail bg-danger-fill px-0-75 text-badge-count text-on-accent tabular-nums">
+      <span className="absolute top-0-75 right-hair inline-flex h-3-5 min-w-3-5 items-center justify-center rounded-pill border-marker border-nav-rail bg-danger-fill px-0-75 text-badge-count text-on-accent tabular-nums">
         {signal.text}
       </span>
     ) : null}

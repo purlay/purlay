@@ -37,6 +37,22 @@ const DAYS = {
   },
 } as const;
 
+/** Whole days from one calendar day to another (`YYYY-MM-DD`), read as UTC so no zone moves them. */
+export const daysFrom = (from: string, to: string): number => {
+  const at = (day: string): number => {
+    const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
+    return Date.UTC(year, month - 1, date);
+  };
+  return Math.round((at(to) - at(from)) / 86_400_000);
+};
+
+/** The calendar day of an instant, as the viewer's zone has it: what "finished on" means to the person reading it. */
+const dayOf = (instant: string): string => {
+  const at = new Date(instant);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${String(at.getFullYear())}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+};
+
 /** The days beside the health, naming whose date they count from, so they never read against the project's Due. */
 export const daysWords = (t: Translate, row: OverviewRow): string => {
   if (row.health === 'done') return t(HEALTH_WORD.done);
@@ -47,33 +63,114 @@ export const daysWords = (t: Translate, row: OverviewRow): string => {
   return t(words.left, { count: -row.daysOver });
 };
 
-/** The reason the health function gave, in words (design §6.4); an empty project says so, any other none is a dash. */
+/**
+ * The health's pill, in words (approved design, 2026-11-30): a project with no items says so; a finished one says when;
+ * items past their dates say how many; otherwise the days against the date that set it, or the health's own word.
+ */
+export const healthWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
+  if (row.totalItems === 0 && row.health !== 'done') return t('projects.health.empty');
+  if (row.health === 'done') {
+    return row.finishedAt === null
+      ? t(HEALTH_WORD.done)
+      : t('projects.overview.health.finished', { date: shortDay(locale, dayOf(row.finishedAt)) });
+  }
+  if (row.reason?.code === 'items_overdue') {
+    return t('projects.overview.health.itemsOverdue', { count: row.reason.count });
+  }
+  if (row.health === 'on_track' && row.reason === null) return t(HEALTH_WORD.on_track);
+  return daysWords(t, row);
+};
+
+/** The line under the project's Due: how far it is from today, or how a finished project met it. */
+export const dueWords = (t: Translate, row: OverviewRow, today: string): string | null => {
+  if (row.dueOn === null) return null;
+  if (row.health === 'done') {
+    if (row.finishedAt === null) return null;
+    const early = daysFrom(dayOf(row.finishedAt), row.dueOn);
+    if (early > 0) return t('projects.overview.due.early');
+    return t(early < 0 ? 'projects.overview.due.late' : 'projects.overview.due.onTime');
+  }
+  const left = daysFrom(today, row.dueOn);
+  if (left === 0) return t('projects.overview.due.today');
+  return left > 0
+    ? t('projects.overview.due.in', { count: left })
+    : t('projects.overview.due.ago', { count: -left });
+};
+
+/**
+ * The reason the health function gave, in words (design §6.4, approved design's Why): which stage or item, its date and how
+ * many are open; on track, the next stage's date; done, how the finish met the due date; an empty project, what to do.
+ */
 export const reasonWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
   const reason = row.reason;
-  if (reason === null) return row.openItems === 0 ? t('projects.overview.reason.noItems') : '—';
+  if (row.totalItems === 0 && row.health !== 'done') return t('projects.overview.reason.noItems');
+  if (row.health === 'done' || reason?.code === 'all_done') {
+    const items = row.doneItems;
+    if (row.finishedAt === null || row.dueOn === null)
+      return t('projects.overview.reason.finished', { items });
+    const early = daysFrom(dayOf(row.finishedAt), row.dueOn);
+    if (early === 0) return t('projects.overview.reason.finishedOnTime', { items });
+    return early > 0
+      ? t('projects.overview.reason.finishedEarly', { items, count: early })
+      : t('projects.overview.reason.finishedLate', { items, count: -early });
+  }
+  if (reason === null) {
+    return row.stage === null || row.stageDueOn === null
+      ? '—'
+      : t('projects.overview.reason.nextStage', {
+          stage: row.stage,
+          date: shortDay(locale, row.stageDueOn),
+        });
+  }
   switch (reason.code) {
     case 'stage_overdue':
       return t('projects.overview.reason.stageOverdue', {
         stage: reason.stage,
         date: shortDay(locale, reason.date),
+        count: reason.open,
       });
     case 'project_overdue':
-      return t('projects.overview.reason.projectOverdue', { date: shortDay(locale, reason.date) });
+      return t('projects.overview.reason.projectOverdue', {
+        date: shortDay(locale, reason.date),
+        count: row.openItems,
+      });
     case 'items_overdue':
-      return t('projects.overview.reason.itemsOverdue', { count: reason.count });
+      return reason.title === null
+        ? t('projects.overview.reason.itemsOverdue', { count: reason.count })
+        : t('projects.overview.reason.itemNamed', {
+            title: reason.title,
+            date: shortDay(locale, reason.date),
+          });
     case 'stage_due_soon':
-      return reason.days === 0
-        ? t('projects.overview.reason.stageDueToday', { stage: reason.stage, open: reason.open })
-        : t('projects.overview.reason.stageDueSoon', {
+      if (reason.days === 0) {
+        return t('projects.overview.reason.stageDueToday', {
+          stage: reason.stage,
+          count: reason.open,
+        });
+      }
+      return row.stageDueOn === null
+        ? t('projects.overview.reason.stageDueSoon', {
             stage: reason.stage,
             count: reason.days,
             open: reason.open,
+          })
+        : t('projects.overview.reason.stageDueOn', {
+            stage: reason.stage,
+            date: shortDay(locale, row.stageDueOn),
+            count: reason.open,
           });
     case 'project_due_soon':
-      return reason.days === 0
-        ? t('projects.overview.reason.projectDueToday', { open: reason.open })
-        : t('projects.overview.reason.projectDueSoon', { count: reason.days, open: reason.open });
-    case 'all_done':
-      return t('projects.overview.reason.allDone');
+      if (reason.days === 0)
+        return t('projects.overview.reason.projectDueToday', { count: reason.open });
+      return row.dueOn === null
+        ? t('projects.overview.reason.projectDueSoon', { count: reason.days, open: reason.open })
+        : t('projects.overview.reason.projectDueOn', {
+            date: shortDay(locale, row.dueOn),
+            count: reason.open,
+          });
   }
 };
+
+/** Whether the reason is read as a warning (late, at risk) or as a quiet note (on track, done, empty). */
+export const reasonIsQuiet = (row: OverviewRow): boolean =>
+  row.health === 'on_track' || row.health === 'done' || row.totalItems === 0;

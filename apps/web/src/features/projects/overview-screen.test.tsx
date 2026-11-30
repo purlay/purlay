@@ -344,6 +344,15 @@ describe('the health counts are the table’s filters', () => {
   });
 });
 
+describe('on a phone', () => {
+  test('the reason, lead and date the hidden columns hold are the row’s second line, read by a screen reader too', async () => {
+    const view = await visit();
+    const line = rowsOf(view)[0]?.querySelector('[data-phone-line]');
+    expect(line?.textContent).toBe('Stage “Kira ve tadilat” missed Nov 21 · Alice · Nov 21');
+    expect(line?.closest('[aria-hidden="true"]') ?? null).toBeNull();
+  });
+});
+
 describe('from the keyboard', () => {
   test('one row is in the Tab order; the arrows, Home and End walk the rows, and a click puts focus on its row', async () => {
     const view = await visit();

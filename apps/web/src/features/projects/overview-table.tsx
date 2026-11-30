@@ -160,14 +160,15 @@ const ProjectRow = ({
       onFocus={onFocusRow}
       className={cn(
         'group border-t-hairline border-border-subtle align-middle outline-none transition-colors duration-hover ease-standard',
-        'hover:bg-surface-050 focus-visible:bg-accent-subtle',
+        // Chosen by a click as by the keyboard: the focused row is the selected one, so it shows either way.
+        'hover:bg-surface-050 focus:bg-accent-subtle',
         opened && 'bg-accent-subtle',
       )}
     >
       {/* The edge says late before a word is read, and only late: the word and glyph still say it. */}
       <td
         className={cn(
-          'border-l-marker py-3 pr-3 pl-4 group-focus-visible:border-accent',
+          'border-l-marker py-3 pr-3 pl-4 group-focus:border-accent',
           opened ? 'border-accent' : row.health === 'late' ? 'border-danger' : 'border-transparent',
         )}
       >
@@ -182,9 +183,9 @@ const ProjectRow = ({
         >
           {row.name}
         </span>
-        {/* On a phone the columns that do not fit are this line; a screen reader reads them in their cells. */}
+        {/* On a phone the columns that do not fit are this line; there their cells are not drawn, so it is what is read. */}
         <span
-          aria-hidden="true"
+          data-phone-line=""
           className="hidden text-caption text-ink-muted wrap-anywhere max-narrow:block"
         >
           {[reason, lead, due]
@@ -255,7 +256,7 @@ const COLUMNS = [
   {
     key: 'why',
     label: 'projects.overview.column.why',
-    className: 'w-1/5 pr-4 pl-3 max-narrow:hidden',
+    className: 'w-1/6 pr-4 pl-3 max-narrow:hidden',
   },
 ] as const;
 

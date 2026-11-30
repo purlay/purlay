@@ -20,7 +20,8 @@ export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSna
   return useQuery({
     queryKey: projectSnapshotKey(workspace.id, projectId),
     queryFn: ({ signal }) => api.projectSnapshot(workspace.id, projectId, signal),
-    refetchOnWindowFocus: true,
+    // Asked again on every return to the window, however fresh: the browser makes an unchanged project a `304`.
+    refetchOnWindowFocus: 'always',
   });
 };
 

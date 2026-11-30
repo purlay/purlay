@@ -20,6 +20,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aProjectWorld, itemsOf, PROJECT_WORLDS } from '../../../testing/projects-volume';
+import { aUserRow } from '../../../testing/users';
 import { PROJECTS_STATEMENT_TIMEOUT_MS } from '../budget';
 import { deleteProject } from '../projects';
 import { createWorkItem } from '../work-items';
@@ -67,6 +68,25 @@ describe('integration: a project of 5 000 items', () => {
       cloned.db,
     );
     expect(broken.rows).toEqual([]);
+  }, 60_000);
+
+  test('a world given its people spreads its items among them, as assignees and as who last changed each', async () => {
+    const first = await aProjectWorld(cloned.db, PROJECT_WORLDS.typical);
+    const others = await Promise.all(
+      ['volume-a', 'volume-b'].map(async (name) => (await aUserRow(cloned.db, name)).userId),
+    );
+    const people = [first.ownerId, ...others];
+    const world = await aProjectWorld(cloned.db, PROJECT_WORLDS.typical, {
+      workspaceId: first.workspaceId,
+      ownerId: first.ownerId,
+      people,
+    });
+    const { rows } = await sql<{ updated_by: string | null; assignee_id: string | null }>`
+      select updated_by, assignee_id from work_items where project_id = ${world.projectId}`.execute(
+      cloned.db,
+    );
+    expect(new Set(rows.map((row) => row.updated_by))).toEqual(new Set(people));
+    expect(new Set(rows.flatMap((row) => row.assignee_id ?? []))).toEqual(new Set(people));
   }, 60_000);
 
   test('the 5 000th item of a project is made, and the 5 001st is refused PROJECT_ITEMS_LIMIT', async () => {

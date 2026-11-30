@@ -135,6 +135,16 @@ export const seedWork: PreviewSeeder = async (context) => {
     assigneeId: context.people.get('oliver')?.userId,
   });
 
+  // Its members, not its guests, hold the large projects' items and last changed them, so rows name people, not the owner alone.
+  const people = (
+    await context.database
+      .selectFrom('workspace_members')
+      .select('user_id')
+      .where('workspace_id', '=', workspace.id)
+      .where('role', 'in', ['owner', 'admin', 'member'])
+      .orderBy('user_id')
+      .execute()
+  ).map((row) => row.user_id);
   for (const [shape, name] of [
     [PROJECT_WORLDS.typical, 'Orta boy proje — üç düzey'],
     [PROJECT_WORLDS.large, 'Büyük proje — 5 000 iş'],
@@ -142,6 +152,7 @@ export const seedWork: PreviewSeeder = async (context) => {
     const world = await aProjectWorld(context.database, shape, {
       workspaceId: workspace.id,
       ownerId: owner.userId,
+      people,
     });
     await context.database
       .updateTable('projects')

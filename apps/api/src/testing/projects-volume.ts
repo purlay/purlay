@@ -42,12 +42,17 @@ export const VOLUME_DAY_ZERO = '2026-12-01';
 
 /**
  * A workspace with its owner and one project of `shape`, every item in it made in one statement. `into` names a workspace
- * already made (its owner is then `owner`), so two projects can share one, as the per-workspace caps need.
+ * already made (its owner is then `owner`), so two projects can share one, as the per-workspace caps need; its `people`, when
+ * given, are who the items are assigned to and last changed by, in turn (the preview's names on rows), else the owner alone.
  */
 export const aProjectWorld = async (
   executor: Executor,
   shape: WorldShape,
-  into?: { readonly workspaceId: string; readonly ownerId: string },
+  into?: {
+    readonly workspaceId: string;
+    readonly ownerId: string;
+    readonly people?: readonly string[];
+  },
 ): Promise<ProjectWorld> => {
   let workspaceId = into?.workspaceId;
   let ownerId = into?.ownerId;
@@ -65,6 +70,7 @@ export const aProjectWorld = async (
       .values({ workspace_id: workspaceId, user_id: ownerId, role: 'owner' })
       .execute();
   }
+  const people = into?.people ?? [ownerId];
   const project = await executor
     .insertInto('projects')
     .values({
@@ -177,17 +183,18 @@ export const aProjectWorld = async (
       union all select parent, depth, parent_depth, n, done, due_offset, title from sub_rows
     )
     insert into work_items (id, workspace_id, title, state, created_by, assignee_id, project_id, type_id, status_id,
-                            parent_id, depth, parent_depth, due_on, completed_at, created_at, updated_at)
+                            parent_id, depth, parent_depth, due_on, completed_at, created_at, updated_at, updated_by)
     select ${id('n')}, ${workspaceId}, title,
            (case when done then 'done' else 'open' end)::work_item_state,
-           ${ownerId}, case when n % 2 = 0 then ${ownerId}::uuid end, ${projectId},
+           ${ownerId}, case when n % 2 = 0 then (${people}::uuid[])[1 + (n / 2) % ${people.length}] end, ${projectId},
            case when depth = 1 then ${stage}::uuid else ${task}::uuid end,
            case when done then ${done}::uuid when n % 4 = 0 then ${doing}::uuid else ${toDo}::uuid end,
            case when parent is null then null else ${id('parent')} end,
            depth, parent_depth, ${VOLUME_DAY_ZERO}::date + due_offset,
            case when done then timestamptz '2026-11-20T09:00:00Z' end,
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
-           timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second'
+           timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
+           (${people}::uuid[])[1 + n % ${people.length}]
     from rows`.execute(executor);
   return {
     workspaceId,

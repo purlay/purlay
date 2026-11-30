@@ -58,14 +58,8 @@ const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
-/** A data table's grounds (the Overview, No project): its panel, its column band, its group rows, a row under the pointer, the chosen row. */
-const TABLE = [
-  'table-surface',
-  'table-head',
-  'table-group',
-  'table-hover',
-  'table-selected',
-] as const;
+/** A data table's grounds under its rows (the Overview, No project): its panel, its group rows, a row under the pointer, the chosen row. */
+const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-selected'] as const;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -137,11 +131,17 @@ export const PAIRS: readonly Pair[] = [
       'warning-text',
       'success-text',
     ],
-    TABLE,
+    TABLE_ROWS,
     TEXT,
     'a data table: a project, its health in words, its dates and its reason, on every ground a row can have',
   ),
-  ...cross(['focus-ring'], TABLE, BOUNDARY, 'the keyboard focus ring on a table'),
+  ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
+  ...cross(
+    ['ink', 'ink-muted'],
+    ['table-head'],
+    TEXT,
+    'a table’s column names, and a quiet status pill, on the band above its rows',
+  ),
   ...cross(['ink'], ['match'], TEXT, 'the words a search matched, marked in the text'),
   ...cross(SYNTAX, ['code-bg'], TEXT, 'code, the usual casualty (UX §9)'),
   ...inNav([

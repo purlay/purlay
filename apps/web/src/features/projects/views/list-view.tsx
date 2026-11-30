@@ -210,7 +210,7 @@ const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element =
 
 /** Where an item stands, as a pill: open is neutral, done is the success the work came to. */
 const statusTone: Record<WorkItemState, string> = {
-  open: 'bg-surface-200 text-ink-muted',
+  open: 'bg-table-head text-ink-muted',
   done: 'bg-success-subtle text-success-text',
 };
 

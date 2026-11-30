@@ -41,7 +41,13 @@ import { OverviewScreen } from './overview-screen';
 import type { ProjectsScreens } from './manifest';
 import { REFUSED, refusedFields, titleReason, useCanDelete, useChange } from './item-change';
 import { titleProblem } from './work-item-text';
-import { ITEM_VIEWS, VIEW_PARAM, viewIn, type ItemView } from './views/item-views';
+import {
+  ITEM_VIEWS,
+  VIEW_PARAM,
+  viewIn,
+  type ItemView,
+  type ItemViewProps,
+} from './views/item-views';
 import { ViewSwitch } from './views/view-tabs';
 
 // Its own chunk: only an address a link made (the find, a notice) asks for it.
@@ -187,7 +193,7 @@ export const NoProjectScreen = (): React.JSX.Element => {
     return query === '' ? path : `${path}?${query}`;
   };
 
-  let content: React.ComponentProps<typeof ViewSwitch>['content'];
+  let content: ItemViewProps | React.ReactNode;
   if (query.isPending) {
     content = <ListSkeleton label={t('projects.items.loading')} />;
   } else if (query.isError && query.data === undefined) {

@@ -14,7 +14,8 @@ import { expectFocusOn } from '../../testing/focus';
 import { IDS, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
-import { healthIn, shortDay } from './overview-table';
+import { healthIn } from './overview-table';
+import { shortDay } from './health-words';
 
 installDom();
 

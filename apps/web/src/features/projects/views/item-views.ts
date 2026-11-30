@@ -27,12 +27,12 @@ export interface ItemViewProps {
   readonly heading: React.RefObject<HTMLHeadingElement | null>;
 }
 
-export interface ItemView {
+export interface ItemView<Props extends object = ItemViewProps> {
   /** In the address: `?view=<id>`. */
   readonly id: string;
   readonly label: PlainKey;
   readonly glyph: GlyphName;
-  readonly load: () => Promise<{ readonly default: React.ComponentType<ItemViewProps> }>;
+  readonly load: () => Promise<{ readonly default: React.ComponentType<Props> }>;
 }
 
 export const ITEM_VIEWS: readonly [ItemView, ...ItemView[]] = [
@@ -48,10 +48,10 @@ export const ITEM_VIEWS: readonly [ItemView, ...ItemView[]] = [
 export const VIEW_PARAM = 'view';
 
 /** The view an address names among these; the first for anything else. */
-export const viewIn = (
+export const viewIn = <Props extends object = ItemViewProps>(
   search: string,
-  views: readonly [ItemView, ...ItemView[]] = ITEM_VIEWS,
-): ItemView => {
+  views: readonly [ItemView<Props>, ...ItemView<Props>[]] = ITEM_VIEWS as never,
+): ItemView<Props> => {
   const named = new URLSearchParams(search).get(VIEW_PARAM);
   return views.find((view) => view.id === named) ?? views[0];
 };

@@ -313,7 +313,7 @@ const Row = ({
         ref={row}
         data-item-row=""
         tabIndex={-1}
-        className="not-first:border-t-hairline border-table-border"
+        className="not-first:border-t-hairline border-table-divider"
       >
         <EditForm
           item={item}
@@ -352,7 +352,7 @@ const Row = ({
         }
       }}
       className={cn(
-        'group flex items-start gap-3 px-4 py-3 not-first:border-t-hairline border-table-border transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus data-arrived:animate-arrive max-narrow:flex-wrap',
+        'group flex items-start gap-3 px-4 py-3 not-first:border-t-hairline border-table-divider transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus data-arrived:animate-arrive max-narrow:flex-wrap',
       )}
     >
       <IconButton
@@ -478,7 +478,7 @@ const ListView = ({
       {/* The columns' names, as a table's head is read by the eye; each row says them again to a screen reader. */}
       <div
         aria-hidden="true"
-        className="flex items-center gap-3 border-b-hairline border-table-border bg-table-head px-4 py-2 text-caption font-medium text-ink-muted max-narrow:hidden"
+        className="flex items-center gap-3 border-b-hairline border-table-divider bg-table-head px-4 py-2 text-caption font-medium text-ink-muted max-narrow:hidden"
       >
         <span className="w-8 shrink-0" />
         <span className="min-w-0 flex-1">{t('projects.items.column.item')}</span>

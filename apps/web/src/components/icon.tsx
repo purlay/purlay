@@ -44,6 +44,7 @@ import {
   List,
   ListOrdered,
   Table2,
+  SquareKanban,
   Smile,
   SquareCode,
   CornerDownLeft,
@@ -236,6 +237,7 @@ const glyphs = {
   /** The Shift key's arrow, likewise. */
   'key-shift': ArrowBigUp,
   table: Table2,
+  board: SquareKanban,
   link: LinkIcon,
   'bullet-list': List,
   'numbered-list': ListOrdered,

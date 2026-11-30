@@ -1,13 +1,37 @@
 /**
- * What a project's screen, its views and its item panel share (D-366, design §6.11, §6.25): the words a refused change is said
- * in, and which places an item may move to. Rules only; nothing here draws.
+ * What a project's screen, its views and its item panel share (D-366, design §6.11, §6.25): the project with its shape, the
+ * words a refused change is said in, which places an item may move to, and which branches of the tree a person left open.
+ * Rules only, and the hooks that read them; nothing here draws.
  */
-import { WORK_ITEM_DEPTH_MAX, type ProjectDetail, type SnapshotItem } from '@purlay/types';
+import { useCallback, useMemo, useState } from 'react';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import {
+  WORK_ITEM_DEPTH_MAX,
+  type ProjectDetail,
+  type ProjectStatus,
+  type SnapshotItem,
+} from '@purlay/types';
 import { isApiError } from '../../data/errors';
+import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
+import { useWorkspace } from '../shell/workspace';
+import { useProjectsApi } from './projects-api';
+
+export const projectKey = (workspaceId: string, projectId: string) =>
+  [...keys.workItems(workspaceId), 'project', projectId] as const;
+
+/** One project with its types and statuses: in the items' family, so a change to the shape reads it again. */
+export const useProject = (projectId: string): UseQueryResult<ProjectDetail> => {
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  return useQuery({
+    queryKey: projectKey(workspace.id, projectId),
+    queryFn: ({ signal }) => api.project(workspace.id, projectId, signal),
+  });
+};
 
 /** Whether an item is a container — a stage, an epic, a milestone: a gate only the lead or an admin closes. */
-const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
+export const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
   project.types.find((type) => type.id === item.typeId)?.contains === true;
 
 /** The levels of an item's branch, itself included: 1 for an item that holds none. */
@@ -59,6 +83,12 @@ export const allowedParents = (
   );
 };
 
+/** The first status of a category, in the project's order: what a state alone moves to. */
+export const firstStatusOf = (
+  project: ProjectDetail,
+  category: ProjectStatus['category'],
+): ProjectStatus | undefined => project.statuses.find((status) => status.category === category);
+
 /**
  * Why the server refused a change to `item`, in the words of design §6.11 for the refusals a project's rules make, else the
  * failure as any is described. The web keeps no `details` of an error, so a stage and a task are told apart by the item's type
@@ -81,4 +111,56 @@ export const refusalWords = (
     return t('projects.work.refused.depth', { height: branchHeight(items, item.id) });
   if (failure.code === 'FORBIDDEN' && container) return t('projects.work.refused.gatekeeper');
   return describe(failure);
+};
+
+const EXPANDED_KEY = 'purlay.projects.expanded.';
+
+/** The ids a person left open in a project, read from this device; none when the store cannot be read. */
+const readExpanded = (projectId: string): string[] | null => {
+  try {
+    const kept = localStorage.getItem(EXPANDED_KEY + projectId);
+    if (kept === null) return null;
+    const parsed: unknown = JSON.parse(kept);
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeExpanded = (projectId: string, ids: ReadonlySet<string>): void => {
+  try {
+    localStorage.setItem(EXPANDED_KEY + projectId, JSON.stringify([...ids]));
+  } catch {
+    // A private window or a full store: the tree still opens and closes, it is only not kept.
+  }
+};
+
+/**
+ * Which branches of a project's tree are open, kept per project on this device. A project never opened here starts with its
+ * top level open while it is small enough to read whole (`openAtFirst`), and closed otherwise.
+ */
+export const useExpanded = (
+  projectId: string,
+  openAtFirst: () => readonly string[],
+): {
+  readonly expanded: ReadonlySet<string>;
+  readonly toggle: (id: string, open: boolean) => void;
+} => {
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => new Set(readExpanded(projectId) ?? openAtFirst()),
+  );
+  const toggle = useCallback(
+    (id: string, open: boolean) => {
+      setExpanded((was) => {
+        if (was.has(id) === open) return was;
+        const next = new Set(was);
+        if (open) next.add(id);
+        else next.delete(id);
+        writeExpanded(projectId, next);
+        return next;
+      });
+    },
+    [projectId],
+  );
+  return useMemo(() => ({ expanded, toggle }), [expanded, toggle]);
 };

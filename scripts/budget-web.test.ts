@@ -323,6 +323,7 @@ describe("where each module's code is", () => {
       'features/projects/overview-query.ts',
       'features/projects/overview-screen.tsx',
       'features/projects/overview-table.tsx',
+      'features/projects/project-store.ts',
       'features/projects/projects-api.ts',
       'features/projects/projects-sidebar.tsx',
       'features/projects/today.ts',

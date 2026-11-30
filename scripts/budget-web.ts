@@ -379,17 +379,17 @@ const lazyChunkProblems = (
       const own = (lazyOnly[module.id] ??= screenSources(module, graph()));
       if (!own.some((only) => sources.some(({ source }) => source.includes(`/src/${only}`))))
         continue;
-      const bound = LAZY_CHUNK_BYTES[module.id]?.[name];
-      if (bound === undefined) {
+      const chunkBound = LAZY_CHUNK_BYTES[module.id]?.[name];
+      if (chunkBound === undefined) {
         problems.push(
           `assets/${file} holds the ${module.id} module's code and has no bound in LAZY_CHUNK_BYTES.${module.id}; add '${name}' about a tenth above what the build measures`,
         );
         continue;
       }
       const gzip = gzipSync(readFileSync(join(assets, file))).length;
-      if (gzip > bound) {
+      if (gzip > chunkBound) {
         problems.push(
-          `assets/${file} is ${kb(gzip)} gzipped, over its ${kb(bound)} bound (LAZY_CHUNK_BYTES.${module.id}.${name}); raise it in a commit that says what it gained`,
+          `assets/${file} is ${kb(gzip)} gzipped, over its ${kb(chunkBound)} bound (LAZY_CHUNK_BYTES.${module.id}.${name}); raise it in a commit that says what it gained`,
         );
       }
     }

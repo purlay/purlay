@@ -3,8 +3,8 @@
  * opens Updates, so the first load carries none of them.
  */
 import { lazy, Suspense } from 'react';
-import { useI18n } from '../../../i18n/i18n-provider';
-import { ListSkeleton } from '../../../ui/list-column';
+import { useI18n } from '../../i18n/i18n-provider';
+import { ListSkeleton } from '../../ui/list-column';
 
 const Updates = lazy(async () => ({ default: (await import('./updates')).Updates }));
 const ReadAll = lazy(async () => ({ default: (await import('./updates')).UpdatesReadAll }));

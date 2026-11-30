@@ -30,6 +30,7 @@ const OWNERS: Readonly<Record<RouteName, string | null>> = {
   projectsNone: 'projects',
   issuesRedirect: 'projects',
   welcome: null,
+  updates: null,
   settingsHome: null,
   settings: null,
   gallery: null,

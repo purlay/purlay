@@ -8,7 +8,9 @@
  * breakpoint it is not in the layout: it opens with the sidebar, in the same overlay.
  */
 import { useI18n } from '../../i18n/i18n-provider';
-import { running, type RailEntry as Entry } from '../../modules/registry';
+import { noticesOf, running, type RailEntry as Entry } from '../../modules/registry';
+import { useUpdatesUnread } from '../../data/queries';
+import { useDeepWork } from './deep-work';
 import { Icon } from '../../components/icon';
 import { moduleOf, type RouteName } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
@@ -71,6 +73,37 @@ const SettingsLink = (): React.JSX.Element => {
   );
 };
 
+/**
+ * The core's Updates (design §8.1), where the workspace has no chat to show them in its inbox and a module it runs writes
+ * them: a link with a dot while one waits unread, said in words, and nothing in Deep Work, as the inbox's dot does.
+ */
+const UpdatesLink = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const { match } = useRoute();
+  const unread = useUpdatesUnread(workspace.id, true);
+  const quiet = useDeepWork().until !== null;
+  const current = match.name === 'updates';
+  return (
+    <Tooltip content={t('inbox.category.updates')} side="right">
+      <Link
+        to="updates"
+        params={{ slug: workspace.slug }}
+        {...(current ? { 'aria-current': 'page' as const } : {})}
+        className={railItemClasses(current)}
+      >
+        <RailItemContent
+          glyph="notifications"
+          label={t('inbox.category.updates')}
+          {...(unread > 0 && !quiet
+            ? { signal: { kind: 'dot' as const, words: t('sidebar.unread') } }
+            : {})}
+        />
+      </Link>
+    </Tooltip>
+  );
+};
+
 /** A place that is a link and no more: the page it opens is the one it says it is on. */
 const PlaceLink = ({ entry }: { readonly entry: Entry }): React.JSX.Element => {
   const { t } = useI18n();
@@ -112,7 +145,10 @@ interface RailProps {
 
 export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const { t } = useI18n();
-  const entries = running(useModules()).flatMap((module) =>
+  const modules = useModules();
+  // The core's own place, Updates, where chat is not there to hold them (`UpdatesLink`).
+  const core = !modules.includes('chat') && Object.keys(noticesOf(modules)).length > 0;
+  const entries = running(modules).flatMap((module) =>
     module.rail.map((entry: Entry) => ({ module: module.id, entry })),
   );
   const doors = entries.filter(({ entry }) => 'door' in entry);
@@ -134,16 +170,17 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
           <DoorLink key={`${module}.${entry.route}`} module={module} entry={entry} />
         ))}
       </div>
-      {places.length > 0 && (
+      {places.length > 0 || core ? (
         <>
           <hr className="mx-2 my-2 self-stretch border-0 border-t-hairline border-nav-border" />
           <div className="flex flex-col items-center gap-2">
             {places.map(({ module, entry }) => (
               <RailItem key={`${module}.${entry.route}`} entry={entry} />
             ))}
+            {core && <UpdatesLink />}
           </div>
         </>
-      )}
+      ) : null}
       <div className="mt-auto">
         <SettingsLink />
       </div>

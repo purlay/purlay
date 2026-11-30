@@ -80,6 +80,9 @@ const MailStopScreen = lazy(async () => ({
   default: (await import('../features/missed-mail/stop-screen')).MailStopScreen,
 }));
 
+const UpdatesScreen = lazy(async () => ({
+  default: (await import('../features/updates/updates-screen')).UpdatesScreen,
+}));
 const WorkspaceAccessScreen = lazy(async () => ({
   default: (await import('../features/settings/security/access-screen')).WorkspaceAccessScreen,
 }));
@@ -233,6 +236,13 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
           }
         >
           <WelcomeScreen />
+        </Suspense>,
+      );
+    case 'updates':
+      return shelled(
+        match.params.slug,
+        <Suspense fallback={<Loading />}>
+          <UpdatesScreen />
         </Suspense>,
       );
     case 'settingsHome':

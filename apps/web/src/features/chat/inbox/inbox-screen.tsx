@@ -35,7 +35,7 @@ import {
 import { useWorkspace } from '../../shell/workspace';
 import { useSession } from '../../session/session';
 import { noticesOf } from '../../../modules/registry';
-import { LazyUpdates, LazyUpdatesReadAll } from './updates-lazy';
+import { LazyUpdates, LazyUpdatesReadAll } from '../../updates/updates-lazy';
 import {
   categoriesOffered,
   categoryIn,

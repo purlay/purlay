@@ -7,7 +7,9 @@
  * kind it does not know — a newer server's — is said plainly by the module's name and opens nothing, so it never breaks the
  * page. Reading is painted at once and then asked, and refused, the list is read again and the toast says why.
  *
- * This file is its own chunk where the shell reaches for it (the panel), so the shell carries the dot and none of the list.
+ * The core's (design §8.1): chat's inbox shows it as a category where chat runs, and `/w/:slug/updates` is the same view, the
+ * rail's place for it where chat does not. This file is its own chunk where the shell reaches for it, so the shell carries the
+ * dot and none of the list.
  */
 import {
   useInfiniteQuery,
@@ -17,24 +19,24 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { PAGE_LIMIT, type InboxEntry, type InboxPage } from '@purlay/types';
-import { useApi } from '../../../data/api-provider';
-import { useDescribeFailure } from '../../../data/failure';
-import { keys } from '../../../data/keys';
-import { useMembers } from '../../../data/queries';
-import { Icon } from '../../../components/icon';
-import { useI18n } from '../../../i18n/i18n-provider';
-import { noticesOf } from '../../../modules/registry';
-import { useRoute } from '../../../router/router-provider';
-import { Avatar } from '../../../ui/avatar';
-import { Button } from '../../../ui/button';
-import { useToast } from '../../../ui/toast';
-import { cn } from '../../../ui/cn';
-import { ListCard, ListSkeleton, listButtonClasses, listRowClasses } from '../../../ui/list-column';
-import { ErrorState, GlyphEmptyState } from '../../../ui/states';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { useSession } from '../../session/session';
-import { useWorkspace } from '../../shell/workspace';
-import { useFeedPorts } from '../channel/feed-ports';
+import { useApi } from '../../data/api-provider';
+import { useDescribeFailure } from '../../data/failure';
+import { keys } from '../../data/keys';
+import { useMembers } from '../../data/queries';
+import { Icon } from '../../components/icon';
+import { useI18n } from '../../i18n/i18n-provider';
+import { noticesOf } from '../../modules/registry';
+import { useRoute } from '../../router/router-provider';
+import { Avatar } from '../../ui/avatar';
+import { Button } from '../../ui/button';
+import { useToast } from '../../ui/toast';
+import { cn } from '../../ui/cn';
+import { ListCard, ListSkeleton, listButtonClasses, listRowClasses } from '../../ui/list-column';
+import { ErrorState, GlyphEmptyState } from '../../ui/states';
+import { VisuallyHidden } from '../../ui/visually-hidden';
+import { useSession } from '../session/session';
+import { useWorkspace } from '../shell/workspace';
+import { systemClock } from '../../system-clock';
 
 type Cached = InboxPage | InfiniteData<InboxPage>;
 
@@ -86,7 +88,7 @@ const useReadUpdates = (): {
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
-  const { clock } = useFeedPorts();
+  const clock = systemClock;
   const { show } = useToast();
   const read = (ids: readonly string[] | 'all', ask: () => Promise<void>): void => {
     // What is on its way must not land on top of the paint: cancelled before it, in the same breath.
@@ -131,7 +133,7 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const { modules } = useSession();
-  const { clock } = useFeedPorts();
+  const clock = systemClock;
   const { readIds } = useReadUpdates();
   const members = useMembers(workspace.id).data;
   const actor = members?.find((member) => member.user.id === entry.actorId)?.user;

@@ -138,6 +138,8 @@ describe('the rail', () => {
       aSignedInApi({
         me: () => Promise.resolve({ ...aSession(), modules: [...modules] }),
         workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+        inbox: () => Promise.resolve({ data: [], nextCursor: null, unreadCount: 0 }),
       });
     const railOf = async (view: View): Promise<HTMLElement> =>
       await view.findByRole('navigation', { name: 'Places' });
@@ -162,14 +164,14 @@ describe('the rail', () => {
       expect(projects.textContent.trim()).toBe('Projects');
     });
 
-    test('with projects alone, one door and no place of chat, and no hairline under nothing', async () => {
+    test('with projects alone, one door, no place of chat, and the core’s Updates under the hairline', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects/none',
         api: serving(['projects']),
       });
       const rail = await railOf(view);
-      expect(linksOf(rail)).toEqual(['Projects', 'Settings']);
-      expect(within(rail).queryByRole('separator')).toBeNull();
+      expect(linksOf(rail)).toEqual(['Projects', 'Updates', 'Settings']);
+      expect(within(rail).getByRole('separator')).toBeDefined();
     });
 
     test('with chat alone, one door', async () => {

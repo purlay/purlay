@@ -42,6 +42,8 @@ export const CORE_ROUTES = {
   workspaceAccess: '/workspace-access',
   workspace: '/w/:slug',
   welcome: '/w/:slug/welcome',
+  // What the modules told the person (design §8.1): the core's, beside chat's inbox or without it.
+  updates: '/w/:slug/updates',
   // Settings are a page with a navigation of its own (D-146); the bare address opens Profile.
   settingsHome: '/w/:slug/settings',
   settings: '/w/:slug/settings/:section',

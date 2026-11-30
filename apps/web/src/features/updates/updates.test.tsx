@@ -6,15 +6,15 @@
 import { describe, expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import type { InboxEntry, InboxPage, MarkInboxReadRequest, MeResponse } from '@purlay/types';
-import { Outlet } from '../../../app/outlet';
-import type { Api } from '../../../data/api';
-import { expectNoAxeViolations } from '../../../testing/axe';
-import { installDom } from '../../../testing/dom';
-import { ALICE, IDS, aSession, aSignedInApi } from '../../../testing/fixtures';
-import { renderApp } from '../../../testing/render';
-import { settle } from '../../../testing/channel-harness';
-import { person } from '../../../testing/user';
-import { Toaster } from '../../../ui/toast';
+import { Outlet } from '../../app/outlet';
+import type { Api } from '../../data/api';
+import { expectNoAxeViolations } from '../../testing/axe';
+import { installDom } from '../../testing/dom';
+import { ALICE, IDS, aSession, aSignedInApi } from '../../testing/fixtures';
+import { renderApp } from '../../testing/render';
+import { settle } from '../../testing/channel-harness';
+import { person } from '../../testing/user';
+import { Toaster } from '../../ui/toast';
 
 installDom();
 
@@ -264,5 +264,81 @@ describe('the Updates section', () => {
     expect(asked).toBeGreaterThan(before);
     expect(view.getByText(/Not marked read\./)).toBeDefined();
     view.unmount();
+  });
+});
+
+describe('Updates in the core (design §8.1)', () => {
+  const projectsOnly = (api: Partial<Api>): Partial<Api> => ({
+    projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 1, myOpenCount: 1 }),
+    workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+    readInbox: () => Promise.resolve(),
+    ...api,
+  });
+  const updatesPlace = (view: View): HTMLElement | null =>
+    within(view.getByRole('navigation', { name: 'Places' })).queryByRole('link', {
+      name: /^Updates/,
+    });
+
+  test('without chat, the rail’s Updates opens them beside projects’ sidebar, in the person’s words, and opens the item’s place', async () => {
+    const view = await visit(
+      projectsOnly({ inbox: () => Promise.resolve(page([entry(1)])) }),
+      '/w/acme/projects',
+      ['projects'],
+    );
+    const place = updatesPlace(view);
+    expect(place?.textContent).toContain('unread');
+    if (place === null) throw new Error('no Updates on the rail');
+    await person().click(place);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/updates');
+    expect(await view.findByRole('heading', { level: 1, name: 'Updates' })).toBeDefined();
+    await settle();
+    const main = view.getByRole('main');
+    expect(view.getByRole('navigation', { name: 'Projects' })).toBeDefined();
+    const row = within(main).getByRole('button', { name: /assigned an item to you/ });
+    expect(row.textContent).not.toContain('A title nobody should see');
+    await expectNoAxeViolations(main);
+    await person().click(row);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+  });
+
+  test('in Turkish, the place and the sentence are the person’s language', async () => {
+    const view = await renderApp(
+      <>
+        <Outlet />
+        <Toaster dismissLabel="Kapat" />
+      </>,
+      {
+        path: '/w/acme/updates',
+        locale: 'tr',
+        api: aSignedInApi({
+          me: () => Promise.resolve(session(['projects'])),
+          ...projectsOnly({ inbox: () => Promise.resolve(page([entry(1)])) }),
+        }),
+      },
+    );
+    expect(await view.findByRole('heading', { level: 1, name: 'Güncellemeler' })).toBeDefined();
+    await settle();
+    expect(view.getByRole('button', { name: /size bir iş atadı/ })).toBeDefined();
+  });
+
+  test('with chat, the rail has no second place for them, and the address is the same view', async () => {
+    const view = await visit(
+      projectsOnly({ inbox: () => Promise.resolve(page([entry(1)])) }),
+      '/w/acme/updates',
+    );
+    expect(updatesPlace(view)).toBeNull();
+    expect(await view.findByRole('heading', { level: 1, name: 'Updates' })).toBeDefined();
+    await settle();
+    expect(
+      within(view.getByRole('main')).getByRole('button', { name: /assigned an item to you/ }),
+    ).toBeDefined();
+  });
+
+  test('where no running module writes them, there is no place and the address is not found', async () => {
+    const view = await visit({}, '/w/acme/updates', ['chat']);
+    expect(updatesPlace(view)).toBeNull();
+    expect(await view.findByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
   });
 });

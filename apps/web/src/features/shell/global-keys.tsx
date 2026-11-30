@@ -77,9 +77,9 @@ export const GlobalKeys = ({ platform }: GlobalKeysProps): React.JSX.Element => 
 
   // What the keys read, as it is now: kept in a ref so the listener is bound once, not torn down and
   // bound again each time the channel list changes — which is every message that arrives.
-  const latest = useRef({ channels, currentId, overlay, markAllRead });
+  const latest = useRef({ channels, currentId, overlay, markAllRead, chat });
   useEffect(() => {
-    latest.current = { channels, currentId, overlay, markAllRead };
+    latest.current = { channels, currentId, overlay, markAllRead, chat };
   });
 
   // `Shift+Esc` is taken as the page is entered (the capture phase), before anything inside it sees the
@@ -87,7 +87,8 @@ export const GlobalKeys = ({ platform }: GlobalKeysProps): React.JSX.Element => 
   // would close or leave as well. A dialog or a menu is the topmost thing, and its Escape is its own.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || !event.shiftKey) return;
+      // Without chat there are no channels to mark: the key is left to the page, not taken for a request that is refused.
+      if (event.key !== 'Escape' || !event.shiftKey || !latest.current.chat) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.defaultPrevented || event.isComposing || latest.current.overlay !== null) return;
       if (event.target instanceof Element && event.target.closest(TOPMOST) !== null) return;

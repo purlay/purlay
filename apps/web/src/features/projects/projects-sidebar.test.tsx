@@ -274,6 +274,16 @@ describe('projects’ sidebar', () => {
   });
 });
 
+describe('the workspace menu where chat is not run', () => {
+  test('offers no channels to mark read: there are none', async () => {
+    const view = await visit('/w/acme/projects', serving(['projects']));
+    await person().click(view.getByRole('button', { name: /Switch workspace/ }));
+    const items = view.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items.some((item) => /channel/i.test(item))).toBe(false);
+    expect(items).toContain('Copy workspace link');
+  });
+});
+
 describe('the Overview', () => {
   test('with no project in use: the empty state, and the line to the items with no project', async () => {
     const view = await visit(

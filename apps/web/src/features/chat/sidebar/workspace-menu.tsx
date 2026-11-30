@@ -1,6 +1,6 @@
 /**
  * The workspace menu: which workspace this is, a way to another or to a new one, marking every channel
- * in it read (`Shift+Esc`, D-238), and — for an owner or an admin — inviting people and the workspace's
+ * in it read where chat runs (`Shift+Esc`, D-238), and — for an owner or an admin — inviting people and the workspace's
  * settings (D-110, D-124, D-146). Everything else an owner or an admin does is a page of Settings,
  * where it has room; the menu keeps the one thing done from inside a conversation, inviting somebody,
  * as a quick dialog. One door opens it: the workspace's
@@ -31,7 +31,7 @@ import {
 } from '../../../ui/menu';
 import { useMembers } from '../../../data/queries';
 import { useCopier } from '../../content/content-ports';
-import { useSession } from '../../session/session';
+import { useRuns, useSession } from '../../session/session';
 import { LazyCreateWorkspace } from '../../shell/create-workspace-load';
 import { useMarkAllRead } from '../../shell/read-all';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
@@ -78,6 +78,7 @@ export const WorkspaceMenu = (): React.JSX.Element => {
   const [creating, setCreating] = useState(false);
   const copyText = useCopier();
   const markAllRead = useMarkAllRead();
+  const chat = useRuns('chat');
   const readAllKeys = useMemo(() => {
     const mac = isMacPlatform(navigator);
     const labels = keyLabels(mac);
@@ -185,9 +186,12 @@ export const WorkspaceMenu = (): React.JSX.Element => {
         <MenuItem glyph="invite" onSelect={copyLink}>
           {t('sidebar.workspace.copyLink')}
         </MenuItem>
-        <MenuItem glyph="confirm" shortcut={readAllKeys} onSelect={markAllRead}>
-          {t('readAll.label')}
-        </MenuItem>
+        {/* The workspace's channels: offered where chat runs, as `Shift+Esc` is. */}
+        {chat && (
+          <MenuItem glyph="confirm" shortcut={readAllKeys} onSelect={markAllRead}>
+            {t('readAll.label')}
+          </MenuItem>
+        )}
         {mayInvite && (
           <>
             <MenuSeparator />

@@ -2,10 +2,11 @@
  * The Overview's table (design §6.5): which projects need the meeting, and why, at a glance. One row a project in the server's
  * order (late by most days over first, then at risk and on track by the soonest date, then done), grouped by health, each
  * saying in words how it is going, the date that set it, its stage, its lead, its open items and the reason the health
- * function gave. The four health counts above it are its filters, kept in the address; Done is folded until asked for.
+ * function gave. The four health counts above it are its filters, kept in the address; each group opens and closes from its heading, and
+ * Done is folded until asked for.
  *
- * - **Selectable, not a link**: a project has no screen of its own yet, so a row opens nothing. The arrows, Home and End walk
- *   the rows, a click puts focus on one, and the reason is always in view, so there is nothing to open to read it.
+ * - **A row opens its project** (D-366): its name is the link, and Enter or a click on the row follows it. The arrows, Home and
+ *   End walk the rows, and the reason is always in view, so nothing needs opening to read it.
  * - **One table at every width**: on a phone the date, stage, lead, open items and reason drop into the row's second line, so
  *   nothing is on a second screen and a screen reader reads the same cells.
  * - **Colour never carries the meaning alone**: the health is a glyph with its word, and the days are words.
@@ -20,7 +21,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { PROJECT_PARAM } from '../../router/project-addresses';
 import { href } from '../../router/routes';
-import { useRoute } from '../../router/router-provider';
+import { Link, useRoute } from '../../router/router-provider';
 import { Avatar } from '../../ui/avatar';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
@@ -113,6 +114,9 @@ const ProjectRow = ({
   const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
   const stageDue = row.stageDueOn === null ? null : shortDay(locale, row.stageDueOn);
   const lead = leadName(t, row.leadId, members);
+  const { workspace } = useWorkspace();
+  const { navigate } = useRoute();
+  const to = href('project', { slug: workspace.slug, projectId: row.projectId });
   // On a phone the date follows the reason, unless the reason already names the project's date.
   const phoneDue =
     due === null || row.reason?.code.startsWith('project_') === true
@@ -124,8 +128,17 @@ const ProjectRow = ({
       tabIndex={tabStop ? 0 : -1}
       aria-current={opened ? 'true' : undefined}
       onFocus={onFocusRow}
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest('a') !== null) return;
+        navigate(to);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.target !== event.currentTarget) return;
+        event.preventDefault();
+        navigate(to);
+      }}
       className={cn(
-        'group border-t-hairline border-table-border align-middle outline-none transition-colors duration-hover ease-standard',
+        'group cursor-pointer border-t-hairline border-table-divider align-middle outline-none transition-colors duration-hover ease-standard',
         // Chosen by a click as by the keyboard: the focused row is the selected one, so it shows either way.
         'hover:bg-table-hover focus:bg-table-selected',
         opened && 'bg-table-selected',
@@ -146,7 +159,14 @@ const ProjectRow = ({
             row.health !== 'late' && 'font-medium',
           )}
         >
-          {row.name}
+          <Link
+            to="project"
+            params={{ slug: workspace.slug, projectId: row.projectId }}
+            tabIndex={-1}
+            className="hover:underline"
+          >
+            {row.name}
+          </Link>
         </span>
         {/* On a phone the columns that do not fit are this line; there their cells are not drawn, so it is what is read. */}
         <span
@@ -314,12 +334,16 @@ const OverviewTable = ({
   // Unasked, it follows the marked row, which may be known only once an opened item is read; asked, it is the person's.
   const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
   const doneOpen = doneAsked ?? opened?.health === 'done';
+  // Every other group opens and closes from its heading too; each starts open.
+  const [closed, setClosed] = useState<ReadonlySet<Health>>(new Set());
+  const isOpen = (health: Health): boolean =>
+    health === 'done' ? doneOpen || chosen !== null : !closed.has(health);
   const [focusedId, setFocusedId] = useState<string | null>(opened?.projectId ?? null);
 
   const groups = HEALTHS.filter((health) => chosen === null || chosen === health)
     .map((health) => ({ health, rows: rows.filter((row) => row.health === health) }))
     .filter((group) => group.rows.length > 0);
-  const folded = (health: Health): boolean => health === 'done' && chosen === null && !doneOpen;
+  const folded = (health: Health): boolean => !isOpen(health);
   const shown = groups.flatMap((group) => (folded(group.health) ? [] : group.rows));
   const tabStopId = shown.some((row) => row.projectId === focusedId)
     ? focusedId
@@ -391,25 +415,28 @@ const OverviewTable = ({
             </thead>
             {groups.map((group) => (
               <tbody key={group.health}>
-                <tr className="border-t-hairline border-table-border bg-table-group">
+                <tr className="border-t-hairline border-table-divider bg-table-group">
                   <th scope="rowgroup" colSpan={COLUMNS.length} className="py-2 pr-3 pl-4">
-                    {group.health === 'done' && chosen === null ? (
-                      <button
-                        type="button"
-                        aria-expanded={doneOpen}
-                        onClick={() => {
+                    <button
+                      type="button"
+                      aria-expanded={isOpen(group.health)}
+                      onClick={() => {
+                        if (group.health === 'done') {
                           setDoneAsked(!doneOpen);
-                        }}
-                        className="inline-flex items-center gap-2 rounded-sm text-label text-ink hover:text-accent-text max-narrow:min-h-touch"
-                      >
-                        <Icon name={doneOpen ? 'collapse' : 'expand'} size="sm" />
-                        <GroupName health={group.health} count={group.rows.length} />
-                      </button>
-                    ) : (
-                      <span className="inline-flex items-center gap-2 text-label">
-                        <GroupName health={group.health} count={group.rows.length} />
-                      </span>
-                    )}
+                          return;
+                        }
+                        setClosed((was) => {
+                          const next = new Set(was);
+                          if (next.has(group.health)) next.delete(group.health);
+                          else next.add(group.health);
+                          return next;
+                        });
+                      }}
+                      className="inline-flex items-center gap-2 rounded-sm text-label text-ink hover:text-accent-text max-narrow:min-h-touch"
+                    >
+                      <Icon name={isOpen(group.health) ? 'collapse' : 'expand'} size="sm" />
+                      <GroupName health={group.health} count={group.rows.length} />
+                    </button>
                   </th>
                 </tr>
                 {!folded(group.health) &&

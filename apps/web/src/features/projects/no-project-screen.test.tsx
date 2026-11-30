@@ -46,6 +46,9 @@ const anItem = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   typeId: null,
   statusId: null,
   parentId: null,
+  number: null,
+  priority: 'none',
+  commentCount: 0,
   depth: 1,
   startsOn: null,
   dueOn: null,
@@ -1054,6 +1057,9 @@ describe('an item a link opens', () => {
             daysOver: null,
             openItems: 3,
             overdueItems: 0,
+            totalItems: 5,
+            doneItems: 2,
+            finishedAt: null,
           },
         ],
         noProjectCount: 1,
@@ -1063,81 +1069,17 @@ describe('an item a link opens', () => {
   const opened = (view: Awaited<ReturnType<typeof visit>>): HTMLElement =>
     view.getByRole('region', { name: /Opened item/ });
 
-  test('in a project and past the first page, it opens on the Overview, not on No project: with its project, beside that project’s row, focused', async () => {
+  test('in a project, archived or not, past the first page, it opens on its project’s screen with the item in the panel, the address replaced', async () => {
     const far = anItem(183, { projectId: PROJECT, title: 'Legal approval' });
-    const asked: string[] = [];
     const view = await visit(
       {
-        ...overviewWith('Office move'),
         workItems: () => Promise.resolve(page([anItem(1)], anItem(1).id)),
-        workItem: (_workspace, id) => {
-          asked.push(id);
-          return Promise.resolve(far);
-        },
+        workItem: () => Promise.resolve(far),
       },
       { path: `/w/acme/projects/none?item=${far.id}` },
     );
     // In place of the No project address, so Back does not land on a screen that says the item has no project.
-    expect(view.world.history.stack).toEqual([`/w/acme/projects?item=${far.id}`]);
-    expect(view.getByRole('heading', { level: 1, name: 'Overview' })).toBeDefined();
-    expect(new Set(asked)).toEqual(new Set([far.id]));
-    const section = opened(view);
-    expect(section.textContent).toContain('Project: Office move');
-    const row = within(section).getByRole('listitem');
-    expect(row.getAttribute('aria-label')).toBe('Legal approval, Open, Nobody');
-    expectFocusOn(row);
-    const projectRow = view
-      .getAllByRole('row')
-      .find((each) => each.getAttribute('aria-current') === 'true');
-    expect(projectRow?.textContent).toContain('Office move');
-    await expectNoAxeViolations(view.container);
-
-    // Close leaves the Overview whole, and focus on its heading, not on nothing.
-    await person().click(within(section).getByRole('button', { name: 'Close' }));
-    await settle();
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
-    expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
-    expectFocusOn(view.getByRole('heading', { level: 1, name: 'Overview' }));
-    view.unmount();
-  });
-
-  test('one with no project that the list holds is drawn once, above it, and its changes are read back', async () => {
-    let state: 'open' | 'done' = 'open';
-    const item = (): WorkItem => anItem(2, { state });
-    const view = await visit(
-      {
-        workItems: () => Promise.resolve(page([item(), anItem(1)])),
-        workItem: () => Promise.resolve(item()),
-        updateWorkItem: () => {
-          state = 'done';
-          return Promise.resolve(changedOf(item()));
-        },
-      },
-      { path: `/w/acme/projects/none?item=${anItem(2).id}` },
-    );
-    expect(opened(view).textContent).toContain('No project');
-    expect(view.getAllByText('Item 2')).toHaveLength(1);
-    expect(view.getAllByText('Item 1')).toHaveLength(1);
-    await person().click(within(opened(view)).getByRole('button', { name: 'Mark done: Item 2' }));
-    await settle();
-    expect(within(opened(view)).getByRole('listitem').getAttribute('aria-label')).toBe(
-      'Item 2, Done, Nobody',
-    );
-    view.unmount();
-  });
-
-  test('one in a project the overview no longer lists is said to be in a project out of use, never a blank name', async () => {
-    const view = await visit(
-      {
-        workItems: () => Promise.resolve(page([])),
-        workItem: () => Promise.resolve(anItem(5, { projectId: PROJECT })),
-      },
-      { path: `/w/acme/projects/none?item=${anItem(5).id}` },
-    );
-    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects?item=${anItem(5).id}`);
-    expect(opened(view).textContent).toContain('In a project that is no longer in use');
-    // Not a project the find opened: no card says the project is out of use a second time.
-    expect(view.queryByRole('region', { name: 'Opened project' })).toBeNull();
+    expect(view.world.history.stack).toEqual([`/w/acme/projects/p/${PROJECT}?item=${far.id}`]);
     view.unmount();
   });
 

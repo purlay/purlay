@@ -10,6 +10,9 @@ import { itemPath } from '../../router/project-addresses';
 const routes = {
   projectsOverview: '/w/:slug/projects',
   projectsNone: '/w/:slug/projects/none',
+  projectsNew: '/w/:slug/projects/new',
+  project: '/w/:slug/projects/p/:projectId',
+  workItem: '/w/:slug/projects/i/:itemId',
   issuesRedirect: '/w/:slug/issues',
 } as const;
 
@@ -29,6 +32,7 @@ export const projects = defineModule({
   },
   palette: [
     { route: 'projectsOverview', glyph: 'table', label: 'projects.overview.title' },
+    { route: 'projectsNew', glyph: 'add', label: 'projects.newProject.title' },
     { route: 'projectsNone', glyph: 'task-list', label: 'projects.none.title' },
   ],
   shortcuts: [],

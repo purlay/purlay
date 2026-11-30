@@ -7,7 +7,8 @@
  *   same request the overview screen makes, so the two never disagree.
  * - **Each list owns its states**: a list that cannot load says so with Retry where it stands; the links above it and the
  *   screen beside it stay.
- * - **A project is a name here until it has a screen of its own**: the rows are read, not followed.
+ * - **A project is a link to its screen**, marked while it is open, with its views (List, Board) under it then, so the pages of
+ *   what is open are where the product's pages are; **New project** is the heading's `+`.
  *
  * Loaded from the manifest's `sidebar` (a chunk of its own); the shell carries none of it.
  */
@@ -97,28 +98,70 @@ const Place = ({
   );
 };
 
-/** A project as the sidebar lists it: its health and its name, the whole name for a screen reader. */
+/** The views of a project, listed under it while it is open. */
+const VIEWS = [
+  { id: 'list', glyph: 'bullet-list', label: 'projects.view.list' },
+  { id: 'board', glyph: 'board', label: 'projects.view.board' },
+] as const satisfies readonly { id: string; glyph: GlyphName; label: PlainKey }[];
+
+/** A project as the sidebar lists it: a link with its health and its name, the whole name for a screen reader. */
 const ProjectRow = ({
+  projectId,
   name,
   health,
 }: {
+  readonly projectId: string;
   readonly name: string;
   readonly health?: Parameters<typeof HealthMark>[0]['health'];
-}): React.JSX.Element => (
-  <li className="flex h-row items-center gap-2 px-2 text-body text-nav-ink max-narrow:h-touch">
-    {health === undefined ? (
-      <span aria-hidden="true" className="inline-flex shrink-0 text-nav-ink-muted">
-        <Icon name="archive" size="sm" />
-      </span>
-    ) : (
-      <HealthMark health={health} />
-    )}
-    {/* A long name is cut to the column; the pointer reads it whole. */}
-    <span className="min-w-0 flex-1 truncate" title={name}>
-      {name}
-    </span>
-  </li>
-);
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const { match, search } = useRoute();
+  const here = match.name === 'project' && match.params.projectId === projectId;
+  const view = new URLSearchParams(search).get('view') ?? 'list';
+  return (
+    <li className="flex flex-col">
+      <Link
+        to="project"
+        params={{ slug: workspace.slug, projectId }}
+        className={cn(navRowClasses, here ? navRowHereClasses : navRowAwayClasses)}
+      >
+        {health === undefined ? (
+          <span aria-hidden="true" className="inline-flex shrink-0 text-nav-ink-muted">
+            <Icon name="archive" size="sm" />
+          </span>
+        ) : (
+          <HealthMark health={health} />
+        )}
+        {/* A long name is cut to the column; the pointer reads it whole. */}
+        <span className="min-w-0 flex-1 truncate" title={name}>
+          {name}
+        </span>
+      </Link>
+      {here && (
+        <ul className="flex flex-col pl-6">
+          {VIEWS.map((each) => {
+            const chosen = view === each.id;
+            return (
+              <li key={each.id}>
+                <Link
+                  to="project"
+                  params={{ slug: workspace.slug, projectId }}
+                  {...(each.id === 'list' ? {} : { search: `view=${each.id}` })}
+                  aria-current={chosen ? 'page' : undefined}
+                  className={cn(navRowClasses, chosen ? navRowHereClasses : navRowAwayClasses)}
+                >
+                  <Icon name={each.glyph} size="sm" />
+                  <span className="min-w-0 flex-1 truncate">{t(each.label)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
+  );
+};
 
 /** The archived projects, asked for only when the section is opened, a page at a time. */
 const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React.JSX.Element => {
@@ -155,7 +198,7 @@ const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React
     <>
       <ul className="flex flex-col">
         {names.map((project) => (
-          <ProjectRow key={project.id} name={project.name} />
+          <ProjectRow key={project.id} projectId={project.id} name={project.name} />
         ))}
       </ul>
       {archived.hasNextPage && (
@@ -176,6 +219,7 @@ const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React
 
 const ProjectsSidebar = (): React.JSX.Element => {
   const { t, locale } = useI18n();
+  const { workspace } = useWorkspace();
   const overview = useProjectOverview();
   const failure = useOverviewFailure();
   const [archivedAsked, setArchivedOpen] = useState<boolean | null>(null);
@@ -213,7 +257,12 @@ const ProjectsSidebar = (): React.JSX.Element => {
     projects = (
       <ul className="flex flex-col">
         {rows.map((row) => (
-          <ProjectRow key={row.projectId} name={row.name} health={row.health} />
+          <ProjectRow
+            key={row.projectId}
+            projectId={row.projectId}
+            name={row.name}
+            health={row.health}
+          />
         ))}
       </ul>
     );
@@ -234,9 +283,20 @@ const ProjectsSidebar = (): React.JSX.Element => {
         />
       </div>
       <section aria-labelledby="projects-sidebar-projects" className="flex flex-col gap-1">
-        <h2 id="projects-sidebar-projects" className={headingClasses}>
-          {t('projects.title')}
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 id="projects-sidebar-projects" className={headingClasses}>
+            {t('projects.title')}
+          </h2>
+          <Link
+            to="projectsNew"
+            params={{ slug: workspace.slug }}
+            aria-label={t('projects.newProject.title')}
+            title={t('projects.newProject.title')}
+            className="inline-flex size-control items-center justify-center rounded-md text-nav-ink-muted transition-colors duration-hover ease-standard hover:bg-nav-hover hover:text-nav-ink max-narrow:size-touch"
+          >
+            <Icon name="add" size="sm" />
+          </Link>
+        </div>
         {projects}
       </section>
       <section className="flex flex-col gap-1">

@@ -41,7 +41,7 @@ const ROWS: readonly Row[] = [
     name: 'Yeni şube açılışı',
     leadId: IDS.alice,
     health: 'late',
-    reason: { code: 'stage_overdue', stage: 'Kira ve tadilat', date: '2026-11-21' },
+    reason: { code: 'stage_overdue', stage: 'Kira ve tadilat', date: '2026-11-21', open: 5 },
     stage: 'Kira ve tadilat',
     stageDueOn: '2026-11-21',
     dueOn: '2026-12-25',
@@ -49,6 +49,9 @@ const ROWS: readonly Row[] = [
     daysOver: 9,
     openItems: 5,
     overdueItems: 1,
+    totalItems: 7,
+    doneItems: 2,
+    finishedAt: null,
   },
   {
     projectId: id(2),
@@ -63,6 +66,9 @@ const ROWS: readonly Row[] = [
     daysOver: 1,
     openItems: 2,
     overdueItems: 0,
+    totalItems: 4,
+    doneItems: 2,
+    finishedAt: null,
   },
   {
     projectId: id(3),
@@ -77,13 +83,16 @@ const ROWS: readonly Row[] = [
     daysOver: -4,
     openItems: 9,
     overdueItems: 0,
+    totalItems: 11,
+    doneItems: 2,
+    finishedAt: null,
   },
   {
     projectId: id(4),
     name: 'Bülten',
     leadId: null,
     health: 'at_risk',
-    reason: { code: 'items_overdue', count: 3 },
+    reason: { code: 'items_overdue', count: 3, date: '2026-11-26', title: 'Depo B sayım listesi' },
     stage: null,
     stageDueOn: null,
     dueOn: null,
@@ -91,6 +100,9 @@ const ROWS: readonly Row[] = [
     daysOver: null,
     openItems: 6,
     overdueItems: 3,
+    totalItems: 8,
+    doneItems: 2,
+    finishedAt: null,
   },
   {
     projectId: id(5),
@@ -105,6 +117,9 @@ const ROWS: readonly Row[] = [
     daysOver: -21,
     openItems: 4,
     overdueItems: 0,
+    totalItems: 6,
+    doneItems: 2,
+    finishedAt: null,
   },
   {
     projectId: id(6),
@@ -119,6 +134,9 @@ const ROWS: readonly Row[] = [
     daysOver: null,
     openItems: 0,
     overdueItems: 0,
+    totalItems: 0,
+    doneItems: 0,
+    finishedAt: null,
   },
   {
     projectId: id(7),
@@ -133,6 +151,9 @@ const ROWS: readonly Row[] = [
     daysOver: null,
     openItems: 0,
     overdueItems: 0,
+    totalItems: 46,
+    doneItems: 46,
+    finishedAt: '2026-11-24T14:00:00.000Z',
   },
 ];
 
@@ -285,12 +306,34 @@ describe('the table', () => {
     expect(namesOf(view)).not.toContain('Bahar kataloğu');
   });
 
-  test('a project row is not a link or a button: nothing on it pretends to open a screen that is not built', async () => {
+  test('a project row opens its project: its name is the link, out of the Tab order, and Enter on the row follows it', async () => {
     const view = await visit();
-    for (const row of rowsOf(view)) {
-      expect(within(row).queryByRole('link')).toBeNull();
-      expect(within(row).queryByRole('button')).toBeNull();
-    }
+    const [first] = rowsOf(view);
+    const link = within(nth(rowsOf(view), 0)).getByRole('link');
+    expect(link.getAttribute('href')).toBe(`/w/acme/projects/p/${id(1)}`);
+    expect(link.tabIndex).toBe(-1);
+    act(() => {
+      first?.focus();
+    });
+    await person().keyboard('{Enter}');
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/p/${id(1)}`);
+  });
+
+  test('a group closes and opens from its pill heading, saying which it is', async () => {
+    const view = await visit();
+    const before = rowsOf(view).length;
+    const heading = view
+      .getAllByRole('button')
+      .find(
+        (button) =>
+          button.getAttribute('aria-expanded') === 'true' && /Late/.test(button.textContent),
+      );
+    if (heading === undefined) throw new Error('no Late heading');
+    await person().click(heading);
+    expect(heading.getAttribute('aria-expanded')).toBe('false');
+    expect(rowsOf(view).length).toBeLessThan(before);
+    await person().click(heading);
+    expect(rowsOf(view).length).toBe(before);
   });
 
   test('in Turkish: the columns, the healths, the days and the reasons are Turkish, the noun beside a count named', async () => {
@@ -430,7 +473,7 @@ describe('on a phone', () => {
 });
 
 describe('from the keyboard', () => {
-  test('one row is in the Tab order; the arrows, Home and End walk the rows, and a click puts focus on its row', async () => {
+  test('one row is in the Tab order; the arrows, Home and End walk the rows, and a click opens its project', async () => {
     const view = await visit();
     const rows = rowsOf(view);
     expect(rows.filter((row) => row.tabIndex === 0)).toEqual([nth(rows, 0)]);
@@ -448,8 +491,7 @@ describe('from the keyboard', () => {
     await person().keyboard('{ArrowUp}');
     expectFocusOn(nth(rows, 0));
     await person().click(nth(rows, 2));
-    expectFocusOn(nth(rows, 2));
-    expect(rows[2]?.tabIndex).toBe(0);
+    expect(view.world.history.stack.at(-1)).toMatch(/^\/w\/acme\/projects\/p\//);
   });
 });
 

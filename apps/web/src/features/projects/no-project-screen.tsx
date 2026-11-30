@@ -26,7 +26,7 @@ import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
-import { itemInSearch, overviewItemHref } from '../../router/project-addresses';
+import { itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useArrivals } from '../../ui/arrival';
@@ -52,6 +52,10 @@ import { ViewSwitch } from './views/view-tabs';
 
 // Its own chunk: only an address a link made (the find, a notice) asks for it.
 const OpenedItem = lazy(() => import('./opened-item'));
+// A project's screen, an item's own address and the new project's dialog: each a chunk of its own.
+const ProjectScreen = lazy(() => import('./project-screen'));
+const ItemRoute = lazy(() => import('./item-route'));
+const NewProjectDialog = lazy(() => import('./new-project-dialog'));
 
 /** What `budget:web` looks for in the initial chunks: this screen's code must never be among them. */
 export const PROJECTS_SCREEN = 'screen-of-the-projects-module';
@@ -262,9 +266,9 @@ export const NoProjectScreen = (): React.JSX.Element => {
                 // The section goes with the address: focus goes on from the screen's heading, not from nothing.
                 heading.current?.focus();
               }}
-              onInProject={() => {
+              onInProject={(projectId) => {
                 // An item in a project is not one of these: it opens on the Overview, beside its project's row.
-                navigate(overviewItemHref(workspace.slug, opened), { replace: true });
+                navigate(projectItemHref(workspace.slug, projectId, opened), { replace: true });
               }}
             />
           </Suspense>
@@ -310,9 +314,48 @@ export const NoProjectScreen = (): React.JSX.Element => {
   );
 };
 
+/** The Overview with the new project's dialog over it; closed, the address is the Overview's again. */
+const NewProjectScreen = (): React.JSX.Element => {
+  const { workspace } = useWorkspace();
+  const { navigate } = useRoute();
+  return (
+    <>
+      <OverviewScreen />
+      <Suspense fallback={null}>
+        <NewProjectDialog
+          onClose={() => {
+            navigate(href('projectsOverview', { slug: workspace.slug }), { replace: true });
+          }}
+        />
+      </Suspense>
+    </>
+  );
+};
+
+const Waiting = (): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-table-page p-6">
+      <ListSkeleton label={t('projects.work.loading')} />
+    </div>
+  );
+};
+
 /** What the manifest's `load` reads: the screen of each of the module's routes. */
 export const screens: ProjectsScreens = {
   projectsOverview: OverviewScreen,
   projectsNone: NoProjectScreen,
+  projectsNew: NewProjectScreen,
+  project: ({ params }) => (
+    <Suspense fallback={<Waiting />}>
+      {/* Keyed by the project, so another project's screen starts afresh; its item, view and sort change in place. */}
+      <ProjectScreen key={params.projectId} params={params} />
+    </Suspense>
+  ),
+  workItem: ({ params }) => (
+    <Suspense fallback={<Waiting />}>
+      <ItemRoute params={params} />
+    </Suspense>
+  ),
   issuesRedirect: IssuesRedirect,
 };

@@ -490,7 +490,7 @@ describe('the workspace-wide find (D-285)', () => {
     expect(selected()).toContain('Ofis taşıma');
     await person().keyboard('{Enter}');
     await settle();
-    expect(here()).toBe(`/w/acme/projects?project=${OFFICE}`);
+    expect(here()).toBe(`/w/acme/projects/p/${OFFICE}`);
   });
 
   test('an answer a slow source left out says that what is shown is what finished in time', async () => {
@@ -541,7 +541,7 @@ describe('the workspace-wide find (D-285)', () => {
     expect(options()).toContain('Overview');
   });
 
-  test('an item opens by its id above the items with no project, wherever it stands; a project opens first on the Overview', async () => {
+  test('an item opens by its id above the items with no project, wherever it stands; a project opens on its own screen', async () => {
     const item = await mount(
       projectsOnly({
         // The palette asks for nothing before it goes: the screen it opens asks for the item.
@@ -563,7 +563,7 @@ describe('the workspace-wide find (D-285)', () => {
     await person().type(project.input(), 'işler');
     await person().click(await project.view.findByRole('option', { name: /^Yıl sonu işleri/ }));
     await settle();
-    expect(project.here()).toBe(`/w/acme/projects?project=${PROJECT}`);
+    expect(project.here()).toBe(`/w/acme/projects/p/${PROJECT}`);
   });
 
   test('beside chat, the palette says it finds things too, not only channels, people and views', async () => {

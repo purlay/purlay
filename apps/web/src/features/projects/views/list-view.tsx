@@ -313,7 +313,7 @@ const Row = ({
         ref={row}
         data-item-row=""
         tabIndex={-1}
-        className="not-first:border-t-hairline border-border-subtle"
+        className="not-first:border-t-hairline border-table-border"
       >
         <EditForm
           item={item}
@@ -352,7 +352,7 @@ const Row = ({
         }
       }}
       className={cn(
-        'group flex items-start gap-3 px-4 py-2 not-first:border-t-hairline border-border-subtle transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus data-arrived:animate-arrive max-narrow:flex-wrap',
+        'group flex items-start gap-3 px-4 py-3 not-first:border-t-hairline border-table-border transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus data-arrived:animate-arrive max-narrow:flex-wrap',
       )}
     >
       <IconButton
@@ -369,7 +369,9 @@ const Row = ({
             t('projects.items.updateFailed'),
           );
         }}
-        className={done ? 'text-success-text aria-pressed:text-success-text' : undefined}
+        className={
+          done ? 'text-table-success-text aria-pressed:text-table-success-text' : undefined
+        }
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0 py-1">
         <span
@@ -399,7 +401,7 @@ const Row = ({
         </span>
         <span className="flex min-w-0 flex-1 items-center gap-2 text-caption text-ink-muted">
           {item.assigneeId === null ? (
-            <span className="text-ink-subtle">{t('projects.items.nobody')}</span>
+            <span className="text-ink-muted">{t('projects.items.nobody')}</span>
           ) : member === undefined ? (
             <span className="truncate">{t('projects.items.assignedFormer')}</span>
           ) : (
@@ -426,7 +428,7 @@ const Row = ({
               setAsking(true);
             }}
             // Quiet at rest on every row; its danger tone only where it is about to be used.
-            className="hover:bg-danger-subtle hover:text-danger-text focus-visible:text-danger-text"
+            className="hover:bg-danger-subtle hover:text-danger-text focus-visible:text-table-danger-text"
           />
         )}
       </div>
@@ -472,11 +474,11 @@ const ListView = ({
     : (items[0]?.id ?? null);
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border-hairline border-border-subtle bg-table-surface shadow-card">
+    <section className="flex flex-col overflow-hidden rounded-xl border-hairline border-table-border bg-table-surface shadow-card">
       {/* The columns' names, as a table's head is read by the eye; each row says them again to a screen reader. */}
       <div
         aria-hidden="true"
-        className="flex items-center gap-3 border-b-hairline border-border-subtle bg-table-head px-4 py-2 text-caption font-semibold text-ink max-narrow:hidden"
+        className="flex items-center gap-3 border-b-hairline border-table-border bg-table-head px-4 py-2 text-caption font-medium text-ink-muted max-narrow:hidden"
       >
         <span className="w-8 shrink-0" />
         <span className="min-w-0 flex-1">{t('projects.items.column.item')}</span>

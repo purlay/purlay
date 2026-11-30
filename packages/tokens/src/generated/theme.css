@@ -12,11 +12,16 @@
   --color-surface-050: var(--surface-050);
   --color-surface-100: var(--surface-100);
   --color-surface-200: var(--surface-200);
+  --color-table-page: var(--table-page);
   --color-table-surface: var(--table-surface);
   --color-table-head: var(--table-head);
   --color-table-group: var(--table-group);
   --color-table-hover: var(--table-hover);
   --color-table-selected: var(--table-selected);
+  --color-table-border: var(--table-border);
+  --color-table-danger-text: var(--table-danger-text);
+  --color-table-warning-text: var(--table-warning-text);
+  --color-table-success-text: var(--table-success-text);
   --color-code-bg: var(--code-bg);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
@@ -119,6 +124,8 @@
   --container-toast: var(--size-toast);
   --outline-offset-focus: var(--size-focus-offset);
   --height-row: var(--size-row);
+  --height-card-row: var(--size-card-row);
+  --container-board-column: var(--size-board-column);
   --breakpoint-narrow: 900px;
 
   /* Stroke widths */

@@ -15,11 +15,16 @@ export const colorTokens = [
   'surface-050',
   'surface-100',
   'surface-200',
+  'table-page',
   'table-surface',
   'table-head',
   'table-group',
   'table-hover',
   'table-selected',
+  'table-border',
+  'table-danger-text',
+  'table-warning-text',
+  'table-success-text',
   'code-bg',
   'border-subtle',
   'border-strong',
@@ -139,6 +144,8 @@ export const sizeTokens = [
   'size-avatar-lg',
   'size-rail-item',
   'size-row',
+  'size-card-row',
+  'size-board-column',
 ] as const;
 
 export const zIndexTokens = [

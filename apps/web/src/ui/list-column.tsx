@@ -11,10 +11,18 @@ import { SlideTrack } from './slide-track';
 /** The scrolling column under a screen's header. */
 export const ListColumn = ({
   children,
+  ground = 'page',
 }: {
   readonly children: React.ReactNode;
+  /** The ground under the cards: the page's, or the projects product's (`table-page`), cooler so its panels stand off it. */
+  readonly ground?: 'page' | 'work';
 }): React.JSX.Element => (
-  <div className="min-h-0 flex-1 overflow-y-auto bg-surface-000">
+  <div
+    className={cn(
+      'min-h-0 flex-1 overflow-y-auto',
+      ground === 'work' ? 'bg-table-page' : 'bg-surface-000',
+    )}
+  >
     <div className="flex w-full flex-col gap-6 px-6 pt-6 pb-10 max-narrow:px-4 max-narrow:pt-4">
       {children}
     </div>

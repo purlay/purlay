@@ -176,7 +176,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col bg-table-page">
       <ListHeader>
         <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
           <NavToggle />
@@ -196,7 +196,7 @@ export const OverviewScreen = (): React.JSX.Element => {
           )}
         </div>
       </ListHeader>
-      <ListColumn>{body}</ListColumn>
+      <ListColumn ground="work">{body}</ListColumn>
     </div>
   );
 };

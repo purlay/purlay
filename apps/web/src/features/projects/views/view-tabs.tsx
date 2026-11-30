@@ -65,8 +65,13 @@ export const ViewSwitch = <Props extends object = ItemViewProps>({
   const View = componentOf(current) as React.ComponentType<Props>;
   return (
     <div className={cn('flex flex-col gap-3', fill && 'min-h-0 flex-1')}>
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b-hairline border-border-subtle">
-        <div role="tablist" aria-label={label} className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* A segmented switch: the chosen view raised on a sunk track, as a list's filter is. */}
+        <div
+          role="tablist"
+          aria-label={label}
+          className="flex items-center gap-1 rounded-xl bg-surface-200 p-1"
+        >
           {views.map((view, index) => {
             const selected = view.id === current.id;
             return (
@@ -100,10 +105,10 @@ export const ViewSwitch = <Props extends object = ItemViewProps>({
                   go(to);
                 }}
                 className={cn(
-                  'inline-flex h-control items-center gap-1 border-b-marker px-3 text-label transition-colors duration-hover ease-standard max-narrow:h-touch',
+                  'inline-flex h-control items-center gap-1 rounded-md px-3 text-label transition-colors duration-feedback ease-standard max-narrow:h-touch',
                   selected
-                    ? 'border-accent text-ink'
-                    : 'border-transparent text-ink-muted hover:text-ink',
+                    ? 'bg-table-surface text-ink shadow-card'
+                    : 'text-ink-muted hover:text-ink',
                 )}
               >
                 <Icon name={view.glyph} size="sm" />
@@ -113,7 +118,7 @@ export const ViewSwitch = <Props extends object = ItemViewProps>({
           })}
         </div>
         {/* On a narrow window the filter takes a line of its own, as wide as the column, rather than squeezing its words. */}
-        {aside === undefined ? null : <div className="pb-2 max-narrow:w-full">{aside}</div>}
+        {aside === undefined ? null : <div className="max-narrow:w-full">{aside}</div>}
       </div>
       <div
         role="tabpanel"

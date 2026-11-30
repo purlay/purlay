@@ -60,6 +60,13 @@ const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'av
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
 /** A data table's grounds under its rows (the Overview, No project): its panel, its group rows, a row under the pointer, the chosen row. */
 const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-selected'] as const;
+/**
+ * How far a raised panel of the projects product (a table, the List, a board's column, the item panel) must stand from its
+ * page to be seen at first glance (the owner's feedback of 2026-11-30): a lighter panel in the dark themes, a white one on a
+ * cooler page in the light, and an edge that is seen in every theme. Not a text's ratio: a surface's.
+ */
+const PANEL_FROM_PAGE = { light: 1.15, dark: 1.6, midnight: 1.6 } as const;
+const PANEL_EDGE = 1.5;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -125,19 +132,40 @@ export const PAIRS: readonly Pair[] = [
     [
       'ink',
       'ink-muted',
+      'accent-text',
+      'table-danger-text',
+      'table-warning-text',
+      'table-success-text',
+    ],
+    TABLE_ROWS,
+    TEXT,
+    'a data table: a project, its health in words, its dates and its reason, on every ground a row can have (a table speaks no `ink-subtle`: its lighter grounds would not carry it)',
+  ),
+  ...cross(
+    [
+      'ink',
+      'ink-muted',
       'ink-subtle',
       'accent-text',
       'danger-text',
       'warning-text',
       'success-text',
     ],
-    TABLE_ROWS,
+    ['table-page'],
     TEXT,
-    'a data table: a project, its health in words, its dates and its reason, on every ground a row can have',
+    'a project screen’s header, its health and its reason, written on the page around the panels',
   ),
+  ...(Object.entries(PANEL_FROM_PAGE) as [string, number][]).map(([theme, minimum]): Pair => ({
+    foreground: 'table-surface',
+    background: 'table-page',
+    minimum,
+    why: 'a raised panel of the projects product, seen apart from its page at first glance',
+    theme,
+  })),
+  ...cross(['table-border'], ['table-page'], PANEL_EDGE, 'a panel’s edge, seen against the page'),
   ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
   ...cross(
-    ['ink', 'ink-muted'],
+    ['ink', 'ink-muted', 'table-danger-text', 'table-warning-text', 'table-success-text'],
     ['table-head'],
     TEXT,
     'a table’s column names, and a quiet status pill, on the band above its rows',

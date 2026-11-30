@@ -232,7 +232,7 @@ export const NoProjectScreen = (): React.JSX.Element => {
   }
 
   return (
-    <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col">
+    <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col bg-table-page">
       <ListHeader>
         <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
           <NavToggle />
@@ -247,7 +247,7 @@ export const NoProjectScreen = (): React.JSX.Element => {
           </h1>
         </div>
       </ListHeader>
-      <ListColumn>
+      <ListColumn ground="work">
         {opened !== null && (
           <Suspense fallback={<ListSkeleton label={t('projects.opened.loading')} />}>
             <OpenedItem

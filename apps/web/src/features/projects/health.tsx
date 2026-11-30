@@ -26,6 +26,14 @@ export const HEALTH_TONE: Readonly<Record<Health, string>> = {
   done: 'text-success-text',
 };
 
+/** The same tones on a table's grounds, which are lighter than the page in the dark themes: their own tokens hold AA there. */
+export const HEALTH_TABLE_TONE: Readonly<Record<Health, string>> = {
+  late: 'text-table-danger-text',
+  at_risk: 'text-table-warning-text',
+  on_track: 'text-ink-muted',
+  done: 'text-table-success-text',
+};
+
 export const HEALTH_WORD = {
   late: 'projects.health.late',
   at_risk: 'projects.health.atRisk',
@@ -37,13 +45,22 @@ export const HEALTH_WORD = {
 export const HealthMark = ({
   health,
   className,
+  onTable = false,
 }: {
   readonly health: Health;
   readonly className?: string;
+  /** Drawn on a table's ground, in the table's tones. */
+  readonly onTable?: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <span className={cn('inline-flex shrink-0', HEALTH_TONE[health], className)}>
+    <span
+      className={cn(
+        'inline-flex shrink-0',
+        (onTable ? HEALTH_TABLE_TONE : HEALTH_TONE)[health],
+        className,
+      )}
+    >
       <Icon name={GLYPH[health]} size="sm" label={t(HEALTH_WORD[health])} />
     </span>
   );

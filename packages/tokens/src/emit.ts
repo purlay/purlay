@@ -29,6 +29,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-sidebar': '--container-sidebar',
   'size-members': '--container-members',
   'size-thread': '--container-thread',
+  'size-board-column': '--container-board-column',
   'size-feed-max': '--container-feed',
   // A picture's box is bounded on its longest side: a width, and a height for one taller than wide.
   'size-attachment': ['--container-attachment', '--height-attachment'],
@@ -63,6 +64,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-focus-offset': '--outline-offset-focus',
   'size-rail-item': '--size-rail-item',
   'size-row': '--height-row',
+  'size-card-row': '--height-card-row',
 };
 
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */

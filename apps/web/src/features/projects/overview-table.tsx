@@ -25,7 +25,14 @@ import { Avatar } from '../../ui/avatar';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
-import { HEALTHS, HEALTH_TONE, HEALTH_WORD, HealthMark, type Health } from './health';
+import {
+  HEALTHS,
+  HEALTH_TABLE_TONE,
+  HEALTH_TONE,
+  HEALTH_WORD,
+  HealthMark,
+  type Health,
+} from './health';
 import { daysWords, reasonWords, shortDay } from './health-words';
 
 const HEALTH_PARAM = 'health';
@@ -46,13 +53,13 @@ const Lead = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   if (leadId === null) {
-    return <span className="text-ink-subtle">{t('projects.overview.lead.none')}</span>;
+    return <span className="text-ink-muted">{t('projects.overview.lead.none')}</span>;
   }
   // While the members load, a former member is not yet known to be one.
-  if (members === undefined) return <span className="text-ink-subtle">…</span>;
+  if (members === undefined) return <span className="text-ink-muted">…</span>;
   const lead = members.find((member) => member.user.id === leadId)?.user;
   if (lead === undefined) {
-    return <span className="text-ink-subtle">{t('projects.overview.lead.former')}</span>;
+    return <span className="text-ink-muted">{t('projects.overview.lead.former')}</span>;
   }
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -85,7 +92,7 @@ const KEY_STEP: Readonly<Record<string, (at: number, last: number) => number>> =
 };
 
 /** A muted dash for a cell with nothing to say. */
-const NONE = <span className="text-ink-subtle">—</span>;
+const NONE = <span className="text-ink-muted">—</span>;
 
 const ProjectRow = ({
   row,
@@ -118,7 +125,7 @@ const ProjectRow = ({
       aria-current={opened ? 'true' : undefined}
       onFocus={onFocusRow}
       className={cn(
-        'group border-t-hairline border-border-subtle align-middle outline-none transition-colors duration-hover ease-standard',
+        'group border-t-hairline border-table-border align-middle outline-none transition-colors duration-hover ease-standard',
         // Chosen by a click as by the keyboard: the focused row is the selected one, so it shows either way.
         'hover:bg-table-hover focus:bg-table-selected',
         opened && 'bg-table-selected',
@@ -155,11 +162,11 @@ const ProjectRow = ({
         <span
           className={cn(
             'inline-flex items-start gap-2 text-label tabular-nums',
-            HEALTH_TONE[row.health],
+            HEALTH_TABLE_TONE[row.health],
             row.health === 'late' && 'font-semibold',
           )}
         >
-          <HealthMark health={row.health} />
+          <HealthMark health={row.health} onTable />
           {daysWords(t, row)}
         </span>
       </td>
@@ -184,7 +191,7 @@ const ProjectRow = ({
         {format.number(row.openItems)}
         {/* Beneath the count, not beside it: one task past its date is a warning, said with its noun. */}
         {row.overdueItems > 0 && (
-          <span className="block text-caption font-medium whitespace-normal text-danger-text">
+          <span className="block text-caption font-medium whitespace-normal text-table-danger-text">
             {t('projects.overview.overdue', { count: row.overdueItems })}
           </span>
         )}
@@ -345,11 +352,11 @@ const OverviewTable = ({
       </VisuallyHidden>
       <HealthFilter rows={rows} chosen={chosen} onChoose={choose} />
       {groups.length === 0 && chosen !== null ? (
-        <p className="rounded-xl border-hairline border-border-subtle bg-table-surface px-4 py-6 text-center text-body text-ink-muted shadow-card">
+        <p className="rounded-xl border-hairline border-table-border bg-table-surface px-4 py-6 text-center text-body text-ink-muted shadow-card">
           {t(FILTER_EMPTY[chosen])}
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl border-hairline border-border-subtle bg-table-surface shadow-card">
+        <div className="overflow-hidden rounded-xl border-hairline border-table-border bg-table-surface shadow-card">
           <table
             ref={table}
             // Fixed columns on a wide window; on a phone, where four columns are hidden, the two left share the width.
@@ -372,7 +379,7 @@ const OverviewTable = ({
                     key={column.key}
                     scope="col"
                     className={cn(
-                      'py-2 pr-3 text-caption font-semibold text-ink',
+                      'py-2 pr-3 text-caption font-medium text-ink-muted',
                       column.key === 'project' && 'pl-4',
                       column.className,
                     )}
@@ -384,7 +391,7 @@ const OverviewTable = ({
             </thead>
             {groups.map((group) => (
               <tbody key={group.health}>
-                <tr className="border-t-hairline border-border-subtle bg-table-group">
+                <tr className="border-t-hairline border-table-border bg-table-group">
                   <th scope="rowgroup" colSpan={COLUMNS.length} className="py-2 pr-3 pl-4">
                     {group.health === 'done' && chosen === null ? (
                       <button
@@ -436,14 +443,18 @@ const GroupName = ({
   readonly count: number;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
+  // A pill of the group's tone with its count: the group is told apart by its word and glyph, the colour only follows them.
   return (
-    <>
-      <span aria-hidden="true" className={cn('inline-flex', HEALTH_TONE[health])}>
-        <HealthMark health={health} />
-      </span>
-      <span className={cn('font-semibold', HEALTH_TONE[health])}>{t(HEALTH_WORD[health])}</span>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-pill border-hairline border-current px-2 py-0',
+        HEALTH_TABLE_TONE[health],
+      )}
+    >
+      <HealthMark health={health} onTable />
+      <span className="font-semibold">{t(HEALTH_WORD[health])}</span>
       <span className="text-ink-muted tabular-nums">{format.number(count)}</span>
-    </>
+    </span>
   );
 };
 

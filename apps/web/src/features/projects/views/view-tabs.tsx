@@ -104,7 +104,8 @@ export const ViewSwitch = ({
             );
           })}
         </div>
-        {aside === undefined ? null : <div className="pb-2">{aside}</div>}
+        {/* On a narrow window the filter takes a line of its own, as wide as the column, rather than squeezing its words. */}
+        {aside === undefined ? null : <div className="pb-2 max-narrow:w-full">{aside}</div>}
       </div>
       <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${current.id}`}>
         {isViewProps(content) ? (

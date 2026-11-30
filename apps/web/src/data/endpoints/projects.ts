@@ -1,5 +1,6 @@
 // The projects module’s client (D-364): its work items, every issue among them, its projects and their overview.
 import {
+  ChangedWorkItem,
   ProjectOverview,
   ProjectPage,
   ProjectSnapshot,
@@ -31,7 +32,7 @@ export interface ProjectsApi {
     workspaceId: string,
     itemId: string,
     input: UpdateWorkItemRequest,
-  ) => Promise<WorkItem>;
+  ) => Promise<ChangedWorkItem>;
   readonly deleteWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
   /** Every project in use with its health against `today`, the viewer's own day, and the sidebar's two counts. */
   readonly projectOverview: (
@@ -82,7 +83,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
     http.request(
       'PATCH',
       `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`,
-      WorkItem,
+      ChangedWorkItem,
       options({ body: input }),
     ),
   deleteWorkItem: (workspaceId, itemId) =>

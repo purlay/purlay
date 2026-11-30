@@ -6,6 +6,7 @@ import {
   CreateWorkItemRequest,
   UpdateWorkItemRequest,
   WorkItemQuery,
+  type ChangedWorkItem,
   type WorkItem,
   type WorkItemPage,
 } from '@purlay/types';
@@ -79,11 +80,11 @@ export const patchWorkItem = async (
   workspaceId: string,
   itemId: string,
   body: unknown,
-): Promise<WorkItem> => {
+): Promise<ChangedWorkItem> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const input = validated(UpdateWorkItemRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  const { item, told } = await atomicallyOn(database)(async (transaction) => {
+  const { item, told, previousUpdatedBy } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
     return await updateWorkItem(
       transaction,
@@ -97,7 +98,7 @@ export const patchWorkItem = async (
     );
   });
   await inbox.announce(told);
-  return item;
+  return { ...item, previousUpdatedBy };
 };
 
 /** `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — `204`; for its creator, or an owner or an admin. */

@@ -121,6 +121,18 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
 export type WorkItem = Static<typeof WorkItem>;
 
 /**
+ * `PATCH …/work-items/:itemId`'s answer: the item as it is now, and who had last changed it before this change
+ * (`previousUpdatedBy`, `null` for nobody known). A change's own `updatedBy` is the caller, so it alone cannot say whose write
+ * landed between a person's read and their change; the row the server locked for the change can (design §6.25). A save of
+ * what is there changes nothing, so both name the same person.
+ */
+export const ChangedWorkItem = /* @__PURE__ */ Type.Object({
+  ...WorkItem.properties,
+  previousUpdatedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+});
+export type ChangedWorkItem = Static<typeof ChangedWorkItem>;
+
+/**
  * Where a page in due order ended: the last item's due day, or `none` when it had none, then its id. A list in due order sorts
  * by the day and then the id, the undated last, so a cursor of the id alone could not say where in that order to go on.
  */

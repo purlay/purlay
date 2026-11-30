@@ -6,7 +6,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
-import type { ProjectSnapshot, SnapshotItem, UpdateWorkItemRequest, WorkItem } from '@purlay/types';
+import type {
+  ChangedWorkItem,
+  ProjectSnapshot,
+  SnapshotItem,
+  UpdateWorkItemRequest,
+} from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { optimisticChanges, type ChangeOutcome } from './item-change';
 import { projectSnapshotKey } from './project-store';
@@ -39,27 +44,34 @@ const row = (id: string, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
 });
 
 /** The server's answer for a row: the item as the routes give it. */
-const answerOf = (snapshotRow: SnapshotItem, over: Partial<WorkItem> = {}): WorkItem => ({
+const answerOf = (
+  snapshotRow: SnapshotItem,
+  over: Partial<ChangedWorkItem> = {},
+): ChangedWorkItem => ({
   ...snapshotRow,
   body: '',
   createdBy: null,
   createdAt: '2026-11-30T08:00:00.000Z',
   projectId: PROJECT,
   updatedAt: '2026-11-30T10:00:00.000Z',
+  previousUpdatedBy: null,
   ...over,
 });
 
 /** A send the test answers by hand, one request at a time, in the order they were made. */
 const aServer = (): {
-  readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<WorkItem>;
+  readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
   readonly asked: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
-  readonly answer: (item: WorkItem) => void;
+  readonly answer: (item: ChangedWorkItem) => void;
   readonly refuse: (failure: unknown) => void;
 } => {
   const asked: { itemId: string; request: UpdateWorkItemRequest }[] = [];
-  const waiting: { resolve: (item: WorkItem) => void; reject: (failure: unknown) => void }[] = [];
+  const waiting: {
+    resolve: (item: ChangedWorkItem) => void;
+    reject: (failure: unknown) => void;
+  }[] = [];
   return {
-    send: (itemId, request): Promise<WorkItem> => {
+    send: (itemId, request): Promise<ChangedWorkItem> => {
       asked.push({ itemId, request });
       return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
     },
@@ -116,9 +128,15 @@ describe('a change shown at once', () => {
     const answered = answerOf(
       row(ITEM, { statusId: DONE, state: 'done', completedAt: '2026-11-30T10:00:00.000Z' }),
     );
-    server.answer(answered);
+    // Who changed it before is said only when something the person did not send changed: here nothing did.
+    server.answer({ ...answered, previousUpdatedBy: AYSE });
     const outcome = await settled;
-    expect(outcome).toEqual({ kind: 'settled', item: answered, changedElsewhere: [] });
+    expect(outcome).toEqual({
+      kind: 'settled',
+      item: { ...answered, previousUpdatedBy: AYSE },
+      changedElsewhere: [],
+      changedBy: null,
+    });
     expect(rowOf(ITEM)).toMatchObject({
       completedAt: '2026-11-30T10:00:00.000Z',
       updatedAt: answered.updatedAt,
@@ -181,12 +199,17 @@ describe('a change shown at once', () => {
     expect(rowOf(ITEM)).toMatchObject({ title: 'İş 1', assigneeId: AYSE });
   });
 
-  test('an answer that changed a field the person did not touch names it: somebody else wrote between', async () => {
+  test('an answer that changed a field the person did not touch names it, and who wrote between', async () => {
     const { server, changes, rowOf } = aWorld();
     const settled = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' });
-    server.answer(answerOf(row(ITEM, { title: 'Bir', assigneeId: AYSE, dueOn: '2026-12-24' })));
+    server.answer(
+      answerOf(row(ITEM, { title: 'Bir', assigneeId: AYSE, dueOn: '2026-12-24' }), {
+        previousUpdatedBy: AYSE,
+      }),
+    );
     expect((await settled).kind === 'settled' && (await settled)).toMatchObject({
       changedElsewhere: ['assigneeId', 'dueOn'],
+      changedBy: AYSE,
     });
     expect(rowOf(ITEM)).toMatchObject({ assigneeId: AYSE, dueOn: '2026-12-24' });
   });

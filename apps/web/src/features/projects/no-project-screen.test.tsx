@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type { MeResponse, ModuleId, WorkItem, WorkItemPage } from '@purlay/types';
+import type { ChangedWorkItem, MeResponse, ModuleId, WorkItem, WorkItemPage } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
@@ -28,6 +28,9 @@ const settle = async (): Promise<void> => {
     });
   }
 };
+
+/** A change's answer: the item, and who changed it before (nobody known here). */
+const changedOf = (item: WorkItem): ChangedWorkItem => ({ ...item, previousUpdatedBy: null });
 
 const anItem = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   id: `0199155c-${(0x7000 + n).toString(16).padStart(4, '0')}-7b7f-8c11-2a4d3f9e1b70`,
@@ -260,7 +263,7 @@ describe('the No project screen', () => {
       workItems: () => Promise.resolve(page([anItem(1), anItem(2, { state: 'done' })])),
       updateWorkItem: (_workspace, id, input) => {
         changes.push([id, input]);
-        return Promise.resolve(anItem(1));
+        return Promise.resolve(changedOf(anItem(1)));
       },
     });
     await person().click(view.getByRole('button', { name: 'Mark done: Item 1' }));
@@ -279,7 +282,7 @@ describe('the No project screen', () => {
       workItems: () => Promise.resolve(page([anItem(1, { body: 'old' })])),
       updateWorkItem: (_workspace, id, input) => {
         changes.push([id, input]);
-        return Promise.resolve(anItem(1));
+        return Promise.resolve(changedOf(anItem(1)));
       },
     });
     await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
@@ -315,7 +318,7 @@ describe('the No project screen', () => {
         Promise.resolve(page([anItem(1, { assigneeId: '00000000-0000-4000-8000-00000000ffff' })])),
       updateWorkItem: (_workspace, id, input) => {
         changes.push([id, input]);
-        return Promise.resolve(anItem(1));
+        return Promise.resolve(changedOf(anItem(1)));
       },
     });
     await person().click(view.getByRole('button', { name: 'Edit Item 1' }));
@@ -378,7 +381,7 @@ describe('the No project screen', () => {
 describe('the edit form, from the keyboard', () => {
   const twoItems: Partial<Api> = {
     workItems: () => Promise.resolve(page([anItem(1), anItem(2)])),
-    updateWorkItem: () => Promise.resolve(anItem(1)),
+    updateWorkItem: () => Promise.resolve(changedOf(anItem(1))),
   };
   const rowOf = (view: Awaited<ReturnType<typeof visit>>, n: number): HTMLElement =>
     nth(within(view.getByRole('main')).getAllByRole('listitem'), n);
@@ -487,7 +490,7 @@ describe('focus when an item leaves the list from under it', () => {
         workItems: () => Promise.resolve(page(items.filter((item) => item.state === 'open'))),
         updateWorkItem: (_workspace, id, input) => {
           items = items.map((item) => (item.id === id ? { ...item, ...input } : item));
-          return Promise.resolve(anItem(1));
+          return Promise.resolve(changedOf(anItem(1)));
         },
       },
       { path: '/w/acme/projects/none?state=open' },
@@ -609,7 +612,7 @@ describe('what a title or details may hold, said beside the field before anythin
       },
       updateWorkItem: (_workspace, _id, input) => {
         changed.push(input);
-        return Promise.resolve(anItem(1));
+        return Promise.resolve(changedOf(anItem(1)));
       },
     };
     return { api, made, changed };
@@ -1107,7 +1110,7 @@ describe('an item a link opens', () => {
         workItem: () => Promise.resolve(item()),
         updateWorkItem: () => {
           state = 'done';
-          return Promise.resolve(item());
+          return Promise.resolve(changedOf(item()));
         },
       },
       { path: `/w/acme/projects/none?item=${anItem(2).id}` },

@@ -1169,7 +1169,7 @@ runs; a number that cannot be met is a design change brought to the owner, not a
 | A stop races the item's delete | one of them first; never a deadlock | the timer's lock order (§6.13) |
 | A dependency graph past `WAIT_GRAPH_VISIT_MAX` | `409 WAIT_GRAPH_TOO_LARGE` with what to do | the walk's bound (§6.12) |
 | An optimistic change the server refuses, or a network failure | the change moves back with the reason, in place | §6.25 |
-| An optimistic change that another person's write overtook | the server's answer wins; the row shows it, with "changed by Ayşe" when the field differs from what was sent (the name awaits the owner's word, §6.25 as amended) | §6.25 |
+| An optimistic change that another person's write overtook | the server's answer wins; the row shows it, with "changed by Ayşe" when the field differs from what was sent (the name from the change's answer, `previousUpdatedBy`, §6.25 as amended) | §6.25 |
 | A move would make depth 4 | `409 DEPTH_LIMIT` naming the branch's height | the contract; the deferred key as a backstop |
 | A browser closed with a timer running | "Running for 14 h — did you forget it?" next time | no entry without the person (§6.13) |
 | Stop pressed twice, or in two tabs | one entry; the second stop answers `200` with no entry | the timer row is deleted in the stop's transaction |
@@ -1211,10 +1211,10 @@ touch (somebody else's write landed between) shows the server's value with "chan
 optimistic beyond a pending row: an id is the server's. **Call:** this replaces "painted from the server's answer" (§6.10) for
 edits; a refusal is now a visible move back rather than a change that never appeared. **Amended 2026-11-30:** an item
 carries `updatedBy`, who made its last change (§6.20, `projects/0010`), so a row read from the snapshot names who last changed it.
-The answer to one's own change names oneself, though, so when it differs in a field not sent the helper knows which fields
-changed elsewhere (`changedElsewhere`) but not who changed them; until the owner decides whether a change's answer should also
-name the item's changer before it (a contract change), the screen says the fields changed elsewhere, and "changed by *name*"
-where a read shows somebody else's change.
+The answer to one's own change names oneself, though, so **amended again 2026-11-30 (owner, M3 Part B):** a change's answer
+(`ChangedWorkItem`) also carries `previousUpdatedBy`, who had last changed the item before this change, read from the row the
+change locked; when the answer differs in a field the person did not send, the helper names the fields (`changedElsewhere`)
+and that person (`changedBy`), and the screen says "changed by *name*".
 
 **Motion.** By `UX.md` §9's system: tokens for durations (feedback 80–120 ms, opening 150 ms, panels 200–240 ms, layout moves
 200–280 ms) and easings (standard, enter, exit, and a spring as a CSS `linear()` curve); `transform` and `opacity` only; layout
@@ -1414,7 +1414,7 @@ started server and a browser):
 21. Comments: a mention notifies, a follower sees a comment in Updates, the author edits, an admin deletes and the trail says so.
 22. Saved views: one saved and shared, opened by another member; a status it filtered on deleted, the view says so.
 23. The 5 000-item project in a real browser: §6.23's interaction budgets measured and reported; a status change refused by
-    the gate moves back with its words; another person's write between two of one's own shows "changed by" (the fields, and the name once §6.25's open point is decided); every motion
+    the gate moves back with its words; another person's write between two of one's own shows "changed by" with the fields and the name (§6.25); every motion
     absent under reduced motion; each new screen in light, dark and midnight with axe clean.
 
 ## 11. Risks

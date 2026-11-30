@@ -59,6 +59,11 @@ export interface WorkItemWrite {
   readonly told: readonly WrittenNotice[];
 }
 
+/** A change's write: also who had last changed the item before it, which only the locked row knew (design §6.25). */
+export interface WorkItemChange extends WorkItemWrite {
+  readonly previousUpdatedBy: string | null;
+}
+
 /** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`PROJECTS_NOTIFICATION_KINDS`). */
 const ASSIGNED = 'work_item_assigned';
 
@@ -348,7 +353,7 @@ export const updateWorkItem = async (
   input: UpdateWorkItemRequest,
   inbox: NotificationSink,
   publishFact: FactPublisher,
-): Promise<WorkItemWrite> => {
+): Promise<WorkItemChange> => {
   requireItemId(itemId);
   if (input.state !== undefined && input.status !== undefined)
     throw invalid('status', 'Give a status or a state, not both.');
@@ -389,7 +394,8 @@ export const updateWorkItem = async (
   }
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
-  if (changesNothing(before, changes, place)) return { item: toWorkItem(before), told: [] };
+  if (changesNothing(before, changes, place))
+    return { item: toWorkItem(before), told: [], previousUpdatedBy: before.updated_by };
   const now = clock.now();
   const row = await transaction
     .updateTable('work_items')
@@ -455,7 +461,11 @@ export const updateWorkItem = async (
             params: { title: row.title },
           })),
         );
-  return { item: toWorkItem(row), told: [...assigned, ...categoryTold] };
+  return {
+    item: toWorkItem(row),
+    told: [...assigned, ...categoryTold],
+    previousUpdatedBy: before.updated_by,
+  };
 };
 
 /** The permission to delete an item somebody else made, as the manifest declares it (`module.ts`). */

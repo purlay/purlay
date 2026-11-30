@@ -111,6 +111,7 @@ import {
 import { FindQuery, FindResponse } from './find';
 import { InboxPage, InboxQuery, MarkInboxReadRequest } from './inbox';
 import {
+  ChangedWorkItem,
   CreateProjectRequest,
   CreateWorkItemRequest,
   OverviewQuery,
@@ -1051,7 +1052,7 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/work-items/:itemId',
     auth: 'session',
     body: UpdateWorkItemRequest,
-    responses: { 200: WorkItem },
+    responses: { 200: ChangedWorkItem },
   }),
   read({
     id: 'deleteWorkItem',

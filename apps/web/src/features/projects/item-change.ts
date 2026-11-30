@@ -6,6 +6,7 @@ import { useMemo, useRef } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   WORK_ITEM_TITLE_MAX,
+  type ChangedWorkItem,
   type ProjectSnapshot,
   type SnapshotItem,
   type UpdateWorkItemRequest,
@@ -143,13 +144,15 @@ type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>>;
 
 /**
  * How a change ended: settled by the server's answer, which its row now is, naming any field the person did not touch that the
- * answer changed (somebody else's write landed between); or refused, its row put back as it was before the change.
+ * answer changed (somebody else's write landed between) and who wrote it (`changedBy`, from the answer's `previousUpdatedBy`;
+ * `null` when nothing changed elsewhere or nobody is known); or refused, its row put back as it was before the change.
  */
 export type ChangeOutcome =
   | {
       readonly kind: 'settled';
-      readonly item: WorkItem;
+      readonly item: ChangedWorkItem;
       readonly changedElsewhere: readonly ChangedField[];
+      readonly changedBy: string | null;
     }
   | { readonly kind: 'refused'; readonly failure: unknown; readonly restored: SnapshotItem };
 
@@ -184,7 +187,7 @@ export const optimisticChanges = ({
   readonly client: QueryClient;
   readonly workspaceId: string;
   readonly projectId: string;
-  readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<WorkItem>;
+  readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
   const queues = new Map<string, Promise<unknown>>();
@@ -230,7 +233,8 @@ export const optimisticChanges = ({
             : CHANGED_FIELDS.filter(
                 (field) => !(field in optimistic) && answered[field] !== expected[field],
               );
-        return { kind: 'settled', item, changedElsewhere };
+        const changedBy = changedElsewhere.length === 0 ? null : item.previousUpdatedBy;
+        return { kind: 'settled', item, changedElsewhere, changedBy };
       } catch (failure) {
         settle(itemId, pending);
         const current = rowOf(itemId);

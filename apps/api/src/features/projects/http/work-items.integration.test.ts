@@ -12,6 +12,7 @@ import {
   WORK_ITEMS_PER_WORKSPACE_MAX,
   WORK_ITEM_BODY_MAX,
   WORK_ITEM_TITLE_MAX,
+  type ChangedWorkItem,
   type InboxPage,
   type ProjectDetail,
   type ServerFrame,
@@ -332,8 +333,11 @@ describe('integration: work items over HTTP', () => {
       expect(read.status).toBe(200);
       expect(Value.Check(WorkItem, read.body)).toBe(true);
       expect(read.body).toEqual(made);
-      const changed = (await call('PATCH', `${w.path}/${made.id}`, bob, { state: 'done' }))
-        .body as WorkItem;
+      // A change answers the item and who changed it before (`ChangedWorkItem`); a read answers the item alone.
+      const { previousUpdatedBy, ...changed } = (
+        await call('PATCH', `${w.path}/${made.id}`, bob, { state: 'done' })
+      ).body as ChangedWorkItem;
+      expect(previousUpdatedBy).toBe(ada.userId);
       expect((await call('GET', `${w.path}/${made.id}`, ada)).body).toEqual(changed);
       expect(((await call('GET', w.path, ada)).body as WorkItemPage).data).toEqual([changed]);
       expect((await call('DELETE', `${w.path}/${made.id}`, ada)).status).toBe(204);
@@ -877,7 +881,7 @@ describe('integration: how a title and a body are measured and refused', () => {
         expect({ change, status: answer.status, body: answer.body }).toEqual({
           change,
           status: 200,
-          body: made,
+          body: { ...made, previousUpdatedBy: ada.userId },
         });
       }
       expect(await trail()).toBe(before);
@@ -1423,6 +1427,27 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         .where('id', '=', subMove.id)
         .executeTakeFirstOrThrow();
       expect(below).toEqual({ depth: 2, updated_by: bob.userId });
+    });
+  });
+
+  test('a change’s answer names who changed the item before it, so a person learns whose write landed between theirs', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      const item = await make(call, w, ada, { title: 'İş' });
+      const path = `${w.path}/${item.id}`;
+      const first = (await call('PATCH', path, bob, { title: 'Bob’s' })).body as ChangedWorkItem;
+      expect([first.updatedBy, first.previousUpdatedBy]).toEqual([bob.userId, ada.userId]);
+      const second = (await call('PATCH', path, ada, { dueOn: '2026-12-31' }))
+        .body as ChangedWorkItem;
+      expect([second.updatedBy, second.previousUpdatedBy]).toEqual([ada.userId, bob.userId]);
+      // A save of what is there changes nothing: the one before is the one who still last changed it.
+      const same = (await call('PATCH', path, bob, { dueOn: '2026-12-31' }))
+        .body as ChangedWorkItem;
+      expect([same.updatedBy, same.previousUpdatedBy]).toEqual([ada.userId, ada.userId]);
+      // Only the change answers it: a read of the item carries no such field.
+      expect('previousUpdatedBy' in ((await call('GET', path, ada)).body as object)).toBe(false);
     });
   });
 

@@ -17,7 +17,7 @@ import type { Translate } from '../../i18n/types';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectsApi } from './projects-api';
 
-export const projectKey = (workspaceId: string, projectId: string) =>
+const projectKey = (workspaceId: string, projectId: string) =>
   [...keys.workItems(workspaceId), 'project', projectId] as const;
 
 /** One project with its types and statuses: in the items' family, so a change to the shape reads it again. */
@@ -84,7 +84,7 @@ export const allowedParents = (
 };
 
 /** The first status of a category, in the project's order: what a state alone moves to. */
-export const firstStatusOf = (
+const firstStatusOf = (
   project: ProjectDetail,
   category: ProjectStatus['category'],
 ): ProjectStatus | undefined => project.statuses.find((status) => status.category === category);

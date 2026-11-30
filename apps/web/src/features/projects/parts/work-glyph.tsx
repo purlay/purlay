@@ -11,6 +11,7 @@ const GLYPHS = {
   plus: <path d="M12 5v14M5 12h14" />,
   chevron: <path d="m6 9 6 6 6-6" />,
   'chevron-right': <path d="m9 6 6 6-6 6" />,
+  'chevron-up': <path d="m6 15 6-6 6 6" />,
   'chevron-left': <path d="m15 6-6 6 6 6" />,
   filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   sort: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />,
@@ -168,7 +169,7 @@ const SIZE = {
   xl: 'size-6 glyph-light',
 } as const;
 
-export type WorkGlyphSize = keyof typeof SIZE;
+type WorkGlyphSize = keyof typeof SIZE;
 
 interface WorkGlyphProps {
   readonly name: WorkGlyphName;

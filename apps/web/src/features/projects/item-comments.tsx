@@ -41,7 +41,7 @@ const TYPING_MENTION = /(?:^|\s)@([^\s@]{0,40})$/u;
 const SUGGESTIONS_MAX = 6;
 
 /** A name as a search compares it: no case, no marks, Turkish dotless and dotted i alike. */
-export const foldName = (name: string): string =>
+const foldName = (name: string): string =>
   name.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
 
 interface Picked {
@@ -50,7 +50,7 @@ interface Picked {
 }
 
 /** The body as sent: each picked person's `@name` written as their token, the whole trimmed. */
-export const serialise = (text: string, picked: readonly Picked[]): string => {
+const serialise = (text: string, picked: readonly Picked[]): string => {
   let body = text;
   for (const person of [...picked].sort((a, b) => b.name.length - a.name.length))
     body = body.split(`@${person.name}`).join(`<@${person.id}>`);
@@ -58,7 +58,7 @@ export const serialise = (text: string, picked: readonly Picked[]): string => {
 };
 
 /** What is wrong with a comment as it would be sent, said as it is typed; null when it can be sent or is empty. */
-export const commentProblem = (t: Translate, text: string, body: string): string | null => {
+const commentProblem = (t: Translate, text: string, body: string): string | null => {
   if (text === '') return null;
   if (!VISIBLE.test(body))
     return t(
@@ -123,7 +123,7 @@ interface ComposerProps {
 }
 
 /** The field a comment is written in, new or edited: suggestions after `@`, the picked people as chips, Enter to send. */
-export const Composer = ({
+const Composer = ({
   members,
   label,
   initial = '',

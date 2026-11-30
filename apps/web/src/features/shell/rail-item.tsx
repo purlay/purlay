@@ -15,7 +15,7 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
  * The places the approved design draws with its own lines (2026-11-30); any other place keeps the icon set's glyph at the
  * same size, in the same square.
  */
-export const DRAWN: Partial<Record<GlyphName, RailGlyphName>> = {
+const DRAWN: Partial<Record<GlyphName, RailGlyphName>> = {
   channels: 'chat',
   projects: 'projects',
   inbox: 'inbox',

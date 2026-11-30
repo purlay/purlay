@@ -23,7 +23,7 @@ const SIZES = {
   xl: 'size-face-lg text-initials-lg',
 } as const;
 
-export type FaceSize = keyof typeof SIZES;
+type FaceSize = keyof typeof SIZES;
 
 interface FaceProps {
   readonly name: string;

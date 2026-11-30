@@ -13,7 +13,7 @@ export type StatusShape = (typeof STATUS_GLYPHS)[number];
 /** A status's tone is a pill's hue; "neutral" is the grey of To do. */
 export const hueOfTone = (tone: StatusTone): Hue => tone;
 
-export const PILL_HUE: Readonly<Record<Hue, string>> = {
+const PILL_HUE: Readonly<Record<Hue, string>> = {
   red: 'bg-pill-red-bg text-pill-red-ink',
   amber: 'bg-pill-amber-bg text-pill-amber-ink',
   green: 'bg-pill-green-bg text-pill-green-ink',

@@ -15,11 +15,7 @@ const itemClasses =
   'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal outline-none data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
 
 /** A key at the end of an item, as the design draws its kbd: 18px, a well, 11px words. */
-export const MenuKey = ({
-  children,
-}: {
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
+const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
   <span className="ml-auto inline-grid h-4-5 min-w-4-5 place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary">
     {children}
   </span>

@@ -54,7 +54,7 @@ const dayOf = (instant: string): string => {
 };
 
 /** The days beside the health, naming whose date they count from, so they never read against the project's Due. */
-export const daysWords = (t: Translate, row: OverviewRow): string => {
+const daysWords = (t: Translate, row: OverviewRow): string => {
   if (row.health === 'done') return t(HEALTH_WORD.done);
   if (row.daysOver === null) return t('projects.overview.days.none');
   const words = DAYS[countsFrom(row)];

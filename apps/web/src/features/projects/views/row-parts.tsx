@@ -4,7 +4,6 @@
  */
 import { useMemo, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
-import { Icon, type GlyphName } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
@@ -27,12 +26,6 @@ const tokenPixels = (name: string): number =>
 export const useRowHeight = (wide: string, narrowToken: string): number => {
   const narrow = useNarrow();
   return useMemo(() => tokenPixels(narrow ? narrowToken : wide), [narrow, wide, narrowToken]);
-};
-
-/** The glyph a type is drawn with. */
-export const glyphOf = (work: ProjectWork, item: SnapshotItem): GlyphName => {
-  const glyph = work.project.types.find((type) => type.id === item.typeId)?.glyph ?? 'item';
-  return `item-${glyph}` as const;
 };
 
 /** A status's look: its tone as a pill's hue, its glyph's shape. */

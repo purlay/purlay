@@ -93,7 +93,7 @@ const addressWith = (
 };
 
 /** What the screen looks like while the project comes: its header's lines and indented rows, so nothing moves. */
-export const ProjectSkeleton = (): React.JSX.Element => {
+const ProjectSkeleton = (): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <LoadingStatus label={t('projects.work.loading')} className="flex flex-col gap-4 px-6 py-5">

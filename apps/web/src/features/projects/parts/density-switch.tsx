@@ -13,7 +13,7 @@ const CHOICES = [
   { value: 'compact', glyph: 'list', label: 'projects.density.compact' },
 ] as const;
 
-export const segmentTrackClasses = 'inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
+const segmentTrackClasses = 'inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
 
 export const segmentLook = (chosen: boolean, words: 'pill' | 'control' = 'pill'): string =>
   cn(

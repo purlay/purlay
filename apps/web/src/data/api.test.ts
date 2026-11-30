@@ -10,6 +10,7 @@ import type {
   CreatedGuestInvitation,
   CreateGuestInvitationRequest,
   DeviceSession,
+  FindResponse,
   ScheduledMessage,
   SharedPage,
 } from '@purlay/types';
@@ -1079,7 +1080,7 @@ describe('the endpoints', () => {
   });
 
   test('the workspace find: the words in the query, the groups decoded', async () => {
-    const answer = {
+    const answer: FindResponse = {
       groups: [
         {
           source: 'projects',

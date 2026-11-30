@@ -17,7 +17,7 @@ import { useWorkspace } from '../shell/workspace';
 import type { PaletteItem } from './rank';
 
 /** How long the typing rests before the words are asked. */
-export const FIND_DELAY_MS = 200;
+const FIND_DELAY_MS = 200;
 
 export interface Found {
   /** The sections, in the order the server answered them; empty while nothing is asked or nothing found. */

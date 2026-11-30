@@ -328,7 +328,7 @@ const close = async (context: PreviewContext, base: string, id: string): Promise
 };
 
 /** Seeds Önizleme Atölyesi's projects against the wall clock's day (`clock`, the system's unless a test sets another). */
-export const seedProjectsAt =
+const seedProjectsAt =
   (clock: Clock): PreviewSeeder =>
   async (context) => {
     const workspace = context.workspaces.get(WORKSPACE_PLANS.onizleme.slug);

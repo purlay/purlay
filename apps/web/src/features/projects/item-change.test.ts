@@ -1,0 +1,200 @@
+/**
+ * A change shown at once and settled by the server's answer (D-366, design §6.25): the row in the project's snapshot changes
+ * in the same turn as the click, the answer replaces it, a refusal or a network failure puts it back as it was and says so, two
+ * quick changes to one item are sent one after the other and end as the last answer, and a field the person did not touch that
+ * the answer changed is named, since somebody else's write landed between.
+ */
+import { describe, expect, test } from 'bun:test';
+import { QueryClient } from '@tanstack/react-query';
+import type { ProjectSnapshot, SnapshotItem, UpdateWorkItemRequest, WorkItem } from '@purlay/types';
+import { ApiError } from '../../data/errors';
+import { optimisticChanges, type ChangeOutcome } from './item-change';
+import { projectSnapshotKey } from './project-store';
+
+const WORKSPACE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
+const PROJECT = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
+const ITEM = '0199155c-9001-7b7f-8c11-2a4d3f9e1b70';
+const OTHER = '0199155c-9002-7b7f-8c11-2a4d3f9e1b70';
+const TO_DO = '0199155c-9200-7b7f-8c11-2a4d3f9e1b70';
+const DONE = '0199155c-9201-7b7f-8c11-2a4d3f9e1b70';
+const AYSE = '0199155c-9300-7b7f-8c11-2a4d3f9e1b70';
+
+const row = (id: string, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
+  id,
+  parentId: null,
+  depth: 1,
+  typeId: '0199155c-9100-7b7f-8c11-2a4d3f9e1b70',
+  title: 'İş 1',
+  state: 'open',
+  statusId: TO_DO,
+  assigneeId: null,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: '2026-11-30T09:00:00.000Z',
+  ...over,
+});
+
+/** The server's answer for a row: the item as the routes give it. */
+const answerOf = (snapshotRow: SnapshotItem, over: Partial<WorkItem> = {}): WorkItem => ({
+  ...snapshotRow,
+  body: '',
+  createdBy: null,
+  createdAt: '2026-11-30T08:00:00.000Z',
+  projectId: PROJECT,
+  updatedAt: '2026-11-30T10:00:00.000Z',
+  ...over,
+});
+
+/** A send the test answers by hand, one request at a time, in the order they were made. */
+const aServer = (): {
+  readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<WorkItem>;
+  readonly asked: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
+  readonly answer: (item: WorkItem) => void;
+  readonly refuse: (failure: unknown) => void;
+} => {
+  const asked: { itemId: string; request: UpdateWorkItemRequest }[] = [];
+  const waiting: { resolve: (item: WorkItem) => void; reject: (failure: unknown) => void }[] = [];
+  return {
+    send: (itemId, request): Promise<WorkItem> => {
+      asked.push({ itemId, request });
+      return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
+    },
+    asked,
+    answer: (item): void => {
+      waiting.shift()?.resolve(item);
+    },
+    refuse: (failure): void => {
+      waiting.shift()?.reject(failure);
+    },
+  };
+};
+
+const aWorld = (): {
+  client: QueryClient;
+  server: ReturnType<typeof aServer>;
+  movedBack: string[];
+  changes: ReturnType<typeof optimisticChanges>;
+  rowOf: (id: string) => SnapshotItem | undefined;
+} => {
+  const client = new QueryClient();
+  const snapshot: ProjectSnapshot = {
+    projectId: PROJECT,
+    items: [row(ITEM), row(OTHER, { title: 'İş 2' })],
+  };
+  client.setQueryData(projectSnapshotKey(WORKSPACE, PROJECT), snapshot);
+  const server = aServer();
+  const movedBack: string[] = [];
+  const changes = optimisticChanges({
+    client,
+    workspaceId: WORKSPACE,
+    projectId: PROJECT,
+    send: server.send,
+    onMoveBack: (itemId) => movedBack.push(itemId),
+  });
+  const rowOf = (id: string): SnapshotItem | undefined =>
+    client
+      .getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))
+      ?.items.find((item) => item.id === id);
+  return { client, server, movedBack, changes, rowOf };
+};
+
+/** Lets the promises that settled run their continuations. */
+const flush = async (): Promise<void> => {
+  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+};
+
+describe('a change shown at once', () => {
+  test('the row changes in the same turn as the click, before anything is answered, and the answer replaces it', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const settled = changes.change(ITEM, { statusId: DONE, state: 'done' }, { status: DONE });
+    expect(rowOf(ITEM)).toMatchObject({ statusId: DONE, state: 'done' });
+    expect(server.asked).toEqual([{ itemId: ITEM, request: { status: DONE } }]);
+    const answered = answerOf(
+      row(ITEM, { statusId: DONE, state: 'done', completedAt: '2026-11-30T10:00:00.000Z' }),
+    );
+    server.answer(answered);
+    const outcome = await settled;
+    expect(outcome).toEqual({ kind: 'settled', item: answered, changedElsewhere: [] });
+    expect(rowOf(ITEM)).toMatchObject({
+      completedAt: '2026-11-30T10:00:00.000Z',
+      updatedAt: answered.updatedAt,
+    });
+    expect(rowOf(OTHER)?.title).toBe('İş 2');
+  });
+
+  test('a refusal of the gate, a 403 and a network failure each put the row back as it was and move it back', async () => {
+    for (const failure of [
+      new ApiError(409, 'STAGE_HAS_OPEN_ITEMS', 'open'),
+      new ApiError(403, 'FORBIDDEN', 'not yours'),
+      new ApiError(0, 'NETWORK', 'The request did not reach the server.'),
+    ]) {
+      const { server, changes, rowOf, movedBack } = aWorld();
+      const settled = changes.change(ITEM, { statusId: DONE, state: 'done' }, { status: DONE });
+      expect(rowOf(ITEM)?.state).toBe('done');
+      server.refuse(failure);
+      const outcome: ChangeOutcome = await settled;
+      expect(outcome).toEqual({ kind: 'refused', failure, restored: row(ITEM) });
+      expect(rowOf(ITEM)).toEqual(row(ITEM));
+      expect(movedBack).toEqual([ITEM]);
+    }
+  });
+
+  test('two quick changes to one item are sent one after the other, the second showing all along, and end as the last answer', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const first = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' });
+    const second = changes.change(ITEM, { assigneeId: AYSE }, { assigneeId: AYSE });
+    expect(rowOf(ITEM)).toMatchObject({ title: 'Bir', assigneeId: AYSE });
+    // The second waits for the first's answer.
+    expect(server.asked).toHaveLength(1);
+    server.answer(answerOf(row(ITEM, { title: 'Bir' })));
+    await flush();
+    // The first answer does not take the second's change off the row while it is in flight.
+    expect(rowOf(ITEM)).toMatchObject({ title: 'Bir', assigneeId: AYSE });
+    expect(server.asked).toHaveLength(2);
+    server.answer(
+      answerOf(row(ITEM, { title: 'Bir', assigneeId: AYSE }), {
+        updatedAt: '2026-11-30T11:00:00.000Z',
+      }),
+    );
+    await Promise.all([first, second]);
+    expect(rowOf(ITEM)).toMatchObject({
+      title: 'Bir',
+      assigneeId: AYSE,
+      updatedAt: '2026-11-30T11:00:00.000Z',
+    });
+  });
+
+  test('the first of two refused, the second still shows; its own answer settles it', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const first = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' });
+    const second = changes.change(ITEM, { assigneeId: AYSE }, { assigneeId: AYSE });
+    server.refuse(new ApiError(403, 'FORBIDDEN', 'no'));
+    await flush();
+    expect(rowOf(ITEM)).toMatchObject({ title: 'İş 1', assigneeId: AYSE });
+    server.answer(answerOf(row(ITEM, { assigneeId: AYSE })));
+    expect((await first).kind).toBe('refused');
+    expect((await second).kind).toBe('settled');
+    expect(rowOf(ITEM)).toMatchObject({ title: 'İş 1', assigneeId: AYSE });
+  });
+
+  test('an answer that changed a field the person did not touch names it: somebody else wrote between', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const settled = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' });
+    server.answer(answerOf(row(ITEM, { title: 'Bir', assigneeId: AYSE, dueOn: '2026-12-24' })));
+    expect((await settled).kind === 'settled' && (await settled)).toMatchObject({
+      changedElsewhere: ['assigneeId', 'dueOn'],
+    });
+    expect(rowOf(ITEM)).toMatchObject({ assigneeId: AYSE, dueOn: '2026-12-24' });
+  });
+
+  test('an answer that puts the item in another project, or none, takes its row out of this one', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const settled = changes.change(ITEM, {}, { projectId: null });
+    server.answer(answerOf(row(ITEM), { projectId: null, typeId: null, statusId: null }));
+    await settled;
+    expect(rowOf(ITEM)).toBeUndefined();
+  });
+});

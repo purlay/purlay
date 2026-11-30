@@ -449,7 +449,7 @@ describe('the workspace-wide find (D-285)', () => {
     expect(spoken(item)).toContain('haftalık işler');
   });
 
-  test('a project’s exact name is what Enter opens, never a setting whose letters are scattered through its name', async () => {
+  test('a project’s exact name is what Enter opens, never a setting whose letters are scattered through its name, nor a newer name that only holds the word', async () => {
     const OFFICE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b82';
     const { view, input, selected, here } = await mount(
       apiWith({
@@ -460,6 +460,14 @@ describe('the workspace-wide find (D-285)', () => {
               {
                 source: 'projects',
                 hits: [
+                  // Newer, and holding the word only inside its name: the find's order is the newest first.
+                  {
+                    id: '0199155c-8100-7b7f-8c11-2a4d3f9e1b83',
+                    title: 'Merkez ofis, İzmir ve Iğdır depoları için ortak çalışma düzeni',
+                    excerpt: null,
+                    at: '2026-11-20T08:00:00.000Z',
+                    target: { type: 'project', projectId: '0199155c-8100-7b7f-8c11-2a4d3f9e1b83' },
+                  },
                   {
                     id: OFFICE,
                     title: 'Ofis taşıma',

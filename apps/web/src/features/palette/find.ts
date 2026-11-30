@@ -14,6 +14,7 @@ import type { Translate } from '../../i18n/types';
 import { itemHref, projectHref } from '../../router/project-addresses';
 import { messageHref } from '../../router/routes';
 import { useWorkspace } from '../shell/workspace';
+import { matchText } from './match';
 import type { PaletteItem } from './rank';
 
 /** How long the typing rests before the words are asked. */
@@ -120,6 +121,19 @@ const runOf = (
   }
 };
 
+/**
+ * A section's hits, the best match of the words first: a title that starts with them, then one with a word that does, then
+ * one that holds them, then one found by its body alone; the source's own order (newest first) among equals. So the project
+ * named what was typed is the row Enter opens, not a newer one that only mentions it.
+ */
+const bestFirst = (hits: readonly FindHit[], words: string): FindHit[] => {
+  const score = (hit: FindHit): number => matchText(words, hit.title)?.score ?? -1;
+  return hits
+    .map((hit, at) => ({ hit, at, score: score(hit) }))
+    .sort((a, b) => b.score - a.score || a.at - b.at)
+    .map(({ hit }) => hit);
+};
+
 /** The find's sections as palette rows, each under its source's heading, with "10+" where the source had more. */
 export const foundItems = (
   groups: readonly FindGroup[],
@@ -127,6 +141,8 @@ export const foundItems = (
     readonly t: Translate;
     readonly slug: string;
     readonly navigate: (to: string) => void;
+    /** The words the find was asked: each section's best match of them is its first row. */
+    readonly words: string;
   },
 ): PaletteItem[] =>
   groups.flatMap((group) => {
@@ -135,7 +151,7 @@ export const foundItems = (
     const label = group.more
       ? `${heading} · ${context.t('palette.more', { count: group.hits.length })}`
       : heading;
-    return group.hits.map((hit): PaletteItem => {
+    return bestFirst(group.hits, context.words).map((hit): PaletteItem => {
       const hint = hintOf(hit, context.t);
       return {
         id: `find:${group.source}:${hit.id}`,

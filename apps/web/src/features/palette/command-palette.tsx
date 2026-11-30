@@ -156,10 +156,12 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
     const words = query.trim();
     const withFound = [
       ...matched,
-      ...foundItems(found.groups, { t, slug: workspace.slug, navigate }).map((item) => ({
-        item,
-        positions: [],
-      })),
+      ...foundItems(found.groups, { t, slug: workspace.slug, navigate, words: query.trim() }).map(
+        (item) => ({
+          item,
+          positions: [],
+        }),
+      ),
     ];
     if (words === '' || !chat) return withFound;
     const searching: PaletteItem = {

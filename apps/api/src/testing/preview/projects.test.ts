@@ -18,7 +18,15 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
     const due = at(task.due);
     if (due !== null) dated.set(due, (dated.get(due) ?? 0) + 1);
   }
+  const firstDue = open
+    .flatMap((task) => {
+      const due = at(task.due);
+      return due === null ? [] : [{ title: task.title, dueOn: due }];
+    })
+    .sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0))[0];
   return {
+    firstOpenTask: firstDue ?? null,
+    lastCompletedAt: null,
     dueOn: at(plan.due),
     items: tasks.length + stages.length,
     openItems: open.length + stages.filter((stage) => stage.done !== true).length,

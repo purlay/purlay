@@ -8,8 +8,12 @@
  * today, so a project made late is still late when somebody opens the preview, and not on track a week after it was seeded.
  * `PROJECT_PLANS` says what each project is meant to show; `projects.test.ts` holds each to the health function, so the words
  * printed for the preview are true.
+ *
+ * What the approved screens draw (design §6.26) is here too: the İzmir project keeps the key the design shows (`IZM`) and two
+ * statuses between to do and done, in their tones; tasks carry priorities; a finished task is finished on its due day (or the
+ * seed's day), so a done project reads "Finished" on the day its last task was, before or after its own due date.
  */
-import { PROJECT_NAME_MAX } from '@purlay/types';
+import { PROJECT_NAME_MAX, type WorkItemPriority } from '@purlay/types';
 import { systemClock, type Clock } from '../../platform/clock';
 import type { PreviewContext, PreviewSeeder } from './context';
 import { DEPARTING, ERASED, VIEWER, type PreviewUsername } from './people';
@@ -21,6 +25,9 @@ interface TaskPlan {
   readonly due?: number;
   readonly done?: true;
   readonly assignee?: PreviewUsername;
+  readonly priority?: WorkItemPriority;
+  /** One of the two statuses between to do and done, in a project that has them (`ProjectPlan.inReview`). */
+  readonly status?: 'doing' | 'review';
 }
 
 interface StagePlan extends TaskPlan {
@@ -29,6 +36,10 @@ interface StagePlan extends TaskPlan {
 
 export interface ProjectPlan {
   readonly name: string;
+  /** Its key, where it is not the one its name makes. */
+  readonly key?: string;
+  /** Statuses for work under way and in review between to do and done, each in its tone. */
+  readonly inReview?: true;
   /** What it is meant to show, as the health function says it: `projects.test.ts` holds it there. */
   readonly health: 'late' | 'at_risk' | 'on_track' | 'done';
   readonly lead?: PreviewUsername;
@@ -64,6 +75,8 @@ const EVERYBODY: readonly PreviewUsername[] = [
 export const PROJECT_PLANS: readonly ProjectPlan[] = [
   {
     name: 'Yeni şube açılışı — İzmir Alsancak',
+    key: 'IZM',
+    inReview: true,
     health: 'late',
     lead: 'ayse',
     start: -40,
@@ -74,23 +87,56 @@ export const PROJECT_PLANS: readonly ProjectPlan[] = [
         due: -25,
         done: true,
         tasks: [
-          { title: 'Üç adayı gez ve fotoğrafla', due: -30, done: true, assignee: 'ayse' },
-          { title: 'Kira tekliflerini karşılaştır', due: -27, done: true, assignee: 'gokhan' },
+          {
+            title: 'Üç adayı gez ve fotoğrafla',
+            due: -30,
+            done: true,
+            assignee: 'ayse',
+            priority: 'medium',
+          },
+          {
+            title: 'Kira tekliflerini karşılaştır',
+            due: -27,
+            done: true,
+            assignee: 'gokhan',
+            priority: 'high',
+          },
         ],
       },
       {
         title: 'Kira ve tadilat',
         due: -9,
         tasks: [
-          { title: 'Kira sözleşmesini imzala', due: -12, done: true, assignee: VIEWER },
-          { title: 'Elektrik tesisatını yeniletme', due: -6, assignee: 'ilker' },
-          { title: 'Zemin kaplaması için usta bul', assignee: 'cagla' },
+          {
+            title: 'Kira sözleşmesini imzala',
+            due: -12,
+            done: true,
+            assignee: VIEWER,
+            priority: 'high',
+          },
+          {
+            title: 'Tadilat firması seçimi',
+            due: -12,
+            assignee: 'ayse',
+            priority: 'high',
+            status: 'review',
+          },
+          {
+            title: 'Elektrik tesisatını yeniletme',
+            due: -6,
+            assignee: 'ilker',
+            priority: 'urgent',
+            status: 'doing',
+          },
+          { title: 'Zemin kaplaması için usta bul', assignee: 'cagla', priority: 'low' },
         ],
       },
       {
         title: 'Açılış',
         due: 25,
-        tasks: [{ title: 'Açılış davetiyelerini bas', due: 20, assignee: 'isil' }],
+        tasks: [
+          { title: 'Açılış davetiyelerini bas', due: 20, assignee: 'isil', priority: 'medium' },
+        ],
       },
     ],
   },
@@ -282,7 +328,28 @@ interface MadeProject {
     readonly glyph: string;
     readonly contains: boolean;
   }[];
+  readonly statuses: readonly MadeStatus[];
 }
+
+interface MadeStatus {
+  readonly id: string;
+  readonly name: string;
+  readonly category: 'open' | 'done';
+  readonly tone: string;
+  readonly glyph: string;
+}
+
+/** A status as a PUT keeps it: by its id, with what it is. */
+const kept = ({ id, name, category, tone, glyph }: MadeStatus): MadeStatus => ({
+  id,
+  name,
+  category,
+  tone,
+  glyph,
+});
+
+/** The names of the statuses an `inReview` project gains between to do and done. */
+const UNDER_WAY = { doing: 'Sürüyor', review: 'İncelemede' } as const;
 
 const makeProject = async (
   context: PreviewContext,
@@ -290,13 +357,25 @@ const makeProject = async (
   today: string,
   plan: ProjectPlan,
 ): Promise<MadeProject> => {
-  const project = (await context.expectOk(VIEWER, 'POST', `${base}/projects`, {
+  let project = (await context.expectOk(VIEWER, 'POST', `${base}/projects`, {
     templateId: 'simple-list',
     name: plan.name,
+    ...(plan.key === undefined ? {} : { key: plan.key }),
     ...(plan.lead === undefined ? {} : { leadId: idOf(context, plan.lead) }),
     ...(plan.start === undefined ? {} : { startsOn: dayFrom(today, plan.start) }),
     ...(plan.due === undefined ? {} : { dueOn: dayFrom(today, plan.due) }),
   })) as MadeProject;
+  if (plan.inReview === true) {
+    const [toDo, ...done] = project.statuses;
+    project = (await context.expectOk(VIEWER, 'PUT', `${base}/projects/${project.id}/statuses`, {
+      statuses: [
+        ...(toDo === undefined ? [] : [kept(toDo)]),
+        { name: UNDER_WAY.doing, category: 'open', tone: 'blue', glyph: 'half' },
+        { name: UNDER_WAY.review, category: 'open', tone: 'violet', glyph: 'three_quarters' },
+        ...done.map(kept),
+      ],
+    })) as MadeProject;
+  }
   if (plan.stages === undefined) return project;
   // A project with stages has a type that holds others, after the template's own task.
   return (await context.expectOk(VIEWER, 'PUT', `${base}/projects/${project.id}/types`, {
@@ -311,20 +390,53 @@ const makeItem = async (
   context: PreviewContext,
   base: string,
   today: string,
-  fields: { readonly projectId: string; readonly typeId?: string; readonly parentId?: string },
+  project: MadeProject,
+  fields: { readonly typeId?: string; readonly parentId?: string },
   plan: TaskPlan,
 ): Promise<string> => {
+  const status =
+    plan.status === undefined
+      ? undefined
+      : project.statuses.find((candidate) => candidate.name === UNDER_WAY[plan.status ?? 'doing']);
   const made = (await context.expectOk(VIEWER, 'POST', `${base}/work-items`, {
     title: plan.title,
+    projectId: project.id,
     ...fields,
     ...(plan.due === undefined ? {} : { dueOn: dayFrom(today, plan.due) }),
     ...(plan.assignee === undefined ? {} : { assigneeId: idOf(context, plan.assignee) }),
+    ...(plan.priority === undefined ? {} : { priority: plan.priority }),
+    ...(status === undefined ? {} : { statusId: status.id }),
   })) as { readonly id: string };
   return made.id;
 };
 
-const close = async (context: PreviewContext, base: string, id: string): Promise<void> => {
+/** The hour of a day things are finished at in the preview, in UTC: an afternoon in Istanbul and in London. */
+const FINISHED_AT_HOUR = 'T13:30:00.000Z';
+
+/**
+ * Finished on its due day when that is past, else on the seed's day: the instant the request is judged at, so its `completedAt`
+ * and its project's finish are days a person reads as when the work was done.
+ */
+const close = async (
+  context: PreviewContext,
+  base: string,
+  today: string,
+  id: string,
+  plan: TaskPlan,
+): Promise<void> => {
+  const day = plan.due !== undefined && plan.due <= 0 ? dayFrom(today, plan.due) : today;
+  context.at(new Date(`${day}${FINISHED_AT_HOUR}`));
   await context.expectOk(VIEWER, 'PATCH', `${base}/work-items/${id}`, { state: 'done' });
+};
+
+/** The earliest day a plan's work was finished on, or its start: the day its project and items are made, before any finish. */
+const madeOn = (today: string, plan: ProjectPlan): string => {
+  const tasks: readonly TaskPlan[] = [
+    ...(plan.tasks ?? []),
+    ...(plan.stages ?? []).flatMap((stage) => [stage, ...stage.tasks]),
+  ];
+  const offsets = tasks.flatMap((task) => (task.due === undefined ? [] : [task.due]));
+  return dayFrom(today, Math.min(plan.start ?? 0, ...offsets, 0) - 1);
 };
 
 /** Seeds Önizleme Atölyesi's projects against the wall clock's day (`clock`, the system's unless a test sets another). */
@@ -335,7 +447,10 @@ const seedProjectsAt =
     if (workspace === undefined) throw new Error('the preview has no Önizleme Atölyesi');
     const base = `/api/workspaces/${workspace.id}`;
     const today = clock.now().toISOString().slice(0, 10);
+    // The seed's clock as the items before left it, given back once the projects are made.
+    const resume = context.clock.now();
     for (const plan of PROJECT_PLANS) {
+      context.at(new Date(`${madeOn(today, plan)}T07:00:00.000Z`));
       const project = await makeProject(context, base, today, plan);
       const stageType = project.types.find((type) => type.contains)?.id;
       for (const stage of plan.stages ?? []) {
@@ -343,20 +458,15 @@ const seedProjectsAt =
           context,
           base,
           today,
-          { projectId: project.id, ...(stageType === undefined ? {} : { typeId: stageType }) },
+          project,
+          stageType === undefined ? {} : { typeId: stageType },
           stage,
         );
         for (const task of stage.tasks) {
-          const taskId = await makeItem(
-            context,
-            base,
-            today,
-            { projectId: project.id, parentId: stageId },
-            task,
-          );
-          if (task.done === true) await close(context, base, taskId);
+          const taskId = await makeItem(context, base, today, project, { parentId: stageId }, task);
+          if (task.done === true) await close(context, base, today, taskId, task);
         }
-        if (stage.done === true) await close(context, base, stageId);
+        if (stage.done === true) await close(context, base, today, stageId, stage);
         if (plan.refusedClose === stage.title) {
           const answer = await context.call(VIEWER, 'PATCH', `${base}/work-items/${stageId}`, {
             state: 'done',
@@ -371,8 +481,8 @@ const seedProjectsAt =
         }
       }
       for (const task of plan.tasks ?? []) {
-        const taskId = await makeItem(context, base, today, { projectId: project.id }, task);
-        if (task.done === true) await close(context, base, taskId);
+        const taskId = await makeItem(context, base, today, project, {}, task);
+        if (task.done === true) await close(context, base, today, taskId, task);
       }
       if (plan.archived === true) {
         await context.expectOk(VIEWER, 'PATCH', `${base}/projects/${project.id}`, {
@@ -380,6 +490,7 @@ const seedProjectsAt =
         });
       }
     }
+    context.at(resume);
     const shown = PROJECT_PLANS.filter((plan) => plan.archived !== true);
     const count = (health: ProjectPlan['health']): number =>
       shown.filter((plan) => plan.health === health).length;

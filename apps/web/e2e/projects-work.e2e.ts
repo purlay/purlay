@@ -27,9 +27,7 @@ const stageTitles = (page: Page): Promise<string[]> =>
   page
     .getByRole('main')
     .locator('[data-stage-row] button[aria-expanded]')
-    .evaluateAll((buttons) =>
-      buttons.map((button) => (button.textContent ?? '').replace(/\s*\d+$/, '')),
-    );
+    .evaluateAll((buttons) => buttons.map((button) => button.textContent.replace(/\s*\d+$/, '')));
 
 /** The panel of the item that is open. */
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
@@ -438,7 +436,7 @@ test.describe('work inside a project', () => {
     await expect(panel).toBeHidden();
     await expect(stageRow(page, 'Plan')).toContainText('0/0 done');
     await stageRow(page, 'Prepare')
-      .getByRole('button', { name: /under Prepare$/ })
+      .getByRole('button', { name: /^Prepare\s*\d+$/ })
       .click();
     await expect(itemRow(page, 'Taşınan iş')).toHaveAttribute('aria-level', '2');
     await itemRow(page, 'Taşınan iş')

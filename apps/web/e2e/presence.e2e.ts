@@ -11,6 +11,14 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { openNav } from './support';
 
+/** The person's own menu: their face at the rail's foot (the approved design), the navigation opened first where it is folded. */
+const accountOf = async (page: Page): Promise<Locator> => {
+  await openNav(page);
+  return page
+    .getByRole('navigation', { name: 'Places' })
+    .getByRole('button', { name: /^Account:/ });
+};
+
 /** People, in the sidebar wherever this width keeps it. */
 const people = async (page: Page): Promise<Locator> =>
   (await openNav(page)).getByRole('region', { name: 'People' });
@@ -28,9 +36,7 @@ test.describe('who is online', () => {
     await page.goto(made.path);
     // The person themselves, once connected: on their account menu's button, not as a row among the others (D-361).
     const section = await people(page);
-    await expect(
-      (await openNav(page)).getByRole('button', { name: /^Account:/ }).locator('[data-online]'),
-    ).toHaveCount(1);
+    await expect((await accountOf(page)).locator('[data-online]')).toHaveCount(1);
 
     const alice = await asPerson('alice');
     await alice.goto(made.path);
@@ -58,8 +64,7 @@ test.describe('who is online', () => {
     await expect(row.locator('[data-online]')).toHaveCount(1);
 
     /** Her own avatar, on the account menu's button: what the server tells her of herself. */
-    const own = async (): Promise<Locator> =>
-      (await openNav(alice)).getByRole('button', { name: /^Account:/ });
+    const own = async (): Promise<Locator> => await accountOf(alice);
     await expect((await own()).locator('[data-online]')).toHaveCount(1);
 
     // She chooses it from her account menu; the server tells the others, who see the ring — and her.

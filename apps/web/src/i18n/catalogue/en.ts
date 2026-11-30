@@ -2023,6 +2023,10 @@ export const en = {
   'projects.overview.stageDue': '{stage} · due {date}',
   'projects.overview.phoneDue': 'due {date}',
   'projects.overview.overdue': { one: '{count} overdue', other: '{count} overdue' },
+  'projects.overview.allArchived.title': 'Every project is archived',
+  'projects.overview.allArchived.body':
+    'Archived projects are kept out of the overview. They are listed under Archived in the sidebar.',
+  'projects.overview.allArchived.show': 'Show the archived projects',
   'projects.overview.count': { one: '{count} project', other: '{count} projects' },
   'projects.overview.noProject': {
     one: '{count} item has no project',

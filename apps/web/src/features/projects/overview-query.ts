@@ -3,8 +3,14 @@
  * so the sidebar's health marks are the overview's and never a second judgement. One request per day and workspace, shared by
  * whoever asks.
  */
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import type { ProjectOverview } from '@purlay/types';
+import {
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import type { ProjectOverview, ProjectPage } from '@purlay/types';
 import { useApi } from '../../data/api-provider';
 import { codeOf, useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -34,3 +40,29 @@ export const useOverviewFailure = (): ((failure: unknown) => string) => {
       ? t('projects.overview.error.clock')
       : describe(failure);
 };
+
+/**
+ * The archived projects, a page at a time, newest archived first: the sidebar's folded section reads them, and the Overview
+ * asks only whether there is one, when no project is in use, so "no projects yet" is never said over an archive. One cache.
+ */
+export const useArchivedProjects = (
+  enabled: boolean,
+): UseInfiniteQueryResult<InfiniteData<ProjectPage, string | undefined>> => {
+  const api = useApi();
+  const { workspace } = useWorkspace();
+  return useInfiniteQuery({
+    queryKey: keys.archivedProjects(workspace.id),
+    queryFn: ({ pageParam, signal }) =>
+      api.projects(
+        workspace.id,
+        { archived: true, ...(pageParam === undefined ? {} : { before: pageParam }) },
+        signal,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+  });
+};
+
+/** The id of the sidebar's Archived toggle, which the Overview sends focus to when every project is archived. */
+export const ARCHIVED_TOGGLE_ID = 'projects-sidebar-archived-toggle';

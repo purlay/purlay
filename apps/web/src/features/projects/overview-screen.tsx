@@ -11,11 +11,17 @@ import { itemInSearch, projectInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { ListColumn, ListHeader, ListSkeleton } from '../../ui/list-column';
+import { Button } from '../../ui/button';
 import { ErrorState, GlyphEmptyState } from '../../ui/states';
-import { NavToggle } from '../shell/nav';
+import { NavToggle, useNav } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { useCanDelete } from './item-change';
-import { useOverviewFailure, useProjectOverview } from './overview-query';
+import {
+  ARCHIVED_TOGGLE_ID,
+  useArchivedProjects,
+  useOverviewFailure,
+  useProjectOverview,
+} from './overview-query';
 import { ITEM_VIEWS } from './views/item-views';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
@@ -83,6 +89,19 @@ export const OverviewScreen = (): React.JSX.Element => {
       </Suspense>
     );
 
+  // With no project in use, "no projects yet" is said only where none is archived either: an archive is not nothing.
+  const none = overview.data !== undefined && rows.length === 0;
+  const archive = useArchivedProjects(none);
+  const allArchived = none && (archive.data?.pages[0]?.data.length ?? 0) > 0;
+  const nav = useNav();
+  /** To the sidebar's archive: open where the sidebar is an overlay, then focus on its Archived section. */
+  const showArchived = (): void => {
+    if (nav?.narrow === true) nav.setOpen(true);
+    setTimeout(() => {
+      document.getElementById(ARCHIVED_TOGGLE_ID)?.focus();
+    }, 0);
+  };
+
   let body: React.JSX.Element;
   if (overview.isPending) {
     body = <ListSkeleton label={t('projects.overview.loading')} />;
@@ -107,12 +126,26 @@ export const OverviewScreen = (): React.JSX.Element => {
           </Suspense>
         )}
         {itemSection}
-        <GlyphEmptyState
-          glyph="table"
-          tone="accent"
-          title={t('projects.overview.empty.title')}
-          body={t('projects.overview.empty.body')}
-        />
+        {allArchived ? (
+          <GlyphEmptyState
+            glyph="archive"
+            tone="accent"
+            title={t('projects.overview.allArchived.title')}
+            body={t('projects.overview.allArchived.body')}
+            action={
+              <Button variant="secondary" onClick={showArchived}>
+                {t('projects.overview.allArchived.show')}
+              </Button>
+            }
+          />
+        ) : (
+          <GlyphEmptyState
+            glyph="table"
+            tone="accent"
+            title={t('projects.overview.empty.title')}
+            body={t('projects.overview.empty.body')}
+          />
+        )}
         <NoProjectLine count={overview.data.noProjectCount} />
       </>
     );

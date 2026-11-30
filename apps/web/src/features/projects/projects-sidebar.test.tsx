@@ -286,6 +286,49 @@ describe('the workspace menu where chat is not run', () => {
   });
 });
 
+describe('every project archived', () => {
+  const allArchived = (): Api =>
+    serving(['chat', 'projects'], {
+      projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+      projects: () =>
+        Promise.resolve({
+          data: [anArchived(1, 'Yaz kampanyası'), anArchived(2, 'Eski intranet')],
+          nextCursor: null,
+        }),
+    });
+
+  test('the Overview and the sidebar say they are all archived, not that there are none, and lead to them', async () => {
+    const view = await visit('/w/acme/projects', allArchived());
+    const main = view.getByRole('main');
+    expect(within(main).queryByRole('heading', { name: 'No projects yet' })).toBeNull();
+    expect(within(main).getByRole('heading', { name: 'Every project is archived' })).toBeDefined();
+    const sidebar = sidebarOf(view);
+    expect(within(sidebar).queryByText('No projects yet')).toBeNull();
+    expect(within(sidebar).getByText('Every project is archived')).toBeDefined();
+    // The archived section is open, its names there.
+    const toggle = within(sidebar).getByRole('button', { name: 'Archived' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(within(sidebar).getByText('Yaz kampanyası')).toBeDefined();
+    await person().click(within(main).getByRole('button', { name: 'Show the archived projects' }));
+    await settle();
+    expect(document.activeElement === toggle).toBe(true);
+    await expectNoAxeViolations(main);
+  });
+
+  test('with none archived either, it is the empty state as before', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+      }),
+    );
+    expect(
+      within(view.getByRole('main')).getByRole('heading', { name: 'No projects yet' }),
+    ).toBeDefined();
+  });
+});
+
 describe('the Overview', () => {
   test('with no project in use: the empty state, and the line to the items with no project', async () => {
     const view = await visit(

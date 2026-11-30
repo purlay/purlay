@@ -2028,6 +2028,10 @@ export const tr = {
   'projects.overview.stageDue': '{stage} · son tarih {date}',
   'projects.overview.phoneDue': 'son tarih {date}',
   'projects.overview.overdue': { other: '{count} iş gecikti' },
+  'projects.overview.allArchived.title': 'Tüm projeler arşivlendi',
+  'projects.overview.allArchived.body':
+    'Arşivlenen projeler genel bakışta gösterilmez. Kenar çubuğunda Arşivlenenler altında listelenir.',
+  'projects.overview.allArchived.show': 'Arşivlenen projeleri göster',
   'projects.overview.count': { other: '{count} proje' },
   'projects.overview.noProject': { other: '{count} işin projesi yok' },
   'projects.health.late': 'Gecikmiş',

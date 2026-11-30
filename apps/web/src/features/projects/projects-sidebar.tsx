@@ -12,11 +12,8 @@
  * Loaded from the manifest's `sidebar` (a chunk of its own); the shell carries none of it.
  */
 import { useMemo, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { Icon, type GlyphName } from '../../components/icon';
-import { useApi } from '../../data/api-provider';
 import { useDescribeFailure } from '../../data/failure';
-import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
 import type { RouteName } from '../../router/routes';
@@ -27,7 +24,12 @@ import { navRowAwayClasses, navRowClasses, navRowHereClasses } from '../../ui/na
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkspace } from '../shell/workspace';
 import { HealthMark } from './health';
-import { useOverviewFailure, useProjectOverview } from './overview-query';
+import {
+  ARCHIVED_TOGGLE_ID,
+  useArchivedProjects,
+  useOverviewFailure,
+  useProjectOverview,
+} from './overview-query';
 
 const headingClasses = 'px-2 text-caption font-semibold text-nav-ink-muted';
 
@@ -121,20 +123,8 @@ const ProjectRow = ({
 /** The archived projects, asked for only when the section is opened, a page at a time. */
 const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React.JSX.Element => {
   const { t } = useI18n();
-  const api = useApi();
-  const { workspace } = useWorkspace();
   const describe = useDescribeFailure();
-  const archived = useInfiniteQuery({
-    queryKey: keys.archivedProjects(workspace.id),
-    queryFn: ({ pageParam, signal }) =>
-      api.projects(
-        workspace.id,
-        { archived: true, ...(pageParam === undefined ? {} : { before: pageParam }) },
-        signal,
-      ),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
+  const archived = useArchivedProjects(true);
   const names = useMemo(
     () =>
       (archived.data?.pages ?? [])
@@ -188,7 +178,12 @@ const ProjectsSidebar = (): React.JSX.Element => {
   const { t, locale } = useI18n();
   const overview = useProjectOverview();
   const failure = useOverviewFailure();
-  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [archivedAsked, setArchivedOpen] = useState<boolean | null>(null);
+  const none = overview.data?.rows.length === 0;
+  // With no project in use, whether any is archived decides what the list says, and opens the archive where one is.
+  const archive = useArchivedProjects(none);
+  const allArchived = none && (archive.data?.pages[0]?.data.length ?? 0) > 0;
+  const archivedOpen = archivedAsked ?? allArchived;
   // By name, as the person's language sorts: `İ` and `ı` where Turkish puts them.
   const collator = useMemo(() => new Intl.Collator(locale, { sensitivity: 'base' }), [locale]);
   const rows = useMemo(
@@ -211,7 +206,7 @@ const ProjectsSidebar = (): React.JSX.Element => {
   } else if (rows.length === 0) {
     projects = (
       <p className="px-2 py-1 text-caption text-nav-ink-muted">
-        {t('projects.overview.empty.title')}
+        {t(allArchived ? 'projects.overview.allArchived.title' : 'projects.overview.empty.title')}
       </p>
     );
   } else {
@@ -250,8 +245,9 @@ const ProjectsSidebar = (): React.JSX.Element => {
             type="button"
             aria-expanded={archivedOpen}
             aria-controls="projects-sidebar-archived"
+            id={ARCHIVED_TOGGLE_ID}
             onClick={() => {
-              setArchivedOpen((open) => !open);
+              setArchivedOpen(!archivedOpen);
             }}
             className={cn(
               headingClasses,

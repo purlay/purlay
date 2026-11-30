@@ -60,6 +60,8 @@ export const summarize = async (context: PreviewContext, origin: string): Promis
   if (rich === undefined) throw new Error('Önizleme Atölyesi was not made');
   const items = await everyItem(context, rich.id);
   // The projects as the overview answers them, after the departures, against the wall clock's day: what the plans said, read back.
+  // The server judges `today` against its own clock, which is the seed's: moved to the wall clock's instant for this read.
+  context.at(systemClock.now());
   const today = systemClock.now().toISOString().slice(0, 10);
   const overview = (await context.expectOk(
     VIEWER,

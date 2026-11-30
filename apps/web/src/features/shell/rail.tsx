@@ -46,7 +46,10 @@ const DoorLink = ({
       className={railDoorClasses(current)}
     >
       <Icon name={entry.glyph} size="lg" />
-      <span className="max-w-full text-caption">{t(entry.label)}</span>
+      {/* A name longer than the door wraps, hyphenated in the page's language, rather than run into the rail's edge. */}
+      <span className="max-w-full px-1 text-center text-caption break-words hyphens-auto">
+        {t(entry.label)}
+      </span>
     </Link>
   );
 };

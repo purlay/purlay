@@ -75,6 +75,7 @@ import {
   ExternalLink,
   File,
   FileText,
+  FolderKanban,
   Flag,
   Forward,
   GitMerge,
@@ -176,7 +177,8 @@ const glyphs = {
   ...itemGlyphs,
   channel: Hash,
   channels: MessagesSquare,
-  projects: CircleDot,
+  /** The projects product's door: a folder of work on a board, apart from chat's bubbles and the item's dot. */
+  projects: FolderKanban,
   inbox: Inbox,
   'private-channel': Lock,
   search: Search,

@@ -49,7 +49,7 @@ for no benefit at this size; what the person arranges about the sidebar is what 
  └────┴──────────────────┴────────────────────────────────────────────────┴─────────┘
 ```
 
-- **Rail (56px)** — not the workspace, which heads the sidebar beside it (D-206); channels, the
+- **Rail (72px)** — not the workspace, which heads the sidebar beside it (D-206); channels, the
   inbox (a dot while anything needs you — the same fact as the mention badges, D-106, so in Deep Work
   it is not drawn, as they are not, D-15), open
   questions (a neutral count: they are the team's, not a summons), search, and **saved** — the

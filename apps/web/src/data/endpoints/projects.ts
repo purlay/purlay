@@ -19,6 +19,7 @@ import {
   type UpdateWorkItemRequest,
   type WorkItemQuery,
 } from '@purlay/types';
+import { Type } from '@sinclair/typebox';
 import type { Http } from '../http';
 import { at, options } from './request';
 
@@ -121,6 +122,12 @@ export interface ProjectsApi {
   ) => Promise<WorkItemFollow>;
 }
 
+/** A change's answer as a server of any version gives it: an older one leaves `previousUpdatedBy` out (a rolling upgrade). */
+const ChangeAnswer = Type.Object({
+  ...ChangedWorkItem.properties,
+  previousUpdatedBy: Type.Optional(ChangedWorkItem.properties.previousUpdatedBy),
+});
+
 const projectPath = (workspaceId: string, projectId: string): string =>
   `/api/workspaces/${at(workspaceId)}/projects/${at(projectId)}`;
 const itemPath = (workspaceId: string, itemId: string): string =>
@@ -149,12 +156,15 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       options({ body: input }),
     ),
   updateWorkItem: (workspaceId, itemId, input) =>
-    http.request(
-      'PATCH',
-      `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`,
-      ChangedWorkItem,
-      options({ body: input }),
-    ),
+    http
+      .request(
+        'PATCH',
+        `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`,
+        ChangeAnswer,
+        options({ body: input }),
+      )
+      // A server older than `previousUpdatedBy` answers the item alone: nobody is known to have changed it before.
+      .then((answer) => ({ ...answer, previousUpdatedBy: answer.previousUpdatedBy ?? null })),
   deleteWorkItem: (workspaceId, itemId) =>
     http.send('DELETE', `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`, options()),
   projectOverview: (workspaceId, today, signal) =>

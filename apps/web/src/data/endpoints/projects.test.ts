@@ -97,6 +97,11 @@ describe('the projects endpoints', () => {
         body: { state: 'done' },
       },
     ]);
+    // A server older than the field answers the item alone: taken as nobody known.
+    const older = harness({ ...item, state: 'done' });
+    expect((await older.api.updateWorkItem(ID, ITEM, { state: 'done' })).previousUpdatedBy).toBe(
+      null,
+    );
     const remove = harness(null, 204);
     await remove.api.deleteWorkItem(ID, ITEM);
     expect(remove.calls).toEqual([

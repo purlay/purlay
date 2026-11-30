@@ -2310,7 +2310,8 @@ export const en = {
   'projects.list.deleteFailed': 'Some items were not deleted.',
   'projects.list.daysOverdue': { one: '{count} day overdue', other: '{count} days overdue' },
   'projects.list.emptyTitle': '{name} has no items yet',
-  'projects.list.emptyBody': 'Add the first item, or a stage to group items under. Health shows once something has a due date.',
+  'projects.list.emptyBody':
+    'Add the first item, or a stage to group items under. Health shows once something has a due date.',
   'projects.work.refused.openItems': 'Finish its items, or mark them not needed, first.',
   'projects.work.refused.openSubItems': 'Finish its sub-items first.',
   'projects.work.refused.parentDone': 'What it is under is done. Reopen that first.',

@@ -84,6 +84,22 @@ describe('the frame', () => {
     expect(main.getAttribute('tabindex')).toBe('-1');
   });
 
+  test('a channel’s address skips to the conversation where chat runs, and to the content where it does not', async () => {
+    const chat = await mounted(`/w/acme/c/${IDS.api}`, signedIn());
+    expect(chat.getByRole('link', { name: 'Skip to the conversation' })).toBeDefined();
+    chat.unmount();
+    const projects = await mounted(
+      `/w/acme/c/${IDS.api}`,
+      aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+      }),
+    );
+    expect(projects.getByRole('link', { name: 'Skip to the content' })).toBeDefined();
+    expect(projects.queryByRole('link', { name: 'Skip to the conversation' })).toBeNull();
+    projects.unmount();
+  });
+
   test('has its toast region ready before any toast', async () => {
     const { getByRole } = await mounted('/sign-in');
     expect(getByRole('status')).toBeDefined();

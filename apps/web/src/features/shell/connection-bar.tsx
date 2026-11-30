@@ -21,12 +21,17 @@ import {
   useDegraded,
   useEngine,
 } from '../../realtime/realtime-provider';
+import { isModuleMatch, moduleOf } from '../../router/routes';
+import { useRoute } from '../../router/router-provider';
 import { useRunsIfAny } from '../session/session';
 
 export const ConnectionBar = (): React.JSX.Element | null => {
   const { t } = useI18n();
-  // The sends that wait for the connection are chat's: without it there is nothing to promise.
-  const chat = useRunsIfAny('chat');
+  // The sends that wait for the connection are chat's: without it, or on another module's screen, where nothing is sent and
+  // a change that fails says so itself, there is nothing to promise.
+  const { match } = useRoute();
+  const screenModule = isModuleMatch(match) ? moduleOf(match.name) : null;
+  const chat = useRunsIfAny('chat') && (screenModule === null || screenModule === 'chat');
   const status = useConnectionStatus();
   const degraded = Object.keys(useDegraded()).length;
   const engine = useEngine();

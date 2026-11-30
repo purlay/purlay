@@ -83,6 +83,24 @@ describe('the connection bar', () => {
     expect(bar(view)?.textContent).toBe('Reconnecting…');
   });
 
+  test('on a screen of projects beside chat, says it is reconnecting and promises no message: none is sent there', async () => {
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/projects',
+      api: aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+      }),
+    });
+    await settle();
+    act(() => {
+      view.world.sockets.open();
+    });
+    act(() => {
+      view.world.sockets.sockets.at(-1)?.handlers.closed(CLOSE_CODES.RESTARTING);
+    });
+    expect(bar(view)?.textContent).toBe('Reconnecting…');
+  });
+
   /**
    * #347: open and lost before the page had drawn it as open — under load, the first frame can arrive
    * before React renders the open state — is still a connection that was open and is now lost.

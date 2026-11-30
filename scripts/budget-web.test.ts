@@ -313,8 +313,18 @@ describe("where each module's code is", () => {
     expect(sources['chat']).toContain('features/chat/composer/composer.tsx');
     expect(sources['chat']).toContain('features/chat/threads/thread.tsx');
     expect(sources['projects']).toEqual([
+      'features/projects/health.tsx',
       'features/projects/issues-redirect.tsx',
+      'features/projects/item-change.ts',
       'features/projects/no-project-screen.tsx',
+      'features/projects/overview-query.ts',
+      'features/projects/overview-screen.tsx',
+      'features/projects/projects-sidebar.tsx',
+      'features/projects/today.ts',
+      'features/projects/views/item-views.ts',
+      'features/projects/views/list-view.tsx',
+      'features/projects/views/view-tabs.tsx',
+      'features/projects/work-item-text.ts',
     ]);
     // The manifest and the tests are not held, nor what the shell imports with a listed reason or what that imports.
     expect(sources['chat']?.some((file) => file.endsWith('manifest.ts'))).toBe(false);
@@ -383,7 +393,9 @@ describe("where each module's code is", () => {
       aShell([], 'x', incompressible((MODULE_BYTES['projects'] ?? 0) + 2_000)),
     );
     expect(projects).toHaveLength(1);
-    expect(projects[0]).toContain("over the projects module's 3.00 KB bound");
+    expect(projects[0]).toContain(
+      `over the projects module's ${((MODULE_BYTES['projects'] ?? 0) / 1024).toFixed(2)} KB bound`,
+    );
   });
 
   test('a module with no bound, and a manifest that loads no entry, are named', () => {

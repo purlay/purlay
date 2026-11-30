@@ -6,7 +6,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { keys } from '../../data/keys';
 import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
-import { Button } from '../../ui/button';
+import { cn } from '../../ui/cn';
+import { workButtonClasses } from './parts/work-button';
+import { WorkGlyph } from './parts/work-glyph';
 import { useToast } from '../../ui/toast';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectsApi } from './projects-api';
@@ -34,17 +36,31 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
   });
   const following = follow.data?.following ?? false;
   return (
-    <Button
-      variant={following ? 'secondary' : 'ghost'}
-      glyph={following ? 'notify-all' : 'notifications'}
+    <button
+      type="button"
       aria-pressed={following}
-      busy={set.isPending}
-      disabled={follow.data === undefined}
+      aria-label={t(following ? 'projects.follow.following' : 'projects.follow.follow')}
+      aria-busy={set.isPending || undefined}
+      disabled={follow.data === undefined || set.isPending}
       onClick={() => {
         set.mutate(!following);
       }}
+      className={cn(
+        // Following is said in the accent, as the design's pressed eye is; the ghost's own ink otherwise.
+        following
+          ? workButtonClasses('ghost').replace(
+              'text-ink-secondary hover:bg-button-hover hover:text-ink',
+              'text-accent-text hover:bg-button-hover',
+            )
+          : workButtonClasses('ghost'),
+        'h-sub-row',
+      )}
     >
-      {t(following ? 'projects.follow.following' : 'projects.follow.follow')}
-    </Button>
+      <WorkGlyph name="eye" />
+      {/* On a phone the eye says it alone; the name is the button's at every width. */}
+      <span aria-hidden="true" className="max-phone:hidden">
+        {t(following ? 'projects.follow.following' : 'projects.follow.follow')}
+      </span>
+    </button>
   );
 };

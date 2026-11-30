@@ -16,20 +16,21 @@ import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { useArrivals } from '../../ui/arrival';
-import { Avatar } from '../../ui/avatar';
-import { Button } from '../../ui/button';
 import { cn } from '../../ui/cn';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { EXTERNAL_LINK } from '../../ui/external-link';
-import { IconButton } from '../../ui/icon-button';
-import { Skeleton } from '../../ui/skeleton';
+import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useToast } from '../../ui/toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
+import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectsApi } from './projects-api';
 import { characters } from './work-item-text';
+import { Face } from './parts/face';
+import { WorkButton, WorkIconButton } from './parts/work-button';
+import { WorkGlyph } from './parts/work-glyph';
 
 const MENTION = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/gi;
 const LINK = /(https?:\/\/[^\s<>]+[^\s<>.,;:!?)\]'"’”])/g;
@@ -80,16 +81,16 @@ const Body = ({
   const { t } = useI18n();
   const parts = body.split(MENTION);
   return (
-    <p className="text-body break-words whitespace-pre-wrap text-ink">
+    <p className="m-0 mt-0-5 text-comment break-words whitespace-pre-wrap text-ink">
       {parts.map((part, at) => {
         if (at % 2 === 1) {
-          const person = members.find((member) => member.user.id === part)?.user;
+          const member = members.find((each) => each.user.id === part);
           return (
             <span
               key={String(at)}
-              className="rounded-sm bg-accent-subtle px-1 font-medium text-accent-text"
+              className="inline-flex items-center rounded-check bg-pill-blue-bg px-1-25 font-medium text-pill-blue-ink"
             >
-              {`@${person?.displayName ?? t('projects.comments.former')}`}
+              {`@${member === undefined ? t('projects.comments.former') : member.user.displayName}`}
             </span>
           );
         }
@@ -188,7 +189,11 @@ export const Composer = ({
   };
 
   const send = (): void => {
-    if (busy || body === '' || problem !== null) return;
+    if (body === '') {
+      field.current?.focus();
+      return;
+    }
+    if (busy || problem !== null) return;
     setBusy(true);
     void onSend(body).then((sent) => {
       setBusy(false);
@@ -204,7 +209,7 @@ export const Composer = ({
   const named = picked.filter((person) => text.includes(`@${person.name}`));
   return (
     <form
-      className="relative flex flex-col gap-2"
+      className="relative mt-4 rounded-xl border-hairline border-table-border bg-field px-3 py-2-5 transition duration-hover ease-standard focus-within:border-accent focus-within:bg-table-surface focus-within:shadow-comment-focus"
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -268,10 +273,7 @@ export const Composer = ({
             send();
           }
         }}
-        className={cn(
-          'field-sizing-content min-h-16 w-full resize-none rounded-lg border-hairline bg-table-page px-3 py-2 text-body text-ink placeholder:text-ink-placeholder max-narrow:text-title max-narrow:font-normal',
-          problem === null ? 'border-table-border focus:border-border-strong' : 'border-danger',
-        )}
+        className="block field-sizing-content min-h-composer-field w-full resize-none bg-transparent p-0-5 text-comment text-ink outline-none placeholder:text-ink-tertiary"
       />
       <VisuallyHidden>
         <span id={`${id}-keys`}>{t('projects.comments.keys')}</span>
@@ -281,7 +283,7 @@ export const Composer = ({
           id={`${id}-people`}
           role="listbox"
           aria-label={t('projects.comments.suggestions')}
-          className="absolute inset-x-0 bottom-full z-popover mb-1 flex flex-col overflow-hidden rounded-lg border-hairline border-table-border bg-surface-100 py-1 shadow-float"
+          className="absolute inset-x-0 bottom-full z-popover m-0 mb-1 flex list-none flex-col overflow-hidden rounded-xl bg-table-surface p-1 shadow-float-edge"
         >
           {suggestions.map((member, at) => (
             <li
@@ -294,23 +296,26 @@ export const Composer = ({
                 pick(member);
               }}
               className={cn(
-                'flex cursor-default items-center gap-2 px-3 py-1 text-body text-ink',
-                at === active && 'bg-table-selected',
+                'flex h-control cursor-default items-center gap-2-5 rounded-md px-2-5 text-control font-normal text-ink',
+                at === active && 'bg-table-hover',
               )}
             >
-              <Avatar size="sm" name={member.user.displayName} username={member.user.username} />
+              <Face name={member.user.displayName} username={member.user.username} size="sm" />
               <span className="truncate">{member.user.displayName}</span>
-              <span className="truncate text-caption text-ink-muted">@{member.user.username}</span>
+              <span className="truncate text-fine text-ink-tertiary">@{member.user.username}</span>
             </li>
           ))}
         </ul>
       )}
       {named.length > 0 && (
-        <ul className="flex flex-wrap gap-1" aria-label={t('projects.comments.suggestions')}>
+        <ul
+          className="m-0 mt-1 flex list-none flex-wrap gap-1 p-0"
+          aria-label={t('projects.comments.suggestions')}
+        >
           {named.map((person) => (
             <li
               key={person.id}
-              className="rounded-sm bg-accent-subtle px-1 text-caption font-medium text-accent-text"
+              className="inline-flex items-center rounded-check bg-pill-blue-bg px-1-25 text-pill text-pill-blue-ink"
             >
               {`@${person.name}`}
             </li>
@@ -318,24 +323,49 @@ export const Composer = ({
         </ul>
       )}
       {problem !== null && (
-        <p id={`${id}-problem`} role="alert" className="text-caption text-table-danger-text">
+        <p id={`${id}-problem`} role="alert" className="m-0 mt-1 text-meta text-pill-red-ink">
           {problem}
         </p>
       )}
-      <div className="flex justify-end gap-2">
-        {onCancel !== undefined && (
-          <Button variant="ghost" onClick={onCancel}>
-            {t('common.cancel')}
-          </Button>
-        )}
-        <Button
-          type="submit"
-          variant="primary"
-          busy={busy}
-          disabled={body === '' || problem !== null}
+      <div className="mt-1 flex items-center gap-1-5 text-fine-loose text-ink-tertiary">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            const at = field.current?.selectionStart ?? text.length;
+            const before = text.slice(0, at);
+            const insert = before === '' || /\s$/u.test(before) ? '@' : ' @';
+            const next = before + insert + text.slice(at);
+            setText(next);
+            setClosed(false);
+            const caretAt = at + insert.length;
+            setCaret(caretAt);
+            requestAnimationFrame(() => {
+              field.current?.focus();
+              field.current?.setSelectionRange(caretAt, caretAt);
+            });
+          }}
+          className="inline-flex items-center gap-1-5 rounded-sm hover:text-ink"
         >
-          {submitLabel}
-        </Button>
+          <WorkGlyph name="mentions" size="sm" />
+          {t('projects.comments.mention')}
+        </button>
+        <span className="ml-auto flex items-center gap-2">
+          {onCancel !== undefined && (
+            <WorkButton tier="ghost" small onClick={onCancel}>
+              {t('common.cancel')}
+            </WorkButton>
+          )}
+          <WorkButton
+            type="submit"
+            tier="primary"
+            small
+            aria-busy={busy || undefined}
+            disabled={busy || problem !== null}
+          >
+            {submitLabel}
+          </WorkButton>
+        </span>
       </div>
     </form>
   );
@@ -363,36 +393,39 @@ const CommentRow = ({
   const author = members.find((member) => member.user.id === comment.authorId)?.user;
   const mine = comment.authorId === user.id;
   const mayDelete = mine || role === 'owner' || role === 'admin';
-  const time = format.time(comment.createdAt, new Date());
+  const time = format.time(comment.createdAt, systemClock.now());
   const reread = (): Promise<void> =>
     client.invalidateQueries({
       queryKey: [...keys.workItems(workspace.id), 'comments', comment.itemId],
     });
   return (
-    <li {...arrival} className="group flex gap-3 rounded-lg px-1 py-2 data-arrived:animate-arrive">
+    <li {...arrival} className="group flex list-none gap-2-5 data-arrived:animate-arrive">
       {author === undefined ? (
-        <span aria-hidden="true" className="size-avatar shrink-0 rounded-pill bg-surface-200" />
+        <span aria-hidden="true" className="size-face-md shrink-0 rounded-pill bg-surface-well" />
       ) : (
-        <Avatar name={author.displayName} username={author.username} />
+        <Face name={author.displayName} username={author.username} size="lg" />
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-baseline gap-2">
-          <span className="truncate text-label text-ink">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2 text-control font-semibold">
+          <span className="truncate text-ink">
             {author?.displayName ??
               (comment.authorId === null
                 ? t('projects.comments.unknownAuthor')
                 : t('projects.comments.former'))}
           </span>
-          <time dateTime={comment.createdAt} className="text-caption text-ink-muted tabular-nums">
+          <time dateTime={comment.createdAt} className="text-fine text-ink-tertiary tabular-nums">
             {time}
           </time>
           {comment.editedAt !== null && (
-            <span className="text-caption text-ink-muted">{t('projects.comments.edited')}</span>
+            <span className="text-fine font-normal text-ink-tertiary">
+              {t('projects.comments.edited')}
+            </span>
           )}
-          <span className="ml-auto flex opacity-0 transition-opacity duration-hover ease-standard group-focus-within:opacity-100 group-hover:opacity-100 max-narrow:opacity-100">
+          <span className="ml-auto flex self-center opacity-0 transition-opacity duration-hover ease-standard group-focus-within:opacity-100 group-hover:opacity-100 max-narrow:opacity-100">
             {mine && comment.kind === 'comment' && !editing && (
-              <IconButton
-                size="tool"
+              <WorkIconButton
+                size="xs"
+                glyphSize="sm"
                 label={t('projects.comments.editOf', { time })}
                 glyph="edit"
                 onClick={() => {
@@ -401,10 +434,11 @@ const CommentRow = ({
               />
             )}
             {mayDelete && comment.kind === 'comment' && (
-              <IconButton
-                size="tool"
+              <WorkIconButton
+                size="xs"
+                glyphSize="sm"
                 label={t('projects.comments.deleteOf', { time })}
-                glyph="delete"
+                glyph="trash"
                 onClick={() => {
                   setAsking(true);
                 }}
@@ -457,12 +491,51 @@ const CommentRow = ({
   );
 };
 
+/** The item's making, as the first line of its activity: who made it and when. */
+const Created = ({
+  by,
+  at,
+  members,
+}: {
+  readonly by: string | null;
+  readonly at: string;
+  readonly members: readonly WorkspaceMember[];
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const maker = members.find((member) => member.user.id === by)?.user;
+  const name =
+    maker?.displayName ??
+    (by === null ? t('projects.comments.unknownAuthor') : t('projects.comments.former'));
+  const day = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
+    new Date(at),
+  );
+  const [before = '', after = ''] = t('projects.panel.created', {
+    name: '\u0000',
+    date: day,
+  }).split('\u0000');
+  return (
+    <li className="flex list-none items-center gap-2-5 pl-1 text-control font-normal text-ink-tertiary">
+      <span aria-hidden="true" className="grid w-5 place-items-center text-ink-faint">
+        <WorkGlyph name="edit" size="sm" />
+      </span>
+      <span>
+        {before}
+        <b className="font-medium text-ink-secondary">{name}</b>
+        {after}
+      </span>
+    </li>
+  );
+};
+
 const ItemComments = ({
   itemId,
   members,
+  created,
 }: {
   readonly itemId: string;
   readonly members: readonly WorkspaceMember[];
+  /** Who made the item and when, once its whole record is read. */
+  readonly created: { readonly by: string | null; readonly at: string } | null;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -486,30 +559,30 @@ const ItemComments = ({
     itemId,
   );
   return (
-    <section aria-labelledby={`comments-${itemId}`} className="flex flex-col gap-3">
-      <h3 id={`comments-${itemId}`} className="text-caption font-semibold text-ink-muted">
-        {t('projects.comments.title')}
-      </h3>
+    <div>
       {pages.isPending ? (
-        <Skeleton />
+        <LoadingStatus label={t('projects.comments.loading')} className="flex flex-col gap-3">
+          <Skeleton />
+          <Skeleton />
+        </LoadingStatus>
       ) : pages.isError && pages.data === undefined ? (
         <div role="alert" className="flex flex-col items-start gap-2">
-          <p className="text-caption text-table-danger-text">
+          <p className="m-0 text-meta text-pill-red-ink">
             {`${t('projects.comments.error')}. ${describe(pages.error)}`}
           </p>
-          <Button
-            variant="secondary"
+          <WorkButton
+            small
+            glyph="refresh"
             onClick={() => {
               void pages.refetch();
             }}
           >
             {t('common.retry')}
-          </Button>
+          </WorkButton>
         </div>
-      ) : comments.length === 0 ? (
-        <p className="text-caption text-ink-muted">{t('projects.comments.empty')}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul aria-label={t('projects.comments.title')} className="m-0 flex flex-col gap-4 p-0">
+          {created !== null && <Created by={created.by} at={created.at} members={members} />}
           {comments.map((comment) => (
             <CommentRow
               key={comment.id}
@@ -521,15 +594,17 @@ const ItemComments = ({
         </ul>
       )}
       {pages.hasNextPage && (
-        <Button
-          variant="ghost"
-          busy={pages.isFetchingNextPage}
+        <WorkButton
+          tier="ghost"
+          small
+          className="mt-2 -ml-2-5"
+          disabled={pages.isFetchingNextPage}
           onClick={() => {
             void pages.fetchNextPage();
           }}
         >
           {t('projects.comments.more')}
-        </Button>
+        </WorkButton>
       )}
       <Composer
         members={members}
@@ -549,7 +624,7 @@ const ItemComments = ({
           }
         }}
       />
-    </section>
+    </div>
   );
 };
 

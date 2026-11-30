@@ -62,7 +62,7 @@ const chosen = projects.filter((definition) => only === '' || definition.name ==
  * after the suite, on one worker, so no other test competes for the machine while they measure. Unset,
  * everything runs, as it always has. A value that is neither refuses to run.
  */
-const MEASURING = ['**/performance.e2e.ts', '**/feed-scale.e2e.ts'];
+const MEASURING = ['**/performance.e2e.ts', '**/feed-scale.e2e.ts', '**/chat-feed-motion.e2e.ts'];
 const PERFORMANCE_MODES = ['', 'skip', 'only'];
 const performanceMode = process.env['PURLAY_E2E_PERFORMANCE'] ?? '';
 if (!PERFORMANCE_MODES.includes(performanceMode)) {

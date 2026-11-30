@@ -43,6 +43,8 @@ their platform does. The word is the same.
 | Overview, My work | Overview, My work | Genel bakış, İşlerim | Sidebar entries |
 | Lead, due date | Lead, Due | Sorumlu, Son tarih | |
 | Status (of an item) | Status | Durum | Set by a person |
+| Key (of a project, an item) | Key | Anahtar | `IZM`, `IZM-14`: capitals and digits, the same in both languages (design §6.26) |
+| Priority | Priority: Urgent, High, Medium, Low, None | Öncelik: Acil, Yüksek, Orta, Düşük, Yok | Set by a person; *None* is every item's until then (design §6.26) |
 | Health (of a project) | Health | Gidişat | Derived; never *Durum* |
 | Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |
 | Board, List, Calendar | Board, List, Calendar | Pano, Liste, Takvim | A project's views |

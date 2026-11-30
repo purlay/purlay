@@ -1073,7 +1073,7 @@ Under `/api/workspaces/:workspaceId/`, as §6.6: membership guard, `atomicallyOn
 |---|---|---|
 | `work-items` | `POST`, `PATCH :itemId` gain `startsOn`, `estimateMinutes`, `remainingMinutes` (`null` to derive), `parentId` at any allowed depth, and on `PATCH` `override: { reason }` | §6.11–§6.13; `override` only on a finishing change of a blocked item, by the rights of §6.7 |
 | `work-items` | `GET` rows gain `depth`, `startsOn`, `estimateMinutes`, `remainingMinutes`, `loggedMinutes`, `childCount`, `blocked`, `completedAt`; filters `depth`, `blocked=true`, `starts_from`/`starts_to`; `order=start` | for the keyset lists (My work, No project, a calendar month); `childCount` and `blocked` from two grouped reads over the page's ids, never per row |
-| `projects/:projectId/items` | `GET` | **(after review, from M3)** the project's **snapshot**: every item in the compact shape (`id, parentId, depth, typeId, title, state, statusId, assigneeId, startsOn, dueOn, estimateMinutes, remainingMinutes, loggedMinutes, completedAt, updatedAt, updatedBy`; no body), one answer, not paged, bounded by the per-project cap; with a weak `ETag` that is a hash of exactly the columns sent, of every row, read in the same database snapshot as the rows, so a read on focus of an unchanged project is `304` (§6.25) and any change that reaches a row is `200`. **Amended 2026-11-30 (owner):** first written as the latest `updated_at` and the item count, which answers `304` over a changed project: the erasure hook clears an assignee without touching `updated_at`, a departure's fact stamps the moment it was delivered, a write can commit after a later-stamped one, and one item deleted with another made at an older time keeps the count. `updatedBy` (who made the change `updatedAt` dates, `null` for nobody known) was added with `projects/0010`. Answered `Cache-Control: private, no-cache`: the browser keeps it in its private cache and asks before each use. From M4 it carries `blocked` per item and the project's `blocks` links |
+| `projects/:projectId/items` | `GET` | **(after review, from M3)** the project's **snapshot**: every item in the compact shape (`id, parentId, depth, typeId, title, state, statusId, assigneeId, startsOn, dueOn, estimateMinutes, remainingMinutes, loggedMinutes, completedAt, updatedAt, updatedBy`; no body), one answer, not paged, bounded by the per-project cap; with a weak `ETag` that is a hash of exactly the columns sent, of every row, read in the same database snapshot as the rows, so a read on focus of an unchanged project is `304` (§6.25) and any change that reaches a row is `200`. **Amended 2026-11-30 (owner):** first written as the latest `updated_at` and the item count, which answers `304` over a changed project: the erasure hook clears an assignee without touching `updated_at`, a departure's fact stamps the moment it was delivered, a write can commit after a later-stamped one, and one item deleted with another made at an older time keeps the count. `updatedBy` (who made the change `updatedAt` dates, `null` for nobody known) was added with `projects/0010`; `number`, `priority` and `commentCount` with `projects/0011`–`0013` (§6.26). Answered `Cache-Control: private, no-cache`: the browser keeps it in its private cache and asks before each use. From M4 it carries `blocked` per item and the project's `blocks` links |
 | `work-items/:itemId` | `GET` adds `links` (`blocks`, `blockedBy`, `related`, each `{ linkId, item: { id, title, state, dueOn, projectId, archived } }`; the `{ hidden: true, state, dueOn }` shape is reserved for private projects), `rollup`, `myLoggedMinutes` | §6.12, §6.14. **Amended 2026-11-30 (owner):** `following` is not on the item but on `GET work-items/:itemId/follow` below, so `WorkItem`, which every list carries, does not gain a field only the item's panel reads |
 | `work-items/:itemId/links` | `POST { kind: 'blocks' \| 'blocked_by' \| 'relates', otherId }` | `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `404` for an item out of sight |
 | `work-item-links/:linkId` | `DELETE` | any member who sees both sides (§6.7) |
@@ -1244,6 +1244,51 @@ snapshot per theme, from the milestone that builds each screen.
 **Web budgets.** The shell stays under its bound (projects' client and primitives load with the module, plan Task 3.1); each
 view is its own lazy chunk with its own bound in `scripts/budget-web.ts` from the task that adds it, so a view cannot grow
 unseen until release.
+
+### 6.26 What the approved screens add to the data (2026-11-30)
+
+The owner approved the screens' design on 2026-11-30 and asked that the data they draw exist before they are built. Each
+addition below is additive, in files numbered after `0010` (`0011`–`0014`); the plan's later files moved up by four (Task
+3.20). Dependencies, time, rollups by estimate and the health reasons that read them stay in M4 and M6 (§6.12–§6.15).
+
+- **Keys.** A project has a key (`IZM`): capitals and digits, a letter first, two to ten long, one in its workspace (archived
+  projects included). ASCII on purpose: a key is read aloud, typed into the find and written in an address, where a Turkish
+  İ and an I would be two keys nobody can tell apart, and a lower-case i becomes İ in Turkish capitals. Made from the name
+  unless given (`projectKeyFrom`, `packages/types/src/projects-keys.ts`): accents off, the dotless ı an i, what is no Latin
+  letter or digit a space; the first letters of up to three words that start with a letter, else the first three letters of
+  the one, else `PRJ`; a key another project holds takes the smallest number from 2 (`ISA2`), shortened to ten. Given on a
+  make or changed later by any member: one another project holds is `400 VALIDATION_FAILED` on `key`, not a new code. An
+  item in a project has a number there, so it reads `IZM-14`: counted up per project and never given twice, a deleted
+  item's included; an item moved into a project takes that project's next; one in no project has none. The number is taken
+  under the project's row locked for no key update, which a make and a move into the project take before any item (level 2
+  of `lock-order.ts`), in the write's own transaction, so a refused write leaves no gap. A changed key changes every item's
+  key with it; a key written down before names nothing after (old keys are not kept). The snapshot carries each item's
+  `number`, the project its `key`; the find finds an item by its key (any case) first and says each item hit's key; the list
+  takes `?key=IZM-14`, archived project or not, which an address can resolve.
+- **Priority.** `none`, `low`, `medium`, `high`, `urgent`, lowest first in the database's type: the four the design draws
+  (urgent a red mark, three, two and one bars) and none, every item's until a person sets one, so a list is not made of
+  guesses. Given on a make, changed by any member, a save of the same changes nothing; a change is on the trail as
+  `work_item.priority_changed` (`from`, `to`); the list narrows by `?priority=`; the snapshot carries it.
+- **Counts and the finish.** A project's detail answers `itemCounts` (total, open, done) and the overview's row `totalItems`
+  and `doneItems`, so an empty project is told from a finished one. **Call:** a project's finish is derived, not stored, as
+  its health is: once it has items and none is open, `finishedAt` is its last item's `completedAt`. A stored mark would need a
+  write of the project's row from every finish, reopen, make, delete and move of an item, the item-then-project order the
+  lock order forbids. The one difference: a project that became done because its last open item was deleted or moved out
+  says the finish of its last item done, not that moment.
+- **Comments counted.** An item carries `commentCount`, the comments people wrote (finishing reasons not counted), on its
+  row: the snapshot's validator hashes its rows' own columns (§6.20), so a count joined in at read time would answer `304`
+  over a new comment. Written by every comment made or deleted, under the item's row the comment's write holds already; it
+  is no change of the item, whose time and author of change stay.
+- **What a status looks like.** A status has a tone of a fixed palette (`neutral`, `blue`, `violet`, `green`, `amber`,
+  `red`, the design's pill hues) and a glyph (`dashed`, `half`, `three_quarters`, `check`: not started, under way, nearly
+  there, finished), the project's own as the name is. The shipped templates name theirs; a template that does not, a new
+  status of a PUT without one, and every status made before looks take the one their place gives (`statusLooks`): done is
+  green with a check, the first open neutral and dashed, the last of three open or more violet at three quarters, any other
+  open blue at half. A PUT that leaves a kept status's look out keeps it.
+- **Why, in words a person reads.** `items_overdue` says the earliest missed date and the title of the open item due then
+  (`null` only when the facts cannot say it), beside how many are overdue; `stage_overdue` says how many items are open in the
+  late stage, at both levels below it. The facts carry the open dated item due first in each project, whatever day it is,
+  so `projectHealth` stays pure and the overview reads it in one more statement (seven, whatever the number of projects).
 
 ## 7. Migration of existing issues
 

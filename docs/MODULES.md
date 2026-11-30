@@ -1161,7 +1161,8 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   while the module is off, and the right to be erased and a deleted workspace's purge do not wait for a setting
   (D-254 §4). The exports skip the table through the contribution's `ownSet`.
 - **Audit and permissions.** Its actions (`work_item.created`, `work_item.status_changed`, `work_item.assigned`,
-  `work_item.moved`, `work_item.deleted`, `comment.deleted` when somebody else's comment is taken away, and the `project.*`
+  `work_item.moved`, `work_item.priority_changed`, `work_item.deleted`, `comment.deleted` when somebody else's comment is
+  taken away, and the `project.*`
   ones) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
   history, read under the same permission and never written; the role rule — any member makes and changes, only the
   creator or whoever holds `projects.delete-any` (an owner or an admin) deletes — is the manifest's `permissions`, tested

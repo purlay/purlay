@@ -1338,6 +1338,29 @@ while thirty messages arrive in a second in a channel of ten thousand.
 - `bun run test:all`, `bun run typecheck && bun run lint && bun run knip && bun run format:check && bun run check:docs`,
   `bun run build:web:mapped && bun run budget:web`, `bun run mutate --changed=origin/main`.
 
+### Task 3.20: What the approved screens draw, in the data (done, 2026-11-30)
+
+**Order:** Added after the owner approved the screens' design (2026-11-30), before the screens are built to it. Its four
+migrations took `0011`–`0014`; the files this plan had numbered `0011`–`0013` (Tasks 4.1 and 5.8) moved up by four, none of
+them written yet.
+
+**Files:** Create `packages/db/migrations/projects/0011_projects_item_keys.sql` (a project's `key` and `last_item_number`, an
+item's `number`, both backfilled, `-- purlay: no-transaction`), `0012_projects_priority.sql` (`work_item_priority`),
+`0013_projects_comment_count.sql` (backfilled in batches), `0014_projects_status_looks.sql` (a status's `tone` and `glyph`),
+`packages/types/src/projects-keys.ts`. Modify `packages/types/src/{projects,projects-health,find,api}.ts`, `projects.ts`,
+`place.ts`, `work-items.ts`, `lock-order.ts`, `comments.ts`, `list.ts`, `search.ts`, `snapshot.ts`, `overview.ts`,
+`template-copy.ts`, `shipped-templates.ts`, `export.ts`, `personal-export.ts`, the preview's projects, `docs/{API,DATA,SCHEMA}.md`,
+design §6.26. Test: `projects-keys.test.ts`, `projects-health.test.ts`, `projects.test.ts`, `projects-migration.integration.test.ts`,
+the projects HTTP suites, `lock-order.concurrency.integration.test.ts`.
+
+**Tests first:** a name's key in Turkish, of one word, of no Latin word, taken twice; the migration's keys held to the same
+names; numbers counting up per project, none given twice after a delete or a refused make, a move's next, twenty makes at once;
+a make while the types change and a move while the departure sweep runs, never a deadlock; a priority set, the same again no
+change, on the trail; a comment counted, a reason not, the snapshot `200` after it; a status's look kept, given and refused;
+the Why's item and date, a late stage's open count, a finished project's day, an empty project's zero.
+
+**Commits:** `6f5b06799` and `d4db1b41d` (the migrations), `2b4690d04` (contract, service, tests and mutations), `d766a5ab6` (the preview).
+
 ### M3 end-to-end verification (report each with what was done and seen)
 
 - **Happy path** as "What the owner can click", with `select id, parent_id, depth, state from work_items where project_id = …`
@@ -1379,8 +1402,8 @@ read a colleague's entries (refused, the totals shown); find the forgotten timer
 
 **Order:** First of M4. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0011_projects_links_time.sql` (`logged_minutes`; `work_item_links`,
-`time_entries`, `work_item_timers`, their enums and indexes, design §6.18), `0012_projects_time_indexes.sql`
+**Files:** Create `packages/db/migrations/projects/0015_projects_links_time.sql` (`logged_minutes`; `work_item_links`,
+`time_entries`, `work_item_timers`, their enums and indexes, design §6.18), `0016_projects_time_indexes.sql`
 (`-- purlay: no-transaction`: the workload index on `work_items`, `CONCURRENTLY`). Modify `module.ts` (the three tables'
 hooks: erasure, member left — the timer goes —, purge, export, personal export), `testing.ts` (`seedLifecycle`), `export.ts`,
 `personal-export.ts`, `facts.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `apps/api/src/features/projects/schema.ts`,
@@ -1710,7 +1733,7 @@ its entry in `ITEM_VIEWS`, `scripts/budget-web.ts`. Test: `calendar-view.test.ts
 
 **Order:** After Task 5.1. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0013_projects_saved_views.sql` (with its indexes and the hooks of the table),
+**Files:** Create `packages/db/migrations/projects/0017_projects_saved_views.sql` (with its indexes and the hooks of the table),
 `apps/api/src/features/projects/saved-views.ts`, `http/saved-views.ts`; `packages/types/src/projects.ts` (the definition's
 schema, `SAVED_VIEW_NOT_FOUND`, `SAVED_VIEWS_LIMIT`); `module.ts` (routes; audit `saved_view.deleted`; hooks); `cross-tenant.ts`;
 `docs/{API,SCHEMA,DATA}.md`. Test: `http/saved-views.integration.test.ts`.

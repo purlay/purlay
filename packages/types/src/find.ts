@@ -46,6 +46,8 @@ export const FindHit = /* @__PURE__ */ Type.Object({
   ]),
   at: Timestamp,
   target: FindTarget,
+  /** What holds the hit, where it is not the source itself: an item's project, so a stage is not read as a project. */
+  within: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 200 })),
 });
 export type FindHit = Static<typeof FindHit>;
 

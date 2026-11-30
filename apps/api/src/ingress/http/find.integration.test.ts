@@ -39,9 +39,12 @@ type Running = ReturnType<typeof composeFor>;
 
 /** The sources of the build, as a process that runs every module asks them: the modules' own, in the order they are started. */
 const SOURCES = [...composeFor(bundledModules, undefined).searchSources];
-/** What a process that runs only `source` says of the others. */
-const othersOff = (source: string): { source: string; reason: 'off' }[] =>
-  SOURCES.filter((other) => other !== source).map((other) => ({ source: other, reason: 'off' }));
+/** What a process that runs only these sources says of the others. */
+const othersOff = (...sources: readonly string[]): { source: string; reason: 'off' }[] =>
+  SOURCES.filter((other) => !sources.includes(other)).map((other) => ({
+    source: other,
+    reason: 'off',
+  }));
 
 const call = async (
   db: Executor,
@@ -127,7 +130,7 @@ describe('integration: find', () => {
       expect(found.groups.map((group) => group.source)).toEqual(SOURCES);
       expect(found.skipped).toEqual([]);
       expect(titlesOf(found, 'messages')).toEqual(['the deploy is at noon']);
-      expect(titlesOf(found, 'projects')).toEqual(['Deploy checklist']);
+      expect(titlesOf(found, 'work_items')).toEqual(['Deploy checklist']);
       const [message] = found.groups[0]?.hits ?? [];
       expect(message?.target).toEqual({
         type: 'message',
@@ -159,7 +162,7 @@ describe('integration: find', () => {
       const itemsOf = async (path: string): Promise<FindResponse['groups'][number] | undefined> => {
         const found = await answer(await call(db, path, world.alice));
         expect(found.partial).toBe(false);
-        return found.groups.find((group) => group.source === 'projects');
+        return found.groups.find((group) => group.source === 'work_items');
       };
       const past = await itemsOf(find(world, 'release'));
       expect([past?.hits.length, past?.more]).toEqual([FIND_HITS_MAX, true]);
@@ -205,7 +208,7 @@ describe('integration: find', () => {
       await aWorkItem(db, mine.room.workspaceId, 'Our deploy checklist');
       const found = await answer(await call(db, find(mine, 'deploy'), mine.alice));
       expect(titlesOf(found, 'messages')).toEqual(['our deploy is at noon']);
-      expect(titlesOf(found, 'projects')).toEqual(['Our deploy checklist']);
+      expect(titlesOf(found, 'work_items')).toEqual(['Our deploy checklist']);
       const other = await call(db, find(theirs, 'deploy'), mine.alice);
       expect(other.status).toBe(404);
     });
@@ -219,8 +222,8 @@ describe('integration: find', () => {
       const chatOff = await answer(
         await call(db, find(world, 'deploy'), world.alice, composeFor(bundledModules, 'projects')),
       );
-      expect(chatOff.groups.map((group) => group.source)).toEqual(['projects']);
-      expect(chatOff.skipped).toEqual(othersOff('projects'));
+      expect(chatOff.groups.map((group) => group.source)).toEqual(['projects', 'work_items']);
+      expect(chatOff.skipped).toEqual(othersOff('projects', 'work_items'));
       // A module that is not run does not make the answer partial: nothing more would come of asking again.
       expect(chatOff.partial).toBe(false);
       const projectsOff = await answer(

@@ -415,6 +415,7 @@ describe('integration: what is asked of several modules at once', () => {
       const refused = (await managed('GET', path, owner)).body as Found;
       expect(refused.groups.map(({ source }) => source)).not.toContain('projects');
       expect(refused.skipped).toContainEqual({ source: 'projects', reason: 'off' });
+      expect(refused.skipped).toContainEqual({ source: 'work_items', reason: 'off' });
       // Counted as off under the module the source is withheld with, and never timed, since it was not asked.
       const page = readExposition(renderMetrics(metrics));
       const projects = { module: 'projects', source: 'projects' };
@@ -428,6 +429,7 @@ describe('integration: what is asked of several modules at once', () => {
       const granted = (await managed('GET', path, owner)).body as Found;
       expect(granted.groups.map(({ source }) => source)).toContain('projects');
       expect(granted.skipped.map(({ source }) => source)).not.toContain('projects');
+      expect(granted.groups.map(({ source }) => source)).toContain('work_items');
     });
   });
 

@@ -914,7 +914,7 @@ describe('what a process that does not run a module offers of it', () => {
       compositionFor('chat').noticeWords('work_item_assigned', 'en', 'Ada', item),
     ).toBeUndefined();
     expect(compositionFor('none').pushedKinds.size).toBe(0);
-    expect(compositionFor('projects').searchSources).toEqual(['projects']);
+    expect(compositionFor('projects').searchSources).toEqual(['projects', 'work_items']);
     expect(compositionFor('none').searchSources).toEqual([]);
   });
 });

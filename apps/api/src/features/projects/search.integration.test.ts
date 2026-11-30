@@ -1,7 +1,7 @@
 /**
- * Projects' source of the workspace-wide find (D-285), read straight from the module: an item's title or body and a project's
- * name that hold the words, folded as chat's search folds them, in the caller's workspace and no other, newest first, each
- * once, cut to the limit.
+ * Projects' two sources of the workspace-wide find (D-285), read straight from the module: `work_items`, an item's title or body,
+ * and `projects`, a project's name, that hold the words, folded as chat's search folds them, in the caller's workspace and no
+ * other, newest first, each once, cut to the limit; an item in a project says which.
  * The door and the fan-out are `ingress/http/find.integration.test.ts` and `modules/find/find.integration.test.ts`.
  *
  * @needs-modules projects
@@ -13,7 +13,8 @@ import { FindHit, messageId } from '@purlay/types';
 import { requireWorkspaceMembership } from '../../platform/tenancy';
 import { NOW } from '../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../testing/users';
-import { projectsSearchSource } from './search';
+import type { SearchSource } from '../../platform/ports/search-source';
+import { projectsSearchSource, workItemsSearchSource } from './search';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -71,18 +72,35 @@ const aWorkspace = async (db: Executor): Promise<{ workspaceId: string; userId: 
   return { workspaceId: workspace.id, userId: alice.userId };
 };
 
-const found = async (
+const foundBy = async (
+  source: SearchSource,
   db: Executor,
   world: { workspaceId: string; userId: string },
   query: string,
   limit = 10,
 ): Promise<string[]> => {
   const context = await requireWorkspaceMembership(db, world.userId, world.workspaceId);
-  const hits = await projectsSearchSource.search({ database: db, context, query, limit });
+  const hits = await source.search({ database: db, context, query, limit });
   return hits.map((hit) => hit.id);
 };
 
-describe('integration: projects’ search source', () => {
+/** What the items' source found. */
+const found = async (
+  db: Executor,
+  world: { workspaceId: string; userId: string },
+  query: string,
+  limit = 10,
+): Promise<string[]> => await foundBy(workItemsSearchSource, db, world, query, limit);
+
+/** What the projects' source found. */
+const projectsFound = async (
+  db: Executor,
+  world: { workspaceId: string; userId: string },
+  query: string,
+  limit = 10,
+): Promise<string[]> => await foundBy(projectsSearchSource, db, world, query, limit);
+
+describe('integration: projects’ search sources', () => {
   test('finds a title and a body, each item once, newest first', async () => {
     await withRollback(async (db) => {
       const world = await aWorkspace(db);
@@ -100,7 +118,7 @@ describe('integration: projects’ search source', () => {
       const id = await anItem(db, world.workspaceId, 'Deploy', '\nthe script\nand more');
       const empty = await anItem(db, world.workspaceId, 'Deploy again');
       const context = await requireWorkspaceMembership(db, world.userId, world.workspaceId);
-      const hits = await projectsSearchSource.search({
+      const hits = await workItemsSearchSource.search({
         database: db,
         context,
         query: 'deploy',
@@ -142,6 +160,17 @@ describe('integration: projects’ search source', () => {
     });
   });
 
+  test('items found by their title and by their body are merged newest first and cut to the limit together', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      await anItem(db, world.workspaceId, 'Launch one');
+      await anItem(db, world.workspaceId, 'Notes', 'before the launch');
+      const byTitle = await anItem(db, world.workspaceId, 'Launch two');
+      const byBody = await anItem(db, world.workspaceId, 'More notes', 'after the launch');
+      expect(await found(db, world, 'launch', 2)).toEqual([byBody, byTitle]);
+    });
+  });
+
   test('never finds another workspace’s item, with the same words in both', async () => {
     await withRollback(async (db) => {
       const mine = await aWorkspace(db);
@@ -162,12 +191,12 @@ describe('integration: projects’ search source', () => {
       const bare = await aProject(db, world.workspaceId, 'Ev ışıkları ve işleri');
       const context = await requireWorkspaceMembership(db, world.userId, world.workspaceId);
       const hits = async (query: string): Promise<unknown[]> => {
-        const answer = await projectsSearchSource.search({
-          database: db,
-          context,
-          query,
-          limit: 10,
-        });
+        const answers = await Promise.all(
+          [workItemsSearchSource, projectsSearchSource].map(
+            async (source) => await source.search({ database: db, context, query, limit: 10 }),
+          ),
+        );
+        const answer = answers.flat();
         // The contract the find answers with: a project's target is one of its members, not a shape it would refuse.
         expect(answer.every((hit) => Value.Check(FindHit, hit))).toBe(true);
         return answer.map((hit) => [hit.id, hit.title, hit.excerpt, hit.target]);
@@ -182,13 +211,76 @@ describe('integration: projects’ search source', () => {
     });
   });
 
-  test('merges projects and items under one order, newest first, and cuts both to the limit', async () => {
+  test('a project is found by its own source, however many newer items name it, and items are never in it', async () => {
     await withRollback(async (db) => {
       const world = await aWorkspace(db);
-      await aProject(db, world.workspaceId, 'Launch plan');
-      const item = await anItem(db, world.workspaceId, 'Launch checklist');
-      const project = await aProject(db, world.workspaceId, 'Launch party');
-      expect(await found(db, world, 'launch', 2)).toEqual([project, item]);
+      const project = await aProject(db, world.workspaceId, 'Launch plan');
+      const items: string[] = [];
+      for (let at = 0; at < 3; at += 1) {
+        items.unshift(await anItem(db, world.workspaceId, `Launch checklist ${String(at)}`));
+      }
+      expect(await projectsFound(db, world, 'launch', 2)).toEqual([project]);
+      expect(await found(db, world, 'launch', 2)).toEqual(items.slice(0, 2));
+    });
+  });
+
+  test('an item in a project says which; an item with no project says nothing of one', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      const project = await aProject(db, world.workspaceId, 'Tedarikçi sözleşmeleri');
+      // An item in a project has the project's type and status (`work_items_project_shape`).
+      const typeId = crypto.randomUUID();
+      const statusId = crypto.randomUUID();
+      await db
+        .insertInto('project_types')
+        .values({
+          id: typeId,
+          workspace_id: world.workspaceId,
+          project_id: project,
+          name: 'Aşama',
+          position: 0,
+          glyph: 'stage',
+          contains: true,
+        })
+        .execute();
+      await db
+        .insertInto('project_statuses')
+        .values({
+          id: statusId,
+          workspace_id: world.workspaceId,
+          project_id: project,
+          name: 'Açık',
+          position: 0,
+          category: 'open',
+        })
+        .execute();
+      tick += 1;
+      const staged = messageId(new Date(NOW.getTime() + tick * 1_000));
+      await db
+        .insertInto('work_items')
+        .values({
+          id: staged,
+          workspace_id: world.workspaceId,
+          title: 'Hukuk onayı',
+          body: '',
+          project_id: project,
+          type_id: typeId,
+          status_id: statusId,
+        })
+        .execute();
+      const loose = await anItem(db, world.workspaceId, 'Hukuk danışmanı ara');
+      const context = await requireWorkspaceMembership(db, world.userId, world.workspaceId);
+      const hits = await workItemsSearchSource.search({
+        database: db,
+        context,
+        query: 'hukuk',
+        limit: 10,
+      });
+      expect(hits.every((hit) => Value.Check(FindHit, hit))).toBe(true);
+      expect(hits.map((hit) => [hit.id, hit.within])).toEqual([
+        [loose, undefined],
+        [staged, 'Tedarikçi sözleşmeleri'],
+      ]);
     });
   });
 
@@ -196,7 +288,7 @@ describe('integration: projects’ search source', () => {
     await withRollback(async (db) => {
       const world = await aWorkspace(db);
       const archived = await aProject(db, world.workspaceId, 'Old office move', { archived: true });
-      expect(await found(db, world, 'office')).toEqual([archived]);
+      expect(await projectsFound(db, world, 'office')).toEqual([archived]);
     });
   });
 
@@ -206,7 +298,7 @@ describe('integration: projects’ search source', () => {
       const theirs = await aWorkspace(db);
       const own = await aProject(db, mine.workspaceId, 'Roadmap');
       await aProject(db, theirs.workspaceId, 'Roadmap');
-      expect(await found(db, mine, 'roadmap')).toEqual([own]);
+      expect(await projectsFound(db, mine, 'roadmap')).toEqual([own]);
     });
   });
 });

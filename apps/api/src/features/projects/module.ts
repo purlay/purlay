@@ -30,7 +30,7 @@ import { projectsNoticeWords } from './notice-words';
 import { projectsRoutes } from './http/routes';
 import { projectsPersonalExport } from './personal-export';
 import { projectsRecords } from './records';
-import { projectsSearchSource } from './search';
+import { projectsSearchSource, workItemsSearchSource } from './search';
 import type { ProjectsTx } from './schema';
 import { projectsWorkers } from './workers';
 
@@ -128,8 +128,8 @@ export const projectsModule = {
         actions: [...PROJECTS_AUDIT_ACTIONS, ...PROJECTS_HISTORICAL_AUDIT_ACTIONS],
       },
     ],
-    // What the workspace-wide find reads of projects: an item's title or body that holds the words.
-    searchSources: ['projects'],
+    // What the workspace-wide find reads of projects: a project's name, and an item's title or body, that hold the words.
+    searchSources: ['projects', 'work_items'],
     // An assignment tells the assignee, in the core's inbox and in the assignment's transaction (D-286).
     notifications: PROJECTS_NOTIFICATION_KINDS,
     // A person who stops being a member is taken off the workspace's open items and its projects' leads (D-355, `facts.ts`).
@@ -142,7 +142,7 @@ export const projectsModule = {
   workspacePurge: projectsWorkspacePurge,
   export: projectsExport,
   personalExport: projectsPersonalExport,
-  searchSources: [projectsSearchSource],
+  searchSources: [projectsSearchSource, workItemsSearchSource],
   routes: projectsRoutes,
   workers: projectsWorkers,
   factConsumers: projectsFactConsumers,

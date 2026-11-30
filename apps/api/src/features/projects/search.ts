@@ -1,12 +1,14 @@
 /**
- * Projects' source of the workspace-wide find (D-285, D-364): a workspace's work items whose title or body hold the words, and its
- * projects whose name does, ignoring case, newest first. Any member may read any item and any project (D-254), so the workspace
- * is the only narrowing, and it is in each query. An archived project is found too: archiving takes it out of the overview and
- * the sidebar's list, not out of reach (the sidebar keeps it in its archive), and the find is where a person goes for what they
- * no longer see.
+ * Projects' two sources of the workspace-wide find (D-285, D-364): `projects`, a workspace's projects whose name holds the words,
+ * and `work_items`, its work items whose title or body does, each ignoring case, newest first. Two sources and not one, so a
+ * project is never pushed out of the answer by newer items that mention its name, and each says on its own whether it had more.
+ * Any member may read any item and any project (D-254), so the workspace is the only narrowing, and it is in each query. An
+ * archived project is found too: archiving takes it out of the overview and the sidebar's list, not out of reach (the sidebar
+ * keeps it in its archive), and the find is where a person goes for what they no longer see. An item in a project says which
+ * (`within`), so a stage is never read as a project.
  *
  * The title, the body and the name are three queries, each on its own trigram index (`projects/0002_projects_search.sql`,
- * `0004_projects_indexes.sql`) and not one `OR`, which no index serves (chat's search learned that, #1019); their answers are
+ * `0004_projects_indexes.sql`) and not one `OR`, which no index serves (chat's search learned that, #1019); the items' two are
  * merged under one order, the time in their ids, and cut to the limit. Each compares `purlay_fold` of the column with the
  * folded words, as chat does, so I, ı, İ and i are one letter (#700).
  */
@@ -18,9 +20,7 @@ import type { ProjectsDb } from './schema';
 
 const LINE_MAX = 200;
 
-const SEARCH_COLUMNS = ['id', 'title', 'body', 'created_at'] as const;
-
-type Column = 'title' | 'body';
+type Column = 'work_items.title' | 'work_items.body';
 
 const matchingItems = async (
   database: ProjectsDb,
@@ -31,8 +31,15 @@ const matchingItems = async (
 ): Promise<readonly ItemMatch[]> =>
   await database
     .selectFrom('work_items')
-    .select(SEARCH_COLUMNS)
-    .where('workspace_id', '=', workspaceId)
+    .leftJoin('projects', 'projects.id', 'work_items.project_id')
+    .select([
+      'work_items.id',
+      'work_items.title',
+      'work_items.body',
+      'work_items.created_at',
+      'projects.name as project_name',
+    ])
+    .where('work_items.workspace_id', '=', workspaceId)
     .where((eb) =>
       eb(
         eb.fn<string>('purlay_fold', [column]),
@@ -40,7 +47,7 @@ const matchingItems = async (
         eb.fn<string>('purlay_fold', [eb.val(pattern)]),
       ),
     )
-    .orderBy('id', 'desc')
+    .orderBy('work_items.id', 'desc')
     .limit(limit)
     .execute();
 
@@ -49,6 +56,7 @@ interface ItemMatch {
   readonly title: string;
   readonly body: string;
   readonly created_at: Date;
+  readonly project_name: string | null;
 }
 
 const itemHit = (row: ItemMatch): FindHit => ({
@@ -57,6 +65,7 @@ const itemHit = (row: ItemMatch): FindHit => ({
   excerpt: row.body === '' ? null : oneLine(row.body, LINE_MAX),
   at: row.created_at.toISOString(),
   target: { type: 'work_item', itemId: row.id },
+  ...(row.project_name === null ? {} : { within: oneLine(row.project_name, LINE_MAX) }),
 });
 
 const matchingProjects = async (
@@ -90,14 +99,19 @@ const matchingProjects = async (
 
 export const projectsSearchSource: SearchSource = {
   id: 'projects',
+  search: async ({ database, context, query, limit }) =>
+    await matchingProjects(database, context.workspaceId, literalPattern(query), limit),
+};
+
+export const workItemsSearchSource: SearchSource = {
+  id: 'work_items',
   search: async ({ database, context, query, limit }) => {
     const pattern = literalPattern(query);
-    const [byTitle, byBody, projects] = await Promise.all([
-      matchingItems(database, context.workspaceId, 'title', pattern, limit),
-      matchingItems(database, context.workspaceId, 'body', pattern, limit),
-      matchingProjects(database, context.workspaceId, pattern, limit),
+    const [byTitle, byBody] = await Promise.all([
+      matchingItems(database, context.workspaceId, 'work_items.title', pattern, limit),
+      matchingItems(database, context.workspaceId, 'work_items.body', pattern, limit),
     ]);
     const items = new Map([...byTitle, ...byBody].map((row) => [row.id, itemHit(row)]));
-    return [...items.values(), ...projects].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, limit);
+    return [...items.values()].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, limit);
   },
 };

@@ -5,7 +5,7 @@
  * routes, which read the manifests.
  */
 const ITEM_PARAM = 'item';
-const PROJECT_PARAM = 'project';
+export const PROJECT_PARAM = 'project';
 
 /** An id as the server spells one: anything else in an address is not asked for. */
 const ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

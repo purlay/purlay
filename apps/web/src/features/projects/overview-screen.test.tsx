@@ -372,12 +372,37 @@ describe('the reason', () => {
 });
 
 describe('a filter and a project the find opened', () => {
-  test('the opened project is shown and marked even when the address also names a health it is not in', async () => {
-    const view = await visit(`/w/acme/projects?health=late&project=${id(3)}`);
-    expect(openedRow(view).querySelector('[data-project-name]')?.textContent).toBe(
+  test('a health chosen after the find filters the table: a project not in it is let go, one in it stays marked', async () => {
+    const view = await visit(`/w/acme/projects?project=${id(3)}`);
+    expect(namesOf(view)).toHaveLength(6);
+    await person().click(filter(view, /^Late/));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?health=late');
+    expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Ofis taşıma']);
+    expect(filter(view, /^Late/).getAttribute('aria-pressed')).toBe('true');
+    view.unmount();
+
+    const kept = await visit(`/w/acme/projects?project=${id(3)}`);
+    await person().click(filter(kept, /^At risk/));
+    await settle();
+    expect(kept.world.history.stack.at(-1)).toBe(
+      `/w/acme/projects?project=${id(3)}&health=at_risk`,
+    );
+    expect(namesOf(kept)).toEqual(['Yıl sonu sayımı', 'Bülten']);
+    expect(openedRow(kept).querySelector('[data-project-name]')?.textContent).toBe(
       'Yıl sonu sayımı',
     );
-    expect(filter(view, /^All/).getAttribute('aria-pressed')).toBe('true');
+    await person().click(filter(kept, /^On track/));
+    await settle();
+    expect(kept.world.history.stack.at(-1)).toBe('/w/acme/projects?health=on_track');
+    expect(namesOf(kept)).toEqual(['Anket', 'Boş proje']);
+  });
+
+  test('an address naming a health and a project outside it is filtered: the mark never overrides the filter', async () => {
+    const view = await visit(`/w/acme/projects?health=late&project=${id(3)}`);
+    expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Ofis taşıma']);
+    expect(filter(view, /^Late/).getAttribute('aria-pressed')).toBe('true');
+    expect(rowsOf(view).some((row) => row.getAttribute('aria-current') === 'true')).toBe(false);
   });
 });
 

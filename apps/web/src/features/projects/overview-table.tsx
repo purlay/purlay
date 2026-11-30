@@ -18,6 +18,7 @@ import { Icon } from '../../components/icon';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../i18n/types';
+import { PROJECT_PARAM } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { Avatar } from '../../ui/avatar';
@@ -349,9 +350,8 @@ const OverviewTable = ({
   const members = useMembers(workspace.id).data;
   const table = useRef<HTMLTableElement>(null);
   const opened = rows.find((row) => row.projectId === openedId);
-  // A project the find opened is never hidden by a health the address also names: the filter yields to it.
-  const named = healthIn(search);
-  const chosen = opened !== undefined && named !== opened.health ? null : named;
+  // The filter wins: a project the find opened is marked when it is among the rows the health shows, never shown in spite of it.
+  const chosen = healthIn(search);
   // Done is the meeting's least concern: folded until asked for, or until it holds the project the find opened.
   // Unasked, it follows the marked row, which may be known only once an opened item is read; asked, it is the person's.
   const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
@@ -378,6 +378,10 @@ const OverviewTable = ({
     const params = new URLSearchParams(search);
     if (health === null) params.delete(HEALTH_PARAM);
     else params.set(HEALTH_PARAM, health);
+    // A project the find opened that the chosen health leaves out is let go with its mark, not kept out of sight.
+    if (health !== null && opened !== undefined && opened.health !== health) {
+      params.delete(PROJECT_PARAM);
+    }
     const query = params.toString();
     const path = href('projectsOverview', { slug: workspace.slug });
     navigate(query === '' ? path : `${path}?${query}`);

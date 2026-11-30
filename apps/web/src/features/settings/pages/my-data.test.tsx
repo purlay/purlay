@@ -83,10 +83,17 @@ const advance = async (view: View, ms: number): Promise<void> => {
 
 describe('a person’s export of their own data', () => {
   test('where chat is not run, says what the archive holds without speaking of messages or channels', async () => {
+    let githubAsked = 0;
     const view = await open({
       me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
       myExports: () => Promise.resolve([]),
+      githubApp: () => {
+        githubAsked += 1;
+        return Promise.reject(new Error('github-app is chat’s'));
+      },
     });
+    // GitHub's write permission is chat's (an issue from a thread): nothing of it is asked where chat is not run.
+    expect(githubAsked).toBe(0);
     const card = view.getByRole('region', { name: 'Your data' });
     expect(card.textContent).toContain(
       'the items you made or were given and the projects you lead',

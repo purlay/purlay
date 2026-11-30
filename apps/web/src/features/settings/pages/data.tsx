@@ -4,6 +4,7 @@
  * card of its own.
  */
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useRuns } from '../../session/session';
 import { SettingsPage } from '../page';
 import { ExportCard } from './export';
 import { RetentionCard } from './retention';
@@ -11,10 +12,12 @@ import { StorageCard } from './storage';
 
 export const DataPage = (): React.JSX.Element => {
   const { t } = useI18n();
+  const chat = useRuns('chat');
   return (
     <SettingsPage title={t('settings.data.title')} description={t('settings.data.description')}>
       <StorageCard />
-      <RetentionCard />
+      {/* The nightly sweep deletes messages and files, chat's alone: where chat is not run it would delete nothing. */}
+      {chat && <RetentionCard />}
       <ExportCard />
     </SettingsPage>
   );

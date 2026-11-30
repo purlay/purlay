@@ -188,9 +188,8 @@ const CompanyAccountPage = (): React.JSX.Element => {
 
 const IndependentAccountPage = (): React.JSX.Element => {
   const { t } = useI18n();
-  const leaveHint = t(
-    useRuns('chat') ? 'settings.account.leaveHint' : 'settings.account.leaveHint.noChat',
-  );
+  const chat = useRuns('chat');
+  const leaveHint = t(chat ? 'settings.account.leaveHint' : 'settings.account.leaveHint.noChat');
   const leave = useSignOut();
   const [confirming, setConfirming] = useState(false);
   const [erasing, setErasing] = useState(false);
@@ -259,7 +258,8 @@ const IndependentAccountPage = (): React.JSX.Element => {
           </Button>
         </SettingsRow>
       </SettingsCard>
-      <GitHubWriteCard />
+      {/* Writing to GitHub as the person is an issue from a thread: chat's, and asked of nothing where chat is not run. */}
+      {chat && <GitHubWriteCard />}
       <MyDataCard />
       <SettingsCard title={t('settings.account.danger')} tone="danger">
         <SettingsRow

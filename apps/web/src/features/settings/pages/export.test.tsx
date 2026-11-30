@@ -113,6 +113,9 @@ describe('an owner’s export of the workspace', () => {
     });
     const card = cardOf(view);
     expect(card.textContent).toContain('every project with its types and statuses, every item');
+    // The nightly sweep of messages and files is chat's: where chat is not run there is nothing it would delete.
+    expect(view.queryByRole('region', { name: 'History' })).toBeNull();
+    expect(view.getByRole('main').textContent).not.toMatch(/message/i);
     expect(card.textContent).not.toMatch(/channel|message/i);
     view.unmount();
   });

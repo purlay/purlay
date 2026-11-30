@@ -22,15 +22,13 @@ import {
 } from './projects-world';
 import { WEBKIT_TAB, chooseInSubmenu, isNarrow, onEngine, shellReady, uniqueName } from './support';
 
-/** The stage headings of the List, top to bottom, by the title their button names. */
+/** The stage headings of the List, top to bottom, by the title their button shows (its count after it). */
 const stageTitles = (page: Page): Promise<string[]> =>
   page
     .getByRole('main')
     .locator('[data-stage-row] button[aria-expanded]')
     .evaluateAll((buttons) =>
-      buttons.map((button) =>
-        (button.getAttribute('aria-label') ?? '').replace(/^(Show|Hide) what is under /, ''),
-      ),
+      buttons.map((button) => (button.textContent ?? '').replace(/\s*\d+$/, '')),
     );
 
 /** The panel of the item that is open. */

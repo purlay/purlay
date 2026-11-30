@@ -134,7 +134,12 @@ export const stageRow = (page: Page, title: string): Locator =>
   page
     .getByRole('main')
     .locator('[data-stage-row]')
-    .filter({ has: page.getByRole('button', { name: new RegExp(`under ${title}$`) }) });
+    // Its button is named by what it shows: the stage's title, then how many items are directly under it.
+    .filter({
+      has: page.getByRole('button', {
+        name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\d+$`),
+      }),
+    });
 
 /** The project's screen is drawn: its title, and its List or Board with rows or cards in it. */
 export const projectReady = async (page: Page, name: string): Promise<void> => {

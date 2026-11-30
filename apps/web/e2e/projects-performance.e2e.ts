@@ -319,11 +319,12 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
 
     // A branch: a stage of 624 items closed and opened again, ten times.
     const branch: Latency[] = [];
-    const stageButton = '[data-stage-row] button[aria-label$="under Aşama 1 — Plan"]';
+    // The first stage's heading, Aşama 1 — Plan, the top of the List.
+    const stageButton = '[data-stage-row] button[aria-expanded]';
     for (let turn = 0; turn < 10; turn++) {
       const opening = turn % 2 === 1;
       await arm(page, stageButton, 'aria-expanded', String(opening));
-      await page.locator(stageButton).click();
+      await page.locator(stageButton).first().click();
       branch.push(await taken(page));
       await page.waitForTimeout(150);
     }

@@ -315,6 +315,7 @@ export const routeInbox = async (
           entry.kind,
           localeOf(subscription.locale),
           entry.actorName ?? 'Purlay',
+          entry.subjectId,
         );
         if (saying === undefined) {
           log.warn('push not sent: no words for the kind', { kind: entry.kind });

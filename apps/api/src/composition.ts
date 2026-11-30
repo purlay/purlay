@@ -553,9 +553,9 @@ export const compose = (
           .map((kind) => kind.type),
       ),
     ),
-    noticeWords: (kind, locale, actor): ReturnType<NoticeWords> => {
+    noticeWords: (kind, locale, actor, subjectId): ReturnType<NoticeWords> => {
       for (const module of modules) {
-        const saying = module.noticeWords?.(kind, locale, actor);
+        const saying = module.noticeWords?.(kind, locale, actor, subjectId);
         if (saying !== undefined) return saying;
       }
       return undefined;

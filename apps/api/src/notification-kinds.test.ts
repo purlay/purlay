@@ -50,9 +50,13 @@ describe('the kinds of notification', () => {
     for (const module of carried.filter((one) => one.manifest.id !== 'chat')) {
       for (const kind of (module.manifest.notifications ?? []).filter((one) => one.pushed)) {
         for (const locale of ['en', 'tr'] as const) {
-          const saying = module.noticeWords?.(kind.type, locale, 'Ada');
+          const subject = '0199155c-8100-7b7f-8c11-2a4d3f9e1b80';
+          const saying = module.noticeWords?.(kind.type, locale, 'Ada', subject);
           expect(saying?.body, `${kind.type} in ${locale}`).toContain('Ada');
-          expect(saying?.path, kind.type).toMatch(/^[a-z][a-z-]*(?:\/[a-z][a-z-]*)*$/);
+          // A place in the workspace, and at most one parameter naming the subject it opens.
+          expect(saying?.path, kind.type).toMatch(
+            /^[a-z][a-z-]*(?:\/[a-z][a-z-]*)*(?:\?[a-z]+=[0-9a-f-]{36})?$/,
+          );
         }
       }
     }

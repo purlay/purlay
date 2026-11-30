@@ -898,15 +898,21 @@ describe('what a process that does not run a module offers of it', () => {
     expect(compositionFor('projects').noticeOwners.get('work_item_assigned')).toBe('projects');
     expect(compositionFor('none').noticeOwners.size).toBe(0);
     expect([...compositionFor('projects').pushedKinds]).toEqual(['work_item_assigned']);
-    expect(compositionFor('projects').noticeWords('work_item_assigned', 'en', 'Ada')?.body).toBe(
-      'Ada assigned an item to you',
+    const item = '0199155c-8100-7b7f-8c11-2a4d3f9e1b80';
+    // Who and why, never the title; and the push lands on that item, not on a list it may not be in.
+    expect(compositionFor('projects').noticeWords('work_item_assigned', 'en', 'Ada', item)).toEqual(
+      { body: 'Ada assigned an item to you', path: `projects/none?item=${item}` },
     );
-    expect(compositionFor('projects').noticeWords('work_item_assigned', 'tr', 'Ada')?.body).toBe(
-      'Ada size bir iş atadı',
-    );
+    expect(
+      compositionFor('projects').noticeWords('work_item_assigned', 'tr', 'Ada', item)?.body,
+    ).toBe('Ada size bir iş atadı');
     // A kind it does not word is none: the sender then says so, and tells nobody.
-    expect(compositionFor('projects').noticeWords('work_item_closed', 'en', 'Ada')).toBeUndefined();
-    expect(compositionFor('chat').noticeWords('work_item_assigned', 'en', 'Ada')).toBeUndefined();
+    expect(
+      compositionFor('projects').noticeWords('work_item_closed', 'en', 'Ada', item),
+    ).toBeUndefined();
+    expect(
+      compositionFor('chat').noticeWords('work_item_assigned', 'en', 'Ada', item),
+    ).toBeUndefined();
     expect(compositionFor('none').pushedKinds.size).toBe(0);
     expect(compositionFor('projects').searchSources).toEqual(['projects']);
     expect(compositionFor('none').searchSources).toEqual([]);

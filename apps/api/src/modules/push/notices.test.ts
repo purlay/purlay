@@ -15,7 +15,11 @@ describe('the notices of a process that runs no chat', () => {
 
 describe('the words of a process that runs no module with a notice a device is told of', () => {
   test('are none, in either language', () => {
-    expect(noNoticeWords('work_item_assigned', 'en', 'Ada')).toBeUndefined();
-    expect(noNoticeWords('work_item_assigned', 'tr', 'Ada')).toBeUndefined();
+    expect(
+      noNoticeWords('work_item_assigned', 'en', 'Ada', '0199155c-8100-7b7f-8c11-2a4d3f9e1b80'),
+    ).toBeUndefined();
+    expect(
+      noNoticeWords('work_item_assigned', 'tr', 'Ada', '0199155c-8100-7b7f-8c11-2a4d3f9e1b80'),
+    ).toBeUndefined();
   });
 });

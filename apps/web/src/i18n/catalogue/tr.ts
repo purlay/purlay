@@ -641,6 +641,7 @@ export const tr = {
   'app.notFound.title': 'Burada bir şey yok',
   'app.notFound.body': 'Bu adres Purlay içinde hiçbir yere çıkmıyor.',
   'app.notFound.home': 'Kanallarınıza git',
+  'app.notFound.start': 'Başlangıç sayfanıza git',
   'app.tab': '{place} · {workspace} · Purlay',
   'app.tab.workspace': '{workspace} · Purlay',
   'app.tab.settings': '{section} · Ayarlar',
@@ -884,6 +885,7 @@ export const tr = {
   // ── Dar pencere (UX §2): kenar çubuğu üst katman olur ────────────────────
   'nav.open': 'Gezinmeyi aç',
   'nav.description': 'Kanallar, kişiler ve açık sorular',
+  'nav.description.noChat': 'Çalışma alanının yerleri ve listeleri',
 
   'browse.title': 'Kanallara göz at',
   'browse.description': 'Henüz katılmadığınız herkese açık kanallar.',
@@ -1025,6 +1027,8 @@ export const tr = {
   'members.remove': 'Çıkar',
   'members.removeLabel': '{name} kişisini çıkar',
   'members.removeAsk': '{name} çıkarılsın mı? Çalışma alanının tüm kanallarını kaybeder.',
+  'members.removeAsk.noChat':
+    '{name} çıkarılsın mı? Çalışma alanındaki her şeye erişimini kaybeder.',
   'members.lastOwner': 'Bir çalışma alanında en az bir sahip kalır.',
   'members.roleFailed': 'Rol değiştirilmedi.',
   'members.roleChanged': '{name} artık {role}.',
@@ -2563,6 +2567,7 @@ export const tr = {
 
   // ── Bağlantı (UX §8) ────────────────────────────────────────────────────
   'connection.reconnecting': 'Yeniden bağlanılıyor… geri döndüğünde mesajlar gönderilecek',
+  'connection.reconnecting.noChat': 'Yeniden bağlanılıyor…',
 
   // ── Durumlar (UX §8) ────────────────────────────────────────────────────
   'state.feed.empty.title': 'Henüz mesaj yok',
@@ -3134,6 +3139,8 @@ export const tr = {
   'settings.account.leaveTitle': '{workspace} alanından ayrılınsın mı?',
   'settings.account.leaveHint':
     'İçindeki her kanalı kaybedersiniz. Bir davet bağlantısıyla geri dönebilirsiniz.',
+  'settings.account.leaveHint.noChat':
+    'İçindeki her şeye erişiminizi kaybedersiniz. Bir davet bağlantısıyla geri dönebilirsiniz.',
   'settings.account.leaveConfirm': '{workspace} alanından ayrıl',
   'settings.account.leaveLastOwner':
     'Son sahibi sizsiniz: önce Üyeler sayfasında başka birini sahip yapın.',
@@ -3166,6 +3173,7 @@ export const tr = {
   'settings.archived.loadFailed': 'Arşivlenmiş kanallar yüklenemedi.',
   'settings.general.another': 'Başka bir çalışma alanı',
   'settings.general.anotherHint': 'Başka bir ekip için: kendi kişileri, kanalları ve ayarlarıyla.',
+  'settings.general.anotherHint.noChat': 'Başka bir ekip için: kendi kişileri ve ayarlarıyla.',
   'settings.members.title': 'Üyeler',
   'settings.members.invite': 'Kişi davet et',
   'settings.members.search': 'Ada ya da kullanıcı adına göre ara',
@@ -3182,6 +3190,8 @@ export const tr = {
   'settings.members.can.admin':
     'Kişi davet eder, üyeleri ve yöneticileri değiştirir, GitHub’ı bağlar, denetim kaydını okur.',
   'settings.members.can.member': 'Yazışır, herkese açık kanallara katılır, kanal ve konuşma açar.',
+  'settings.members.can.member.noChat':
+    'Çalışma alanında çalışır: işleri görür, açar ve değiştirir.',
   'settings.invitations.title': 'Davetler',
   'settings.invitations.description':
     'Birinin katılmasını sağlayan bağlantılar. Bir bağlantı, elinde olan ve oturum açmış herkese yedi gün boyunca üye olarak açıktır.',
@@ -3233,6 +3243,7 @@ export const tr = {
   'palette.searchFor': 'Mesajlarda ara: “{query}”',
   'palette.title': 'Komut paleti',
   'palette.placeholder': 'Bir kanala, kişiye ya da görünüme gidin…',
+  'palette.placeholder.noChat': 'Bir yere gidin ya da bir şey bulun…',
   'palette.empty': '“{query}” için eşleşme yok',
   'palette.group.views': 'Görünümler',
   'palette.group.channels': 'Kanallar',
@@ -3249,6 +3260,8 @@ export const tr = {
 
   // ── Komut paleti, devamı ────────────────────────────────────────────────
   'palette.description': 'Bir kanal, kişi ya da görünüm bulmak için yazın, sonra Enter’a basın.',
+  'palette.description.noChat':
+    'Bir yer, bir ayar ya da çalışma alanında bir şey bulmak için yazın, sonra Enter’a basın.',
   'palette.listLabel': 'Sonuçlar',
   'palette.results': {
     other: '{count} sonuç',

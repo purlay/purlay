@@ -6,7 +6,7 @@ import { act } from '@testing-library/react';
 import { CLOSE_CODES } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import { installDom } from '../../testing/dom';
-import { IDS, aSignedInApi } from '../../testing/fixtures';
+import { IDS, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 
 installDom();
@@ -63,6 +63,24 @@ describe('the connection bar', () => {
       view.world.sockets.open();
     });
     expect(bar(view)).toBeUndefined();
+  });
+
+  test('where chat is not run, says it is reconnecting and promises no message', async () => {
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/projects',
+      api: aSignedInApi({
+        me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+      }),
+    });
+    await settle();
+    act(() => {
+      view.world.sockets.open();
+    });
+    act(() => {
+      view.world.sockets.sockets.at(-1)?.handlers.closed(CLOSE_CODES.RESTARTING);
+    });
+    expect(bar(view)?.textContent).toBe('Reconnecting…');
   });
 
   /**

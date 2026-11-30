@@ -174,6 +174,12 @@ describe('whose sidebar the column draws (design §6.10)', () => {
     expect(sidebarModule('chat', ['chat', 'projects'])).toBeNull();
   });
 
+  test('an address of a module the server does not run is drawn beside what it does run, never beside chat’s lists', () => {
+    expect(sidebarModule('chat', ['projects'])?.id).toBe('projects');
+    expect(sidebarModule('projects', ['chat'])).toBeNull();
+    expect(sidebarModule('chat', [])).toBeNull();
+  });
+
   test('a core screen draws chat’s lists where chat runs, else the sidebar of the first door’s module', () => {
     expect(sidebarModule(null, ['chat', 'projects'])).toBeNull();
     expect(sidebarModule(null, ['chat'])).toBeNull();

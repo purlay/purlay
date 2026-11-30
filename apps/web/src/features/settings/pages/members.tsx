@@ -44,6 +44,8 @@ const ALL = 'all';
 
 const RoleGuide = (): React.JSX.Element => {
   const { t } = useI18n();
+  // What a member does is said in chat's words only where chat is run.
+  const chat = useRuns('chat');
   return (
     <SettingsCard title={t('settings.members.guide')}>
       <dl className="flex flex-col">
@@ -56,7 +58,11 @@ const RoleGuide = (): React.JSX.Element => {
               {t(`members.role.${role}`)}
             </dt>
             <dd className="min-w-0 flex-1 text-label font-normal text-ink-muted">
-              {t(`settings.members.can.${role}`)}
+              {t(
+                role === 'member' && !chat
+                  ? 'settings.members.can.member.noChat'
+                  : `settings.members.can.${role}`,
+              )}
             </dd>
           </div>
         ))}
@@ -478,7 +484,9 @@ export const MembersPage = (): React.JSX.Element => {
                       {asking === member.user.id && (
                         <div className="flex items-center gap-3 bg-danger-subtle px-6 py-3 max-narrow:flex-col max-narrow:items-stretch max-narrow:px-4">
                           <p className="min-w-0 flex-1 text-label text-danger-text">
-                            {t('members.removeAsk', { name })}
+                            {t(hasChat ? 'members.removeAsk' : 'members.removeAsk.noChat', {
+                              name,
+                            })}
                           </p>
                           <span className="flex justify-end gap-2">
                             <Button

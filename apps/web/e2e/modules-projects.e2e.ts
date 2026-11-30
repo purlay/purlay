@@ -101,17 +101,22 @@ test.describe('a server with projects alone', () => {
     await rail.getByRole('link', { name: /^Updates/ }).click();
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { level: 1, name: 'Updates' })).toBeVisible();
-    const row = main.getByRole('button', { name: /assigned an item to you/ }).first();
+    const row = main.getByRole('button', { name: title }).first();
     await expect(row).toBeVisible();
-    await expect(row).not.toContainText(title);
+    await expect(row).toContainText('assigned you');
     await expectNoAxe();
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/none$`));
-    await expect(main.getByText(title)).toBeVisible();
+    // The item itself, above the list, focused.
+    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/none\\?item=[0-9a-f-]{36}$`));
+    const opened = main.getByRole('region', { name: /Opened item/ });
+    await expect(opened.getByRole('listitem')).toContainText(title);
+    await expect(opened.getByRole('listitem')).toBeFocused();
     // The List view in its theme and width: colour contrast is the browser's to judge, not the unit test's.
     await expectNoAxe();
 
-    // The palette's find, from the core: a section of projects' own.
+    // The palette's find, from the core: a section of projects' own, opened from another screen.
+    await page.goto(`/w/${slug}/projects`);
+    await expect(main.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog', { name: 'Command palette' });
     await expect(palette).toBeVisible();
@@ -119,7 +124,12 @@ test.describe('a server with projects alone', () => {
     await expect(palette.getByRole('option', { name: new RegExp(title) })).toBeVisible();
     await expect(palette.getByRole('option', { name: /Search messages/ })).toHaveCount(0);
     await expectNoAxe(palette);
-    await page.keyboard.press('Escape');
+    // Opening the hit opens that item, focused.
+    await palette.getByRole('option', { name: new RegExp(title) }).click();
+    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/none\\?item=[0-9a-f-]{36}$`));
+    await expect(
+      main.getByRole('region', { name: /Opened item/ }).getByRole('listitem'),
+    ).toBeFocused();
 
     // The address of a screen of chat is not found.
     await page.goto(`/w/${slug}/inbox`);

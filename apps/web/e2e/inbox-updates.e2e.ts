@@ -45,14 +45,18 @@ test.describe('the inbox’s Updates', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
     await page.getByRole('button', { name: 'Updates' }).click();
 
-    const row = page.getByRole('button', { name: /assigned an item to you/ });
+    const row = page.getByRole('button', { name: /assigned you “Ship the bus”/ });
     await expect(row).toContainText('unread');
-    // The sentence names who, never the title.
-    await expect(row).not.toContainText('Ship the bus');
     await expectNoAxe(page.getByRole('list', { name: 'Updates' }));
 
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`/w/${workspace.slug}/projects/none$`));
+    // The notice opens its item, above the list, focused.
+    await expect(page).toHaveURL(
+      new RegExp(`/w/${workspace.slug}/projects/none\\?item=[0-9a-f-]{36}$`),
+    );
+    const opened = page.getByRole('region', { name: /Opened item/ });
+    await expect(opened.getByRole('listitem')).toContainText('Ship the bus');
+    await expect(opened.getByRole('listitem')).toBeFocused();
     // Read on the server, not only on this screen.
     await expect.poll(unread).toBe(0);
     if (!isNarrow(page)) {

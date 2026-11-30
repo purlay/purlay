@@ -120,7 +120,7 @@ describe('what an address shows', () => {
   test('an address that is not a route is not found, and offers the way home', async () => {
     const { getByRole } = await mounted('/nowhere');
     expect(getByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
-    expect(getByRole('link', { name: 'Go to your channels' }).getAttribute('href')).toBe('/');
+    expect(getByRole('link', { name: 'Go to your start page' }).getAttribute('href')).toBe('/');
   });
 
   test.each([
@@ -178,14 +178,14 @@ describe('focus follows navigation', () => {
     );
     await settle();
     expectFocusOn(document.body);
-    fireEvent.click(getByRole('link', { name: 'Go to your channels' }));
+    fireEvent.click(getByRole('link', { name: 'Go to your start page' }));
     await settle();
     expectFocusOn(getByRole('main'));
   });
 
   test('moves to main when the address changes', async () => {
     const { getByRole } = await mounted('/nowhere');
-    const link = getByRole('link', { name: 'Go to your channels' });
+    const link = getByRole('link', { name: 'Go to your start page' });
     act(() => {
       link.focus();
     });
@@ -212,7 +212,7 @@ describe('focus follows navigation', () => {
       </NarrowPortContext.Provider>,
     );
     await settle();
-    fireEvent.click(getByRole('link', { name: 'Go to your channels' }));
+    fireEvent.click(getByRole('link', { name: 'Go to your start page' }));
     await settle();
     expectFocusOn(getByRole('main'));
   });
@@ -224,7 +224,7 @@ describe('focus follows navigation', () => {
       </NarrowPortContext.Provider>,
     );
     await settle();
-    fireEvent.click(getByRole('link', { name: 'Go to your channels' }));
+    fireEvent.click(getByRole('link', { name: 'Go to your start page' }));
     await settle();
     expectFocusOn(getByRole('textbox', { name: 'Message api' }));
   });

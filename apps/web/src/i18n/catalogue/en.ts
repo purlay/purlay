@@ -625,6 +625,7 @@ export const en = {
   'app.notFound.title': 'Nothing here',
   'app.notFound.body': 'This address does not lead anywhere in Purlay.',
   'app.notFound.home': 'Go to your channels',
+  'app.notFound.start': 'Go to your start page',
   'app.tab': '{place} · {workspace} · Purlay',
   'app.tab.workspace': '{workspace} · Purlay',
   'app.tab.settings': '{section} · Settings',
@@ -877,6 +878,7 @@ export const en = {
   // ── Narrow window (UX §2): the sidebar is an overlay ─────────────────────
   'nav.open': 'Open navigation',
   'nav.description': 'Channels, people and open questions',
+  'nav.description.noChat': 'Places of the workspace and their lists',
 
   'browse.title': 'Browse channels',
   'browse.description': 'Public channels you have not joined yet.',
@@ -1018,6 +1020,7 @@ export const en = {
   'members.remove': 'Remove',
   'members.removeLabel': 'Remove {name}',
   'members.removeAsk': 'Remove {name}? They lose every channel of the workspace.',
+  'members.removeAsk.noChat': 'Remove {name}? They lose access to everything in the workspace.',
   'members.lastOwner': 'A workspace keeps at least one owner.',
   'members.roleFailed': 'The role was not changed.',
   'members.roleChanged': '{name} is now {role}.',
@@ -2563,6 +2566,7 @@ export const en = {
 
   // ── Connection (UX §8) ──────────────────────────────────────────────────
   'connection.reconnecting': 'Reconnecting… messages will send when you are back',
+  'connection.reconnecting.noChat': 'Reconnecting…',
 
   // ── States (UX §8) ──────────────────────────────────────────────────────
   'state.feed.empty.title': 'No messages yet',
@@ -3149,6 +3153,8 @@ export const en = {
   'settings.account.leaveTitle': 'Leave {workspace}?',
   'settings.account.leaveHint':
     'You lose every channel in it. An invitation link lets you back in.',
+  'settings.account.leaveHint.noChat':
+    'You lose access to everything in it. An invitation link lets you back in.',
   'settings.account.leaveConfirm': 'Leave {workspace}',
   'settings.account.leaveLastOwner':
     'You are its last owner: make somebody else an owner on Members first.',
@@ -3181,6 +3187,7 @@ export const en = {
   'settings.archived.loadFailed': 'Archived channels could not be loaded.',
   'settings.general.another': 'Another workspace',
   'settings.general.anotherHint': 'For another team: its own people, channels and settings.',
+  'settings.general.anotherHint.noChat': 'For another team: its own people and settings.',
   'settings.members.title': 'Members',
   'settings.members.invite': 'Invite people',
   'settings.members.search': 'Search by name or handle',
@@ -3197,6 +3204,7 @@ export const en = {
   'settings.members.can.admin':
     'Invites people, changes members and admins, connects GitHub, reads the audit log.',
   'settings.members.can.member': 'Talks, joins public channels, makes channels and conversations.',
+  'settings.members.can.member.noChat': 'Works in the workspace: sees, makes and changes its work.',
   'settings.invitations.title': 'Invitations',
   'settings.invitations.description':
     'Links that let somebody join. A link opens for seven days to anyone signed in who has it, as a member.',
@@ -3247,6 +3255,7 @@ export const en = {
   'palette.searchFor': 'Search messages for “{query}”',
   'palette.title': 'Command palette',
   'palette.placeholder': 'Jump to a channel, person or view…',
+  'palette.placeholder.noChat': 'Jump to a place or find something…',
   'palette.empty': 'No match for “{query}”',
   'palette.group.views': 'Views',
   'palette.group.channels': 'Channels',
@@ -3263,6 +3272,8 @@ export const en = {
 
   // ── Command palette, continued ──────────────────────────────────────────
   'palette.description': 'Type to find a channel, person or view, then press Enter.',
+  'palette.description.noChat':
+    'Type to find a place, a setting or something in the workspace, then press Enter.',
   'palette.listLabel': 'Results',
   'palette.results': {
     one: '{count} result',

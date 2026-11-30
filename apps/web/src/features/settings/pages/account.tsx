@@ -42,7 +42,7 @@ import { DevicesCard } from './devices-card';
 import { MyDataCard } from './export';
 import { GitHubWriteCard } from './github-issues';
 import { TwoFactorCard } from './two-factor-card';
-import { useSession } from '../../session/session';
+import { useRuns, useSession } from '../../session/session';
 import { CompanyIdentitiesCard } from './company-identities';
 import { CompanySessionNotice } from './company-parts';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
@@ -188,6 +188,9 @@ const CompanyAccountPage = (): React.JSX.Element => {
 
 const IndependentAccountPage = (): React.JSX.Element => {
   const { t } = useI18n();
+  const leaveHint = t(
+    useRuns('chat') ? 'settings.account.leaveHint' : 'settings.account.leaveHint.noChat',
+  );
   const leave = useSignOut();
   const [confirming, setConfirming] = useState(false);
   const [erasing, setErasing] = useState(false);
@@ -261,7 +264,7 @@ const IndependentAccountPage = (): React.JSX.Element => {
       <SettingsCard title={t('settings.account.danger')} tone="danger">
         <SettingsRow
           label={t('settings.account.leave', { workspace: workspace.name })}
-          description={leaveProblem ?? t('settings.account.leaveHint')}
+          description={leaveProblem ?? leaveHint}
         >
           <Button
             variant="dangerQuiet"
@@ -295,7 +298,7 @@ const IndependentAccountPage = (): React.JSX.Element => {
           if (!leaving) setLeavingAsk(next);
         }}
         title={t('settings.account.leaveTitle', { workspace: workspace.name })}
-        description={t('settings.account.leaveHint')}
+        description={leaveHint}
         closeLabel={t('common.close')}
         footer={
           <>

@@ -42,7 +42,9 @@ export const sidebarModule = (
   modules: readonly string[],
 ): WithSidebar | null => {
   const run: readonly ModuleManifest[] = running(modules);
-  if (owner !== null) return withSidebar(run.find((module) => module.id === owner));
+  // An address of a module that is not run here is not found, and is drawn beside what the server does run.
+  const owned = run.find((module) => module.id === owner);
+  if (owned !== undefined) return withSidebar(owned);
   if (run.some((module) => module.id === 'chat')) return null;
   return withSidebar(run.find((module) => module.rail.some((entry) => entry.door === true)));
 };

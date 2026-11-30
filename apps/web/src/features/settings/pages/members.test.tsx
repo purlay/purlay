@@ -309,6 +309,16 @@ describe('members and roles', () => {
     ]);
   });
 
+  test('where chat is not run, removing someone asks without speaking of channels', async () => {
+    const view = await openPage({
+      me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+      members: () => Promise.resolve(team({ dogancan: 'owner' })),
+    });
+    await person().click(main(view).getByRole('button', { name: `Remove ${BOB.displayName}` }));
+    expect(main(view).getByText(/lose access to everything in the workspace/)).toBeDefined();
+    expect(main(view).queryByText(/channel/)).toBeNull();
+  });
+
   test('removing someone asks first; Cancel keeps them, Remove takes them out and reads the list again', async () => {
     let members = team({ dogancan: 'owner' });
     const removed: string[] = [];

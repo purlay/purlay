@@ -129,6 +129,15 @@ describe('whose sidebar the column draws', () => {
     expect(asked).toBe(0);
   });
 
+  test('with projects alone, an address of chat is not found in words without chat, beside projects’ own sidebar', async () => {
+    const view = await visit('/w/acme/inbox', serving(['projects']));
+    expect(view.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
+    expect(view.getByRole('link', { name: 'Go to your start page' })).toBeDefined();
+    expect(view.container.textContent).not.toMatch(/channel/i);
+    expect(within(sidebarOf(view)).getByRole('link', { name: 'Overview' })).toBeDefined();
+    expect(view.queryByRole('navigation', { name: 'People' })).toBeNull();
+  });
+
   test('on a settings page, the settings’ own column, as before', async () => {
     const view = await visit('/w/acme/settings');
     expect(await view.findByRole('heading', { level: 1, name: 'Profile' })).toBeDefined();

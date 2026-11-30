@@ -277,7 +277,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
             aria-activedescendant={current === undefined ? undefined : optionId(selected)}
             autoComplete="off"
             spellCheck={false}
-            placeholder={t('palette.placeholder')}
+            placeholder={t(chat ? 'palette.placeholder' : 'palette.placeholder.noChat')}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -421,6 +421,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
 
 export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): React.JSX.Element => {
   const { t } = useI18n();
+  const chat = useRuns('chat');
   const returnTo = useRef<HTMLElement | null>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -442,7 +443,9 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
             <RadixDialog.Title>{t('palette.title')}</RadixDialog.Title>
           </VisuallyHidden>
           <VisuallyHidden asChild>
-            <RadixDialog.Description>{t('palette.description')}</RadixDialog.Description>
+            <RadixDialog.Description>
+              {t(chat ? 'palette.description' : 'palette.description.noChat')}
+            </RadixDialog.Description>
           </VisuallyHidden>
           <Body
             onClose={() => {

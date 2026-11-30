@@ -157,7 +157,11 @@ export const GeneralPage = (): React.JSX.Element => {
         <SettingsCard title={t('settings.general.another')}>
           <SettingsRow
             label={t('workspace.create.title')}
-            description={t('settings.general.anotherHint')}
+            description={t(
+              modules.includes('chat')
+                ? 'settings.general.anotherHint'
+                : 'settings.general.anotherHint.noChat',
+            )}
           >
             <Button
               glyph="add"

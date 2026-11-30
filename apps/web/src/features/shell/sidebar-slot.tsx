@@ -15,12 +15,14 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useI18n } from '../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../ui/visually-hidden';
+import { useRunsIfAny } from '../session/session';
 import { returnFocus, useNav } from './nav';
 import { Rail } from './rail';
 import { Sidebar } from './sidebar';
 
 export const SidebarSlot = (): React.JSX.Element => {
   const { t } = useI18n();
+  const chat = useRunsIfAny('chat');
   const nav = useNav();
   if (nav?.narrow !== true) {
     return (
@@ -47,7 +49,9 @@ export const SidebarSlot = (): React.JSX.Element => {
             <VisuallyHidden>{t('sidebar.label')}</VisuallyHidden>
           </RadixDialog.Title>
           <RadixDialog.Description asChild>
-            <VisuallyHidden>{t('nav.description')}</VisuallyHidden>
+            <VisuallyHidden>
+              {t(chat ? 'nav.description' : 'nav.description.noChat')}
+            </VisuallyHidden>
           </RadixDialog.Description>
           <Rail overlay />
           <Sidebar overlay />

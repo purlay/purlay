@@ -36,7 +36,7 @@ test.describe('the keyboard', () => {
     page,
   }) => {
     await page.goto('/nowhere');
-    await page.getByRole('link', { name: 'Go to your channels' }).click();
+    await page.getByRole('link', { name: 'Go to your start page' }).click();
     // `/` asks who is signed in, finds nobody, and goes to sign-in: three steps, one focus.
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Purlay' })).toBeVisible();
     await expect(page.locator('#main')).toBeFocused();

@@ -483,6 +483,12 @@ describe('the workspace-wide find (D-285)', () => {
     expect(project.here()).toBe(`/w/acme/projects?project=${PROJECT}`);
   });
 
+  test('with projects alone, the palette speaks of no channel', async () => {
+    const alone = await mount(projectsOnly(), '/w/acme');
+    expect(alone.input().getAttribute('placeholder')).toBe('Jump to a place or find something…');
+    expect(alone.view.getByRole('dialog').textContent).not.toMatch(/channel/i);
+  });
+
   test('with projects alone, the words are asked as typed: no operator of chat’s search is read', async () => {
     const asked: string[] = [];
     let channels = 0;

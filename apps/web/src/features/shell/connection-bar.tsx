@@ -21,9 +21,12 @@ import {
   useDegraded,
   useEngine,
 } from '../../realtime/realtime-provider';
+import { useRunsIfAny } from '../session/session';
 
 export const ConnectionBar = (): React.JSX.Element | null => {
   const { t } = useI18n();
+  // The sends that wait for the connection are chat's: without it there is nothing to promise.
+  const chat = useRunsIfAny('chat');
   const status = useConnectionStatus();
   const degraded = Object.keys(useDegraded()).length;
   const engine = useEngine();
@@ -37,7 +40,9 @@ export const ConnectionBar = (): React.JSX.Element | null => {
       className="flex shrink-0 items-center gap-2 bg-warning px-4 py-1 text-label text-on-status"
     >
       <Icon name="warning" size="sm" />
-      {down ? t('connection.reconnecting') : t('connection.degraded', { count: degraded })}
+      {down
+        ? t(chat ? 'connection.reconnecting' : 'connection.reconnecting.noChat')
+        : t('connection.degraded', { count: degraded })}
       {!down && (
         <button
           type="button"

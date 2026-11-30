@@ -1052,7 +1052,7 @@ describe('an item a link opens', () => {
   const opened = (view: Awaited<ReturnType<typeof visit>>): HTMLElement =>
     view.getByRole('region', { name: /Opened item/ });
 
-  test('in a project and past the first page, it is shown above the list with its project, focused, and Close leaves the list', async () => {
+  test('in a project and past the first page, it opens on the Overview, not on No project: with its project, beside that project’s row, focused', async () => {
     const far = anItem(183, { projectId: PROJECT, title: 'Legal approval' });
     const asked: string[] = [];
     const view = await visit(
@@ -1066,18 +1066,27 @@ describe('an item a link opens', () => {
       },
       { path: `/w/acme/projects/none?item=${far.id}` },
     );
-    expect(asked).toEqual([far.id]);
+    // In place of the No project address, so Back does not land on a screen that says the item has no project.
+    expect(view.world.history.stack).toEqual([`/w/acme/projects?item=${far.id}`]);
+    expect(view.getByRole('heading', { level: 1, name: 'Overview' })).toBeDefined();
+    expect(new Set(asked)).toEqual(new Set([far.id]));
     const section = opened(view);
     expect(section.textContent).toContain('Project: Office move');
     const row = within(section).getByRole('listitem');
     expect(row.getAttribute('aria-label')).toBe('Legal approval, Open, Nobody');
     expectFocusOn(row);
+    const projectRow = view
+      .getAllByRole('row')
+      .find((each) => each.getAttribute('aria-current') === 'true');
+    expect(projectRow?.textContent).toContain('Office move');
     await expectNoAxeViolations(view.container);
 
+    // Close leaves the Overview whole, and focus on its heading, not on nothing.
     await person().click(within(section).getByRole('button', { name: 'Close' }));
     await settle();
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
     expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
+    expectFocusOn(view.getByRole('heading', { level: 1, name: 'Overview' }));
     view.unmount();
   });
 
@@ -1114,7 +1123,10 @@ describe('an item a link opens', () => {
       },
       { path: `/w/acme/projects/none?item=${anItem(5).id}` },
     );
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects?item=${anItem(5).id}`);
     expect(opened(view).textContent).toContain('In a project that is no longer in use');
+    // Not a project the find opened: no card says the project is out of use a second time.
+    expect(view.queryByRole('region', { name: 'Opened project' })).toBeNull();
     view.unmount();
   });
 
@@ -1133,6 +1145,8 @@ describe('an item a link opens', () => {
     await person().click(within(section).getByRole('button', { name: 'Close' }));
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+    // Focus is on the screen's heading, where the keyboard goes on from, not lost to the page.
+    expectFocusOn(view.getByRole('heading', { level: 1, name: 'No project' }));
     view.unmount();
   });
 

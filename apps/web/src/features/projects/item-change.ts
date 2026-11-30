@@ -4,14 +4,28 @@
  */
 import { useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { WORK_ITEM_TITLE_MAX } from '@purlay/types';
+import { WORK_ITEM_TITLE_MAX, type WorkItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import type { MessageKey, Translate } from '../../i18n/types';
 import { useToast } from '../../ui/toast';
+import { useSession } from '../session/session';
+import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { SAID_WHILE_TYPING, characters, titleProblem, type TitleProblem } from './work-item-text';
+
+/**
+ * Whether Delete is offered on an item: to the one who made it and to the workspace's owners and admins, the rule the server
+ * holds (`features/projects/work-items.ts`); anyone else is not shown the button.
+ */
+export const useCanDelete = (): ((item: WorkItem) => boolean) => {
+  const { user } = useSession();
+  const role = useWorkspaceRole();
+  const admin = role === 'owner' || role === 'admin';
+  const canDelete = (item: WorkItem): boolean => admin || item.createdBy === user.id;
+  return canDelete;
+};
 
 /**
  * Asks, reads the list again either way, and says why when the server refused: in a toast, unless the

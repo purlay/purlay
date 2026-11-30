@@ -64,6 +64,7 @@ const OpenedItem = ({
   canDelete,
   heading,
   onClose,
+  onInProject,
 }: {
   readonly itemId: string;
   readonly view: ItemView;
@@ -72,6 +73,8 @@ const OpenedItem = ({
   readonly heading: React.RefObject<HTMLHeadingElement | null>;
   /** Back to the whole list: the address without the item. */
   readonly onClose: () => void;
+  /** Told the item's project once it is read, when it is in one: where the screen marks it, or sends it on. */
+  readonly onInProject?: (projectId: string) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
@@ -84,6 +87,14 @@ const OpenedItem = ({
     queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),
   });
   const View = componentOf(view);
+  const projectId = item.data?.projectId ?? null;
+  const told = useRef(onInProject);
+  useEffect(() => {
+    told.current = onInProject;
+  });
+  useEffect(() => {
+    if (projectId !== null) told.current?.(projectId);
+  }, [projectId]);
 
   const close = (
     <Button variant="secondary" onClick={onClose}>

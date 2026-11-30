@@ -326,10 +326,13 @@ const FILTER_EMPTY = {
 const OverviewTable = ({
   rows,
   openedId,
+  focusOpened,
 }: {
   readonly rows: readonly OverviewRow[];
-  /** The project the find opened: its row is marked and focused. */
+  /** The project the find opened, or the opened item's: its row is marked. */
   readonly openedId: string | null;
+  /** Whether the marked row takes focus: not when an opened item above the table has it. */
+  readonly focusOpened: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -339,7 +342,9 @@ const OverviewTable = ({
   const chosen = healthIn(search);
   const opened = rows.find((row) => row.projectId === openedId);
   // Done is the meeting's least concern: folded until asked for, or until it holds the project the find opened.
-  const [doneOpen, setDoneOpen] = useState(opened?.health === 'done');
+  // Unasked, it follows the marked row, which may be known only once an opened item is read; asked, it is the person's.
+  const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
+  const doneOpen = doneAsked ?? opened?.health === 'done';
   const [focusedId, setFocusedId] = useState<string | null>(opened?.projectId ?? null);
 
   const groups = HEALTHS.filter((health) => chosen === null || chosen === health)
@@ -352,11 +357,11 @@ const OverviewTable = ({
     : (shown[0]?.projectId ?? null);
 
   useEffect(() => {
-    if (openedId === null) return;
+    if (openedId === null || !focusOpened) return;
     const row = table.current?.querySelector<HTMLElement>('[aria-current="true"]');
     row?.scrollIntoView({ block: 'nearest' });
     row?.focus();
-  }, [openedId]);
+  }, [openedId, focusOpened]);
 
   const choose = (health: Health | null): void => {
     const params = new URLSearchParams(search);
@@ -419,7 +424,7 @@ const OverviewTable = ({
                         type="button"
                         aria-expanded={doneOpen}
                         onClick={() => {
-                          setDoneOpen((open) => !open);
+                          setDoneAsked(!doneOpen);
                         }}
                         className="inline-flex items-center gap-2 rounded-sm text-label text-ink hover:text-accent-text max-narrow:min-h-touch"
                       >

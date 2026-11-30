@@ -965,7 +965,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-delete-offered-to-everyone',
     why: 'a member is offered Delete on every work item, to be refused 403 by the server on the ones they did not make (D-254)',
-    file: 'apps/web/src/features/projects/no-project-screen.tsx',
+    file: 'apps/web/src/features/projects/item-change.ts',
     find: 'const canDelete = (item: WorkItem): boolean => admin || item.createdBy === user.id;',
     replace: 'const canDelete = (): boolean => true;',
     tests: ['apps/web/src/features/projects/no-project-screen.test.tsx'],

@@ -16,6 +16,10 @@ export const itemPath = (itemId: string): string =>
 
 export const itemHref = (slug: string, itemId: string): string => `/w/${slug}/${itemPath(itemId)}`;
 
+/** The Overview with one item opened above its table: an item in a project, until a project has a screen of its own. */
+export const overviewItemHref = (slug: string, itemId: string): string =>
+  `/w/${slug}/projects?${ITEM_PARAM}=${encodeURIComponent(itemId)}`;
+
 export const projectHref = (slug: string, projectId: string): string =>
   `/w/${slug}/projects?${PROJECT_PARAM}=${encodeURIComponent(projectId)}`;
 

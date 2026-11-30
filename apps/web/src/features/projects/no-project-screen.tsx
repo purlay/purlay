@@ -19,14 +19,14 @@ import {
   type InfiniteData,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
-import type { WorkItem, WorkItemPage } from '@purlay/types';
+import type { WorkItemPage } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
-import { itemInSearch } from '../../router/project-addresses';
+import { itemInSearch, overviewItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useArrivals } from '../../ui/arrival';
@@ -34,14 +34,12 @@ import { Button } from '../../ui/button';
 import { ListColumn, ListFilter, ListSkeleton, ListHeader } from '../../ui/list-column';
 import { ErrorState, GlyphEmptyState } from '../../ui/states';
 import { TextField } from '../../ui/text-field';
-import { useSession } from '../session/session';
-import { useWorkspaceRole } from '../settings/role';
 import { NavToggle } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { IssuesRedirect } from './issues-redirect';
 import { OverviewScreen } from './overview-screen';
 import type { ProjectsScreens } from './manifest';
-import { REFUSED, refusedFields, titleReason, useChange } from './item-change';
+import { REFUSED, refusedFields, titleReason, useCanDelete, useChange } from './item-change';
 import { titleProblem } from './work-item-text';
 import { ITEM_VIEWS, VIEW_PARAM, viewIn, type ItemView } from './views/item-views';
 import { ViewSwitch } from './views/view-tabs';
@@ -163,8 +161,6 @@ export const NoProjectScreen = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { navigate, search } = useRoute();
-  const { user } = useSession();
-  const role = useWorkspaceRole();
   const filter = filterIn(search);
   const view = viewIn(search);
   const opened = itemInSearch(search);
@@ -172,8 +168,7 @@ export const NoProjectScreen = (): React.JSX.Element => {
   const describe = useDescribeFailure();
   const members = useMembers(workspace.id).data ?? [];
   const items = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data]);
-  const admin = role === 'owner' || role === 'admin';
-  const canDelete = (item: WorkItem): boolean => admin || item.createdBy === user.id;
+  const canDelete = useCanDelete();
   // The opened item is shown above the list, so it is not drawn a second time in it.
   const listed = opened === null ? items : items.filter((item) => item.id !== opened);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -258,6 +253,12 @@ export const NoProjectScreen = (): React.JSX.Element => {
               heading={heading}
               onClose={() => {
                 navigate(address({ filter, view }));
+                // The section goes with the address: focus goes on from the screen's heading, not from nothing.
+                heading.current?.focus();
+              }}
+              onInProject={() => {
+                // An item in a project is not one of these: it opens on the Overview, beside its project's row.
+                navigate(overviewItemHref(workspace.slug, opened), { replace: true });
               }}
             />
           </Suspense>

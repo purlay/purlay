@@ -1,5 +1,7 @@
 # D-364. Purlay Projects replaces Issues: projects, typed work items, copied templates, gates and a derived overview — builds on D-250, D-283, D-289, D-291; amends D-250, D-254
 
+*Amended by D-366: items nest three levels, link and block, carry time and comments, and the interface moves; a project holds 5 000 items.*
+
 **Context.** Issues (D-254) was built as the smallest module that exercises every seam, and has done that job. Teams need
 projects with stages, an overview of which are late, and conversation tied to work, and the repository's next step (a module
 linking to issues, D-291 §5) would have split one idea across two modules.

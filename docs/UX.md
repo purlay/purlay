@@ -1171,8 +1171,8 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   to carry meaning: resolved, failed and unread each pair colour with a glyph or weight, for contrast
   and colour-blindness both.
 - **Contrast:** WCAG AA minimum, including code syntax tokens, which are the usual casualty.
-- **Motion:** a system, not an absence (the owner's requirement of 2026-11-30, which replaced "Motion: quiet"; the decision of
-  the projects plan's Task 3.2 records it and its Task 3.3 brings the tokens and the primitives, until when the durations named
+- **Motion:** a system, not an absence (the owner's requirement of 2026-11-30, which replaced "Motion: quiet"; recorded in D-366;
+  the projects plan's Task 3.3 brings the tokens and the primitives, until when the durations named
   here are the ones in `tokens.json`). The interface moves so a person sees **where things went and what caused it**, and it
   stays fast: motion follows the change, never delays it.
   - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 80–120ms. What opens from a

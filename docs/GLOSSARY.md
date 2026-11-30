@@ -38,5 +38,22 @@ their platform does. The word is the same.
 | Projects (rail door) | Projects | Projeler | The product name stays *Purlay Projects* |
 | Work item | Item | İş | *Yeni iş*. Never *görev*. A finished item is *Bitti*, never *Biten* (D-348) |
 | No project | No project | Projesiz | The items that belong to no project |
+| Project, template | Project, Template | Proje, Şablon | *Şablon olarak kaydet* |
+| Stage | Stage | Aşama | The Overview's word for a container; a template may name its type otherwise |
+| Overview, My work | Overview, My work | Genel bakış, İşlerim | Sidebar entries |
+| Lead, due date | Lead, Due | Sorumlu, Son tarih | |
+| Status (of an item) | Status | Durum | Set by a person |
+| Health (of a project) | Health | Gidişat | Derived; never *Durum* |
+| Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |
+| Board, List, Calendar | Board, List, Calendar | Pano, Liste, Takvim | A project's views |
+| Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
+| Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |
+| Blocks, Blocked by, Related | Blocks, Blocked by, Related | Engelliyor, Engelleniyor, İlişkili | *Engelli* as the state word |
+| Finish anyway | Finish anyway | Yine de bitir | Finishing a blocked item, by the lead or an admin, with a reason (D-366) |
+| Start, Estimate, Logged, Remaining | Start, Estimate, Logged, Remaining | Başlangıç, Tahmin, Harcanan, Kalan | Hours and minutes as *3 sa 30 dk* |
+| Timer | Timer | Sayaç | *Sayacı başlat*, *Sayacı durdur* |
+| Progress | Progress | İlerleme | Of a parent, a stage, a project |
+| Comment, Follow | Comment, Follow | Yorum, Takip et | |
+| Timeline, Workload, Saved view | Timeline, Workload, Saved view | Zaman çizelgesi, İş yükü, Kayıtlı görünüm | |
 | Saved items | Saved | Kaydedilenler | |
 | Guest | Guest | Misafir | |

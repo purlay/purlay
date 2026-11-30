@@ -27,6 +27,11 @@ BEGIN
           FROM (SELECT DISTINCT item_id FROM work_item_comments WHERE item_id > last_id ORDER BY item_id LIMIT 5000) AS batch
          ORDER BY item_id DESC LIMIT 1;
         EXIT WHEN batch_end IS NULL;
+        -- The batch's items held first, as a comment's write holds its item before it writes (`lockItemForFollowers`): a
+        -- comment written meanwhile is counted here, or after, by its own write, and never lost between the two.
+        PERFORM 1 FROM work_items
+         WHERE id IN (SELECT DISTINCT item_id FROM work_item_comments WHERE item_id > last_id AND item_id <= batch_end)
+         ORDER BY id FOR UPDATE;
         UPDATE work_items AS item
            SET comment_count = counted.comments
           FROM (SELECT item_id, count(*) FILTER (WHERE kind = 'comment')::INTEGER AS comments

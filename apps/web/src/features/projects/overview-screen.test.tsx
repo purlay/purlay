@@ -286,7 +286,7 @@ describe('the table', () => {
       '21 Kas',
       'Kira ve tadilat',
       'Alice',
-      '51 işin tarihi geçti',
+      '51 iş gecikti',
       '“Kira ve tadilat” aşaması 21 Kas tarihinde bitmeliydi',
     ]);
     expect(lateByDate?.at(-1)).toBe('Proje 29 Kas tarihinde bitmeliydi');

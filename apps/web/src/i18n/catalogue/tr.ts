@@ -2017,7 +2017,7 @@ export const tr = {
   'projects.overview.reason.noItems': 'İş yok',
   'projects.overview.lead.none': 'Sorumlu yok',
   'projects.overview.lead.former': 'Eski üye',
-  'projects.overview.overdue': { other: '{count} işin tarihi geçti' },
+  'projects.overview.overdue': { other: '{count} iş gecikti' },
   'projects.overview.count': { other: '{count} proje' },
   'projects.overview.noProject': { other: '{count} işin projesi yok' },
   'projects.health.late': 'Gecikmiş',

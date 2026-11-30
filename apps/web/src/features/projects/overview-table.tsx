@@ -222,7 +222,7 @@ const ProjectRow = ({
         {format.number(row.openItems)}
         {/* Beneath the count, not beside it: one task past its date is a warning, said with its noun. */}
         {row.overdueItems > 0 && (
-          <span className="block text-caption font-medium text-danger-text">
+          <span className="block text-caption font-medium whitespace-normal text-danger-text">
             {t('projects.overview.overdue', { count: row.overdueItems })}
           </span>
         )}
@@ -238,7 +238,7 @@ const ProjectRow = ({
 
 const COLUMNS = [
   { key: 'project', label: 'projects.overview.column.project', className: '' },
-  { key: 'health', label: 'projects.overview.column.health', className: 'w-1/8 max-narrow:w-1/3' },
+  { key: 'health', label: 'projects.overview.column.health', className: 'w-1/6 max-narrow:w-1/3' },
   { key: 'due', label: 'projects.overview.column.due', className: 'w-1/12 max-narrow:hidden' },
   {
     key: 'stage',
@@ -386,8 +386,9 @@ const OverviewTable = ({
         <div className="overflow-hidden rounded-xl border-hairline border-border-subtle bg-surface-100 shadow-card">
           <table
             ref={table}
+            // Fixed columns on a wide window; on a phone, where four columns are hidden, the two left share the width.
             aria-labelledby="projects-overview-table"
-            className="w-full table-fixed border-collapse text-left"
+            className="w-full table-fixed border-collapse text-left max-narrow:table-auto"
             onKeyDown={(event) => {
               const step = KEY_STEP[event.key];
               if (step === undefined) return;

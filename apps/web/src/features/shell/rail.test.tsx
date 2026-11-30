@@ -55,15 +55,7 @@ describe('the rail', () => {
     expect(rail.queryByRole('button', { name: /Switch workspace/ })).toBeNull();
     expect(
       rail.getAllByRole('link').map((link) => link.textContent.trim().replace(/\d+$/, '')),
-    ).toEqual([
-      'Chat',
-      'Inbox',
-      'Open questions',
-      'Search',
-      'Shared',
-      'Saved',
-      'Drafts and sent',
-    ]);
+    ).toEqual(['Chat', 'Inbox', 'Open questions', 'Search', 'Shared', 'Saved', 'Drafts and sent']);
     // The inbox is the link to its page on every width (D-208, amended): the one button on the rail is the person's menu.
     expect(rail.getAllByRole('button').map((button) => button.textContent)).toEqual([
       expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
@@ -72,7 +64,9 @@ describe('the rail', () => {
 
   test('the person at the rail’s foot opens their menu, whose Settings opens their Profile page (D-146)', async () => {
     const view = await open();
-    await person().click(within(places(view)).getByRole('button', { name: /^Account: Dogancan @/ }));
+    await person().click(
+      within(places(view)).getByRole('button', { name: /^Account: Dogancan @/ }),
+    );
     await person().click(view.getByRole('menuitem', { name: /^Settings/ }));
     expect(await view.findByRole('heading', { level: 1, name: 'Profile' })).toBeDefined();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/settings/profile');

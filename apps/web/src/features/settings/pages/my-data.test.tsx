@@ -82,6 +82,19 @@ const advance = async (view: View, ms: number): Promise<void> => {
 };
 
 describe('a person’s export of their own data', () => {
+  test('where chat is not run, says what the archive holds without speaking of messages or channels', async () => {
+    const view = await open({
+      me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+      myExports: () => Promise.resolve([]),
+    });
+    const card = view.getByRole('region', { name: 'Your data' });
+    expect(card.textContent).toContain(
+      'the items you made or were given and the projects you lead',
+    );
+    expect(card.textContent).not.toMatch(/channel|message/i);
+    view.unmount();
+  });
+
   test('asked for by a member, read again while it is made, then offered once as a download', async () => {
     let held: WorkspaceExport[] = [];
     let reads = 0;

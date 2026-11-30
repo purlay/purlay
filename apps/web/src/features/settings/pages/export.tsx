@@ -24,6 +24,7 @@ import { RealtimePortsContext } from '../../../realtime/realtime-provider';
 import { browserSchedule } from '../../../lib/schedule';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
+import { useRuns, useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import {
   SaveOutcome,
@@ -261,6 +262,8 @@ export const ExportCard = (): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const { workspace } = useWorkspace();
+  // What the archive holds is said in chat's words only where chat runs in this workspace.
+  const chat = useRuns('chat');
   const at = encodeURIComponent(workspace.id);
   return (
     <ExportsCard
@@ -273,7 +276,7 @@ export const ExportCard = (): React.JSX.Element => {
           `/api/workspaces/${at}/exports/${encodeURIComponent(exportId)}/download`,
         words: {
           title: t('settings.data.export'),
-          description: t('export.description'),
+          description: t(chat ? 'export.description' : 'export.description.noChat'),
           request: t('export.request'),
           empty: t('export.empty'),
           inProgress: t('export.inProgress'),
@@ -290,6 +293,8 @@ export const ExportCard = (): React.JSX.Element => {
 export const MyDataCard = (): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
+  // A person's archive spans every workspace: chat's words where the server runs chat at all.
+  const chat = useSession().modules.includes('chat');
   return (
     <ExportsCard
       source={{
@@ -299,7 +304,7 @@ export const MyDataCard = (): React.JSX.Element => {
         downloadUrl: (exportId) => `/api/me/exports/${encodeURIComponent(exportId)}/download`,
         words: {
           title: t('myData.title'),
-          description: t('myData.description'),
+          description: t(chat ? 'myData.description' : 'myData.description.noChat'),
           request: t('myData.request'),
           empty: t('myData.empty'),
           inProgress: t('myData.inProgress'),

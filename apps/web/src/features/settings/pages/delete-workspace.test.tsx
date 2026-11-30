@@ -68,6 +68,18 @@ describe('deleting the workspace', () => {
     owner.unmount();
   });
 
+  test('where chat is not run, says what is erased without speaking of messages or channels', async () => {
+    const view = await openPage({}, 'owner', () => ({ ...aSession(), modules: ['projects'] }));
+    const page = view.getByRole('main');
+    expect(page.textContent).toContain(
+      `After ${String(WORKSPACE_DELETION_GRACE_DAYS)} days everything in it is erased for good`,
+    );
+    const dialog = await openDialog(view);
+    expect(dialog.textContent).toContain('everything in it is erased');
+    expect(`${page.textContent} ${dialog.textContent}`).not.toMatch(/message|channel/i);
+    view.unmount();
+  });
+
   test('the dialog says when, leads to an export, and waits for the name; typed, the workspace is asked for and left', async () => {
     const asked: [string, string][] = [];
     let deleted = false;

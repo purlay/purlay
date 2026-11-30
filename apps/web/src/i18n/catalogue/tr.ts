@@ -1371,6 +1371,8 @@ export const tr = {
   'storage.full': 'Yer kalmadı: sunucunun yöneticisi kotayı artırana kadar dosya yüklenemez.',
   'export.description':
     'Görebildiğiniz her kanalın tek bir arşivi — açık kanallar, içinde olduğunuz özel kanallar ve direkt mesajlar — dosyalarıyla birlikte; kimsenin e-posta adresi olmadan. Arka planda hazırlanır ve bir gün içinde bir kez indirilebilir.',
+  'export.description.noChat':
+    'Her projenin türleri ve durumlarıyla, her işin ve çalışma alanının kendi şablonlarının tek bir arşivi; kimsenin e-posta adresi yok. Arka planda hazırlanır ve bir gün içinde bir kez indirilebilir.',
   'export.request': 'Dışa aktar',
   'export.list': 'Dışa aktarımlarınız',
   'export.empty': 'Bu çalışma alanını henüz dışa aktarmadınız',
@@ -1391,6 +1393,8 @@ export const tr = {
   'myData.title': 'Verileriniz',
   'myData.description':
     'Bu sunucunun sizin hakkınızda tuttuklarının tek bir arşivi: hesabınız ve ayarlarınız, üyesi olduğunuz çalışma alanları, silmediğiniz her mesajınız — her çalışma alanında, ayrıldığınız kanallar dahil — tepkileriniz, kaydettikleriniz ve gönderdiğiniz dosyalar. Başka hiç kimsenin sözleri içinde yer almaz. Arka planda hazırlanır ve bir gün içinde bir kez indirilebilir.',
+  'myData.description.noChat':
+    'Bu sunucunun sizinle ilgili tuttuklarının tek bir arşivi: hesabınız ve ayarlarınız, içinde olduğunuz çalışma alanları, oluşturduğunuz ya da size atanan işler ve sorumlusu olduğunuz projeler. Başkasının sözleri içinde yok. Arka planda hazırlanır ve bir gün içinde bir kez indirilebilir.',
   'myData.request': 'Verilerimi dışa aktar',
   'myData.empty': 'Verilerinizi henüz dışa aktarmadınız',
   'myData.inProgress': 'Verilerinizin bir dışa aktarımı zaten hazırlanıyor.',
@@ -1707,6 +1711,10 @@ export const tr = {
     'Herkes için hemen kaybolur. {days} gün sonra mesajları, dosyaları ve kanalları kalıcı olarak silinir; o zamana kadar herhangi bir sahip onu koruyabilir.',
   'deleteWorkspace.body':
     'Şimdi içindeki herkes için kaybolur. {days} gün sonra içindeki her mesaj, dosya, kanal, davet ve entegrasyon silinir ve bu geri alınamaz. O zamana kadar herhangi bir sahip onu koruyabilir.',
+  'deleteWorkspace.hint.noChat':
+    'Herkes için hemen kaybolur. {days} gün sonra içindeki her şey kalıcı olarak silinir; o zamana kadar herhangi bir sahip onu koruyabilir.',
+  'deleteWorkspace.body.noChat':
+    'Şimdi içindeki herkes için kaybolur. {days} gün sonra içindeki her şey silinir ve bu geri alınamaz. O zamana kadar herhangi bir sahip onu koruyabilir.',
   'deleteWorkspace.exportFirst':
     'Bir kopyasını saklamak için silmeden önce dışa aktarın ve dışa aktarımı indirin.',
   'deleteWorkspace.exportLink': 'Dışa aktarmaya git',

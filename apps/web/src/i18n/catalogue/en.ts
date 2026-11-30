@@ -1355,6 +1355,8 @@ export const en = {
     'No room is left: files are refused until the server’s operator raises the quota.',
   'export.description':
     'One archive of every channel you can see — public channels, and the private channels and direct messages you are in — with their files, and nobody’s email address. It is made in the background and can be downloaded once, within a day.',
+  'export.description.noChat':
+    'One archive of every project with its types and statuses, every item and the workspace’s own templates, with nobody’s email address. It is made in the background and can be downloaded once, within a day.',
   'export.request': 'Export',
   'export.list': 'Your exports',
   'export.empty': 'You have not exported this workspace yet',
@@ -1374,6 +1376,8 @@ export const en = {
   'myData.title': 'Your data',
   'myData.description':
     'One archive of what this server holds about you: your account and settings, the workspaces you are in, every message you wrote that you have not deleted — in every workspace, channels you left included — your reactions, saved items and the files you sent. Nobody else’s words are in it. It is made in the background and can be downloaded once, within a day.',
+  'myData.description.noChat':
+    'One archive of what this server holds about you: your account and settings, the workspaces you are in, the items you made or were given and the projects you lead. Nobody else’s words are in it. It is made in the background and can be downloaded once, within a day.',
   'myData.request': 'Export my data',
   'myData.empty': 'You have not exported your data yet',
   'myData.inProgress': 'An export of your data is already being made.',
@@ -1693,6 +1697,10 @@ export const en = {
     'It leaves everyone at once. After {days} days its messages, files and channels are erased for good; until then any owner can keep it.',
   'deleteWorkspace.body':
     'It disappears for everyone in it now. After {days} days every message, file, channel, invitation and integration in it is erased, and that cannot be undone. Until then any owner can keep it.',
+  'deleteWorkspace.hint.noChat':
+    'It leaves everyone at once. After {days} days everything in it is erased for good; until then any owner can keep it.',
+  'deleteWorkspace.body.noChat':
+    'It disappears for everyone in it now. After {days} days everything in it is erased, and that cannot be undone. Until then any owner can keep it.',
   'deleteWorkspace.exportFirst':
     'To keep a copy, export it and download the export before you delete it.',
   'deleteWorkspace.exportLink': 'Go to exports',

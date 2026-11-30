@@ -22,6 +22,7 @@ import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { Avatar } from '../../ui/avatar';
 import { cn } from '../../ui/cn';
+import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { HEALTHS, HEALTH_TONE, HEALTH_WORD, HealthMark, type Health } from './health';
 
@@ -374,9 +375,9 @@ const OverviewTable = ({
 
   return (
     <section aria-labelledby="projects-overview-table" className="flex flex-col gap-3">
-      <h2 id="projects-overview-table" className="sr-only">
-        {t('projects.overview.table.label')}
-      </h2>
+      <VisuallyHidden asChild>
+        <h2 id="projects-overview-table">{t('projects.overview.table.label')}</h2>
+      </VisuallyHidden>
       <HealthFilter rows={rows} chosen={chosen} onChoose={choose} />
       {groups.length === 0 && chosen !== null ? (
         <p className="rounded-xl border-hairline border-border-subtle bg-surface-100 px-4 py-6 text-center text-body text-ink-muted shadow-card">

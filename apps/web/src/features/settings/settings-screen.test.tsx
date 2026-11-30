@@ -137,12 +137,16 @@ describe('the settings’ navigation', () => {
     view.unmount();
   });
 
-  test('takes the sidebar’s place: no channels, and the account menu stays at the foot', async () => {
+  test('takes the sidebar’s place: no channels, and the account menu stays at the rail’s foot', async () => {
     const view = await open('/w/acme/settings/profile');
     const sidebar = within(view.getByRole('complementary'));
     expect(sidebar.queryByRole('button', { name: /^acme-eng/ })).toBeNull();
     expect(sidebar.queryByText('api')).toBeNull();
-    expect(sidebar.getByRole('button', { name: /^Account: Dogancan @/ })).toBeDefined();
+    expect(
+      within(view.getByRole('navigation', { name: 'Places' })).getByRole('button', {
+        name: /^Account: Dogancan @/,
+      }),
+    ).toBeDefined();
     view.unmount();
   });
 });

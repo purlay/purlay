@@ -962,17 +962,14 @@ describe('the jump field', () => {
   });
 });
 
-describe('the footer', () => {
-  test('says who you are, and is the one button that opens the account menu', async () => {
+describe('the person', () => {
+  test('is a face at the rail’s foot (approved design), the one button that opens the account menu, said by name and handle', async () => {
     const view = await open();
-    const footer = view.getByRole('contentinfo');
-    expect(footer.textContent).toContain('Dogancan');
-    expect(footer.querySelector('[aria-hidden="true"].size-avatar')?.textContent).toBe('DO');
-    // The hint moved to the jump field above; the footer no longer carries it.
-    expect(footer.querySelector('kbd')).toBeNull();
-    expect(footer.textContent).toContain('@dogancan');
-    // Named by what it shows, said after what it is: its name holds its visible text (WCAG 2.5.3).
-    const button = within(footer).getByRole('button', { name: 'Account: Dogancan @dogancan' });
+    // The sidebar has no footer now: the account row moved to the rail.
+    expect(view.queryByRole('contentinfo')).toBeNull();
+    const rail = within(view.getByRole('navigation', { name: 'Places' }));
+    const button = rail.getByRole('button', { name: /^Account: Dogancan @dogancan/ });
+    expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe('DO');
     expect(button.getAttribute('aria-label')).toBeNull();
   });
 });

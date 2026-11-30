@@ -22,7 +22,13 @@ installDom();
 
 /** An address for a route, every param the client has given a value. */
 const addressOf = (name: string): string =>
-  spell(name as RouteName, { slug: 'x', channelId: 'x', section: 'x' });
+  spell(name as RouteName, {
+    slug: 'x',
+    channelId: 'x',
+    section: 'x',
+    projectId: 'x',
+    itemId: 'x',
+  });
 
 const allIds = MODULES.map((module) => module.id);
 

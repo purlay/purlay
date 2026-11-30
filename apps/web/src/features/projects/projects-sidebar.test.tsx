@@ -175,6 +175,17 @@ describe('projects’ sidebar', () => {
     expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Projesiz 7' })).toBeDefined();
   });
 
+  test('a name cut to the column can still be read whole', async () => {
+    const long = `${'Uzun bir proje adı '.repeat(6)}son`;
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [aRow(9, long, 'on_track')] }),
+      }),
+    );
+    expect(within(sidebarOf(view)).getByTitle(long).textContent).toBe(long);
+  });
+
   test('with no project in use, says so, and the No project count still stands', async () => {
     const view = await visit(
       '/w/acme/projects/none',

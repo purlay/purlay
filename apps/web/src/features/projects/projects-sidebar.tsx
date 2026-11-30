@@ -111,7 +111,10 @@ const ProjectRow = ({
     ) : (
       <HealthMark health={health} />
     )}
-    <span className="min-w-0 flex-1 truncate">{name}</span>
+    {/* A long name is cut to the column; the pointer reads it whole. */}
+    <span className="min-w-0 flex-1 truncate" title={name}>
+      {name}
+    </span>
   </li>
 );
 

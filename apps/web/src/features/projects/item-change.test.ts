@@ -13,7 +13,7 @@ import type {
   UpdateWorkItemRequest,
 } from '@purlay/types';
 import { ApiError } from '../../data/errors';
-import { optimisticChanges, type ChangeOutcome } from './item-change';
+import { optimisticChanges, type ChangeOutcome } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
 
 const WORKSPACE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';

@@ -13,7 +13,7 @@ import { IDS, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
-import { useOptimisticChanges } from './item-change';
+import { useOptimisticChanges } from './optimistic-change';
 import { useProjectSnapshot, projectSnapshotKey } from './project-store';
 
 installDom();

@@ -6,7 +6,14 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../testing/dom';
-import { WINDOW_ALL_BELOW, WindowedRows, windowOf, type WindowedRowsHandle } from './windowed-rows';
+import {
+  WINDOW_ALL_BELOW,
+  WindowedRows,
+  offsetsOf,
+  windowOf,
+  windowOfOffsets,
+  type WindowedRowsHandle,
+} from './windowed-rows';
 
 installDom();
 
@@ -65,6 +72,45 @@ const aList = (count: number, height: number): ReturnType<typeof render> => {
   });
   return view;
 };
+
+describe('rows of more than one height', () => {
+  test('each sits below the ones before it, and the window is found by their offsets', () => {
+    // A heading of 56 every tenth row, the rest 44: a project's List with its stages.
+    const heights = Array.from({ length: 5000 }, (_, at) => (at % 10 === 0 ? 56 : 44));
+    const offsets = offsetsOf(heights);
+    expect(offsets.slice(0, 3)).toEqual([0, 56, 100]);
+    expect(offsets.at(-1)).toBe(500 * 56 + 4500 * 44);
+    expect(
+      windowOfOffsets({ scrollTop: 0, height: 300, offsets, count: 5000, overscan: 5 }),
+    ).toEqual({
+      start: 0,
+      end: 12,
+    });
+    // Scrolled to the 1 000th row's top: it and the overscan above it.
+    const top = offsets[1000] ?? 0;
+    const window = windowOfOffsets({
+      scrollTop: top,
+      height: 300,
+      offsets,
+      count: 5000,
+      overscan: 5,
+    });
+    expect(window.start).toBe(995);
+    expect(window.end).toBeGreaterThan(1006);
+    expect(
+      windowOfOffsets({
+        scrollTop: 0,
+        height: 300,
+        offsets: offsetsOf([44, 44]),
+        count: 2,
+        overscan: 5,
+      }),
+    ).toEqual({
+      start: 0,
+      end: 2,
+    });
+  });
+});
 
 describe('the window of a long list', () => {
   test('is the rows in sight and the overscan either side; all of a list under the bound', () => {

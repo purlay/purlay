@@ -14,6 +14,7 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -51,6 +52,49 @@ export const windowOf = ({
   };
 };
 
+/** Each row's top in px, from their heights, and the total after the last: `offsets[count]` is the list's height. */
+export const offsetsOf = (heights: readonly number[]): number[] => {
+  const offsets = [0];
+  let at = 0;
+  for (const height of heights) {
+    at += height;
+    offsets.push(at);
+  }
+  return offsets;
+};
+
+/** The first row whose bottom is below `y`: a binary search over the offsets. */
+const rowAt = (offsets: readonly number[], count: number, y: number): number => {
+  let low = 0;
+  let high = count - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((offsets[middle + 1] ?? 0) <= y) low = middle + 1;
+    else high = middle;
+  }
+  return Math.max(0, low);
+};
+
+/** `windowOf` for rows of more than one height (a List's stage headings among its rows), by their offsets. */
+export const windowOfOffsets = ({
+  scrollTop,
+  height,
+  offsets,
+  count,
+  overscan,
+}: {
+  readonly scrollTop: number;
+  readonly height: number;
+  readonly offsets: readonly number[];
+  readonly count: number;
+  readonly overscan: number;
+}): { readonly start: number; readonly end: number } => {
+  if (count < WINDOW_ALL_BELOW) return { start: 0, end: count };
+  const first = rowAt(offsets, count, scrollTop);
+  const last = rowAt(offsets, count, scrollTop + height);
+  return { start: Math.max(0, first - overscan), end: Math.min(count, last + 1 + overscan) };
+};
+
 /**
  * What a drawn row must carry: its place (a class the row joins to its own, and a style of its height and offset), its index
  * for a screen reader, its tab stop, and the handlers that track focus.
@@ -70,6 +114,11 @@ export interface WindowedRowsProps<Row> {
   readonly rows: readonly Row[];
   /** Every row's height in px: one per use, so a row's place is arithmetic and nothing is measured. */
   readonly rowHeight: number;
+  /**
+   * A row whose height is not `rowHeight` (a List's stage heading): its own, still arithmetic, never measured. Without it every
+   * row is `rowHeight` tall.
+   */
+  readonly heightOf?: (row: Row) => number;
   readonly rowKey: (row: Row) => string;
   /** Draws a row; it spreads the attributes on its outer element, which takes the row's own role. */
   readonly renderRow: (row: Row, attributes: RowAttributes, index: number) => React.ReactNode;
@@ -112,6 +161,7 @@ export const WindowedRows = <Row,>({
   label,
   rows,
   rowHeight,
+  heightOf,
   rowKey,
   renderRow,
   role = 'grid',
@@ -148,7 +198,19 @@ export const WindowedRows = <Row,>({
 
   const count = rows.length;
   const current = Math.min(active, Math.max(0, count - 1));
-  const { start, end } = windowOf({ scrollTop, height, rowHeight, count, overscan: OVERSCAN });
+  const offsets = useMemo(
+    () => (heightOf === undefined ? null : offsetsOf(rows.map(heightOf))),
+    [rows, heightOf],
+  );
+  const topOf = useCallback(
+    (index: number): number => (offsets === null ? index * rowHeight : (offsets[index] ?? 0)),
+    [offsets, rowHeight],
+  );
+  const heightAt = useCallback((index: number): number => topOf(index + 1) - topOf(index), [topOf]);
+  const { start, end } =
+    offsets === null
+      ? windowOf({ scrollTop, height, rowHeight, count, overscan: OVERSCAN })
+      : windowOfOffsets({ scrollTop, height, offsets, count, overscan: OVERSCAN });
   const drawn = Array.from({ length: end - start }, (_, offset) => start + offset);
   // The row with the tab stop stays in the page wherever the list is scrolled.
   if (count > 0 && (current < start || current >= end)) drawn.unshift(current);
@@ -158,8 +220,8 @@ export const WindowedRows = <Row,>({
     (next: number): void => {
       const element = viewport.current;
       if (element === null) return;
-      const top = next * rowHeight;
-      const bottom = top + rowHeight;
+      const top = topOf(next);
+      const bottom = top + heightAt(next);
       let scrolled = element.scrollTop;
       if (top < scrolled) scrolled = top;
       else if (bottom > scrolled + element.clientHeight) scrolled = bottom - element.clientHeight;
@@ -168,7 +230,7 @@ export const WindowedRows = <Row,>({
       setActive(next);
       setToFocus(next);
     },
-    [rowHeight],
+    [topOf, heightAt],
   );
 
   useImperativeHandle(
@@ -212,7 +274,7 @@ export const WindowedRows = <Row,>({
       }}
       className="relative h-full overflow-auto contain-strict"
     >
-      <div className="relative" style={{ height: count * rowHeight }}>
+      <div className="relative" style={{ height: topOf(count) }}>
         {drawn.map((index) => {
           const row = rows[index];
           if (row === undefined) return null;
@@ -220,7 +282,7 @@ export const WindowedRows = <Row,>({
             'aria-rowindex': index + 1,
             tabIndex: index === current ? 0 : -1,
             className: 'absolute inset-x-0 top-0',
-            style: { height: rowHeight, transform: `translateY(${String(index * rowHeight)}px)` },
+            style: { height: heightAt(index), transform: `translateY(${String(topOf(index))}px)` },
             ref: (element) => {
               if (element === null) elements.current.delete(index);
               else elements.current.set(index, element);

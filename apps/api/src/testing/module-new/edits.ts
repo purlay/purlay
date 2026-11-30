@@ -49,10 +49,10 @@ const ENDPOINTS_END = '] as const satisfies readonly EndpointSpec[];';
 const WEB_REGISTRY_IMPORT = "import { projects } from '../features/projects/manifest';\n";
 /** The end of the list of manifests, whatever the number of modules before it. */
 const WEB_REGISTRY_LIST = '] as const;\n\nexport type ModuleManifestOf';
-const WEB_API_IMPORT =
-  "import { createProjectsApi, type ProjectsApi } from './endpoints/projects';\n";
-const WEB_API_EXTENDS = '    ProjectsApi,\n';
-const WEB_API_SPREAD = '  ...createProjectsApi(http),\n';
+// Projects' client loads with its module (D-367); a new module's is built by the shell, beside the reminders' one.
+const WEB_API_IMPORT = "import type { ProjectsApi } from './endpoints/projects';\n";
+const WEB_API_EXTENDS = '    RemindersApi,\n';
+const WEB_API_SPREAD = '  ...createRemindersApi(http),\n';
 const WEB_FAKE_API = "  deleteWorkItem: unexpected('deleteWorkItem'),\n";
 const WEB_KEY = "  workItems: (workspaceId: string) => ['work-items', workspaceId] as const,\n";
 const WEB_ACCESS = "  keys.workItems('')[0],\n";

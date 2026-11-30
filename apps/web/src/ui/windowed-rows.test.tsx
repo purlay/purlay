@@ -148,6 +148,32 @@ describe('the window of a long list', () => {
     expect((grid.firstElementChild as HTMLElement).style.height).toBe(`${String(5000 * ROW)}px`);
   });
 
+  test('a short list asked to flow lays its rows out as tall as their words; a long one is still windowed', () => {
+    const list = (count: number): ReturnType<typeof render> =>
+      render(
+        <WindowedRows
+          label="Flowing"
+          rows={rowsOf(count)}
+          rowHeight={ROW}
+          flowWhenShort
+          rowKey={(row) => row}
+          renderRow={(row, attributes) => (
+            <div {...attributes} role="row">
+              {row}
+            </div>
+          )}
+        />,
+      );
+    const short = list(3);
+    const first = short.getAllByRole('row')[0];
+    expect(first?.style.transform ?? '').toBe('');
+    expect(first?.className).toBe('relative');
+    short.unmount();
+    const long = list(WINDOW_ALL_BELOW + 10);
+    expect(long.getAllByRole('row')[0]?.style.transform).toBe('translateY(0px)');
+    long.unmount();
+  });
+
   test('under the bound every row is drawn', () => {
     expect(drawn(aList(WINDOW_ALL_BELOW - 1, 320))).toHaveLength(WINDOW_ALL_BELOW - 1);
   });

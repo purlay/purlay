@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { ProjectDetail, SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
-import { allowedParents, branchHeight, branchOf, refusalWords } from './project-work';
+import { allowedParents, branchHeight, branchOf, itemsShown, refusalWords } from './project-work';
 
 const STAGE = 'type-stage';
 const TASK = 'type-task';
@@ -118,5 +118,50 @@ describe('a refusal in words', () => {
       'projects.work.refused.depth {"height":2}',
     );
     expect(say(new Error('offline'), item('task-1', 'stage-a', 2))).toBe('described');
+  });
+});
+
+describe('what the search and the filter leave', () => {
+  const keyed = (each: SnapshotItem): string => `IZM-${String(each.number)}`;
+  const shown = (
+    over: Partial<{ query: string; only: 'mine' | 'overdue' | null }>,
+    list: readonly SnapshotItem[] = items,
+  ): string[] =>
+    itemsShown(list, {
+      query: '',
+      only: null,
+      me: 'me',
+      today: '2026-12-01',
+      keyOf: keyed,
+      ...over,
+    }).map((each) => each.id);
+
+  test('nothing asked: every item, in its order', () => {
+    expect(shown({})).toEqual(items.map((each) => each.id));
+  });
+
+  test('a word: the items whose title has it, with every container above them, in order', () => {
+    expect(shown({ query: 'SUB' })).toEqual(['stage-a', 'task-1', 'sub-1']);
+    expect(shown({ query: 'nothing like it' })).toEqual([]);
+  });
+
+  test('a key finds its item, and Turkish letters fold as Turkish does', () => {
+    const numbered = [
+      item('stage-a', null, 1, { number: 1 }),
+      item('İzmir', 'stage-a', 2, { number: 14 }),
+    ];
+    expect(shown({ query: 'izm-14' }, numbered)).toEqual(['stage-a', 'İzmir']);
+    expect(shown({ query: 'izmir' }, numbered)).toEqual(['stage-a', 'İzmir']);
+  });
+
+  test('mine: the items assigned to me; overdue: the open ones past their date', () => {
+    const list = [
+      item('stage-a', null, 1),
+      item('task-1', 'stage-a', 2, { assigneeId: 'me' }),
+      item('task-2', 'stage-a', 2, { dueOn: '2026-11-30' }),
+      item('task-3', 'stage-a', 2, { dueOn: '2026-11-30', state: 'done' }),
+    ];
+    expect(shown({ only: 'mine' }, list)).toEqual(['stage-a', 'task-1']);
+    expect(shown({ only: 'overdue' }, list)).toEqual(['stage-a', 'task-2']);
   });
 });

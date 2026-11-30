@@ -246,11 +246,11 @@ export const PriorityMark = ({
   readonly label: string;
 }): React.JSX.Element => {
   if (priority === 'none') {
-    return <span className="text-meta text-ink-faint">—</span>;
+    return <span className="text-meta-loose text-ink-faint">—</span>;
   }
   if (priority === 'urgent') {
     return (
-      <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta font-medium text-pill-red-ink">
+      <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta-loose font-medium text-pill-red-ink">
         <span
           aria-hidden="true"
           className="inline-grid size-3-5 place-items-center rounded-sm bg-danger-fill text-initials text-on-accent"
@@ -263,7 +263,7 @@ export const PriorityMark = ({
   }
   const filled = LEVEL[priority];
   return (
-    <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta text-ink-secondary">
+    <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta-loose text-ink-secondary">
       <span aria-hidden="true" className="inline-flex h-3 items-end gap-0-5">
         {BAR_HEIGHT.map((height, index) => (
           <i

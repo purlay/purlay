@@ -119,6 +119,11 @@ export interface WindowedRowsProps<Row> {
    * row is `rowHeight` tall.
    */
   readonly heightOf?: (row: Row) => number;
+  /**
+   * A list short enough to be drawn whole (under `WINDOW_ALL_BELOW`) lays its rows out in the page's own flow, each as tall
+   * as its words: a phone's List, whose titles wrap. A longer one is still windowed at its heights.
+   */
+  readonly flowWhenShort?: boolean;
   readonly rowKey: (row: Row) => string;
   /** Draws a row; it spreads the attributes on its outer element, which takes the row's own role. */
   readonly renderRow: (row: Row, attributes: RowAttributes, index: number) => React.ReactNode;
@@ -162,6 +167,7 @@ export const WindowedRows = <Row,>({
   rows,
   rowHeight,
   heightOf,
+  flowWhenShort = false,
   rowKey,
   renderRow,
   role = 'grid',
@@ -207,6 +213,7 @@ export const WindowedRows = <Row,>({
     [offsets, rowHeight],
   );
   const heightAt = useCallback((index: number): number => topOf(index + 1) - topOf(index), [topOf]);
+  const flowing = flowWhenShort && count < WINDOW_ALL_BELOW;
   const { start, end } =
     offsets === null
       ? windowOf({ scrollTop, height, rowHeight, count, overscan: OVERSCAN })
@@ -220,8 +227,9 @@ export const WindowedRows = <Row,>({
     (next: number): void => {
       const element = viewport.current;
       if (element === null) return;
-      const top = topOf(next);
-      const bottom = top + heightAt(next);
+      const drawnRow = flowing ? elements.current.get(next) : undefined;
+      const top = drawnRow === undefined ? topOf(next) : drawnRow.offsetTop;
+      const bottom = top + (drawnRow === undefined ? heightAt(next) : drawnRow.offsetHeight);
       let scrolled = element.scrollTop;
       if (top < scrolled) scrolled = top;
       else if (bottom > scrolled + element.clientHeight) scrolled = bottom - element.clientHeight;
@@ -230,7 +238,7 @@ export const WindowedRows = <Row,>({
       setActive(next);
       setToFocus(next);
     },
-    [topOf, heightAt],
+    [topOf, heightAt, flowing],
   );
 
   useImperativeHandle(
@@ -274,15 +282,17 @@ export const WindowedRows = <Row,>({
       }}
       className="relative h-full overflow-auto contain-strict"
     >
-      <div className="relative" style={{ height: topOf(count) }}>
+      <div className="relative" style={flowing ? {} : { height: topOf(count) }}>
         {drawn.map((index) => {
           const row = rows[index];
           if (row === undefined) return null;
           const attributes: RowAttributes = {
             'aria-rowindex': index + 1,
             tabIndex: index === current ? 0 : -1,
-            className: 'absolute inset-x-0 top-0',
-            style: { height: heightAt(index), transform: `translateY(${String(topOf(index))}px)` },
+            className: flowing ? 'relative' : 'absolute inset-x-0 top-0',
+            style: flowing
+              ? {}
+              : { height: heightAt(index), transform: `translateY(${String(topOf(index))}px)` },
             ref: (element) => {
               if (element === null) elements.current.delete(index);
               else elements.current.set(index, element);

@@ -164,3 +164,46 @@ export const useExpanded = (
   );
   return useMemo(() => ({ expanded, toggle }), [expanded, toggle]);
 };
+
+/** What the List and the Board are asked to show: everything, or the items assigned to the viewer, or those past their date. */
+export type Only = 'mine' | 'overdue';
+
+/**
+ * The items a search and a filter leave (approved design's toolbar), in their order: those whose title or key has the words,
+ * folded as Turkish folds them, and that pass the filter, with every container above them so the tree still reads.
+ */
+export const itemsShown = (
+  items: readonly SnapshotItem[],
+  asked: {
+    readonly query: string;
+    readonly only: Only | null;
+    readonly me: string;
+    readonly today: string;
+    readonly keyOf: (item: SnapshotItem) => string;
+  },
+): readonly SnapshotItem[] => {
+  // Folded as Turkish lowers case, then ı as i: a key (IZM-14) and a name (İzmir, Iğdır) are found however they are typed.
+  const fold = (text: string): string => text.toLocaleLowerCase('tr').replaceAll('ı', 'i');
+  const words = fold(asked.query.trim());
+  if (words === '' && asked.only === null) return items;
+  const passes = (item: SnapshotItem): boolean => {
+    if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
+    if (
+      asked.only === 'overdue' &&
+      !(item.state === 'open' && item.dueOn !== null && item.dueOn < asked.today)
+    )
+      return false;
+    if (words === '') return true;
+    return fold(`${item.title} ${asked.keyOf(item)}`).includes(words);
+  };
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const kept = new Set<string>();
+  for (const item of items) {
+    if (!passes(item)) continue;
+    for (let at: SnapshotItem | undefined = item; at !== undefined && !kept.has(at.id);) {
+      kept.add(at.id);
+      at = at.parentId === null ? undefined : byId.get(at.parentId);
+    }
+  }
+  return items.filter((item) => kept.has(item.id));
+};

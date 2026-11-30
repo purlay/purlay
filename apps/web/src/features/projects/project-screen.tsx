@@ -12,8 +12,13 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ProjectDetail, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
-import { Icon } from '../../components/icon';
+import {
+  itemKeyOf,
+  type ProjectDetail,
+  type SnapshotItem,
+  type UpdateWorkItemRequest,
+  type WorkspaceMember,
+} from '@purlay/types';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
@@ -21,40 +26,35 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { Avatar } from '../../ui/avatar';
-import { cn } from '../../ui/cn';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
-import { IconButton } from '../../ui/icon-button';
-import { ListHeader } from '../../ui/list-column';
-import { Menu, MenuItem, MenuSeparator } from '../../ui/menu';
-import { Select } from '../../ui/select';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { ErrorState } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
-import { NavToggle } from '../shell/nav';
+import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
-import { HEALTH_TONE, HEALTH_WORD, HealthMark } from './health';
-import { reasonWords, shortDay } from './health-words';
 import { useOptimisticChanges } from './optimistic-change';
-import { useProjectOverview } from './overview-query';
+import { WorkGlyph } from './parts/work-glyph';
+import { WorkMenuItem, WorkMenuSeparator } from './parts/work-menu';
+import { WorkPage, pageTitleClasses } from './parts/work-page';
+import { ProjectHead, ViewRow } from './project-head';
 import { useProjectSnapshot } from './project-store';
-import { refusalWords, useProject } from './project-work';
+import { itemsShown, refusalWords, useProject } from './project-work';
 import { useProjectsApi } from './projects-api';
 import { useToday } from './today';
 import { titleProblem } from './work-item-text';
 import {
-  GROUPINGS,
+  ONLY_PARAM,
   PROJECT_VIEWS,
-  SORTS,
   groupingIn,
+  onlyIn,
   sortIn,
   type ItemChange,
   type ProjectViewProps,
   type ProjectWork,
 } from './views/project-views';
-import { VIEW_PARAM, viewIn, type ItemView } from './views/item-views';
-import { ViewSwitch } from './views/view-tabs';
+import { VIEW_PARAM, viewIn } from './views/item-views';
+import { componentOf } from './views/view-tabs';
 
 const ItemPanel = lazy(() => import('./item-panel'));
 const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
@@ -109,64 +109,26 @@ export const ProjectSkeleton = (): React.JSX.Element => {
 };
 
 /** The lead's face and name, or that there is none. */
-const LeadLine = ({ project }: { readonly project: ProjectDetail }): React.JSX.Element => {
-  const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const members = useMembers(workspace.id).data;
-  const lead = members?.find((member) => member.user.id === project.leadId)?.user;
-  return (
-    <span className="inline-flex min-w-0 items-center gap-2">
-      <span className="text-ink-subtle">{t('projects.work.lead')}</span>
-      {project.leadId === null ? (
-        <span className="text-ink-muted">{t('projects.overview.lead.none')}</span>
-      ) : lead === undefined ? (
-        <span className="text-ink-muted">
-          {members === undefined ? '…' : t('projects.overview.lead.former')}
-        </span>
-      ) : (
-        <>
-          <Avatar size="sm" name={lead.displayName} username={lead.username} />
-          <span className="truncate text-ink">{lead.displayName}</span>
-        </>
-      )}
-    </span>
-  );
-};
-
-/** The project's dates, as days: a range, a start, a due date, or none. */
-const datesWords = (
-  t: ReturnType<typeof useI18n>['t'],
-  locale: ReturnType<typeof useI18n>['locale'],
-  project: ProjectDetail,
-): string => {
-  const start = project.startsOn === null ? null : shortDay(locale, project.startsOn);
-  const due = project.dueOn === null ? null : shortDay(locale, project.dueOn);
-  if (start !== null && due !== null) return t('projects.work.dates.range', { start, due });
-  if (start !== null) return t('projects.work.dates.from', { date: start });
-  if (due !== null) return t('projects.work.dates.due', { date: due });
-  return t('projects.work.dates.none');
-};
-
 interface HeaderProps {
   readonly project: ProjectDetail;
-  readonly items: readonly SnapshotItem[] | undefined;
+  readonly items: readonly SnapshotItem[];
+  readonly members: readonly WorkspaceMember[];
   readonly onEdit: () => void;
 }
 
-const ProjectHeader = ({ project, items, onEdit }: HeaderProps): React.JSX.Element => {
-  const { t, locale } = useI18n();
+/** The project's head with its menu: edit, archive or bring back, and delete after asking with what goes with it. */
+const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.JSX.Element => {
+  const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
   const { navigate } = useRoute();
   const { show } = useToast();
   const describe = useDescribeFailure();
-  const overview = useProjectOverview();
-  const row = overview.data?.rows.find((each) => each.projectId === project.id);
   const [asking, setAsking] = useState(false);
   const archived = project.archivedAt !== null;
-  const top = items?.filter((item) => item.depth === 1).length ?? 0;
-  const below = (items?.length ?? 0) - top;
+  const top = items.filter((item) => item.depth === 1).length;
+  const below = items.length - top;
 
   const refresh = async (): Promise<void> => {
     await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
@@ -174,79 +136,44 @@ const ProjectHeader = ({ project, items, onEdit }: HeaderProps): React.JSX.Eleme
 
   return (
     <>
-      <ListHeader gap="sm">
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <Link
-            to="projectsOverview"
-            params={{ slug: workspace.slug }}
-            className="hidden shrink-0 text-label text-ink-muted transition-colors duration-hover ease-standard hover:text-ink narrow:inline"
-          >
-            {t('projects.overview.title')}
-          </Link>
-          <span aria-hidden="true" className="hidden text-ink-subtle narrow:inline">
-            /
-          </span>
-          <h1 tabIndex={-1} className="min-w-0 truncate text-heading text-ink" title={project.name}>
-            {project.name}
-          </h1>
-          {row !== undefined && (
-            <span
-              className={cn(
-                'inline-flex shrink-0 items-center gap-1 rounded-pill bg-surface-200 px-2 py-0 text-caption font-medium',
-                HEALTH_TONE[row.health],
-              )}
+      <ProjectHead
+        project={project}
+        items={items}
+        members={members}
+        menu={
+          <>
+            <WorkMenuItem glyph="edit" onSelect={onEdit}>
+              {t('projects.work.edit')}
+            </WorkMenuItem>
+            <WorkMenuSeparator />
+            <WorkMenuItem
+              glyph="archive"
+              onSelect={() => {
+                void api
+                  .updateProject(workspace.id, project.id, { archived: !archived })
+                  .then(refresh)
+                  .catch((failure: unknown) => {
+                    show({ message: `${t('projects.work.archiveFailed')} ${describe(failure)}` });
+                  });
+              }}
             >
-              <HealthMark health={row.health} />
-              <span aria-hidden="true">{t(HEALTH_WORD[row.health])}</span>
-            </span>
-          )}
-        </div>
-        <Menu align="end" trigger={<IconButton label={t('projects.work.menu')} glyph="more" />}>
-          <MenuItem glyph="edit" onSelect={onEdit}>
-            {t('projects.work.edit')}
-          </MenuItem>
-          <MenuItem
-            glyph="archive"
-            onSelect={() => {
-              void api
-                .updateProject(workspace.id, project.id, { archived: !archived })
-                .then(refresh)
-                .catch((failure: unknown) => {
-                  show({ message: `${t('projects.work.archiveFailed')} ${describe(failure)}` });
-                });
-            }}
-          >
-            {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem
-            glyph="delete"
-            tone="danger"
-            onSelect={() => {
-              setAsking(true);
-            }}
-          >
-            {t('projects.work.delete')}
-          </MenuItem>
-        </Menu>
-      </ListHeader>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-6 pt-3 text-caption text-ink-muted max-narrow:px-4">
-        {row !== undefined && (
-          <span className={cn('min-w-0', HEALTH_TONE[row.health])}>
-            <VisuallyHidden>{`${t(HEALTH_WORD[row.health])}: `}</VisuallyHidden>
-            {reasonWords(t, locale, row)}
-          </span>
-        )}
-        <LeadLine project={project} />
-        <span className="tabular-nums">{datesWords(t, locale, project)}</span>
-        {row?.stage != null && (
-          <span className="min-w-0 truncate">{t('projects.work.stage', { stage: row.stage })}</span>
-        )}
-      </div>
+              {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
+            </WorkMenuItem>
+            <WorkMenuItem
+              glyph="trash"
+              danger
+              onSelect={() => {
+                setAsking(true);
+              }}
+            >
+              {t('projects.work.delete')}
+            </WorkMenuItem>
+          </>
+        }
+      />
       {archived && (
-        <p className="mx-6 mt-3 flex items-center gap-2 rounded-lg bg-warning-subtle px-3 py-2 text-caption text-warning-text max-narrow:mx-4">
-          <Icon name="archive" size="sm" />
+        <p className="mt-4 flex items-center gap-2 rounded-lg bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink">
+          <WorkGlyph name="archive" size="sm" />
           {t('projects.work.archived')}
         </p>
       )}
@@ -277,8 +204,17 @@ const ProjectHeader = ({ project, items, onEdit }: HeaderProps): React.JSX.Eleme
   );
 };
 
-/** A new item at the top of the project: a title and Enter, the row appearing when the server has made it. */
-const NewItem = ({ projectId }: { readonly projectId: string }): React.JSX.Element => {
+/**
+ * A new item at the project's top (approved design's add row, editing): a title and Enter, the row appearing when the server
+ * has made it; Escape closes it.
+ */
+const NewItem = ({
+  projectId,
+  onClose,
+}: {
+  readonly projectId: string;
+  readonly onClose: () => void;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
@@ -289,7 +225,7 @@ const NewItem = ({ projectId }: { readonly projectId: string }): React.JSX.Eleme
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="flex items-center gap-2 rounded-lg border-hairline border-table-border bg-table-surface px-3 transition-colors duration-hover ease-standard focus-within:border-border-strong"
+      className="mt-4 flex h-row-comfortable items-center gap-2 rounded-md bg-table-surface pl-11 shadow-title-focus-inset"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy || titleProblem(title) !== null) return;
@@ -308,10 +244,12 @@ const NewItem = ({ projectId }: { readonly projectId: string }): React.JSX.Eleme
           });
       }}
     >
-      <Icon name="add" size="sm" />
+      <WorkGlyph name="task" className="text-ink-tertiary" />
       <label className="min-w-0 flex-1">
         <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
         <input
+          // The add row opens to be typed in: the person asked for it with New item.
+          autoFocus
           value={title}
           autoComplete="off"
           aria-busy={busy}
@@ -319,56 +257,13 @@ const NewItem = ({ projectId }: { readonly projectId: string }): React.JSX.Eleme
           onChange={(event) => {
             setTitle(event.target.value);
           }}
-          className="h-control w-full bg-transparent text-body text-ink outline-none placeholder:text-ink-placeholder max-narrow:h-touch"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onClose();
+          }}
+          className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
         />
       </label>
     </form>
-  );
-};
-
-/** What the list is grouped and sorted by, in the address. */
-const ListControls = ({
-  work,
-  onChange,
-}: {
-  readonly work: Pick<ProjectWork, 'grouping' | 'sort'>;
-  readonly onChange: (changes: Readonly<Record<string, string | null>>) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center gap-2 text-caption text-ink-muted">
-      <label className="flex items-center gap-1">
-        {t('projects.work.group')}
-        <Select
-          value={work.grouping ?? 'none'}
-          onChange={(event) => {
-            onChange({ group: event.target.value === 'none' ? null : event.target.value });
-          }}
-        >
-          <option value="none">{t('projects.work.group.none')}</option>
-          {GROUPINGS.map((grouping) => (
-            <option key={grouping} value={grouping}>
-              {t(`projects.work.group.${grouping}`)}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label className="flex items-center gap-1">
-        {t('projects.work.sort')}
-        <Select
-          value={work.sort}
-          onChange={(event) => {
-            onChange({ sort: event.target.value === 'created' ? null : event.target.value });
-          }}
-        >
-          {SORTS.map((sort) => (
-            <option key={sort} value={sort}>
-              {t(`projects.work.sort.${sort}`)}
-            </option>
-          ))}
-        </Select>
-      </label>
-    </div>
   );
 };
 
@@ -391,6 +286,9 @@ const ProjectScreen = ({
   const grouping = view.id === 'list' ? groupingIn(search) : null;
   const sort = sortIn(search);
   const openId = new URLSearchParams(search).get(ITEM_PARAM);
+  const only = onlyIn(search);
+  const [query, setQuery] = useState('');
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<ReadonlyMap<string, { words: string; refused: boolean }>>(
     new Map(),
@@ -436,15 +334,41 @@ const ProjectScreen = ({
     setMovingBack((was) => new Set(was).add(itemId));
   });
 
-  const items = snapshot.data?.items;
+  const allItems = snapshot.data?.items;
   const shape = project.data;
+  const { user } = useSession();
+  // What the search and the filter leave: the items that match, with every container above them, so the tree still reads.
+  const items = useMemo(
+    () =>
+      allItems === undefined || shape === undefined
+        ? allItems
+        : itemsShown(allItems, {
+            query,
+            only,
+            me: user.id,
+            today,
+            keyOf: (item) => itemKeyOf(shape.key, item.number),
+          }),
+    [allItems, shape, query, only, user.id, today],
+  );
+  const overdueCount = useMemo(
+    () =>
+      (allItems ?? []).filter(
+        (item) => item.state === 'open' && item.dueOn !== null && item.dueOn < today,
+      ).length,
+    [allItems, today],
+  );
   const change: ItemChange = useCallback(
     (item, shown, request: UpdateWorkItemRequest) => {
       if (shape === undefined) return;
       note(item.id, null);
       void changes.change(item.id, shown, request).then((outcome) => {
         if (outcome.kind === 'refused') {
-          note(item.id, refusalWords(t, describe, outcome.failure, shape, items ?? [], item), true);
+          note(
+            item.id,
+            refusalWords(t, describe, outcome.failure, shape, allItems ?? [], item),
+            true,
+          );
         } else if (outcome.changedElsewhere.length > 0) {
           const fields = [
             ...new Set(
@@ -467,7 +391,7 @@ const ProjectScreen = ({
         });
       });
     },
-    [changes, client, describe, items, members, note, shape, t, workspace.id],
+    [changes, client, describe, allItems, members, note, shape, t, workspace.id],
   );
 
   const work: ProjectWork | null = useMemo(
@@ -482,13 +406,16 @@ const ProjectScreen = ({
             grouping,
             sort,
             openId,
-            open: (itemId) => {
+            open: (itemId): void => {
               go({ [ITEM_PARAM]: itemId });
             },
             change,
             notes,
             movingBack,
-            movedBack: (itemId) => {
+            dismissNote: (itemId): void => {
+              note(itemId, null);
+            },
+            movedBack: (itemId): void => {
               setMovingBack((was) => {
                 const next = new Set(was);
                 next.delete(itemId);
@@ -497,7 +424,7 @@ const ProjectScreen = ({
             },
             focusItem,
           },
-    [shape, items, members, today, grouping, sort, openId, go, change, notes, movingBack],
+    [shape, items, members, today, grouping, sort, openId, go, change, notes, movingBack, note],
   );
 
   const closePanel = useCallback((): void => {
@@ -510,30 +437,24 @@ const ProjectScreen = ({
     const failure = project.error ?? snapshot.error;
     if (failureKey(codeOf(failure)) === 'failure.gone') {
       return (
-        <div data-screen="project" className="flex min-h-0 flex-1 flex-col bg-table-page">
-          <ListHeader>
-            <NavToggle />
-            <h1 className="text-heading text-ink">{t('projects.work.gone.title')}</h1>
-          </ListHeader>
-          <div className="flex flex-col items-start gap-3 px-6 py-8">
-            <p className="text-body text-ink-muted">{t('projects.work.gone.body')}</p>
+        <WorkPage title={t('projects.work.gone.title')}>
+          <div data-screen="project" className="flex flex-col items-start gap-3">
+            <h1 className={pageTitleClasses}>{t('projects.work.gone.title')}</h1>
+            <p className="text-row text-ink-secondary">{t('projects.work.gone.body')}</p>
             <Link
               to="projectsOverview"
               params={{ slug: workspace.slug }}
-              className="text-label text-accent-text hover:underline"
+              className="text-control text-accent-text hover:underline"
             >
               {t('projects.work.backToOverview')}
             </Link>
           </div>
-        </div>
+        </WorkPage>
       );
     }
     return (
-      <div data-screen="project" className="flex min-h-0 flex-1 flex-col bg-table-page">
-        <ListHeader>
-          <NavToggle />
-        </ListHeader>
-        <div className="px-6 py-6">
+      <WorkPage title={t('projects.title')}>
+        <div data-screen="project">
           <ErrorState
             framed
             title={t('projects.work.error.title')}
@@ -545,79 +466,119 @@ const ProjectScreen = ({
             }}
           />
         </div>
-      </div>
+      </WorkPage>
     );
   }
 
-  if (shape === undefined) {
+  if (shape === undefined || work === null || allItems === undefined) {
     return (
-      <div data-screen="project" className="flex min-h-0 flex-1 flex-col bg-table-page">
-        <ListHeader>
-          <NavToggle />
-        </ListHeader>
-        <ProjectSkeleton />
-      </div>
+      <WorkPage title={shape?.name ?? t('projects.title')}>
+        <div data-screen="project">
+          <ProjectSkeleton />
+        </div>
+      </WorkPage>
     );
   }
 
-  const content: ProjectViewProps | React.ReactNode =
-    work === null ? <ProjectSkeleton /> : { work, items: work.items, label: shape.name };
+  const View = componentOf<ProjectViewProps>(view);
+  const archived = shape.archivedAt !== null;
 
   return (
-    <div data-screen="project" className="relative flex min-h-0 flex-1 bg-table-page">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <WorkPage
+      title={shape.name}
+      fill
+      overlays={
+        <>
+          {openId !== null && (
+            <Suspense fallback={null}>
+              <ItemPanel key={openId} itemId={openId} work={work} onClose={closePanel} />
+            </Suspense>
+          )}
+          {editing && (
+            <Suspense fallback={null}>
+              <EditProjectDialog
+                project={shape}
+                onClose={() => {
+                  setEditing(false);
+                }}
+              />
+            </Suspense>
+          )}
+        </>
+      }
+    >
+      <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
         <ProjectHeader
           project={shape}
-          items={items}
+          items={allItems}
+          members={members ?? []}
           onEdit={() => {
             setEditing(true);
           }}
         />
-        <div className="flex min-h-0 flex-1 flex-col px-6 pt-3 max-narrow:px-4">
-          <ViewSwitch<ProjectViewProps>
-            fill
-            views={PROJECT_VIEWS}
-            current={view}
-            label={t('projects.views.label')}
-            onChoose={(chosen: ItemView<ProjectViewProps>) => {
-              go({ [VIEW_PARAM]: chosen.id === PROJECT_VIEWS[0].id ? null : chosen.id });
+        <ViewRow
+          onView={(chosen) => {
+            go({ [VIEW_PARAM]: chosen === PROJECT_VIEWS[0].id ? null : chosen });
+          }}
+          toolbar={{
+            view: view.id === 'board' ? 'board' : 'list',
+            query,
+            onQuery: setQuery,
+            only,
+            overdueCount,
+            onOnly: (next) => {
+              go({ [ONLY_PARAM]: next }, true);
+            },
+            grouping,
+            onGrouping: (next) => {
+              go({ group: next }, true);
+            },
+            sort,
+            onSort: (next) => {
+              go({ sort: next === 'created' ? null : next }, true);
+            },
+            ...(archived
+              ? {}
+              : {
+                  onNewItem: (): void => {
+                    setAdding(true);
+                  },
+                }),
+          }}
+        />
+        {adding && !archived && (
+          <NewItem
+            projectId={projectId}
+            onClose={() => {
+              setAdding(false);
             }}
-            aside={
-              <div className="flex flex-wrap items-center gap-3">
-                {shape.archivedAt === null && <NewItem projectId={projectId} />}
-                {view.id === 'list' && (
-                  <ListControls
-                    work={{ grouping, sort }}
-                    onChange={(next) => {
-                      go(next, true);
-                    }}
-                  />
-                )}
-              </div>
-            }
-            content={content}
           />
+        )}
+        <div className="mt-4 flex min-h-0 flex-1 flex-col">
+          {query.trim() !== '' && work.items.length === 0 ? (
+            <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+              {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                }}
+                className="font-medium text-accent-text hover:underline"
+              >
+                {t('projects.toolbar.clearSearch')}
+              </button>
+            </p>
+          ) : (
+            <Suspense fallback={<ProjectSkeleton />}>
+              <View work={work} items={work.items} label={shape.name} />
+            </Suspense>
+          )}
         </div>
         <VisuallyHidden>
           <span role="status">{said}</span>
         </VisuallyHidden>
       </div>
-      {openId !== null && work !== null && (
-        <Suspense fallback={null}>
-          <ItemPanel key={openId} itemId={openId} work={work} onClose={closePanel} />
-        </Suspense>
-      )}
-      {editing && (
-        <Suspense fallback={null}>
-          <EditProjectDialog
-            project={shape}
-            onClose={() => {
-              setEditing(false);
-            }}
-          />
-        </Suspense>
-      )}
-    </div>
+    </WorkPage>
   );
 };
 

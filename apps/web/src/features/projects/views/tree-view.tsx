@@ -1,68 +1,140 @@
 /**
- * A project's List (design §6.17, §6.25; D-366): its items as a tree — stages, their tasks, their sub-tasks, indented, each
- * parent opened and closed, which ones kept per project on this device — or grouped across levels by status, assignee or
- * stage; sorted by due, start, creation, title or what is left. Derived in the browser from the snapshot, drawn in windows, so
- * 5 000 items scroll as 50 do.
+ * A project's List (design §6.17, §6.25; D-366), as the approved design draws it (2026-11-30): its stages as headings with
+ * their progress, due date and lateness, their tasks and sub-tasks beneath them, indented with guides, each parent opened
+ * and closed (kept per project on this device) — or grouped across levels by status or assignee; sorted by due, start,
+ * creation, title or what is left. Derived in the browser from the snapshot, drawn in windows, so 5 000 items scroll as 50 do.
  *
  * - **The keyboard walks the tree** (`UX.md` §7, the tree pattern): ↑ ↓ move between visible rows, → opens a parent or goes
  *   to its first child, ← closes it or goes to its parent, Enter opens the item in the panel.
- * - **Rows that change place move** (FLIP, `ui/flip.ts`): re-sorted, regrouped, a branch opened or closed, a status changed
- *   under a grouping, only the rows in the window, on `transform`; under reduced motion they jump.
- * - **A collapsed parent says what it hides**: its open overdue items below, in words.
+ * - **Rows that change place move** (FLIP, `ui/flip.ts`): re-sorted, regrouped, a branch opened or closed, only the rows in
+ *   the window, on `transform`; under reduced motion they jump.
+ * - **Selection**: a row's checkbox (shown on hover, on focus, and while anything is chosen) chooses it; the bar at the foot
+ *   changes the status or the assignee of every chosen item, or deletes them after asking.
+ * - **Each stage adds in place**: its last line adds an item to it; Close stage asks the server, whose refusal is said under it.
+ *
+ * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   buildTree,
   flattenTree,
   groupItems,
+  itemKeyOf,
   type ItemTree,
   type SnapshotItem,
   type TreeRow,
 } from '@purlay/types';
-import { Icon } from '../../../components/icon';
+import { useDescribeFailure } from '../../../data/failure';
+import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { href } from '../../../router/routes';
 import { cn } from '../../../ui/cn';
+import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
+import { useToast } from '../../../ui/toast';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
-import { useNarrow } from '../../shell/narrow';
-import { shortDay } from '../health-words';
+import { useCopier } from '../../content/content-ports';
+import { useSession } from '../../session/session';
+import { useWorkspace } from '../../shell/workspace';
+import { daysFrom, shortDay } from '../health-words';
+import { useDensity } from '../parts/density';
+import { Face } from '../parts/face';
+import { DOT_TEXT, PriorityMark, StatusGlyph, hueOfTone, pillLook, type Hue } from '../parts/pill';
+import { WorkButton, WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSeparator,
+} from '../parts/work-menu';
 import { isContainer, useExpanded } from '../project-work';
+import { useProjectsApi } from '../projects-api';
+import { titleProblem } from '../work-item-text';
 import type { ProjectViewProps, ProjectWork } from './project-views';
-import { Assignee, StatusMenu, glyphOf, useRowHeight } from './row-parts';
+import { Assignee, StatusMenu, lookOf } from './row-parts';
 
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
 
-/** A line of the list: a group's heading, or an item at its level. */
 type Line =
-  | { readonly kind: 'group'; readonly key: string; readonly title: string; readonly count: number }
-  | ({ readonly kind: 'item' } & TreeRow);
+  | {
+      readonly kind: 'group';
+      readonly key: string;
+      readonly title: string;
+      readonly count: number;
+      readonly hue: Hue;
+      readonly statusId: string | null;
+      readonly first: boolean;
+    }
+  | ({ readonly kind: 'stage'; readonly first: boolean } & TreeRow)
+  | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow)
+  | { readonly kind: 'add'; readonly key: string; readonly stage: SnapshotItem }
+  | {
+      readonly kind: 'refusal';
+      readonly key: string;
+      readonly stage: SnapshotItem;
+      readonly words: string;
+    };
 
-/** A day as the row shows it, and whether it is past for an open item. */
-const dueOf = (
-  locale: ReturnType<typeof useI18n>['locale'],
-  item: SnapshotItem,
-  today: string,
-): { readonly words: string; readonly late: boolean } | null =>
-  item.dueOn === null
-    ? null
-    : {
-        words: shortDay(locale, item.dueOn),
-        late: item.state === 'open' && item.dueOn < today,
-      };
+const keyOfLine = (line: Line): string =>
+  line.kind === 'group' || line.kind === 'add' || line.kind === 'refusal' ? line.key : line.item.id;
 
-/** The rows the tree or the groups show, in order. */
+/** The rows the tree or the groups show, in order: a stage's heading, its items, its add line. */
 const linesOf = (
   work: ProjectWork,
   tree: ItemTree,
   expanded: ReadonlySet<string>,
   compare: (a: string, b: string) => number,
   words: { readonly nobody: string; readonly noStage: string },
+  adding: boolean,
 ): Line[] => {
-  if (work.grouping === null)
-    return flattenTree(tree, expanded, work.today).map((row) => ({ kind: 'item', ...row }));
+  if (work.grouping === null) {
+    const rows = flattenTree(tree, expanded, work.today);
+    const lines: Line[] = [];
+    let stage: SnapshotItem | null = null;
+    let firstStage = true;
+    const closeStage = (): void => {
+      if (stage !== null && adding && expanded.has(stage.id)) {
+        lines.push({ kind: 'add', key: `add:${stage.id}`, stage });
+      }
+      stage = null;
+    };
+    rows.forEach((row, at) => {
+      const container = row.level === 1 && isContainer(work.project, row.item);
+      if (row.level === 1) closeStage();
+      if (container) {
+        lines.push({ kind: 'stage', first: firstStage, ...row });
+        firstStage = false;
+        stage = row.item;
+        const refused = work.notes.get(row.item.id);
+        if (refused?.refused === true) {
+          lines.push({
+            kind: 'refusal',
+            key: `refusal:${row.item.id}`,
+            stage: row.item,
+            words: refused.words,
+          });
+        }
+        return;
+      }
+      const depth = stage === null ? row.level : row.level - 1;
+      const next = rows[at + 1];
+      lines.push({
+        kind: 'item',
+        depth,
+        last: next === undefined || next.level < row.level,
+        ...row,
+      });
+    });
+    closeStage();
+    return lines;
+  }
   const grouping = work.grouping;
   const order =
     grouping === 'status'
@@ -85,17 +157,22 @@ const linesOf = (
         : (work.members.find((member) => member.user.id === key)?.user.displayName ?? words.nobody);
     return key === null ? words.noStage : (tree.byId.get(key)?.title ?? words.noStage);
   };
-  return groups.flatMap((group): Line[] => [
+  return groups.flatMap((group, at): Line[] => [
     {
       kind: 'group',
       key: `group:${group.key ?? 'none'}`,
       title: titleOf(group.key),
       count: group.items.length,
+      hue: grouping === 'status' && group.key !== null ? lookOf(work, group.key).hue : 'neutral',
+      statusId: grouping === 'status' ? group.key : null,
+      first: at === 0,
     },
-    ...group.items.map((item): Line => ({
+    ...group.items.map((item, index): Line => ({
       kind: 'item',
       item,
-      level: 2,
+      level: 1,
+      depth: 1,
+      last: index === group.items.length - 1,
       hasChildren: false,
       expanded: false,
       overdueBelow: 0,
@@ -103,11 +180,47 @@ const linesOf = (
   ]);
 };
 
+/** A stage's numbers: every item below it, how many are done, its share done. */
+const stageCount = (
+  tree: ItemTree,
+  stageId: string,
+): { readonly total: number; readonly done: number; readonly share: number } => {
+  let total = 0;
+  let done = 0;
+  const walk = (id: string): void => {
+    for (const child of tree.children.get(id) ?? []) {
+      total += 1;
+      if (child.state === 'done') done += 1;
+      walk(child.id);
+    }
+  };
+  walk(stageId);
+  return { total, done, share: total === 0 ? 0 : Math.round((done / total) * 100) };
+};
+
+/** The columns' widths, as the design narrows them at 1360 and drops Priority at 1180. */
+const COL = {
+  check: 'w-9 shrink-0',
+  status: 'w-list-status shrink-0 max-desk:w-list-status-narrow',
+  who: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
+  due: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
+  prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow max-laptop:hidden',
+} as const;
+const cellClasses = 'flex h-full min-w-0 items-center px-2';
+const phoneOff = 'max-phone:hidden';
+
 const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
-  const narrow = useNarrow();
+  const { workspace } = useWorkspace();
+  const { user } = useSession();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { show } = useToast();
+  const describe = useDescribeFailure();
+  const copy = useCopier();
   const reduced = useReducedMotion();
-  const rowHeight = useRowHeight('--size-row', '--size-touch');
+  const density = useDensity();
+  const phone = usePhone();
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   const tree = useMemo(
     () => buildTree(work.items, work.sort, collator.compare),
@@ -118,14 +231,48 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       ? []
       : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
   );
+  const archived = work.project.archivedAt !== null;
   const lines = useMemo(
     () =>
-      linesOf(work, tree, expanded, collator.compare, {
-        nobody: t('projects.items.nobody'),
-        noStage: t('projects.work.group.noStage'),
-      }),
-    [work, tree, expanded, collator, t],
+      linesOf(
+        work,
+        tree,
+        expanded,
+        collator.compare,
+        { nobody: t('projects.items.nobody'), noStage: t('projects.work.group.noStage') },
+        !archived,
+      ),
+    [work, tree, expanded, collator, t, archived],
   );
+  const rowHeight = phone ? 60 : density === 'compact' ? 34 : 44;
+  const heightOf = useCallback(
+    (line: Line): number => {
+      if (line.kind === 'stage') return line.first ? 55 : 67;
+      if (line.kind === 'group' && !phone) return line.first ? 49 : 61;
+      if (line.kind === 'group') return line.first ? 49 : 57;
+      if (line.kind === 'refusal') return 72;
+      if (line.kind === 'add') return density === 'compact' ? 34 : 44;
+      return rowHeight;
+    },
+    [rowHeight, density, phone],
+  );
+
+  // Selection: the chosen items, by id, kept only while they are still shown.
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const shownIds = useMemo(() => new Set(work.items.map((item) => item.id)), [work.items]);
+  const selected = useMemo(
+    () => new Set([...chosen].filter((id) => shownIds.has(id))),
+    [chosen, shownIds],
+  );
+  const choose = (id: string): void => {
+    setChosen((was) => {
+      const next = new Set(was);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const [addingTo, setAddingTo] = useState<string | null>(null);
 
   // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played after it is drawn.
   const inner = useRef(new Map<string, HTMLElement>());
@@ -140,7 +287,6 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const still = new Map([...first].filter(([element]) => element.isConnected));
     playFlip(still, layoutMotion(reduced));
   });
-  // A sort or a grouping chosen in the bar re-orders the rows: measured as the address changes, before they are drawn again.
   const shownAs = `${work.grouping ?? ''}:${work.sort}`;
   const lastShownAs = useRef(shownAs);
   if (lastShownAs.current !== shownAs) {
@@ -151,208 +297,845 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const handle = useRef<WindowedRowsHandle>(null);
   const indexOf = useRef(new Map<string, number>());
   indexOf.current = new Map(
-    lines.flatMap((line, at) => (line.kind === 'item' ? [[line.item.id, at] as const] : [])),
+    lines.flatMap((line, at) =>
+      line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
+    ),
   );
-  work.focusItem.current = (itemId) => {
+  work.focusItem.current = (itemId): void => {
     const at = indexOf.current.get(itemId);
     if (at !== undefined) handle.current?.focusRow(at);
   };
 
-  const open = (line: Line & { kind: 'item' }, to: boolean): void => {
+  const open = (line: Line & { kind: 'item' | 'stage' }, to: boolean): void => {
     if (!line.hasChildren || line.expanded === to) return;
     measure();
     toggle(line.item.id, to);
   };
+  const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
+  const linkOf = (item: SnapshotItem): string =>
+    new URL(
+      `${href('project', { slug: workspace.slug, projectId: work.project.id })}?item=${encodeURIComponent(item.id)}`,
+      window.location.origin,
+    ).href;
+  const doneStatus = work.project.statuses.find((status) => status.category === 'done');
+
+  const [deleting, setDeleting] = useState(false);
+  const refresh = async (): Promise<void> => {
+    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+  };
 
   return (
-    <div className="min-h-0 flex-1 overflow-hidden rounded-xl border-hairline border-table-border bg-table-surface shadow-card">
-      <WindowedRows
-        role={work.grouping === null ? 'treegrid' : 'grid'}
-        label={label}
-        rows={lines}
-        rowHeight={rowHeight}
-        handle={handle}
-        rowKey={(line) => (line.kind === 'group' ? line.key : line.item.id)}
-        moveFrom={(key, at) => {
-          const line = lines[at];
-          if (line?.kind !== 'item' || work.grouping !== null) return null;
-          if (key === 'ArrowRight') {
-            if (!line.hasChildren) return null;
-            if (!line.expanded) {
-              open(line, true);
-              return at;
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        aria-hidden="true"
+        className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-tertiary max-phone:hidden"
+      >
+        <div className={COL.check} />
+        <div className="min-w-0 flex-1 pl-9">{t('projects.list.column.item')}</div>
+        <div className={cn(COL.status, 'px-2')}>{t('projects.list.column.status')}</div>
+        <div className={cn(COL.who, 'px-2')}>
+          <span className="max-desk:hidden">{t('projects.list.column.assignee')}</span>
+        </div>
+        <div className={cn(COL.due, 'px-2')}>{t('projects.list.column.due')}</div>
+        <div className={cn(COL.prio, 'px-2')}>{t('projects.list.column.priority')}</div>
+      </div>
+      <div className="min-h-0 flex-1">
+        <WindowedRows
+          role={work.grouping === null ? 'treegrid' : 'grid'}
+          label={label}
+          rows={lines}
+          rowHeight={rowHeight}
+          heightOf={heightOf}
+          flowWhenShort={phone}
+          handle={handle}
+          rowKey={keyOfLine}
+          moveFrom={(key, at) => {
+            const line = lines[at];
+            if ((line?.kind !== 'item' && line?.kind !== 'stage') || work.grouping !== null)
+              return null;
+            if (key === 'ArrowRight') {
+              if (!line.hasChildren) return null;
+              if (!line.expanded) {
+                open(line, true);
+                return at;
+              }
+              return at + 1;
             }
-            return at + 1;
-          }
-          if (key === 'ArrowLeft') {
-            if (line.expanded) {
-              open(line, false);
-              return at;
+            if (key === 'ArrowLeft') {
+              if (line.expanded) {
+                open(line, false);
+                return at;
+              }
+              const parent =
+                line.item.parentId === null ? undefined : indexOf.current.get(line.item.parentId);
+              return parent ?? null;
             }
-            const parent =
-              line.item.parentId === null ? undefined : indexOf.current.get(line.item.parentId);
-            return parent ?? null;
-          }
-          return null;
-        }}
-        renderRow={(line, attributes) => {
-          if (line.kind === 'group') {
+            return null;
+          }}
+          renderRow={(line, attributes) => {
+            if (line.kind === 'group') {
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  aria-level={1}
+                  className={cn(
+                    attributes.className,
+                    'outline-none focus-visible:-outline-offset-focus',
+                  )}
+                >
+                  <div
+                    role="gridcell"
+                    className={cn(
+                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2-5 pl-2',
+                      line.first ? 'pt-3' : 'pt-6',
+                    )}
+                  >
+                    <span className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}>
+                      {line.statusId === null ? (
+                        <WorkGlyph name="user" size="xs" />
+                      ) : (
+                        <StatusGlyph shape={lookOf(work, line.statusId).shape} />
+                      )}
+                      <span className="truncate">{line.title}</span>
+                      <span className="font-medium tabular-nums">{format.number(line.count)}</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'refusal') {
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  className={cn(attributes.className, 'outline-none')}
+                >
+                  <div role="gridcell" className="h-full pt-2 pb-1 pl-2">
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink"
+                    >
+                      <WorkGlyph name="lock" className="mt-hair" />
+                      <div className="min-w-0 flex-1">
+                        <b className="font-semibold">{line.words}</b>
+                      </div>
+                      <WorkIconButton
+                        glyph="close"
+                        size="sm"
+                        label={t('common.close')}
+                        className="text-pill-red-ink hover:bg-refusal-hover hover:text-pill-red-ink"
+                        onClick={() => {
+                          work.dismissNote(line.stage.id);
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'add') {
+              const editing = addingTo === line.stage.id;
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  className={cn(attributes.className, 'outline-none')}
+                >
+                  <div role="gridcell" className="h-full">
+                    {editing ? (
+                      <AddItem
+                        stage={line.stage}
+                        projectId={work.project.id}
+                        onClose={() => {
+                          setAddingTo(null);
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => {
+                          setAddingTo(line.stage.id);
+                        }}
+                        className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
+                      >
+                        <WorkGlyph name="plus" />
+                        {t('projects.list.addTo', { stage: line.stage.title })}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'stage') {
+              const { item } = line;
+              const count = stageCount(tree, item.id);
+              const done = item.state === 'done';
+              const late = !done && item.dueOn !== null && item.dueOn < work.today;
+              const hue: Hue = done ? 'green' : late ? 'red' : 'neutral';
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  aria-level={1}
+                  aria-expanded={line.hasChildren ? line.expanded : undefined}
+                  data-stage-row=""
+                  className={cn(
+                    attributes.className,
+                    'group outline-none focus-visible:-outline-offset-focus',
+                  )}
+                >
+                  <div
+                    role="gridcell"
+                    className={cn(
+                      'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2-5 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5',
+                      line.first ? 'pt-3' : 'pt-6 max-phone:pt-5',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-expanded={line.expanded}
+                      aria-label={t(
+                        line.expanded ? 'projects.work.collapse' : 'projects.work.expand',
+                        { title: item.title },
+                      )}
+                      onClick={() => {
+                        open(line, !line.expanded);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-pill"
+                    >
+                      <WorkGlyph
+                        name="chevron"
+                        size="sm"
+                        turned={!line.expanded}
+                        className="text-ink-tertiary transition-transform duration-opening ease-standard"
+                      />
+                      <span className={cn(pillLook(hue, 'group'), 'gap-1-75')}>
+                        <WorkGlyph name={done ? 'check' : 'flag'} size="xs" />
+                        <span className="truncate">{item.title}</span>
+                        <span className="font-medium tabular-nums">
+                          {format.number(tree.children.get(item.id)?.length ?? 0)}
+                        </span>
+                      </span>
+                    </button>
+                    <span className="flex items-center gap-3 text-meta-loose text-ink-tertiary tabular-nums max-phone:basis-full">
+                      <span
+                        aria-hidden="true"
+                        className="relative h-1 w-progress-sm overflow-hidden rounded-bar bg-surface-well"
+                      >
+                        <span
+                          className={cn(
+                            'absolute inset-y-0 left-0 rounded-bar',
+                            count.share === 100 ? 'bg-pill-green-dot' : 'bg-accent',
+                          )}
+                          style={{ width: `${String(count.share)}%` }}
+                        />
+                      </span>
+                      <span>
+                        {t('projects.list.stageDone', {
+                          done: format.number(count.done),
+                          total: format.number(count.total),
+                        })}
+                      </span>
+                      {item.dueOn === null ? null : (
+                        <span className={phoneOff}>
+                          {t('projects.list.stageDue', { date: shortDay(locale, item.dueOn) })}
+                        </span>
+                      )}
+                      {late && item.dueOn !== null && (
+                        <span className="font-medium text-pill-red-ink">
+                          {t('projects.list.stageLate', {
+                            count: daysFrom(item.dueOn, work.today),
+                          })}
+                        </span>
+                      )}
+                    </span>
+                    {archived ? null : (
+                      <span className="ml-auto flex gap-0-5 pr-2 pb-hair opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:hidden">
+                        {done || doneStatus === undefined ? null : (
+                          <WorkButton
+                            tier="ghost"
+                            small
+                            glyph="check"
+                            tabIndex={-1}
+                            onClick={() => {
+                              work.change(
+                                item,
+                                { statusId: doneStatus.id, state: 'done' },
+                                { status: doneStatus.id },
+                              );
+                            }}
+                          >
+                            {t('projects.list.closeStage')}
+                          </WorkButton>
+                        )}
+                        <WorkIconButton
+                          glyph="plus"
+                          tabIndex={-1}
+                          label={t('projects.list.addTip')}
+                          onClick={() => {
+                            if (!line.expanded) open(line, true);
+                            setAddingTo(item.id);
+                          }}
+                        />
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+            const { item } = line;
+            const opened = work.openId === item.id;
+            const isChosen = selected.has(item.id);
+            const due = item.dueOn;
+            const overdue = item.state === 'open' && due !== null && due < work.today;
+            const noted = work.notes.get(item.id);
+            const done = item.state === 'done';
+            const key = keyOf(item);
+            const children = tree.children.get(item.id) ?? [];
+            const childrenDone = children.filter((child) => child.state === 'done').length;
+            const stop = attributes.tabIndex;
             return (
               <div
                 {...attributes}
                 role="row"
-                aria-level={1}
+                aria-level={line.level}
+                aria-expanded={line.hasChildren ? line.expanded : undefined}
+                aria-selected={opened}
+                data-item-row=""
+                onClick={() => {
+                  work.open(item.id);
+                }}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    work.open(item.id);
+                  } else if (event.key === ' ') {
+                    event.preventDefault();
+                    choose(item.id);
+                  }
+                }}
                 className={cn(
                   attributes.className,
-                  'outline-none focus-visible:-outline-offset-focus',
+                  'group cursor-default outline-none focus-visible:-outline-offset-focus',
                 )}
               >
                 <div
-                  role="gridcell"
-                  aria-colspan={4}
-                  className="flex h-full items-center gap-2 border-b-hairline border-table-divider bg-table-group px-3 text-caption font-semibold text-ink"
+                  ref={(element) => {
+                    if (element === null) inner.current.delete(item.id);
+                    else inner.current.set(item.id, element);
+                  }}
+                  onAnimationEnd={() => {
+                    if (work.movingBack.has(item.id)) work.movedBack(item.id);
+                  }}
+                  className={cn(
+                    'relative flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard max-phone:items-start max-phone:py-2-5',
+                    opened
+                      ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
+                      : isChosen
+                        ? 'bg-table-selected hover:bg-table-selected-hover'
+                        : 'hover:bg-table-hover',
+                    work.movingBack.has(item.id) && movementClass('move-back', reduced),
+                  )}
                 >
-                  <span className="truncate">{line.title}</span>
-                  <span className="font-normal text-ink-muted tabular-nums">
-                    {format.number(line.count)}
-                  </span>
+                  <div
+                    role="gridcell"
+                    className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}
+                  >
+                    <button
+                      type="button"
+                      role="checkbox"
+                      tabIndex={-1}
+                      aria-checked={isChosen}
+                      aria-label={t('projects.list.select', { title: item.title })}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        choose(item.id);
+                      }}
+                      className={cn(
+                        'inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard focus-visible:opacity-100',
+                        isChosen
+                          ? 'border-accent bg-accent opacity-100'
+                          : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
+                        selected.size > 0 && 'opacity-100',
+                      )}
+                    >
+                      {isChosen && <WorkGlyph name="check" size="xs" />}
+                    </button>
+                  </div>
+                  <div
+                    role="gridcell"
+                    className="relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2"
+                    style={{
+                      paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
+                    }}
+                  >
+                    {Array.from({ length: line.depth - 1 }, (_, at) => (
+                      <span
+                        key={at}
+                        aria-hidden="true"
+                        className={cn(
+                          'absolute top-0 w-hair bg-table-divider',
+                          line.last && at === line.depth - 2 ? 'bottom-1/2' : 'bottom-0',
+                        )}
+                        style={{ left: `calc(var(--space-6) * ${String(at)} + var(--space-3-25))` }}
+                      />
+                    ))}
+                    {line.depth > 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1/2 h-hair w-2-5 bg-table-divider"
+                        style={{
+                          left: `calc(var(--space-6) * ${String(line.depth - 2)} + var(--space-3-5))`,
+                        }}
+                      />
+                    )}
+                    {line.hasChildren ? (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-expanded={line.expanded}
+                        aria-label={t(
+                          line.expanded ? 'projects.work.collapse' : 'projects.work.expand',
+                          { title: item.title },
+                        )}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          open(line, !line.expanded);
+                        }}
+                        className="inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink"
+                      >
+                        <WorkGlyph
+                          name="chevron"
+                          size="sm"
+                          turned={!line.expanded}
+                          className="transition-transform duration-opening ease-standard"
+                        />
+                      </button>
+                    ) : (
+                      <span aria-hidden="true" className="w-5 shrink-0" />
+                    )}
+                    <span className="flex min-w-0 flex-1 flex-col gap-0-5">
+                      <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
+                        <WorkGlyph
+                          name="task"
+                          size={line.depth === 1 ? 'md' : 'sm'}
+                          className="text-ink-tertiary"
+                        />
+                        {
+                          <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                            {key}
+                          </span>
+                        }
+                        <span
+                          className={cn(
+                            'min-w-0 truncate max-phone:flex-1 max-phone:whitespace-normal',
+                            done ? 'text-ink-tertiary' : 'text-ink',
+                          )}
+                          title={item.title}
+                        >
+                          {item.title}
+                        </span>
+                        {children.length > 0 && (
+                          <span
+                            title={t('projects.list.subDone')}
+                            className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
+                          >
+                            <WorkGlyph name="sub" size="xs" />
+                            {`${format.number(childrenDone)}/${format.number(children.length)}`}
+                          </span>
+                        )}
+                        {item.commentCount > 0 && (
+                          <span
+                            className={cn(
+                              'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
+                              phoneOff,
+                            )}
+                          >
+                            <WorkGlyph name="comment" size="xs" />
+                            <span aria-hidden="true">{format.number(item.commentCount)}</span>
+                            <VisuallyHidden>
+                              {t('projects.list.comments', { count: item.commentCount })}
+                            </VisuallyHidden>
+                          </span>
+                        )}
+                        {noted !== undefined && !noted.refused ? (
+                          <span
+                            className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
+                            title={noted.words}
+                          >
+                            {noted.words}
+                          </span>
+                        ) : noted?.refused === true ? (
+                          <span
+                            className="min-w-0 truncate text-fine-loose text-pill-red-ink"
+                            title={noted.words}
+                          >
+                            {noted.words}
+                          </span>
+                        ) : (
+                          !line.expanded &&
+                          line.overdueBelow > 0 && (
+                            <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
+                              {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                            </span>
+                          )
+                        )}
+                      </span>
+                      <span className="hidden items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+                        {due === null ? null : (
+                          <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
+                            {overdue
+                              ? t('projects.work.dueLate', { date: shortDay(locale, due) })
+                              : shortDay(locale, due)}
+                          </span>
+                        )}
+                        <Assignee work={work} item={item} named={false} />
+                      </span>
+                    </span>
+                    <div
+                      role="group"
+                      aria-label={t('projects.list.quick')}
+                      className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-phone:hidden"
+                    >
+                      <WorkIconButton
+                        glyph="arrow-right"
+                        size="sm"
+                        tabIndex={-1}
+                        label={t('projects.list.open')}
+                        shortcut="Enter"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          work.open(item.id);
+                        }}
+                      />
+                      <WorkIconButton
+                        glyph="link"
+                        size="sm"
+                        tabIndex={-1}
+                        label={t('projects.list.copyLink')}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          copy(linkOf(item), t('projects.head.linkCopied'));
+                        }}
+                      />
+                      <WorkMenu
+                        align="end"
+                        label={t('projects.list.more')}
+                        trigger={
+                          <WorkIconButton
+                            glyph="more"
+                            size="sm"
+                            tabIndex={-1}
+                            label={t('projects.list.more')}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                            }}
+                          />
+                        }
+                      >
+                        <WorkMenuItem
+                          glyph="arrow-right"
+                          shortcut="↵"
+                          onSelect={() => {
+                            work.open(item.id);
+                          }}
+                        >
+                          {t('projects.list.open')}
+                        </WorkMenuItem>
+                        <WorkMenuItem
+                          glyph="user"
+                          disabled={item.assigneeId === user.id}
+                          onSelect={() => {
+                            work.change(item, { assigneeId: user.id }, { assigneeId: user.id });
+                          }}
+                        >
+                          {t('projects.list.assignMe')}
+                        </WorkMenuItem>
+                        <WorkMenuItem
+                          glyph="link"
+                          onSelect={() => {
+                            copy(linkOf(item), t('projects.head.linkCopied'));
+                          }}
+                        >
+                          {t('projects.list.copyLink')}
+                        </WorkMenuItem>
+                        <WorkMenuSeparator />
+                        <WorkMenuItem
+                          glyph="trash"
+                          danger
+                          onSelect={() => {
+                            setChosen(new Set([item.id]));
+                            setDeleting(true);
+                          }}
+                        >
+                          {t('projects.list.delete')}
+                        </WorkMenuItem>
+                      </WorkMenu>
+                    </div>
+                  </div>
+                  <div
+                    role="gridcell"
+                    className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-0')}
+                  >
+                    <StatusMenu work={work} item={item} tabIndex={stop} onBeforeChange={measure} />
+                  </div>
+                  <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
+                    <Assignee work={work} item={item} named />
+                  </div>
+                  <div
+                    role="gridcell"
+                    className={cn(
+                      COL.due,
+                      cellClasses,
+                      'text-control font-normal tabular-nums whitespace-nowrap',
+                      phoneOff,
+                    )}
+                  >
+                    {due === null ? (
+                      <span className="text-ink-faint">—</span>
+                    ) : overdue ? (
+                      <span
+                        className="font-medium text-pill-red-ink"
+                        title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
+                      >
+                        {shortDay(locale, due)}
+                        <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
+                      </span>
+                    ) : (
+                      <span className="text-ink-secondary">{shortDay(locale, due)}</span>
+                    )}
+                  </div>
+                  <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
+                    <PriorityMark
+                      priority={item.priority}
+                      label={t(`projects.priority.${item.priority}`)}
+                    />
+                  </div>
                 </div>
               </div>
             );
-          }
-          const { item } = line;
-          const selected = work.openId === item.id;
-          const due = dueOf(locale, item, work.today);
-          const noted = work.notes.get(item.id);
-          const done = item.state === 'done';
-          const stop = attributes.tabIndex;
-          return (
-            <div
-              {...attributes}
-              role="row"
-              aria-level={line.level}
-              aria-expanded={line.hasChildren ? line.expanded : undefined}
-              aria-selected={selected}
-              data-item-row=""
-              onClick={() => {
-                work.open(item.id);
-              }}
-              onKeyDown={(event) => {
-                if (event.target !== event.currentTarget || event.key !== 'Enter') return;
-                event.preventDefault();
-                work.open(item.id);
-              }}
-              className={cn(
-                attributes.className,
-                'cursor-default outline-none focus-visible:-outline-offset-focus',
-              )}
-            >
-              <div
-                ref={(element) => {
-                  if (element === null) inner.current.delete(item.id);
-                  else inner.current.set(item.id, element);
-                }}
-                onAnimationEnd={() => {
-                  if (work.movingBack.has(item.id)) work.movedBack(item.id);
-                }}
-                style={{
-                  paddingInlineStart: `calc(var(--space-6) * ${String(line.level - 1)} + var(--space-2))`,
-                }}
-                className={cn(
-                  'flex h-full items-center gap-2 border-b-hairline border-table-divider pr-3 text-body transition-colors duration-hover ease-standard hover:bg-table-hover',
-                  selected && 'bg-table-selected',
-                  work.movingBack.has(item.id) && movementClass('move-back', reduced),
-                )}
-              >
-                <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-2">
-                  {line.hasChildren ? (
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={t(
-                        line.expanded ? 'projects.work.collapse' : 'projects.work.expand',
-                        {
-                          title: item.title,
-                        },
-                      )}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        open(line, !line.expanded);
-                      }}
-                      className="inline-flex size-icon-lg shrink-0 items-center justify-center rounded-sm text-ink-muted hover:bg-surface-200 hover:text-ink"
-                    >
-                      <Icon name={line.expanded ? 'collapse' : 'expand'} size="sm" />
-                    </button>
-                  ) : (
-                    <span aria-hidden="true" className="size-icon-lg shrink-0" />
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'inline-flex shrink-0',
-                      isContainer(work.project, item) ? 'text-accent-text' : 'text-ink-muted',
-                    )}
-                  >
-                    <Icon name={glyphOf(work, item)} size="sm" />
-                  </span>
-                  <span
-                    className={cn(
-                      'min-w-0 truncate',
-                      done ? 'text-ink-muted line-through' : 'text-ink',
-                      line.level === 1 && !done && 'font-medium',
-                    )}
-                    title={item.title}
-                  >
-                    {item.title}
-                  </span>
-                  {noted !== undefined ? (
-                    <span
-                      className={cn(
-                        'min-w-0 truncate text-caption',
-                        noted.refused ? 'text-table-danger-text' : 'text-ink-muted',
-                      )}
-                      title={noted.words}
-                    >
-                      {noted.words}
-                    </span>
-                  ) : (
-                    !line.expanded &&
-                    line.overdueBelow > 0 && (
-                      <span className="shrink-0 rounded-pill border-hairline border-current px-2 text-caption font-medium text-table-danger-text">
-                        {t('projects.work.overdueBelow', { count: line.overdueBelow })}
-                      </span>
-                    )
-                  )}
-                </span>
-                <span role="gridcell" className="flex w-1/6 shrink-0 justify-end max-narrow:w-auto">
-                  <StatusMenu work={work} item={item} tabIndex={stop} onBeforeChange={measure} />
-                </span>
-                <span
-                  role="gridcell"
-                  className="flex w-1/6 shrink-0 items-center text-caption text-ink-muted max-narrow:w-auto"
-                >
-                  <Assignee work={work} item={item} named={!narrow} />
-                </span>
-                <span
-                  role="gridcell"
-                  className={cn(
-                    'w-16 shrink-0 text-right text-caption tabular-nums max-narrow:w-12',
-                    due?.late === true ? 'font-medium text-table-danger-text' : 'text-ink-muted',
-                  )}
-                >
-                  {due === null ? null : due.late ? (
-                    <span aria-label={t('projects.work.dueLate', { date: due.words })}>
-                      {due.words}
-                    </span>
-                  ) : (
-                    due.words
-                  )}
-                </span>
-              </div>
-            </div>
+          }}
+        />
+      </div>
+      {selected.size > 0 && (
+        <BulkBar
+          work={work}
+          selected={selected}
+          onClear={() => {
+            setChosen(new Set());
+          }}
+          onDelete={() => {
+            setDeleting(true);
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t('projects.list.deleteMany', { count: selected.size })}
+        description={t('projects.list.deleteManyBody')}
+        confirmLabel={t('projects.list.delete')}
+        confirmGlyph="delete"
+        onConfirm={() => {
+          const ids = [...selected];
+          void Promise.allSettled(ids.map((id) => api.deleteWorkItem(workspace.id, id))).then(
+            async (results) => {
+              const failed = results.find((result) => result.status === 'rejected');
+              if (failed !== undefined) {
+                show({ message: `${t('projects.list.deleteFailed')} ${describe(failed.reason)}` });
+              }
+              setChosen(new Set());
+              await refresh();
+            },
           );
         }}
       />
+    </div>
+  );
+};
+
+/** Whether the window is a phone's (≤720px), where a row is two lines: its title, then its due date and face. */
+const usePhone = (): boolean => {
+  const query = '(max-width: 720px)';
+  const [phone, setPhone] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const changed = (): void => {
+      setPhone(media.matches);
+    };
+    media.addEventListener('change', changed);
+    return (): void => {
+      media.removeEventListener('change', changed);
+    };
+  }, []);
+  return phone;
+};
+
+/** A stage's add line, typing: a title and Enter adds it under the stage and keeps the line open for the next. */
+const AddItem = ({
+  stage,
+  projectId,
+  onClose,
+}: {
+  readonly stage: SnapshotItem;
+  readonly projectId: string;
+  readonly onClose: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { show } = useToast();
+  const describe = useDescribeFailure();
+  const [title, setTitle] = useState('');
+  const [saving, setSaving] = useState(0);
+  return (
+    <form
+      className="flex h-full items-center gap-2 rounded-md bg-table-surface pl-11 shadow-title-focus-inset"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (titleProblem(title) !== null) return;
+        const asked = title.trim();
+        setTitle('');
+        setSaving((was) => was + 1);
+        api
+          .createWorkItem(workspace.id, { title: asked, projectId, parentId: stage.id })
+          .then(async () => {
+            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+          })
+          .catch((failure: unknown) => {
+            setTitle(asked);
+            show({ message: `${t('projects.items.new.failed')} ${describe(failure)}` });
+          })
+          .finally(() => {
+            setSaving((was) => was - 1);
+          });
+      }}
+    >
+      <WorkGlyph name="task" className="text-ink-tertiary" />
+      <label className="min-w-0 flex-1">
+        <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
+        <input
+          // The line opens to be typed in: the person asked for it.
+          autoFocus
+          value={title}
+          autoComplete="off"
+          placeholder={t('projects.list.newTitle')}
+          onChange={(event) => {
+            setTitle(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onClose();
+          }}
+          className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+        />
+      </label>
+      {saving > 0 && (
+        <span className="pr-3 text-fine-loose text-ink-tertiary">{t('projects.list.saving')}</span>
+      )}
+    </form>
+  );
+};
+
+/** The bar the chosen items share: how many, their status, their assignee, deleting them, letting them go. */
+const BulkBar = ({
+  work,
+  selected,
+  onClear,
+  onDelete,
+}: {
+  readonly work: ProjectWork;
+  readonly selected: ReadonlySet<string>;
+  readonly onClear: () => void;
+  readonly onDelete: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const items = work.items.filter((item) => selected.has(item.id));
+  return (
+    <div
+      role="toolbar"
+      aria-label={t('projects.list.bulk')}
+      className="absolute bottom-6 left-1/2 z-popover flex -translate-x-1/2 animate-rise-in items-center gap-1 rounded-xl bg-table-surface py-1-5 pr-1-5 pl-3-5 whitespace-nowrap shadow-float-edge max-phone:inset-x-0 max-phone:translate-x-0"
+    >
+      <span className="mr-2 text-control font-semibold tabular-nums">
+        {t('projects.list.selected', { count: selected.size })}
+      </span>
+      <WorkMenu
+        side="top"
+        label={t('projects.work.status')}
+        trigger={
+          <WorkButton tier="ghost" glyph="task">
+            {t('projects.list.column.status')}
+          </WorkButton>
+        }
+      >
+        <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
+        {work.project.statuses.map((status, at) => (
+          <WorkMenuChoice
+            key={status.id}
+            checked={items.every((item) => item.statusId === status.id)}
+            shortcut={String(at + 1)}
+            mark={
+              <span className={DOT_TEXT[hueOfTone(status.tone)]}>
+                <StatusGlyph shape={status.glyph} size="sm" />
+              </span>
+            }
+            onSelect={() => {
+              for (const item of items) {
+                if (item.statusId !== status.id) {
+                  work.change(
+                    item,
+                    { statusId: status.id, state: status.category },
+                    { status: status.id },
+                  );
+                }
+              }
+            }}
+          >
+            {status.name}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenu>
+      <WorkMenu
+        side="top"
+        label={t('projects.list.column.assignee')}
+        trigger={
+          <WorkButton tier="ghost" glyph="user">
+            {t('projects.list.column.assignee')}
+          </WorkButton>
+        }
+      >
+        {work.members.map((member) => (
+          <WorkMenuChoice
+            key={member.user.id}
+            checked={items.every((item) => item.assigneeId === member.user.id)}
+            mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
+            onSelect={() => {
+              for (const item of items) {
+                if (item.assigneeId !== member.user.id) {
+                  work.change(item, { assigneeId: member.user.id }, { assigneeId: member.user.id });
+                }
+              }
+            }}
+          >
+            {member.user.displayName}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenu>
+      <WorkButton tier="quiet" glyph="trash" onClick={onDelete} className="max-phone:hidden">
+        {t('projects.list.delete')}
+      </WorkButton>
+      <span aria-hidden="true" className="mx-1 h-5 w-hair bg-table-divider" />
+      <WorkIconButton glyph="close" label={t('projects.list.clearSelection')} onClick={onClear} />
+      <VisuallyHidden>
+        <span role="status">{t('projects.list.selected', { count: selected.size })}</span>
+      </VisuallyHidden>
     </div>
   );
 };

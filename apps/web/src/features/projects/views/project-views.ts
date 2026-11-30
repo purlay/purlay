@@ -5,6 +5,7 @@
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
 import type { TreeGrouping, TreeSort } from '@purlay/types';
+import type { Only } from '../project-work';
 import type {
   ProjectDetail,
   SnapshotItem,
@@ -40,6 +41,8 @@ export interface ProjectWork {
   /** Items whose refused change is moving back now: a view plays `move-back` on their row once. */
   readonly movingBack: ReadonlySet<string>;
   readonly movedBack: (itemId: string) => void;
+  /** Takes away what is said beside an item: a refusal the person has read and dismissed. */
+  readonly dismissNote: (itemId: string) => void;
   /** Where the view puts focus on an item's row or card when the panel closes; set by the view while it is drawn. */
   readonly focusItem: { current: ((itemId: string) => void) | null };
 }
@@ -81,4 +84,11 @@ export const groupingIn = (search: string): TreeGrouping | null => {
 export const sortIn = (search: string): TreeSort => {
   const named = new URLSearchParams(search).get('sort');
   return SORTS.find((sort) => sort === named) ?? 'created';
+};
+
+/** The filter in the address (`?only=mine|overdue`), or none. */
+export const ONLY_PARAM = 'only';
+export const onlyIn = (search: string): Only | null => {
+  const named = new URLSearchParams(search).get(ONLY_PARAM);
+  return named === 'mine' || named === 'overdue' ? named : null;
 };

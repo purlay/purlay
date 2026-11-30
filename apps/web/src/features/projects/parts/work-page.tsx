@@ -16,17 +16,26 @@ export const WorkPage = forwardRef<
     /** Drawn over the page, outside its scroll: the item panel, the bulk bar. */
     readonly overlays?: React.ReactNode;
     readonly className?: string;
+    /**
+     * The page holds a view that scrolls itself (a project's List and Board, drawn in windows): the page does not scroll,
+     * and its content fills the height left under the head.
+     */
+    readonly fill?: boolean;
   }
->(({ title, children, overlays, className }, scroller) => (
+>(({ title, children, overlays, className, fill = false }, scroller) => (
   <div className="work-type relative flex min-h-0 min-w-0 flex-1 flex-col bg-table-page text-ink">
     <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-table-divider pr-4 pl-2 max-narrow:flex">
       <NavToggle />
       <span className="min-w-0 truncate text-empty-title">{title}</span>
     </div>
-    <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
+    <div
+      ref={scroller}
+      className={cn('min-h-0 flex-1', fill ? 'flex flex-col overflow-hidden' : 'overflow-auto')}
+    >
       <div
         className={cn(
-          'px-8 pt-7 pb-12 max-narrow:px-4 max-narrow:pt-5 max-narrow:pb-10',
+          'px-8 pt-7 max-narrow:px-4 max-narrow:pt-5',
+          fill ? 'flex min-h-0 flex-1 flex-col' : 'pb-12 max-narrow:pb-10',
           className,
         )}
       >

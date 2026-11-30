@@ -1,0 +1,464 @@
+/**
+ * A project's head and its views' bar, as the approved design draws them (2026-11-30): crumbs, the name, a line of its
+ * health, lead, due date, current stage and progress; the people on it, Share and its menu; then the views (List, Board, and
+ * Timeline and Calendar that are not here yet) beside the toolbar (search, filter, grouping, sort, density, New item).
+ *
+ * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
+ * M7 and is not drawn; Share copies the project's address, the only sharing there is.
+ */
+import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
+import { useI18n } from '../../i18n/i18n-provider';
+import type { PlainKey } from '../../i18n/types';
+import { href } from '../../router/routes';
+import { Link } from '../../router/router-provider';
+import { cn } from '../../ui/cn';
+import { Tooltip } from '../../ui/tooltip';
+import { VisuallyHidden } from '../../ui/visually-hidden';
+import { useCopier } from '../content/content-ports';
+import { useWorkspace } from '../shell/workspace';
+import { shortDay } from './health-words';
+import { useProjectOverview } from './overview-query';
+import { DensitySwitch, segmentLook } from './parts/density-switch';
+import { Face } from './parts/face';
+import { HealthPill } from './parts/health-pill';
+import { WorkButton, WorkIconButton } from './parts/work-button';
+import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSeparator,
+} from './parts/work-menu';
+import { pageTitleClasses } from './parts/work-page';
+import type { TreeGrouping, TreeSort } from '@purlay/types';
+import { GROUPINGS, SORTS } from './views/project-views';
+
+const metaLabel = 'text-ink-tertiary';
+
+/** Up to four faces of the people with items in the project, then how many more. */
+const People = ({
+  items,
+  members,
+}: {
+  readonly items: readonly SnapshotItem[];
+  readonly members: readonly WorkspaceMember[];
+}): React.JSX.Element | null => {
+  const { t, format } = useI18n();
+  const ids = [
+    ...new Set(items.flatMap((item) => (item.assigneeId === null ? [] : [item.assigneeId]))),
+  ];
+  const people = ids.flatMap((id) => {
+    const user = members.find((member) => member.user.id === id)?.user;
+    return user === undefined ? [] : [user];
+  });
+  if (people.length === 0) return null;
+  const more = people.length - 4;
+  return (
+    <span
+      role="img"
+      aria-label={t('projects.head.people', { count: people.length })}
+      className="inline-flex max-phone:hidden"
+    >
+      {people.slice(0, 4).map((person, at) => (
+        <Face
+          key={person.id}
+          name={person.displayName}
+          username={person.username}
+          size="lg"
+          ringed
+          className={at === 0 ? '' : '-ml-0-5'}
+        />
+      ))}
+      {more > 0 && (
+        <span
+          aria-hidden="true"
+          className="-ml-0-5 inline-grid size-face-md place-items-center rounded-pill bg-surface-well text-initials-md text-ink-secondary shadow-face-ring"
+        >
+          {`+${format.number(more)}`}
+        </span>
+      )}
+    </span>
+  );
+};
+
+export const ProjectHead = ({
+  project,
+  items,
+  members,
+  menu,
+}: {
+  readonly project: ProjectDetail;
+  readonly items: readonly SnapshotItem[];
+  readonly members: readonly WorkspaceMember[];
+  /** The project's own menu items (edit, archive, delete). */
+  readonly menu: React.ReactNode;
+}): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
+  const { workspace } = useWorkspace();
+  const copy = useCopier();
+  const overview = useProjectOverview();
+  const row = overview.data?.rows.find((each) => each.projectId === project.id);
+  const lead = members.find((member) => member.user.id === project.leadId)?.user;
+  const counts = project.itemCounts;
+  const progress = counts.total === 0 ? 0 : Math.round((counts.done / counts.total) * 100);
+  return (
+    <>
+      <nav
+        aria-label={t('projects.title')}
+        className="mb-1-5 flex items-center gap-1-5 text-control font-normal text-ink-tertiary"
+      >
+        <Link
+          to="projectsOverview"
+          params={{ slug: workspace.slug }}
+          className="rounded-sm transition-colors duration-hover ease-standard hover:text-ink"
+        >
+          {t('projects.title')}
+        </Link>
+        <WorkGlyph name="chevron-right" size="xs" />
+        <span>
+          {t(
+            project.archivedAt === null
+              ? 'projects.head.crumbActive'
+              : 'projects.head.crumbArchived',
+          )}
+        </span>
+      </nav>
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 tabIndex={-1} className={pageTitleClasses}>
+            {project.name}
+          </h1>
+          <div className="mt-3 flex flex-wrap items-center gap-5 text-control font-normal text-ink-secondary max-phone:gap-x-4 max-phone:gap-y-2-5">
+            {row === undefined ? null : <HealthPill row={row} />}
+            <span className="inline-flex items-center gap-2">
+              <span className={metaLabel}>{t('projects.work.lead')}</span>
+              {lead === undefined ? (
+                <span>{t('projects.overview.lead.none')}</span>
+              ) : (
+                <>
+                  <Face name={lead.displayName} username={lead.username} size="sm" />
+                  {lead.displayName}
+                </>
+              )}
+            </span>
+            {project.dueOn === null ? null : (
+              <span className="inline-flex items-center gap-2">
+                <span className={metaLabel}>{t('projects.head.due')}</span>
+                <span className="tabular-nums">{shortDay(locale, project.dueOn)}</span>
+              </span>
+            )}
+            {row?.stage == null ? null : (
+              <span className="inline-flex min-w-0 items-center gap-2 max-phone:hidden">
+                <span className={metaLabel}>{t('projects.head.stage')}</span>
+                <span className="truncate">{row.stage}</span>
+              </span>
+            )}
+            {counts.total === 0 ? null : (
+              <span className="inline-flex items-center gap-2">
+                <span className={metaLabel}>{t('projects.head.progress')}</span>
+                <span
+                  role="progressbar"
+                  aria-valuenow={progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={t('projects.head.progress')}
+                  className="relative h-1-5 w-progress overflow-hidden rounded-bar bg-surface-well"
+                >
+                  <span
+                    className="absolute inset-y-0 left-0 rounded-bar bg-accent transition-transform duration-layout ease-standard"
+                    style={{ width: `${String(progress)}%` }}
+                  />
+                </span>
+                <span className="tabular-nums">{`${format.number(progress)}%`}</span>
+                <span className={cn(metaLabel, 'max-phone:hidden')}>
+                  {t('projects.head.byCount')}
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <People items={items} members={members} />
+          <Tooltip look="slip" side="bottom" content={t('projects.head.shareTip')}>
+            <WorkButton
+              glyph="link"
+              className="max-phone:hidden"
+              onClick={() => {
+                copy(
+                  new URL(
+                    href('project', { slug: workspace.slug, projectId: project.id }),
+                    window.location.origin,
+                  ).href,
+                  t('projects.head.linkCopied'),
+                );
+              }}
+            >
+              {t('projects.head.share')}
+            </WorkButton>
+          </Tooltip>
+          <WorkMenu
+            align="end"
+            label={t('projects.work.menu')}
+            trigger={<WorkIconButton glyph="more" label={t('projects.work.menu')} />}
+          >
+            {menu}
+          </WorkMenu>
+        </div>
+      </div>
+    </>
+  );
+};
+
+export interface Toolbar {
+  readonly view: 'list' | 'board';
+  readonly query: string;
+  readonly onQuery: (query: string) => void;
+  readonly only: 'mine' | 'overdue' | null;
+  readonly overdueCount: number;
+  readonly onOnly: (only: 'mine' | 'overdue' | null) => void;
+  readonly grouping: TreeGrouping | null;
+  readonly onGrouping: (grouping: TreeGrouping | null) => void;
+  readonly sort: TreeSort;
+  readonly onSort: (sort: TreeSort) => void;
+  /** Absent where an item cannot be added (an archived project). */
+  readonly onNewItem?: () => void;
+}
+
+const VIEWS = [
+  { id: 'list', glyph: 'list', label: 'projects.view.list' },
+  { id: 'board', glyph: 'board', label: 'projects.view.board' },
+] as const satisfies readonly { id: string; glyph: WorkGlyphName; label: PlainKey }[];
+const SOON = [
+  {
+    glyph: 'timeline',
+    label: 'projects.view.timeline',
+    tip: 'projects.view.timelineSoon',
+    narrow: false,
+  },
+  {
+    glyph: 'calendar',
+    label: 'projects.view.calendar',
+    tip: 'projects.view.calendarSoon',
+    narrow: true,
+  },
+] as const satisfies readonly {
+  glyph: WorkGlyphName;
+  label: PlainKey;
+  tip: PlainKey;
+  narrow: boolean;
+}[];
+
+/** The group menu's choices: the stages' tree (no grouping) first, then the product's groupings across levels. */
+const GROUP_CHOICES: readonly {
+  readonly value: TreeGrouping | null;
+  readonly glyph: WorkGlyphName;
+  readonly label: PlainKey;
+}[] = [
+  { value: null, glyph: 'flag', label: 'projects.toolbar.groupStage' },
+  ...GROUPINGS.filter((grouping) => grouping !== 'stage').map((grouping) => ({
+    value: grouping,
+    glyph: grouping === 'status' ? ('task' as const) : ('user' as const),
+    label: `projects.work.group.${grouping}` as const,
+  })),
+];
+
+const groupWord = (grouping: TreeGrouping | null): PlainKey =>
+  grouping === null || grouping === 'stage'
+    ? 'projects.toolbar.groupStage'
+    : `projects.work.group.${grouping}`;
+
+export const ViewRow = ({
+  toolbar,
+  onView,
+}: {
+  readonly toolbar: Toolbar;
+  readonly onView: (view: 'list' | 'board') => void;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const list = toolbar.view === 'list';
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-3">
+      <div
+        role="tablist"
+        aria-label={t('projects.views.label')}
+        className="inline-flex shrink-0 gap-0-5 rounded-lg bg-surface-well p-0-75"
+      >
+        {VIEWS.map((each) => (
+          <button
+            key={each.id}
+            type="button"
+            role="tab"
+            aria-selected={toolbar.view === each.id}
+            onClick={() => {
+              onView(each.id);
+            }}
+            className={segmentLook(toolbar.view === each.id, 'control')}
+          >
+            <WorkGlyph
+              name={each.glyph}
+              className={toolbar.view === each.id ? 'text-accent-text' : 'text-ink-tertiary'}
+            />
+            {t(each.label)}
+          </button>
+        ))}
+        {SOON.map((each) => (
+          <Tooltip key={each.label} look="slip" side="bottom" content={t(each.tip)}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              aria-disabled="true"
+              className={cn(
+                'inline-flex h-small cursor-default items-center gap-1-5 rounded-segment px-3 text-control text-ink-faint',
+                each.narrow && 'max-phone:hidden',
+              )}
+            >
+              <WorkGlyph name={each.glyph} />
+              {t(each.label)}
+            </button>
+          </Tooltip>
+        ))}
+      </div>
+      <div className="ml-auto flex flex-wrap items-center gap-2 max-phone:ml-0 max-phone:w-full">
+        <label className="relative flex items-center max-phone:flex-1">
+          <VisuallyHidden>{t('projects.toolbar.search')}</VisuallyHidden>
+          <WorkGlyph
+            name="search"
+            className="pointer-events-none absolute left-2-5 text-ink-tertiary"
+          />
+          <input
+            type="search"
+            value={toolbar.query}
+            autoComplete="off"
+            placeholder={t('projects.toolbar.search')}
+            onChange={(event) => {
+              toolbar.onQuery(event.target.value);
+            }}
+            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:w-full"
+          />
+        </label>
+        <WorkMenu
+          align="end"
+          label={t('projects.toolbar.filterLabel')}
+          trigger={
+            <WorkButton
+              glyph="filter"
+              className="max-phone:hidden"
+              aria-pressed={toolbar.only !== null}
+            >
+              {t('projects.toolbar.filter')}
+              {toolbar.only === null ? null : (
+                <span className="font-normal text-ink-tertiary">
+                  {t(
+                    toolbar.only === 'mine' ? 'projects.toolbar.mine' : 'projects.toolbar.overdue',
+                  )}
+                </span>
+              )}
+            </WorkButton>
+          }
+        >
+          <WorkMenuLabel>{t('projects.toolbar.filterLabel')}</WorkMenuLabel>
+          <WorkMenuChoice
+            checked={toolbar.only === 'mine'}
+            mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
+            onSelect={() => {
+              toolbar.onOnly(toolbar.only === 'mine' ? null : 'mine');
+            }}
+          >
+            {t('projects.toolbar.mine')}
+          </WorkMenuChoice>
+          <WorkMenuChoice
+            checked={toolbar.only === 'overdue'}
+            mark={<WorkGlyph name="calendar" className="text-ink-tertiary" />}
+            shortcut={format.number(toolbar.overdueCount)}
+            onSelect={() => {
+              toolbar.onOnly(toolbar.only === 'overdue' ? null : 'overdue');
+            }}
+          >
+            {t('projects.toolbar.overdue')}
+          </WorkMenuChoice>
+          {toolbar.only === null ? null : (
+            <>
+              <WorkMenuSeparator />
+              <WorkMenuItem
+                glyph="close"
+                onSelect={() => {
+                  toolbar.onOnly(null);
+                }}
+              >
+                {t('projects.toolbar.clearFilter')}
+              </WorkMenuItem>
+            </>
+          )}
+        </WorkMenu>
+        {list ? (
+          <>
+            <WorkMenu
+              align="end"
+              label={t('projects.toolbar.groupLabel')}
+              trigger={
+                <WorkButton glyph="group" className="max-phone:hidden">
+                  {t('projects.toolbar.group')}
+                  <span className="font-normal text-ink-tertiary">
+                    {t(groupWord(toolbar.grouping))}
+                  </span>
+                </WorkButton>
+              }
+            >
+              <WorkMenuLabel>{t('projects.toolbar.groupLabel')}</WorkMenuLabel>
+              {GROUP_CHOICES.map((choice) => (
+                <WorkMenuChoice
+                  key={choice.value ?? 'stage'}
+                  checked={(toolbar.grouping ?? null) === choice.value}
+                  mark={<WorkGlyph name={choice.glyph} className="text-ink-tertiary" />}
+                  onSelect={() => {
+                    toolbar.onGrouping(choice.value);
+                  }}
+                >
+                  {t(choice.label)}
+                </WorkMenuChoice>
+              ))}
+            </WorkMenu>
+            <WorkMenu
+              align="end"
+              label={t('projects.toolbar.sortLabel')}
+              trigger={
+                <WorkButton glyph="sort" className="max-phone:hidden">
+                  {t('projects.toolbar.sort')}
+                  <span className="font-normal text-ink-tertiary">
+                    {t(`projects.work.sort.${toolbar.sort}`)}
+                  </span>
+                </WorkButton>
+              }
+            >
+              <WorkMenuLabel>{t('projects.toolbar.sortLabel')}</WorkMenuLabel>
+              {SORTS.map((sort) => (
+                <WorkMenuChoice
+                  key={sort}
+                  checked={toolbar.sort === sort}
+                  onSelect={() => {
+                    toolbar.onSort(sort);
+                  }}
+                >
+                  {t(`projects.work.sort.${sort}`)}
+                </WorkMenuChoice>
+              ))}
+            </WorkMenu>
+            <DensitySwitch className="max-phone:hidden" />
+          </>
+        ) : (
+          <span className="inline-flex items-center gap-1-5 text-meta text-ink-tertiary max-phone:hidden">
+            <WorkGlyph name="grip" size="sm" />
+            {t('projects.toolbar.dragHint')}
+          </span>
+        )}
+        {toolbar.onNewItem === undefined ? null : (
+          <WorkButton tier="primary" glyph="plus" onClick={toolbar.onNewItem}>
+            {t('projects.toolbar.newItem')}
+          </WorkButton>
+        )}
+      </div>
+    </div>
+  );
+};

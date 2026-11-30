@@ -15,9 +15,10 @@ const CHOICES = [
 
 export const segmentTrackClasses = 'inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
 
-export const segmentClasses = (chosen: boolean): string =>
+export const segmentLook = (chosen: boolean, words: 'pill' | 'control' = 'pill'): string =>
   cn(
-    'inline-flex h-small items-center gap-1-5 rounded-segment px-2-5 text-pill transition duration-hover ease-standard',
+    'inline-flex h-small items-center gap-1-5 rounded-segment transition duration-hover ease-standard',
+    words === 'pill' ? 'px-2-5 text-pill' : 'px-3 text-control',
     chosen ? 'bg-table-surface text-ink shadow-card' : 'text-ink-secondary hover:text-ink',
   );
 
@@ -43,7 +44,7 @@ export const DensitySwitch = ({
             onClick={() => {
               setDensity(choice.value satisfies Density);
             }}
-            className={segmentClasses(density === choice.value)}
+            className={segmentLook(density === choice.value)}
           >
             <WorkGlyph name={choice.glyph} size="sm" />
           </button>

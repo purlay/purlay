@@ -34,7 +34,7 @@ import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { useToast } from '../../../ui/toast';
+import { useWorkToast } from '../parts/work-toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useCopier } from '../../content/content-ports';
@@ -215,7 +215,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const { user } = useSession();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const copy = useCopier();
   const reduced = useReducedMotion();
@@ -991,7 +991,7 @@ const AddItem = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const [title, setTitle] = useState('');
   const [saving, setSaving] = useState(0);

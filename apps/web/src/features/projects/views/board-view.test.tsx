@@ -9,7 +9,7 @@ import type { ProjectDetail, SnapshotItem, UpdateWorkItemRequest } from '@purlay
 import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
-import { Toaster } from '../../../ui/toast';
+import { WorkToaster } from '../parts/work-toast';
 import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
@@ -149,7 +149,7 @@ const draw = async (
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
         <BoardView work={work} items={work.items} label="Yeni şube açılışı" />
-        <Toaster dismissLabel="Dismiss" />
+        <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,
     { api: aSignedInApi() },

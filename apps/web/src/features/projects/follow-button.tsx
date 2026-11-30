@@ -9,7 +9,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { workButtonClasses } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
-import { useToast } from '../../ui/toast';
+import { useWorkToast } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectsApi } from './projects-api';
 
@@ -18,7 +18,7 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const key = [...keys.workItems(workspace.id), 'follow', itemId] as const;
   const follow = useQuery({

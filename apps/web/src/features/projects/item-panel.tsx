@@ -34,7 +34,7 @@ import { cn } from '../../ui/cn';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { useToast } from '../../ui/toast';
+import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useCopier } from '../content/content-ports';
 import { useSession } from '../session/session';
@@ -200,7 +200,7 @@ const Description = ({ item }: { readonly item: WorkItem }): React.JSX.Element =
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const id = useId();
   const [body, setBody] = useState(item.body);
@@ -293,7 +293,7 @@ const SubItems = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const id = useId();
   const [adding, setAdding] = useState(false);
@@ -504,7 +504,7 @@ const ItemPanel = ({
   const reduced = useReducedMotion();
   const canDelete = useCanDelete();
   const copy = useCopier();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -572,6 +572,8 @@ const ItemPanel = ({
           ].join(', ');
           show({
             message: t('projects.panel.conflict', { name: by.displayName, fields }),
+            face: { name: by.displayName, username: by.username },
+            durationMs: 7000,
             ...(mine === null
               ? {}
               : {

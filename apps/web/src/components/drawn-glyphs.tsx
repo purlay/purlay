@@ -32,12 +32,6 @@ export const RAIL_GLYPHS = {
     </>
   ),
   saved: <path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4-6.5 4V5a1 1 0 0 1 1-1Z" />,
-  mentions: (
-    <>
-      <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" />
-      <path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1" />
-    </>
-  ),
 } as const;
 
 export type RailGlyphName = keyof typeof RAIL_GLYPHS;

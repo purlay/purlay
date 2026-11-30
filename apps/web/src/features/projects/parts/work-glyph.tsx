@@ -8,6 +8,12 @@ import { cn } from '../../../ui/cn';
 
 const GLYPHS = {
   ...RAIL_GLYPHS,
+  mentions: (
+    <>
+      <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" />
+      <path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   chevron: <path d="m6 9 6 6 6-6" />,
   'chevron-right': <path d="m9 6 6 6-6 6" />,

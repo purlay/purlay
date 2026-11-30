@@ -29,7 +29,7 @@ import { Link, useRoute } from '../../router/router-provider';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { ErrorState } from '../../ui/states';
-import { useToast } from '../../ui/toast';
+import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
@@ -123,7 +123,7 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
   const api = useProjectsApi();
   const client = useQueryClient();
   const { navigate } = useRoute();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const [asking, setAsking] = useState(false);
   const archived = project.archivedAt !== null;
@@ -219,7 +219,7 @@ const NewItem = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);

@@ -18,7 +18,7 @@ import { cn } from '../../../ui/cn';
 import { layoutMotion, playFlip } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { useToast } from '../../../ui/toast';
+import { useWorkToast } from '../parts/work-toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useCopier } from '../../content/content-ports';
@@ -220,7 +220,7 @@ const AddCard = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -397,7 +397,7 @@ const Column = ({
 
 const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const { t } = useI18n();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const reduced = useReducedMotion();
   const density = useDensity();
   const facts = useFacts(work);

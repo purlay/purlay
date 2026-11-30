@@ -20,7 +20,7 @@ import { cn } from '../../ui/cn';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { EXTERNAL_LINK } from '../../ui/external-link';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { useToast } from '../../ui/toast';
+import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
@@ -386,7 +386,7 @@ const CommentRow = ({
   const role = useWorkspaceRole();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -541,7 +541,7 @@ const ItemComments = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const key = [...keys.workItems(workspace.id), 'comments', itemId] as const;
   const pages = useInfiniteQuery({

@@ -716,7 +716,7 @@ export const WEB_CORE: readonly Mutation[] = [
     file: 'apps/web/src/data/queries.ts',
     find: '    enabled,\n  });\n  return data?.unreadCount',
     replace: '  });\n  return data?.unreadCount',
-    tests: ['apps/web/src/features/chat/inbox/updates.test.tsx'],
+    tests: ['apps/web/src/features/updates/updates.test.tsx'],
   },
   {
     id: 'locale-remembered-before-it-arrives',

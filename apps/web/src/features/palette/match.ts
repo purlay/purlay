@@ -4,7 +4,7 @@
  * Four tiers, strongest first, because what a person expects at the top is what they
  * were *aiming* at and not what merely contains their letters: the name starts with
  * what they typed; a word of it does (`ops` in `team-ops`); it contains it
- * contiguously; its letters appear in order (`dpl` in `deploys`). Case, marks and the dotless
+ * contiguously; its letters appear in order from the start of a word (`dpl` in `deploys`). Case, marks and the dotless
  * `ı` never matter: `dogancan` finds Doğancan (#702).
  * A shorter name beats a longer one inside a tier — `api` over `api-gateway` for `api`
  * — and the matched positions come back so the list can emphasise them.
@@ -65,8 +65,13 @@ export const matchText = (query: string, text: string): Match | null => {
   if (inside !== -1)
     return { score: TIER.contains + closeness, positions: range(inside, q.length) };
 
+  // Scattered letters are what a person aiming at a name types only from a start of one of its words ("dpl" for "deploys"):
+  // a first letter found mid-word ("Ofis" in "nOtiFIcationS") is chance, not aim, and would outrank what was meant.
+  const first = q[0] ?? '';
+  const start = wordStart(t, first);
+  if (start === -1) return null;
   const positions: number[] = [];
-  let from = 0;
+  let from = start;
   for (const letter of q) {
     const found = t.indexOf(letter, from);
     if (found === -1) return null;

@@ -3281,6 +3281,8 @@ export const tr = {
   'palette.group.people': 'Kişiler',
   'palette.group.search': 'Ara',
   'palette.group.messages': 'Mesajlar',
+  'palette.group.items': 'İşler',
+  'palette.found.within': 'Proje: {name}',
   'palette.more': '{count}+',
   'palette.findError': 'Arama yanıt vermedi.',
   'palette.findPartial': 'Bazı yerler zamanında yanıt vermedi; içerdikleri burada gösterilmiyor.',

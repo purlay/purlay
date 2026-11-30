@@ -3298,6 +3298,8 @@ export const en = {
   'palette.group.people': 'People',
   'palette.group.search': 'Search',
   'palette.group.messages': 'Messages',
+  'palette.group.items': 'Items',
+  'palette.found.within': 'Project: {name}',
   'palette.more': '{count}+',
   'palette.findError': 'The find did not answer.',
   'palette.findPartial': 'Some places did not answer in time, so what they hold is not shown here.',

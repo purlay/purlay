@@ -58,6 +58,9 @@ describe('what does not match', () => {
     ['sdp', 'deploys'],
     ['deploysx', 'deploys'],
     ['a', ''],
+    // Letters scattered through a name are a match only when the first of them begins a word: "Ofis" is not "nOtiFIcationS".
+    ['ofis', 'Notifications'],
+    ['ofis', 'Deep Work: For 30 minutes'],
   ])('%s against %j', (query, text) => {
     expect(matchText(query, text)).toBeNull();
   });

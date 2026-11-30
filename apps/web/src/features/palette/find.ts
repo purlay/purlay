@@ -67,9 +67,21 @@ export const useFind = (query: string): Found => {
   };
 };
 
-const SECTION_LABEL: Readonly<Record<string, 'projects.title' | 'palette.group.messages'>> = {
+const SECTION_LABEL: Readonly<
+  Record<string, 'projects.title' | 'palette.group.items' | 'palette.group.messages'>
+> = {
   projects: 'projects.title',
+  work_items: 'palette.group.items',
   messages: 'palette.group.messages',
+};
+
+/** A hit's quiet second line: what holds it, so a stage is never read as a project, then the words around the match. */
+const hintOf = (hit: FindHit, t: Translate): string | undefined => {
+  const parts = [
+    ...(hit.within === undefined ? [] : [t('palette.found.within', { name: hit.within })]),
+    ...(hit.excerpt === null ? [] : [hit.excerpt]),
+  ];
+  return parts.length === 0 ? undefined : parts.join(' · ');
 };
 
 const glyphOf = (target: FindHit['target']): GlyphName => {
@@ -123,14 +135,17 @@ export const foundItems = (
     const label = group.more
       ? `${heading} · ${context.t('palette.more', { count: group.hits.length })}`
       : heading;
-    return group.hits.map((hit): PaletteItem => ({
-      id: `find:${group.source}:${hit.id}`,
-      group: 'found',
-      section: { id: group.source, label },
-      label: hit.title,
-      ...(hit.excerpt === null ? {} : { hint: hit.excerpt }),
-      glyph: glyphOf(hit.target),
-      recency: hit.at,
-      run: runOf(context.slug, context.navigate, hit.target),
-    }));
+    return group.hits.map((hit): PaletteItem => {
+      const hint = hintOf(hit, context.t);
+      return {
+        id: `find:${group.source}:${hit.id}`,
+        group: 'found',
+        section: { id: group.source, label },
+        label: hit.title,
+        ...(hint === undefined ? {} : { hint }),
+        glyph: glyphOf(hit.target),
+        recency: hit.at,
+        run: runOf(context.slug, context.navigate, hit.target),
+      };
+    });
   });

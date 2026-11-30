@@ -340,18 +340,25 @@ describe('the workspace-wide find (D-285)', () => {
         source: 'projects',
         hits: [
           {
-            id: ITEM,
-            title: 'İşler listesini güncelle',
-            excerpt: 'haftalık işler',
-            at: '2026-11-20T08:00:00.000Z',
-            target: { type: 'work_item', itemId: ITEM },
-          },
-          {
             id: PROJECT,
             title: 'Yıl sonu işleri',
             excerpt: null,
             at: '2026-11-19T08:00:00.000Z',
             target: { type: 'project', projectId: PROJECT },
+          },
+        ],
+        more: false,
+      },
+      {
+        source: 'work_items',
+        hits: [
+          {
+            id: ITEM,
+            title: 'İşler listesini güncelle',
+            excerpt: 'haftalık işler',
+            at: '2026-11-20T08:00:00.000Z',
+            target: { type: 'work_item', itemId: ITEM },
+            within: 'Yıl sonu işleri',
           },
         ],
         more: false,
@@ -389,7 +396,7 @@ describe('the workspace-wide find (D-285)', () => {
     // One request for the word typed letter by letter, once the typing rested.
     expect(asked).toEqual(['işler']);
     expect(headings(view)).toContain('Projects');
-    expect(view.getByRole('option', { name: /Yıl sonu işleri/ })).toBeDefined();
+    expect(view.getByRole('option', { name: /^Yıl sonu işleri/ })).toBeDefined();
     // A source that is not run here is not drawn.
     expect(headings(view)).not.toContain('Messages');
     await expectNoAxeViolations(view.getByRole('dialog'));
@@ -419,14 +426,63 @@ describe('the workspace-wide find (D-285)', () => {
         find: () =>
           Promise.resolve({
             ...answer,
-            groups: answer.groups.map((group) => ({ ...group, more: true })),
+            groups: answer.groups.map((group) => ({
+              ...group,
+              more: group.source === 'work_items',
+            })),
           }),
       }),
       '/w/acme',
     );
     await person().type(input(), 'işler');
     await view.findByRole('option', { name: /İşler listesini güncelle/ });
-    expect(headings(view)).toContain('Projects · 2+');
+    expect(headings(view)).toContain('Items · 1+');
+    expect(headings(view)).toContain('Projects');
+  });
+
+  test('projects and items are sections of their own, projects first, and an item says which project it is in', async () => {
+    const { view, input } = await mount(projectsOnly(), '/w/acme');
+    await person().type(input(), 'işler');
+    const item = await view.findByRole('option', { name: /İşler listesini güncelle/ });
+    expect(headings(view)).toEqual(['Projects', 'Items']);
+    expect(spoken(item)).toContain('Project: Yıl sonu işleri');
+    expect(spoken(item)).toContain('haftalık işler');
+  });
+
+  test('a project’s exact name is what Enter opens, never a setting whose letters are scattered through its name', async () => {
+    const OFFICE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b82';
+    const { view, input, selected, here } = await mount(
+      apiWith({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        find: () =>
+          Promise.resolve({
+            groups: [
+              {
+                source: 'projects',
+                hits: [
+                  {
+                    id: OFFICE,
+                    title: 'Ofis taşıma',
+                    excerpt: null,
+                    at: '2026-11-19T08:00:00.000Z',
+                    target: { type: 'project', projectId: OFFICE },
+                  },
+                ],
+                more: false,
+              },
+            ],
+            skipped: [],
+            partial: false,
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'Ofis');
+    await view.findByRole('option', { name: /Ofis taşıma/ });
+    expect(selected()).toContain('Ofis taşıma');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(here()).toBe(`/w/acme/projects?project=${OFFICE}`);
   });
 
   test('an answer a slow source left out says that what is shown is what finished in time', async () => {
@@ -497,7 +553,7 @@ describe('the workspace-wide find (D-285)', () => {
 
     const project = await mount(projectsOnly(), '/w/acme');
     await person().type(project.input(), 'işler');
-    await person().click(await project.view.findByRole('option', { name: /Yıl sonu işleri/ }));
+    await person().click(await project.view.findByRole('option', { name: /^Yıl sonu işleri/ }));
     await settle();
     expect(project.here()).toBe(`/w/acme/projects?project=${PROJECT}`);
   });

@@ -15,15 +15,19 @@
  *
  * Each figure is taken in the page, from the input event's own time to the frame after the change is in the document, and
  * written as JSON to `test-results/performance/` and the report, as the other measuring files do. On a person's machine the
- * budget is the line; on a shared runner `bun run budget:browser` judges the numbers (D-49).
+ * budget is the line. On a shared runner (`CI`) the lines are not asserted (D-49), and these figures are not yet among the
+ * ones `bun run budget:browser` judges against main's runs: there they are recorded, not gated.
+ *
+ * The project is a newcomer's, in a workspace of their own: five thousand items written into the run's shared workspace by
+ * every run against the same server would bring it to its cap (`WORK_ITEMS_PER_WORKSPACE_MAX`) and refuse other tests'.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, type Newcomer } from './fixtures';
 import { snapshotOf } from './projects-world';
-import { isNarrow, onEngine, type Tenant } from './support';
+import { isNarrow, onEngine, type ApiClient } from './support';
 
 const ITEMS = 5_000;
 const CPU_SLOWDOWN = 4;
@@ -64,8 +68,8 @@ const record = (name: string, project: string, numbers: unknown): void => {
   writeFileSync(join(folder, `${name}-${project}.json`), JSON.stringify(numbers, null, 2));
 };
 
-/** The large project, in this run's workspace, led by the viewer, its items held by the four people in turn. */
-const seedLargeProject = (database: string, tenant: Tenant): string => {
+/** The large project, in the workspace given, made and held by its one person. */
+const seedLargeProject = (database: string, workspaceId: string, personId: string): string => {
   const script = `
     const { createDatabase } = await import('./packages/db/src/index.ts');
     const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
@@ -80,16 +84,11 @@ const seedLargeProject = (database: string, tenant: Tenant): string => {
       await database.destroy();
     }
   `;
-  const { dogancan, alice, bob, carol } = tenant.userIds;
-  const ran = spawnSync(
-    'bun',
-    ['--no-env-file', '-e', script, tenant.workspaceId, dogancan, dogancan, alice, bob, carol],
-    {
-      cwd: join(import.meta.dirname, '../../..'),
-      env: { ...process.env, DATABASE_URL: database },
-      encoding: 'utf8',
-    },
-  );
+  const ran = spawnSync('bun', ['--no-env-file', '-e', script, workspaceId, personId, personId], {
+    cwd: join(import.meta.dirname, '../../..'),
+    env: { ...process.env, DATABASE_URL: database },
+    encoding: 'utf8',
+  });
   if (ran.status !== 0) throw new Error(`seeding the large project failed: ${ran.stderr}`);
   const made = JSON.parse(ran.stdout.trim().split('\n').at(-1) ?? '{}') as {
     projectId: string;
@@ -228,6 +227,32 @@ const fling = (page: Page, selector: string, stride: number, strides: number): P
     { selector, stride, strides },
   );
 
+/** A newcomer with a workspace of their own holding the large project; their browser, signed in. */
+const aLargeWorld = async (
+  newcomer: (label: string) => Promise<Newcomer>,
+  database: string,
+): Promise<{
+  page: Page;
+  slug: string;
+  projectId: string;
+  client: ApiClient;
+  workspaceId: string;
+}> => {
+  const person = await newcomer('scale');
+  const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+    name: 'Hacim',
+    slug: `hacim-${crypto.randomUUID().slice(0, 8)}`,
+  });
+  const projectId = seedLargeProject(database, workspace.id, person.userId);
+  return {
+    page: await person.page(),
+    slug: workspace.slug,
+    projectId,
+    client: person.api,
+    workspaceId: workspace.id,
+  };
+};
+
 const slowed = async (cdp: CDPSession, rate: number): Promise<void> => {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate });
 };
@@ -245,18 +270,16 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
   });
 
   test('the List: scrolling every branch open, a branch opened and closed, a status change, the panel, the layout', async ({
-    page,
-    signIn,
-    api,
-    tenant,
+    newcomer,
     world,
-    context,
   }, info) => {
     test.setTimeout(300_000);
-    const projectId = seedLargeProject(world.database, tenant);
-    const items = await snapshotOf(api('dogancan'), tenant.workspaceId, projectId);
+    const { page, slug, projectId, client, workspaceId } = await aLargeWorld(
+      newcomer,
+      world.database,
+    );
+    const items = await snapshotOf(client, workspaceId, projectId);
     const parents = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
-    await signIn();
     await watchInputs(page);
     // Every branch open, as a person who opened them all left it on this device: the List is 5 000 rows.
     await page.addInitScript(
@@ -278,9 +301,9 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         }
       }).observe({ type: 'layout-shift', buffered: true });
     });
-    const cdp = await context.newCDPSession(page);
+    const cdp = await page.context().newCDPSession(page);
     await slowed(cdp, CPU_SLOWDOWN);
-    await page.goto(`/w/${tenant.slug}/projects/p/${projectId}`);
+    await page.goto(`/w/${slug}/projects/p/${projectId}`);
     const grid = page.getByRole('main').getByRole('treegrid');
     await expect(grid.locator('[data-item-row]').first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1_000);
@@ -379,19 +402,15 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
   });
 
   test('the Board: a column of thousands scrolled, cards dragged, and the views switched', async ({
-    page,
-    signIn,
-    tenant,
+    newcomer,
     world,
-    context,
   }, info) => {
     test.setTimeout(300_000);
-    const projectId = seedLargeProject(world.database, tenant);
-    await signIn();
+    const { page, slug, projectId } = await aLargeWorld(newcomer, world.database);
     await watchInputs(page);
-    const cdp = await context.newCDPSession(page);
+    const cdp = await page.context().newCDPSession(page);
     await slowed(cdp, CPU_SLOWDOWN);
-    await page.goto(`/w/${tenant.slug}/projects/p/${projectId}`);
+    await page.goto(`/w/${slug}/projects/p/${projectId}`);
     const main = page.getByRole('main');
     await expect(main.locator('[data-stage-row]').first()).toBeVisible({ timeout: 30_000 });
 

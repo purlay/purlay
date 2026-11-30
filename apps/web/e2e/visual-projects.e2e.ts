@@ -116,6 +116,10 @@ test.describe('the projects screens, photographed', () => {
     const dialog = page.getByRole('dialog', { name: 'New project' });
     await expect(dialog.getByRole('radio', { name: /^Staged delivery/ })).toBeChecked();
     await still(page);
-    await snap(dialog, 'new-project.png');
+    // A date field draws its empty format in the machine's own language, not the page's.
+    await snap(dialog, 'new-project.png', [
+      dialog.getByRole('textbox', { name: 'Start' }),
+      dialog.getByRole('textbox', { name: 'Due' }),
+    ]);
   });
 });

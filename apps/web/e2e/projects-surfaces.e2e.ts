@@ -39,6 +39,8 @@ interface Read {
   readonly required: number;
   /** Letters or digits in it: a dash alone is not read as a word. */
   readonly words: boolean;
+  /** Drawn in the screen's own column (`main`), not in the rail or the sidebar around it. */
+  readonly inMain: boolean;
 }
 
 declare global {
@@ -136,6 +138,7 @@ const installReader = async (page: Page): Promise<void> => {
           ratio: ratio(drawn, ground),
           required: largeText(style) ? lines.nonText : lines.text,
           words: /[\p{L}\p{N}]/u.test(words),
+          inMain: element.closest('main') !== null,
         };
       };
       window.__contrast = {
@@ -155,6 +158,7 @@ const installReader = async (page: Page): Promise<void> => {
               ratio: ratio(drawn, ground),
               required: lines.nonText,
               words: false,
+              inMain: element.closest('main') !== null,
             };
           }),
         // Every text node a person can see: drawn, in the window, not under something else, not a disabled control's.
@@ -432,22 +436,21 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
         const reads = await page.evaluate(() => window.__contrast?.scan() ?? []);
         const words = reads.filter((one) => one.words);
         expect(words.length, `${theme} ${screen.name}: words were found`).toBeGreaterThan(10);
-        const least = words.reduce((min, one) => (one.ratio < min.ratio ? one : min));
         const key = `${theme} ${screen.name}`;
-        lowest[key] = {
-          words: words.length,
-          ratio: Number(least.ratio.toFixed(2)),
-          what: least.what,
-        };
         short.push(...shortOf(words).map((line) => `${key}: ${line}`));
-        // A dash alone is not a word; how far it falls is said, not held to AA.
-        const marks = reads.filter((one) => !one.words);
-        if (marks.length > 0) {
-          const faintest = marks.reduce((min, one) => (one.ratio < min.ratio ? one : min));
-          lowest[`${key} (marks)`] = {
-            words: marks.length,
-            ratio: Number(faintest.ratio.toFixed(2)),
-            what: faintest.what,
+        // The screen's own words apart from the rail's and the sidebar's, and a dash alone (not a word, so said and not
+        // held to AA) apart from both.
+        for (const [part, found] of [
+          ['screen', words.filter((one) => one.inMain)],
+          ['rail and sidebar', words.filter((one) => !one.inMain)],
+          ['marks', reads.filter((one) => !one.words)],
+        ] as const) {
+          if (found.length === 0) continue;
+          const least = found.reduce((min, one) => (one.ratio < min.ratio ? one : min));
+          lowest[`${key}, ${part}`] = {
+            words: found.length,
+            ratio: Number(least.ratio.toFixed(2)),
+            what: least.what,
           };
         }
       }

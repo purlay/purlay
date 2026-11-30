@@ -1,24 +1,23 @@
 /**
- * `/w/:slug/projects` — the Overview (design §6.5), the module's front door. Until the overview's table is built it draws
- * only what is already true of the workspace: how many projects are in use and how each health counts, against the viewer's
- * own day, and the line to the items with no project. With no project in use, the overview's final empty state.
+ * `/w/:slug/projects` — the Overview (design §6.5), the module's front door: which projects are late, which are at risk and
+ * why, in the table (`overview-table.tsx`, its own chunk), against the viewer's own day, and the line to the items with no
+ * project. With no project in use, the overview's empty state.
  */
 import { lazy, Suspense } from 'react';
-import type { ProjectOverview } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { projectInSearch } from '../../router/project-addresses';
 import { Link, useRoute } from '../../router/router-provider';
-import { cn } from '../../ui/cn';
 import { ListColumn, ListHeader, ListSkeleton } from '../../ui/list-column';
 import { ErrorState, GlyphEmptyState } from '../../ui/states';
 import { NavToggle } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
-import { HEALTHS, HEALTH_TONE, HEALTH_WORD, HealthMark } from './health';
 import { useOverviewFailure, useProjectOverview } from './overview-query';
 
-// Its own chunk: only an address the find made asks for it.
+// Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
+// Its own chunk: only the Overview with projects in use asks for it.
+const OverviewTable = lazy(() => import('./overview-table'));
 
 /** The line to the items with no project, drawn only while there are some. */
 const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element | null => {
@@ -36,36 +35,6 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
         {t('projects.overview.noProject', { count })}
       </Link>
     </p>
-  );
-};
-
-/** How many projects stand in each health, in the overview's order; a health with none is not drawn. */
-const HealthCounts = ({ rows }: { readonly rows: ProjectOverview['rows'] }): React.JSX.Element => {
-  const { t, format } = useI18n();
-  return (
-    <section aria-labelledby="projects-overview-health" className="flex flex-col gap-2">
-      <h2 id="projects-overview-health" className="text-label text-ink-muted">
-        {t('projects.overview.health')}
-      </h2>
-      <ul className="flex flex-wrap gap-2">
-        {HEALTHS.map((health) => {
-          const count = rows.filter((row) => row.health === health).length;
-          if (count === 0) return null;
-          return (
-            <li
-              key={health}
-              className="inline-flex items-center gap-2 rounded-lg border-hairline border-border-subtle bg-surface-100 px-3 py-2 shadow-card"
-            >
-              <HealthMark health={health} />
-              <span className={cn('text-label', HEALTH_TONE[health])} aria-hidden="true">
-                {t(HEALTH_WORD[health])}
-              </span>
-              <span className="font-mono text-label text-ink">{format.number(count)}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 };
 
@@ -97,7 +66,7 @@ export const OverviewScreen = (): React.JSX.Element => {
       <>
         {opened !== null && (
           <Suspense fallback={null}>
-            <OpenedProject key={opened} projectId={opened} rows={rows} />
+            <OpenedProject key={opened} />
           </Suspense>
         )}
         <GlyphEmptyState
@@ -110,14 +79,18 @@ export const OverviewScreen = (): React.JSX.Element => {
       </>
     );
   } else {
+    // A project the find opened is its row in the table; one the overview does not hold is said to be out of use.
+    const notInUse = opened !== null && !rows.some((row) => row.projectId === opened);
     body = (
       <>
-        {opened !== null && (
+        {notInUse && (
           <Suspense fallback={null}>
-            <OpenedProject key={opened} projectId={opened} rows={rows} />
+            <OpenedProject key={opened} />
           </Suspense>
         )}
-        <HealthCounts rows={rows} />
+        <Suspense fallback={<ListSkeleton label={t('projects.overview.loading')} />}>
+          <OverviewTable rows={rows} openedId={opened} />
+        </Suspense>
         <NoProjectLine count={overview.data.noProjectCount} />
       </>
     );

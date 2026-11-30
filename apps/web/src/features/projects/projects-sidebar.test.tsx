@@ -11,7 +11,6 @@ import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
-import { expectFocusOn } from '../../testing/focus';
 import { IDS, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
@@ -302,13 +301,13 @@ describe('the Overview', () => {
     expect(within(view.getByRole('main')).queryByRole('link', { name: /no project/ })).toBeNull();
   });
 
-  test('with projects in use: how many stand in each health, in the overview’s order, words and not colour alone', async () => {
+  test('with projects in use: how many stand in each health, as the table’s filters, words and not colour alone', async () => {
     const view = await visit('/w/acme/projects');
     const main = view.getByRole('main');
-    const counts = within(within(main).getByRole('region', { name: 'How the projects are going' }))
-      .getAllByRole('listitem')
-      .map((row) => row.textContent.trim());
-    expect(counts).toEqual(['Late1', 'At risk1', 'On track2', 'Done1']);
+    const counts = within(within(main).getByRole('group', { name: 'Show projects' }))
+      .getAllByRole('button')
+      .map((choice) => choice.textContent.trim());
+    expect(counts).toEqual(['All5', 'Late1', 'At risk1', 'On track2', 'Done1']);
     expect(within(main).getByText('5 projects')).toBeDefined();
     await expectNoAxeViolations(main);
   });
@@ -330,30 +329,6 @@ describe('the Overview', () => {
     await person().click(within(main).getByRole('button', { name: 'Retry' }));
     await settle();
     expect(within(main).getByText('5 projects')).toBeDefined();
-  });
-
-  test('a project the find opened is shown first, with how it is going and its counts, and focused', async () => {
-    const view = await visit(
-      `/w/acme/projects?project=${id(2)}`,
-      serving(['chat', 'projects'], {
-        projectOverview: () =>
-          Promise.resolve({
-            ...OVERVIEW,
-            rows: OVERVIEW.rows.map((row) =>
-              row.projectId === id(2) ? { ...row, openItems: 4, overdueItems: 1 } : row,
-            ),
-          }),
-      }),
-    );
-    const main = view.getByRole('main');
-    const card = within(main).getByRole('region', { name: /ışık bakımı/ });
-    expect(card.textContent).toContain('Late');
-    expect(card.textContent).toContain('4 open items');
-    expect(card.textContent).toContain('1 overdue');
-    expectFocusOn(within(card).getByRole('heading', { name: /ışık bakımı/ }));
-    // The rest of the Overview stays below it.
-    expect(within(main).getByText('5 projects')).toBeDefined();
-    await expectNoAxeViolations(main);
   });
 
   test('a project the find opened that is no longer in use is said so, and where archived ones are', async () => {

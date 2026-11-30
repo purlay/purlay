@@ -20,7 +20,7 @@ import { useNarrow } from '../../shell/narrow';
 import type { ProjectWork } from './project-views';
 
 /** A pixel length from a token on the root (`--size-row`): the windows are arithmetic on it, so it is read, not written. */
-const tokenPixels = (name: string): number =>
+export const tokenPixels = (name: string): number =>
   Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 32;
 
 export const useRowHeight = (wide: string, narrowToken: string): number => {

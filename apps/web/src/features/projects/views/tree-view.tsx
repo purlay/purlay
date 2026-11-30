@@ -57,7 +57,7 @@ import { isContainer, useExpanded } from '../project-work';
 import { useProjectsApi } from '../projects-api';
 import { titleProblem } from '../work-item-text';
 import type { ProjectViewProps, ProjectWork } from './project-views';
-import { Assignee, StatusMenu, lookOf } from './row-parts';
+import { Assignee, StatusMenu, lookOf, tokenPixels } from './row-parts';
 
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
@@ -244,17 +244,42 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       ),
     [work, tree, expanded, collator, t, archived],
   );
-  const rowHeight = phone ? 60 : density === 'compact' ? 34 : 44;
+  // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
+  const sizes = useMemo(
+    () => ({
+      row: tokenPixels('--size-row-comfortable'),
+      compact: tokenPixels('--size-row-compact'),
+      phoneRow: tokenPixels('--size-row-overview'),
+      stage: tokenPixels('--size-stage-head'),
+      stageFirst: tokenPixels('--size-stage-head-first'),
+      group:
+        tokenPixels('--size-stage-head') -
+        tokenPixels('--size-control') +
+        tokenPixels('--size-group-pill'),
+      groupPhone:
+        tokenPixels('--size-stage-head') -
+        tokenPixels('--size-control') +
+        tokenPixels('--size-group-pill') -
+        tokenPixels('--space-1'),
+      groupFirst:
+        tokenPixels('--size-stage-head-first') -
+        tokenPixels('--size-control') +
+        tokenPixels('--size-group-pill'),
+      refusal: tokenPixels('--size-refusal'),
+    }),
+    [],
+  );
+  const rowHeight = phone ? sizes.phoneRow : density === 'compact' ? sizes.compact : sizes.row;
   const heightOf = useCallback(
     (line: Line): number => {
-      if (line.kind === 'stage') return line.first ? 55 : 67;
-      if (line.kind === 'group' && !phone) return line.first ? 49 : 61;
-      if (line.kind === 'group') return line.first ? 49 : 57;
-      if (line.kind === 'refusal') return 72;
-      if (line.kind === 'add') return density === 'compact' ? 34 : 44;
+      if (line.kind === 'stage') return line.first ? sizes.stageFirst : sizes.stage;
+      if (line.kind === 'group' && !phone) return line.first ? sizes.groupFirst : sizes.group;
+      if (line.kind === 'group') return line.first ? sizes.groupFirst : sizes.groupPhone;
+      if (line.kind === 'refusal') return sizes.refusal;
+      if (line.kind === 'add') return density === 'compact' ? sizes.compact : sizes.row;
       return rowHeight;
     },
-    [rowHeight, density, phone],
+    [rowHeight, density, phone, sizes],
   );
 
   // Selection: the chosen items, by id, kept only while they are still shown.
@@ -519,6 +544,12 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   aria-level={1}
                   aria-expanded={line.hasChildren ? line.expanded : undefined}
                   data-stage-row=""
+                  onKeyDown={(event) => {
+                    // Enter on a stage's heading opens the stage in the panel, as on any item's row.
+                    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                    event.preventDefault();
+                    work.open(item.id);
+                  }}
                   className={cn(attributes.className, 'group focus-visible:-outline-offset-focus')}
                 >
                   <div
@@ -590,7 +621,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                             tier="ghost"
                             small
                             glyph="check"
-                            tabIndex={-1}
+                            tabIndex={attributes.tabIndex}
                             onClick={() => {
                               work.change(
                                 item,
@@ -604,7 +635,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         )}
                         <WorkIconButton
                           glyph="plus"
-                          tabIndex={-1}
+                          tabIndex={attributes.tabIndex}
                           label={t('projects.list.addTip')}
                           onClick={() => {
                             // An empty stage has nothing to open, but its add line is drawn only while it is open.

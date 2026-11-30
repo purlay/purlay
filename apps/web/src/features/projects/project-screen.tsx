@@ -27,8 +27,6 @@ import type { PlainKey } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
-import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { ErrorState } from '../../ui/states';
 import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
@@ -37,6 +35,8 @@ import { useOptimisticChanges } from './optimistic-change';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenuItem, WorkMenuSeparator } from './parts/work-menu';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
+import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
+import { WorkButton } from './parts/work-button';
 import { ProjectHead, ViewRow } from './project-head';
 import { useProjectSnapshot } from './project-store';
 import { itemsShown, refusalWords, useProject } from './project-work';
@@ -93,22 +93,12 @@ const addressWith = (
 };
 
 /** What the screen looks like while the project comes: its header's lines and indented rows, so nothing moves. */
+/** A project's screen while it loads: the List's rows in their shape (the approved design's skeleton). */
 const ProjectSkeleton = (): React.JSX.Element => {
   const { t } = useI18n();
-  return (
-    <LoadingStatus label={t('projects.work.loading')} className="flex flex-col gap-4 px-6 py-5">
-      <Skeleton className="w-1/3" />
-      <Skeleton className="w-1/2" />
-      {['pl-0', 'pl-6', 'pl-12', 'pl-6', 'pl-0', 'pl-6'].map((indent, at) => (
-        <div key={String(at)} className={indent}>
-          <Skeleton />
-        </div>
-      ))}
-    </LoadingStatus>
-  );
+  return <SkeletonRows label={t('projects.work.loading')} rows={8} />;
 };
 
-/** The lead's face and name, or that there is none. */
 interface HeaderProps {
   readonly project: ProjectDetail;
   readonly items: readonly SnapshotItem[];
@@ -455,8 +445,7 @@ const ProjectScreen = ({
     return (
       <WorkPage title={t('projects.title')}>
         <div data-screen="project">
-          <ErrorState
-            framed
+          <WorkError
             title={t('projects.work.error.title')}
             body={describe(failure)}
             retryLabel={t('common.retry')}
@@ -555,7 +544,29 @@ const ProjectScreen = ({
           />
         )}
         <div className="mt-4 flex min-h-0 flex-1 flex-col">
-          {query.trim() !== '' && work.items.length === 0 ? (
+          {allItems.length === 0 && !adding ? (
+            <WorkState
+              className="mt-6"
+              glyph="projects"
+              title={t('projects.list.emptyTitle', { name: shape.name })}
+              body={t('projects.list.emptyBody')}
+              {...(archived
+                ? {}
+                : {
+                    actions: (
+                      <WorkButton
+                        tier="primary"
+                        glyph="plus"
+                        onClick={() => {
+                          setAdding(true);
+                        }}
+                      >
+                        {t('projects.toolbar.newItem')}
+                      </WorkButton>
+                    ),
+                  })}
+            />
+          ) : query.trim() !== '' && work.items.length === 0 ? (
             <p className="px-2 py-12 text-center text-row text-ink-tertiary">
               {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
               <button

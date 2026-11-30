@@ -2279,6 +2279,8 @@ export const tr = {
   'projects.list.deleteManyBody': 'Alt işleri de birlikte silinir. Bu geri alınamaz.',
   'projects.list.deleteFailed': 'Bazı işler silinemedi.',
   'projects.list.daysOverdue': { other: '{count} gün gecikti' },
+  'projects.list.emptyTitle': '{name} projesinde henüz iş yok',
+  'projects.list.emptyBody': 'İlk işi ya da işleri altında toplayacak bir aşamayı ekleyin. Bir şeyin bitiş tarihi olunca gidişat görünür.',
   'projects.work.refused.openItems':
     'Önce altındaki işleri bitirin ya da gerekmiyor olarak işaretleyin.',
   'projects.work.refused.openSubItems': 'Önce alt işlerini bitirin.',

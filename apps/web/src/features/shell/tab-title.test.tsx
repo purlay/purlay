@@ -159,6 +159,16 @@ describe('the title of the tab', () => {
     ]);
   });
 
+  test('Updates where no running module writes notices is the not-found page, and its tab says so', async () => {
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/updates',
+      api: aSignedInApi({ me: () => Promise.resolve({ ...aSession(), modules: ['chat'] }) }),
+    });
+    await settle();
+    expect(document.title).toBe('Nothing here · acme-eng · Purlay');
+    view.unmount();
+  });
+
   test('names the page of Settings as the navigation does, and only Settings for one not offered', async () => {
     await visit('/w/acme/settings/members', someChannels());
     expect(document.title).toBe('Members · Settings · acme-eng · Purlay');

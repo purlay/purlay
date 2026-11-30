@@ -353,6 +353,7 @@ describe('updates the modules wrote, beside the conversations (D-286)', () => {
     const view = await visit(withUpdates(18));
     expect(view.queryByRole('heading', { name: 'Nothing needs you' })).toBeNull();
     expect(view.getByRole('heading', { name: 'No conversation needs you' })).toBeDefined();
+    expect(view.getByRole('main').textContent).not.toMatch(/module/i);
     // Under Unread too: "All caught up" would be as false.
     await person().click(view.getByRole('button', { name: 'Unread' }));
     await settle();

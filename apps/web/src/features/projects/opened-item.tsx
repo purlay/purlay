@@ -87,6 +87,12 @@ const OpenedItem = ({
     queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),
   });
   const View = componentOf(view);
+  // Gone, the words are where focus goes, so a keyboard and a screen reader meet them, not the page's start.
+  const goneNote = useRef<HTMLDivElement>(null);
+  const gone = item.isError && failureKey(codeOf(item.error)) === 'failure.gone';
+  useEffect(() => {
+    if (gone) goneNote.current?.focus();
+  }, [gone]);
   const projectId = item.data?.projectId ?? null;
   const told = useRef(onInProject);
   useEffect(() => {
@@ -108,7 +114,12 @@ const OpenedItem = ({
   } else if (item.isError) {
     const gone = failureKey(codeOf(item.error)) === 'failure.gone';
     body = gone ? (
-      <div role="status" className="flex flex-col items-start gap-3 px-4 py-3">
+      <div
+        ref={goneNote}
+        role="status"
+        tabIndex={-1}
+        className="flex flex-col items-start gap-3 px-4 py-3 outline-none"
+      >
         <p className="text-body text-ink">{t('projects.opened.gone')}</p>
         {close}
       </div>

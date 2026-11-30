@@ -2817,7 +2817,7 @@ export const en = {
   },
   'inbox.conversationsEmpty.title': 'No conversation needs you',
   'inbox.conversationsEmpty.body':
-    'What the modules told you, such as an item given to you, is under Updates, not here.',
+    'What you were told about work, such as an item given to you, is under Updates, not here.',
   'inbox.updates.empty.title': 'No updates',
   'inbox.updates.empty.body': 'What the workspace’s other parts tell you is listed here.',
   'inbox.updates.unknown': '{name} has an update for you',

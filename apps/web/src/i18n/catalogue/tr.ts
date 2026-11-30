@@ -2793,7 +2793,7 @@ export const tr = {
   'inbox.updatesWaiting': { other: 'Güncellemeler altında okunmamış {count} güncelleme var' },
   'inbox.conversationsEmpty.title': 'Sizi bekleyen bir konuşma yok',
   'inbox.conversationsEmpty.body':
-    'Modüllerin size söyledikleri, örneğin size atanan bir iş, burada değil Güncellemeler altında.',
+    'İşlerle ilgili size söylenenler, örneğin size atanan bir iş, burada değil Güncellemeler altında.',
   'inbox.updates.empty.title': 'Güncelleme yok',
   'inbox.updates.empty.body':
     'Çalışma alanının diğer bölümlerinin size bildirdikleri burada listelenir.',

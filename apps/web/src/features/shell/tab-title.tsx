@@ -24,6 +24,7 @@ import {
   useWorkspaceCapabilities,
   useWorkspaceChannelCapabilities,
 } from '../settings/role';
+import { noticesOf } from '../../modules/registry';
 import { FIRST_SECTION, sectionFor } from '../settings/sections';
 import { useDeepWork } from './deep-work';
 import { useQuietHoursNow } from './quiet-hours';
@@ -87,7 +88,12 @@ export const TabTitle = (): null => {
   else if (match.name === 'questions') place = t('questions.title');
   else if (match.name === 'projectsOverview') place = t('projects.overview.title');
   else if (match.name === 'projectsNone') place = t('projects.none.title');
-  else if (match.name === 'updates') place = t('inbox.category.updates');
+  else if (match.name === 'updates')
+    // Not found where no running module writes notices, as the screen says.
+    place =
+      Object.keys(noticesOf(modules)).length > 0
+        ? t('inbox.category.updates')
+        : t('app.notFound.title');
   else if (match.name === 'settings' || match.name === 'settingsHome') {
     // The page, as the navigation names it; one this person may not open is only *Settings*.
     const section = sectionFor(

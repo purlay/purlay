@@ -1142,6 +1142,8 @@ describe('an item a link opens', () => {
     );
     const section = opened(view);
     expect(section.textContent).toContain('This item is no longer available.');
+    // Said where focus is, so a keyboard and a screen reader meet it, not the page's start.
+    expect(section.contains(document.activeElement)).toBe(true);
     expect(within(section).queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(view.getByText('Item 1')).toBeDefined();
     await person().click(within(section).getByRole('button', { name: 'Close' }));

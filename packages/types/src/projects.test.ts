@@ -571,6 +571,7 @@ describe('the overview on the wire', () => {
     };
     const stage = {
       id: 's',
+      number: 1,
       title: 'Trial',
       createdAt: '2026-11-01T00:00:00.000Z',
       openChildren: 2,

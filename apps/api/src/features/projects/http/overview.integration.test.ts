@@ -252,6 +252,7 @@ const factsFromTheRows = async (
       'work_items.project_id',
       'work_items.parent_id',
       'work_items.title',
+      'work_items.number',
       'work_items.state',
       'work_items.created_at',
       'work_items.completed_at',
@@ -276,6 +277,7 @@ const factsFromTheRows = async (
       .filter((item) => item.contains)
       .map((stage) => ({
         id: stage.id,
+        number: stage.number ?? 0,
         title: stage.title,
         dueOn: stage.due,
         createdAt: stage.created_at.toISOString(),

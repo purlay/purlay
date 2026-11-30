@@ -17,6 +17,8 @@ export type Health = 'late' | 'at_risk' | 'on_track' | 'done';
 /** An open container ("stage") of a project, with how many of its children are open. */
 export interface StageFacts {
   readonly id: string;
+  /** Its number in the project: the order it was made in, where `createdAt` cannot tell (a template makes its stages at once). */
+  readonly number: number;
   readonly title: string;
   readonly dueOn: string | null;
   readonly createdAt: string;
@@ -115,7 +117,7 @@ export const isOverdue = (
 ): boolean => item.state === 'open' && item.dueOn !== null && item.dueOn < today;
 
 const byCreation = (a: StageFacts, b: StageFacts): number =>
-  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
+  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.number - b.number;
 
 /** The open stage due first (ties: made first); with no dated open stage, the one made first; none without one. */
 const currentStageOf = (stages: readonly StageFacts[]): StageFacts | null => {

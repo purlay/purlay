@@ -24,6 +24,7 @@ const facts = (given: Partial<ProjectFacts> = {}): ProjectFacts => ({
 
 const stage = (given: Partial<StageFacts> & { readonly title: string }): StageFacts => ({
   id: `stage-${given.title}`,
+  number: 1,
   dueOn: null,
   createdAt: '2026-11-01T09:00:00.000Z',
   openChildren: 0,
@@ -307,6 +308,19 @@ describe('the current stage', () => {
     const first = stage({ title: 'First', dueOn: '2026-12-10' });
     const health = projectHealth(facts({ openStages: [second, early, first] }), TODAY);
     expect(health.currentStage?.title).toBe('First');
+  });
+
+  test('stages made in one moment, as a template makes its own, are told apart by the order they were numbered in', () => {
+    const made = '2026-11-01T09:00:00.000Z';
+    const plan = stage({ title: 'Plan', number: 1, createdAt: made });
+    const prepare = stage({ title: 'Prepare', number: 2, createdAt: made });
+    const trial = stage({ title: 'Trial', number: 3, createdAt: made });
+    for (const order of [
+      [trial, prepare, plan],
+      [prepare, plan, trial],
+    ]) {
+      expect(projectHealth(facts({ openStages: order }), TODAY).currentStage?.title).toBe('Plan');
+    }
   });
 
   test('two due the same day are told apart by which was made first', () => {

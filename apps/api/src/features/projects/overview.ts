@@ -110,6 +110,7 @@ const tallies = async (
       'stage.id',
       'stage.project_id as projectId',
       'stage.title',
+      'stage.number',
       'stage.due_on',
       'stage.created_at',
     ])
@@ -178,6 +179,8 @@ const tallies = async (
   for (const stage of stages) {
     tallyOf(stage.projectId).openStages.push({
       id: stage.id,
+      // A stage is always in a project, so it always has a number.
+      number: stage.number ?? 0,
       title: stage.title,
       dueOn: dayOf(stage.due_on),
       createdAt: stage.created_at.toISOString(),

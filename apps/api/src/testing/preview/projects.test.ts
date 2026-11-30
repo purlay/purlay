@@ -35,6 +35,7 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
       .filter((stage) => stage.done !== true)
       .map((stage, index) => ({
         id: String(index),
+        number: index + 1,
         title: stage.title,
         dueOn: at(stage.due),
         createdAt: `2026-01-01T00:00:0${String(index)}.000Z`,

@@ -74,8 +74,8 @@ of it).
   totals (design §6.13). Rollups and health are derived on read by pure functions in `packages/types`, never stored.
 - The lock order of `lock-order.ts`, restated for three levels (design §6.11): workspace row, projects, items deepest first by
   id, then the rows that hang off items.
-- The limits of design §6.19 beside those above (`WORK_ITEMS_PER_PROJECT_MAX` becomes 5 000 in Task 3.4 if the owner agrees,
-  M3 checkpoint), and its errors, each added in the task that first answers it.
+- The limits of design §6.19 beside those above (`WORK_ITEMS_PER_PROJECT_MAX` becomes 5 000 in Task 3.4 if the owner agrees
+  at the checkpoint before M3), and its errors, each added in the task that first answers it.
 - The migration is irreversible but by restoring a backup (D-86, `ARCHITECTURE.md` §11 steps 1, 5, 6). **Every task that
   adds or changes a migration includes a backup, a restore and a compare** (`scripts/backup.sh`, `scripts/restore.sh`,
   `scripts/compare-databases.sh`), and the release that ships it says so in its notes' first line.
@@ -891,6 +891,9 @@ the view registry with List, Updates in the core and the palette's find were bui
 | 7.2 calendar | Task 5.4 |
 | 8.1–8.5 release readiness | Tasks 8.1–8.6; the volume test is shared with Task 6.6 |
 
+The kept text of M1 and M2 names first-draft tasks by their old numbers (the validator "in Task 5.1", "the M4 spec"); this
+table is where each now lives.
+
 ### How each task runs
 
 Every task is test-first in five steps, which the tasks below do not repeat: **(1)** write the failing tests it names;
@@ -937,7 +940,9 @@ projects in every health with a 5 000-item project among them. The preview is te
 
 The shell's first page is over its bound since M2 (263.26 KB measured against `SHELL_BYTES = 262` KB, D-365); a raise to
 264 KB is with the owner. **Task 3.1 runs first in M3**: the projects client and its schemas leave the shell's `Api` for the
-module's chunk, and the bound is brought back down by whatever that frees. Each view of decision 15 is its own lazy chunk;
+module's chunk. The M2 review estimated that at 0.4–0.6 KB, not measured, against a 1.26 KB overrun, so the move alone may not
+bring the page under 262 KB: if it does not, the bound is raised to the measured size plus the house's margin by a dated
+decision, as D-365 did, and the owner chooses that before M3 (the checkpoint below). Each view of decision 15 is its own lazy chunk;
 `MODULE_BYTES.projects` is re-measured at each milestone end and set for good in Task 8.3.
 
 ---
@@ -956,6 +961,20 @@ under another stage; try a fourth level (refused, naming the height).
 
 **Size.** 13 tasks: 4 API, 1 docs, 6 web, 2 wiring and verification. One migration group.
 
+### Owner checkpoint (ask before M3 starts; added 2026-11-30)
+
+M3 builds on these, and Task 3.2 writes the decision record from the answers, so it waits for them.
+
+1. **The shell's bound** (M2 measured 263.26 KB against 262). *Recommended:* move the projects client out first (Task 3.1);
+   if the page is still over, raise the bound to the measured size plus margin by a dated decision, as D-365 did.
+2. **Is an epic a gate** that only its lead or an admin closes (design open question 11)? *Recommended:* yes for every
+   container type; a task with sub-tasks closes by anyone once they are done.
+3. **Comments in Projects as well as threads in chat** where both run (open question 14)? *Recommended:* yes, not mirrored.
+4. **Raise the per-project cap to 5 000** (open question 12)? *Recommended:* yes; the budgets are written for it.
+5. **The board's drag:** the browser's own drag and drop plus the status menu, no new dependency? *Recommended:* yes.
+6. **The shipped templates:** Simple list; Software team with Epic ● and Milestone ●; Staged delivery with stages at +14, +42,
+   +70, +84, +98 days, each blocked by the one before once links exist (M4). *Recommended:* ship as written.
+
 ### Task 3.1: The projects client leaves the shell
 
 **Order:** First of M3; nothing else in the web starts before it lands.
@@ -969,6 +988,9 @@ where the module is not loaded).
 **Tests first:** every call hits its path and parses its shape as before; a `409` keeps `code` and `details`; the shell's
 first page imports nothing from `features/projects` or `endpoints/projects` (a build-graph assertion beside `web-fences`);
 `bun run build:web:mapped && bun run budget:web` green.
+
+If the page is still over 262 KB, the dated decision the owner chose before M3 is written in this task, with the measured
+numbers.
 
 **Commit:** `perf(web): load the projects client with the module, not with the shell`
 
@@ -1015,8 +1037,10 @@ key of design §6.11, `NOT VALID` then `VALIDATE`). Modify `apps/api/src/feature
 (depth on make and move; branch height; the gate at every level with `details.container`; only a container's close needs the
 gatekeeper; a branch move takes the workspace row, the branch deepest first, then the new parent; `lockItems` orders by
 depth descending then id, and its comment states design §6.11's four levels), `packages/types/src/projects.ts` (`WorkItem`
-gains `depth`, `completedAt`; `DEPTH_LIMIT`, `ITEM_HAS_CHILDREN`), `apps/web/src/data/failure.ts` and the exhaustive switch,
-`docs/SCHEMA.md` (§7.12, §12), `docs/DATA.md`, `packages/db/src/{table-owners,table-lifecycle}.ts` if a name changes.
+gains `depth`, `completedAt`; `DEPTH_LIMIT`), `apps/web/src/data/failure.ts` and the exhaustive switch,
+`docs/SCHEMA.md` (§7.12, §12), `docs/DATA.md`, `packages/db/src/{table-owners,table-lifecycle}.ts` if a name changes;
+`WORK_ITEMS_PER_PROJECT_MAX` set to 5 000 if the owner agreed before M3 (its test: the 5 001st item → `409
+PROJECT_ITEMS_LIMIT`, the 5 000th made).
 Test: `packages/db/src/projects-migration.integration.test.ts` (both paths converge; depth backfilled; a depth-4 row refused
 by the key at commit; a child's depth not its parent's plus one refused), `move.test.ts` (height, own descendant, container
 below level 1, done parent), `http/work-items.integration.test.ts`, `http/gate.concurrency.integration.test.ts` (fifty rounds
@@ -1026,7 +1050,7 @@ project's delete and a child's write: no deadlock, fifty rounds).
 **Tests first** (besides the above): a task with an open sub-task cannot finish (`409 STAGE_HAS_OPEN_ITEMS`,
 `container: false`), by its assignee or anyone; once its sub-tasks are done any member finishes it; a stage still needs its
 lead; nothing is added under a done task (`CONTAINER_DONE`); moving a task with children to another project →
-`409 ITEM_HAS_CHILDREN`; `completedAt` set on done and cleared on reopen. Mutations
+`400 VALIDATION_FAILED` on `projectId`, as a container's is today; `completedAt` set on done and cleared on reopen. Mutations
 `projects-depth-skips-the-branch-height` and `projects-lock-items-ignores-depth`.
 
 **Commit:** `feat(projects): items nest three levels, and no parent finishes over open work`
@@ -1180,11 +1204,15 @@ of about 300 items over three levels, Turkish and English titles, comments with 
 
 ### Owner checkpoint (ask before M4)
 
-1. **Is an epic a gate** that only its lead or an admin closes (design open question 11)? *Recommended:* yes for every
-   container type; a task with sub-tasks closes by anyone once they are done.
-2. **Comments in Projects as well as threads in chat** where both run (open question 14)? *Recommended:* yes, not mirrored.
-3. **Raise the per-project cap to 5 000** (open question 12)? *Recommended:* yes; the budgets are written for it.
-4. **The shell's bound** after Task 3.1: keep it where the move left it. *Recommended:* yes, and no raise to 264 KB.
+M4 builds these rules; the decision record of Task 3.2 is amended by the answers if they differ from its defaults.
+
+1. **Who may finish a blocked item over an open blocker** (design open question 8)? *Recommended:* the project's lead and
+   admins, with a reason posted as a comment and audited.
+2. **Who sees another person's time entries** (open question 9)? *Recommended:* the lead and admins, one by one; every member
+   the totals; nobody a running timer.
+3. **Should a blocker in an archived project keep blocking** (open question 13)? *Recommended:* yes, named with "(archived
+   project)".
+4. **Estimates in time only, no points?** *Recommended:* yes (design §6.13).
 
 ---
 
@@ -1225,7 +1253,7 @@ deleting an item removes its links, entries and timer.
 **Files:** Create `apps/api/src/features/projects/links.ts` (add and remove; the walk of design §6.12 as one recursive
 statement over links and parents, returning the first path; the workspace row locked first, then the pair under key share in
 the item order), `http/links.ts`. Modify `work-items.ts` (a parent change runs the walk under the workspace row; `GET :itemId`
-answers `links`, hidden sides drawn as design §6.12 says), `lock-order.ts` (its comment), `module.ts` (routes; audit
+answers `links`, a side in an archived project marked `archived`), `lock-order.ts` (its comment), `module.ts` (routes; audit
 `work_item.link_added`, `work_item.link_removed`), `packages/types/src/projects.ts` (link shapes, `LINK_NOT_FOUND`,
 `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `TemplateDefinition.links`), `template-copy.ts` (links copied), `cross-tenant.ts`,
 `shipped-templates.ts` (Staged delivery's stages each blocked by the one before), `docs/API.md`. Test: `links.test.ts` (the walk on fixtures: direct, through a parent, through three hops, none),
@@ -1234,7 +1262,7 @@ answers `links`, hidden sides drawn as design §6.12 says), `lock-order.ts` (its
 **Tests first:** "B blocks A" after "A blocks B" → `LINK_EXISTS`; "P blocks A, A blocks B, B under P" → `LINK_CYCLE` with the
 path; moving B under P after "P blocks A, A blocks B" → `LINK_CYCLE`; a link between an item and its ancestor → `400`; the
 51st link of an item → `LINKS_LIMIT`; a cross-project link allowed; a foreign item → `404`; a link to an item in an archived
-project allowed and listed as hidden to the title-less reader shape. Concurrency: fifty rounds of two links over four items
+project allowed and listed with its title and "archived". Concurrency: fifty rounds of two links over four items
 that together would close a cycle → afterwards a recursive check over the table finds none. Mutations
 `projects-link-walk-skips-the-parent-edge` and `projects-link-write-skips-the-workspace-lock`.
 
@@ -1312,11 +1340,11 @@ timer runs (`GET timer` is the caller's only).
 **Order:** After Tasks 4.3 and 3.6.
 
 **Files:** Create `apps/web/src/features/projects/item-links.tsx` (Blocks, Blocked by, Related; add by searching items across
-projects with the find; remove; hidden sides as words), `finish-anyway-dialog.tsx`; modify `item-panel.tsx`,
+projects with the find; remove; a side in an archived project named with "(archived project)"), `finish-anyway-dialog.tsx`; modify `item-panel.tsx`,
 `views/list-view.tsx` and `views/board-view.tsx` (blocked as a word and a glyph), the catalogues. Test: their `.test.tsx`.
 
 **Tests first:** a refused finish names the blockers and, for the lead, offers **Finish anyway** with a required reason;
-a member sees who may; `LINK_CYCLE` shows the path's titles; a hidden blocker reads "An item in an archived project".
+a member sees who may; `LINK_CYCLE` shows the path's titles; a blocker in an archived project is named with "(archived project)".
 
 **Commit:** `feat(web): link items, see what blocks them, and finish over a blocker when the lead decides`
 
@@ -1407,10 +1435,11 @@ hours.
 
 ### Owner checkpoint (ask before M5)
 
-1. **Who may finish a blocked item** (open question 8)? *Recommended:* the lead and admins, with a reason as a comment.
-2. **Who sees another person's time** (open question 9)? *Recommended:* the lead and admins, one by one; every member the
-   totals; nobody a running timer.
-3. **Should a blocker in an archived project keep blocking** (open question 13)? *Recommended:* yes, shown as such.
+1. **Only admins curate templates** (`projects.manage-templates`), members use them? *Recommended:* yes.
+2. **No template editor; the editor is a project** (save as template)? *Recommended:* yes.
+3. **The Timeline never moves dates by itself**: a dependency the dates contradict is shown, not fixed (design §6.17)?
+   *Recommended:* yes.
+4. **The calendar's first weekday from the person's language** (Monday in Turkish, Sunday in US English)? *Recommended:* yes.
 
 ---
 
@@ -1552,9 +1581,9 @@ workspace template).
 ### Owner checkpoint (ask before M6)
 
 1. **The working week behind "short of time" and Workload** (open question 10): Monday to Friday, eight hours, the same for
-   everyone? *Recommended:* yes, as constants; a per-person capacity later.
-2. **Only admins curate templates**, members use them? *Recommended:* yes.
-3. **The meeting view's default "since"**: seven days ago? *Recommended:* yes, the meeting's rhythm.
+   everyone, no holidays? *Recommended:* yes, as constants; a per-person capacity later.
+2. **The meeting view's default "since"**: seven days ago? *Recommended:* yes, the meeting's rhythm.
+3. **Workload visible to every member** (it reads plans, never logged time)? *Recommended:* yes.
 
 ---
 
@@ -1577,14 +1606,16 @@ timeline**; narrow the window; switch to Turkish.
 
 **Files:** Modify `packages/types/src/projects-health.ts` (inputs of design §6.15; rules `blocked_by_late` and `short_of_time`
 in their places; `cause` by the pick rule; `WORKDAY_MINUTES`, `workingDays`), `apps/api/src/features/projects/overview.ts` (the
-grouped reads for remaining, unestimated and people per stage and project; the chains for at most 20 blocked items per project,
-≤ 5 indexed steps each), `packages/types/src/projects.ts` (`OverviewRow.cause`, the new reason codes),
+grouped reads for remaining, unestimated and people per stage and project; the complete count of items blocked by an open item
+of another project, per the blocker's due date; the chains for the twenty blocked items per project whose first blocker is due
+earliest, ≤ 5 indexed steps each), `packages/types/src/projects.ts` (`OverviewRow.cause`, the new reason codes),
 `apps/web/src/features/projects/health.tsx` (the words). Test: `projects-health.test.ts` (every rule and its order, the pick
 with ties, working days over weekends and a year end), `overview.test.ts`, `http/overview.integration.test.ts`.
 
 **Tests first:** an in-project overdue blocker gives `items_overdue` with a `cause`, not `blocked_by_late`; a cross-project one
 gives `blocked_by_late`; 62 h for one person with five working days → `short_of_time`; unestimated items are never counted as
-zero; *Late* is never set by an estimate; the route's rows equal `projectHealth` of facts read from the database in the test.
+zero; *Late* is never set by an estimate; a project with thirty blocked items, the overdue cross-project one last by every
+other order, is still `blocked_by_late`; the route's rows equal `projectHealth` of facts read from the database in the test.
 Mutation `projects-health-short-of-time-convicts` (the rule made *Late*).
 
 **Commit:** `feat(projects): health sees blocked work and the time left, and says what holds a project`
@@ -1598,7 +1629,7 @@ address; the narrow layout moving Lead and Why to the row's second line), the ca
 `apps/web/e2e/projects-overview.e2e.ts` (the first draft's Task 4.2: 23:30 and 00:30 local in `Europe/Istanbul`, `Pacific/Honolulu`
 and `Pacific/Auckland`; narrow). Test: `overview-screen.test.tsx`.
 
-**Tests first:** each reason and cause in both languages; "via 2 more" for a long chain; a hidden blocker's words; the row is
+**Tests first:** each reason and cause in both languages; "via 2 more" for a long chain; an archived blocker's words; the row is
 one link; the midnight flip by the viewer's date.
 
 **Commit:** `feat(web): the overview names the chain that holds a project`

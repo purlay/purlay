@@ -154,9 +154,10 @@ done once, against a boundary paid on every request forever.
 - A **status** belongs to one project, has a name, a position and a **category**, `open` or `done`. The category is what every
   derived rule reads; the name is what a person sees. Item *status* is hand-set; project *health* is derived. The two
   words are never used for each other.
-- A **container** is an item whose type says "may contain other items". **Every container is a gate**: it cannot reach a
+- A **container** is an item whose type is marked `contains` (a stage, an epic, a milestone). **Every container is a gate**: it cannot reach a
   `done` status while any child is open. A **stage** is what the overview calls a container; templates name container types
-  *Stage*, *Milestone* or *Phase*.
+  *Stage*, *Milestone* or *Phase*. Since decision 11 an item that is not a container may hold sub-items too (§6.11); the
+  flag keeps one meaning, *this is a gate*.
 - A **template** is a definition (types, statuses, optional containers and items with due offsets) that is copied, never
   referenced.
 - **Call:** a project has an optional **start date** besides its due date, and a template's ready-made items carry due dates as
@@ -601,11 +602,12 @@ calls them. Items with no project have depth 1 and no parent, as before.
   whenever the parent is (by induction), so the gate stays a one-row lock however deep the tree.
 
 **Held by the database, not only the service** (§6.18): `work_items.depth SMALLINT NOT NULL CHECK (depth BETWEEN 1 AND 3)`;
-`CHECK ((parent_id IS NULL) = (depth = 1))`; a stored generated `parent_depth = depth - 1`; and a key
+`CHECK ((parent_id IS NULL) = (depth = 1))`; a column `parent_depth` written beside `parent_id`, with
+`CHECK ((parent_id IS NULL) = (parent_depth IS NULL))` and `CHECK (parent_depth IS NULL OR parent_depth = depth - 1)`; and a key
 `(project_id, parent_id, parent_depth) REFERENCES work_items (project_id, id, depth)`, `DEFERRABLE INITIALLY DEFERRED`, so a
 child's depth is always its parent's plus one and no row can be at depth 4. Deferred so a move that rewrites a branch's depths
-in one statement is checked at commit, not row by row. *Builder to verify:* a key whose referencing columns include a stored
-generated column, on the supported PostgreSQL. The contract refuses first (`409 DEPTH_LIMIT`, `details: { depth, height }`), so the key
+in one statement is checked at commit, not row by row. **Call:** a plain column with two checks, not a generated one: adding a
+stored generated column rewrites the table, and the service writes the parent's depth anyway. The contract refuses first (`409 DEPTH_LIMIT`, `details: { depth, height }`), so the key
 is a backstop that a correct service never trips; a trip is a bug, answered `500` with the request id.
 
 **Moves.** A move within a project may change the parent of an item that has children: the whole branch moves.
@@ -613,8 +615,8 @@ is a backstop that a correct service never trips; a trip is a bug, answered `500
   parent is the item or one of its descendants (`400 VALIDATION_FAILED` on `parentId`), when the new parent is a container and
   the item is one, or when the new parent is `done` (`409 CONTAINER_DONE`). The branch's depths are rewritten in the same
   statement.
-- **Call:** a move to **another project** keeps the first draft's rule widened: only an item with no children moves; it lands at
-  depth 1 (§6.1). Carrying a branch across would map every type and status of every descendant at once, which the person
+- **Call:** a move to **another project** keeps the first draft's rule widened: only an item with no children moves (refused
+  `400 VALIDATION_FAILED` on `projectId`, as the move answers today); it lands at depth 1 (§6.1). Carrying a branch across would map every type and status of every descendant at once, which the person
   cannot review in one dialog.
 - A parent change is checked against the dependency graph as well (§6.12): moving a child under a parent can close a cycle
   through "a child must finish before its parent".
@@ -682,10 +684,11 @@ ever finish.
 the teams described waits across projects (a delivery waiting on a shared team's task); every member sees every project today
 (§6.7), so a link reveals nothing a member could not open. A link never leaves a workspace: its keys are `(workspace_id, id)`
 pairs, so a cross-workspace link is unrepresentable.
-- **When the other side is not visible to the reader** — a project archived, or, once private projects exist (open question
-  2), a project the reader is not in: the link is still listed and still blocks, drawn as "An item in an archived project" or
-  "An item you cannot open", with its state and due date but no title. **Call:** blocking is a fact about the work, not about
-  who may read it; hiding a blocker would let an item close over it unseen. Creating a link needs both items in sight: an item
+- **A blocker in an archived project** is named like any other, with "(archived project)" beside it: every member can open
+  archived projects (the sidebar's folded section, §6.10), so nothing is hidden. **Once private projects exist** (open question 2), a blocker in a project the
+  reader is not in is still listed and still blocks, drawn as "An item you cannot open" with its state and due date but no
+  title. **Call:** blocking is a fact about the work, not about who may read it; hiding a blocker would let an item close over
+  it unseen. Creating a link needs both items in sight: an item
   the caller cannot see answers `404 WORK_ITEM_NOT_FOUND`.
 
 **When a linked item changes.**
@@ -694,7 +697,7 @@ pairs, so a cross-workspace link is unrepresentable.
 |---|---|
 | A blocker is **deleted** | its links go with it (cascade); the trail's `work_item.deleted` records `links: n`; the items it blocked are unblocked, and each assignee and follower is told (`work_item_unblocked`) |
 | A blocker is **finished** | the items it alone blocked are unblocked and told likewise; nothing else changes |
-| A blocker's project is **archived** | the link stays and still blocks (above); the dependant's panel says "in an archived project" so somebody acts |
+| A blocker's project is **archived** | the link stays and still blocks (above); the refusal and the dependant's panel name it with "(archived project)" so somebody acts |
 | A linked item **moves** to another project | the link moves with it; only the workspace bounds it |
 | A blocker **reopens** | the items it blocks are blocked again if open; a finished dependant stays finished |
 
@@ -805,7 +808,8 @@ gains inputs and two rules; every rule of §6.4 stays and stays in its place.
 |---|---|
 | §6.4's | due date; item counts; open non-container due dates counted per date; open stages with their due date and open children |
 | `remainingMinutes`, `unestimatedOpen`, `peopleWithWork` | per open stage and for the project: Σ remaining of open items with an estimate or a hand-set remaining; how many open items have neither; how many distinct assignees hold open items with remaining > 0 (at least 1) |
-| `blockedBy` | the chains of §6.12, at most `BLOCKED_ITEMS_READ_MAX = 20` per project: for each open item of the project that has an open blocker, its chain followed through open blockers, each step the open blocker with the earliest due date (ties by id), at most `BLOCKER_CHAIN_MAX = 5` steps, each step `{ id, title, projectId, projectName, dueOn }` |
+| `crossProjectBlockerDueDates` | open items of the project blocked by an open item of **another** project, counted per the blocker's due date (as `openTaskDueDates` counts per date, so "overdue" is compared in the function, not in SQL); complete, never truncated |
+| `blockedBy` | the chains of §6.12 for at most `BLOCKED_ITEMS_READ_MAX = 20` open blocked items per project, **the twenty whose first blocker is due earliest** (undated last, ties by id), so the most-late chains are the ones read: each chain followed through open blockers, each step the open blocker with the earliest due date (ties by id), at most `BLOCKER_CHAIN_MAX = 5` steps, each step `{ id, title, projectId, projectName, dueOn }`. Only the "Why" reads it; no rule depends on the cut |
 
 **Health, first match wins** (rows added in bold):
 
@@ -832,8 +836,9 @@ gains inputs and two rules; every rule of §6.4 stays and stays in its place.
 **The blocker chain in "Why".** Besides its reason, every row may carry `cause`: the chain, from the given `blockedBy`, whose
 **last** step is the most days late (ties: the blocked item due first, then by id); absent when no open item is blocked by
 anything overdue. Words: "Install waits on Supplier sign-off (Customer B), 5 days late", and "… via 2 more" when the chain is
-longer than one step. The pick is in the pure function, so the server's choice of which chains to send (the twenty blocked
-items due first) is the only thing outside it, and that is a bound, not a rule.
+longer than one step. The pick is in the pure function; the server's choice of which chains to send (the twenty whose first
+blocker is due earliest) is a bound on the words, and `blocked_by_late` reads the complete count above, so the health never
+changes with the cut.
 
 **Call: the critical path is the Timeline's, not the overview's.** The overview names one chain per row, read by one bounded
 walk; the longest path through a whole project needs every item and link, which the Timeline already loads (§6.17).
@@ -898,11 +903,12 @@ are grouped by the milestone that first reads them, so no table ships before its
 -- Hierarchy and finishing (with the item tree)
 ALTER TABLE work_items
     ADD COLUMN depth SMALLINT NOT NULL DEFAULT 1,             -- a constant default: no rewrite
-    ADD COLUMN parent_depth SMALLINT GENERATED ALWAYS AS (depth - 1) STORED,
+    ADD COLUMN parent_depth SMALLINT,                         -- written beside parent_id (§6.11)
     ADD COLUMN completed_at TIMESTAMPTZ;
 -- checks added NOT VALID, then validated after the backfill:
---   CHECK (depth BETWEEN 1 AND 3), CHECK ((parent_id IS NULL) = (depth = 1))
--- backfill, batched: depth = 2 where parent_id IS NOT NULL (the first draft had two levels);
+--   CHECK (depth BETWEEN 1 AND 3), CHECK ((parent_id IS NULL) = (depth = 1)),
+--   CHECK ((parent_id IS NULL) = (parent_depth IS NULL)), CHECK (parent_depth IS NULL OR parent_depth = depth - 1)
+-- backfill, batched: depth = 2, parent_depth = 1 where parent_id IS NOT NULL (the first draft had two levels);
 --                    completed_at = updated_at where state = 'done' (the best evidence there is, said in DATA.md)
 -- no-transaction: UNIQUE (project_id, id, depth), UNIQUE (workspace_id, id), CONCURRENTLY
 -- then: FOREIGN KEY (project_id, parent_id, parent_depth) REFERENCES work_items (project_id, id, depth)
@@ -1007,7 +1013,7 @@ Under `/api/workspaces/:workspaceId/`, as §6.6: membership guard, `atomicallyOn
 |---|---|---|
 | `work-items` | `POST`, `PATCH :itemId` gain `startsOn`, `estimateMinutes`, `remainingMinutes` (`null` to derive), `parentId` at any allowed depth, and on `PATCH` `override: { reason }` | §6.11–§6.13; `override` only on a finishing change of a blocked item, by the rights of §6.7 |
 | `work-items` | `GET` rows gain `depth`, `startsOn`, `estimateMinutes`, `remainingMinutes`, `loggedMinutes`, `childCount`, `blocked`, `completedAt`; filters `depth`, `blocked=true`, `starts_from`/`starts_to`; `order=start` | `loggedMinutes` and `blocked` from two grouped reads over the page's ids, never per row |
-| `work-items/:itemId` | `GET` adds `links` (`blocks`, `blockedBy`, `related`, each `{ linkId, item: { id, title, state, dueOn, projectId } \| { hidden: true, state, dueOn } }`), `rollup`, `following`, `myLoggedMinutes` | §6.12, §6.14 |
+| `work-items/:itemId` | `GET` adds `links` (`blocks`, `blockedBy`, `related`, each `{ linkId, item: { id, title, state, dueOn, projectId, archived } }`; the `{ hidden: true, state, dueOn }` shape is reserved for private projects), `rollup`, `following`, `myLoggedMinutes` | §6.12, §6.14 |
 | `work-items/:itemId/links` | `POST { kind: 'blocks' \| 'blocked_by' \| 'relates', otherId }` | `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `404` for an item out of sight |
 | `work-item-links/:linkId` | `DELETE` | any member who sees one side |
 | `projects/:projectId/rollups` | `GET` | every parent's rollup sums of the project, one grouped read; the web turns them into progress with `rollup()` |
@@ -1024,8 +1030,7 @@ Under `/api/workspaces/:workspaceId/`, as §6.6: membership guard, `atomicallyOn
 | `project-overview` | `GET ?today=&since=` | rows gain `cause` (§6.15) and, with `since`, `finishedSince`, `dueNextWeek`, `blockedCount` |
 
 **Errors added:** `LINK_NOT_FOUND`, `TIME_ENTRY_NOT_FOUND`, `COMMENT_NOT_FOUND`, `SAVED_VIEW_NOT_FOUND` (404);
-`DEPTH_LIMIT`, `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `BLOCKED_BY_OPEN_ITEM`, `ITEM_HAS_CHILDREN` (a move to another
-project), `TIMER_TOO_LONG`, `TIME_ENTRIES_LIMIT`, `COMMENTS_LIMIT`, `SAVED_VIEWS_LIMIT` (409). Each joins the contract in the
+`DEPTH_LIMIT`, `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `BLOCKED_BY_OPEN_ITEM`, `TIMER_TOO_LONG`, `TIME_ENTRIES_LIMIT`, `COMMENTS_LIMIT`, `SAVED_VIEWS_LIMIT` (409). Each joins the contract in the
 task that first answers it, with its words in `data/failure.ts` and the exhaustive switch (§6.6).
 
 **Backward compatibility.** Every field is added; no field changes meaning. `WORK_ITEMS_PER_PROJECT_MAX` rising is a relaxation.

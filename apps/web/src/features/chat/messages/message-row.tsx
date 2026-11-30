@@ -48,7 +48,7 @@ import { ReminderMark } from '../reminders/reminder-menu';
 import { useActiveRow } from './active-row';
 import { MessageActions } from './message-actions';
 import { useRowStops } from './row-stops';
-import { FEED_RISE, feedMovementClass, useFeedSettle } from '../channel/feed-motion';
+import { useFeedSettle } from '../channel/feed-motion';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 
 export interface MessageRowProps {
@@ -86,12 +86,6 @@ export interface MessageRowProps {
    * The tint fades by the hover token, which is nothing under reduced motion.
    */
   readonly landed?: boolean;
-  /**
-   * It arrived or was sent while the reader followed the feed's bottom, and rises into place once (`feed-motion.ts`); the
-   * feed is told when the movement has played.
-   */
-  readonly arriving?: boolean;
-  readonly onArrived?: (id: string) => void;
   /** More actions on the bar after React — the thread slice's Reply. */
   readonly actions?: React.ReactNode;
   /** Below the content and the reactions: a thread's summary line and its replies. */
@@ -113,8 +107,6 @@ const MessageRowView = ({
   compact = false,
   threadOpen = false,
   landed = false,
-  arriving = false,
-  onArrived,
   actions,
   children,
 }: MessageRowProps): React.JSX.Element => {
@@ -215,17 +207,7 @@ const MessageRowView = ({
         'relative flex gap-3 rounded-lg px-2 transition-colors duration-hover ease-standard hover:bg-surface-050',
         grouped ? 'pt-1' : 'pt-3',
         landed && 'bg-warning-subtle',
-        arriving && feedMovementClass('rise'),
       )}
-      onAnimationEnd={
-        arriving
-          ? (event): void => {
-              if (event.target !== event.currentTarget || event.animationName !== FEED_RISE) return;
-              event.currentTarget.classList.remove(feedMovementClass('rise'));
-              onArrived?.(message.id);
-            }
-          : undefined
-      }
     >
       <div
         className={cn(

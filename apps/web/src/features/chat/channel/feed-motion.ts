@@ -2,7 +2,7 @@
  * The feed moves (`UX.md` §9, "The chat feed moves too", D-366): a message that arrives or is sent while the reader follows the
  * bottom rises into place, a reaction and an edit settle, and a day's separator and an unread line that come with an arrival
  * fade in. It never delays reading or sending: every row is in the page the moment its data is, and the movement only plays
- * over it, on `transform` and `opacity`.
+ * over it, on `transform` and `opacity`, by a class added once the row is drawn and taken off when it has played.
  *
  * **What moves is decided by where the rows came from, not by which ids are new.** A row that appears because the channel
  * opened, a page of history was read, a reconnect caught up or several messages landed together came in bulk, and is drawn
@@ -37,20 +37,8 @@ export const CATCH_UP_MS = 2_000;
  */
 export const ARRIVAL_GAP_MS = 400;
 
-export type FeedMovement = 'rise' | 'fade';
-
-/** The classes of `index.css` that play each movement; the settle of a reaction or an edit is `SETTLE_CLASS`. */
-const CLASSES: Readonly<Record<FeedMovement, string>> = {
-  rise: 'animate-feed-rise',
-  fade: 'animate-feed-fade',
-};
-export const SETTLE_CLASS = 'animate-feed-settle';
-/** The keyframes of a rise and a fade, by name: the end of each is when a row has arrived. */
-export const FEED_RISE = 'feed-rise';
-export const FEED_FADE = 'feed-fade';
-
-export const feedMovementClass = (movement: FeedMovement | undefined): string =>
-  movement === undefined ? '' : CLASSES[movement];
+/** Each is the class `animate-feed-<movement>` of `index.css`. */
+export type FeedMovement = 'rise' | 'fade' | 'settle';
 
 /** What the feed had drawn before this change: its newest message and the keys of every row. */
 export interface DrawnFeed {
@@ -73,6 +61,15 @@ export interface MovementQuery {
 
 const NOTHING: ReadonlyMap<string, FeedMovement> = new Map();
 
+/** The messages of this change appended below what was drawn. */
+const appendedTo = (previous: DrawnFeed, items: readonly FeedItem[]): FeedItem[] =>
+  items.filter(
+    (item) =>
+      item.kind === 'message' &&
+      !previous.keys.has(item.key) &&
+      (previous.last === null || item.key > previous.last),
+  );
+
 /** The rows that move in this change, by key; none for anything that came in bulk or while the reader was elsewhere. */
 export const feedMovements = ({
   previous,
@@ -83,22 +80,15 @@ export const feedMovements = ({
   sinceLastArrival,
 }: MovementQuery): ReadonlyMap<string, FeedMovement> => {
   if (previous === null) return NOTHING;
-  const appended = items.filter(
-    (item): item is Extract<FeedItem, { kind: 'message' }> =>
-      item.kind === 'message' &&
-      !previous.keys.has(item.key) &&
-      (previous.last === null || item.key > previous.last),
-  );
-  if (appended.length === 0) return NOTHING;
-  const own = appended.every((item) => isMine(item.message, meId));
-  if (!own) {
-    if (!following || !live) return NOTHING;
-    if (appended.length > 1 || sinceLastArrival < ARRIVAL_GAP_MS) return NOTHING;
-  }
+  const appended = appendedTo(previous, items);
+  const first = appended[0];
+  if (first === undefined) return NOTHING;
+  const own = appended.every((item) => item.kind === 'message' && isMine(item.message, meId));
+  if (!own && (!following || !live || appended.length > 1 || sinceLastArrival < ARRIVAL_GAP_MS))
+    return NOTHING;
   const movements = new Map<string, FeedMovement>();
-  const firstAppended = items.indexOf(appended[0] as FeedItem);
   // A separator or an unread line that came with the arrival sits just above it: it fades in.
-  for (let at = firstAppended - 1; at >= 0; at -= 1) {
+  for (let at = items.indexOf(first) - 1; at >= 0; at -= 1) {
     const item = items[at];
     if (item === undefined || item.kind === 'message' || previous.keys.has(item.key)) break;
     movements.set(item.key, 'fade');
@@ -107,56 +97,46 @@ export const feedMovements = ({
   return movements;
 };
 
-/** What a row of the feed reads: whether a change it shows may settle now. Outside the feed nothing moves. */
-interface FeedMotionContextValue {
-  readonly live: () => boolean;
-}
-const STILL: FeedMotionContextValue = { live: () => false };
-export const FeedMotionContext = createContext<FeedMotionContextValue>(STILL);
+/** Plays a movement on an element once: its class is added now and taken off when its own animation ends. */
+const play = (element: Element | null | undefined, movement: FeedMovement): void => {
+  if (element === null || element === undefined) return;
+  const name = `animate-feed-${movement}`;
+  const ended = (event: Event): void => {
+    if (event.target !== element) return;
+    element.classList.remove(name);
+    element.removeEventListener('animationend', ended);
+  };
+  element.classList.add(name);
+  element.addEventListener('animationend', ended);
+};
 
-/**
- * Plays the settle on `target` when `signature` changes after the first draw, if the feed is live: the class is added for one
- * play and taken off when it ends, so nothing is left on the element and React's own class list is not touched.
- */
+/** Whether a change a row shows may move now: the feed's answer inside it, never anywhere else. */
+const FeedLive = createContext<() => boolean>(() => false);
+export const FeedLiveProvider = FeedLive.Provider;
+
+/** Settles `target` (or its `part`) when `signature` changes after the first draw, while the feed is live. */
 export const useFeedSettle = (
   target: React.RefObject<HTMLElement | null>,
   signature: string,
   part?: string,
 ): void => {
-  const { live } = useContext(FeedMotionContext);
+  const live = useContext(FeedLive);
   const shown = useRef(signature);
   useLayoutEffect(() => {
     if (shown.current === signature) return;
     shown.current = signature;
     if (!live()) return;
     const root = target.current;
-    const element = part === undefined ? root : root?.querySelector<HTMLElement>(part);
-    if (element === null || element === undefined) return;
-    element.classList.remove(SETTLE_CLASS);
-    element.classList.add(SETTLE_CLASS);
-    element.addEventListener(
-      'animationend',
-      () => {
-        element.classList.remove(SETTLE_CLASS);
-      },
-      { once: true },
-    );
+    play(part === undefined ? root : root?.querySelector(part), 'settle');
   }, [signature, live, target, part]);
 };
 
-export interface FeedMotion {
-  /** The movement a row plays as it is drawn now, if any. */
-  readonly movementOf: (key: string) => FeedMovement | undefined;
-  /** A row's movement has played: it is an ordinary row from now on. */
-  readonly played: (key: string) => void;
-  readonly context: FeedMotionContextValue;
-}
-
 /**
- * The feed's movements: decided once for each new list of rows, as it is drawn, and remembered until each has played. A list
- * drawn again (the reader's place settling, a focus moving) is not a new decision.
+ * The feed's movements: decided once for each new list of rows (a list drawn again, as the reader's place settles, is not a new
+ * decision) and played on the rows of `content` once they are drawn. Answers whether the feed is live, for the rows' settles.
  */
 export const useFeedMotion = ({
+  content,
   channelId,
   items,
   ready,
@@ -165,6 +145,7 @@ export const useFeedMotion = ({
   windowed,
   ports,
 }: {
+  readonly content: React.RefObject<HTMLElement | null>;
   readonly channelId: string;
   readonly items: readonly FeedItem[];
   readonly ready: boolean;
@@ -172,90 +153,75 @@ export const useFeedMotion = ({
   readonly meId: string;
   readonly windowed: boolean;
   readonly ports: Pick<FeedPorts, 'clock'>;
-}): FeedMotion => {
-  const reduced = useReducedMotion();
-  const enabled = CHAT_FEED_MOTION && !reduced;
+}): (() => boolean) => {
+  const enabled = CHAT_FEED_MOTION && !useReducedMotion();
   const status = useConnectionStatus();
   // When the connection last opened; a feed that mounts on one already open owes no catch-up.
-  const opened = useRef<{ status: string; at: number }>({
-    status,
-    at: Number.NEGATIVE_INFINITY,
-  });
-  if (opened.current.status !== status) {
+  const opened = useRef({ status, at: Number.NEGATIVE_INFINITY });
+  if (opened.current.status !== status)
     opened.current = {
       status,
       at: status === 'open' ? ports.clock.now().getTime() : Number.NEGATIVE_INFINITY,
     };
-  }
   const drawn = useRef<{ channelId: string; feed: DrawnFeed } | null>(null);
   const lastArrival = useRef(Number.NEGATIVE_INFINITY);
-  const decided = useRef(new WeakMap<readonly FeedItem[], ReadonlyMap<string, FeedMovement>>());
-  const playing = useRef(new Map<string, FeedMovement>());
+  // The rows the last decision was made for, and what it was.
+  const decided = useRef<{
+    items: readonly FeedItem[] | null;
+    movements: ReadonlyMap<string, FeedMovement>;
+  }>({ items: null, movements: NOTHING });
+  const played = useRef<ReadonlyMap<string, FeedMovement>>(NOTHING);
 
-  const live = useCallback(
-    (): boolean =>
-      enabled &&
-      !windowed &&
-      status === 'open' &&
-      ports.clock.now().getTime() - opened.current.at >= CATCH_UP_MS,
-    [enabled, windowed, status, ports],
-  );
+  const now = (): number => ports.clock.now().getTime();
+  const isLive = (): boolean =>
+    enabled && !windowed && status === 'open' && now() - opened.current.at >= CATCH_UP_MS;
+  const previous = drawn.current?.channelId === channelId ? drawn.current.feed : null;
+  if (decided.current.items !== items)
+    decided.current = {
+      items,
+      movements:
+        enabled && ready
+          ? feedMovements({
+              previous,
+              items,
+              meId,
+              following,
+              live: isLive(),
+              sinceLastArrival: now() - lastArrival.current,
+            })
+          : NOTHING,
+    };
+  const current = decided.current.movements;
 
-  let movements = decided.current.get(items);
-  if (movements === undefined) {
-    const now = ports.clock.now().getTime();
-    const previous =
-      drawn.current !== null && drawn.current.channelId === channelId ? drawn.current.feed : null;
-    movements =
-      enabled && ready
-        ? feedMovements({
-            previous,
-            items,
-            meId,
-            following,
-            live: live(),
-            sinceLastArrival: now - lastArrival.current,
-          })
-        : NOTHING;
-    decided.current.set(items, movements);
-  }
-  const current = movements;
-
-  // What was drawn, once it is: the next change is measured against it.
+  // Once drawn: the movements play, and the next change is measured against what is on screen now.
   useLayoutEffect(() => {
-    if (drawn.current?.channelId !== channelId) playing.current.clear();
     if (!ready) {
       drawn.current = null;
       return;
     }
-    const previous = drawn.current?.channelId === channelId ? drawn.current.feed : null;
-    let last: string | null = null;
-    for (const item of items) if (item.kind === 'message') last = item.key;
     if (
       previous !== null &&
-      last !== null &&
-      last !== previous.last &&
-      (previous.last === null || last > previous.last) &&
-      items.some(
-        (item) =>
-          item.kind === 'message' && !previous.keys.has(item.key) && !isMine(item.message, meId),
+      appendedTo(previous, items).some(
+        (item) => item.kind === 'message' && !isMine(item.message, meId),
       )
-    ) {
+    )
       lastArrival.current = ports.clock.now().getTime();
+    // Played once per decision: the feed drawn again with the same rows plays nothing again.
+    if (current.size > 0 && played.current !== current) {
+      played.current = current;
+      for (const row of Array.from(content.current?.children ?? [])) {
+        if (!(row instanceof HTMLElement)) continue;
+        const movement = current.get(row.dataset['messageId'] ?? row.dataset['feedKey'] ?? '');
+        if (movement !== undefined) play(row, movement);
+      }
     }
-    for (const [key, movement] of current) playing.current.set(key, movement);
+    let last: string | null = null;
+    for (const item of items) if (item.kind === 'message') last = item.key;
     drawn.current = { channelId, feed: { last, keys: new Set(items.map((item) => item.key)) } };
-  }, [items, ready, channelId, current, meId, ports]);
+  }, [items, ready, channelId, current, previous, meId, ports, content]);
 
-  const movementOf = useCallback(
-    (key: string): FeedMovement | undefined => current.get(key) ?? playing.current.get(key),
-    [current],
-  );
-  const played = useCallback((key: string): void => {
-    playing.current.delete(key);
-  }, []);
-  const context = useRef<FeedMotionContextValue>({ live });
-  context.current = { live };
-  const stable = useRef<FeedMotionContextValue>({ live: () => context.current.live() });
-  return { movementOf, played, context: stable.current };
+  // One function for every row, so a row's context does not change when the feed draws again.
+  const live = useRef(isLive);
+  live.current = isLive;
+  return useCallback(() => live.current(), []);
 };

@@ -207,7 +207,8 @@ export const MessageFeed = ({
     meId: user.id,
     ports,
   });
-  const motion = useFeedMotion({
+  const live = useFeedMotion({
+    content,
     channelId,
     items,
     ready,
@@ -371,7 +372,7 @@ export const MessageFeed = ({
           onRetry={retry}
           onDiscard={discard}
           onFocusRow={setFocusedId}
-          motion={motion}
+          live={live}
         />
         {/* A window's bottom row, one height whatever it says, like the top's (D-149). */}
         {windowed && (

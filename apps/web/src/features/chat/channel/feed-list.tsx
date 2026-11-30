@@ -14,8 +14,7 @@ import { ThreadedMessageRow } from '../threads/threaded-row';
 import { useEditing } from '../messages/editing';
 import { handleRowKeys } from '../messages/row-keys';
 import type { FeedItem } from './feed-model';
-import { FEED_FADE, FeedMotionContext, feedMovementClass, type FeedMotion } from './feed-motion';
-import { cn } from '../../../ui/cn';
+import { FeedLiveProvider } from './feed-motion';
 
 /**
  * The channel's composer, wherever the screen put it: the text box in this region that is for
@@ -49,8 +48,8 @@ interface FeedListProps {
   readonly onRetry: (id: string) => void;
   readonly onDiscard: (id: string) => void;
   readonly onFocusRow: (id: string) => void;
-  /** Which rows move as they are drawn (`feed-motion.ts`). */
-  readonly motion: FeedMotion;
+  /** Whether a change a row shows may move now (`feed-motion.ts`): a reaction's count, an edit. */
+  readonly live: () => boolean;
 }
 
 /**
@@ -72,7 +71,7 @@ export const FeedList = ({
   onRetry,
   onDiscard,
   onFocusRow,
-  motion,
+  live,
 }: FeedListProps): React.JSX.Element => {
   const { t } = useI18n();
   const threads = useThreads();
@@ -99,25 +98,8 @@ export const FeedList = ({
     if (id !== undefined) onFocusRow(id);
   };
 
-  /** A separator or an unread line that fades in once, and is an ordinary row when it has. */
-  const fading = (
-    key: string,
-  ): Pick<React.HTMLAttributes<HTMLDivElement>, 'onAnimationEnd'> & {
-    readonly className: string;
-  } =>
-    motion.movementOf(key) === 'fade'
-      ? {
-          className: feedMovementClass('fade'),
-          onAnimationEnd: (event): void => {
-            if (event.target !== event.currentTarget || event.animationName !== FEED_FADE) return;
-            event.currentTarget.classList.remove(feedMovementClass('fade'));
-            motion.played(key);
-          },
-        }
-      : { className: '' };
-
   return (
-    <FeedMotionContext.Provider value={motion.context}>
+    <FeedLiveProvider value={live}>
       {/* A feed is an ordered stream of articles, and a screen reader needs to know it is one. */}
       <div
         ref={content}
@@ -130,17 +112,13 @@ export const FeedList = ({
       >
         {items.map((item) => {
           if (item.kind === 'day') {
-            const fade = fading(item.key);
             return (
               <div
                 key={item.key}
+                data-feed-key={item.key}
                 aria-hidden="true"
-                onAnimationEnd={fade.onAnimationEnd}
                 // pb-3: the row after it brings its own pt-3, so the rule sits midway between the two messages.
-                className={cn(
-                  'flex items-center pt-6 pb-3 text-caption font-medium text-ink-muted',
-                  fade.className,
-                )}
+                className="flex items-center pt-6 pb-3 text-caption font-medium text-ink-muted"
               >
                 <span className="flex-1 border-t-hairline border-border-subtle" />
                 <span className="shrink-0 px-3">{item.label}</span>
@@ -149,16 +127,12 @@ export const FeedList = ({
             );
           }
           if (item.kind === 'marker') {
-            const fade = fading(item.key);
             return (
               <div
                 key={item.key}
+                data-feed-key={item.key}
                 data-feed-marker=""
-                onAnimationEnd={fade.onAnimationEnd}
-                className={cn(
-                  'flex items-center gap-3 py-3 text-caption font-semibold text-danger-text',
-                  fade.className,
-                )}
+                className="flex items-center gap-3 py-3 text-caption font-semibold text-danger-text"
               >
                 <span className="flex-1 border-t-hairline border-danger" />
                 <span className="shrink-0">{t('message.newMarker')}</span>
@@ -179,12 +153,10 @@ export const FeedList = ({
               landed={item.key === landed}
               onRetry={onRetry}
               onDiscard={onDiscard}
-              arriving={motion.movementOf(item.key) === 'rise'}
-              onArrived={motion.played}
             />
           );
         })}
       </div>
-    </FeedMotionContext.Provider>
+    </FeedLiveProvider>
   );
 };

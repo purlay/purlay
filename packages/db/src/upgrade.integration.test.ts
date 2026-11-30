@@ -398,6 +398,7 @@ describe('integration: upgrading from the previous release', () => {
         'projects/0007_projects_depth_indexes',
         'projects/0008_projects_depth_key',
         'projects/0009_projects_comments',
+        'projects/0010_projects_updated_by',
       ]);
       const urgent = await sql<{ urgent_messages_enabled: boolean }>`
         select urgent_messages_enabled from workspaces where id = ${workspace}`.execute(db);
@@ -535,6 +536,7 @@ describe('integration: the contract release on a database that has run the expan
         'projects/0007_projects_depth_indexes',
         'projects/0008_projects_depth_key',
         'projects/0009_projects_comments',
+        'projects/0010_projects_updated_by',
       ]);
 
       expect(await columnsOfAttachments(db)).toEqual([

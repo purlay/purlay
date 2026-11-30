@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { exportPKCS8, generateKeyPair, jwtVerify } from 'jose';
 import { aSelfSignedCertificate } from '../../testing/certificate';
 import { fixedClock, systemClock } from '../../platform/clock';
-import { createApnsProvider } from './apns';
+import { APNS_CONVERSATION_CATEGORY, createApnsProvider } from './apns';
 
 const time = new Date('2026-11-26T12:00:00Z');
 const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true });
@@ -70,6 +70,28 @@ describe('Apple push provider', () => {
     } finally {
       await server.stop(true);
     }
+  });
+
+  test('a push that opens a conversation carries the category the Apple apps answer from; others carry none', async () => {
+    const channel = '0195f2c0-5a6b-7c8d-9e0f-a1b2c3d4e5f6';
+    const sent: unknown[] = [];
+    const push = await createApnsProvider(credentials, fixedClock(time), async (url, options) => {
+      sent.push(await new Request(url.href, options).json());
+      return new Response(null);
+    });
+    const paths = [
+      `/w/demo/c/${channel}`,
+      `/w/demo/c/${channel}?thread=${channel}`,
+      '/w/demo',
+      '/w/demo/c/not-a-channel',
+    ];
+    for (const url of paths) await push({ ...input, payload: { ...input.payload, url } });
+    expect(sent.map((body) => (body as { aps: { category?: string } }).aps.category)).toEqual([
+      APNS_CONVERSATION_CATEGORY,
+      APNS_CONVERSATION_CATEGORY,
+      undefined,
+      undefined,
+    ]);
   });
 
   test('reuses the bearer for concurrent pushes and refreshes it after 45 minutes', async () => {

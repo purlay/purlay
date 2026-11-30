@@ -30,6 +30,7 @@ const coreOnlyApi = (modules: readonly ModuleId[]): { api: Api; asked: string[] 
     // Answered, so that a frame that runs chat is seen asking and the test is not vacuous.
     channels: () => Promise.resolve([]),
     quietHours: () => Promise.resolve({ quietHours: null, timeZone: null }),
+    projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 3, myOpenCount: 0 }),
   });
   const asked: string[] = [];
   const api = new Proxy(base, {
@@ -68,5 +69,21 @@ describe('the frame with no module', () => {
     await renderApp(<Outlet />, { path: '/w/acme', api });
     await settle();
     expect(asked).toContain('channels');
+  });
+});
+
+describe('the frame with projects alone', () => {
+  test('opens on the Overview, with projects’ sidebar, and asks for nothing of chat', async () => {
+    const { api, asked } = coreOnlyApi(['projects']);
+    const view = await renderApp(<Outlet />, { path: '/w/acme', api });
+    await settle();
+    expect(view.world.history.stack).toEqual(['/w/acme/projects']);
+    expect(view.getByRole('navigation', { name: 'Projects' })).toBeDefined();
+    expect(view.queryByRole('link', { name: 'Inbox' })).toBeNull();
+    expect(view.queryByRole('link', { name: 'Chat' })).toBeNull();
+    expect(asked).toContain('projectOverview');
+    for (const chat of ['channels', 'presence', 'unresolved', 'savedIds', 'pins', 'bookmarks']) {
+      expect(asked).not.toContain(chat);
+    }
   });
 });

@@ -72,20 +72,32 @@ if (!PERFORMANCE_MODES.includes(performanceMode)) {
 }
 
 /**
- * The server with no module (D-250), apart from the rest: `PURLAY_E2E_MODULES=none bun run test:modules-none`
- * serves the same seeded world with `MODULES=none` and runs `modules-none.e2e.ts` alone; every other run
- * leaves that file out, so the suite's servers and time are what they were. A value other than `none` refuses to run.
+ * A server that runs fewer modules than the build carries, apart from the rest (D-250, design §8):
+ * `PURLAY_E2E_MODULES=none bun run test:modules-none` serves the same seeded world with `MODULES=none` and runs
+ * `modules-none.e2e.ts` alone; `PURLAY_E2E_MODULES=projects bun run test:modules-projects` serves it with
+ * `MODULES=projects` and runs `modules-projects.e2e.ts` alone. Every other run leaves both files out, so the suite's servers
+ * and time are what they were. Any other value refuses to run.
  */
-const MODULES_NONE = '**/modules-none.e2e.ts';
+const MODULE_SETS = {
+  none: '**/modules-none.e2e.ts',
+  projects: '**/modules-projects.e2e.ts',
+} as const;
 const e2eModules = process.env['PURLAY_E2E_MODULES'] ?? '';
-if (e2eModules !== '' && e2eModules !== 'none') {
-  throw new Error(`PURLAY_E2E_MODULES is ${e2eModules}; it takes none, or nothing`);
+const isModuleSet = (name: string): name is keyof typeof MODULE_SETS => name in MODULE_SETS;
+if (e2eModules !== '' && !isModuleSet(e2eModules)) {
+  throw new Error(
+    `PURLAY_E2E_MODULES is ${e2eModules}; it takes ${Object.keys(MODULE_SETS).join(' or ')}, or nothing`,
+  );
 }
-const coreOnly = e2eModules === 'none';
+const moduleSet = isModuleSet(e2eModules) ? e2eModules : null;
 // The first port of the run; each project takes the next. Overridable so two checkouts (or a
 // person's own `bun run demo`) each have their harness.
-// With no module it has its own ports by default: a server of the full suite left running (`reuseExistingServer`) must never answer for it.
-const BASE_PORT = Number(process.env['PURLAY_E2E_PORT'] ?? (coreOnly ? 4673 : 4173));
+// A set of modules has its own ports by default: a server of the full suite left running (`reuseExistingServer`) must never
+// answer for it, nor one of the other set.
+const BASE_PORT = Number(
+  process.env['PURLAY_E2E_PORT'] ??
+    (moduleSet === 'none' ? 4673 : moduleSet === 'projects' ? 4773 : 4173),
+);
 
 // A harness uses its port for the web origin and the next one for the API: a hundred apart keeps clear of whatever else is listening nearby.
 const portOf = (index: number): number => BASE_PORT + index * 100;
@@ -171,9 +183,14 @@ const engineProject = (engine: keyof typeof ENGINES, index: number): Project => 
 export default defineConfig({
   testDir: './e2e',
   // Not `.spec.ts`: `bun test` discovers that name and would try to run Playwright's tests.
-  testMatch: coreOnly ? MODULES_NONE : performanceMode === 'only' ? MEASURING : '**/*.e2e.ts',
+  testMatch:
+    moduleSet !== null
+      ? MODULE_SETS[moduleSet]
+      : performanceMode === 'only'
+        ? MEASURING
+        : '**/*.e2e.ts',
   testIgnore: [
-    ...(coreOnly ? [] : [MODULES_NONE]),
+    ...(moduleSet === null ? Object.values(MODULE_SETS) : []),
     ...(performanceMode === 'skip' ? MEASURING : []),
   ],
   // One folder per project, so a light screenshot is never compared with a dark one.
@@ -212,7 +229,7 @@ export default defineConfig({
   ],
   // Servers start one after the other: the first builds the client, the rest serve that build.
   webServer: servers.map((name, index) => ({
-    command: `bun --no-env-file --env-file=.env.test run scripts/demo.ts ${index === 0 ? '' : '--no-build '}${coreOnly ? '--modules none ' : ''}${overTls(name) ? `--tls-cert ${TLS_CERT} --tls-key ${TLS_KEY} ` : ''}--db purlay_e2e_${String(portOf(index))} --port ${String(portOf(index))} --manifest apps/web/e2e/.world-${name}.json`,
+    command: `bun --no-env-file --env-file=.env.test run scripts/demo.ts ${index === 0 ? '' : '--no-build '}${moduleSet === null ? '' : `--modules ${moduleSet} `}${overTls(name) ? `--tls-cert ${TLS_CERT} --tls-key ${TLS_KEY} ` : ''}--db purlay_e2e_${String(portOf(index))} --port ${String(portOf(index))} --manifest apps/web/e2e/.world-${name}.json`,
     cwd: '../..',
     // Each scratch world runs only this revision's readers; exercise the complete guest journey.
     env: { VITE_GALLERY: '1', GUEST_ACCESS_READY: 'true' },

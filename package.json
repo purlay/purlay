@@ -91,6 +91,7 @@
     "coverage:floor": "bun run scripts/coverage-floor.ts",
     "test:e2e": "bun --no-env-file --env-file=.env.test run --filter @purlay/web e2e",
     "test:modules-none": "PURLAY_E2E_MODULES=none bun --no-env-file --env-file=.env.test run --filter @purlay/web e2e",
+    "test:modules-projects": "PURLAY_E2E_MODULES=projects bun --no-env-file --env-file=.env.test run --filter @purlay/web e2e",
     "test:e2e:install": "bun run scripts/install-browser.ts chromium",
     "test:e2e:install:webkit": "bun run scripts/install-browser.ts webkit",
     "test:e2e:update": "bun --no-env-file --env-file=.env.test run --filter @purlay/web e2e:update",

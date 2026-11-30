@@ -391,6 +391,14 @@ jobs:
         env:
           PURLAY_E2E_PROJECT: ${{ matrix.project }}
 
+      # The frame on a server that runs projects alone (design §8): one product door, the Overview as the front door,
+      # Updates and the find from the core, and no route of chat asked for.
+      - name: the browser with projects only
+        if: matrix.part == 'suite' && needs.scope.outputs.reuse != 'true'
+        run: bun run test:modules-projects
+        env:
+          PURLAY_E2E_PROJECT: ${{ matrix.project }}
+
       # The measuring tests by themselves, on one worker: inside the parallel run another test competed
       # for the runner while they measured, and the same code's cold load read anywhere from 86 to 178 ms.
       - name: the browser measurements, alone

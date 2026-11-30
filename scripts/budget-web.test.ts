@@ -314,16 +314,19 @@ describe("where each module's code is", () => {
     expect(sources['chat']).toContain('features/chat/composer/composer.tsx');
     expect(sources['chat']).toContain('features/chat/threads/thread.tsx');
     expect(sources['projects']).toEqual([
+      'features/projects/health-words.ts',
       'features/projects/health.tsx',
       'features/projects/issues-redirect.tsx',
       'features/projects/item-change.ts',
       'features/projects/no-project-screen.tsx',
       'features/projects/opened-item.tsx',
       'features/projects/opened-project.tsx',
+      'features/projects/optimistic-change.ts',
       'features/projects/overview-query.ts',
       'features/projects/overview-screen.tsx',
       'features/projects/overview-table.tsx',
       'features/projects/project-store.ts',
+      'features/projects/project-work.ts',
       'features/projects/projects-api.ts',
       'features/projects/projects-sidebar.tsx',
       'features/projects/today.ts',

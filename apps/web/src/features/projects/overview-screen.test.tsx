@@ -353,7 +353,7 @@ describe('the table', () => {
     expect(overdueItems?.[3]).toBe('Sorumlu yok');
     expect(onTrack?.at(-1)).toBe('Sıradaki aşama “Hazırlık”, 21 Ara tarihinde bitiyor');
     expect(empty?.[4]).toBe('0iş yok');
-    expect(empty?.at(-1)).toBe('Projenin nasıl gittiğini görmek için ilk işi ekle');
+    expect(empty?.at(-1)).toBe('Projenin nasıl gittiğini görmek için ilk işi ekleyin');
   });
 });
 

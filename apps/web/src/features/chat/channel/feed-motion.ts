@@ -23,7 +23,7 @@ import type { FeedPorts } from './feed-ports';
  * The one switch: `false` draws the feed exactly as it was before it moved. Typed as a `boolean`, not its literal, so the code
  * that reads it is the same whichever way it is set.
  */
-export const CHAT_FEED_MOTION = true as boolean;
+const CHAT_FEED_MOTION = true as boolean;
 
 /**
  * How long after a connection opens what arrives is still its catch-up: the replay of what was missed comes as frames like any

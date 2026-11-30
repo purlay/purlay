@@ -218,6 +218,8 @@ export const createWorkItem = async (
       created_at: now,
       updated_at: now,
       ...placeColumns(place),
+      // Made done, it was finished as it was made.
+      completed_at: place.state === 'done' ? now : null,
       due_on: input.dueOn ?? null,
     })
     .returning(ITEM_COLUMNS)
@@ -338,12 +340,17 @@ export const updateWorkItem = async (
   }
   // A save of what is already there is answered with the item as it is: its time of change stays, and the trail has nothing.
   if (changesNothing(before, changes, place)) return { item: toWorkItem(before), told: [] };
+  const now = clock.now();
   const row = await transaction
     .updateTable('work_items')
     .set({
       ...changes,
       ...placeColumns(place),
-      updated_at: clock.now(),
+      // The moment it reached done, kept while it stays done whatever its status, and cleared when it reopens (design §6.13).
+      ...(place.state === before.state
+        ? {}
+        : { completed_at: place.state === 'done' ? now : null }),
+      updated_at: now,
     })
     // By id alone: the row is this workspace's and locked above.
     .where('id', '=', itemId)

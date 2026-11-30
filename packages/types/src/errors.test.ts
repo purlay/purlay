@@ -60,9 +60,24 @@ describe('the error contract', () => {
   test('the refusals of a gate are 409, and a stage with open items says how many', () => {
     expect(statusFor('STAGE_HAS_OPEN_ITEMS')).toBe(409);
     expect(statusFor('CONTAINER_DONE')).toBe(409);
-    const body = { code: 'STAGE_HAS_OPEN_ITEMS', message: 'Open items.', details: { open: 2 } };
+    const body = {
+      code: 'STAGE_HAS_OPEN_ITEMS',
+      message: 'Open items.',
+      details: { open: 2, container: false },
+    };
     expect(Value.Check(AppErrorBody, body)).toBe(true);
-    expect(Value.Check(AppErrorBody, { ...body, details: { open: 0 } })).toBe(false);
+    expect(Value.Check(AppErrorBody, { ...body, details: { open: 0, container: true } })).toBe(
+      false,
+    );
+    // Whether the parent is a stage or a task is said, so the words can differ (D-366).
+    expect(Value.Check(AppErrorBody, { ...body, details: { open: 2 } })).toBe(false);
+    expect(statusFor('DEPTH_LIMIT')).toBe(409);
+    const deep = { code: 'DEPTH_LIMIT', message: 'Too deep.', details: { depth: 4, height: 2 } };
+    expect(Value.Check(AppErrorBody, deep)).toBe(true);
+    expect(Value.Check(AppErrorBody, { ...deep, details: { depth: 4 } })).toBe(false);
+    const done = { code: 'CONTAINER_DONE', message: 'Done.', details: { container: true } };
+    expect(Value.Check(AppErrorBody, done)).toBe(true);
+    expect(Value.Check(AppErrorBody, { code: 'CONTAINER_DONE', message: 'Done.' })).toBe(false);
     expect(Value.Check(AppErrorBody, { code: 'STAGE_HAS_OPEN_ITEMS', message: 'Open.' })).toBe(
       false,
     );

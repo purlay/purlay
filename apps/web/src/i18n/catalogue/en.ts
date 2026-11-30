@@ -3003,6 +3003,7 @@ export const en = {
   'failure.stageHasOpenItems':
     'Some items in this stage are still open. Finish them, or mark them not needed, first.',
   'failure.containerDone': 'This stage is done. Reopen the stage first.',
+  'failure.depthLimit': 'Items nest three levels at most: put it under an item higher up.',
   'failure.generic': 'Something went wrong on our side. Try again in a moment.',
   'failure.signOut': 'Couldn’t sign you out.',
   'failure.copy': 'Couldn’t copy. Select the text and copy it yourself.',

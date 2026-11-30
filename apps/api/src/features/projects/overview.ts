@@ -61,9 +61,10 @@ interface Tally {
 const emptyTally = (): Tally => ({ items: 0, openItems: 0, openTaskDueDates: [], openStages: [] });
 
 /**
- * What `projectHealth` reads of every project in use, from two grouped statements over the workspace's items and never one
- * per project: the items counted by `(project_id, state, due_on)` and whether their type holds others, and the open
- * containers each with its open children. An archived project's items are in neither.
+ * What `projectHealth` reads of every project in use, from three statements over the workspace's items and never one
+ * per project: the items counted by `(project_id, state, due_on)` and whether their type holds others, the open
+ * containers, and the open items under each item at the top of a branch, at both levels below it. An archived project's items
+ * are in none.
  */
 const tallies = async (
   executor: ProjectsDb,
@@ -94,24 +95,33 @@ const tallies = async (
     .selectFrom('work_items as stage')
     .innerJoin('projects', 'projects.id', 'stage.project_id')
     .innerJoin('project_types', 'project_types.id', 'stage.type_id')
-    .leftJoin('work_items as child', (join) =>
-      join.onRef('child.parent_id', '=', 'stage.id').on('child.state', '=', 'open'),
-    )
-    .select((builder) => [
+    .select([
       'stage.id',
       'stage.project_id as projectId',
       'stage.title',
       'stage.due_on',
       'stage.created_at',
-      builder.fn.count<string>('child.id').as('openChildren'),
     ])
     .where('stage.workspace_id', '=', workspaceId)
     .where('stage.state', '=', 'open')
     .where('project_types.contains', '=', true)
     .where('projects.archived_at', 'is', null)
-    .groupBy('stage.id')
     .$narrowType<{ projectId: string }>()
     .execute();
+  // A stage's open work at both levels below it (D-366): an item under it, or under one of its items. One grouped read by the
+  // item at the top of each branch, the item's parent when it is one level down, the parent's parent when it is two.
+  const openUnder = await executor
+    .selectFrom('work_items as item')
+    .innerJoin('work_items as parent', 'parent.id', 'item.parent_id')
+    .select((builder) => [
+      builder.fn.coalesce('parent.parent_id', 'item.parent_id').$castTo<string>().as('topId'),
+      builder.fn.countAll<string>().as('count'),
+    ])
+    .where('item.workspace_id', '=', workspaceId)
+    .where('item.state', '=', 'open')
+    .groupBy((builder) => builder.fn.coalesce('parent.parent_id', 'item.parent_id'))
+    .execute();
+  const openUnderTop = new Map(openUnder.map((row) => [row.topId, Number(row.count)]));
 
   const byProject = new Map<string, Tally>();
   const tallyOf = (projectId: string): Tally => {
@@ -136,7 +146,7 @@ const tallies = async (
       title: stage.title,
       dueOn: dayOf(stage.due_on),
       createdAt: stage.created_at.toISOString(),
-      openChildren: Number(stage.openChildren),
+      openChildren: openUnderTop.get(stage.id) ?? 0,
     });
   }
   return byProject;

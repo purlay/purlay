@@ -4,6 +4,7 @@
  */
 import {
   WORK_ITEMS_PER_PROJECT_MAX,
+  WORK_ITEM_DEPTH_MAX,
   type CreateWorkItemRequest,
   type UpdateWorkItemRequest,
   type WorkItemState,
@@ -114,29 +115,42 @@ const holdsOthers = (shape: Shape, typeId: string | null): boolean =>
   shape.types.find((row) => row.id === typeId)?.contains === true;
 
 /**
- * A parent is an item of the same project whose type holds others, and only an item that holds none sits in one: nesting is two
- * levels (design §6.1). Read under a key-share lock, so it is not deleted between this read and the write that names it; the
- * same lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked for in two strengths.
+ * A parent is an item of the same project (D-366, design §6.11): a stage, or any item that is no stage, so that a task holds
+ * sub-tasks; an item that holds others (a stage, an epic, a milestone) sits only at the top. The item goes one level below its
+ * parent, and with the `height` levels of its own branch it stays within `WORK_ITEM_DEPTH_MAX`, else `409 DEPTH_LIMIT` says
+ * where it would land and how tall its branch is. Read under a key-share lock, so the parent is not deleted between this read
+ * and the write that names it; the same lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked
+ * for in two strengths. Answers the depth the item takes.
  */
 const requireParent = async (
   transaction: ProjectsTx,
   projectId: string,
   parentId: string,
   childHoldsOthers: boolean,
+  height = 1,
 ): Promise<number> => {
   if (childHoldsOthers)
-    throw invalid('parentId', 'An item that holds others cannot sit inside another.');
+    throw invalid(
+      'parentId',
+      'An item that holds others sits at the top of its project, not inside another.',
+    );
   const parent = await transaction
     .selectFrom('work_items')
-    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
-    .select(['project_types.contains', 'work_items.depth'])
-    .where('work_items.id', '=', parentId)
-    .where('work_items.project_id', '=', projectId)
+    .select('depth')
+    .where('id', '=', parentId)
+    .where('project_id', '=', projectId)
     .forKeyShare()
     .executeTakeFirst();
   if (parent === undefined) throw invalid('parentId', 'Choose an item of the same project.');
-  if (!parent.contains) throw invalid('parentId', 'Choose an item whose type holds others.');
-  return parent.depth + 1;
+  const depth = parent.depth + 1;
+  if (depth + height - 1 > WORK_ITEM_DEPTH_MAX) {
+    throw new AppError({
+      code: 'DEPTH_LIMIT',
+      message: `Items nest ${String(WORK_ITEM_DEPTH_MAX)} levels at most; this would put ${height === 1 ? 'it' : `a branch ${String(height)} levels tall`} at level ${String(depth)}.`,
+      details: { depth, height },
+    });
+  }
+  return depth;
 };
 
 const NO_PROJECT = {
@@ -231,6 +245,15 @@ const moved = async (
   };
 };
 
+/** Whether any item sits under this one. */
+const holdsItems = async (transaction: ProjectsTx, itemId: string): Promise<boolean> =>
+  (await transaction
+    .selectFrom('work_items')
+    .select('id')
+    .where('parent_id', '=', itemId)
+    .limit(1)
+    .executeTakeFirst()) !== undefined;
+
 /**
  * Where a change puts the item. A project other than its own moves it first (design §6.1), and a status or a parent given with
  * the move is then the destination's; a state in a project is its first status of that category.
@@ -266,6 +289,10 @@ export const placeAfter = async (
   if (input.status !== undefined) {
     const status = statusOf(shape, input.status, 'status');
     place = { ...place, status_id: status.id, state: status.category };
+  }
+  if (input.parentId !== undefined && input.parentId !== before.parent_id) {
+    if (await holdsItems(transaction, before.id))
+      throw invalid('parentId', 'An item that holds others moves once they are moved out of it.');
   }
   if (input.parentId !== undefined) {
     const depth =

@@ -35,15 +35,19 @@ export const requireOpenParent = async (
   if (!joins && !reopens) return;
   const parent = await transaction
     .selectFrom('work_items')
-    .select('state')
+    .select(['state', 'type_id'])
     .where('id', '=', after.parent_id)
     .forKeyShare()
     .executeTakeFirstOrThrow();
-  if (parent.state === 'done')
-    throw new AppError({
-      code: 'CONTAINER_DONE',
-      message: 'The stage this item is in is done. Reopen the stage first.',
-    });
+  if (parent.state !== 'done') return;
+  const container = await isContainerType(transaction, parent.type_id);
+  throw new AppError({
+    code: 'CONTAINER_DONE',
+    message: container
+      ? 'The stage this item is in is done. Reopen the stage first.'
+      : 'The item this sits under is done. Reopen it first.',
+    details: { container },
+  });
 };
 
 /** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
@@ -91,11 +95,39 @@ export const isContainerType = async (
 };
 
 /**
- * The gates a container's change passes (design §6.6, §6.7). Carried into or out of a project, it needs the gatekeeper of each
- * project it is in before and after, whatever its state: the lead of only one of them could close it there and carry it back.
- * Closed or reopened, it needs the gatekeeper of the project it ends in, and it closes only with none of its items open. The
- * container's row is locked for update by then (`updateWorkItem`), so an item's write that reads it open has committed and is
- * counted here, or waits for this change and then reads it done (`requireOpenParent`).
+ * How many items under this one are open, at both levels below it (D-366). Its children are the ones whose writes the gate
+ * waits on (a child's write asks for its parent under key share, which this item's lock for update holds off); a child's own
+ * children are counted too, so the words say how much is left, and none of them is open under a done child (the same gate).
+ */
+const openUnder = async (transaction: ProjectsTx, itemId: string): Promise<number> => {
+  const held = await transaction
+    .selectFrom('work_items')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('state', '=', 'open')
+    .where((where) =>
+      where.or([
+        where('parent_id', '=', itemId),
+        where(
+          'parent_id',
+          'in',
+          where
+            .selectFrom('work_items as child')
+            .select('child.id')
+            .where('child.parent_id', '=', itemId),
+        ),
+      ]),
+    )
+    .executeTakeFirstOrThrow();
+  return Number(held.count);
+};
+
+/**
+ * The gates an item's change passes (design §6.6, §6.7, §6.11). A container carried into or out of a project needs the
+ * gatekeeper of each project it is in before and after, whatever its state: the lead of only one of them could close it there
+ * and carry it back. A container closed or reopened needs the gatekeeper of the project it ends in. Any parent, a container or a
+ * task with sub-items, finishes only with none of the items under it open, by whoever finishes it: only a container's close is
+ * a sign-off (D-366). The item's row is locked for update by then (`updateWorkItem`), so a child's write that reads it open has
+ * committed and is counted here, or waits for this change and then reads it done (`requireOpenParent`).
  */
 export const passContainerGate = async (
   transaction: ProjectsTx,
@@ -114,20 +146,17 @@ export const passContainerGate = async (
     }
   }
   if (after.state === before.state || after.project_id === null) return;
-  if (!(await isContainerType(transaction, after.type_id))) return;
-  await requireGatekeeper(transaction, context, permissions, after.project_id, CLOSE_REFUSAL);
+  const container = await isContainerType(transaction, after.type_id);
+  if (container)
+    await requireGatekeeper(transaction, context, permissions, after.project_id, CLOSE_REFUSAL);
   if (after.state === 'open') return;
-  const held = await transaction
-    .selectFrom('work_items')
-    .select((builder) => builder.fn.countAll<string>().as('count'))
-    .where('parent_id', '=', before.id)
-    .where('state', '=', 'open')
-    .executeTakeFirstOrThrow();
-  const open = Number(held.count);
+  const open = await openUnder(transaction, before.id);
   if (open > 0)
     throw new AppError({
       code: 'STAGE_HAS_OPEN_ITEMS',
-      message: 'Some of its items are still open: finish them, or mark them not needed, first.',
-      details: { open },
+      message: container
+        ? 'Some of its items are still open: finish them, or mark them not needed, first.'
+        : 'Some of its sub-items are still open: finish them first.',
+      details: { open, container },
     });
 };

@@ -1453,9 +1453,12 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         ['parentId', { parentId: stage.id }],
         ['typeId', { projectId: project.id, typeId: typeNamed(second, 'Task') }],
         ['statusId', { projectId: project.id, statusId: statusNamed(second, 'Done') }],
-        // A parent whose type does not contain, one in another project, and a container under a container.
-        ['parentId', { projectId: project.id, parentId: task.id }],
+        // A parent in another project, and a container under a container or under a task. (A task holds sub-items: D-366.)
         ['parentId', { projectId: project.id, parentId: stageThere.id }],
+        [
+          'parentId',
+          { projectId: project.id, typeId: typeNamed(project, 'Stage'), parentId: task.id },
+        ],
         [
           'parentId',
           { projectId: project.id, typeId: typeNamed(project, 'Stage'), parentId: stage.id },
@@ -1565,8 +1568,14 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       const loose = await make(call, w, ada, { title: 'Loose' });
       const put = await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: stage.id });
       expect(put.body).toMatchObject({ parentId: stage.id });
+      // A task holds sub-items now (D-366): under a sibling task it is a sub-item, one level down.
+      expect(
+        (await call('PATCH', `${w.path}/${sibling.id}`, ada, { parentId: task.id })).body,
+      ).toMatchObject({ parentId: task.id, depth: 3 });
+      expect(
+        (await call('PATCH', `${w.path}/${sibling.id}`, ada, { parentId: null })).body,
+      ).toMatchObject({ parentId: null, depth: 1 });
       for (const [id, parentId] of [
-        [task.id, sibling.id],
         [otherStage.id, stage.id],
         [stage.id, stage.id],
         [loose.id, stage.id],
@@ -2110,7 +2119,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
               error: {
                 code: 'STAGE_HAS_OPEN_ITEMS',
                 message: expect.any(String) as string,
-                details: { open: 1 },
+                details: { open: 1, container: true },
               },
             },
           });
@@ -2427,6 +2436,223 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
             })
           ).status,
         ).toBe(201);
+      });
+    });
+
+    test('three levels: a stage, its task, the task’s sub-task; a fourth is refused with the height, and a container sits only at the top', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const stage = await make(call, w, ada, {
+          title: 'Onay Aşaması',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const task = await make(call, w, ada, {
+          title: 'İş 1',
+          projectId: project.id,
+          parentId: stage.id,
+        });
+        const sub = await make(call, w, ada, {
+          title: 'ışık testi',
+          projectId: project.id,
+          parentId: task.id,
+        });
+        expect([stage.depth, task.depth, sub.depth]).toEqual([1, 2, 3]);
+        const fourth = await call('POST', w.path, ada, {
+          title: 'Dördüncü',
+          projectId: project.id,
+          parentId: sub.id,
+        });
+        expect([fourth.status, fourth.body]).toEqual([
+          409,
+          {
+            error: {
+              code: 'DEPTH_LIMIT',
+              message: expect.any(String) as string,
+              details: { depth: 4, height: 1 },
+            },
+          },
+        ]);
+        // The same by a change of parent.
+        const loose = await make(call, w, ada, { title: 'Loose', projectId: project.id });
+        const moved = await call('PATCH', `${w.path}/${loose.id}`, ada, { parentId: sub.id });
+        expect([moved.status, code(moved)]).toEqual([409, 'DEPTH_LIMIT']);
+        // A task with no stage holds sub-tasks, and they sub-tasks.
+        const top = await make(call, w, ada, { title: 'Top', projectId: project.id });
+        const mid = await make(call, w, ada, {
+          title: 'Mid',
+          projectId: project.id,
+          parentId: top.id,
+        });
+        const low = await make(call, w, ada, {
+          title: 'Low',
+          projectId: project.id,
+          parentId: mid.id,
+        });
+        expect([top.depth, mid.depth, low.depth]).toEqual([1, 2, 3]);
+        // A container under any item, made or moved, is refused on the parent.
+        for (const parentId of [stage.id, task.id]) {
+          const container = await call('POST', w.path, ada, {
+            title: 'Inner stage',
+            projectId: project.id,
+            typeId: typeNamed(project, 'Stage'),
+            parentId,
+          });
+          expect([container.status, code(container)]).toEqual([400, 'VALIDATION_FAILED']);
+          expect(JSON.stringify(container.body)).toContain('parentId');
+        }
+        const rows = await db
+          .selectFrom('work_items')
+          .select(['id', 'depth', 'parent_depth'])
+          .where('id', 'in', [stage.id, task.id, sub.id])
+          .orderBy('depth')
+          .execute();
+        expect(rows).toEqual([
+          { id: stage.id, depth: 1, parent_depth: null },
+          { id: task.id, depth: 2, parent_depth: 1 },
+          { id: sub.id, depth: 3, parent_depth: 2 },
+        ]);
+      });
+    });
+
+    test('a task with an open sub-item does not finish, for anybody; once its sub-items are done any member finishes it', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+        const ada = person(w, 'ada');
+        const bob = person(w, 'bob');
+        const project = await aShapedProject(call, w, ada, 'Proje', ada.userId);
+        const stage = await make(call, w, ada, {
+          title: 'Stage',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const task = await make(call, w, bob, {
+          title: 'Task',
+          projectId: project.id,
+          parentId: stage.id,
+        });
+        const sub = await make(call, w, bob, {
+          title: 'Sub',
+          projectId: project.id,
+          parentId: task.id,
+        });
+        for (const who of [ada, bob]) {
+          for (const change of [
+            { state: 'done' },
+            { status: statusNamed(project, 'Not needed') },
+          ]) {
+            const refused = await call('PATCH', `${w.path}/${task.id}`, who, change);
+            expect([refused.status, refused.body]).toEqual([
+              409,
+              {
+                error: {
+                  code: 'STAGE_HAS_OPEN_ITEMS',
+                  message: expect.any(String) as string,
+                  details: { open: 1, container: false },
+                },
+              },
+            ]);
+          }
+        }
+        // The stage counts both levels below it.
+        const stageRefused = await call('PATCH', `${w.path}/${stage.id}`, ada, { state: 'done' });
+        expect(stageRefused.body).toMatchObject({
+          error: { code: 'STAGE_HAS_OPEN_ITEMS', details: { open: 2, container: true } },
+        });
+        expect(
+          (await call('PATCH', `${w.path}/${sub.id}`, bob, { state: 'done' })).body,
+        ).toMatchObject({ state: 'done' });
+        // A member, not the lead, finishes the task: only a container's close is a sign-off.
+        expect(
+          (await call('PATCH', `${w.path}/${task.id}`, bob, { state: 'done' })).body,
+        ).toMatchObject({ state: 'done' });
+        // The stage still needs its lead.
+        expect((await call('PATCH', `${w.path}/${stage.id}`, bob, { state: 'done' })).status).toBe(
+          403,
+        );
+        expect(
+          (await call('PATCH', `${w.path}/${stage.id}`, ada, { state: 'done' })).body,
+        ).toMatchObject({ state: 'done' });
+      });
+    });
+
+    test('a done task takes no new sub-item and reopens none, with the words for a task, not a stage', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const task = await make(call, w, ada, { title: 'Task', projectId: project.id });
+        const sub = await make(call, w, ada, {
+          title: 'Sub',
+          projectId: project.id,
+          parentId: task.id,
+          statusId: statusNamed(project, 'Done'),
+        });
+        expect(
+          (await call('PATCH', `${w.path}/${task.id}`, ada, { state: 'done' })).body,
+        ).toMatchObject({ state: 'done' });
+        const added = await call('POST', w.path, ada, {
+          title: 'Late',
+          projectId: project.id,
+          parentId: task.id,
+        });
+        expect([added.status, added.body]).toEqual([
+          409,
+          {
+            error: {
+              code: 'CONTAINER_DONE',
+              message: expect.any(String) as string,
+              details: { container: false },
+            },
+          },
+        ]);
+        const reopened = await call('PATCH', `${w.path}/${sub.id}`, ada, { state: 'open' });
+        expect([reopened.status, code(reopened)]).toEqual([409, 'CONTAINER_DONE']);
+        expect(JSON.stringify(reopened.body)).not.toContain('stage');
+      });
+    });
+
+    test('an item carries the moment it was finished, cleared when it reopens; a save of what is there moves nothing', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const item = await make(call, w, ada, { title: 'Item', projectId: project.id });
+        expect(item.completedAt).toBeNull();
+        const done = (await call('PATCH', `${w.path}/${item.id}`, ada, { state: 'done' }))
+          .body as WorkItem;
+        expect(done.completedAt).not.toBeNull();
+        expect(done.completedAt).toBe(done.updatedAt);
+        // Another done status: still done, and finished when it first was.
+        const notNeeded = (
+          await call('PATCH', `${w.path}/${item.id}`, ada, {
+            status: statusNamed(project, 'Not needed'),
+          })
+        ).body as WorkItem;
+        expect(notNeeded.completedAt).toBe(done.completedAt);
+        const same = (await call('PATCH', `${w.path}/${item.id}`, ada, { state: 'done' }))
+          .body as WorkItem;
+        expect([same.updatedAt, same.completedAt]).toEqual([notNeeded.updatedAt, done.completedAt]);
+        const reopened = (await call('PATCH', `${w.path}/${item.id}`, ada, { state: 'open' }))
+          .body as WorkItem;
+        expect(reopened.completedAt).toBeNull();
+        const madeDone = await make(call, w, ada, {
+          title: 'Made done',
+          projectId: project.id,
+          statusId: statusNamed(project, 'Done'),
+        });
+        expect(madeDone.completedAt).toBe(madeDone.createdAt);
+        const loose = await make(call, w, ada, { title: 'Loose' });
+        expect(
+          ((await call('PATCH', `${w.path}/${loose.id}`, ada, { state: 'done' })).body as WorkItem)
+            .completedAt,
+        ).not.toBeNull();
       });
     });
 

@@ -143,6 +143,48 @@ const aStageWithADoneItem = async (
     return { stageId: stage.item.id, itemId: item.item.id };
   });
 
+/** A stage holding an open task holding one done sub-task (D-366), made and committed before the race. */
+const aTaskWithADoneSubItem = async (
+  setting: Setting,
+): Promise<{ readonly taskId: string; readonly subId: string }> =>
+  await atomicallyOn(cloned.db)(async (transaction) => {
+    const context = await requireWorkspaceMembership(
+      transaction,
+      setting.ownerId,
+      setting.workspaceId,
+    );
+    const stage = await createWorkItem(
+      transaction,
+      clock,
+      context,
+      permissions,
+      { title: 'Stage', projectId: setting.projectId, typeId: setting.stageTypeId },
+      noInbox,
+    );
+    const task = await createWorkItem(
+      transaction,
+      clock,
+      context,
+      permissions,
+      { title: 'Task', projectId: setting.projectId, parentId: stage.item.id },
+      noInbox,
+    );
+    const sub = await createWorkItem(
+      transaction,
+      clock,
+      context,
+      permissions,
+      {
+        title: 'Sub',
+        projectId: setting.projectId,
+        parentId: task.item.id,
+        statusId: setting.doneStatusId,
+      },
+      noInbox,
+    );
+    return { taskId: task.item.id, subId: sub.item.id };
+  });
+
 /** One side of a race: its write, held a moment before it commits; what it was answered, by code. */
 const side = async (
   setting: Setting,
@@ -291,4 +333,60 @@ describe('integration: a stage closed while its item is reopened', () => {
     }
     expect(await closedOverOpen(setting.workspaceId)).toBe(0);
   }, 60_000);
+});
+
+describe('integration: a task finished while its sub-item is reopened or added, two levels down (D-366)', () => {
+  test(`in ${String(ROUNDS)} races one side wins and the other is told why, and no task is left done over an open sub-item`, async () => {
+    const setting = await aSetting();
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const { taskId, subId } = await aTaskWithADoneSubItem(setting);
+      const finish = async (): Promise<string> =>
+        await side(setting, 'finished', async (transaction, context) => {
+          await updateWorkItem(
+            transaction,
+            clock,
+            context,
+            permissions,
+            taskId,
+            { state: 'done' },
+            noInbox,
+            facts,
+          );
+        });
+      // Every other round the sub-item side adds a new open sub-item instead of reopening the done one.
+      const reopenOrAdd = async (): Promise<string> =>
+        await side(setting, 'opened', async (transaction, context) => {
+          if (round % 4 < 2) {
+            await updateWorkItem(
+              transaction,
+              clock,
+              context,
+              permissions,
+              subId,
+              { state: 'open' },
+              noInbox,
+              facts,
+            );
+          } else {
+            await createWorkItem(
+              transaction,
+              clock,
+              context,
+              permissions,
+              { title: 'Late sub-item', projectId: setting.projectId, parentId: taskId },
+              noInbox,
+            );
+          }
+        });
+      const outcomes =
+        round % 2 === 0
+          ? await Promise.all([finish(), reopenOrAdd()])
+          : await Promise.all([reopenOrAdd(), finish()]);
+      expect([
+        ['CONTAINER_DONE', 'finished'],
+        ['STAGE_HAS_OPEN_ITEMS', 'opened'],
+      ]).toContainEqual(outcomes.sort());
+    }
+    expect(await closedOverOpen(setting.workspaceId)).toBe(0);
+  }, 120_000);
 });

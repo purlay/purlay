@@ -6,7 +6,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'a-list-forgets-its-workspace-filter',
     why: 'a list shows a person who belongs to two workspaces the rows of the other one; the strangers the crossing probes are refused before it runs (D-21)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/list.ts',
     find: "    .select(ITEM_COLUMNS)\n    .where('workspace_id', '=', context.workspaceId)\n    .limit(limit + 1);",
     replace: '    .select(ITEM_COLUMNS)\n    .limit(limit + 1);',
     tests: CROSS_TENANT_TESTS,
@@ -30,7 +30,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'module-names-the-inbox-table',
     why: 'a module writes a notice around the sink, skipping its checks of the kind, the recipient and the size (D-286)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/item-row.ts',
     find: 'const itemNotFound = (): AppError =>',
     replace: "const INBOX = 'inbox_entries';\nconst itemNotFound = (): AppError =>",
     tests: ['apps/api/src/core-tables.test.ts'],
@@ -127,7 +127,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-cap-without-the-lock',
     why: 'two makes at the cap both pass and the workspace holds one more than it may (D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/lock-order.ts',
     find: '    .forNoKeyUpdate()\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/cap.concurrency.integration.test.ts'],
@@ -135,7 +135,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-child-write-skips-the-parent-lock',
     why: 'an item reopened in a stage reads the stage open without locking it, while the stage closes over it: a closed gate is left over open work (design §6.6)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/gate.ts',
     find: "    .where('id', '=', after.parent_id)\n    .forKeyShare()\n",
     replace: "    .where('id', '=', after.parent_id)\n",
     tests: ['apps/api/src/features/projects/http/gate.concurrency.integration.test.ts'],
@@ -379,7 +379,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-gate-asks-only-the-destination',
     why: 'a member who leads another project carries a stage there, closes it as its lead and carries it back: a gate passed by somebody who is not its project’s lead (design §6.7)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/gate.ts',
     find: '    for (const projectId of [before.project_id, after.project_id]) {\n',
     replace: '    for (const projectId of [after.project_id]) {\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -387,15 +387,27 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-gate-lets-any-member-make-a-stage-done',
     why: 'a member who does not lead the project makes a stage that is already done: a gate passed without its sign-off (design §6.7)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/place.ts',
     find: "  if (type.contains && status.category === 'done')\n",
     replace: "  if (type.contains && status.category === 'done' && false)\n",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-gate-skips-level-two',
+    why: 'a task finishes while a sub-item under it is still open, so a parent reads 100 % over open work two levels down (D-366, design §6.11)',
+    file: 'apps/api/src/features/projects/gate.ts',
+    find: "  if (after.state === 'open') return;\n  const open = await openUnder(transaction, before.id);",
+    replace:
+      "  if (after.state === 'open' || !container) return;\n  const open = await openUnder(transaction, before.id);",
+    tests: [
+      'apps/api/src/features/projects/http/work-items.integration.test.ts',
+      'apps/api/src/features/projects/http/gate.concurrency.integration.test.ts',
+    ],
+  },
+  {
     id: 'projects-gate-skips-the-open-child-count',
     why: 'a stage closes while items in it are still open, so the overview calls a project on track over open work (design §6.6)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/gate.ts',
     find: '  if (open > 0)\n',
     replace: '  if (open > 0 && false)\n',
     tests: [
@@ -422,7 +434,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-list-crosses-workspaces',
     why: 'a workspace lists every other workspace’s items, titles and bodies that were never theirs (D-21, D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/list.ts',
     find: "    .where('workspace_id', '=', context.workspaceId)\n    .limit(limit + 1);",
     replace: '    .limit(limit + 1);',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -530,7 +542,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-read-one-crosses-workspaces',
     why: 'a member of two workspaces reads an item of the other one through this one’s path, and a stranger who learns an id could too (D-21)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/list.ts',
     find: "    .where('workspace_id', '=', context.workspaceId)\n    .executeTakeFirst();\n  if (row === undefined) throw itemNotFound();\n  return toWorkItem(row);",
     replace:
       '    .executeTakeFirst();\n  if (row === undefined) throw itemNotFound();\n  return toWorkItem(row);',

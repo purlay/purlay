@@ -144,6 +144,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('STAGE_HAS_OPEN_ITEMS'),
   /** An item put in, or reopened in, a container that is done: the container is reopened first (D-364). */
   Type.Literal('CONTAINER_DONE'),
+  /** A make or a move that would put an item deeper than three levels (D-366): the height of the branch is said. */
+  Type.Literal('DEPTH_LIMIT'),
   /**
    * Resolving a message that cannot be resolved: a reply (only roots resolve), or a
    * root nobody has replied to (a resolved thread has at least one reply, I-8).
@@ -403,6 +405,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   STATUS_IN_USE: 409,
   STAGE_HAS_OPEN_ITEMS: 409,
   CONTAINER_DONE: 409,
+  DEPTH_LIMIT: 409,
   THREAD_NOT_RESOLVABLE: 409,
   ACCOUNT_EMAIL_CONFLICT: 409,
   GITHUB_ACCOUNT_TAKEN: 409,
@@ -573,11 +576,31 @@ export const PasswordRejectedDetails = Type.Object({
 });
 export type PasswordRejectedDetails = Static<typeof PasswordRejectedDetails>;
 
-/** How many of a container's items are still open when its close was refused (`409 STAGE_HAS_OPEN_ITEMS`). */
+/**
+ * How many items under a parent are still open, at both levels below it, when its finish was refused (`409
+ * STAGE_HAS_OPEN_ITEMS`), and whether the parent is a container (a stage's words) or a task with sub-items (D-366).
+ */
 export const StageHasOpenItemsDetails = Type.Object({
   open: Type.Integer({ minimum: 1 }),
+  container: Type.Boolean(),
 });
 export type StageHasOpenItemsDetails = Static<typeof StageHasOpenItemsDetails>;
+
+/**
+ * Where a refused make or move would have put the item, and how many levels its branch is (itself and what it holds), when the
+ * two together pass three (`409 DEPTH_LIMIT`): the depth its parent would give it, and the branch's height.
+ */
+export const DepthLimitDetails = Type.Object({
+  depth: Type.Integer({ minimum: 1 }),
+  height: Type.Integer({ minimum: 1 }),
+});
+export type DepthLimitDetails = Static<typeof DepthLimitDetails>;
+
+/** Whether the done parent an item was put under, or reopened under, is a container or a task (`409 CONTAINER_DONE`, D-366). */
+export const ContainerDoneDetails = Type.Object({
+  container: Type.Boolean(),
+});
+export type ContainerDoneDetails = Static<typeof ContainerDoneDetails>;
 
 export const AppErrorBody = Type.Union([
   Type.Object({
@@ -632,6 +655,16 @@ export const AppErrorBody = Type.Union([
     details: StageHasOpenItemsDetails,
   }),
   Type.Object({
+    code: Type.Literal('DEPTH_LIMIT'),
+    message: Type.String(),
+    details: DepthLimitDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('CONTAINER_DONE'),
+    message: Type.String(),
+    details: ContainerDoneDetails,
+  }),
+  Type.Object({
     // Derived, so the codes are listed once. A new code lands here automatically
     // rather than in a second list somebody has to remember to update.
     code: Type.Exclude(
@@ -647,6 +680,8 @@ export const AppErrorBody = Type.Union([
         Type.Literal('CLIENT_TOO_OLD'),
         Type.Literal('PASSWORD_REJECTED'),
         Type.Literal('STAGE_HAS_OPEN_ITEMS'),
+        Type.Literal('DEPTH_LIMIT'),
+        Type.Literal('CONTAINER_DONE'),
       ]),
     ),
     message: Type.String(),

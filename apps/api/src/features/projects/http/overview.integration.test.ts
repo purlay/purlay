@@ -163,6 +163,8 @@ interface ItemSpec {
   readonly done?: true;
   readonly dueOn?: string;
   readonly parentId?: string;
+  /** Under a parent: 2 under a stage (the default), 3 under a stage's task. */
+  readonly level?: 2 | 3;
   readonly assigneeId?: string;
 }
 
@@ -187,9 +189,8 @@ const anItem = async (
       state: spec.done === true ? 'done' : 'open',
       due_on: spec.dueOn ?? null,
       parent_id: spec.parentId ?? null,
-      // A stage's item, one level below it.
-      depth: spec.parentId === undefined ? 1 : 2,
-      parent_depth: spec.parentId === undefined ? null : 1,
+      depth: spec.parentId === undefined ? 1 : (spec.level ?? 2),
+      parent_depth: spec.parentId === undefined ? null : (spec.level ?? 2) - 1,
       assignee_id: spec.assigneeId ?? null,
       created_at: now,
     })
@@ -268,7 +269,11 @@ const factsFromTheRows = async (
         title: stage.title,
         dueOn: stage.due,
         createdAt: stage.created_at.toISOString(),
-        openChildren: open.filter((child) => child.parent_id === stage.id).length,
+        openChildren: open.filter(
+          (item) =>
+            item.parent_id === stage.id ||
+            own.find((parent) => parent.id === item.parent_id)?.parent_id === stage.id,
+        ).length,
       }));
     facts.set(project.id, {
       row: { name: project.name, leadId: project.lead_id },
@@ -348,7 +353,14 @@ const aPortfolio = async (db: Executor, w: Workspace): Promise<Portfolio> => {
   await anItem(db, w, riskByItems, { dueOn: '2026-09-02', done: true });
 
   const stageSoon = await aProject(db, w, 'Milestone three');
-  await anItem(db, w, stageSoon, { title: 'Milestone 3', stage: true, dueOn: '2026-09-13' });
+  const milestone = await anItem(db, w, stageSoon, {
+    title: 'Milestone 3',
+    stage: true,
+    dueOn: '2026-09-13',
+  });
+  // Its open work at both levels below it counts (D-366): a task, and the task's open sub-task.
+  const milestoneTask = await anItem(db, w, stageSoon, { parentId: milestone });
+  await anItem(db, w, stageSoon, { parentId: milestoneTask, level: 3 });
 
   const projectSoon = await aProject(db, w, 'Fair stand', { dueOn: '2026-09-16' });
   await anItem(db, w, projectSoon);
@@ -417,7 +429,7 @@ describe('integration: the overview', () => {
       });
       expect(rowOf(p.stageSoon.projectId)).toMatchObject({
         health: 'at_risk',
-        reason: { code: 'stage_due_soon', stage: 'Milestone 3', days: 4, open: 0 },
+        reason: { code: 'stage_due_soon', stage: 'Milestone 3', days: 4, open: 2 },
       });
       expect(rowOf(p.projectSoon.projectId)).toMatchObject({
         health: 'at_risk',
@@ -659,8 +671,9 @@ describe('integration: the overview', () => {
       };
       const forFive = await statementsFor(small.id, person(small, 'sam').userId);
       expect(await statementsFor(w.id, ada.userId)).toBe(forFive);
-      // The projects, the items counted, the open stages, the reader’s language and the sidebar’s counts.
-      expect(forFive).toBe(5);
+      // The projects, the items counted, the open stages, the open work under each branch's top, the reader’s language and
+      // the sidebar’s counts.
+      expect(forFive).toBe(6);
     });
   });
 });

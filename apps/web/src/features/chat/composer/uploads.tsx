@@ -336,6 +336,7 @@ const uploadRefusal = (
     case 'STATUS_IN_USE':
     case 'STAGE_HAS_OPEN_ITEMS':
     case 'CONTAINER_DONE':
+    case 'DEPTH_LIMIT':
     case 'USER_NOT_FOUND':
     case 'VALIDATION_FAILED':
     case 'WEBHOOK_SIGNATURE_INVALID':

@@ -22,6 +22,7 @@ import { seedDepartures } from './departures';
 import { ERASED, seedPeople } from './people';
 import { previewRefusal } from './refusal';
 import { summarize } from './summary';
+import { seedProjects } from './projects';
 import { seedWorkItems } from './work-items';
 import { seedWorkspaces } from './workspaces';
 
@@ -29,6 +30,7 @@ const SEEDERS: readonly PreviewSeeder[] = [
   seedPeople,
   seedWorkspaces,
   seedWorkItems,
+  seedProjects,
   seedDepartures,
 ];
 

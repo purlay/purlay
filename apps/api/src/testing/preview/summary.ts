@@ -7,13 +7,15 @@ import {
   PAGE_LIMIT,
   WORK_ITEM_BODY_MAX,
   WORK_ITEM_TITLE_MAX,
+  type ProjectOverview,
   type WorkItemPage,
 } from '@purlay/types';
+import { systemClock } from '../../platform/clock';
 import type { PreviewContext } from './context';
 import { DEPARTING, ERASED, VIEWER } from './people';
 import { WORKSPACE_PLANS } from './workspaces';
 
-const NO_PROJECT = 'projects/none';
+const OVERVIEW = 'projects';
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
 const TURKISH_I = /[İı]/u;
 
@@ -57,17 +59,24 @@ export const summarize = async (context: PreviewContext, origin: string): Promis
   const rich = context.workspaces.get(WORKSPACE_PLANS.onizleme.slug);
   if (rich === undefined) throw new Error('Önizleme Atölyesi was not made');
   const items = await everyItem(context, rich.id);
+  // The projects as the overview answers them, after the departures, against the wall clock's day: what the plans said, read back.
+  const today = systemClock.now().toISOString().slice(0, 10);
+  const overview = (await context.expectOk(
+    VIEWER,
+    'GET',
+    `/api/workspaces/${rich.id}/project-overview?today=${today}`,
+  )) as ProjectOverview;
   const departed = context.people.get(DEPARTING)?.userId;
   const erased = context.people.get(ERASED)?.userId;
 
   const lines = [
     `  Open the preview: ${origin}/__demo/login?as=${VIEWER}`,
-    `  then go to ${origin}/w/${rich.slug}/${NO_PROJECT}`,
+    `  then go to ${origin}/w/${rich.slug}/${OVERVIEW}`,
     '',
     '  Workspaces:',
   ];
   for (const workspace of context.workspaces.values()) {
-    lines.push(`    /w/${workspace.slug}/${NO_PROJECT}  ${workspace.name}: ${workspace.shows}`);
+    lines.push(`    /w/${workspace.slug}/${OVERVIEW}  ${workspace.name}: ${workspace.shows}`);
   }
   lines.push(
     '',
@@ -77,6 +86,7 @@ export const summarize = async (context: PreviewContext, origin: string): Promis
     `    made by the erased account ${count(items, (item) => item.createdBy === erased)}, still assigned to it ${count(items, (item) => item.assigneeId === erased)}`,
     `    titles of ${String(WORK_ITEM_TITLE_MAX)} characters ${count(items, (item) => item.title.length === WORK_ITEM_TITLE_MAX)}, with emoji ${count(items, (item) => PICTOGRAPH.test(item.title))}, with İ or ı ${count(items, (item) => TURKISH_I.test(item.title))}`,
     `    bodies of ${String(WORK_ITEM_BODY_MAX)} characters ${count(items, (item) => item.body.length === WORK_ITEM_BODY_MAX)}, empty ${count(items, (item) => item.body === '')}, with a code fence ${count(items, (item) => item.body.includes('```'))}`,
+    `  Its projects in use, as the overview answers them for ${today}: ${String(overview.rows.length)}; late ${count(overview.rows, (row) => row.health === 'late')}, at risk ${count(overview.rows, (row) => row.health === 'at_risk')}, on track ${count(overview.rows, (row) => row.health === 'on_track')}, done ${count(overview.rows, (row) => row.health === 'done')}`,
     '',
     '  Refused, none stored:',
     ...context.refusals.map(

@@ -74,6 +74,12 @@ export const summarize = async (context: PreviewContext, origin: string): Promis
   const lines = [
     `  Open the preview: ${origin}/__demo/login?as=${VIEWER}`,
     `  then go to ${origin}/w/${rich.slug}/${OVERVIEW}`,
+    // A sign-in for each role the checkpoints need (D-366): the owner leads the seeded projects.
+    '  Sign in as each role:',
+    `    owner, the projects' lead: ${origin}/__demo/login?as=${VIEWER}`,
+    `    admin: ${origin}/__demo/login?as=${WORKSPACE_PLANS.onizleme.admins[0] ?? ''}`,
+    `    member: ${origin}/__demo/login?as=cagla`,
+    `    guest whose access names projects: ${origin}/__demo/login?as=${WORKSPACE_PLANS.onizleme.guests[0] ?? ''}`,
     '',
     '  Workspaces:',
   ];

@@ -1,0 +1,157 @@
+/**
+ * The preview's work inside a project (D-366, the projects plan's M3): what the owner clicks through to see three levels, the
+ * two shipped templates beside Simple list, comments with mentions and follows, and a project at each size the budgets name.
+ *
+ * - *Müşteri kurulumu* from Staged delivery, started on the seed's day: five dated stages, the owner its lead; under *Plan*, two
+ *   tasks with sub-tasks (three levels), assigned to members; comments on a task mentioning a member, who answers.
+ * - *Mobil uygulama* from Software team: an epic with a task and its sub-tasks, and a bug.
+ * - *Orta boy proje* (300 items over three levels) and *Büyük proje* (5 000, the cap), made by SQL as the tests' worlds are
+ *   (`testing/projects-volume.ts`), the owner their lead, so a list and a board are seen at the size the frame budget holds.
+ *
+ * Every date is relative to the seed's day. Requests go through the routes as people, so the gates, depths, follows and notices
+ * are the product's own.
+ */
+import { sql } from '@purlay/db';
+import type { ProjectDetail, WorkItem, WorkItemComment } from '@purlay/types';
+import { systemClock } from '../../platform/clock';
+import { aProjectWorld, PROJECT_WORLDS, VOLUME_DAY_ZERO } from '../projects-volume';
+import type { PreviewContext, PreviewSeeder } from './context';
+import { VIEWER, type PreviewUsername } from './people';
+import { WORKSPACE_PLANS } from './workspaces';
+
+/** The day the seed runs on, in the server's terms: every date here counts from it. */
+const today = (): string => systemClock.now().toISOString().slice(0, 10);
+
+const dayFrom = (day: string, offset: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+
+interface Placed {
+  readonly projectId: string;
+  readonly path: string;
+}
+
+const item = async (
+  context: PreviewContext,
+  who: PreviewUsername,
+  at: Placed,
+  body: Readonly<Record<string, unknown>>,
+): Promise<WorkItem> =>
+  (await context.expectOk(who, 'POST', at.path, { projectId: at.projectId, ...body })) as WorkItem;
+
+const mention = (context: PreviewContext, username: PreviewUsername): string => {
+  const person = context.people.get(username);
+  if (person === undefined) throw new Error(`${username} is not in the preview`);
+  return `<@${person.userId}>`;
+};
+
+export const seedWork: PreviewSeeder = async (context) => {
+  const workspace = context.workspaces.get(WORKSPACE_PLANS.onizleme.slug);
+  const owner = context.people.get(VIEWER);
+  if (workspace === undefined || owner === undefined)
+    throw new Error('the preview’s work is seeded into Önizleme Atölyesi, by its owner');
+  const projects = `/api/workspaces/${workspace.id}/projects`;
+  const path = `/api/workspaces/${workspace.id}/work-items`;
+  const start = today();
+
+  const staged = (await context.expectOk(VIEWER, 'POST', projects, {
+    templateId: 'staged-delivery',
+    name: 'Müşteri kurulumu',
+    leadId: owner.userId,
+    startsOn: start,
+    dueOn: dayFrom(start, 98),
+  })) as ProjectDetail;
+  const firstStage = (
+    await context.database
+      .selectFrom('work_items')
+      .select('id')
+      .where('project_id', '=', staged.id)
+      .orderBy('due_on')
+      .limit(1)
+      .executeTakeFirstOrThrow()
+  ).id;
+  const inStaged = { projectId: staged.id, path };
+  const brief = await item(context, VIEWER, inStaged, {
+    title: 'İş 1 — Kapsam belgesi',
+    parentId: firstStage,
+    assigneeId: context.people.get('cagla')?.userId,
+    dueOn: dayFrom(start, 7),
+  });
+  await item(context, 'cagla', inStaged, {
+    title: 'ışık testi',
+    parentId: brief.id,
+    dueOn: dayFrom(start, 5),
+  });
+  await item(context, 'cagla', inStaged, {
+    title: 'Iğdır deposu ölçüleri',
+    parentId: brief.id,
+    dueOn: dayFrom(start, -2),
+  });
+  const kickoff = await item(context, 'ayse', inStaged, {
+    title: 'Açılış toplantısı',
+    parentId: firstStage,
+    assigneeId: context.people.get('gokhan')?.userId,
+    dueOn: dayFrom(start, 3),
+  });
+  await item(context, 'gokhan', inStaged, { title: 'Davet listesi', parentId: kickoff.id });
+  const comments = `${path}/${brief.id}/comments`;
+  const asked = (await context.expectOk(VIEWER, 'POST', comments, {
+    body: `${mention(context, 'cagla')} ölçüleri cuma gününe kadar ekleyebilir misiniz? 📐`,
+  })) as WorkItemComment;
+  await context.expectOk('cagla', 'POST', comments, {
+    body: `Tamam, ${mention(context, VIEWER)} — Iğdır için ışık testini de ekliyorum.`,
+  });
+  await context.expectOk('ilker', 'PUT', `${path}/${brief.id}/follow`);
+  if (asked.kind !== 'comment') throw new Error('a comment was not made');
+
+  const software = (await context.expectOk(VIEWER, 'POST', projects, {
+    templateId: 'software-team',
+    name: 'Mobil uygulama',
+    leadId: owner.userId,
+    dueOn: dayFrom(start, 45),
+  })) as ProjectDetail;
+  const typeOf = (name: string): string | undefined =>
+    software.types.find((type) => type.glyph === name)?.id;
+  const inSoftware = { projectId: software.id, path };
+  const epic = await item(context, VIEWER, inSoftware, {
+    title: 'Çevrimdışı çalışma',
+    typeId: typeOf('epic'),
+    dueOn: dayFrom(start, 30),
+  });
+  const sync = await item(context, 'emma', inSoftware, {
+    title: 'Sync queue',
+    typeId: typeOf('task'),
+    parentId: epic.id,
+    assigneeId: context.people.get('emma')?.userId,
+    dueOn: dayFrom(start, 14),
+  });
+  await item(context, 'emma', inSoftware, {
+    title: 'Retry with backoff',
+    typeId: typeOf('task'),
+    parentId: sync.id,
+  });
+  await item(context, 'oliver', inSoftware, {
+    title: 'Crash on İstanbul locale dates',
+    typeId: typeOf('bug'),
+    assigneeId: context.people.get('oliver')?.userId,
+  });
+
+  for (const [shape, name] of [
+    [PROJECT_WORLDS.typical, 'Orta boy proje — üç düzey'],
+    [PROJECT_WORLDS.large, 'Büyük proje — 5 000 iş'],
+  ] as const) {
+    const world = await aProjectWorld(context.database, shape, {
+      workspaceId: workspace.id,
+      ownerId: owner.userId,
+    });
+    await context.database
+      .updateTable('projects')
+      .set({ name, starts_on: start })
+      .where('id', '=', world.projectId)
+      .execute();
+    // The worlds are dated from a fixed day; here every date counts from the seed's, as the rest of the preview's do.
+    await sql`update work_items set due_on = due_on + (${start}::date - ${VOLUME_DAY_ZERO}::date)
+              where project_id = ${world.projectId} and due_on is not null`.execute(
+      context.database,
+    );
+  }
+};

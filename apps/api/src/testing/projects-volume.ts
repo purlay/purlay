@@ -38,7 +38,7 @@ export interface ProjectWorld {
 }
 
 /** Where a world's days count from; every due date is an offset from it. */
-const DAY_ZERO = '2026-12-01';
+export const VOLUME_DAY_ZERO = '2026-12-01';
 
 /**
  * A workspace with its owner and one project of `shape`, every item in it made in one statement. `into` names a workspace
@@ -184,7 +184,7 @@ export const aProjectWorld = async (
            case when depth = 1 then ${stage}::uuid else ${task}::uuid end,
            case when done then ${done}::uuid when n % 4 = 0 then ${doing}::uuid else ${toDo}::uuid end,
            case when parent is null then null else ${id('parent')} end,
-           depth, parent_depth, ${DAY_ZERO}::date + due_offset,
+           depth, parent_depth, ${VOLUME_DAY_ZERO}::date + due_offset,
            case when done then timestamptz '2026-11-20T09:00:00Z' end,
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second'

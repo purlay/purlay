@@ -1,0 +1,200 @@
+/**
+ * Projects at the sizes the budgets name (design §6.23): a typical project of 300 items and a large one of 5 000, the
+ * per-project cap (D-366), over three levels — stages, their tasks, the tasks' sub-tasks — made by SQL in one statement, never
+ * through requests, so a file builds its world in a moment and a test changes only its own rows.
+ *
+ * Every invariant of the service holds in the world: a stage holds tasks and is open; a task is done only when every sub-task
+ * under it is; a done item carries its finishing moment; depths and parents' depths agree. Titles are Turkish and English, with
+ * dotted and dotless letters, so a sort or a find over them reads real words.
+ */
+import { sql, type Executor } from '@purlay/db';
+import { aUniqueSlug, aUserRow } from './users';
+
+/** How a world is cut: stages, tasks under each, sub-tasks under each task. */
+export interface WorldShape {
+  readonly stages: number;
+  readonly tasks: number;
+  readonly subTasks: number;
+}
+
+/** 6 + 42 + 252 = 300 items, and 8 + 384 + 4 608 = 5 000. */
+export const PROJECT_WORLDS = {
+  typical: { stages: 6, tasks: 7, subTasks: 6 },
+  large: { stages: 8, tasks: 48, subTasks: 12 },
+} as const satisfies Record<string, WorldShape>;
+
+/** How many items a shape makes. */
+export const itemsOf = (shape: WorldShape): number =>
+  shape.stages + shape.stages * shape.tasks + shape.stages * shape.tasks * shape.subTasks;
+
+export interface ProjectWorld {
+  readonly workspaceId: string;
+  /** The workspace's owner, the project's lead and the maker of every item. */
+  readonly ownerId: string;
+  readonly projectId: string;
+  readonly types: { readonly stage: string; readonly task: string };
+  readonly statuses: { readonly toDo: string; readonly doing: string; readonly done: string };
+  readonly items: number;
+}
+
+/** Where a world's days count from; every due date is an offset from it. */
+const DAY_ZERO = '2026-12-01';
+
+/**
+ * A workspace with its owner and one project of `shape`, every item in it made in one statement. `into` names a workspace
+ * already made (its owner is then `owner`), so two projects can share one, as the per-workspace caps need.
+ */
+export const aProjectWorld = async (
+  executor: Executor,
+  shape: WorldShape,
+  into?: { readonly workspaceId: string; readonly ownerId: string },
+): Promise<ProjectWorld> => {
+  let workspaceId = into?.workspaceId;
+  let ownerId = into?.ownerId;
+  if (workspaceId === undefined || ownerId === undefined) {
+    const owner = await aUserRow(executor, 'volume');
+    ownerId = owner.userId;
+    const workspace = await executor
+      .insertInto('workspaces')
+      .values({ name: 'Hacim', slug: aUniqueSlug('volume') })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    workspaceId = workspace.id;
+    await executor
+      .insertInto('workspace_members')
+      .values({ workspace_id: workspaceId, user_id: ownerId, role: 'owner' })
+      .execute();
+  }
+  const project = await executor
+    .insertInto('projects')
+    .values({
+      id: crypto.randomUUID(),
+      workspace_id: workspaceId,
+      name: 'Büyük proje — İş akışı',
+      lead_id: ownerId,
+      created_by: ownerId,
+      template_name: 'Staged delivery',
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const projectId = project.id;
+  const [stage, task] = (
+    await executor
+      .insertInto('project_types')
+      .values([
+        {
+          id: crypto.randomUUID(),
+          workspace_id: workspaceId,
+          project_id: projectId,
+          name: 'Aşama',
+          position: 0,
+          glyph: 'stage',
+          contains: true,
+        },
+        {
+          id: crypto.randomUUID(),
+          workspace_id: workspaceId,
+          project_id: projectId,
+          name: 'Task',
+          position: 1,
+          glyph: 'task',
+          contains: false,
+        },
+      ])
+      .returning('id')
+      .execute()
+  ).map((row) => row.id);
+  const [toDo, doing, done] = (
+    await executor
+      .insertInto('project_statuses')
+      .values([
+        {
+          id: crypto.randomUUID(),
+          workspace_id: workspaceId,
+          project_id: projectId,
+          name: 'Yapılacak',
+          position: 0,
+          category: 'open',
+        },
+        {
+          id: crypto.randomUUID(),
+          workspace_id: workspaceId,
+          project_id: projectId,
+          name: 'In progress',
+          position: 1,
+          category: 'open',
+        },
+        {
+          id: crypto.randomUUID(),
+          workspace_id: workspaceId,
+          project_id: projectId,
+          name: 'Bitti',
+          position: 2,
+          category: 'done',
+        },
+      ])
+      .returning('id')
+      .execute()
+  ).map((row) => row.id);
+  if (stage === undefined || task === undefined) throw new Error('the world has no types');
+  if (toDo === undefined || doing === undefined || done === undefined)
+    throw new Error('the world has no statuses');
+
+  // Ids from the project's own, so a parent is named by arithmetic: the item's number in the last twelve hex digits.
+  const prefix = projectId.slice(0, 24);
+  const id = (n: string): ReturnType<typeof sql> =>
+    sql`(${prefix} || lpad(to_hex(${sql.raw(n)}), 12, '0'))::uuid`;
+  // Whole numbers of a shape this file defines, written into the statement as literals so the arithmetic is typed.
+  const { stages, tasks, subTasks } = shape;
+  // Stage s is item s (1..stages); task t of stage s is item stages + (s-1)*tasks + t; sub-task u of that task follows all
+  // tasks. A task whose number is a multiple of five is done with every sub-task under it; one sub-task in three of the
+  // others is done too, so a board's columns all hold cards.
+  await sql`
+    with stage_rows as (
+      select s, null::int as parent, 1 as depth, null::int as parent_depth, s as n,
+             false as done, s * 14 as due_offset,
+             'Aşama ' || s || case s % 3 when 0 then ' — Onay' when 1 then ' — Plan' else ' — Delivery' end as title
+      from generate_series(1, ${sql.lit(stages)}) as s
+    ), task_rows as (
+      select s, s as parent, 2 as depth, 1 as parent_depth,
+             ${sql.lit(stages)} + (s - 1) * ${sql.lit(tasks)} + t as n,
+             ((s - 1) * ${sql.lit(tasks)} + t) % 5 = 0 as done,
+             s * 14 - (t % 7) as due_offset,
+             case t % 4 when 0 then 'İş ' || t when 1 then 'ışık testi ' || t when 2 then 'Iğdır kurulumu ' || t
+                        else 'Review ' || t end as title
+      from generate_series(1, ${sql.lit(stages)}) as s, generate_series(1, ${sql.lit(tasks)}) as t
+    ), sub_rows as (
+      select ${sql.lit(stages)} + (s - 1) * ${sql.lit(tasks)} + t as parent, 3 as depth, 2 as parent_depth,
+             ${sql.lit(stages)} + ${sql.lit(stages)} * ${sql.lit(tasks)} + ((s - 1) * ${sql.lit(tasks)} + t - 1) * ${sql.lit(subTasks)} + u as n,
+             ((s - 1) * ${sql.lit(tasks)} + t) % 5 = 0 or u % 3 = 0 as done,
+             s * 14 - (t % 7) - (u % 3) as due_offset,
+             case u % 3 when 0 then 'Alt iş ' || u when 1 then 'Check ' || u else 'Şema ' || u end as title
+      from generate_series(1, ${sql.lit(stages)}) as s, generate_series(1, ${sql.lit(tasks)}) as t,
+           generate_series(1, ${sql.lit(subTasks)}) as u
+    ), rows as (
+      select parent, depth, parent_depth, n, done, due_offset, title from stage_rows
+      union all select parent, depth, parent_depth, n, done, due_offset, title from task_rows
+      union all select parent, depth, parent_depth, n, done, due_offset, title from sub_rows
+    )
+    insert into work_items (id, workspace_id, title, state, created_by, assignee_id, project_id, type_id, status_id,
+                            parent_id, depth, parent_depth, due_on, completed_at, created_at, updated_at)
+    select ${id('n')}, ${workspaceId}, title,
+           (case when done then 'done' else 'open' end)::work_item_state,
+           ${ownerId}, case when n % 2 = 0 then ${ownerId}::uuid end, ${projectId},
+           case when depth = 1 then ${stage}::uuid else ${task}::uuid end,
+           case when done then ${done}::uuid when n % 4 = 0 then ${doing}::uuid else ${toDo}::uuid end,
+           case when parent is null then null else ${id('parent')} end,
+           depth, parent_depth, ${DAY_ZERO}::date + due_offset,
+           case when done then timestamptz '2026-11-20T09:00:00Z' end,
+           timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
+           timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second'
+    from rows`.execute(executor);
+  return {
+    workspaceId,
+    ownerId,
+    projectId,
+    types: { stage, task },
+    statuses: { toDo, doing, done },
+    items: itemsOf(shape),
+  };
+};

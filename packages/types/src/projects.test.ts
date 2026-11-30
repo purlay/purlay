@@ -21,6 +21,8 @@ import {
   WORK_ITEM_BODY_MAX,
   WORK_ITEM_TITLE_MAX,
   WORK_ITEMS_PER_PROJECT_MAX,
+  WORK_ITEM_DEPTH_MAX,
+  ESTIMATE_MAX_MINUTES,
   WORK_ITEMS_PER_WORKSPACE_MAX,
   PROJECT_SHAPE_NAME_MAX,
   PROJECTS_FACTS,
@@ -37,7 +39,9 @@ describe('the limits of projects', () => {
   test('each has the one value the design sets', () => {
     expect(PROJECTS_PER_WORKSPACE_MAX).toBe(500);
     expect(WORK_ITEMS_PER_WORKSPACE_MAX).toBe(50_000);
-    expect(WORK_ITEMS_PER_PROJECT_MAX).toBe(2_000);
+    expect(WORK_ITEMS_PER_PROJECT_MAX).toBe(5_000);
+    expect(WORK_ITEM_DEPTH_MAX).toBe(3);
+    expect(ESTIMATE_MAX_MINUTES).toBe(59_940);
     expect(TEMPLATES_PER_WORKSPACE_MAX).toBe(50);
     expect(TYPES_PER_PROJECT_MAX).toBe(12);
     expect(STATUSES_PER_PROJECT_MAX).toBe(12);
@@ -98,7 +102,12 @@ describe('a work item on the wire', () => {
       typeId: null,
       statusId: null,
       parentId: null,
+      depth: 1,
+      startsOn: null,
       dueOn: null,
+      estimateMinutes: null,
+      remainingMinutes: null,
+      completedAt: null,
     };
     expect(Value.Check(WorkItem, item)).toBe(true);
     const withStatus: Record<string, unknown> = { ...item, status: 'open' };
@@ -120,10 +129,22 @@ describe('a work item on the wire', () => {
       typeId: ID,
       statusId: ID,
       parentId: ID,
+      depth: 3,
+      startsOn: '2028-02-01',
       dueOn: '2028-02-29',
+      estimateMinutes: 90,
+      remainingMinutes: 30,
+      completedAt: null,
     };
     expect(Value.Check(WorkItem, placed)).toBe(true);
     expect(Value.Check(WorkItem, { ...placed, dueOn: '2026-02-30' })).toBe(false);
+    // Three levels at most, and no fraction of a minute.
+    expect(Value.Check(WorkItem, { ...placed, depth: 4 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, depth: 0 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, estimateMinutes: 1.5 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, completedAt: '2028-02-29T10:00:00.000Z' })).toBe(
+      true,
+    );
   });
 
   test('a new item may be made in a project, with its type, status, parent and due day', () => {
@@ -279,9 +300,10 @@ describe('a project on the wire', () => {
     expect(Value.Check(TemplateDefinition, { ...definition, version: 2 })).toBe(false);
   });
 
-  test('the glyphs a type may have are the ones the database lets a type hold', () => {
+  test('the glyphs a type may have are the ones the database lets a type hold, the epic among them', () => {
+    // The last migration that wrote the check: `0006` widened `0003`'s with the epic.
     const migration = readFileSync(
-      'packages/db/migrations/projects/0003_projects_tables.sql',
+      'packages/db/migrations/projects/0006_projects_depth.sql',
       'utf8',
     );
     const known = /CHECK \(glyph IN \(([^)]*)\)\)/.exec(migration)?.[1] ?? '';

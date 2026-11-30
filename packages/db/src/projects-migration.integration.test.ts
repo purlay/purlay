@@ -6,7 +6,8 @@
  * "As the last release left it" is made by the issues set itself, kept as a fixture (`testing/retired-issues-set/`, exact
  * copies of the files the release shipped), recorded under the names the release recorded.
  */
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Kysely, PostgresDialect, sql } from 'kysely';
@@ -377,7 +378,7 @@ describe("integration: an item's place in a project", () => {
     return db;
   };
 
-  /** Inserts an item of the first project's workspace; each part of its place may be left out. */
+  /** Inserts an item of the first project's workspace; each part of its place may be left out. A child is at depth 2. */
   const anItem = (
     db: Kysely<unknown>,
     place: {
@@ -388,9 +389,10 @@ describe("integration: an item's place in a project", () => {
       readonly parent?: string;
     },
   ): Promise<unknown> =>
-    sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id)
+    sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth)
         values (${place.id ?? crypto.randomUUID()}, ${WORKSPACE}, 'İş', ${place.project ?? null},
-                ${place.type ?? null}, ${place.status ?? null}, ${place.parent ?? null})`.execute(
+                ${place.type ?? null}, ${place.status ?? null}, ${place.parent ?? null},
+                ${place.parent === undefined ? 1 : 2}, ${place.parent === undefined ? null : 1})`.execute(
       db,
     );
 
@@ -471,14 +473,22 @@ describe("integration: an item's place in a project", () => {
   );
 
   test(
-    'a type has one of the item glyphs',
+    'a type has one of the item glyphs, the epic among them',
     async () => {
       const db = await twoProjects();
       try {
         expect(
           await refusal(
             sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains)
-                values (${crypto.randomUUID()}, ${WORKSPACE}, ${FIRST}, 'Epik', 2, 'epic', false)`.execute(
+                values (${crypto.randomUUID()}, ${WORKSPACE}, ${FIRST}, 'Epik', 2, 'epic', true)`.execute(
+              db,
+            ),
+          ),
+        ).toBe('none');
+        expect(
+          await refusal(
+            sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains)
+                values (${crypto.randomUUID()}, ${WORKSPACE}, ${FIRST}, 'Saga', 3, 'saga', false)`.execute(
               db,
             ),
           ),
@@ -571,3 +581,232 @@ describe("integration: an item's place in a project", () => {
     MIGRATING_MS,
   );
 });
+
+describe('integration: three levels, a start, an estimate and a finish (D-366)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b001';
+  const PROJECT = '00000000-0000-7000-8000-00000000c001';
+  const STAGE_TYPE = '00000000-0000-7000-8000-00000000d102';
+  const TASK_TYPE = '00000000-0000-7000-8000-00000000d101';
+  const OPEN = '00000000-0000-7000-8000-00000000e101';
+  const DONE = '00000000-0000-7000-8000-00000000e102';
+  const STAGE = '00000000-0000-7000-8000-00000000f001';
+  const CHILD = '00000000-0000-7000-8000-00000000f002';
+  const LOOSE_DONE = '00000000-0000-7000-8000-00000000f003';
+
+  /** The projects set as the first milestone left it: its files up to `0005`, under the set's own id. */
+  const firstMilestone = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0005-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^000[1-5]_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** A database at `0005` with a stage holding a task, and a done item with no project edited after it was done. */
+  const beforeDepth = async (): Promise<Kysely<unknown>> => {
+    const db = await scratch();
+    await migrated(db, [...setsNamedBy('chat'), firstMilestone()]);
+    await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
+      db,
+    );
+    await sql`insert into projects (id, workspace_id, name) values (${PROJECT}, ${WORKSPACE}, 'Proje')`.execute(
+      db,
+    );
+    await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains) values
+        (${TASK_TYPE}, ${WORKSPACE}, ${PROJECT}, 'Görev', 0, 'task', false),
+        (${STAGE_TYPE}, ${WORKSPACE}, ${PROJECT}, 'Aşama', 1, 'stage', true)`.execute(db);
+    await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category) values
+        (${OPEN}, ${WORKSPACE}, ${PROJECT}, 'Yapılacak', 0, 'open'),
+        (${DONE}, ${WORKSPACE}, ${PROJECT}, 'Bitti', 1, 'done')`.execute(db);
+    await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, state, updated_at)
+        values (${STAGE}, ${WORKSPACE}, 'Onay Aşaması', ${PROJECT}, ${STAGE_TYPE}, ${OPEN}, null, 'open', now()),
+               (${CHILD}, ${WORKSPACE}, 'İş 1', ${PROJECT}, ${TASK_TYPE}, ${OPEN}, ${STAGE}, 'open', now()),
+               (${LOOSE_DONE}, ${WORKSPACE}, 'ışık testi', null, null, null, null, 'done',
+                '2026-11-20T10:00:00Z')`.execute(db);
+    return db;
+  };
+
+  const rows = async (
+    db: Kysely<unknown>,
+  ): Promise<
+    readonly {
+      id: string;
+      depth: number;
+      parent_depth: number | null;
+      completed_at: string | null;
+    }[]
+  > =>
+    (
+      await sql<{
+        id: string;
+        depth: number;
+        parent_depth: number | null;
+        completed_at: string | null;
+      }>`
+        select id, depth, parent_depth, to_char(completed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI') as completed_at
+        from work_items order by id`.execute(db)
+    ).rows;
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  test(
+    'an upgraded database gives each item its depth, and a done item its finish from its last change',
+    async () => {
+      const db = await beforeDepth();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await rows(db)).toEqual([
+          { id: STAGE, depth: 1, parent_depth: null, completed_at: null },
+          { id: CHILD, depth: 2, parent_depth: 1, completed_at: null },
+          { id: LOOSE_DONE, depth: 1, parent_depth: null, completed_at: '2026-11-20T10:00' },
+        ]);
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect((await rows(db)).map((row) => row.depth)).toEqual([1, 2, 1]);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'a child’s title is written between every statement of the upgrade, the backfill’s among them, and each write succeeds',
+    async () => {
+      const db = await beforeDepth();
+      const writer = open(lastScratch());
+      try {
+        const said: string[] = [];
+        for (const name of [
+          '0006_projects_depth',
+          '0007_projects_depth_indexes',
+          '0008_projects_depth_key',
+        ]) {
+          const file = readFileSync(
+            join(import.meta.dir, `../migrations/projects/${name}.sql`),
+            'utf8',
+          );
+          for (const [index, statement] of splitStatements(file).entries()) {
+            await sql.raw(statement).execute(db);
+            said.push(
+              await refusal(
+                sql`update work_items set title = ${`İş 1 · ${name} ${String(index)}`} where id = ${CHILD}`.execute(
+                  writer,
+                ),
+              ),
+            );
+          }
+        }
+        expect(said.length).toBeGreaterThan(10);
+        expect(said.filter((outcome) => outcome !== 'none')).toEqual([]);
+        expect((await rows(db)).find((row) => row.id === CHILD)).toMatchObject({
+          depth: 2,
+          parent_depth: 1,
+        });
+      } finally {
+        await writer.destroy();
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'no row is at depth four, and a child whose depth is not its parent’s plus one does not commit',
+    async () => {
+      const db = await beforeDepth();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        const grandchild = '00000000-0000-7000-8000-00000000f004';
+        const insert = (
+          id: string,
+          parent: string,
+          depth: number,
+          parentDepth: number,
+          executor: Kysely<unknown> = db,
+        ): Promise<unknown> =>
+          sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth)
+              values (${id}, ${WORKSPACE}, 'Alt iş', ${PROJECT}, ${TASK_TYPE}, ${OPEN}, ${parent}, ${depth}, ${parentDepth})`.execute(
+            executor,
+          );
+        expect(await refusal(insert(grandchild, CHILD, 3, 2))).toBe('none');
+        // Depth four: the range check, at once.
+        expect(
+          await refusal(insert('00000000-0000-7000-8000-00000000f005', grandchild, 4, 3)),
+        ).toBe(CHECK_VIOLATION_CODE);
+        // A depth and a parent's depth that agree with each other but not with the parent: the deferred key, at commit.
+        expect(
+          await refusal(
+            db.transaction().execute(async (trx) => {
+              await insert('00000000-0000-7000-8000-00000000f006', STAGE, 3, 2, trx);
+            }),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        // A parent's depth that is not the child's less one: the check, at once.
+        expect(await refusal(insert('00000000-0000-7000-8000-00000000f007', STAGE, 3, 1))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        // A root that says it has a depth of two.
+        expect(
+          await refusal(
+            sql`insert into work_items (id, workspace_id, title, depth) values
+                (${crypto.randomUUID()}, ${WORKSPACE}, 'Kök', 2)`.execute(db),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        // A whole branch moved in one transaction, its depths rewritten together: checked when whole, at the commit.
+        const otherStage = '00000000-0000-7000-8000-00000000f008';
+        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id)
+            values (${otherStage}, ${WORKSPACE}, 'Teslim', ${PROJECT}, ${STAGE_TYPE}, ${OPEN})`.execute(
+          db,
+        );
+        expect(
+          await refusal(
+            db.transaction().execute(async (trx) => {
+              await sql`update work_items set parent_id = ${otherStage} where id = ${CHILD}`.execute(
+                trx,
+              );
+            }),
+          ),
+        ).toBe('none');
+        // A start after the due day, and an estimate past 999 hours.
+        expect(
+          await refusal(
+            sql`update work_items set starts_on = '2026-12-10', due_on = '2026-12-01' where id = ${STAGE}`.execute(
+              db,
+            ),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            sql`update work_items set estimate_minutes = 59941 where id = ${STAGE}`.execute(db),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            sql`update work_items set estimate_minutes = 59940, remaining_minutes = 0 where id = ${STAGE}`.execute(
+              db,
+            ),
+          ),
+        ).toBe('none');
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
+const CHECK_VIOLATION_CODE = '23514';
+const FOREIGN_KEY_VIOLATION_CODE = '23503';

@@ -1036,12 +1036,18 @@ export interface WebhookDeliveryAttempts {
 export interface WorkItems {
   assignee_id: string | null;
   body: Generated<string>;
+  completed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  depth: Generated<number>;
   due_on: Timestamp | null;
+  estimate_minutes: number | null;
   id: string;
+  parent_depth: number | null;
   parent_id: string | null;
   project_id: string | null;
+  remaining_minutes: number | null;
+  starts_on: Timestamp | null;
   state: Generated<WorkItemState>;
   status_id: string | null;
   title: string;

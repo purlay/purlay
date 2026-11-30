@@ -23,7 +23,12 @@ const item: WorkItem = {
   typeId: null,
   statusId: null,
   parentId: null,
+  depth: 1,
+  startsOn: null,
   dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
 };
 
 interface Call {

@@ -187,6 +187,9 @@ const anItem = async (
       state: spec.done === true ? 'done' : 'open',
       due_on: spec.dueOn ?? null,
       parent_id: spec.parentId ?? null,
+      // A stage's item, one level below it.
+      depth: spec.parentId === undefined ? 1 : 2,
+      parent_depth: spec.parentId === undefined ? null : 1,
       assignee_id: spec.assigneeId ?? null,
       created_at: now,
     })

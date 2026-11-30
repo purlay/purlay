@@ -15,8 +15,18 @@ import { FromClient, Timestamp, Uuid } from './models';
 export const PROJECTS_PER_WORKSPACE_MAX = 500;
 /** Every item of every project and every item with none (quota kind `projects:items`): `409 WORK_ITEMS_LIMIT`. */
 export const WORK_ITEMS_PER_WORKSPACE_MAX = 50_000;
-/** Bounds a board and a gate's count of children: `409 PROJECT_ITEMS_LIMIT`. */
-export const WORK_ITEMS_PER_PROJECT_MAX = 2_000;
+/**
+ * Bounds a project's snapshot, a board and a gate's count of children: `409 PROJECT_ITEMS_LIMIT`. 5 000 by the owner's answer
+ * (D-366, 2026-11-30; it was 2 000): every per-project read is held to it (design §6.23).
+ */
+export const WORK_ITEMS_PER_PROJECT_MAX = 5_000;
+/**
+ * How deep items nest (D-366, design §6.11): a stage, its tasks, their sub-tasks. A make or a move past it is
+ * `409 DEPTH_LIMIT`; the database's checks and its deferred key on `depth` are the backstop.
+ */
+export const WORK_ITEM_DEPTH_MAX = 3;
+/** The longest estimate or remaining, in minutes: 999 hours. An item larger than that is a project (design §6.19). */
+export const ESTIMATE_MAX_MINUTES = 59_940;
 /** A workspace's own templates: `409 TEMPLATES_LIMIT`. */
 export const TEMPLATES_PER_WORKSPACE_MAX = 50;
 /** A board of more than twelve columns is not a board: `409 PROJECT_SHAPE_LIMIT`. */
@@ -71,9 +81,24 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
   projectId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   typeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   statusId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
-  /** The container it sits in, an item of the same project. */
+  /** The item it sits under, an item of the same project. */
   parentId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  /** 1 with no parent, its parent's plus one otherwise, at most `WORK_ITEM_DEPTH_MAX`. */
+  depth: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: WORK_ITEM_DEPTH_MAX }),
+  startsOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  /** Whole minutes; `null` for none given. */
+  estimateMinutes: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+    /* @__PURE__ */ Type.Null(),
+  ]),
+  /** Whole minutes a person set by hand; `null` while it is derived from the estimate (design §6.13). */
+  remainingMinutes: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+    /* @__PURE__ */ Type.Null(),
+  ]),
+  /** When it reached done; `null` while it is open. Items done before three levels carry an approximate one. */
+  completedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
 });
 export type WorkItem = Static<typeof WorkItem>;
 
@@ -199,9 +224,17 @@ export const PROJECT_NAME_MAX = 120;
 export const PROJECT_DESCRIPTION_MAX = 10_000;
 /**
  * What a type is drawn as, one glyph each; the database holds a type to the same list (`project_types_glyph_known`, in
- * projects' migration `0003`).
+ * projects' migration `0003`, widened with `epic` by `0006`).
  */
-export const WORK_ITEM_GLYPHS = ['item', 'task', 'bug', 'milestone', 'stage', 'document'] as const;
+export const WORK_ITEM_GLYPHS = [
+  'item',
+  'task',
+  'bug',
+  'milestone',
+  'stage',
+  'document',
+  'epic',
+] as const;
 export const WorkItemGlyph = /* @__PURE__ */ Type.Union(
   WORK_ITEM_GLYPHS.map((glyph) => /* @__PURE__ */ Type.Literal(glyph)),
 );

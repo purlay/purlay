@@ -47,6 +47,12 @@ const tables = [
       type_id: 'export',
       status_id: 'export',
       parent_id: 'export',
+      depth: 'export',
+      parent_depth: 'export',
+      starts_on: 'export',
+      estimate_minutes: 'export',
+      remaining_minutes: 'export',
+      completed_at: 'export',
       due_on: 'export',
       // Another person's on one row or the other: who an item was given to, and who made one given to them.
       assignee_id: 'omit',

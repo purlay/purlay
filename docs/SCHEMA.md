@@ -3099,6 +3099,17 @@ order and two rows swap their positions on the way. A template is one JSONB docu
 read whole and copied whole. Every table keys to its workspace and is emptied by name in the purge, as `work_items` is;
 the people a row names outlive their rows as `NULL`.
 
+**Three levels, dates and estimates** (`projects/0006`–`0008`, D-366, design §6.11, §6.13, §6.18). An item has a `depth`: 1
+with no parent, its parent's plus one otherwise, at most 3. `parent_depth` is written beside `parent_id`, and a key from
+`(project_id, parent_id, parent_depth)` to the parent's `(project_id, id, depth)`, checked at the commit, holds a child to its
+parent's depth plus one, so no row is at depth 4 and a move that rewrites a branch's depths in one statement is judged whole.
+The service refuses first (`409 DEPTH_LIMIT`); the key is the backstop. An item may have a start (`starts_on`, not after its
+due day), an estimate and a remaining in whole minutes (at most 999 hours each; a `NULL` remaining is derived), and the moment
+it reached done (`completed_at`): items done before `0006` carry their `updated_at` there, which is approximate (`DATA.md`).
+Upgrading was batched: the columns with no check, then the backfill a batch at a time, then the checks NOT VALID and
+validated, so a write to a child row during the upgrade never meets a check its row does not yet satisfy. An image older than
+`0006` can read the table but cannot write a sub-item, as it writes no `depth` (design §6.18).
+
 ```sql
 CREATE TYPE work_item_state AS ENUM ('open', 'done');
 
@@ -3118,6 +3129,13 @@ CREATE TABLE work_items (
     status_id    UUID,
     parent_id    UUID,
     due_on       DATE,
+    -- projects/0006: three levels, a start, an estimate, a remaining and the finish, outside a transaction
+    depth             SMALLINT NOT NULL DEFAULT 1,
+    parent_depth      SMALLINT,
+    completed_at      TIMESTAMPTZ,
+    starts_on         DATE,
+    estimate_minutes  INTEGER,
+    remaining_minutes INTEGER,
     -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
     CONSTRAINT work_items_project_shape
         CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
@@ -3130,7 +3148,19 @@ CREATE TABLE work_items (
     CONSTRAINT work_items_project_id_status_id_fkey
         FOREIGN KEY (project_id, status_id) REFERENCES project_statuses(project_id, id),
     CONSTRAINT work_items_project_id_parent_id_fkey
-        FOREIGN KEY (project_id, parent_id) REFERENCES work_items(project_id, id) ON DELETE CASCADE
+        FOREIGN KEY (project_id, parent_id) REFERENCES work_items(project_id, id) ON DELETE CASCADE,
+    -- projects/0006: added NOT VALID after the backfill, then validated
+    CONSTRAINT work_items_depth_range CHECK (depth BETWEEN 1 AND 3),
+    CONSTRAINT work_items_depth_root CHECK ((parent_id IS NULL) = (depth = 1)),
+    CONSTRAINT work_items_parent_depth_given CHECK ((parent_id IS NULL) = (parent_depth IS NULL)),
+    CONSTRAINT work_items_parent_depth_above CHECK (parent_depth IS NULL OR parent_depth = depth - 1),
+    CONSTRAINT work_items_dates_in_order CHECK (starts_on IS NULL OR due_on IS NULL OR due_on >= starts_on),
+    CONSTRAINT work_items_estimate_range CHECK (estimate_minutes IS NULL OR estimate_minutes BETWEEN 0 AND 59940),
+    CONSTRAINT work_items_remaining_range CHECK (remaining_minutes IS NULL OR remaining_minutes BETWEEN 0 AND 59940),
+    -- projects/0008: a child's depth is its parent's plus one, checked at the commit
+    CONSTRAINT work_items_parent_depth_fkey
+        FOREIGN KEY (project_id, parent_id, parent_depth) REFERENCES work_items(project_id, id, depth)
+        DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
@@ -3148,6 +3178,12 @@ CREATE INDEX idx_work_items_project_due   ON work_items (project_id, due_on, id)
 CREATE INDEX idx_work_items_parent        ON work_items (parent_id) WHERE parent_id IS NOT NULL;
 CREATE INDEX idx_work_items_type          ON work_items (type_id) WHERE type_id IS NOT NULL;
 CREATE INDEX idx_work_items_status        ON work_items (status_id) WHERE status_id IS NOT NULL;
+-- projects/0007, built CONCURRENTLY: the unique index the depth key names; the item's workspace for every row that hangs
+-- off an item (the old (workspace_id, id DESC) stays: the list of items with no project pages by it); the board
+CREATE UNIQUE INDEX idx_work_items_project_item_depth ON work_items (project_id, id, depth);
+CREATE UNIQUE INDEX idx_work_items_workspace_item     ON work_items (workspace_id, id);
+CREATE INDEX idx_work_items_project_status_due        ON work_items (project_id, status_id, due_on, id)
+    WHERE project_id IS NOT NULL;
 
 CREATE TABLE projects (
     id            UUID PRIMARY KEY,                      -- UUIDv7 made by the application: the page's cursor
@@ -3178,8 +3214,8 @@ CREATE TABLE project_types (
     position     SMALLINT NOT NULL,
     glyph        TEXT NOT NULL,                          -- one of the contract's WORK_ITEM_GLYPHS
     contains     BOOLEAN NOT NULL DEFAULT false,         -- may contain other items, and so is a gate
-    CONSTRAINT project_types_glyph_known
-        CHECK (glyph IN ('item', 'task', 'bug', 'milestone', 'stage', 'document')),
+    CONSTRAINT project_types_glyph_known                 -- widened with 'epic' by projects/0006
+        CHECK (glyph IN ('item', 'task', 'bug', 'milestone', 'stage', 'document', 'epic')),
     UNIQUE (project_id, id),
     UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED
 );
@@ -4778,6 +4814,9 @@ projects/0002_projects_search.sql  work_items: the trigram indexes of the folded
 projects/0003_projects_tables.sql  projects, project_types, project_statuses, project_templates; work_items gains its place and the shape check, NOT VALID  (D-364)
 projects/0004_projects_indexes.sql work_items: the unique (project_id, id) and the indexes of My work, the overview, the calendar and a place; projects: the trigram index of the name; CONCURRENTLY  (D-364)
 projects/0005_projects_keys.sql    work_items: the keys to its project, type, status and parent, NOT VALID then validated, and the shape check validated; outside a transaction  (D-364)
+projects/0006_projects_depth.sql   work_items: depth, parent_depth, completed_at, starts_on, estimate_minutes, remaining_minutes; the batched backfill; their checks NOT VALID then validated; project_types' glyphs gain epic; outside a transaction  (D-366)
+projects/0007_projects_depth_indexes.sql  work_items: the unique (project_id, id, depth) and (workspace_id, id), and the board's (project_id, status_id, due_on, id); CONCURRENTLY  (D-366)
+projects/0008_projects_depth_key.sql      work_items: the deferred key from (project_id, parent_id, parent_depth) to the parent's depth, NOT VALID then validated  (D-366)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

@@ -75,17 +75,35 @@ const ITEM_COLUMNS = [
   'type_id',
   'status_id',
   'parent_id',
+  'depth',
+  'starts_on',
   'due_on',
+  'estimate_minutes',
+  'remaining_minutes',
+  'completed_at',
 ] as const;
 
-/** Where an item is: a project and its type, status and parent there, or none of them, and the state. */
+/** Where an item is: a project and its type, status and parent there, or none of them, its depth, and the state. */
 interface Place {
   readonly project_id: string | null;
   readonly type_id: string | null;
   readonly status_id: string | null;
   readonly parent_id: string | null;
+  /** 1 with no parent, the parent's plus one under one (D-366). */
+  readonly depth: number;
   readonly state: WorkItemState;
 }
+
+/** The columns a place is written as: the parent's depth beside the parent, which the depth key reads (`projects/0008`). */
+const placeColumns = (place: Place): Place & { readonly parent_depth: number | null } => ({
+  project_id: place.project_id,
+  type_id: place.type_id,
+  status_id: place.status_id,
+  parent_id: place.parent_id,
+  depth: place.depth,
+  parent_depth: place.parent_id === null ? null : place.depth - 1,
+  state: place.state,
+});
 
 interface ItemRow extends Place {
   readonly id: string;
@@ -95,7 +113,11 @@ interface ItemRow extends Place {
   readonly created_by: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
+  readonly starts_on: Date | null;
   readonly due_on: Date | null;
+  readonly estimate_minutes: number | null;
+  readonly remaining_minutes: number | null;
+  readonly completed_at: Date | null;
 }
 
 const toWorkItem = (row: ItemRow): WorkItem => ({
@@ -111,7 +133,12 @@ const toWorkItem = (row: ItemRow): WorkItem => ({
   typeId: row.type_id,
   statusId: row.status_id,
   parentId: row.parent_id,
+  depth: row.depth,
+  startsOn: dayOf(row.starts_on),
   dueOn: dayOf(row.due_on),
+  estimateMinutes: row.estimate_minutes,
+  remainingMinutes: row.remaining_minutes,
+  completedAt: row.completed_at?.toISOString() ?? null,
 });
 
 /** What a write did, for the caller to announce after the commit: the item, and the notices written with it. */
@@ -355,19 +382,20 @@ const requireParent = async (
   projectId: string,
   parentId: string,
   childHoldsOthers: boolean,
-): Promise<void> => {
+): Promise<number> => {
   if (childHoldsOthers)
     throw invalid('parentId', 'An item that holds others cannot sit inside another.');
   const parent = await transaction
     .selectFrom('work_items')
     .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
-    .select('project_types.contains')
+    .select(['project_types.contains', 'work_items.depth'])
     .where('work_items.id', '=', parentId)
     .where('work_items.project_id', '=', projectId)
     .forKeyShare()
     .executeTakeFirst();
   if (parent === undefined) throw invalid('parentId', 'Choose an item of the same project.');
   if (!parent.contains) throw invalid('parentId', 'Choose an item whose type holds others.');
+  return parent.depth + 1;
 };
 
 /**
@@ -428,7 +456,13 @@ const requireProjectInSight = async (
     );
 };
 
-const NO_PROJECT = { project_id: null, type_id: null, status_id: null, parent_id: null } as const;
+const NO_PROJECT = {
+  project_id: null,
+  type_id: null,
+  status_id: null,
+  parent_id: null,
+  depth: 1,
+} as const;
 
 /** The permission to change a project's lead without being it, and to pass any gate, as the manifest declares it. */
 export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
@@ -501,13 +535,16 @@ const placeOfNew = async (
       : statusOf(shape, input.statusId, 'statusId');
   if (type.contains && status.category === 'done')
     await requireGatekeeper(transaction, context, permissions, shape.projectId, MAKE_DONE_REFUSAL);
-  if (input.parentId !== undefined)
-    await requireParent(transaction, shape.projectId, input.parentId, type.contains);
+  const depth =
+    input.parentId === undefined
+      ? 1
+      : await requireParent(transaction, shape.projectId, input.parentId, type.contains);
   const place: Place = {
     project_id: shape.projectId,
     type_id: type.id,
     status_id: status.id,
     parent_id: input.parentId ?? null,
+    depth,
     state: status.category,
   };
   await requireOpenParent(transaction, null, place);
@@ -539,7 +576,7 @@ export const createWorkItem = async (
       created_by: context.userId,
       created_at: now,
       updated_at: now,
-      ...place,
+      ...placeColumns(place),
       due_on: input.dueOn ?? null,
     })
     .returning(ITEM_COLUMNS)
@@ -701,6 +738,8 @@ const moved = async (
     type_id: plan.typeId,
     status_id: plan.statusId,
     parent_id: plan.parentId,
+    // An item moves between projects only with nothing under it, and lands at the top (design §6.11).
+    depth: 1,
     state: plan.state,
   };
 };
@@ -742,14 +781,16 @@ const placeAfter = async (
     place = { ...place, status_id: status.id, state: status.category };
   }
   if (input.parentId !== undefined) {
-    if (input.parentId !== null)
-      await requireParent(
-        transaction,
-        projectId,
-        input.parentId,
-        holdsOthers(shape, place.type_id),
-      );
-    place = { ...place, parent_id: input.parentId };
+    const depth =
+      input.parentId === null
+        ? 1
+        : await requireParent(
+            transaction,
+            projectId,
+            input.parentId,
+            holdsOthers(shape, place.type_id),
+          );
+    place = { ...place, parent_id: input.parentId, depth };
   }
   await requireOpenParent(transaction, before, place);
   return place;
@@ -913,11 +954,7 @@ export const updateWorkItem = async (
     .updateTable('work_items')
     .set({
       ...changes,
-      project_id: place.project_id,
-      type_id: place.type_id,
-      status_id: place.status_id,
-      parent_id: place.parent_id,
-      state: place.state,
+      ...placeColumns(place),
       updated_at: clock.now(),
     })
     // By id alone: the row is this workspace's and locked above.

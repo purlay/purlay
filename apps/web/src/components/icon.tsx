@@ -77,6 +77,7 @@ import {
   FileText,
   FolderKanban,
   Flag,
+  Layers,
   Forward,
   GitMerge,
   GitPullRequest,
@@ -170,6 +171,7 @@ const itemGlyphs = {
   'item-milestone': Flag,
   'item-stage': ListChecks,
   'item-document': FileText,
+  'item-epic': Layers,
 } as const satisfies Record<`item-${WorkItemGlyph}`, unknown>;
 
 /** Meaning → glyph. The vocabulary of the interface's icons, in one place. */

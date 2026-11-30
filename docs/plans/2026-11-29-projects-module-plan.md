@@ -249,7 +249,7 @@ plan, kept as one task because the tree is green only once both halves have move
   (issues' manifest fields under the new id: routes `/api/workspaces/:workspaceId/work-items` and `…/work-items/**` only —
   every other route joins the manifest in the task that serves it, 1.8, 1.11 and 5.2, or `modules:smoke` and
   `route-ownership.test.ts` fail for a claimed path nothing serves; permission
-  `projects.delete-any`; notice kind `work_item_assigned`; search source `projects`; port `projects.records`; consumes
+  `projects.delete-any`; notice kind `work_item_assigned`; search sources `projects` and `work_items` (an item's hit names its project in `within`); port `projects.records`; consumes
   `core.member-left`), `apps/api/src/modules/audit/audit.ts` (`targetType` gains `work_item`, `project`, `template`; `issue`
   stays for history), `packages/types/src/{modules,find,errors,api,projects}.ts` (`ModuleId` loses `issues`; `FindTarget`
   swaps `issue` for `{ type: 'work_item', itemId }`; `ISSUE_NOT_FOUND`, `ISSUES_LIMIT` and the scaffold's exports leave;

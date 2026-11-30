@@ -1168,10 +1168,14 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
 - **Events and notifications.** A work item has no frame of its own; a client reads again. An assignment to somebody else tells
   the assignee, once, through the core's `NotificationSink` **inside the assignment's own transaction** (D-286): the notice is
   committed with the assignment or not at all, and the route announces it to the person's tabs (`INBOX_UPDATED`) after the
-  commit. One kind, `work_item_assigned`, declared in the manifest's `notifications`; it is `pushed` (a device is told, held while the
-  person is in Deep Work or their quiet hours; words in `notice-words.ts`, never the title) and `needsYou` (the inbox's dot counts
-  it; §10, 14j). A retitle, a state change, an
-  unassignment, an assignment to oneself and an item with nobody tell nobody.
+  commit. Four kinds are declared in the manifest's `notifications` (D-366): `work_item_assigned` and `work_item_mentioned` are
+  `pushed` (a device is told, held while the person is in Deep Work or their quiet hours; words in `notice-words.ts`, never the
+  title) and `needsYou` (the inbox's dot counts them; §10, 14j); `work_item_commented` and `work_item_status_changed` are inbox
+  lines for an item's followers (its maker, its assignee, whoever comments or is mentioned, whoever asks), the actor never, and
+  nobody whose access no longer reaches projects. A retitle, a move between open statuses, an unassignment, an assignment to
+  oneself and an item with nobody tell nobody; finishing or reopening an item tells its followers. An item's comments and its
+  followers are tables of the module's own (`projects/0009`): a member who leaves, or is erased, stops following; their comments
+  stay; both are purged and exported, the person's own in their export.
 - **Facts.** Projects consumes the core's `core.member-left` (`facts.ts`, D-355): a person who stops being a member is taken off the
   workspace's open work items, each on the trail as `work_item.assigned` with no actor, unless they may be given an item again by the time
   it is delivered; a finished item keeps its assignee. Its `outbox:consume` worker delivers it. It publishes `projects.item-status-changed`

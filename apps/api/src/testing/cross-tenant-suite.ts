@@ -295,6 +295,16 @@ const aTenant = async (
   });
   expect(item.status).toBe(201);
   const { id: itemId } = (await item.json()) as { id: string };
+  // A comment of it, to change and delete (D-366).
+  const comment = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/work-items/${itemId}/comments`,
+    cookie,
+    { body: 'Crossing' },
+  );
+  expect(comment.status).toBe(201);
+  const { id: commentId } = (await comment.json()) as { id: string };
   // A project of the workspace (D-364).
   const project = await call(db, 'POST', `/api/workspaces/${workspaceId}/projects`, cookie, {
     templateId: 'simple-list',
@@ -445,6 +455,7 @@ const aTenant = async (
     projectTypeId: projectType.id,
     projectToDoId: projectToDo.id,
     projectDoneId: projectDone.id,
+    commentId,
     webhookId,
     outgoingWebhookId,
     deliveryId,

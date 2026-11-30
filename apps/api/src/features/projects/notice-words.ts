@@ -10,10 +10,21 @@ const ASSIGNED = {
   tr: '{name} size bir iş atadı',
 } as const;
 
-export const projectsNoticeWords: NoticeWords = (kind, locale, actor, subjectId) =>
-  kind === 'work_item_assigned'
-    ? {
-        body: ASSIGNED[locale].replace('{name}', actor),
+const MENTIONED = {
+  en: '{name} mentioned you on an item',
+  tr: '{name} bir işte sizden bahsetti',
+} as const;
+
+/** The two kinds a device is told of (`pushed`): an assignment and a mention (D-366, design §6.21). */
+const PUSHED = { work_item_assigned: ASSIGNED, work_item_mentioned: MENTIONED } as const;
+
+export const projectsNoticeWords: NoticeWords = (kind, locale, actor, subjectId) => {
+  const words =
+    kind === 'work_item_assigned' || kind === 'work_item_mentioned' ? PUSHED[kind] : undefined;
+  return words === undefined
+    ? undefined
+    : {
+        body: words[locale].replace('{name}', actor),
         path: `projects/none?item=${encodeURIComponent(subjectId)}`,
-      }
-    : undefined;
+      };
+};

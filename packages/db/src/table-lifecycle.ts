@@ -287,4 +287,8 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
     { nobody: 'a project’s names, categories and order of its statuses' },
     'with-parent',
   ),
+  // An item's comments stay under an erased author, anonymised, as a message does; they go with their item (D-366).
+  work_item_comments: decided('anonymised', 'with-parent'),
+  // A follow is a person's live wish to be told: it goes with them, and with the item.
+  work_item_followers: decided('deleted', 'with-parent'),
 };

@@ -62,6 +62,12 @@ export const projectsFactConsumers: FactConsumers = {
         metadata: { from: payload.userId, to: '' },
       });
     }
+    // Their follows of the workspace's items go with them; their comments stay (design §6.21).
+    await transaction
+      .deleteFrom('work_item_followers')
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', payload.userId)
+      .execute();
     return 'done';
   }),
 };

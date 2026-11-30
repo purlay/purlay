@@ -41,13 +41,26 @@ export const TEMPLATE_DEFINITION_MAX_BYTES = 65_536;
 export const WORK_ITEM_TITLE_MAX = 200;
 /** The longest body, in characters: text as long as a long message. */
 export const WORK_ITEM_BODY_MAX = 10_000;
+/** The longest comment, in characters, as a body (D-366, design §6.19). */
+export const WORK_ITEM_COMMENT_MAX = 10_000;
+/** An item's comments, its finishing reasons not counted: `409 COMMENTS_LIMIT`. A longer talk is chat's. */
+export const COMMENTS_PER_ITEM_MAX = 1_000;
+/** An item's followers: `409 FOLLOWERS_LIMIT` for one asked for; a follow the product makes past it is skipped. */
+export const FOLLOWERS_PER_ITEM_MAX = 200;
+/** The people one comment mentions: more is `400 VALIDATION_FAILED` on `body`. */
+export const MENTIONS_PER_COMMENT_MAX = 20;
 
 /**
- * The kinds of notice projects writes to a person's inbox (D-286), declared in its manifest. An assignment is the only one. It is
- * `pushed`, since a device is told of it (D-286 §9), and `needsYou`, since the inbox's dot counts it.
+ * The kinds of notice projects writes to a person's inbox (D-286), declared in its manifest. An assignment and a mention are
+ * `pushed`, since a device is told of them (D-286 §9), and `needsYou`, since the inbox's dot counts them; a comment and a
+ * finish or a reopen are lines for an item's followers (D-366, design §6.21).
  */
 export const PROJECTS_NOTIFICATION_KINDS = [
   { type: 'work_item_assigned', needsYou: true, pushed: true, mailed: false },
+  // D-366, design §6.21: a mention needs the person; a comment and a finish or a reopen are lines in a follower's inbox.
+  { type: 'work_item_mentioned', needsYou: true, pushed: true, mailed: false },
+  { type: 'work_item_commented', needsYou: false, pushed: false, mailed: false },
+  { type: 'work_item_status_changed', needsYou: false, pushed: false, mailed: false },
 ] as const;
 
 /** Open or done: what every derived rule reads. A status in a project has one of the two as its category. */
@@ -257,6 +270,64 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
   { minProperties: 1 },
 );
 export type UpdateWorkItemRequest = Static<typeof UpdateWorkItemRequest>;
+
+/** What a comment is: one a person wrote, or the reason an item was finished over an open blocker (design §6.12). */
+export const WorkItemCommentKind = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.Literal('comment'),
+  /* @__PURE__ */ Type.Literal('override_reason'),
+]);
+export type WorkItemCommentKind = Static<typeof WorkItemCommentKind>;
+
+/**
+ * A comment of an item (D-366, design §6.16): plain text, a mention written in it as `<@` and a member's id and `>`, which the
+ * web draws as the person's name. `authorId` is `null` for an account deleted for good; an erased one stays, anonymised.
+ */
+export const WorkItemComment = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  itemId: Uuid,
+  kind: WorkItemCommentKind,
+  authorId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  body: /* @__PURE__ */ Type.String(),
+  createdAt: Timestamp,
+  /** When its author last changed it; `null` while it is as written. */
+  editedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
+});
+export type WorkItemComment = Static<typeof WorkItemComment>;
+
+/** `GET …/work-items/:itemId/comments` — oldest first, keyset on `id`; `nextCursor` is the next page's `after`. */
+export const WorkItemCommentPage = /* @__PURE__ */ Type.Object({
+  data: /* @__PURE__ */ Type.Array(WorkItemComment),
+  nextCursor: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+});
+export type WorkItemCommentPage = Static<typeof WorkItemCommentPage>;
+
+export const WorkItemCommentQuery = /* @__PURE__ */ FromClient({
+  after: /* @__PURE__ */ Type.Optional(Uuid),
+  limit: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Integer({
+      minimum: 1,
+      maximum: PAGE_LIMIT.max,
+      default: PAGE_LIMIT.default,
+    }),
+  ),
+});
+export type WorkItemCommentQuery = Static<typeof WorkItemCommentQuery>;
+
+const CommentBody = /* @__PURE__ */ Type.String({
+  minLength: 1,
+  maxLength: WORK_ITEM_COMMENT_MAX,
+  format: 'plain-text',
+});
+
+/** `POST …/work-items/:itemId/comments` and `PATCH …/work-item-comments/:commentId` — the comment's words. */
+export const WriteCommentRequest = /* @__PURE__ */ FromClient({ body: CommentBody });
+export type WriteCommentRequest = Static<typeof WriteCommentRequest>;
+
+/** `GET …/work-items/:itemId/follow` — whether the caller follows the item. */
+export const WorkItemFollow = /* @__PURE__ */ Type.Object({
+  following: /* @__PURE__ */ Type.Boolean(),
+});
+export type WorkItemFollow = Static<typeof WorkItemFollow>;
 
 /** The longest name of a project: one line, as the sidebar and the overview show it. */
 export const PROJECT_NAME_MAX = 120;

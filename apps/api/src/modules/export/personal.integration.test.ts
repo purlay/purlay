@@ -160,16 +160,31 @@ const footprint = async (
       then_level: 'all',
     })
     .execute();
-  // A work item they made, given to nobody.
+  // A work item they made, given to nobody, with their comment on it and their follow of it (D-366).
+  const item = messageId(next());
   await db
     .insertInto('work_items')
     .values({
-      id: messageId(next()),
+      id: item,
       workspace_id: room.workspaceId,
       title: `${words} item`,
       assignee_id: null,
       created_by: who.userId,
     })
+    .execute();
+  await db
+    .insertInto('work_item_comments')
+    .values({
+      id: messageId(next()),
+      workspace_id: room.workspaceId,
+      item_id: item,
+      author_id: who.userId,
+      body: `${words} comment`,
+    })
+    .execute();
+  await db
+    .insertInto('work_item_followers')
+    .values({ workspace_id: room.workspaceId, item_id: item, user_id: who.userId })
     .execute();
   // Stored as an upload is, so its key is the one production writes.
   const file = messageId(next());
@@ -789,6 +804,8 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_bookmarks',
     'projects',
     'work_items',
+    'work_item_comments',
+    'work_item_followers',
   ],
   files: [
     'attachments.ndjson',
@@ -811,6 +828,8 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'thread_follows.ndjson',
     'thread_reads.ndjson',
     'users.ndjson',
+    'work_item_comments.ndjson',
+    'work_item_followers.ndjson',
     'work_items.ndjson',
     'workspace_invitation_mail_attempts.ndjson',
     'workspace_invitation_recipients.ndjson',
@@ -1036,6 +1055,23 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'updated_at',
         'workspace_id',
       ],
+    },
+    work_item_comments: {
+      rows: 2,
+      columns: [
+        'author_id',
+        'body',
+        'created_at',
+        'edited_at',
+        'id',
+        'item_id',
+        'kind',
+        'workspace_id',
+      ],
+    },
+    work_item_followers: {
+      rows: 2,
+      columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
     },
     work_items: {
       rows: 4,

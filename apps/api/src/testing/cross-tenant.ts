@@ -92,6 +92,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly projectTypeId?: string;
   readonly projectToDoId?: string;
   readonly projectDoneId?: string;
+  /** A comment of the work item: what changing and deleting one act on (D-366). */
+  readonly commentId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -129,6 +131,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'bookmarkId') return ids.bookmarkId;
     if (name === 'itemId') return ids.itemId;
     if (name === 'projectId') return ids.projectId;
+    // A comment of the item (D-366); a crossing made of ids that never existed names a fresh one.
+    if (name === 'commentId') return ids.commentId ?? crypto.randomUUID();
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
     if (name === 'deliveryId') return ids.deliveryId;
     if (name === 'webhookId') return ids.webhookId;
@@ -883,6 +887,39 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   'DELETE /api/workspaces/:workspaceId/work-items/:itemId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own list; no channel is named or listed' },
+  },
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/comments': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own item’s comments; no channel is named',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/work-items/:itemId/comments': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ body: 'Crossing' }),
+    visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },
+  },
+  'PATCH /api/workspaces/:workspaceId/work-item-comments/:commentId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ body: 'Crossed' }),
+    visibility: { kind: 'none', reason: 'the workspace’s own comment; no channel is named' },
+  },
+  'DELETE /api/workspaces/:workspaceId/work-item-comments/:commentId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the workspace’s own comment; no channel is named' },
+  },
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/follow': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },
+  },
+  'PUT /api/workspaces/:workspaceId/work-items/:itemId/follow': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },
+  },
+  'DELETE /api/workspaces/:workspaceId/work-items/:itemId/follow': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },
   },
   'GET /api/workspaces/:workspaceId/projects': {
     refusal: 'WORKSPACE_NOT_FOUND',

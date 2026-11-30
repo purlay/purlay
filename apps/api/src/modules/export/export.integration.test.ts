@@ -149,6 +149,21 @@ const fill = async (
       status_id: status,
     })
     .execute();
+  // A comment on it, and its author following it (D-366).
+  await db
+    .insertInto('work_item_comments')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      item_id: item,
+      author_id: author.userId,
+      body: 'Done twice.',
+    })
+    .execute();
+  await db
+    .insertInto('work_item_followers')
+    .values({ ...inWorkspace, item_id: item, user_id: author.userId })
+    .execute();
   const template = messageId(next());
   await db
     .insertInto('project_templates')
@@ -845,6 +860,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'projects.ndjson',
       'reactions.ndjson',
       'users.ndjson',
+      'work_item_comments.ndjson',
+      'work_item_followers.ndjson',
       'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
@@ -1032,6 +1049,23 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       incident_responders: {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],
+      },
+      work_item_comments: {
+        rows: 1,
+        columns: [
+          'author_id',
+          'body',
+          'created_at',
+          'edited_at',
+          'id',
+          'item_id',
+          'kind',
+          'workspace_id',
+        ],
+      },
+      work_item_followers: {
+        rows: 1,
+        columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
       },
       work_items: {
         rows: 1,
@@ -1187,6 +1221,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'projects.ndjson',
       'reactions.ndjson',
       'users.ndjson',
+      'work_item_comments.ndjson',
+      'work_item_followers.ndjson',
       'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
@@ -1374,6 +1410,23 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       incident_responders: {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],
+      },
+      work_item_comments: {
+        rows: 1,
+        columns: [
+          'author_id',
+          'body',
+          'created_at',
+          'edited_at',
+          'id',
+          'item_id',
+          'kind',
+          'workspace_id',
+        ],
+      },
+      work_item_followers: {
+        rows: 1,
+        columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
       },
       work_items: {
         rows: 1,

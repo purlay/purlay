@@ -7,6 +7,7 @@
 import type { RawBuilder } from '@purlay/db';
 import {
   ownedBy,
+  ownedByIn,
   personalTableExport,
   workspacesOwnedBy,
   type PersonalContribution,
@@ -61,6 +62,32 @@ const tables = [
     // An item they made, or one given to them.
     ownedBy('created_by', 'assignee_id'),
   ),
+  // What they wrote on items, and the items they follow (D-366).
+  personalTableExport(
+    'work_item_comments',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      item_id: 'export',
+      kind: 'export',
+      author_id: 'export',
+      body: 'export',
+      created_at: 'export',
+      edited_at: 'export',
+    },
+    ownedBy('author_id'),
+  ),
+  personalTableExport(
+    'work_item_followers',
+    {
+      workspace_id: 'export',
+      item_id: 'export',
+      user_id: 'export',
+      created_at: 'export',
+    },
+    // A follow has no id of its own: by the item it is of.
+    ownedByIn('item_id', 'user_id'),
+  ),
 ] as const;
 
 /** The tables no export of a person writes, each with why. */
@@ -73,12 +100,14 @@ const excluded = {
 export const projectsPersonalExport = {
   id: 'projects',
   tables,
-  // `workspaces` reads both, so a database without either asks neither.
-  ownSet: ['projects', 'work_items'],
+  // `workspaces` reads them all, so a database without one asks none.
+  ownSet: ['projects', 'work_items', 'work_item_comments', 'work_item_followers'],
   workspaces: (userId: string): RawBuilder<unknown>[] => [
     workspacesOwnedBy('work_items', 'created_by', userId),
     workspacesOwnedBy('work_items', 'assignee_id', userId),
     workspacesOwnedBy('projects', 'lead_id', userId),
+    workspacesOwnedBy('work_item_comments', 'author_id', userId),
+    workspacesOwnedBy('work_item_followers', 'user_id', userId),
   ],
   excluded,
 } satisfies PersonalContribution;

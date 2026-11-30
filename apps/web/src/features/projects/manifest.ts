@@ -40,5 +40,20 @@ export const projects = defineModule({
       titled: 'projects.items.notice.assignedTitled',
       path: itemPath,
     },
+    work_item_mentioned: {
+      words: 'projects.items.notice.mentioned',
+      titled: 'projects.items.notice.mentionedTitled',
+      path: itemPath,
+    },
+    work_item_commented: {
+      words: 'projects.items.notice.commented',
+      titled: 'projects.items.notice.commentedTitled',
+      path: itemPath,
+    },
+    work_item_status_changed: {
+      words: 'projects.items.notice.statusChanged',
+      titled: 'projects.items.notice.statusChangedTitled',
+      path: itemPath,
+    },
   },
 });

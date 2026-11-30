@@ -22,7 +22,7 @@ import type { ProjectsTx } from './schema';
  * Whether the project may hold one more item, counted under the workspace's row locked, as the workspace's count is: a make and
  * a move into the same project at once cannot both be the last.
  */
-export const requireProjectRoom = async (
+const requireProjectRoom = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   projectId: string,
@@ -42,7 +42,7 @@ export const requireProjectRoom = async (
 };
 
 /** A project's types and statuses, each in its order, as an item is placed by them, and whether it is archived. */
-export interface Shape extends Destination {
+interface Shape extends Destination {
   readonly statuses: readonly (Destination['statuses'][number] & { readonly name: string })[];
   readonly archived: boolean;
 }
@@ -52,7 +52,7 @@ export interface Shape extends Destination {
  * project's types or statuses (`projects.ts`, `usedIn`) locks its rows for update, so it either sees this item or waits for it,
  * and the category read here is the one the item is written with. A project of another workspace is as absent as one that is not.
  */
-export const requireShape = async (
+const requireShape = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   projectId: string,
@@ -87,7 +87,7 @@ export const requireShape = async (
  * What it holds can still be changed and moved out. A make that meets an archiving at the same moment may land just before it:
  * the item is then one more of the project's, hidden with the rest, which nothing here needs to prevent.
  */
-export const requireNotArchived = (shape: Shape): void => {
+const requireNotArchived = (shape: Shape): void => {
   if (shape.archived)
     throw invalid('projectId', 'This project is archived: restore it first to add items to it.');
 };

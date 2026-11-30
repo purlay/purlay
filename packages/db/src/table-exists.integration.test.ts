@@ -31,7 +31,7 @@ describe('integration: tables that may not be there', () => {
   test('says whether one table is', async () => {
     await withRollback(async (db) => {
       expect(await tableExists(db, 'work_items')).toBe(true);
-      await sql`drop table work_items`.execute(db);
+      await sql`drop table work_items cascade`.execute(db);
       expect(await tableExists(db, 'work_items')).toBe(false);
       expect(await tableExists(db, 'users')).toBe(true);
     }, own.db);
@@ -41,7 +41,7 @@ describe('integration: tables that may not be there', () => {
     await withRollback(async (db) => {
       expect(await absentTables(db, [])).toEqual([]);
       expect(await absentTables(db, ['work_items', 'users'])).toEqual([]);
-      await sql`drop table work_items`.execute(db);
+      await sql`drop table work_items cascade`.execute(db);
       await sql`drop table message_reminders`.execute(db);
       expect(
         await absentTables(db, ['message_reminders', 'users', 'work_items', 'workspaces']),

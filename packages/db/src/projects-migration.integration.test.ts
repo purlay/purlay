@@ -147,6 +147,8 @@ const MODULE_TABLES = [
   'project_types',
   'project_statuses',
   'project_templates',
+  'work_item_comments',
+  'work_item_followers',
 ] as const;
 
 /** The catalogue of the module's tables: columns, constraints, indexes and the state's labels, each ordered by name. */

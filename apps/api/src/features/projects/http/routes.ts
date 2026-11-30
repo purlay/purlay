@@ -13,6 +13,14 @@ import {
   postWorkItem,
   removeWorkItem,
 } from './handlers';
+import {
+  getFollow,
+  listComments,
+  patchComment,
+  postComment,
+  putFollow,
+  removeComment,
+} from './comments';
 import { getProjectOverview } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
 import {
@@ -47,6 +55,53 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/work-items/:itemId',
       async ({ request, params, body }) =>
         await patchWorkItem(context, request, params.workspaceId, params.itemId, body),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-items/:itemId/comments',
+      async ({ request, params }) =>
+        await listComments(context, request, params.workspaceId, params.itemId),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/work-items/:itemId/comments',
+      async ({ request, params, body, set }) => {
+        const comment = await postComment(
+          context,
+          request,
+          params.workspaceId,
+          params.itemId,
+          body,
+        );
+        set.status = 201;
+        return comment;
+      },
+    )
+    .patch(
+      '/api/workspaces/:workspaceId/work-item-comments/:commentId',
+      async ({ request, params, body }) =>
+        await patchComment(context, request, params.workspaceId, params.commentId, body),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/work-item-comments/:commentId',
+      async ({ request, params, set }) => {
+        await removeComment(context, request, params.workspaceId, params.commentId);
+        set.status = 204;
+        return null;
+      },
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-items/:itemId/follow',
+      async ({ request, params }) =>
+        await getFollow(context, request, params.workspaceId, params.itemId),
+    )
+    .put(
+      '/api/workspaces/:workspaceId/work-items/:itemId/follow',
+      async ({ request, params }) =>
+        await putFollow(context, request, params.workspaceId, params.itemId, true),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/work-items/:itemId/follow',
+      async ({ request, params }) =>
+        await putFollow(context, request, params.workspaceId, params.itemId, false),
     )
     .delete('/api/workspaces/:workspaceId/work-items/:itemId', async ({ request, params, set }) => {
       await removeWorkItem(context, request, params.workspaceId, params.itemId);

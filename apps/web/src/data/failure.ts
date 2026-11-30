@@ -44,6 +44,8 @@ export type FailureKey =
   | 'failure.stageHasOpenItems'
   | 'failure.containerDone'
   | 'failure.depthLimit'
+  | 'failure.commentsLimit'
+  | 'failure.followersLimit'
   | 'failure.savedLimit'
   | 'failure.pinsLimit'
   | 'failure.bookmarksLimit'
@@ -141,6 +143,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'BOOKMARK_NOT_FOUND':
     case 'MESSAGE_VERSION_NOT_FOUND':
     case 'WORK_ITEM_NOT_FOUND':
+    case 'COMMENT_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
@@ -186,6 +189,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.containerDone';
     case 'DEPTH_LIMIT':
       return 'failure.depthLimit';
+    case 'COMMENTS_LIMIT':
+      return 'failure.commentsLimit';
+    case 'FOLLOWERS_LIMIT':
+      return 'failure.followersLimit';
     case 'PINS_LIMIT':
       return 'failure.pinsLimit';
     case 'BOOKMARKS_LIMIT':

@@ -154,6 +154,9 @@ export const TABLE_OWNERS = {
   project_types: 'projects',
   project_statuses: 'projects',
   project_templates: 'projects',
+  // An item's comments and its followers (D-366, `projects/0009`).
+  work_item_comments: 'projects',
+  work_item_followers: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;
 
 /** The tables one owner has, as a union of their names: what a module's handle is made of (`module-db.ts`). */

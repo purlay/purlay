@@ -85,6 +85,30 @@ const tables = [
     inWorkspace,
   ),
   tableExport(
+    'work_item_comments',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      item_id: 'export',
+      kind: 'export',
+      author_id: 'export',
+      body: 'export',
+      created_at: 'export',
+      edited_at: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
+    'work_item_followers',
+    {
+      workspace_id: 'export',
+      item_id: 'export',
+      user_id: 'export',
+      created_at: 'export',
+    },
+    (scope) => ({ ...inWorkspace(scope), order: 'item_id, user_id' }),
+  ),
+  tableExport(
     'project_templates',
     {
       id: 'export',
@@ -104,6 +128,8 @@ const OWN_SET = [
   'project_types',
   'project_statuses',
   'work_items',
+  'work_item_comments',
+  'work_item_followers',
   'project_templates',
 ] as const;
 
@@ -120,6 +146,8 @@ export const projectsExport = {
           namedInWorkspace('projects', 'lead_id', scope),
           namedInWorkspace('projects', 'created_by', scope),
           namedInWorkspace('project_templates', 'created_by', scope),
+          namedInWorkspace('work_item_comments', 'author_id', scope),
+          namedInWorkspace('work_item_followers', 'user_id', scope),
         ],
   audit: (rows: Readonly<Record<string, number>>): Record<string, string> => ({
     work_items: String(rows['work_items'] ?? 0),

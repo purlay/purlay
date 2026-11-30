@@ -1108,11 +1108,18 @@ describe('integration: an assignment tells the assignee, in the core’s inbox (
       await call('PATCH', `${w.path}/${given.id}`, ada, { title: 'Bob’s, renamed' });
       await call('PATCH', `${w.path}/${given.id}`, ada, { state: 'done' });
       await call('PATCH', `${w.path}/${given.id}`, ada, { assigneeId: bob.userId });
-      // The same entry, as it was: not raised, not rewritten, by what was no assignment.
-      expect(await inboxOf(call, w, bob)).toEqual(told);
+      // The same assignment entry, as it was: not raised, not rewritten, by what was no assignment. Finishing the item told
+      // bob, who follows it as its assignee, as a follower (D-366): a line of its own kind, not the assignment.
+      const assignments = async (): Promise<unknown> =>
+        (await inboxOf(call, w, bob)).data.filter((entry) => entry.kind === 'work_item_assigned');
+      expect(await assignments()).toEqual(told.data);
+      expect((await inboxOf(call, w, bob)).data.map((entry) => entry.kind).sort()).toEqual([
+        'work_item_assigned',
+        'work_item_status_changed',
+      ]);
       await call('PATCH', `${w.path}/${given.id}`, ada, { assigneeId: null });
       await call('PATCH', `${w.path}/${unowned.id}`, ada, { assigneeId: null });
-      expect(await inboxOf(call, w, bob)).toEqual(told);
+      expect(await assignments()).toEqual(told.data);
       expect((await inboxOf(call, w, ada)).data).toEqual([]);
       expect(mine.assigneeId).toBe(ada.userId);
     });
@@ -1657,7 +1664,9 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       });
       // Its notice still names it, and it is found where it now is.
       const inbox = (await call('GET', `/api/workspaces/${w.id}/inbox`, bob)).body as InboxPage;
-      expect(inbox.data).toMatchObject([{ subject: { type: 'work_item', id: issue.id } }]);
+      // Its assignment, and the change of its status bob follows it for (D-366): each still names it.
+      expect(inbox.data.every((entry) => entry.subject.id === issue.id)).toBe(true);
+      expect(inbox.data.map((entry) => entry.kind)).toContain('work_item_assigned');
       const none = (await call('GET', `${w.path}?project=none`, bob)).body as WorkItemPage;
       expect(none.data.map((item) => item.id)).toContain(issue.id);
       const trail = await db

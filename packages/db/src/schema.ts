@@ -41,6 +41,8 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type UserRole = "admin" | "member" | "owner";
 
+export type WorkItemCommentKind = "comment" | "override_reason";
+
 export type WorkItemState = "done" | "open";
 
 export interface Accounts {
@@ -1033,6 +1035,24 @@ export interface WebhookDeliveryAttempts {
   status: number | null;
 }
 
+export interface WorkItemComments {
+  author_id: string | null;
+  body: string;
+  created_at: Generated<Timestamp>;
+  edited_at: Timestamp | null;
+  id: string;
+  item_id: string;
+  kind: Generated<WorkItemCommentKind>;
+  workspace_id: string;
+}
+
+export interface WorkItemFollowers {
+  created_at: Generated<Timestamp>;
+  item_id: string;
+  user_id: string;
+  workspace_id: string;
+}
+
 export interface WorkItems {
   assignee_id: string | null;
   body: Generated<string>;
@@ -1648,6 +1668,8 @@ export interface DB {
   verifications: Verifications;
   webhook_deliveries: WebhookDeliveries;
   webhook_delivery_attempts: WebhookDeliveryAttempts;
+  work_item_comments: WorkItemComments;
+  work_item_followers: WorkItemFollowers;
   work_items: WorkItems;
   workspace_access_group_members: WorkspaceAccessGroupMembers;
   workspace_access_groups: WorkspaceAccessGroups;

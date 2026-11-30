@@ -977,6 +977,8 @@ export const AUDIT_ACTIONS = [
   'work_item.assigned',
   'work_item.moved',
   'work_item.deleted',
+  /** A comment of an item deleted by somebody other than its author: by id, never by its words (D-366, design §6.21). */
+  'comment.deleted',
   /**
    * A project made or deleted, put away or brought back (`from`, `to`: `true` or `false`), or given another lead (`from`,
    * `to`: user ids, empty for nobody): by id, never by its name (D-364).
@@ -1093,6 +1095,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'work_item.assigned',
   'work_item.moved',
   'work_item.deleted',
+  'comment.deleted',
   'project.created',
   'project.deleted',
   'project.archived',

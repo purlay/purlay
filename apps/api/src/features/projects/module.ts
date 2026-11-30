@@ -66,6 +66,10 @@ const takeErasedPersonOffTheWork = async (
       .where('assignee_id', '=', userId)
       .execute();
   }
+  // Their follows go: a wish to be told is a person's; what they wrote stays, under the anonymised account (D-366).
+  if (await tableExists(transaction, 'work_item_followers')) {
+    await transaction.deleteFrom('work_item_followers').where('user_id', '=', userId).execute();
+  }
 };
 
 /**
@@ -94,7 +98,15 @@ const purgeWorkItems = async (transaction: ProjectsTx, workspaceId: string): Pro
 const projectsWorkspacePurge: WorkspacePurge = {
   before: [],
   after: [{ batch: purgeWorkItems, size: Number.POSITIVE_INFINITY, messages: false }],
-  tables: ['work_items', 'project_statuses', 'project_types', 'projects', 'project_templates'],
+  tables: [
+    'work_item_followers',
+    'work_item_comments',
+    'work_items',
+    'project_statuses',
+    'project_types',
+    'projects',
+    'project_templates',
+  ],
 };
 
 export const projectsModule = {
@@ -112,6 +124,7 @@ export const projectsModule = {
     routes: [
       '/api/workspaces/:workspaceId/work-items',
       '/api/workspaces/:workspaceId/work-items/**',
+      '/api/workspaces/:workspaceId/work-item-comments/**',
       '/api/workspaces/:workspaceId/projects',
       '/api/workspaces/:workspaceId/projects/**',
       '/api/workspaces/:workspaceId/project-overview',

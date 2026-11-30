@@ -243,7 +243,12 @@ describe('every module’s notices (D-286)', () => {
       PROJECTS_NOTIFICATION_KINDS.map((kind) => kind.type),
     );
     expect(Object.keys(noticesOf(['chat']))).toEqual([]);
-    expect(Object.keys(noticesOf(['chat', 'projects']))).toEqual(['work_item_assigned']);
+    expect(Object.keys(noticesOf(['chat', 'projects']))).toEqual([
+      'work_item_assigned',
+      'work_item_mentioned',
+      'work_item_commented',
+      'work_item_status_changed',
+    ]);
     expect(Object.keys(noticesOf([]))).toEqual([]);
   });
 });

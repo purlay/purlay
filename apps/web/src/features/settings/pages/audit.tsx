@@ -455,6 +455,8 @@ export const AuditPage = (): React.JSX.Element => {
         return t('audit.action.work_item.moved', { actor });
       case 'work_item.deleted':
         return t('audit.action.work_item.deleted', { actor });
+      case 'comment.deleted':
+        return t('audit.action.comment.deleted', { actor });
       case 'project.created':
         return t('audit.action.project.created', { actor });
       case 'project.deleted':

@@ -74,6 +74,11 @@ export const ownedBy =
     order: 'id',
   });
 
+/** `ownedBy` for a table with no `id` of its own, in the order of `order` (a follow, by the item it is of: D-366). */
+export const ownedByIn =
+  (order: string, column: string): PersonalTableExport['bounds'] =>
+  (userId) => ({ where: sql`${sql.ref(column)} = ${userId}`, order });
+
 /** The workspaces the rows of a table with a `workspace_id` of its own name, where `column` is the person: for `workspaces`. */
 export const workspacesOwnedBy = <T extends keyof Database>(
   table: T,

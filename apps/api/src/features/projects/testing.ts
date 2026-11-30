@@ -1,6 +1,6 @@
 /**
  * What the tests that walk every module need of projects (`MODULES.md` §9): `seedLifecycle` writes a row of each table it owns
- * into a workspace — a project with its type and status, an item in it, and a template — so that erasure, purge and export
+ * into a workspace — a project with its type and status, an item in it with a comment, and a template — so that erasure, purge and export
  * are proven on something (`module-lifecycle.integration.test.ts` finds this file by its folder). The rows name nobody: what
  * projects keeps of a person is seeded by that test's own probe. Test code: nothing in the product imports it.
  */
@@ -44,10 +44,11 @@ export const seedLifecycle = async (
       category: 'open',
     })
     .execute();
+  const itemId = newId(SEEDED_AT);
   await transaction
     .insertInto('work_items')
     .values({
-      id: newId(SEEDED_AT),
+      id: itemId,
       ...inWorkspace,
       title: 'seeded for the lifecycle',
       project_id: projectId,
@@ -55,6 +56,30 @@ export const seedLifecycle = async (
       status_id: statusId,
     })
     .execute();
+  // A comment of nobody's on it (D-366), and the follow of a member of the workspace, whoever is there: a follow is always
+  // somebody's, so it is the one row here that names a person.
+  await transaction
+    .insertInto('work_item_comments')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      item_id: itemId,
+      body: 'seeded for the lifecycle',
+    })
+    .execute();
+  const member = await transaction
+    .selectFrom('workspace_members')
+    .select('user_id')
+    .where('workspace_id', '=', workspaceId)
+    .orderBy('user_id')
+    .limit(1)
+    .executeTakeFirst();
+  if (member !== undefined) {
+    await transaction
+      .insertInto('work_item_followers')
+      .values({ ...inWorkspace, item_id: itemId, user_id: member.user_id })
+      .execute();
+  }
   await transaction
     .insertInto('project_templates')
     .values({

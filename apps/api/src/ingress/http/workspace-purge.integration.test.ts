@@ -414,6 +414,8 @@ describe('integration: the workspace purge', () => {
           'saved_messages',
           'saved_searches',
           'thread_follows',
+          // Its maker follows an item made through the routes (D-366).
+          'work_item_followers',
           'work_items',
           'workspace_exports',
           'workspace_invitations',

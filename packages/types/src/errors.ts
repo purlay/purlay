@@ -146,6 +146,12 @@ export const ErrorCode = Type.Union([
   Type.Literal('CONTAINER_DONE'),
   /** A make or a move that would put an item deeper than three levels (D-366): the height of the branch is said. */
   Type.Literal('DEPTH_LIMIT'),
+  /** A comment of an item that is not there, or not in this workspace (D-366). */
+  Type.Literal('COMMENT_NOT_FOUND'),
+  /** An item already holds as many comments as it may (D-366). */
+  Type.Literal('COMMENTS_LIMIT'),
+  /** An item already has as many followers as it may (D-366). */
+  Type.Literal('FOLLOWERS_LIMIT'),
   /**
    * Resolving a message that cannot be resolved: a reply (only roots resolve), or a
    * root nobody has replied to (a resolved thread has at least one reply, I-8).
@@ -406,6 +412,9 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   STAGE_HAS_OPEN_ITEMS: 409,
   CONTAINER_DONE: 409,
   DEPTH_LIMIT: 409,
+  COMMENT_NOT_FOUND: 404,
+  COMMENTS_LIMIT: 409,
+  FOLLOWERS_LIMIT: 409,
   THREAD_NOT_RESOLVABLE: 409,
   ACCOUNT_EMAIL_CONFLICT: 409,
   GITHUB_ACCOUNT_TAKEN: 409,

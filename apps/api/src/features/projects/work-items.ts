@@ -50,6 +50,7 @@ import {
 } from './item-row';
 import { lockItems, lockWorkspace, type LockedItem } from './lock-order';
 import { placeAfter, placeOfNew } from './place';
+import { followAutomatically, followersToTell } from './followers';
 import type { ProjectsTx } from './schema';
 
 /** What a write did, for the caller to announce after the commit: the item, and the notices written with it. */
@@ -233,6 +234,13 @@ export const createWorkItem = async (
     .returning(ITEM_COLUMNS)
     .executeTakeFirstOrThrow();
   await recordAudit(transaction, clock, audit(context, 'work_item.created', row.id));
+  // Its maker and its assignee follow it (design §6.16), in the lock order: the new row is this transaction's own.
+  await followAutomatically(
+    transaction,
+    context,
+    row.id,
+    row.assignee_id === null ? [context.userId] : [context.userId, row.assignee_id],
+  );
   return { item: toWorkItem(row), told: await tellAssignee(transaction, inbox, context, row) };
 };
 
@@ -423,12 +431,28 @@ export const updateWorkItem = async (
       }),
     );
   }
-  // Told only when the assignee changed: a retitle or a change of state tells nobody.
-  const told =
+  // The assignee is told when they change, and follows from then on.
+  const assigned =
     row.assignee_id === before.assignee_id
       ? []
       : await tellAssignee(transaction, inbox, context, row);
-  return { item: toWorkItem(row), told };
+  if (row.assignee_id !== null && row.assignee_id !== before.assignee_id)
+    await followAutomatically(transaction, context, row.id, [row.assignee_id]);
+  // Its followers are told when it is finished or reopened, never of a move between open statuses (design §6.16, §6.21).
+  const categoryTold =
+    row.state === before.state
+      ? []
+      : await inbox.notifyMany(
+          transaction,
+          context,
+          (await followersToTell(transaction, context, row.id)).map((recipientId) => ({
+            kind: 'work_item_status_changed',
+            recipientId,
+            subject: { type: 'work_item', id: row.id },
+            params: { title: row.title },
+          })),
+        );
+  return { item: toWorkItem(row), told: [...assigned, ...categoryTold] };
 };
 
 /** The permission to delete an item somebody else made, as the manifest declares it (`module.ts`). */

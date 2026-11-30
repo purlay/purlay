@@ -3244,6 +3244,37 @@ CREATE TABLE project_templates (
 );
 CREATE INDEX idx_project_templates_workspace  ON project_templates (workspace_id, id DESC);
 CREATE INDEX idx_project_templates_created_by ON project_templates (created_by) WHERE created_by IS NOT NULL;
+
+-- projects/0009 (D-366, design §6.16): an item's comments and its followers, each naming its item with the item's workspace
+CREATE TYPE work_item_comment_kind AS ENUM ('comment', 'override_reason');   -- a finishing reason is never edited alone
+
+CREATE TABLE work_item_comments (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the application: the page's cursor
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    item_id      UUID NOT NULL,
+    kind         work_item_comment_kind NOT NULL DEFAULT 'comment',
+    author_id    UUID REFERENCES users(id) ON DELETE SET NULL,
+    body         TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 10000),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    edited_at    TIMESTAMPTZ,
+    CONSTRAINT work_item_comments_item_fkey
+        FOREIGN KEY (workspace_id, item_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_work_item_comments_item      ON work_item_comments (item_id, id);
+CREATE INDEX idx_work_item_comments_workspace ON work_item_comments (workspace_id);
+CREATE INDEX idx_work_item_comments_author    ON work_item_comments (author_id) WHERE author_id IS NOT NULL;
+
+CREATE TABLE work_item_followers (
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    item_id      UUID NOT NULL,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,   -- a live wish to be told, not a record
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (item_id, user_id),
+    CONSTRAINT work_item_followers_item_fkey
+        FOREIGN KEY (workspace_id, item_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_work_item_followers_user      ON work_item_followers (user_id);
+CREATE INDEX idx_work_item_followers_workspace ON work_item_followers (workspace_id);
 ```
 
 ## 8. GitHub Integration
@@ -4817,6 +4848,7 @@ projects/0005_projects_keys.sql    work_items: the keys to its project, type, st
 projects/0006_projects_depth.sql   work_items: depth, parent_depth, completed_at, starts_on, estimate_minutes, remaining_minutes; the batched backfill; their checks NOT VALID then validated; project_types' glyphs gain epic; outside a transaction  (D-366)
 projects/0007_projects_depth_indexes.sql  work_items: the unique (project_id, id, depth) and (workspace_id, id), and the board's (project_id, status_id, due_on, id); CONCURRENTLY  (D-366)
 projects/0008_projects_depth_key.sql      work_items: the deferred key from (project_id, parent_id, parent_depth) to the parent's depth, NOT VALID then validated  (D-366)
+projects/0009_projects_comments.sql       work_item_comments and work_item_followers, each keyed to its item by (workspace_id, id); the kind of a comment, a finishing reason among them  (D-366)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

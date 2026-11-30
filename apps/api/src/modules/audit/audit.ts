@@ -44,6 +44,7 @@ export interface AuditEntry {
     | 'invitation'
     | 'message'
     | 'work_item'
+    | 'comment'
     | 'project'
     | 'workspace';
   readonly targetId: string;

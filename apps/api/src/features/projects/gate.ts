@@ -100,23 +100,17 @@ export const isContainerType = async (
  * children are counted too, so the words say how much is left, and none of them is open under a done child (the same gate).
  */
 const openUnder = async (transaction: ProjectsTx, itemId: string): Promise<number> => {
+  // Its children first, then the open ones among them and their children: each read by the parent's index.
+  const children = await transaction
+    .selectFrom('work_items')
+    .select('id')
+    .where('parent_id', '=', itemId)
+    .execute();
   const held = await transaction
     .selectFrom('work_items')
     .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('parent_id', 'in', [itemId, ...children.map((child) => child.id)])
     .where('state', '=', 'open')
-    .where((where) =>
-      where.or([
-        where('parent_id', '=', itemId),
-        where(
-          'parent_id',
-          'in',
-          where
-            .selectFrom('work_items as child')
-            .select('child.id')
-            .where('child.parent_id', '=', itemId),
-        ),
-      ]),
-    )
     .executeTakeFirstOrThrow();
   return Number(held.count);
 };

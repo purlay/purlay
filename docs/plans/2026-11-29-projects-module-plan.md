@@ -48,7 +48,7 @@ of it).
   (issues' numbers, `apps/api/src/features/issues/budget.ts`).
 - Limits, one named constant each in `packages/types/src/projects.ts`: `PROJECTS_PER_WORKSPACE_MAX = 500` →
   `409 PROJECTS_LIMIT`; `WORK_ITEMS_PER_WORKSPACE_MAX = 50_000` → `409 WORK_ITEMS_LIMIT` (quota kind `projects:items`);
-  `WORK_ITEMS_PER_PROJECT_MAX = 2_000` → `409 PROJECT_ITEMS_LIMIT`; `TEMPLATES_PER_WORKSPACE_MAX = 50` →
+  `WORK_ITEMS_PER_PROJECT_MAX = 2_000` (5 000 from Task 3.5, the owner's answer) → `409 PROJECT_ITEMS_LIMIT`; `TEMPLATES_PER_WORKSPACE_MAX = 50` →
   `409 TEMPLATES_LIMIT`; `TYPES_PER_PROJECT_MAX = 12`, `STATUSES_PER_PROJECT_MAX = 12` → `409 PROJECT_SHAPE_LIMIT`;
   `TEMPLATE_ITEMS_MAX = 300` → `400 VALIDATION_FAILED`; template definition at most 65 536 octets. Counts under the
   workspace row lock (`requireRoom`, as issues), overrides through `workspace_quotas`.
@@ -74,14 +74,24 @@ of it).
   totals (design §6.13). Rollups and health are derived on read by pure functions in `packages/types`, never stored.
 - The lock order of `lock-order.ts`, restated for three levels (design §6.11): workspace row, projects, items deepest first by
   id, then the rows that hang off items.
-- The limits of design §6.19 beside those above (`WORK_ITEMS_PER_PROJECT_MAX` becomes 5 000 in Task 3.4 if the owner agrees
-  at the checkpoint before M3), and its errors, each added in the task that first answers it.
+- The limits of design §6.19 beside those above (`WORK_ITEMS_PER_PROJECT_MAX` becomes 5 000 in Task 3.5, decided by the owner
+  on 2026-11-30), and its errors, each added in the task that first answers it.
+- The web of design §6.25 and `UX.md` §9: one snapshot per project, windowed views, optimistic changes the server's answer
+  settles, a motion system on `transform` and `opacity` with every duration 0 under reduced motion, dark first in three
+  themes, and the performance gate per milestone.
+- Each new route root (`timer`, `time-entries`, `workload`, `saved-views`, `work-item-links`, `work-item-comments`,
+  `project-timeline`, `project-templates`) is checked against `route-ownership.test.ts`, chat's paths and
+  `RESERVED_MODULE_IDS` in the task that adds it.
 - The migration is irreversible but by restoring a backup (D-86, `ARCHITECTURE.md` §11 steps 1, 5, 6). **Every task that
   adds or changes a migration includes a backup, a restore and a compare** (`scripts/backup.sh`, `scripts/restore.sh`,
   `scripts/compare-databases.sh`), and the release that ships it says so in its notes' first line.
-- Only existing tokens (`packages/tokens/tokens.json`); a missing value is added there first (`bun run tokens:generate`).
+- Only tokens (`packages/tokens/tokens.json`); a missing value is added there first (`bun run tokens:generate`); the motion
+  tokens and the gate's 300 ms for layout moves arrive in Task 3.3.
   Turkish copy in *siz* (D-350), copy rules D-348; words from the glossary rows in design §6.10.
-- No new runtime dependency (`CONTRIBUTING.md` §1.12): the board's drag is the browser's own drag and drop.
+- No new runtime dependency (`CONTRIBUTING.md` §1.12) unless the measured case of design §6.25 is made in Task 3.3 (its size
+  in the chunk, a frame-time comparison with our own primitive, the alternative beside it; 6 KB gzipped at most for motion and
+  windowing together). The board's drag is the browser's own drag and drop (the owner's answer); the timeline's is pointer
+  events.
 - Commit messages: Conventional Commits in the repository's scopes (`feat(projects)`, `feat(db)`, `feat(web)`,
   `test(projects)`, `docs(modules)` …), present tense, what changed; no assistant or tool name, no co-author trailer, no
   task, milestone, ticket or issue-number words (`CONTRIBUTING.md` §8).
@@ -866,30 +876,39 @@ door of the registry; else today's core notice). Test: create `apps/web/src/feat
 
 **Why the order changed (2026-11-30).** The owner's decision 10 (design §3): tasks that cannot be nested, ordered or timed are
 of no use inside a project, so project and task capabilities advance **together**, one vertical slice per milestone, each
-ending in something the owner clicks through on the preview with a rich seeded world. The first draft's M3–M8 (projects and
-the list, the overview, templates, the chat link, board and calendar, release) are redistributed below; the overview table,
-the view registry with List, Updates in the core and the palette's find were built in M2 ahead of that draft's order.
+ending in something the owner clicks through on the preview with a rich seeded world. The same day the owner required the
+interface to be **animated, smooth and fluid, dark first, and fast with thousands of items and a large timeline** (design
+§6.25, `UX.md` §9): the motion system, the windowing primitive, optimistic changes and a performance gate are built at the
+start of M3, before any screen that uses them. An independent review of this plan (2026-11-30) is applied throughout.
+
+**The owner's answers (2026-11-30), binding.** Every container type (stage, epic, milestone) closes only by its lead or an
+admin; a task with sub-tasks closes by anyone once they are done. Items have comments of their own and, where chat runs, a
+chat thread, not mirrored. A project holds up to 5 000 items. The board's drag is the browser's own drag and drop plus the
+status menu. A blocked item finishes over an open blocker only by the lead or an admin, with a mandatory reason, audited.
+Another person's time entries are seen by the lead and admins; members see totals; nobody sees a running timer. Estimates are
+time only. A blocker in an archived project keeps blocking. The working week is Monday to Friday, eight hours, no holidays.
+No workspace time zone. The shell's bound is raised by a dated decision if moving the projects client out is not enough.
 
 **Where each task of the first draft went.**
 
 | First draft | Now |
 |---|---|
-| 3.1 client | Task 3.1 (first moved out of the shell) and Task 3.5 |
-| 3.2 new project and header | Task 3.5 |
-| 3.3 List tab | built in M2 (the registry and List); the tree is Task 3.7 |
-| 3.4 item panel | Task 3.6 |
-| 3.5 edit a project's shape and lead | Task 3.5 |
-| 3.6 My work, No project | No project built in M2; My work is Task 4.11, with time; **Move to project** is Task 3.6 |
-| 3.7 palette entries and keys | Task 3.11 |
+| 3.1 client | Task 3.1 (moved out of the shell) and Task 3.9 (the snapshot) |
+| 3.2 new project and header | Task 3.11 |
+| 3.3 List tab | built in M2 (the registry and List); the tree is Task 3.13 |
+| 3.4 item panel | Task 3.12 |
+| 3.5 edit a project's shape and lead | Task 3.11 |
+| 3.6 My work, No project | No project built in M2; My work is Task 4.11, with time; **Move to project** is Task 3.12 |
+| 3.7 palette entries and keys | Task 3.17 |
 | 4.1 overview screen | built in M2; widened in Task 6.2 |
 | 4.2 narrow layout and midnight | Task 6.2 |
-| 4.3 overview hot path | Task 6.6 |
-| 5.1 validator and shipped templates | Task 3.3 (a project is made from a template from the first click) |
-| 5.2, 5.3 save as template, the workspace's templates | Task 5.7 |
+| 4.3 overview hot path | Task 6.1 (timed where it is written) |
+| 5.1 validator and shipped templates | Task 3.8 |
+| 5.2, 5.3 save as template, the workspace's templates | Task 5.10 |
 | 6.1–6.6 the chat link | Tasks 7.1–7.6, unchanged in substance, written out in M7 |
-| 7.1 board | Task 3.8 |
-| 7.2 calendar | Task 5.4 |
-| 8.1–8.5 release readiness | Tasks 8.1–8.6; the volume test is shared with Task 6.6 |
+| 7.1 board | Task 3.14 |
+| 7.2 calendar | Task 5.7 |
+| 8.1–8.5 release readiness | Tasks 8.1–8.6; the volume work is spread over the tasks that make each read (3.5, 4.2, 6.1, 6.6) |
 
 The kept text of M1 and M2 names first-draft tasks by their old numbers (the validator "in Task 5.1", "the M4 spec"); this
 table is where each now lives.
@@ -902,48 +921,64 @@ expected; **(3)** implement; **(4)** run them green, then `bun run typecheck`; *
 adds a migration first backs up, restores and compares as Task 1.4 Step 1 does, and runs `bun run db:check`. A task that adds
 an audit action, a notice kind, a fact, a permission or an error code adds it to the contract **in that task**, beside the code
 that first emits it (`audit-emissions.test.ts`, `permission-emissions.test.ts`, `fact-owners.test.ts`, `core-claims.test.ts`,
-`scripts/enforcement.test.ts` hold this). A guard only a test holds gets a mutation in `scripts/mutations/api-projects.ts`.
+`scripts/enforcement.test.ts` hold this). A task that makes a table writes its data hooks (erasure, member left, purge,
+export, personal export, `seedLifecycle`) in the same task, so `module-lifecycle` never sees a table without them. A task that
+adds a route root checks it against `route-ownership.test.ts` and `RESERVED_MODULE_IDS` and adds its `cross-tenant.ts` row. A
+guard only a test holds gets a mutation in `scripts/mutations/api-projects.ts`, named in the task.
 
 ### Test efficiency
 
 - **Run what the task touches.** During a task: its own test files and its folder. `bun run test:all` once at the end of
   the milestone, and before a commit that changes shared ground (the contract, a migration, `lock-order.ts`, the shell).
-- **Pure rules carry the cases; routes carry the contract.** Depth and branch height, the wait-graph walk, `rollup`, health,
-  `criticalPath`, workload spreading and duration parsing are unit-tested case by case. A route's integration test proves its
-  shape, tenancy, permissions and one example per rule, not every case of the rule again.
-- **Seed by SQL, in bulk.** Integration worlds — the 300-item and 5 000-item projects, 50 000 items, 100 000 links — are
-  built once per file with `generate_series` in one statement, never through requests; a test changes only its own rows.
-- **One browser path per milestone** (`apps/web/e2e/projects-<slice>.e2e.ts`) on the default project; the cross-browser,
-  visual and axe sets for the module run in M8 and in CI. Screenshots only for screens that are new.
+- **Pure rules carry the cases; routes carry the contract.** Depth and branch height, the tree and its sorts, the wait-graph
+  walk, `rollup`, health, `criticalPath`, workload spreading and duration parsing are unit-tested case by case. A route's
+  integration test proves its shape, tenancy, permissions and one example per rule, not every case again.
+- **Seed by SQL, in bulk.** Integration worlds — the 300-item and 5 000-item projects, 50 000 items, the layered 100 000-link
+  graph — are built once per file with `generate_series` in one statement, never through requests; a test changes only its own
+  rows. `apps/api/src/testing/projects-volume.ts` holds them from Task 3.5.
+- **Browser per milestone, not at the end.** One functional path per milestone (`apps/web/e2e/projects-<slice>.e2e.ts`);
+  **axe and a visual snapshot of every new screen in light, dark and midnight** in that milestone's verification task; the
+  performance gate below. M8 adds only the cross-browser run and the whole set.
 - **Concurrency suites** (fifty rounds each) run when lock code changes and at milestone end, not on every task.
 - **Mutations** with `bun run mutate --changed=origin/main` at milestone end; each must be caught.
 - **No sleeps.** Clocks are injected (`fixedClock`, Playwright's `page.clock`); a test that waits on time is a bug.
 
+### The performance gate
+
+`apps/web/e2e/projects-performance.e2e.ts`, begun in Task 3.19, measures design §6.23's browser budgets on the preview's
+5 000-item project with the performance profile (CPU slowed four times): frame time p95 and long tasks while scrolling List,
+a Board column and (from M5) the Timeline; tree open and close; an optimistic status change's next frame; a card drag and a bar
+drag; a view switch; the item panel's first frame; layout shift behind skeletons. Every number is written as JSON and attached
+to the report; locally the budget is the line, in CI a regression against main's last run blocks (`bun run budget:browser`,
+D-49). **Each milestone's verification task runs it and adds its new screens' lines**; the tester's report quotes the numbers.
+A budget not met is fixed in the milestone or brought to the owner as a design change, never by raising the line.
+
 ### Delivery, per milestone
 
-1. The screens are built by a specialist in UI and UX, against `UX.md`, the tokens and the design.
+1. The screens are built by a specialist in UI and UX, against `UX.md` (its §9 motion system), the tokens and the design.
 2. An independent quality review audits the milestone against the design and this plan before anyone else sees it, and its
    findings are fixed or answered.
 3. A tester drives it end to end as a person would, on the running preview (`bun run preview`), with no shortcut through the
-   API, and reports what was done and seen, including what could not be tried.
-4. Only then the owner sees it on the preview, with the milestone's checkpoint questions; the next milestone starts after the
-   answers.
+   API, and reports what was done and seen, with the performance gate's numbers, including what could not be tried.
+4. Only then the owner sees it on the preview, in the dark theme first; the next milestone starts after the owner's word.
 
 **The preview's world** (`apps/api/src/testing/preview/`, `SEEDERS`) grows each milestone so the owner clicks through real
-shapes, never empty screens: by M3 three projects made from the three templates, about 300 items over three levels with
-Turkish and English titles, comments and mentions; by M4 links across projects, a blocked chain, estimates, a month of time
-entries for four people and a forgotten timer; by M5 dated stages and items for a timeline, saved views; by M6 fourteen
-projects in every health with a 5 000-item project among them. The preview is test code, refused in production
-(`refusal.ts`); nothing of it ships.
+shapes, never empty screens. **From M3** it prints a sign-in for each role the checkpoints need — the owner's own account (the
+lead of the seeded projects), a member, an admin and a guest whose access names `projects` — and seeds three projects from the
+three templates, one of about 300 items over three levels, **and one of 5 000 items** (seeded with the task that raises the
+cap, Task 3.5), Turkish and English titles, comments and mentions; **by M4** links across projects, a blocked chain, estimates,
+a month of time entries for four people and a forgotten timer on the owner's own account started fourteen hours before the
+seed runs; **by M5** dated stages and items for a timeline, saved views; **by M6** fourteen projects in every health. Every
+date and time is relative to the seed's day. The preview is test code, refused in production (`refusal.ts`).
 
 ### The web budget
 
-The shell's first page is over its bound since M2 (263.26 KB measured against `SHELL_BYTES = 262` KB, D-365); a raise to
-264 KB is with the owner. **Task 3.1 runs first in M3**: the projects client and its schemas leave the shell's `Api` for the
-module's chunk. The M2 review estimated that at 0.4–0.6 KB, not measured, against a 1.26 KB overrun, so the move alone may not
-bring the page under 262 KB: if it does not, the bound is raised to the measured size plus the house's margin by a dated
-decision, as D-365 did, and the owner chooses that before M3 (the checkpoint below). Each view of decision 15 is its own lazy chunk;
-`MODULE_BYTES.projects` is re-measured at each milestone end and set for good in Task 8.3.
+The shell's first page is over its bound since M2 (263.26 KB measured against `SHELL_BYTES = 262` KB, D-365). **Task 3.1**
+moves the projects client and its schemas into the module's chunk; the M2 review estimated that at 0.4–0.6 KB, unmeasured, so
+if the page stays over, the owner's answer applies: the bound is raised to the measured size plus the house's margin by a dated
+decision, as D-365 did. From Task 3.1 `scripts/budget-web.ts` bounds **every lazy chunk** of the module, not only its entry:
+each view (List, Board, Timeline, Calendar, Workload), the item panel and the motion and windowing primitives get a bound
+when they are added, set from the measured size with a margin; Task 8.3 only tightens them.
 
 ---
 
@@ -951,214 +986,302 @@ decision, as D-365 did, and the owner chooses that before M3 (the checkpoint bel
 
 **Goal.** A person makes a project from a template, opens it, and works in it at three levels: a stage, its tasks, their
 sub-tasks; opens any item in its panel, comments and mentions, follows; sees the project as a tree in List and by status in
-Board; and a parent never finishes over open work.
+Board; a parent never finishes over open work. Everything moves as `UX.md` §9 says, changes show at once, and a 5 000-item
+project scrolls and drags within the frame budget.
 
-**What the owner can click on the preview.** **New project** → *Staged delivery* with a start date → five dated stages; add a
-task under *Trial* and two sub-tasks under it; close the task with a sub-task open (refused, in words); close *Trial* as a
-member (refused: the lead's); open a seeded 300-item project, expand and collapse its tree, switch to Board and drag a card;
-open an item, write a comment mentioning a colleague, see it in that colleague's Updates; follow and unfollow; move a branch
-under another stage; try a fourth level (refused, naming the height).
+**What the owner can click on the preview** (dark theme, the owner's own account unless said). **New project** → *Staged
+delivery* with a start date → five dated stages; add a task under *Trial* and two sub-tasks; close the task with a sub-task
+open (refused, the status moves back with the words); sign in as the member and close *Trial* (refused: the lead's); open the
+300-item project, expand and collapse branches, re-sort and watch rows move; switch to Board, drag a card and see it settle; open
+an item, mention the member, sign in as the member and see it in Updates; move a branch under another stage; try a fourth level
+(refused, naming the height); open the 5 000-item project and scroll the tree and a board column; switch to light and midnight.
 
-**Size.** 13 tasks: 4 API, 1 docs, 6 web, 2 wiring and verification. One migration group.
+**Size.** 19 tasks: 4 foundations for the web (budget, decision, motion, windowing), 4 API for depth and templates, 2 for the
+snapshot and optimism, 6 screens, 1 comments API, 2 preview and verification. Three migration files for depth, one for
+comments.
 
-### Owner checkpoint (ask before M3 starts; added 2026-11-30)
-
-M3 builds on these, and Task 3.2 writes the decision record from the answers, so it waits for them.
-
-1. **The shell's bound** (M2 measured 263.26 KB against 262). *Recommended:* move the projects client out first (Task 3.1);
-   if the page is still over, raise the bound to the measured size plus margin by a dated decision, as D-365 did.
-2. **Is an epic a gate** that only its lead or an admin closes (design open question 11)? *Recommended:* yes for every
-   container type; a task with sub-tasks closes by anyone once they are done.
-3. **Comments in Projects as well as threads in chat** where both run (open question 14)? *Recommended:* yes, not mirrored.
-4. **Raise the per-project cap to 5 000** (open question 12)? *Recommended:* yes; the budgets are written for it.
-5. **The board's drag:** the browser's own drag and drop plus the status menu, no new dependency? *Recommended:* yes.
-6. **The shipped templates:** Simple list; Software team with Epic ● and Milestone ●; Staged delivery with stages at +14, +42,
-   +70, +84, +98 days, each blocked by the one before once links exist (M4). *Recommended:* ship as written.
-
-### Task 3.1: The projects client leaves the shell
+### Task 3.1: The projects client leaves the shell, and every chunk has a bound
 
 **Order:** First of M3; nothing else in the web starts before it lands.
 
 **Files:** Modify `apps/web/src/data/endpoints/projects.ts` (loaded with the module's chunk, not by the shell's `Api`),
 `apps/web/src/data/api.ts`, `apps/web/src/data/keys.ts`, `apps/web/src/testing/fake-api.ts`, the projects screens that call it,
-`scripts/budget-web.ts` (`SHELL_BYTES` back to what is measured, with a dated reason). Test:
-`apps/web/src/data/endpoints/projects.test.ts`, `apps/web/src/features/palette/command-palette.test.tsx` (the find still works
-where the module is not loaded).
+`scripts/budget-web.ts` (a bound per lazy chunk of a module, by the chunk's name, beside `MODULE_BYTES`; its comment on
+projects' entry no longer says it shrinks with the project screen; `SHELL_BYTES` back under the bound or, if the page stays
+over, raised by the dated decision the owner allowed, written in this task with the measured numbers). Test:
+`apps/web/src/data/endpoints/projects.test.ts`, `scripts/budget-web.test.ts`, `apps/web/src/features/palette/command-palette.test.tsx`.
 
-**Tests first:** every call hits its path and parses its shape as before; a `409` keeps `code` and `details`; the shell's
-first page imports nothing from `features/projects` or `endpoints/projects` (a build-graph assertion beside `web-fences`);
-`bun run build:web:mapped && bun run budget:web` green.
+**Tests first:** every call hits its path and parses its shape as before; a `409` keeps `code` and `details`; the shell's first
+page imports nothing from `features/projects` or `endpoints/projects` (a build-graph assertion beside `web-fences`); a lazy
+chunk without a bound fails `budget-web`; `bun run build:web:mapped && bun run budget:web` green.
 
-If the page is still over 262 KB, the dated decision the owner chose before M3 is written in this task, with the measured
-numbers.
+**Commit:** `perf(web): load the projects client with the module, and bound each of its chunks`
 
-**Commit:** `perf(web): load the projects client with the module, not with the shell`
-
-### Task 3.2: The decision for decisions 10–16
+### Task 3.2: The decision for decisions 10–16 and the motion requirement
 
 **Order:** Parallel with Task 3.1.
 
-**Files:** Create the decision (`bun run decision:new`, design §13's proposed text, "amends D-364"); modify
+**Files:** Create the decision (`bun run decision:new`, design §13's proposed text with the owner's answers, "amends D-364"),
+which also records that `UX.md` §9's motion system replaces "Motion: quiet"; modify
 `docs/decisions/architecture/D-364-projects-module.md` (a note pointing at the new number), `docs/GLOSSARY.md` (the rows of
-design §6.10, English and Turkish, the new ones included), `README.md` (the count `check:docs` holds).
+design §6.10, English and Turkish), `docs/UX.md` §9 (the decision's number where it says "the projects plan's Task 3.2"),
+`README.md` (the count `check:docs` holds).
 
 **Tests first:** `bun run check:docs` fails until the back-note and the count are written; then passes.
 
-**Commit:** `docs(decisions): projects and their work grow together, amending the projects decision`
+**Commit:** `docs(decisions): projects and their work grow together, and the interface moves`
 
-### Task 3.3: Templates of version 2, and the two other shipped templates
+### Task 3.3: Motion tokens and primitives
 
-**Order:** After Task 3.2; before Task 3.5 (the dialog offers them).
+**Order:** After Task 3.2; before every screen task.
 
-**Files:** Modify `packages/types/src/projects.ts` (`TemplateDefinition` version 2: three levels of parent keys,
-`startOffsetDays`, `estimateMinutes`, `links[]`; `templateDefinitionProblems(definition)`: more than 12 types or statuses, more
-than 300 items, more than 65 536 octets, no `done` status, a container below level 1, a fourth level, a repeated key, a negative
-or fractional offset, a start offset after the due offset, a link to an unknown key or between ancestor and descendant, a cycle),
-`apps/api/src/features/projects/shipped-templates.ts` (*Software team*: Epic ●, Milestone ●, Task, Bug; *Staged delivery* as
-design §6.2, with each stage's start offset the previous stage's due offset),
-`template-copy.ts` (copies depths, start offsets and links; reads version 1 as version 2 without them), the catalogues.
-Test: `packages/types/src/projects.test.ts`, `apps/api/src/features/projects/template-copy.test.ts`,
-`shipped-templates.test.ts`.
+**Files:** Modify `packages/tokens/tokens.json` (durations: feedback, opening, panel, layout; easings `easing-enter`,
+`easing-exit`, `easing-spring` as `linear()`; the family's note rewritten from "practically none" to `UX.md` §9's system),
+`packages/tokens/src/model.ts` (the gate: 300 ms for layout moves, the celebration still the one exception; its comment cites
+`UX.md` §9), `bun run tokens:generate`; create `apps/web/src/ui/flip.ts` (measure first, apply last, animate the difference by
+`transform` with the Web Animations API; interruptible; a no-op under reduced motion), modify `apps/web/src/ui/motion.ts`
+(movements `panel-in`, `panel-out`, `settle`, `move-back`), `index.css`. Test: `packages/tokens/src/model.test.ts`,
+`apps/web/src/ui/flip.test.ts`, `motion.test.tsx`.
 
-**Tests first:** each refusal above named by its problem; `[]` for the three shipped templates; Staged delivery started
-2026-11-29 gives Plan 13 Dec … Handover 7 Mar; Turkish names; a version-1 definition copies as before. The `links` field
-joins the version-2 schema in Task 4.2, with the table that holds links; until then version 2 has no such field.
+**Tests first:** a 301 ms layout token refused, 280 ms accepted; FLIP moves an element from its old box to its new one on
+`transform` only and leaves no inline style after; an interrupted FLIP starts from where it is; under reduced motion nothing
+is animated and no movement class is drawn; `bun run tokens:check`.
 
-**Commit:** `feat(projects): templates of three levels, and the software team and staged delivery templates`
+**A dependency** (design §6.25) is considered here only with its measured case: the gzipped size in the projects chunk, a
+frame-time comparison on the 5 000-item project against `flip.ts`, and the alternative beside it; the hard budget is 6 KB
+gzipped for the motion and windowing primitives together. The choice and its numbers go in the commit body.
 
-### Task 3.4: Three levels in the database and the service
+**Commit:** `feat(web): a motion system of tokens and a layout-move primitive that honour reduced motion`
 
-**Order:** After Task 3.3. Not parallel with another migration task.
+### Task 3.4: The windowing primitive
 
-**Files:** Create `packages/db/migrations/projects/0006_projects_depth.sql` (`depth`, `parent_depth`, `completed_at`; checks
-`NOT VALID`; the batched backfill; checks validated), `0007_projects_depth_indexes.sql` (`-- purlay: no-transaction`:
-`UNIQUE (project_id, id, depth)`, `UNIQUE (workspace_id, id)`, `CONCURRENTLY`), `0008_projects_depth_key.sql` (the deferred
-key of design §6.11, `NOT VALID` then `VALIDATE`). Modify `apps/api/src/features/projects/{work-items,move,lock-order}.ts`
-(depth on make and move; branch height; the gate at every level with `details.container`; only a container's close needs the
-gatekeeper; a branch move takes the workspace row, the branch deepest first, then the new parent; `lockItems` orders by
-depth descending then id, and its comment states design §6.11's four levels), `packages/types/src/projects.ts` (`WorkItem`
-gains `depth`, `completedAt`; `DEPTH_LIMIT`), `apps/web/src/data/failure.ts` and the exhaustive switch,
-`docs/SCHEMA.md` (§7.12, §12), `docs/DATA.md`, `packages/db/src/{table-owners,table-lifecycle}.ts` if a name changes;
-`WORK_ITEMS_PER_PROJECT_MAX` set to 5 000 if the owner agreed before M3 (its test: the 5 001st item → `409
-PROJECT_ITEMS_LIMIT`, the 5 000th made).
-Test: `packages/db/src/projects-migration.integration.test.ts` (both paths converge; depth backfilled; a depth-4 row refused
-by the key at commit; a child's depth not its parent's plus one refused), `move.test.ts` (height, own descendant, container
-below level 1, done parent), `http/work-items.integration.test.ts`, `http/gate.concurrency.integration.test.ts` (fifty rounds
-at level 2 as at level 1), `apps/api/src/features/projects/lock-order.concurrency.integration.test.ts` (a branch move racing a
-project's delete and a child's write: no deadlock, fifty rounds).
+**Order:** Parallel with Task 3.3.
 
-**Tests first** (besides the above): a task with an open sub-task cannot finish (`409 STAGE_HAS_OPEN_ITEMS`,
-`container: false`), by its assignee or anyone; once its sub-tasks are done any member finishes it; a stage still needs its
-lead; nothing is added under a done task (`CONTAINER_DONE`); moving a task with children to another project →
-`400 VALIDATION_FAILED` on `projectId`, as a container's is today; `completedAt` set on done and cleared on reopen. Mutations
-`projects-depth-skips-the-branch-height` and `projects-lock-items-ignores-depth`.
+**Files:** Create `apps/web/src/ui/windowed-rows.tsx` (fixed row height per use, overscan, `aria-rowcount`/`aria-rowindex`,
+the focused row kept mounted, scroll to a row by index, `contain: strict`; a horizontal variant for the Timeline's days), its
+test. Test: `windowed-rows.test.tsx`.
+
+**Tests first:** 5 000 rows mount at most the window and the overscan; ↓ past the window scrolls and keeps focus; a screen
+reader's row count is 5 000; under 200 rows everything is drawn; a resize changes the window without losing the focused row.
+
+**Commit:** `feat(web): draw long lists in windows, keeping focus and the row count`
+
+### Task 3.5: Three levels in the database, and 5 000 items a project
+
+**Order:** After Task 3.2. Not parallel with another migration task.
+
+**Files:** Create `packages/db/migrations/projects/0006_projects_depth.sql` (columns `depth`, `parent_depth`, `completed_at`,
+`starts_on`, `estimate_minutes`, `remaining_minutes`; then the batched backfill; then the checks `NOT VALID`; then `VALIDATE`;
+the glyph check widened with `epic`), `0007_projects_depth_indexes.sql` (`-- purlay: no-transaction`: `UNIQUE (project_id, id,
+depth)`, `UNIQUE (workspace_id, id)`, `(project_id, status_id, due_on, id)`, `CONCURRENTLY`), `0008_projects_depth_key.sql`
+(the deferred key, `NOT VALID` then `VALIDATE`), `apps/api/src/testing/projects-volume.ts` (the 300- and 5 000-item worlds by
+SQL). Modify `packages/types/src/projects.ts` (`WORK_ITEMS_PER_PROJECT_MAX = 5_000`; `WORK_ITEM_GLYPHS` gains `epic`;
+`WorkItem` gains `depth`, `completedAt`, `startsOn`, `estimateMinutes`, `remainingMinutes`; `DEPTH_LIMIT`),
+`apps/web/src/components/icon.tsx` (the `epic` glyph), `apps/web/src/data/failure.ts` and the exhaustive switch,
+`docs/SCHEMA.md` (§7.12, §12), `docs/DATA.md` (the approximate `completed_at`). Test: `packages/db/src/projects-migration.integration.test.ts`.
+
+**Tests first:** both paths converge; depth backfilled; a child's title updated **while the backfill runs** succeeds; a depth-4
+row and a child whose depth is not its parent's plus one refused at commit; an `epic` type accepted; the 5 001st item of a
+project → `409 PROJECT_ITEMS_LIMIT`, the 5 000th made; deleting a 5 000-item project within the statement timeout (the volume
+world).
+
+**Commit:** `feat(db): give items a depth, a start, an estimate and a finish time, and projects room for 5 000 items`
+
+### Task 3.6: Depth and gates in the service
+
+**Order:** After Task 3.5.
+
+**Files:** Split `apps/api/src/features/projects/work-items.ts` (1 032 lines) into `place.ts` (where an item goes, its depth),
+`gate.ts` (the gate and, from Task 4.3, the blocker check) and `list.ts` (the keyset lists), without changing behaviour first,
+then: every insert writes `depth` and `parent_depth` — `work-items.ts`, `projects.ts` (a project made from a template),
+`testing.ts`; the gate at every level with `details.container`; only a container's close needs the gatekeeper; `completedAt` set
+and cleared. Modify `apps/api/src/features/projects/overview.ts` (a stage's open count over both levels below). Test:
+`http/work-items.integration.test.ts`, `http/gate.concurrency.integration.test.ts` (fifty rounds at level 2 as at level 1),
+`overview.test.ts`.
+
+**Tests first:** a task with an open sub-task cannot finish (`409 STAGE_HAS_OPEN_ITEMS`, `container: false`), by anyone; once
+its sub-tasks are done any member finishes it; a stage still needs its lead; nothing is added under a done task
+(`CONTAINER_DONE`); `completedAt` set on done and cleared on reopen; a project made from a template has depths right; the split
+changes no answer (the suite green before the behaviour changes). Mutation `projects-gate-skips-level-two`.
 
 **Commit:** `feat(projects): items nest three levels, and no parent finishes over open work`
 
-### Task 3.5: The project screen, new project, and its edit
-
-**Order:** After Tasks 3.1 and 3.3.
-
-**Files:** Create `apps/web/src/features/projects/project-screen.tsx` (route `project: '/w/:slug/projects/p/:projectId'`;
-header: name, health word and glyph and reason from `project-overview`, lead, dates, current stage; the view switcher of
-`views/view-tabs.tsx`; a menu with Edit, Archive, Delete with counts), `new-project-dialog.tsx` (template, name, lead, start,
-due; disabled while pending), `edit-project-dialog.tsx` (name, description, dates, lead for the lead and admins only; types and
-statuses with add, rename, reorder by buttons, remove; `STATUS_IN_USE`/`TYPE_IN_USE` said on the row). Modify
-`projects-sidebar.tsx` (rows become links; **New project** `+`), `overview-table.tsx` (rows link to the project),
-`manifest.ts`, the catalogues. Test: their `.test.tsx`.
-
-**Tests first:** the dialog refuses on the field the server names and keeps the typed values; one request for a double click;
-the new project opens; Delete names its items and their children; Archive drops it from the sidebar; the header says the
-health in words; a foreign id is not found; loading, error with Retry; a member who is not lead sees the lead read-only.
-
-**Commit:** `feat(web): make a project from a template, open it, and edit its shape`
-
-### Task 3.6: The item panel, the item's route, and moves
-
-**Order:** After Tasks 3.4 and 3.5.
-
-**Files:** Create `apps/web/src/features/projects/item-panel.tsx` (route `workItem: '/w/:slug/projects/i/:itemId'` as the
-project's right panel, the thread panel's 440 px place: title, body as text, type, status, assignee, due, breadcrumb of its
-ancestors, its children with **Add sub-item** where depth allows, parent picker offering only allowed places, **Move to
-project**), modify `opened-item.tsx`, `palette/find.ts` (an item's hit opens its panel). Test: `item-panel.test.tsx`.
-
-**Tests first:** a status change refused by the gate keeps the old status and says the words for a stage and for a task; the
-parent picker leaves out places that would make depth 4 and the item's own descendants; a move to another project shows the
-mapped type and status from the answer, and is refused for an item with children with the words; deep link to a foreign item
-is not found; narrow: the panel covers the view with Back; focus returns to the row on Escape.
-
-**Commit:** `feat(web): open, edit and move an item at any of three levels`
-
-### Task 3.7: List as a tree, grouping and sorting
-
-**Order:** After Task 3.6; parallel with Task 3.8.
-
-**Files:** Modify `views/list-view.tsx` (rows indented by depth; a parent expands and collapses, its state per project in
-local storage, wrapped in try/catch; group by none, status, assignee or stage; sort by due, created or title, both in `?group=`
-and `?sort=`), `project-screen.tsx` (List on the project's items, paged by keyset). Test: `list-view.test.tsx`,
-`view-tabs.test.tsx`.
-
-**Tests first:** three levels drawn with their indentation and `aria-level`; ↑/↓ walk visible rows, → expands, ← collapses or
-goes to the parent (the tree pattern of `UX.md` §7); grouping and sorting come back from the address; a collapsed parent's
-overdue child still marks the parent "has overdue items" in words.
-
-**Commit:** `feat(web): see a project's items as a tree, grouped and sorted`
-
-### Task 3.8: Board
-
-**Order:** Parallel with Task 3.7.
-
-**Files:** Create `views/board-view.tsx` (a column per status in position order, cards by due date, paged per column with
-`work-items?project=&status=`; drag with the browser's own drag and drop or the card's status menu; a sub-item card names its
-parent), add its entry to `ITEM_VIEWS`. Test: `board-view.test.tsx`, `apps/web/e2e/projects-work.e2e.ts` (begun here).
-
-**Tests first:** columns in order; a drop changes status, never rank; a refused drop returns the card with the server's words
-(gate at level 1 and 2); cards are focusable in reading order and the status menu moves them; the board scrolls sideways
-inside its region on a narrow window; each column's states.
-
-**Commit:** `feat(web): see a project as a board and move items between statuses`
-
-### Task 3.9: Comments, mentions and following in the API
-
-**Order:** After Task 3.4. Not parallel with another migration task.
-
-**Files:** Create `packages/db/migrations/projects/0009_projects_comments.sql` (`work_item_comments`, `work_item_followers`,
-design §6.18), `apps/api/src/features/projects/comments.ts`, `followers.ts`, `http/comments.ts`. Modify `module.ts` (routes;
-notice kinds `work_item_mentioned`, `work_item_commented`, `work_item_status_changed`; audit `comment.deleted`; erasure,
-member-left, purge, export and personal export rows of design §6.21 for these two tables), `work-items.ts` (creator and
-assignee follow; a status change tells followers), `notice-words.ts`, `packages/types/src/{projects,api}.ts`
-(`COMMENT_NOT_FOUND`, `COMMENTS_LIMIT`), `testing.ts` (`seedLifecycle`), `apps/api/src/testing/cross-tenant.ts`, `docs/API.md`,
-`docs/SCHEMA.md`, `docs/DATA.md`, `packages/db/src/{table-owners,table-lifecycle}.ts`. Test: `comments.test.ts` (mention
-tokens parsed; unknown member refused), `http/comments.integration.test.ts`, `http/member-left.integration.test.ts`, the export
-suites.
-
-**Tests first:** a comment with `<@id>` of a member notifies them once and makes them a follower; of a non-member → `400` on
-`body`; followers but the actor get `work_item_commented`, `pushed: false`; a status change tells followers; the author edits,
-another member cannot (`403`), an admin deletes and the trail has `comment.deleted`; the 1 001st comment → `409
-COMMENTS_LIMIT`; follow and unfollow are idempotent; a foreign item → `404`; member left: follows go, comments stay; purge
-empties both tables.
-
-**Commit:** `feat(projects): comment on an item, mention people in it, and follow it`
-
-### Task 3.10: Comments and following in the web
-
-**Order:** After Tasks 3.6 and 3.9.
-
-**Files:** Create `apps/web/src/features/projects/item-comments.tsx` (the list, keyset; the composer with `@` suggestions of
-members; edit and delete; mention chips; links made clickable), `follow-button.tsx`; modify `item-panel.tsx`, the Updates
-words for the three kinds (`apps/web/src/features/updates/`), the catalogues. Test: their `.test.tsx`.
-
-**Tests first:** `@ay` suggests *Ayşe*, inserts a chip, sends `<@id>`; a former member's chip reads "a former member"; Enter
-sends, Shift+Enter breaks a line; the composer is disabled while pending; an edited comment says so; Updates shows a mention
-and opens the item.
-
-**Commit:** `feat(web): discuss an item in its comments, and follow it`
-
-### Task 3.11: Palette entries and keys
+### Task 3.7: Branch moves, branch deletes and the lock order
 
 **Order:** After Task 3.6.
 
-**Files:** Modify `manifest.ts` (`palette`: Overview, My work, New project, New item; `shortcuts` that reuse no key chat binds),
+**Files:** Modify `apps/api/src/features/projects/lock-order.ts` (`lockItems` orders by depth descending then id, no join to
+types; `withItemsOf` takes the whole branch; its comment states design §6.11's four levels), `place.ts` and `move.ts` (branch
+height; own descendant; container below level 1; done parent; a `blocks` link to a new ancestor, once links exist, refused),
+`work-items.ts` (`deleteWorkItem` locks the branch first; `childrenOf` counts every descendant; `work_item.deleted` records
+`children`). Test: `move.test.ts`, `http/work-items.integration.test.ts`,
+`http/lock-order.concurrency.integration.test.ts` (fifty rounds each: a grandchild written while its grandparent is deleted; a
+branch moved while its project is deleted; a child written while its branch moves).
+
+**Tests first:** the move refusals of design §6.11 each with its words; a move to another project of an item with children →
+`400 VALIDATION_FAILED` on `projectId`, as today; deleting a task deletes its sub-tasks and the trail counts them; no deadlock
+in the three races. Mutations `projects-lock-items-ignores-depth`, `projects-delete-locks-two-levels-only`,
+`projects-depth-skips-the-branch-height`.
+
+**Commit:** `feat(projects): move and delete whole branches in the one lock order`
+
+### Task 3.8: Templates of version 2, and the two other shipped templates
+
+**Order:** After Task 3.6 (it writes depths and start dates, whose columns `0006` made).
+
+**Files:** Modify `packages/types/src/projects.ts` (`TemplateDefinition` version 2: three levels of parent keys,
+`startOffsetDays`, `estimateMinutes`; `templateDefinitionProblems(definition)`: more than 12 types or statuses, more than 300
+items, more than 65 536 octets, no `done` status, a container below level 1, a fourth level, a repeated key, a negative or
+fractional offset, a start offset after the due offset), `apps/api/src/features/projects/shipped-templates.ts` (*Software
+team*: Epic ● with the `epic` glyph, Milestone ●, Task, Bug; *Staged delivery* as design §6.2, each stage starting where the
+one before is due), `template-copy.ts` (depths, start and due offsets, estimates; version 1 read as version 2 without them),
+the catalogues. Test: `packages/types/src/projects.test.ts`, `template-copy.test.ts`, `shipped-templates.test.ts`.
+
+**Tests first:** each refusal named by its problem; `[]` for the three shipped templates; Staged delivery started 2026-11-29
+gives Plan 13 Dec … Handover 7 Mar with starts; Turkish names; a version-1 definition copies as before. `links` joins the
+schema in Task 4.2.
+
+**Commit:** `feat(projects): templates of three levels with start dates and estimates, and the two other shipped templates`
+
+### Task 3.9: The project's snapshot, and the tree in pure functions
+
+**Order:** After Task 3.6.
+
+**Files:** Create `apps/api/src/features/projects/snapshot.ts`, `http/snapshot.ts` (`projects/:projectId/items`, the compact
+shape of design §6.20, `ETag` and `304`), `packages/types/src/projects-tree.ts` (build the tree; flatten with an expansion set;
+group by status, assignee or stage; sort by due, start, created, title, remaining; open overdue descendants of a parent),
+`apps/web/src/features/projects/project-store.ts` (the snapshot in the query cache; conditional read on focus; a patch of one
+row). Modify `module.ts` (route), `cross-tenant.ts`, `docs/API.md`, `apps/api/src/cli/budget-latency.ts` (a line for the
+5 000-item snapshot). Test: `projects-tree.test.ts`, `http/snapshot.integration.test.ts`, `project-store.test.ts`.
+
+**Tests first:** the snapshot of the 5 000-item world within design §6.23's time and size; `304` when nothing changed and `200`
+after any item's write, a move out included; an archived project's snapshot readable; a foreign project `404`; the tree of three
+levels, groups across levels, each sort stable by id, a collapsed parent reporting an overdue grandchild.
+
+**Commit:** `feat(projects): answer a project's items as one snapshot, and derive its tree in the browser`
+
+### Task 3.10: Optimistic changes with rollback
+
+**Order:** After Tasks 3.3 and 3.9.
+
+**Files:** Modify `apps/web/src/features/projects/item-change.ts` (one mutation helper: keep the row, apply, send; on the answer
+replace with the server's; on a refusal or a network failure restore with `move-back` and say why beside the row; a second
+change to one item queued after the first; "changed by *name*" when the answer differs in a field not sent), its callers in
+`views/list-view.tsx`. Test: `item-change.test.ts`.
+
+**Tests first:** the row changes in the same frame as the click; `STAGE_HAS_OPEN_ITEMS`, `BLOCKED_BY_OPEN_ITEM` (a fake answer),
+`403` and a network failure each restore the row with the words; two quick changes end as the last answer; another person's
+write between them shows "changed by"; under reduced motion the restore is instant.
+
+**Commit:** `feat(web): show a change at once and take it back with the reason when the server refuses it`
+
+### Task 3.11: The project screen, new project, and its edit
+
+**Order:** After Tasks 3.1, 3.3, 3.8 and 3.9.
+
+**Files:** Create `apps/web/src/features/projects/project-screen.tsx` (route `project: '/w/:slug/projects/p/:projectId'`; header:
+name, health word and glyph and reason from `project-overview`, lead, dates, current stage; the view switcher of
+`views/view-tabs.tsx`; a menu with Edit, Archive, Delete with counts of items and sub-items; a skeleton in the screen's shape),
+`new-project-dialog.tsx` (template, name, lead, start, due; disabled while pending), `edit-project-dialog.tsx` (name,
+description, dates, lead for the lead and admins only; types and statuses with add, rename, reorder by buttons — rows moving by
+FLIP —, remove; `STATUS_IN_USE`/`TYPE_IN_USE` said on the row). Modify `projects-sidebar.tsx` (rows become links; **New
+project** `+`; **My work** is not drawn until Task 4.11), `overview-table.tsx` (rows link to the project), `manifest.ts`, the
+catalogues, `scripts/budget-web.ts` (the screen's chunk). Test: their `.test.tsx`.
+
+**Tests first:** the dialog refuses on the field the server names and keeps the typed values; one request for a double click;
+the new project opens with the panel sliding in; Delete names its items and sub-items; Archive drops it from the sidebar; the
+header says the health in words; a foreign id is not found; skeleton, error with Retry; a member who is not lead sees the lead
+read-only; no movement class under reduced motion.
+
+**Commit:** `feat(web): make a project from a template, open it, and edit its shape`
+
+### Task 3.12: The item panel, the item's route, and moves
+
+**Order:** After Tasks 3.7, 3.10 and 3.11.
+
+**Files:** Create `apps/web/src/features/projects/item-panel.tsx` (route `workItem: '/w/:slug/projects/i/:itemId'` as the
+project's right panel, the thread panel's 440 px place, sliding in and out: title, body as text, type, status, assignee, due,
+breadcrumb of its ancestors, its children with **Add sub-item** where depth allows, parent picker offering only allowed places,
+**Move to project**; every edit through the optimistic helper), modify `opened-item.tsx`, `palette/find.ts` (an item's hit
+opens its panel), `scripts/budget-web.ts` (the panel's chunk). Test: `item-panel.test.tsx`.
+
+**Tests first:** a status refused by the gate moves back with the words for a stage and for a task; the parent picker leaves out
+places that would make depth 4 and the item's own descendants; a move to another project shows the mapped type and status
+from the answer, and is refused for an item with children with the words; a deep link to a foreign item is not found; narrow:
+the panel covers the view with Back; focus returns to the row on Escape.
+
+**Commit:** `feat(web): open, edit and move an item at any of three levels`
+
+### Task 3.13: List as a tree, grouping and sorting
+
+**Order:** After Tasks 3.4, 3.10 and 3.12; parallel with Task 3.14.
+
+**Files:** Modify `views/list-view.tsx` (rows from `projects-tree.ts`, indented by depth, in `windowed-rows`; a parent expands
+and collapses, its state per project in local storage, wrapped in try/catch; group by none, status, assignee or stage; sort by
+due, created, title, start or remaining, in `?group=` and `?sort=`; rows that change place move by FLIP within the window; a
+skeleton of indented rows), `project-screen.tsx`, `scripts/budget-web.ts`. Test: `list-view.test.tsx`, `view-tabs.test.tsx`.
+
+**Tests first:** three levels with `aria-level`; ↑/↓ walk visible rows, → expands, ← collapses or goes to the parent (the tree
+pattern of `UX.md` §7); grouping and sorting come back from the address; a collapsed parent's overdue sub-item marks it in
+words; 5 000 rows mount only the window; reduced motion: rows jump.
+
+**Commit:** `feat(web): see a project's items as a tree, grouped and sorted, at any size`
+
+### Task 3.14: Board
+
+**Order:** Parallel with Task 3.13.
+
+**Files:** Create `views/board-view.tsx` (a column per status in position order, cards by due date from the snapshot, each
+column in `windowed-rows`; the browser's own drag and drop or the card's status menu; the drop played by FLIP from where the
+card was let go, through the optimistic helper; a refused drop moves back with the words; a sub-item card names its parent; a
+skeleton of columns), its entry in `ITEM_VIEWS`, `scripts/budget-web.ts`. Test: `board-view.test.tsx`,
+`apps/web/e2e/projects-work.e2e.ts` (begun here).
+
+**Tests first:** columns in order; a drop changes status, never rank; a refused drop at level 1 and 2 moves back; cards are
+focusable in reading order and the status menu moves them; the board scrolls sideways inside its region on a narrow window; a
+column of 3 000 cards mounts only its window.
+
+**Commit:** `feat(web): see a project as a board and move items between statuses`
+
+### Task 3.15: Comments, mentions and following in the API
+
+**Order:** After Task 3.6. Not parallel with another migration task.
+
+**Files:** Create `packages/db/migrations/projects/0009_projects_comments.sql` (`work_item_comments` with its `kind`,
+`work_item_followers`, their indexes, design §6.18), `apps/api/src/features/projects/comments.ts`, `followers.ts`,
+`http/comments.ts`. Modify `module.ts` (routes; notice kinds `work_item_mentioned`, `work_item_commented`,
+`work_item_status_changed`; audit `comment.deleted`; the hooks of both tables), `work-items.ts` (creator and assignee follow; a
+change of category tells followers), `notice-words.ts`, `packages/types/src/{projects,api}.ts` (`COMMENT_NOT_FOUND`,
+`COMMENTS_LIMIT`, `FOLLOWERS_LIMIT`, `MENTIONS_PER_COMMENT_MAX`, `FOLLOWERS_PER_ITEM_MAX`), `testing.ts` (`seedLifecycle`),
+`export.ts`, `personal-export.ts`, `cross-tenant.ts`, `docs/{API,SCHEMA,DATA}.md`, `packages/db/src/{table-owners,table-lifecycle}.ts`.
+Test: `comments.test.ts`, `http/comments.integration.test.ts`, `http/member-left.integration.test.ts`, the export suites.
+
+**Tests first:** a mention of a member notifies once and makes them a follower; of a non-member → `400` on `body`; 21 mentions →
+`400`; followers but the actor get `work_item_commented`, `pushed: false`; a move between open statuses tells nobody, finishing
+tells followers; **a guest follower whose access no longer names `projects` is told nothing**; the author edits, another
+member cannot (`403`), an admin deletes with the trail; the 1 001st comment → `409`; the 201st follower → `409`, an automatic
+follow past it skipped; follow and unfollow idempotent; member left: follows go, comments stay; purge empties both tables.
+
+**Commit:** `feat(projects): comment on an item, mention people in it, and follow it`
+
+### Task 3.16: Comments and following in the web
+
+**Order:** After Tasks 3.12 and 3.15.
+
+**Files:** Create `apps/web/src/features/projects/item-comments.tsx` (the list, keyset; the composer with `@` suggestions;
+edit and delete; mention chips; links made clickable; a sent comment rises into place), `follow-button.tsx`; modify
+`item-panel.tsx`, the Updates words for the three kinds (`apps/web/src/features/updates/`), the catalogues. Test: their `.test.tsx`.
+
+**Tests first:** `@ay` suggests *Ayşe*, inserts a chip, sends `<@id>`; a former member's chip reads "a former member"; Enter
+sends, Shift+Enter breaks a line; disabled while pending; an edited comment says so; Updates shows a mention and opens the item.
+
+**Commit:** `feat(web): discuss an item in its comments, and follow it`
+
+### Task 3.17: Palette entries and keys
+
+**Order:** After Task 3.12.
+
+**Files:** Modify `manifest.ts` (`palette`: Overview, New project, New item; `shortcuts` that reuse no key chat binds),
 `apps/web/src/features/palette/use-palette-items.ts` (each project by name). Test: `command-palette.test.tsx`,
 `apps/web/src/features/shell/global-keys.test.tsx`.
 
@@ -1166,53 +1289,55 @@ and opens the item.
 
 **Commit:** `feat(web): reach projects and items from the palette and the keyboard`
 
-### Task 3.12: The preview's world, and the wiring
+### Task 3.18: The preview's world, with every role
 
-**Order:** After Tasks 3.4–3.10.
+**Order:** After Tasks 3.5–3.16.
 
-**Files:** Modify `apps/api/src/testing/preview/projects.ts` and `work-items.ts` (three projects from the three templates, one
-of about 300 items over three levels, Turkish and English titles, comments with mentions, follows), `summary.ts`;
-`apps/api/src/cli/budget-latency.ts` (no new line yet); `scripts/mutations/api-projects.ts`. Test:
-`apps/api/src/testing/preview/projects.test.ts`.
+**Files:** Modify `apps/api/src/testing/preview/{people,projects,work-items,summary}.ts` (the owner's account as lead of the
+seeded projects, a member, an admin and a guest, each with its sign-in line printed; three projects from the three templates,
+one of about 300 items over three levels, one of 5 000 from `projects-volume.ts`, comments with mentions, follows; every date
+relative to the seed's day). Test: `apps/api/src/testing/preview/projects.test.ts`.
 
-**Tests first:** the seeded world satisfies every invariant (depth, gate, followers of mentioned people) when read back;
-`bun run preview` prints the new places.
+**Tests first:** the world read back satisfies every invariant (depth, gate, followers of mentioned people); each role signs in;
+`bun run preview` prints the places and the sign-ins.
 
-**Commit:** `test(projects): seed a preview world of three levels with comments`
+**Commit:** `test(projects): seed a preview world of three levels, a large project and a sign-in per role`
 
-### Task 3.13: Verify M3 end to end
+### Task 3.19: Verify M3 end to end, with the performance gate
 
 **Order:** Last. Fixes found here are their own test-first commits.
 
-- `apps/web/e2e/projects-work.e2e.ts` finished: create from Staged delivery, three levels, a refused close at each level, a
-  comment with a mention, Board drag and menu, a branch move.
+- `apps/web/e2e/projects-work.e2e.ts` finished: create from Staged delivery, three levels, a refused close at each level moving
+  back, a comment with a mention seen by the member, Board drag and menu, a branch move.
+- `apps/web/e2e/projects-performance.e2e.ts` begun: List and Board scroll, tree open and close, a status change's next frame, a
+  card drag, view switch, panel open, layout shift — on the 5 000-item project; numbers in the report.
+- axe and visual snapshots of the project screen, panel, List, Board, dialogs and comments in light, dark and midnight
+  (`a11y.e2e.ts`, `visual.e2e.ts`).
+- Concurrency: `gate.concurrency`, `lock-order.concurrency`; mutations `projects-gate-skips-level-two`,
+  `projects-lock-items-ignores-depth`, `projects-delete-locks-two-levels-only`, `projects-depth-skips-the-branch-height`.
 - `bun run test:all`, `bun run typecheck && bun run lint && bun run knip && bun run format:check && bun run check:docs`,
-  `bun run build:web:mapped && bun run budget:web`, the concurrency suites, `bun run mutate --changed=origin/main`.
+  `bun run build:web:mapped && bun run budget:web`, `bun run mutate --changed=origin/main`.
 
 ### M3 end-to-end verification (report each with what was done and seen)
 
-- **Happy path** as "What the owner can click", on the preview, with `select id, parent_id, depth, state from work_items where
-  project_id = …` agreeing with the tree on screen.
+- **Happy path** as "What the owner can click", with `select id, parent_id, depth, state from work_items where project_id = …`
+  agreeing with the tree on screen.
 - **Invalid:** a fourth level (`DEPTH_LIMIT`, height said), a parent among the item's descendants, a container under a task,
-  an empty and a 10 001-character comment, a mention of a non-member.
-- **Unauthorized:** a member closing a stage; editing another's comment; a guest without `projects`; a foreign item id.
-- **Concurrent:** a stage closed while a sub-task is reopened two levels down; a branch moved while its project is deleted.
-- **Repeated request:** a double click on **Create**, **Comment**, **Follow**.
+  an empty and a 10 001-character comment, a mention of a non-member, the 5 001st item.
+- **Unauthorized:** the member closing a stage; editing another's comment; the guest without `projects`; a foreign item id.
+- **Concurrent:** a stage closed while a sub-task is reopened two levels down; a grandparent deleted while a grandchild is written.
+- **Repeated request:** a double click on **Create**, **Comment**, **Follow**; two quick status changes.
 - **Turkish and Unicode:** *Onay Aşaması* › *İş 1* › *ışık testi* sorted and searched; an emoji comment.
 - **Narrow and keyboard only:** the tree walked with arrows, the panel with Back, the board by menu.
-- **DB failure:** the database stopped while commenting: the error with Retry, nothing half written.
+- **Motion and performance:** the gate's numbers; reduced motion on, nothing moves; the three themes.
+- **DB failure:** the database stopped while changing a status: the row moves back with the words, nothing half written.
 
-### Owner checkpoint (ask before M4)
+### Owner decisions this milestone rests on (answered 2026-11-30)
 
-M4 builds these rules; the decision record of Task 3.2 is amended by the answers if they differ from its defaults.
-
-1. **Who may finish a blocked item over an open blocker** (design open question 8)? *Recommended:* the project's lead and
-   admins, with a reason posted as a comment and audited.
-2. **Who sees another person's time entries** (open question 9)? *Recommended:* the lead and admins, one by one; every member
-   the totals; nobody a running timer.
-3. **Should a blocker in an archived project keep blocking** (open question 13)? *Recommended:* yes, named with "(archived
-   project)".
-4. **Estimates in time only, no points?** *Recommended:* yes (design §6.13).
+Containers close by the lead or an admin; tasks with sub-tasks by anyone once done. Comments and chat threads both, not
+mirrored. 5 000 items a project. Native drag and drop plus the status menu. The shell's bound raised by a dated decision only
+if Task 3.1 is not enough. The shipped templates as written. **Nothing is asked before M4** but the owner's word on the
+preview.
 
 ---
 
@@ -1223,48 +1348,54 @@ an estimate, a remaining and the time logged on it, by hand or by a timer; paren
 shows a person's work with all of it.
 
 **What the owner can click on the preview.** Open *Install* and see "Blocked by Supplier sign-off (Customer B), 5 days late";
-try to finish it (refused, naming the blocker); finish it anyway as the lead, with a reason that appears as a comment; add a
-link that would close a cycle (refused, the path shown); give a task an estimate of "6 sa", log "1 sa 30 dk", start the timer
-from My work, stop it; see the stage's progress move "by estimate"; as a member, try to read a colleague's entries (refused,
-the totals shown); find the seeded forgotten timer asking for its minutes.
+try to finish it (moves back, naming the blocker); finish it anyway as the lead, with a reason that appears as a reason, not an
+editable comment; add a link that would close a cycle (refused, the path shown); give a task an estimate of "6 sa", log "1 sa
+30 dk", start the timer from My work, stop it; see the stage's progress move "by estimate"; sign in as the member and try to
+read a colleague's entries (refused, the totals shown); find the forgotten timer on your own account asking for its minutes.
 
-**Size.** 13 tasks: 6 API, 5 web, 2 wiring and verification. One migration group.
+**Size.** 13 tasks: 6 API, 5 web, 2 wiring, preview and verification. One migration group.
 
-### Task 4.1: Links and time in the database
+### Task 4.1: Links, time and their data hooks
 
 **Order:** First of M4. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0010_projects_links_time.sql` (`starts_on`, `estimate_minutes`,
-`remaining_minutes` with their checks `NOT VALID` then validated; `work_item_links`, `time_entries`, `work_item_timers` and
-their enums, design §6.18), `0011_projects_time_indexes.sql` (`-- purlay: no-transaction`: the timeline and workload indexes
-on `work_items`, `CONCURRENTLY`). Modify `packages/db/src/{table-owners,table-lifecycle,schema}.ts`,
-`apps/api/src/features/projects/schema.ts`, `docs/SCHEMA.md`, `docs/DATA.md`. Test: `projects-migration.integration.test.ts`.
+**Files:** Create `packages/db/migrations/projects/0010_projects_links_time.sql` (`logged_minutes`; `work_item_links`,
+`time_entries`, `work_item_timers`, their enums and indexes, design §6.18), `0011_projects_time_indexes.sql`
+(`-- purlay: no-transaction`: the workload index on `work_items`, `CONCURRENTLY`). Modify `module.ts` (the three tables'
+hooks: erasure, member left — the timer goes —, purge, export, personal export), `testing.ts` (`seedLifecycle`), `export.ts`,
+`personal-export.ts`, `facts.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `apps/api/src/features/projects/schema.ts`,
+`docs/SCHEMA.md`, `docs/DATA.md`. Test: `projects-migration.integration.test.ts`, `apps/api/src/module-lifecycle.integration.test.ts`,
+the export suites.
 
 **Tests first:** both paths converge; a link to itself, a second link of a pair in either direction or kind, a link across
-workspaces, an entry of 0 or 1 441 minutes, a second timer for one person, a due before a start: each refused by the database;
-deleting an item removes its links, entries and timer.
+workspaces, an entry of 0 or 1 441 minutes, a second timer for one person: each refused by the database; deleting an item
+removes its links, entries and timer; the purge empties all three; member left removes the timer.
 
-**Commit:** `feat(db): add links between items, time entries, timers, and an item's start and estimate`
+**Commit:** `feat(db): add links between items, time entries and timers, with their data hooks`
 
 ### Task 4.2: Links, and the wait graph without cycles
 
 **Order:** After Task 4.1.
 
-**Files:** Create `apps/api/src/features/projects/links.ts` (add and remove; the walk of design §6.12 as one recursive
-statement over links and parents, returning the first path; the workspace row locked first, then the pair under key share in
-the item order), `http/links.ts`. Modify `work-items.ts` (a parent change runs the walk under the workspace row; `GET :itemId`
-answers `links`, a side in an archived project marked `archived`), `lock-order.ts` (its comment), `module.ts` (routes; audit
-`work_item.link_added`, `work_item.link_removed`), `packages/types/src/projects.ts` (link shapes, `LINK_NOT_FOUND`,
-`LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `TemplateDefinition.links`), `template-copy.ts` (links copied), `cross-tenant.ts`,
-`shipped-templates.ts` (Staged delivery's stages each blocked by the one before), `docs/API.md`. Test: `links.test.ts` (the walk on fixtures: direct, through a parent, through three hops, none),
-`http/links.integration.test.ts`, `http/links.concurrency.integration.test.ts`.
+**Files:** Create `apps/api/src/features/projects/links.ts` (add and remove; the walk of design §6.12: node ids only, `UNION`,
+`WAIT_GRAPH_VISIT_MAX`, the path rebuilt only when found; the workspace row locked first, then the pair under key share in the
+item order), `http/links.ts`. Modify `place.ts` (a parent change runs the walk and refuses a `blocks` link to a new ancestor),
+`snapshot.ts` (the project's `blocks` links), `work-items.ts` (`GET :itemId` answers `links`), `lock-order.ts` (its comment),
+`module.ts` (routes; audit `work_item.link_added`, `work_item.link_removed`), `packages/types/src/projects.ts` (link shapes,
+`LINK_NOT_FOUND`, `LINK_EXISTS`, `LINK_CYCLE`, `WAIT_GRAPH_TOO_LARGE`, `LINKS_LIMIT`, `TemplateDefinition.links`),
+`template-copy.ts` (links copied), `shipped-templates.ts` (Staged delivery's stages each blocked by the one before),
+`projects-volume.ts` (a layered, diamond-shaped graph of 50 000 items and 100 000 links), `cross-tenant.ts`,
+`apps/api/src/cli/budget-latency.ts` (a link write on that graph), `docs/API.md`. Test: `links.test.ts`,
+`http/links.integration.test.ts`, `http/links.concurrency.integration.test.ts`, `http/links-volume.integration.test.ts`.
 
 **Tests first:** "B blocks A" after "A blocks B" → `LINK_EXISTS`; "P blocks A, A blocks B, B under P" → `LINK_CYCLE` with the
-path; moving B under P after "P blocks A, A blocks B" → `LINK_CYCLE`; a link between an item and its ancestor → `400`; the
-51st link of an item → `LINKS_LIMIT`; a cross-project link allowed; a foreign item → `404`; a link to an item in an archived
-project allowed and listed with its title and "archived". Concurrency: fifty rounds of two links over four items
-that together would close a cycle → afterwards a recursive check over the table finds none. Mutations
-`projects-link-walk-skips-the-parent-edge` and `projects-link-write-skips-the-workspace-lock`.
+path; moving B under P after "P blocks A, A blocks B" → `LINK_CYCLE`; a link between an item and its ancestor → `400`; the 51st
+link of an item → `LINKS_LIMIT`; a link to a done item allowed; a cross-project link allowed; a foreign item → `404`; a link
+into an archived project allowed and listed with its title and "archived"; removing a link needs both sides in sight; on the
+volume graph a link with no cycle within design §6.23, its `EXPLAIN` on `(source_id, kind)`, and a graph past the bound →
+`WAIT_GRAPH_TOO_LARGE`. Concurrency: fifty rounds of two links over four items that together would close a cycle → none
+afterwards. Mutations `projects-link-walk-skips-the-parent-edge`, `projects-link-write-skips-the-workspace-lock`,
+`projects-link-walk-carries-paths`.
 
 **Commit:** `feat(projects): link items as blocking or related, across projects, never in a cycle`
 
@@ -1272,35 +1403,37 @@ that together would close a cycle → afterwards a recursive check over the tabl
 
 **Order:** After Task 4.2.
 
-**Files:** Modify `work-items.ts` (after the gate, the blocker check without lock; `override: { reason }` for the lead or
-`projects.override-block`, posting the reason as a comment and recording `work_item.block_overridden`; on a finish or a delete,
-the items unblocked are told `work_item_unblocked`), `module.ts` (permission `projects.override-block`, notice kind
+**Files:** Modify `gate.ts` (after the gate, the blocker check without lock; `override: { reason }` for the lead or
+`projects.override-block`, writing a comment of kind `override_reason` and `work_item.block_overridden`; on a single item's
+finish or delete, the items unblocked are told `work_item_unblocked`, recipients filtered by `membershipReachesModule`; a
+project's or a branch's delete tells nobody), `comments.ts` (an override reason is neither edited nor deleted alone, nor
+counted), `list.ts` and `snapshot.ts` (`blocked` per item), `module.ts` (permission `projects.override-block`, notice kind
 `work_item_unblocked`), `packages/types/src/projects.ts` (`BLOCKED_BY_OPEN_ITEM`, `UpdateWorkItemRequest.override`),
 `notice-words.ts`. Test: `http/blocking.integration.test.ts`.
 
-**Tests first:** finishing B while A is open → `409 BLOCKED_BY_OPEN_ITEM` naming A; with *Won't do* the same; a member's
-override → `403` naming who may; the lead's → `200`, a comment with the reason, the trail entry with blocker ids and comment
-id; an admin's with no lead → `200`; finishing A tells B's assignee and followers once; deleting A tells them too and the trail's
-`work_item.deleted` counts `links`; a stage blocked by another stage cannot close; the gate's refusal comes before the
-blocker's.
+**Tests first:** finishing B while A is open → `409 BLOCKED_BY_OPEN_ITEM` naming A, with *Won't do* the same; a member's
+override → `403` naming who may; the lead's → `200`, a reason comment that cannot be edited (`403`) or deleted alone, the trail
+entry with blocker ids and comment id; an admin's with no lead → `200`; on an item with 1 000 comments the override still
+works; finishing A tells B's assignee and followers once, a guest without `projects` nobody; deleting A tells them too and the
+trail counts `links`; deleting A's project tells nobody; a stage blocked by another stage cannot close; the gate's refusal
+comes before the blocker's.
 
-**Commit:** `feat(projects): an item cannot finish while what blocks it is open, but by its lead's word`
+**Commit:** `feat(projects): an item cannot finish while what blocks it is open, but by its lead's recorded word`
 
 ### Task 4.4: Dates, estimates and rollups
 
-**Order:** After Task 4.1; parallel with Tasks 4.2–4.3.
+**Order:** After Task 4.3 (both touch `list.ts` and `snapshot.ts`).
 
-**Files:** Create `packages/types/src/projects-rollup.ts` (`rollup(nodes)`: progress by estimate or count with its basis,
-span, "ends after its due", sums), `packages/types/src/projects-duration.ts` (parse and format minutes in English and
-Turkish), `apps/api/src/features/projects/rollups.ts` (the grouped read of design §6.14), `http/rollups.ts`. Modify
-`work-items.ts` (`startsOn`, `estimateMinutes`, `remainingMinutes` on make and change; list rows gain `loggedMinutes`,
-`childCount`, `blocked` from grouped reads over the page's ids; filters and `order=start`), `packages/types/src/projects.ts`,
-`module.ts`, `docs/API.md`. Test: `projects-rollup.test.ts`, `projects-duration.test.ts`, `http/rollups.integration.test.ts`.
+**Files:** Create `packages/types/src/projects-rollup.ts` (`rollup(nodes)`: progress by estimate or count with its basis; span
+and "ends after its due"; estimate beside the own guess; logged; remaining over leaves only, design §6.14),
+`packages/types/src/projects-duration.ts` (parse and format minutes in English and Turkish). Modify `place.ts` (`startsOn`,
+`estimateMinutes`, `remainingMinutes` on make and change; a new estimate clears a set remaining), `list.ts` (rows and filters
+of design §6.20; `order=start`), `packages/types/src/projects.ts`, `docs/API.md`. Test: `projects-rollup.test.ts`,
+`projects-duration.test.ts`, `http/work-items.integration.test.ts`.
 
-**Tests first:** progress by estimate with two unestimated leaves said; by count with none estimated; a done leaf's remaining
-0; a hand remaining cleared by a new estimate; span over three levels; "ends after its due"; `"1 sa 30 dk"`, `"1.5h"`,
-`"90m"`, `"1h30"` → 90, `"abc"` and `"-1h"` refused; the route's sums equal a `psql` sum over the same rows on a 300-item
-fixture; a page's `loggedMinutes` read in one statement (counted with the query log in the test).
+**Tests first:** progress by estimate with two unestimated leaves said; by count with none estimated; a 40 h task over 38 h of
+sub-tasks has 38 h remaining; a done leaf's remaining 0; span over three levels; "ends after its due"; `"1 sa 30 dk"`,
+`"1.5h"`, `"90m"`, `"1h30"` → 90, `"abc"` and `"-1h"` refused; a due before a start → `400`.
 
 **Commit:** `feat(projects): give items a start and an estimate, and roll them up through the tree`
 
@@ -1308,15 +1441,18 @@ fixture; a page's `loggedMinutes` read in one statement (counted with the query 
 
 **Order:** After Task 4.4.
 
-**Files:** Create `apps/api/src/features/projects/time-entries.ts`, `http/time-entries.ts`. Modify `module.ts` (routes;
-permission `projects.manage-time`; audit `time_entry.created`, `.updated`, `.deleted`; erasure, member-left, purge, export and
-personal export rows), `packages/types/src/{projects,api}.ts` (`TIME_ENTRY_NOT_FOUND`, `TIME_ENTRIES_LIMIT`), `export.ts`,
-`personal-export.ts`, `cross-tenant.ts`, `docs/API.md`. Test: `http/time-entries.integration.test.ts`, the export suites.
+**Files:** Create `apps/api/src/features/projects/time-entries.ts`, `http/time-entries.ts` (each write locks the item `FOR NO
+KEY UPDATE`, then the entry; `logged_minutes` changed in the same transaction; the 24-hour day on writes and edits; an archived
+project refused; `workedOn` at most a day ahead). Modify `module.ts` (routes; permission `projects.manage-time`; audit
+`time_entry.created`, `.updated`, `.deleted`), `work-items.ts` (deleting an item whose branch holds another person's time needs
+the lead or `projects.delete-any`; the trail records minutes per person), `snapshot.ts`, `packages/types/src/{projects,api}.ts`
+(`TIME_ENTRY_NOT_FOUND`, `TIME_ENTRIES_LIMIT`), `cross-tenant.ts`, `docs/API.md`. Test: `http/time-entries.integration.test.ts`.
 
-**Tests first:** log for oneself; for another as a member → `403`, as the lead → `201` naming both people; a day over 24 hours
-→ `400`; `workedOn` far in the past allowed, a malformed one refused; a member reading a colleague's entries → `403`, the item's
-total visible; the lead reads all; edit and delete one's own at any age; the 1 001st entry on an item → `409`; the trail has
-minutes but never the note; the personal export holds exactly the person's entries.
+**Tests first:** log for oneself; for another as a member → `403`, as the lead → `201` naming both people; a day over 24 hours on
+a write and on an edit → `400`; tomorrow allowed, the day after → `400`; an archived project's item → `400`; a done item takes
+time; a member reading a colleague's entries → `403`, the item's total visible; `logged_minutes` equals `sum(minutes)` after
+create, edit, delete and an item move; the 1 001st entry → `409`; the trail has minutes but never the note; deleting an item
+holding a colleague's time as its creator → `403`, as the lead → `204`.
 
 **Commit:** `feat(projects): log time on an item, and correct it, with the planning privacy of the design`
 
@@ -1324,40 +1460,43 @@ minutes but never the note; the personal export holds exactly the person's entri
 
 **Order:** After Task 4.5.
 
-**Files:** Create `apps/api/src/features/projects/timer.ts`, `http/timer.ts`. Modify `module.ts`,
-`packages/types/src/projects.ts` (`TIMER_TOO_LONG`), `facts.ts` (member left: the timer goes). Test:
-`timer.test.ts` (rounding, the 12-hour bound, the day), `http/timer.integration.test.ts`.
+**Files:** Create `apps/api/src/features/projects/timer.ts`, `http/timer.ts` (the lock order of design §6.13: timer row read
+without a lock, items locked by id, timer row locked and re-read). Modify `module.ts`, `packages/types/src/projects.ts`
+(`TIMER_TOO_LONG`). Test: `timer.test.ts` (rounding, the 12-hour bound, the day), `http/timer.integration.test.ts`,
+`http/timer.concurrency.integration.test.ts`.
 
-**Tests first:** start, stop after 29.6 minutes → an entry of 30 on the start day; under a minute → no entry, said; a start
-while another runs → the other's entry in the answer; stop twice → one entry, the second `200` with none; 14 hours →
-`409 TIMER_TOO_LONG` and a stop with `minutes` writes them; `startedOn` two days off → `400`; nobody else can read whether a
-timer runs (`GET timer` is the caller's only).
+**Tests first:** stop after 29 seconds → no entry, said; after 31 seconds → 1 minute; after 29 min 40 s → 30; on the start day
+across midnight; a start while another runs → the other's entry in the answer; a start over a 13-hour timer → `409
+TIMER_TOO_LONG`; a stop refused by the day's 24 hours leaves the timer stopped and asks for minutes; stop twice → one entry;
+`startedOn` two days off → `400`; `GET timer` is the caller's only. Concurrency: fifty rounds of a stop racing the item's delete,
+no deadlock.
 
 **Commit:** `feat(projects): time an item with a timer that never logs hours nobody confirmed`
 
 ### Task 4.7: Links in the web
 
-**Order:** After Tasks 4.3 and 3.6.
+**Order:** After Tasks 4.3 and 3.12.
 
 **Files:** Create `apps/web/src/features/projects/item-links.tsx` (Blocks, Blocked by, Related; add by searching items across
-projects with the find; remove; a side in an archived project named with "(archived project)"), `finish-anyway-dialog.tsx`; modify `item-panel.tsx`,
-`views/list-view.tsx` and `views/board-view.tsx` (blocked as a word and a glyph), the catalogues. Test: their `.test.tsx`.
+projects with the find; remove; an archived side named "(archived project)"), `finish-anyway-dialog.tsx`; modify
+`item-panel.tsx`, `views/list-view.tsx` and `views/board-view.tsx` (blocked as a word and a glyph), the catalogues. Test:
+their `.test.tsx`.
 
-**Tests first:** a refused finish names the blockers and, for the lead, offers **Finish anyway** with a required reason;
-a member sees who may; `LINK_CYCLE` shows the path's titles; a blocker in an archived project is named with "(archived project)".
+**Tests first:** a refused finish moves back, names the blockers and, for the lead, offers **Finish anyway** with a required
+reason, shown afterwards as a reason without edit or delete; a member sees who may; `LINK_CYCLE` shows the path's titles.
 
 **Commit:** `feat(web): link items, see what blocks them, and finish over a blocker when the lead decides`
 
 ### Task 4.8: Dates, estimates and rollups in the web
 
-**Order:** After Tasks 4.4 and 3.7.
+**Order:** After Tasks 4.4 and 3.13.
 
 **Files:** Modify `item-panel.tsx` (start, due, estimate, remaining, logged), `views/list-view.tsx` (progress and remaining on
-parent rows; sort by start and remaining), `project-screen.tsx` (the project's progress in the header), the catalogues.
-Test: their `.test.tsx`.
+parent rows from `rollup()`; sort by start and remaining), `project-screen.tsx` (the project's progress), the catalogues. Test:
+their `.test.tsx`.
 
-**Tests first:** "6 sa" saved as 360; a due before the start refused on the field; a parent row shows "40 % by estimate · 2
-without estimate"; remaining reads "derived" until set; minutes drawn as "3 sa 30 dk" in Turkish.
+**Tests first:** "6 sa" saved as 360 and shown at once; a due before the start moves back with the words; a parent row shows "40 %
+by estimate · 2 without estimate"; remaining reads "derived" until set; "3 sa 30 dk" in Turkish.
 
 **Commit:** `feat(web): plan an item's dates and estimate, and see the tree's progress`
 
@@ -1367,40 +1506,38 @@ without estimate"; remaining reads "derived" until set; minutes drawn as "3 sa 3
 
 **Files:** Create `apps/web/src/features/projects/item-time.tsx` (log, list one's own entries — everyone's for the lead —,
 edit, delete), `timer-control.tsx` (start and stop; the running timer's item and elapsed time in the projects sidebar; the
-"did you forget it?" prompt), `my-time-screen.tsx` (a person's days, route `projectsMyTime: '/w/:slug/projects/mine/time'`),
-the catalogues. Test: their `.test.tsx`, `apps/web/e2e/projects-time.e2e.ts`.
+"did you forget it?" prompt), `my-time-screen.tsx` (route `projectsMyTime: '/w/:slug/projects/mine/time'`), the catalogues,
+`scripts/budget-web.ts`. Test: their `.test.tsx`, `apps/web/e2e/projects-time.e2e.ts`.
 
-**Tests first:** log "1 sa 30 dk"; a member sees totals, not a colleague's entries; the timer survives a reload; a second tab
-shows the same timer after its next read; 14 hours prompts with 12 h prefilled; the timer started at 23:50 and stopped at 00:20
-in `Europe/Istanbul` with Playwright's clock logs on the first day.
+**Tests first:** log "1 sa 30 dk"; a member sees totals, not a colleague's entries; the timer survives a reload; 14 hours prompts
+with 12 h prefilled; the timer started at 23:50 and stopped at 00:20 in `Europe/Istanbul` with Playwright's clock logs on the
+first day.
 
 **Commit:** `feat(web): log time by hand or by a timer, and see one's own days`
 
-### Task 4.10: Hooks, tenancy and budgets for the new tables
+### Task 4.10: Tenancy, budgets and mutations for M4's routes
 
 **Order:** After Tasks 4.2–4.6.
 
-**Files:** Modify `module.ts` (erasure, member-left, purge, export for links, entries, timers), `testing.ts`
-(`seedLifecycle`), `apps/api/src/testing/cross-tenant.ts` (every new route), `http/budget.integration.test.ts`,
-`apps/api/src/cli/budget-latency.ts` (a line for a link write and for a time entry, with their baselines),
-`scripts/mutations/api-projects.ts`. Test: `apps/api/src/module-lifecycle.integration.test.ts`,
-`apps/api/src/testing/cross-tenant.test.ts`, `entitlement.integration.test.ts`, `modules-off.integration.test.ts`.
+**Files:** `apps/api/src/testing/cross-tenant.ts` (every route of M4), `http/budget.integration.test.ts`,
+`apps/api/src/cli/budget-latency.ts` (a time entry write and a timer stop), `scripts/mutations/api-projects.ts`. Test:
+`cross-tenant.test.ts`, `entitlement.integration.test.ts`, `modules-off.integration.test.ts`.
 
-**Tests first:** `cross-tenant.test.ts` fails naming each unclassified route; the purge empties every new table; member left
-and erasure as design §6.21.
+**Tests first:** `cross-tenant.test.ts` fails naming each unclassified route; then green.
 
-**Commit:** `test(projects): hold links, time and timers to their tenant, their hooks and their budget`
+**Commit:** `test(projects): hold links, time and timers to their tenant and their budget`
 
 ### Task 4.11: My work
 
 **Order:** After Tasks 4.8 and 4.9.
 
 **Files:** Create `apps/web/src/features/projects/my-work-screen.tsx` (route `projectsMine: '/w/:slug/projects/mine'`: my open
-items grouped *Overdue*, *Today*, *This week*, *Later*, *No date*, each with blocked, remaining and the timer; then my done items
-of the last 14 days), modify the sidebar (**My work** with its count), the catalogues. Test: `my-work-screen.test.tsx`.
+items grouped *Overdue*, *Today*, *This week*, *Later*, *No date*, in `windowed-rows`, each with blocked, remaining and the
+timer; then my done items since the start of my day 14 days ago, sent as an instant), the sidebar's **My work** entry with its
+count (drawn from here on), the catalogues, `scripts/budget-web.ts`. Test: `my-work-screen.test.tsx`.
 
-**Tests first:** groups by the viewer's date; archived projects' items absent; a blocked item says by what; the four states;
-the count matches the overview's `myOpenCount`.
+**Tests first:** groups by the viewer's date; archived projects' items absent; a blocked item says by what; the four states; the
+count matches the overview's `myOpenCount`; an item finished 13 days 23 hours ago in the viewer's zone listed, 14 days 1 hour not.
 
 **Commit:** `feat(web): see my work across projects, with what blocks it and the time left`
 
@@ -1408,38 +1545,43 @@ the count matches the overview's `myOpenCount`.
 
 **Order:** After Tasks 4.2–4.6.
 
-**Files:** Modify `apps/api/src/testing/preview/projects.ts` and `work-items.ts` (links across projects with a chain of three, an
-overdue blocker in another project, estimates on most leaves, a month of entries for four people, one forgotten timer),
-`summary.ts`. Test: `apps/api/src/testing/preview/projects.test.ts`.
+**Files:** `apps/api/src/testing/preview/projects.ts`, `work-items.ts`, `summary.ts` (links across projects with a chain of
+three, an overdue blocker in another project, estimates on most leaves, a month of entries for four people, a timer on the
+owner's own account started fourteen hours before the seed runs). Test: `apps/api/src/testing/preview/projects.test.ts`.
 
-**Tests first:** no cycle in the seeded wait graph; every entry within its day's 24 hours; the forgotten timer older than 12
-hours.
+**Tests first:** no cycle in the seeded wait graph; every day within its 24 hours; `logged_minutes` equal to the entries' sums.
 
 **Commit:** `test(projects): seed blocked chains, estimates, time and a forgotten timer in the preview`
 
-### Task 4.13: Verify M4 end to end
+### Task 4.13: Verify M4 end to end, with the performance gate
 
-**Order:** Last. As Task 3.13, with `apps/web/e2e/projects-time.e2e.ts` and a blocked-chain path.
+**Order:** Last.
+
+- `apps/web/e2e/projects-time.e2e.ts` and a blocked-chain path in `projects-work.e2e.ts`.
+- The performance gate gains My work's scroll and the panel with links and time; axe and visual snapshots of the new parts in
+  three themes.
+- Concurrency: `links.concurrency`, `timer.concurrency`, the M3 suites; mutations `projects-link-walk-skips-the-parent-edge`,
+  `projects-link-write-skips-the-workspace-lock`, `projects-link-walk-carries-paths`, `projects-blocked-check-skipped`,
+  `projects-logged-minutes-not-updated`.
+- The gates of Task 3.19.
 
 ### M4 end-to-end verification
 
-- **Happy path** as "What the owner can click", with `select … from work_item_links`, `time_entries` and the rollups route
-  agreeing with the screen.
+- **Happy path** as "What the owner can click", with `select … from work_item_links`, `time_entries`, `work_items.logged_minutes`
+  and the snapshot agreeing with the screen.
 - **Invalid:** a cycle through a parent; a 25-hour day; "abc" as a duration; a due before a start; `startedOn` two days off.
-- **Unauthorized:** a member overriding a blocker, logging for a colleague, reading a colleague's entries.
-- **Concurrent:** two links racing to close a cycle; a stop in two tabs; a blocker finished while its dependant is finished.
-- **Timezone near midnight:** the timer across midnight; My work's *Today* at 23:30 and 00:30 local.
+- **Unauthorized:** the member overriding a blocker, logging for a colleague, reading a colleague's entries, editing a reason.
+- **Concurrent:** two links racing to close a cycle; a stop racing a delete; a blocker finished while its dependant is finished.
+- **Timezone near midnight:** the timer across midnight; My work's *Today* at 23:30 and 00:30 local; "done lately" at its edge.
 - **Repeated request:** **Log time** double-clicked; **Start** pressed twice.
-- **Turkish:** "1 sa 30 dk" in and out; the reasons and refusals in Turkish.
+- **Turkish:** "1 sa 30 dk" in and out; the refusals in Turkish.
 - **DB failure:** the database stopped during a timer stop: no entry, the timer still running after restart.
 
-### Owner checkpoint (ask before M5)
+### Owner decisions this milestone rests on (answered 2026-11-30)
 
-1. **Only admins curate templates** (`projects.manage-templates`), members use them? *Recommended:* yes.
-2. **No template editor; the editor is a project** (save as template)? *Recommended:* yes.
-3. **The Timeline never moves dates by itself**: a dependency the dates contradict is shown, not fixed (design §6.17)?
-   *Recommended:* yes.
-4. **The calendar's first weekday from the person's language** (Monday in Turkish, Sunday in US English)? *Recommended:* yes.
+The lead and admins finish over a blocker, with a mandatory reason, audited. The lead and admins see others' entries; members
+see totals; nobody a running timer. Estimates in time only. Archived projects' blockers keep blocking. **Nothing is asked
+before M5** but the owner's word on the preview.
 
 ---
 
@@ -1449,141 +1591,172 @@ hours.
 with its dependencies and the critical path; a Calendar; saved views; and projects made from, and saved as, templates.
 
 **What the owner can click on the preview.** Open the seeded delivery project's **Timeline**: stages as summary bars, tasks
-as bars, arrows between blocked items, the critical path marked; drag a bar's end and see the due date change in the panel;
-see a blocked task that starts before its blocker is due flagged; switch to **Calendar** for the month; save "My overdue in
-Trial" as a view and share it; **Save as template** and make a new project from it; open the 5 000-item seeded project's
-Timeline and scroll.
+as bars, arrows between blocked items, the critical path marked; drag a bar and its ends and watch it settle, the panel's dates
+following; see a blocked task that starts before its blocker is due flagged; zoom from days to months; switch to **Calendar**;
+save "My overdue in Trial" as a view and share it; **Save as template** and make a new project from it; open the 5 000-item
+project's Timeline and scroll and zoom.
 
-**Size.** 9 tasks: 3 API, 5 web, 1 verification. One migration.
+**Size.** 12 tasks: a rendering spike, 3 Timeline tasks, 2 for saved views, 2 for stages and the critical path, calendar,
+templates, preview and verification. One migration.
 
 ### Task 5.1: Stages in the screen
 
 **Order:** First of M5.
 
 **Files:** Modify `project-screen.tsx` (the current stage, its progress and its dates in the header; a stage strip above the
-views), `views/list-view.tsx` (a stage row shows its gate state: "3 open, closes by Ayşe"), `item-panel.tsx` (**Close stage** for
-the gatekeeper, its refusal with the open count and a link to them), the catalogues. Test: their `.test.tsx`.
+views), `views/list-view.tsx` (a stage row shows its gate: "3 open, closes by Ayşe"), `item-panel.tsx` (**Close stage** for the
+gatekeeper, its refusal with the open count and a link to them), the catalogues. Test: their `.test.tsx`.
 
 **Tests first:** the strip marks the current stage by design §6.4's rule; a stage that ends after its due is flagged; the
-gatekeeper sees **Close stage**, others see who closes it; a refusal lists the open items.
+gatekeeper sees **Close stage**, others see who closes it; a refusal moves back and lists the open items.
 
 **Commit:** `feat(web): see a project's stages, their gates and their progress`
 
-### Task 5.2: The timeline's answer and the critical path
+### Task 5.2: The critical path
 
 **Order:** Parallel with Task 5.1.
 
-**Files:** Create `packages/types/src/projects-critical-path.ts` (`criticalPath(items, links)`: longest path through `blocks`
-and child→parent edges by remaining working days; items without dates or estimate weigh zero and are listed apart),
-`apps/api/src/features/projects/timeline.ts`, `http/timeline.ts` (`projects/:projectId/timeline`, the compact shape of design
-§6.20). Modify `module.ts`, `packages/types/src/projects.ts`, `cross-tenant.ts`, `docs/API.md`,
-`apps/api/src/cli/budget-latency.ts` (a line for a 5 000-item timeline). Test: `projects-critical-path.test.ts` (a ten-item
-fixture computed by hand; ties by id; an isolated item), `http/timeline.integration.test.ts`.
+**Files:** Create `packages/types/src/projects-critical-path.ts` (`criticalPath(items, links)` as design §6.17 defines it,
+linear; items without a span listed apart). Modify `snapshot.ts` (items of other projects that a link reaches, with their dates
+only). Test: `projects-critical-path.test.ts` (a ten-item fixture computed by hand; ties by id; an isolated item; a chain through
+a parent), `http/snapshot.integration.test.ts`.
 
-**Tests first:** the answer for a 300-item and a 5 000-item project within design §6.23's sizes; links touching items of
-other projects included with their dates; archived project → `404`.
+**Commit:** `feat(projects): find a project's critical path from its dated chains`
 
-**Commit:** `feat(projects): answer a project's timeline, and find its critical path`
+### Task 5.3: How the Timeline is drawn — a measured spike
 
-### Task 5.3: The Timeline view
+**Order:** Before Tasks 5.4–5.6.
 
-**Order:** After Task 5.2.
+**Files:** Create `docs/spikes/timeline-rendering.md` (DOM rows with positioned bars, SVG, and canvas compared on the 5 000-item
+project with its links: frame time while scrolling and zooming, memory, how arrows to rows outside the window are drawn, how a
+screen reader reads bars, how a drag is hit-tested; the choice and why). Throwaway code stays in the scratch directory.
 
-**Files:** Create `views/timeline-view.tsx` and its parts (a scale by day, week or month; rows as the tree; bars, summary bars,
-assumed bars hatched; arrows; the critical path; the "starts before its blocker is due" flag; rows drawn as they scroll above
-500), add it to `ITEM_VIEWS`. Test: `timeline-view.test.tsx`, `apps/web/e2e/projects-plan.e2e.ts`.
+**Commit:** `docs(spikes): measure how a five-thousand-row timeline is drawn`
 
-**Tests first:** a bar's end dragged changes `dueOn` through `PATCH` and is painted from the answer; the keyboard's way is the
-date fields of the panel (no drag-only action); bars and arrows have names for a screen reader ("Install, 2 Dec to 9 Dec,
-blocked by Supplier sign-off"); the critical path is said in words above the chart; a 5 000-item project paints its first
-screen within design §6.23's budget in `performance.e2e.ts`.
+### Task 5.4: The Timeline: grid and bars
 
-**Commit:** `feat(web): plan a project on a timeline with its dependencies and critical path`
+**Order:** After Task 5.3.
 
-### Task 5.4: Calendar
+**Files:** Create `views/timeline-view.tsx` and its grid (rows as the tree in `windowed-rows`; days, weeks or months windowed
+horizontally; bars, summary bars of parents, hatched "assumed" bars; the today line; a skeleton of bar lanes; zoom animated
+on `transform`), its entry in `ITEM_VIEWS`, `scripts/budget-web.ts`. Test: `timeline-view.test.tsx`.
 
-**Order:** Parallel with Task 5.3.
+**Tests first:** bars at their dates in three zones; an item with a due date and an estimate but no start drawn hatched; the
+undated listed apart; bars have names for a screen reader ("Install, 2 Dec to 9 Dec"); 5 000 rows mount only the window in both
+directions.
 
-**Files:** Create `views/calendar-view.tsx` (a month by due date with `due_from`/`due_to` and `order=due`; containers marked;
-"+N" past three; the undated beside; first weekday by language), add it to `ITEM_VIEWS` for a project and for My work.
-Test: `calendar-view.test.tsx`.
+**Commit:** `feat(web): see a project's items on a timeline`
 
-**Tests first:** four items on a day show three and "+1"; month navigation by keyboard; 31 Dec → 1 Jan in `Europe/Istanbul`
-and `Pacific/Auckland` land on their own days; a month in the address that is not a month opens the current one.
+### Task 5.5: The Timeline: arrows, critical path and flags
+
+**Order:** After Task 5.4.
+
+**Files:** `views/timeline-arrows.tsx` (arrows for `blocks` links, including to rows outside the window as the spike chose; the
+critical path marked and said in words above the chart; "starts before its blocker is due" flagged). Test: its `.test.tsx`.
+
+**Tests first:** the critical path equals `criticalPath` on the seeded project; a flagged bar says why to a screen reader; arrows
+redraw within the frame budget while scrolling.
+
+**Commit:** `feat(web): draw a project's dependencies and critical path on its timeline`
+
+### Task 5.6: The Timeline: dragging bars
+
+**Order:** After Task 5.5.
+
+**Files:** `views/timeline-drag.ts` (pointer events with `setPointerCapture`; the bar or an end moved by `transform` each
+animation frame; snapped to days; written once on release through the optimistic helper; Escape cancels; a refused write
+moves back), `item-panel.tsx` (the keyboard's way: its date fields). Test: `timeline-drag.test.ts`,
+`apps/web/e2e/projects-plan.e2e.ts`.
+
+**Tests first:** dragging an end changes `dueOn` once on release; a due before the start moves back; Escape restores; touch and
+mouse both; no layout read during the drag (a performance trace in the e2e).
+
+**Commit:** `feat(web): plan dates by dragging bars on the timeline`
+
+### Task 5.7: Calendar
+
+**Order:** Parallel with Tasks 5.4–5.6.
+
+**Files:** Create `views/calendar-view.tsx` (a month by due date with `due_from`/`due_to` and `order=due` for My work and from
+the snapshot for a project; containers marked; "+N" past three; the undated beside; first weekday by language; months slide),
+its entry in `ITEM_VIEWS`, `scripts/budget-web.ts`. Test: `calendar-view.test.tsx`.
+
+**Tests first:** four items on a day show three and "+1"; month navigation by keyboard; 31 Dec → 1 Jan in `Europe/Istanbul` and
+`Pacific/Auckland` on their own days; a month in the address that is not a month opens the current one.
 
 **Commit:** `feat(web): see a project's items on a month calendar`
 
-### Task 5.5: Saved views in the API
+### Task 5.8: Saved views in the API
 
 **Order:** After Task 5.1. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0012_projects_saved_views.sql`, `apps/api/src/features/projects/saved-views.ts`,
-`http/saved-views.ts`; `packages/types/src/projects.ts` (the definition's schema, `SAVED_VIEW_NOT_FOUND`,
-`SAVED_VIEWS_LIMIT`); `module.ts` (routes; audit `saved_view.deleted`; hooks); `cross-tenant.ts`; `docs/{API,SCHEMA,DATA}.md`.
-Test: `http/saved-views.integration.test.ts`.
+**Files:** Create `packages/db/migrations/projects/0012_projects_saved_views.sql` (with its indexes and the hooks of the table),
+`apps/api/src/features/projects/saved-views.ts`, `http/saved-views.ts`; `packages/types/src/projects.ts` (the definition's
+schema, `SAVED_VIEW_NOT_FOUND`, `SAVED_VIEWS_LIMIT`); `module.ts` (routes; audit `saved_view.deleted`; hooks); `cross-tenant.ts`;
+`docs/{API,SCHEMA,DATA}.md`. Test: `http/saved-views.integration.test.ts`.
 
 **Tests first:** personal by default, invisible to others; shared appears for every member of the project; the 51st personal →
-`409`; a member deletes another's shared view → `403`, the lead → `204` with the trail; a definition over 4 KiB → `400`.
+`409`, counted under the workspace's row; a member deletes another's shared view → `403`, the lead → `204` with the trail; a
+definition over 4 KiB → `400`.
 
 **Commit:** `feat(projects): save a view of a project's items, and share it with the project`
 
-### Task 5.6: Saved views in the web
+### Task 5.9: Saved views in the web
 
-**Order:** After Tasks 5.3–5.5.
+**Order:** After Tasks 5.4 and 5.8.
 
-**Files:** Create `apps/web/src/features/projects/saved-views-menu.tsx` (save the current view, filters, grouping and sorting;
-rename; share; delete), modify `views/view-tabs.tsx` (shared views beside the built-in ones). Test: their `.test.tsx`.
+**Files:** Create `apps/web/src/features/projects/saved-views-menu.tsx`, modify `views/view-tabs.tsx`. Test: their `.test.tsx`.
 
-**Tests first:** a saved view opens the same address; a filter on a deleted status is dropped and said; a shared view's name in
-Turkish sorts as the locale does.
+**Tests first:** a saved view opens the same address; a filter on a deleted status is dropped and said; a shared view's Turkish
+name sorts as the locale does.
 
 **Commit:** `feat(web): save, share and open views of a project`
 
-### Task 5.7: Save as template, and the workspace's templates
+### Task 5.10: Save as template, and the workspace's templates
 
-**Order:** After Task 3.3.
+**Order:** After Task 4.2 (templates carry links).
 
 **Files:** Create `apps/api/src/features/projects/templates.ts`, `http/templates.ts` (save from a project: three levels, start
-and due offsets from the project's start, estimates, links inside the project; list; rename; delete), `apps/web/src/features/projects/templates-page.tsx`
+and due offsets, estimates, links inside the project; list; rename; delete), `apps/web/src/features/projects/templates-page.tsx`
 (settings, admins); modify `module.ts` (permission `projects.manage-templates`; audit `template.created`, `template.deleted`;
-routes), `new-project-dialog.tsx` (shipped then the workspace's), `project-screen.tsx` (**Save as template**), `cross-tenant.ts`,
-`docs/API.md`. Test: `templates.test.ts`, `http/templates.integration.test.ts`, their `.test.tsx`.
+routes), `new-project-dialog.tsx`, `project-screen.tsx` (**Save as template**), `cross-tenant.ts`, `docs/API.md`. Test:
+`templates.test.ts`, `http/templates.integration.test.ts`, their `.test.tsx`.
 
-**Tests first:** as the first draft's Task 5.2 and 5.3: undated without a start; the 51st → `409 TEMPLATES_LIMIT`; 301 items →
-`400`; a member saving → `403`; a shipped template cannot be renamed; editing the template leaves an earlier project's rows
-identical (a digest before and after); a link to an item of another project is left out of the template and said.
+**Tests first:** undated without a start; the 51st → `409 TEMPLATES_LIMIT`; 301 items → `400`; a member saving → `403`; a shipped
+template cannot be renamed; editing the template leaves an earlier project's rows identical (a digest); a link to another
+project's item left out and said.
 
 **Commit:** `feat(projects): save a project as a template, and curate the workspace's templates`
 
-### Task 5.8: The preview's world for planning
+### Task 5.11: The preview's world for planning
 
-**Order:** After Tasks 5.2–5.7.
+**Files:** `apps/api/src/testing/preview/projects.ts` (dated items in every stage, links forming a visible critical path, two
+saved views, a workspace template).
 
-**Files:** `apps/api/src/testing/preview/projects.ts` (dated items in every stage, a 5 000-item project, two saved views, a
-workspace template).
+**Commit:** `test(projects): seed a planned project for the preview`
 
-**Commit:** `test(projects): seed a planned project and a large one in the preview`
+### Task 5.12: Verify M5 end to end, with the performance gate
 
-### Task 5.9: Verify M5 end to end
+**Order:** Last.
 
-**Order:** Last. As Task 3.13, with `apps/web/e2e/projects-plan.e2e.ts` and `performance.e2e.ts` on the 5 000-item project.
+- `apps/web/e2e/projects-plan.e2e.ts`; the performance gate gains Timeline scroll, zoom and bar drag at 5 000 items and its first
+  paint; axe and visual snapshots of Timeline, Calendar and the templates page in three themes.
+- The gates of Task 3.19; the M3 and M4 concurrency suites; mutations `projects-critical-path-ignores-parent-edge`.
 
 ### M5 end-to-end verification
 
 - **Happy path** as "What the owner can click"; the critical path compared with a hand computation on the seeded project.
-- **Invalid:** a bar dragged so its due falls before its start (refused, the bar returns); a 64 KiB template.
-- **Unauthorized:** a member saving a template; deleting a shared view.
-- **Concurrent:** two people dragging one bar (last write wins; the other sees the answer after its next read).
+- **Invalid:** a bar dragged so its due falls before its start (moves back); a 64 KiB template.
+- **Unauthorized:** the member saving a template; deleting a shared view.
+- **Concurrent:** two people dragging one bar (the last answer wins; the other sees "changed by").
 - **Timezone:** offsets add calendar days, the same in every zone; the calendar at month and year ends.
 - **Performance:** design §6.23's timeline numbers at 300 and 5 000 items, measured and reported.
 - **Narrow and keyboard only:** the timeline scrolls in its region; every date change by the panel's fields.
 
-### Owner checkpoint (ask before M6)
+### Owner decisions this milestone rests on (answered 2026-11-30)
 
-1. **The working week behind "short of time" and Workload** (open question 10): Monday to Friday, eight hours, the same for
-   everyone, no holidays? *Recommended:* yes, as constants; a per-person capacity later.
-2. **The meeting view's default "since"**: seven days ago? *Recommended:* yes, the meeting's rhythm.
-3. **Workload visible to every member** (it reads plans, never logged time)? *Recommended:* yes.
+Only admins curate templates; the editor is a project. The Timeline never moves dates by itself. The calendar's first weekday
+from the person's language. **Nothing is asked before M6** but the owner's word on the preview.
 
 ---
 
@@ -1594,29 +1767,32 @@ down to the blocker chain; a meeting view says what changed since last week; a w
 portfolio timeline shows every project's span and stages.
 
 **What the owner can click on the preview.** The Overview's *At risk* row "Install waits on Supplier sign-off (Customer B), 5
-days late"; a row *At risk* by "needs 62 h, 40 h of working time left"; switch on **Since last week** and read what finished,
-what is due and what is blocked per project; open **Workload** and see one person at 140 % next week; open the **Portfolio
-timeline**; narrow the window; switch to Turkish.
+days late"; a row *At risk* by "needs 62 h, 40 h of working time left"; an *On track* row "Waiting on …" in muted ink; switch on
+**Since last week** and read what finished, what is due and what is blocked; open **Workload** and see one person at 140 % next
+week; open the **Portfolio timeline**; narrow the window; switch to Turkish.
 
-**Size.** 8 tasks: 3 API, 4 web, 1 verification.
+**Size.** 8 tasks: 3 API, 3 web, the volume, verification.
 
-### Task 6.1: Health, widened
+### Task 6.1: Health, widened, timed where it is written
 
 **Order:** First of M6.
 
 **Files:** Modify `packages/types/src/projects-health.ts` (inputs of design §6.15; rules `blocked_by_late` and `short_of_time`
 in their places; `cause` by the pick rule; `WORKDAY_MINUTES`, `workingDays`), `apps/api/src/features/projects/overview.ts` (the
-grouped reads for remaining, unestimated and people per stage and project; the complete count of items blocked by an open item
-of another project, per the blocker's due date; the chains for the twenty blocked items per project whose first blocker is due
-earliest, ≤ 5 indexed steps each), `packages/types/src/projects.ts` (`OverviewRow.cause`, the new reason codes),
-`apps/web/src/features/projects/health.tsx` (the words). Test: `projects-health.test.ts` (every rule and its order, the pick
-with ties, working days over weekends and a year end), `overview.test.ts`, `http/overview.integration.test.ts`.
+two depths: health and reason with the two complete cross-project reads — no-project and archived blockers counted —, and
+`detail=cause` adding the chains for the twenty blocked items per project whose first blocker is due earliest; `ETag`),
+`packages/types/src/projects.ts` (`OverviewRow.cause`, the new reason codes), `apps/web/src/features/projects/health.tsx`,
+`apps/api/src/cli/budget-latency.ts` (`HOT_PATHS.projects` times both depths on the volume world with chat busy, and its
+baseline), `apps/api/src/cli/budget-latency.test.ts`, `projects-volume.ts` (500 projects, 50 000 items, a third with stages,
+blocked chains). Test: `projects-health.test.ts`, `overview.test.ts`, `http/overview.integration.test.ts`,
+`http/overview-volume.integration.test.ts`.
 
 **Tests first:** an in-project overdue blocker gives `items_overdue` with a `cause`, not `blocked_by_late`; a cross-project one
-gives `blocked_by_late`; 62 h for one person with five working days → `short_of_time`; unestimated items are never counted as
-zero; *Late* is never set by an estimate; a project with thirty blocked items, the overdue cross-project one last by every
-other order, is still `blocked_by_late`; the route's rows equal `projectHealth` of facts read from the database in the test.
-Mutation `projects-health-short-of-time-convicts` (the rule made *Late*).
+gives `blocked_by_late` with names; a no-project blocker and an archived project's blocker count; 62 h for one person with five
+working days → `short_of_time`; a parent's own estimate never added to its leaves'; unestimated items never counted as zero;
+*Late* never set by an estimate; thirty blocked items with the overdue cross-project one last by every other order is still
+`blocked_by_late`; both depths within design §6.23 on the volume world with their `EXPLAIN`; `304` when nothing changed.
+Mutation `projects-health-short-of-time-convicts`.
 
 **Commit:** `feat(projects): health sees blocked work and the time left, and says what holds a project`
 
@@ -1624,13 +1800,13 @@ Mutation `projects-health-short-of-time-convicts` (the rule made *Late*).
 
 **Order:** After Task 6.1.
 
-**Files:** Modify `overview-table.tsx`, `overview-screen.tsx` (the cause under the reason; filters by lead and health in the
-address; the narrow layout moving Lead and Why to the row's second line), the catalogues. Create
-`apps/web/e2e/projects-overview.e2e.ts` (the first draft's Task 4.2: 23:30 and 00:30 local in `Europe/Istanbul`, `Pacific/Honolulu`
-and `Pacific/Auckland`; narrow). Test: `overview-screen.test.tsx`.
+**Files:** Modify `overview-table.tsx`, `overview-screen.tsx` (`detail=cause`; the cause under the reason, "Waiting on …" in muted
+ink on an *On track* row; filters by lead and health in the address; groups re-sorted by FLIP; the narrow layout moving Lead and
+Why to the row's second line), the catalogues. Create `apps/web/e2e/projects-overview.e2e.ts` (23:30 and 00:30 local in
+`Europe/Istanbul`, `Pacific/Honolulu` and `Pacific/Auckland`; narrow). Test: `overview-screen.test.tsx`.
 
-**Tests first:** each reason and cause in both languages; "via 2 more" for a long chain; an archived blocker's words; the row is
-one link; the midnight flip by the viewer's date.
+**Tests first:** each reason and cause in both languages; "via 2 more"; an archived blocker named; the row is one link; the
+midnight flip by the viewer's date.
 
 **Commit:** `feat(web): the overview names the chain that holds a project`
 
@@ -1638,12 +1814,14 @@ one link; the midnight flip by the viewer's date.
 
 **Order:** After Task 6.1.
 
-**Files:** Modify `overview.ts` (`since`: finished since by `completed_at`, due in the next seven days, blocked count),
-`packages/types/src/projects.ts`, `overview-screen.tsx` (**Since last week** in the address; each Late and At risk project
-expanded with those lists). Test: `http/overview.integration.test.ts`, `overview-screen.test.tsx`.
+**Files:** Modify `overview.ts` (`since` as an instant: finished since by `completed_at`, due in the next seven days, blocked
+count; "approximate" for items finished before the upgrade), `packages/types/src/projects.ts`, `overview-screen.tsx` (**Since
+last week** in the address, sent as the instant the viewer's day began seven days ago; each Late and At risk project
+expanded). Test: `http/overview.integration.test.ts`, `overview-screen.test.tsx`.
 
-**Tests first:** an item finished six days ago listed, eight days ago not; a project whose row date fell inside the week reads
-"newly late"; `since` after `today` → `400`.
+**Tests first:** an item finished one minute after the start of the viewer's day seven days ago listed, one minute before not,
+in Istanbul and Auckland; a project whose row date fell inside the week reads "newly late"; `since` in the future or 401 days
+back → `400`.
 
 **Commit:** `feat(projects): the overview says what changed since the last meeting`
 
@@ -1651,67 +1829,73 @@ expanded with those lists). Test: `http/overview.integration.test.ts`, `overview
 
 **Order:** Parallel with Task 6.3.
 
-**Files:** Create `packages/types/src/projects-workload.ts` (spread an item's remaining evenly over its working days between
-start, else today, and due), `apps/api/src/features/projects/workload.ts`, `http/workload.ts`,
-`apps/web/src/features/projects/workload-screen.tsx` (route `projectsWorkload`; a row per member, a cell per week, the load
-in hours and as a share of the week, over 100 % marked in words; unscheduled apart), the sidebar entry. Test:
-`projects-workload.test.ts`, `http/workload.integration.test.ts`, `workload-screen.test.tsx`.
+**Files:** Create `packages/types/src/projects-workload.ts` (weeks from Monday; an item's remaining spread evenly over its
+working days between start, else today, and due), `apps/api/src/features/projects/workload.ts`, `http/workload.ts`,
+`apps/web/src/features/projects/workload-screen.tsx` (route `projectsWorkload`; a row per member in `windowed-rows`, a cell per
+week, hours and a share of the week, over 100 % marked in words; unscheduled apart), the sidebar entry,
+`scripts/budget-web.ts`. Test: `projects-workload.test.ts`, `http/workload.integration.test.ts`, `workload-screen.test.tsx`.
 
-**Tests first:** an item of 16 h over two working weeks puts 8 h in each; a weekend-only span counts the next working day; no
-logged time is read (the query log); every member may open it.
+**Tests first:** 16 h over two working weeks puts 8 h in each; a weekend-only span counts the next working day; weeks start on
+Monday in US English too; no `time_entries` row is read (the query log), only items' `logged_minutes` through remaining; every
+member may open it.
 
 **Commit:** `feat(projects): see each person's planned load for the coming weeks`
 
 ### Task 6.5: The portfolio timeline
 
-**Order:** After Task 5.3.
+**Order:** After Task 5.4.
 
 **Files:** Create `apps/api/src/features/projects/portfolio-timeline.ts`, `http/portfolio-timeline.ts` (`project-timeline`),
-`apps/web/src/features/projects/portfolio-timeline.tsx` (a view of the Overview through the same registry pattern), the
-catalogues. Test: `http/portfolio-timeline.integration.test.ts`, `portfolio-timeline.test.tsx`.
+`apps/web/src/features/projects/portfolio-timeline.tsx` (on the Timeline's grid), the catalogues, `scripts/budget-web.ts`.
+Test: `http/portfolio-timeline.integration.test.ts`, `portfolio-timeline.test.tsx`.
 
 **Tests first:** a bar per non-archived project with its stages; health a word as well as a colour; a project with no dates
-listed apart; 500 projects in one answer.
+listed apart; 500 projects in one answer within budget.
 
 **Commit:** `feat(web): see every project's span and stages on one timeline`
 
-### Task 6.6: The overview's hot path and the volume
+### Task 6.6: The volume at the limits
 
 **Order:** After Tasks 6.1–6.5.
 
-**Files:** Modify `apps/api/src/cli/budget-latency.ts` (`HOT_PATHS.projects` times `GET project-overview` for 500 projects and
-50 000 items with chat busy, its baseline), `apps/api/src/cli/budget-latency.test.ts`; create
-`apps/api/src/testing/projects-volume.ts` (500 projects, 50 000 items, a third with stages, 100 000 links, Turkish names),
-`http/overview-volume.integration.test.ts`.
+**Files:** `apps/api/src/features/projects/http/limits-volume.integration.test.ts` (deleting a project at the cap with its
+entries, comments and links within the statement timeout; the purge of a workspace at its limits; the snapshot and the overview
+together under chat's busy load).
 
-**Tests first:** the overview, the timeline at 5 000 items, a link write and the rollups each within design §6.23 and using the
-named indexes (`EXPLAIN` in the test).
-
-**Commit:** `perf(projects): measure the overview, the timeline and the cycle walk at the workspace limits`
+**Commit:** `perf(projects): measure deletes and reads at the workspace limits`
 
 ### Task 6.7: The preview's world for the portfolio
+
+**Order:** After Tasks 6.1–6.4.
 
 **Files:** `apps/api/src/testing/preview/projects.ts` (fourteen projects in every health and reason, one overloaded person).
 
 **Commit:** `test(projects): seed a portfolio in every health for the preview`
 
-### Task 6.8: Verify M6 end to end
+### Task 6.8: Verify M6 end to end, with the performance gate
 
-**Order:** Last. As Task 3.13, with `projects-overview.e2e.ts`.
+**Order:** Last.
+
+- `projects-overview.e2e.ts`; the performance gate gains the Overview at 500 projects, Workload's scroll and the portfolio
+  timeline; axe and visual snapshots of the Overview, meeting view, Workload and portfolio timeline in three themes.
+- The gates of Task 3.19; all concurrency suites; mutation `projects-health-short-of-time-convicts`.
 
 ### M6 end-to-end verification
 
 - **Happy path** as "What the owner can click"; every row's health compared with `projectHealth` run on `psql` rows.
-- **Invalid:** `today` two days off, `since` after `today`, `today=2026-13-01`.
+- **Invalid:** `today` two days off, `since` in the future, `today=2026-13-01`.
 - **Unauthorized:** a member of another workspace; a guest without `projects`.
 - **Concurrent:** a blocker finished in one tab while the overview is open in another: the next read shows the new health.
-- **Timezone:** the flip at local midnight in three zones.
-- **Performance:** the volume test's numbers reported.
+- **Timezone:** the flip at local midnight in three zones; "since" at its edge.
+- **Performance:** the volume test's and the gate's numbers reported.
 - **Turkish:** every reason and cause; month names.
 
 ### Owner checkpoint (ask before M7)
 
-1. **Status lines in a chat thread: every status change, or only open↔done?** *Recommended:* every change.
+These were not among the questions answered on 2026-11-30; they shape only the chat link.
+
+1. **Status lines in a chat thread: every status change, or only open↔done?** *Recommended:* every change in the thread (it is
+   a thread people chose to open); followers' notices stay on category changes only (design §6.16).
 2. **"Discuss in chat" on an item whose project has no channel:** pick a channel each time, or set the project's first?
    *Recommended:* pick a channel; the header offers to set one.
 3. **The warning when a private channel's message becomes an item:** *Recommended:* keep the design's sentence.
@@ -1813,7 +1997,7 @@ partner left out of the build, and the partner run but not granted to the worksp
 
 ### Task 7.6: The chat link in the web
 
-**Order:** After Tasks 7.3–6.4.
+**Order:** After Tasks 7.3–7.4.
 
 **Files:** Modify `apps/web/src/features/chat/messages/message-actions.tsx` (**Create item…** where `useRuns('projects')`, title prefilled with the message's first
 line, body empty, the warning when the channel is not public; two calls: `POST work-items`, then `POST record-conversations`,
@@ -1849,10 +2033,15 @@ ledger shows the fact dropped; resume; a chat-only process and a workspace not g
 
 **Order:** Before M8; independent of Tasks 7.1–7.6.
 
-**Files:** Modify the settings pages whose words assume chat (`apps/web/src/features/settings/pages/`: roles and grants'
-channel actions, guests and guest invitations as assigned conversations, Data's title and description, the retention card,
-audit action words), so that where the workspace does not run chat they speak of work and items, or are not drawn; the
-catalogues. Test: their `.test.tsx`, `apps/web/e2e/modules-projects.e2e.ts` (every settings page opened, no chat word, no chat
+**Files:** The pages of `apps/web/src/features/settings/pages/` whose words or cards assume chat, each checked in the
+projects-only frame and either reworded to speak of work and items or not drawn where the workspace does not run chat:
+`data.tsx` (the page's title "Data & retention" and its description "how long it keeps what is said"), `retention.tsx` (the
+card, already hidden in M2: the hiding tested here), `export.tsx` and `delete-workspace.tsx` (what they say is exported or
+deleted), `members.tsx` and `invitations.tsx` (guests as people given conversations), `notifications.tsx` (the urgent messages
+and missed mail cards), `archived-channels.tsx`, `server-channels.tsx`, `integrations.tsx` and `github-issues.tsx` (not drawn
+without chat), `audit.tsx` (the channel actions' sentences, still shown for history), and the access roles' channel actions
+where they are listed; the catalogues. Setup's "#general" sentence is said in the report and left: setup runs before a session
+and does not know the process's modules. Test: their `.test.tsx`, `apps/web/e2e/modules-projects.e2e.ts` (every settings page opened, no chat word, no chat
 request).
 
 **Tests first:** in the projects-only frame, `/settings/data` is titled without retention and says nothing of what is said;
@@ -1916,8 +2105,11 @@ the numbers in the commit body.
 
 ### Task 8.4: Accessibility and the keyboard
 
+**Order:** Each milestone already ran axe and visual snapshots of its screens in three themes; this task runs the whole set
+across the browsers CI runs and fills what is missing.
+
 **Files:** `apps/web/e2e/a11y.e2e.ts` (overview and meeting view, List as tree, Board, Timeline, Calendar, item panel with
-links, time and comments, My work, Workload, New project, templates page, sidebar; both themes), `apps/web/e2e/visual.e2e.ts`,
+links, time and comments, My work, Workload, New project, templates page, sidebar; light, dark and midnight), `apps/web/e2e/visual.e2e.ts`,
 `apps/web/e2e/projects-keyboard.e2e.ts` (keyboard only: make a project, three levels, link two items, log time, move a card by
 menu, close a stage, change a date on the timeline by the panel, open from the palette).
 
@@ -1959,33 +2151,40 @@ and what was seen; any that cannot be run is said so, not claimed.
 | M1 | The rename or the core rewrite corrupts or loses rows; a `MODULES=chat` database misses the rename | two-path convergence test, the digest over 10 000 rows, the successor-rule tests, the rehearsal on a release-made database, `modules:upgrade` in every cell | before release: revert the branch's commits (nothing shipped). After release: restore the backup taken before the upgrade (`ARCHITECTURE.md` §11 step 6), losing later writes |
 | M1 | A bulk rename touches chat's GitHub *issues* features | every replacement reviewed per file; the GitHub tests and the upgrade test's GitHub rows stay green | revert the commit |
 | M2 | A core import of chat grows, or Projects-only asks a chat route | `web-fences.test.ts`, `chatless-shell.test.tsx`, `modules-projects.e2e.ts`'s network assertion | revert the shell commits; the manifest slots are additive |
-| M3 | A deadlock through a branch move, or a parent finishing over open work at level 2 | the restated lock order, its concurrency suites and mutations; the deferred depth key as a backstop | revert; the migrations are additive and inert under an older image |
-| M3 | The shell grows past its bound again | Task 3.1 first; `budget:web` at each milestone end | revert the screen that grew it |
-| M4 | A cycle closes under concurrency, or a blocked item finishes unseen | the walk over the wait graph under the workspace row; fifty-round suite; mutations | `bun run module:suspend projects` stops writes; revert |
+| M3 | A deadlock through a branch move or delete, or a parent finishing over open work at level 2 | the restated lock order, its three concurrency suites and mutations; the deferred depth key as a backstop | revert; the depth files ship in the release whose way back is the backup (design §6.18) |
+| M3 | A 5 000-item project that stutters, or motion that slows the work | the snapshot, the windowing primitive, compositor-only motion, the performance gate from Task 3.19 | fix in the milestone; a budget is never raised to pass |
+| M3 | The shell grows past its bound again | Task 3.1 first; a bound per lazy chunk | revert the screen that grew it |
+| M4 | A cycle closes under concurrency, or the walk runs long under the workspace's row | node-only walk with its bound, measured on the volume graph in Task 4.2; fifty-round suite; mutations | `bun run module:suspend projects` stops writes; revert |
 | M4 | Time read as surveillance | the visibility rules tested per role; no notice or ranking about time | revert the screens; entries stay |
-| M5 | A 5 000-item timeline too slow, or a drag-only action | windowing, `performance.e2e.ts`, the panel's date fields | revert the view; List stays |
-| M6 | Two people see two healths, or a guess convicts a project | one pure function; `short_of_time` at risk only, its mutation; the midnight spec | revert the screen; the route stays |
+| M5 | A 5 000-item timeline too slow, or a drag-only action | the rendering spike, two-way windowing, pointer drag measured, the panel's date fields | revert the view; List stays |
+| M6 | Two people see two healths, a guess convicts a project, or the overview is slow | one pure function; `short_of_time` at risk only, its mutation; both depths timed in Task 6.1 | revert the screen; the route stays |
 | M7 | A status line posted twice or into a channel the actor cannot see; chat breaks when projects is off | fact keyed on `factId`, channel-visibility rows, both worlds of degradation | `bun run module:suspend projects` stops the link; the chat migration is additive |
-| M8 | A budget or an axe failure found late | each milestone runs `budget:web` and its screens' axe | fix, never waive |
+| M8 | A cross-browser failure found late | each milestone's three-theme axe, visual and performance runs | fix, never waive |
 
 ## Task dependency overview
 
 ```
 M1  (done) 1.1 … 1.15
 M2  (done) 2.1 … 2.6
-M3  3.1 client out of shell ║ 3.2 decision ── 3.3 templates v2 ── 3.4 three levels (migration) ── 3.9 comments API (migration)
-    3.1 + 3.3 ── 3.5 project screen ── 3.6 item panel ── 3.7 tree ║ 3.8 board ;  3.6 + 3.9 ── 3.10 comments web ;  3.6 ── 3.11 palette
-    3.12 preview ── 3.13 verify
-M4  4.1 migration ── 4.2 links ── 4.3 blocking ── 4.7 links web
-              └──── 4.4 dates + rollups ── 4.5 time entries ── 4.6 timer ── 4.9 time web ;  4.4 ── 4.8 dates web
-    4.10 hooks (after 4.2–4.6) ;  4.11 my work (after 4.8, 4.9) ;  4.12 preview ── 4.13 verify
-M5  5.1 stages ║ 5.2 timeline API ── 5.3 timeline ║ 5.4 calendar ;  5.5 saved views API (migration) ── 5.6 web ;  5.7 templates
-    5.8 preview ── 5.9 verify
-M6  6.1 health ── 6.2 overview ║ 6.3 meeting view ║ 6.4 workload ;  6.5 portfolio timeline (after 5.3) ── 6.6 volume ── 6.7 ── 6.8
-M7  7.1 chat optional ── 7.2 chat migration ── 7.3 routes ── 7.4 status lines ── 7.6 web ; 7.5 second world ║ 7.7 projects-only settings ── 7.8 verify
-M8  8.1 docs ║ 8.2 changelog ║ 8.3 budgets ║ 8.4 a11y ── 8.5 rehearsal + verify ── 8.6 independent reading
+M3  3.1 client out, chunk bounds ║ 3.2 decision ── 3.3 motion ║ 3.4 windowing
+    3.2 ── 3.5 depth migration ── 3.6 depth + gates ── 3.7 branch moves, deletes, locks
+                                      ├── 3.8 templates v2 ;  3.9 snapshot ── 3.10 optimism
+                                      └── 3.15 comments API (migration)
+    3.1 + 3.3 + 3.8 + 3.9 ── 3.11 project screen ── 3.12 item panel (+3.7, 3.10) ── 3.13 tree ║ 3.14 board
+    3.12 + 3.15 ── 3.16 comments web ;  3.12 ── 3.17 palette ;  3.18 preview ── 3.19 verify + performance gate
+M4  4.1 migration + hooks ── 4.2 links ── 4.3 blocking ── 4.4 dates + rollups ── 4.5 time entries ── 4.6 timer
+    4.3 ── 4.7 links web ;  4.4 ── 4.8 dates web ;  4.6 + 4.8 ── 4.9 time web ── 4.11 my work
+    4.10 tenancy (after 4.2–4.6) ;  4.12 preview ── 4.13 verify
+M5  5.1 stages ║ 5.2 critical path ;  5.3 spike ── 5.4 grid ── 5.5 arrows ── 5.6 drag ;  5.7 calendar
+    5.8 saved views API (migration) ── 5.9 web ;  5.10 templates (after 4.2) ;  5.11 preview ── 5.12 verify
+M6  6.1 health (timed) ── 6.2 overview ║ 6.3 meeting view ║ 6.4 workload ;  6.5 portfolio timeline (after 5.4)
+    6.6 volume ── 6.7 preview ── 6.8 verify
+M7  7.1 chat optional ── 7.2 chat migration ── 7.3 routes ── 7.4 status lines ── 7.6 web ; 7.5 second world ║ 7.7 settings ── 7.8
+M8  8.1 docs ║ 8.2 changelog ║ 8.3 budgets ║ 8.4 cross-browser a11y ── 8.5 rehearsal + verify ── 8.6 independent reading
 ```
 
-`║` marks tasks that may run at once. Their shared files are the catalogues (`en.ts`, `tr.ts`), `ITEM_VIEWS` and the projects
-manifest: each adds its own keys, entries and routes, and the second to land rebases onto the first. Migration tasks (3.4, 3.9,
-4.1, 5.5, and 7.2 for chat's set) never run at once: one migration number at a time.
+`║` marks tasks that may run at once. Their shared files are the catalogues (`en.ts`, `tr.ts`), `ITEM_VIEWS`, the projects
+manifest and `scripts/budget-web.ts`: each adds its own keys, entries, routes and bounds, and the second to land rebases onto
+the first. Tasks that touch `work-items.ts` and its split files (`place.ts`, `gate.ts`, `list.ts`, `snapshot.ts`) run one
+after another, as the graph draws them. Migration tasks (3.5, 3.15, 4.1, 5.8, and 7.2 for chat's set) never run at once: one
+migration number at a time.

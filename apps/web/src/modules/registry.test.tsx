@@ -73,9 +73,11 @@ const doorProblems = (module: {
 describe('every module’s product door (design §6.10)', () => {
   test('is one at most, and opens a route of its own module or the core’s front door', () => {
     for (const module of MODULES) expect(doorProblems(module)).toEqual([]);
-    expect(MODULES.map((module) => module.rail.filter((entry) => 'door' in entry).length)).toEqual(
-      MODULES.map(() => 1),
-    );
+    // Chat and Projects are products with a door each; a module made later may have none until it is one.
+    for (const id of ['chat', 'projects']) {
+      const module = MODULES.find((candidate) => candidate.id === id);
+      expect(module?.rail.filter((entry) => 'door' in entry)).toHaveLength(1);
+    }
   });
 
   test('the rule refuses two doors, and a door to another module’s screen', () => {

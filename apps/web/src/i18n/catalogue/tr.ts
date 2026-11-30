@@ -2038,7 +2038,6 @@ export const tr = {
   'projects.items.editOf': '{title} işini düzenle',
   'projects.items.deleteOf': '{title} işini sil',
   'projects.items.nobody': 'Kimse',
-  'projects.items.assignedTo': 'Atanan: {name}',
   'projects.items.notice.assigned': '{name} size bir iş atadı',
   'projects.items.assignedFormer': 'Eski bir üyeye atandı',
   'projects.items.save': 'Kaydet',

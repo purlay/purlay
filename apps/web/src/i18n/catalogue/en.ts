@@ -2030,7 +2030,6 @@ export const en = {
   'projects.items.editOf': 'Edit {title}',
   'projects.items.deleteOf': 'Delete {title}',
   'projects.items.nobody': 'Nobody',
-  'projects.items.assignedTo': 'Assigned to {name}',
   'projects.items.notice.assigned': '{name} assigned an item to you',
   'projects.items.assignedFormer': 'Assigned to a former member',
   'projects.items.save': 'Save',

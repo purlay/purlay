@@ -128,6 +128,37 @@ describe('the title of the tab', () => {
     expect(document.title).toBe('Open questions · acme-eng · Purlay');
   });
 
+  test('names the Overview, No project and Updates of projects, in the language of the page', async () => {
+    const titleOf = async (path: string, locale?: 'tr'): Promise<string> => {
+      const view = await renderApp(<Outlet />, {
+        path,
+        api: aSignedInApi({
+          me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+          projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+          workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+          inbox: () => Promise.resolve({ data: [], nextCursor: null, unreadCount: 0 }),
+        }),
+        ...(locale === undefined ? {} : { locale }),
+      });
+      await settle();
+      const title = document.title;
+      view.unmount();
+      return title;
+    };
+    const titles = [
+      await titleOf('/w/acme/projects'),
+      await titleOf('/w/acme/projects/none'),
+      await titleOf('/w/acme/updates'),
+      await titleOf('/w/acme/projects', 'tr'),
+    ];
+    expect(titles).toEqual([
+      'Overview · acme-eng · Purlay',
+      'No project · acme-eng · Purlay',
+      'Updates · acme-eng · Purlay',
+      'Genel bakış · acme-eng · Purlay',
+    ]);
+  });
+
   test('names the page of Settings as the navigation does, and only Settings for one not offered', async () => {
     await visit('/w/acme/settings/members', someChannels());
     expect(document.title).toBe('Members · Settings · acme-eng · Purlay');

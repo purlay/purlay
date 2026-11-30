@@ -85,6 +85,9 @@ export const TabTitle = (): null => {
   else if (match.name === 'saved') place = t('saved.title');
   else if (match.name === 'welcome') place = t('welcome.title');
   else if (match.name === 'questions') place = t('questions.title');
+  else if (match.name === 'projectsOverview') place = t('projects.overview.title');
+  else if (match.name === 'projectsNone') place = t('projects.none.title');
+  else if (match.name === 'updates') place = t('inbox.category.updates');
   else if (match.name === 'settings' || match.name === 'settingsHome') {
     // The page, as the navigation names it; one this person may not open is only *Settings*.
     const section = sectionFor(

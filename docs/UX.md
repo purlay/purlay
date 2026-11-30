@@ -1171,16 +1171,39 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   to carry meaning: resolved, failed and unread each pair colour with a glyph or weight, for contrast
   and colour-blindness both.
 - **Contrast:** WCAG AA minimum, including code syntax tokens, which are the usual casualty.
-- **Motion:** quiet. Hover and focus ease in 120ms, the palette opens in 150ms, the thread folds
-  on resolve (§4.3) and the reconnect bar slides. What opens from a control — a menu, a submenu, a
-  tip — grows out of the control in 150ms and leaves in 100ms; a dialog's backdrop
-  fades as the dialog opens like the palette; a toast rises into its corner (D-211), above the sidebar's account row and not over it (D-322). No message entry
-  animation — at conversational speed it reads as lag. The selected tab of a side-by-side group, and of every list's filter, slides to
-  its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
-  place in 200ms over a fill of the accent that fades in four times that, so the eye finds it without a toast;
-  a message never does. The one longer motion is a celebration: a new release's notes opening throws
-  confetti over the screen (about 3.6s, never looping, the token gate's single exception; sending 🎉 sets off nothing, D-361). Everything
-  is instant under reduced motion, and the confetti is not drawn.
+- **Motion:** a system, not an absence (the owner's requirement of 2026-11-30, which replaced "Motion: quiet"; the decision of
+  the projects plan's Task 3.2 records it and its Task 3.3 brings the tokens and the primitives, until when the durations named
+  here are the ones in `tokens.json`). The interface moves so a person sees **where things went and what caused it**, and it
+  stays fast: motion follows the change, never delays it.
+  - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 80–120ms. What opens from a
+    control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); the palette and a dialog in
+    150ms with the backdrop fading alongside; a toast rises into its corner (D-211), above the sidebar's account row and not
+    over it (D-322). A panel that slides in beside a list (an item, a thread) in 200–240ms. **Layout moves** — a row or a
+    card changing place after a drag, a sort, a filter or an arrival; a tree branch opening or closing; a bar on a timeline
+    settling after it is let go — in 200–280ms by FLIP (measure first and last, animate the difference with `transform`),
+    so a thousand rows never animate their layout. The selected tab of a side-by-side group, and of every list's filter,
+    slides to its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
+    place in 200ms over a fill of the accent that fades in four times that. Nothing but a celebration lasts longer than
+    300ms: a new release's notes opening throws confetti (about 3.6s, never looping, the token gate's single exception;
+    sending 🎉 sets off nothing, D-361).
+  - **Curves.** One family of easings in tokens: *standard* (in place), *enter* (decelerating, for what arrives), *exit*
+    (accelerating, for what leaves) and *spring* (a slight overshoot for what settles after a drag), each a CSS
+    `cubic-bezier` or `linear()` curve, so springs are CSS and need no script.
+  - **What does not move.** A message entering the feed (at conversational speed it reads as lag), text being typed, counts
+    and numbers, and anything a person did not cause or is not looking at. Nothing loops but a progress indicator.
+  - **Only compositor properties** — `transform` and `opacity` — animate; never width, height, top or left. Reads and writes of
+    layout happen in separate frames; rows carry `contain`; a dragged element moves by `transform` only.
+  - **Waiting is shown, not hidden.** A view loads behind a skeleton of its own shape (a tree's indentation, a board's columns, a
+    timeline's bar lanes) so nothing shifts when the data arrives; a person's change is shown at once (optimistic, as the
+    projects design §6.25 specifies) and a refusal moves it back with the reason.
+  - **Measured, in a real browser.** Scrolling, dragging and opening hold a frame budget (p95 ≤ 16.7ms, no long task over
+    50ms) on the performance profile, at the largest data the module allows; the projects plan's performance gate runs it each
+    milestone.
+  - **Reduced motion is honoured entirely.** Under `prefers-reduced-motion: reduce` every duration is 0ms, nothing slides,
+    grows, springs or throws confetti, and a position changes at once (`ui/reduced-motion.ts`); a test asserts each moving
+    component draws no movement class under it.
+- **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
+  computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** 8px for a control, 10px for a row, 12px for a card, 14px for the composer
   and an overlay. The interface is flat: regions are told apart by tone, and only what sits above
   something — an overlay, the hover controls, the composer, a card inside a message — has a shadow.
@@ -1375,7 +1398,7 @@ to check their email.
 
 **Motion.** A step enters from the right and the screen under it rises into place; a finished step's
 mark settles; an error nudges its field once. Each lasts 0.2 second, from the motion
-tokens (`duration-step`, `duration-mark`, `duration-nudge` — the token gate allows none longer than 200 ms, §9), and none loops. Under `prefers-reduced-motion: reduce` **nothing animates**: the step simply
+tokens (`duration-step`, `duration-mark`, `duration-nudge`, within the token gate of §9), and none loops. Under `prefers-reduced-motion: reduce` **nothing animates**: the step simply
 changes. A test asserts it, since a rule left to taste is skipped.
 
 **Sign-in, as it changes.** Under the one card — *Sign in to Purlay*, *Continue to your workspace* — the

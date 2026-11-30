@@ -4,7 +4,7 @@ Date: 2026-11-29, amended 2026-11-30 · Status: decisions 1–9 were taken with 
 D-364; decisions 10–16 were taken with the owner on 2026-11-30 (tasks and projects are built together: three levels, blocking
 dependencies, time and estimates, views) and are proposed as a second record amending D-364 (§13). Every other choice is
 marked **Call:**. Where a 2026-11-30 decision changes an earlier sentence, the sentence is rewritten and the new rule lives in
-§6.11–§6.24.
+§6.11–§6.25.
 
 ## 1. Intent and why
 
@@ -268,7 +268,7 @@ A team's own process (its approval steps, its documents) is made by building one
 |---|---|---|---|
 | `PROJECTS_PER_WORKSPACE_MAX` | 500 | `409 PROJECTS_LIMIT` | bounds the overview, which is not paginated (§6.5) |
 | `WORK_ITEMS_PER_WORKSPACE_MAX` | 50 000 | `409 WORK_ITEMS_LIMIT` | replaces `ISSUES_PER_WORKSPACE_MAX`; a count, not bytes, for D-254 §5's reason; quota kind `projects:items` |
-| `WORK_ITEMS_PER_PROJECT_MAX` | 2 000, **5 000** from 2026-11-30 (§6.19) | `409 PROJECT_ITEMS_LIMIT` | bounds a board, a timeline and a gate's child count |
+| `WORK_ITEMS_PER_PROJECT_MAX` | 2 000, **5 000** from 2026-11-30 (§6.19) | `409 PROJECT_ITEMS_LIMIT` | bounds a board, a timeline, a project's snapshot and a gate's child count |
 | `TEMPLATES_PER_WORKSPACE_MAX` | 50 | `409 TEMPLATES_LIMIT` | |
 | `TYPES_PER_PROJECT_MAX`, `STATUSES_PER_PROJECT_MAX` | 12 each | `409 PROJECT_SHAPE_LIMIT` | a board of more than twelve columns is not a board |
 | `TEMPLATE_ITEMS_MAX` | 300 | `400 VALIDATION_FAILED` | a template copied in one transaction |
@@ -380,7 +380,7 @@ All routes sit under `/api/workspaces/:workspaceId/`, are in the manifest's `rou
 | `work-items` | `GET` (filters `project=<id>|none`, `state`, `status`, `assignee=me|<id>`, `parent`, `due_from`/`due_to`; keyset by id, or by `(due_on, id)` for My work and the calendar), `POST` | |
 | `work-items/:itemId` | `GET`, `PATCH` (title, body, status or state, assignee, due date, parent, project), `DELETE` | Gate rules below; moving per §6.1 |
 | `project-templates` | `GET` (shipped and the workspace's), `PATCH`/`DELETE` on `:templateId` | Shipped templates are read-only |
-| links, time, timer, comments, follow, saved views, rollups, timeline, workload | §6.20 | added by decisions 11–15 |
+| snapshot, links, time, timer, comments, follow, saved views, workload | §6.20 | added by decisions 11–15 |
 
 - **Gate rules (decision 4).** **Call: blocking, not a warning.** Moving a container to a `done` status while a child is open
   answers `409 STAGE_HAS_OPEN_ITEMS` with the open count; adding an item under a done container, or reopening a child of one,
@@ -421,7 +421,8 @@ Added by decisions 11–15 (each declared in the manifest where it is first aske
 | Log, edit and delete one's own time | any member, on any item they can see | §6.13 |
 | Log, edit or delete another person's time | the lead of the item's project, or `projects.manage-time` (admin and owner) | **Call:** a lead corrects the plan's numbers; nobody else writes in a colleague's name |
 | See another person's time entries, one by one | the lead of the item's project, or `projects.manage-time` | totals per item are every member's (§6.13) |
-| Edit or delete a comment | its author; delete also `projects.delete-any` | as items |
+| Edit or delete a comment | its author; delete also `projects.delete-any`; an override's reason never alone | as items; §6.12 |
+| Delete an item whose branch holds another person's time | the project's lead, or `projects.delete-any` | **Call (after review):** a creator does not erase a colleague's record (§6.13) |
 | Share a saved view with a project, or delete a shared one | its owner; deleting also the project's lead or an admin | §6.17 |
 
 **Call:** no private projects in the first cut (every member sees every project, as with issues today). Open question 2.
@@ -528,13 +529,14 @@ The first draft's three tabs follow; decisions 11–15 add the tree, the Timelin
 
 - **List**: containers as headings with their children beneath, then items with no parent; each row shows type glyph, title,
   status, assignee, due date (overdue marked by the shared rule). Keyset pages.
-- **Board**: one column per status in position order, cards sorted by due date, paged per column. A card moves by drag **or** by
-  its status menu, so no action is drag-only. A drop that the gate refuses snaps back with the server's words.
+- **Board**: one column per status in position order, cards sorted by due date, drawn in windows (§6.25). A card moves by drag
+  **or** by its status menu, so no action is drag-only. A drop that the gate refuses moves back with the server's words.
 - **Calendar**: a month of items by due date, containers marked; a day with more than three shows "+N". Items without a date
   are listed beside the month.
 - The **item panel** (the thread panel's 440 px place, `UX.md` §2): title, body as text (markdown rendering is chat's), type,
-  status, assignee, due date, parent, project, and **Conversation** ("Open thread" or "Discuss") where chat runs. Every edit
-  is painted from the server's answer, as issues' screen does. Since decisions 11–15 it also holds the item's place in the
+  status, assignee, due date, parent, project, and **Conversation** ("Open thread" or "Discuss") where chat runs. **Amended
+  2026-11-30:** an edit is shown at once and confirmed, or moved back, by the server's answer (optimistic, §6.25); the
+  first draft painted only from the answer, as issues' screen did. Since decisions 11–15 it also holds the item's place in the
   tree (breadcrumb and children), start, estimate, remaining and logged time with the timer, its links (§6.12), and its
   comments with Follow (§6.16).
 - **New project** is a dialog (name, template, lead, start and due dates); **Templates** are an admins' settings page.
@@ -589,6 +591,8 @@ calls them. Items with no project have depth 1 and no parent, as before.
 
 - **Call: a container sits at depth 1 only, and holds no container.** A stage, an epic or a milestone is the top of its branch;
   the overview's "current stage" stays a read of depth 1, and a gate inside a gate is a process nobody asked for.
+- **Call:** the *Epic* type of *Software team* has a glyph of its own, `epic`: `WORK_ITEM_GLYPHS` and the
+  `project_types_glyph_known` check gain it (§6.18).
 - **Call: any item that is not a container may hold items**, at depth 2 or 3, so a task under a stage can have sub-tasks, and a
   task with no stage can have sub-tasks and they sub-tasks. The type's `contains` flag keeps one meaning: *this is a gate*.
 - **Call: no `done` over an open child, at every level.** A parent with an open child cannot reach a `done` status
@@ -619,7 +623,13 @@ is a backstop that a correct service never trips; a trip is a bug, answered `500
   `400 VALIDATION_FAILED` on `projectId`, as the move answers today); it lands at depth 1 (§6.1). Carrying a branch across would map every type and status of every descendant at once, which the person
   cannot review in one dialog.
 - A parent change is checked against the dependency graph as well (§6.12): moving a child under a parent can close a cycle
-  through "a child must finish before its parent".
+  through "a child must finish before its parent"; and a `blocks` link between the moved branch and its new ancestors, which
+  §6.12 forbids, is refused the same way (`400 VALIDATION_FAILED` on `parentId`, naming the link).
+- **Deleting a parent deletes its branch** (both levels below), whatever its type; the web's confirmation names how many items
+  and sub-items, and the trail's `work_item.deleted` records `children` (all descendants), `links` and the time it held.
+  **Call:** the delete locks the whole branch, deepest first, before it removes anything (`lockItems` with the branch, not
+  only the children: a grandchild's write holds its own row and waits for its parent's key share, so a delete that locked only
+  two levels and let the cascade reach the third would wait on it in a circle).
 
 **Lock order, restated for three levels** (`apps/api/src/features/projects/lock-order.ts`, its comment and `lockItems`):
 
@@ -649,6 +659,8 @@ the workspace row, then the branch with `lockItems` (deepest first), then the ne
   descendant (`400 VALIDATION_FAILED`): the parent waits for the child already (§6.11), so such a link is either redundant or a
   deadlock.
 - An item is **blocked** while it is open and at least one of its blockers is open. Blocked is derived on read, never stored.
+- **Call:** a link may be added to or from a `done` item; it blocks nothing until the item reopens.
+- Adding a link and removing one both need both items in sight (§6.7); today every member sees both.
 
 **Finishing a blocked item.** Moving an item to a `done`-category status (or `state: done`) while a blocker is open answers
 `409 BLOCKED_BY_OPEN_ITEM` with `details: { blockers: [{ id, title, projectId }] (the first three by due date), count }`. The web
@@ -656,8 +668,10 @@ names them: "Blocked by Supplier sign-off and 1 more: finish them first, or remo
 then this.
 - **Call: an override exists and is narrow.** "Finish anyway" is offered to the lead of the item's project and to
   `projects.override-block` (admin and owner); with no lead, only the latter. It needs a reason (1..500 characters), which is
-  posted **as a comment on the item** by the actor, so it is read where the work is and audit stays by id (D-222):
-  `work_item.block_overridden` records the blocker ids and the comment id. The link stays: the item is done, its blocker still
+  posted on the item as a comment of **kind `override_reason`** by the actor, so it is read where the work is and audit stays
+  by id (D-222): `work_item.block_overridden` records the blocker ids and the comment id. **Call (after review):** such a
+  comment cannot be edited or deleted on its own (only with its item), and does not count against `COMMENTS_PER_ITEM_MAX`, so
+  the reason the owner required stays as written. The link stays: the item is done, its blocker still
   open, and both say so. A member without the right is told who has it.
 - **Call:** a team dropping blocked work uses a `done`-category status such as *Won't do* through the same rule: dropping is a
   judgement too. Removing the link is open to every member and audited (`work_item.link_removed`).
@@ -674,8 +688,14 @@ ever finish.
   workspace row is already taken by makes and moves, link writes are rare, and the walk is short (§6.23).
 - A **parent change** (§6.11) runs the same walk for the new child→parent edge, under the same lock, since it adds an edge to
   the wait graph.
-- The walk is one recursive statement over `work_item_links` and `work_items.parent_id`, visiting at most the workspace's links
-  (bounded, §6.19), and stops at the first path found.
+- **The walk (amended after review).** One recursive statement over `work_item_links` (`blocks`) and `work_items.parent_id`
+  that carries **only the node's id** and de-duplicates with `UNION`, so each item is visited once whatever the number of
+  paths to it; it stops when it reaches the link's source, and otherwise when the reachable set is exhausted or it has visited
+  `WAIT_GRAPH_VISIT_MAX = 20 000` items (§6.19). Carrying the path in the recursion would make a diamond-shaped graph
+  exponential. The path for `LINK_CYCLE`'s details is rebuilt only when a cycle is found, by a second bounded walk back from
+  the source keeping each node's predecessor. A walk that reaches the visit bound is refused `409 WAIT_GRAPH_TOO_LARGE` ("too
+  many dependencies to check; remove some first") rather than run long under the workspace's row; measured from the task
+  that writes it (§6.23).
 - **Why the wait graph's being acyclic matters to locks as well:** a single item's write locks its own row and then its parent
   under key share; nothing else in a single write follows an edge. With no cycle in the wait graph no two single writes can
   wait on each other in a circle.
@@ -720,8 +740,8 @@ from dates.
 | Due | `due_on DATE` | as before |
 | Estimate | `estimate_minutes INTEGER` | optional, `0..ESTIMATE_MAX_MINUTES` (999 hours) |
 | Remaining | `remaining_minutes INTEGER` | optional; **Call:** `NULL` means derived, `max(estimate − logged, 0)`; a person may set it by hand when they know better, and setting the estimate again clears it; a `done` item's remaining is 0 whatever the column says |
-| Logged | — | the sum of the item's time entries, never stored on the item |
-| Finished at | `completed_at TIMESTAMPTZ` | set when the item reaches `done`, cleared when it reopens; the meeting view's "done this week" (§6.17) |
+| Logged | `logged_minutes INTEGER NOT NULL DEFAULT 0` | **Call (amended after review):** the sum of the item's own entries, **kept on the item's row** and changed in the same transaction as every entry write, under the item's row lock `FOR NO KEY UPDATE` that the write takes anyway (§6.19). Summing entries on every read would make every list row, rollup, health and sort pay for up to a thousand entries per item; this is the item's own number, not an ancestor's, so it adds no hot row and no lock path (§6.14 still stores nothing upward). A test compares it with `sum(minutes)` after every kind of write |
+| Finished at | `completed_at TIMESTAMPTZ` | set when the item reaches `done`, cleared when it reopens; the meeting view's "done since" and My work's "done lately" (§6.17). **Call:** an instant, compared with instants the client sends (the start of the viewer's chosen day in the viewer's zone), so no server zone is involved. Items done before the upgrade carry their `updated_at`, which the meeting view says ("finished before the upgrade: approximate") |
 
 - **Call: units are whole minutes** on the wire and in the database; the web reads and writes hours and minutes ("1h 30m",
   "1.5h", "90m", and in Turkish "1 sa 30 dk") and shows "3h 30m" / "3 sa 30 dk". Rollups are sums of minutes and are shown
@@ -733,19 +753,25 @@ from dates.
 (`1..1440`), an optional note (≤ 500 characters, plain text), a source (`manual` or `timer`), who wrote it and when.
 - **Call: an entry is a day and a duration, not a start and an end.** Planning needs how much and when, not which minutes; a
   start and end per entry is the shape surveillance tools have. The timer keeps its start only while it runs.
-- **Call:** a person's entries on one day add to at most 24 hours (`400 VALIDATION_FAILED` on `minutes`). Checked without a lock:
-  two entries written at the same instant can pass it together, which is a typing guard, not an invariant anybody relies on.
+- **Call:** a person's entries on one day add to at most 24 hours (`400 VALIDATION_FAILED` on `minutes`), on a write and on an
+  edit. Checked without a lock: two entries written at the same instant can pass it together, which is a typing guard, not an
+  invariant anybody relies on. `workedOn` may be any past day and at most one day after the server's UTC date.
+- **Call:** a `done` item takes time (work noticed after closing is real); an item of an archived project takes none
+  (`400 VALIDATION_FAILED` on `itemId`, as assignment refuses, §6.8).
 - **Edit and delete.** One's own entries: any time, no window (there is no approval to protect, §6.22). Another person's: the
   lead of the item's project, or `projects.manage-time`. **Logging on someone's behalf** is the same right; the entry names the
   person whose time it is and, apart, who wrote it.
 - An entry follows its item: a moved item keeps its entries; a deleted item deletes them (counted in `work_item.deleted`).
+  **Call (after review):** an item whose branch holds time logged by somebody other than the person deleting it is deleted only
+  by the project's lead or `projects.delete-any` (`403`, saying whose time it holds), and the trail records the minutes per
+  person; a creator does not erase a colleague's record by deleting their own item.
 
 **The timer** (`work_item_timers`, §6.18): at most one running timer per person per workspace, on one item.
 - Start: `PUT timer { itemId, startedOn }`. `startedOn` is the person's local date, refused more than a day from the server's
   UTC date, as `today` is (§6.4). **Call:** starting while another timer runs stops that one first, in the same transaction,
   and the answer carries the entry it made.
-- Stop: `POST timer/stop` writes an entry of the elapsed whole minutes, rounded to the nearest minute (**Call:** under one
-  minute nothing is written and the answer says so), on the day the timer started. **Call:** a timer that crosses midnight
+- Stop: `POST timer/stop` writes an entry of the elapsed time rounded to the nearest minute (**Call:** under 30 seconds nothing
+  is written and the answer says so; from 30 seconds it is at least one minute), on the day the timer started. **Call:** a timer that crosses midnight
   logs on the day it started; splitting it is a person's edit afterwards, not a rule.
 - **A forgotten timer.** Projects is a grant module with no jobs (§4.2), so nothing sweeps timers in the night. **Call:** a timer
   running longer than `TIMER_MAX_HOURS = 12` is never turned into an entry by itself: the stop answers `409 TIMER_TOO_LONG` with
@@ -753,6 +779,13 @@ from dates.
   read of the timer, so the person sees "Running for 14 h — did you forget it?" the next time they open Projects.
 - Discard: `DELETE timer` drops it with no entry. A person who leaves the workspace, or is erased, loses a running timer and
   nothing is logged.
+- **Call: starting over a forgotten timer** answers `409 TIMER_TOO_LONG` for the old one first; it is settled before another
+  starts. **A stop the rules refuse** (the day's 24 hours, the item's thousand entries, an archived project) leaves the timer
+  stopped and the minutes asked of the person with the reason, so no time is lost in silence.
+- **Locks.** A timer write reads the person's timer row without a lock to learn its item, locks the item rows it will touch in
+  the item order (§6.11, by id; starting over another timer touches two), then locks the timer row and reads it again; if it
+  changed meanwhile, the write is answered from the row as it now is. A stop and the item's delete thus take the item first,
+  as every other writer does, and cannot wait on each other in a circle.
 
 **Who sees what — time is for planning, not surveillance.**
 
@@ -762,7 +795,7 @@ from dates.
 | One's own entries, with notes, and one's own timer | the person |
 | Another person's entries, one by one, with notes; per-person totals on an item | the lead of the item's project and `projects.manage-time` |
 | Whether somebody's timer is running | **nobody else** |
-| Workload (§6.17) | every member; it reads assignments and remaining estimates, never logged time |
+| Workload (§6.17) | every member; it reads assignments and remaining (which uses an item's total logged, as every member sees it), never anyone's entries or logged time per person |
 | The workspace export | its existing audience (owner and admins), every entry; the personal export holds the person's own |
 
 **Call:** no notice is ever sent because time was logged or not logged; no "hours this week" ranking of people; no activity
@@ -783,19 +816,18 @@ midnight in which two people of a distributed team read a project differently, w
 | Progress | **Call:** by estimate when any leaf below has one: Σ estimate of done leaves ÷ Σ estimate of leaves that have one, with "n without estimate" said beside it; otherwise by count: done leaves ÷ leaves. Always shown with its basis ("by estimate", "by count") |
 | Span | earliest start and latest due among its descendants and itself; **"ends after its due"** when the latest descendant due is after the parent's own |
 | Estimate | Σ of descendants' estimates, beside the parent's own (both shown: a parent's own estimate is the person's top-down guess, the sum is the bottom-up one) |
-| Logged | Σ of the parent's and its descendants' entries |
-| Remaining | Σ of open descendants' remaining (derived or set), plus the parent's own |
+| Logged | Σ of `logged_minutes` of the parent and its descendants |
+| Remaining | **Call (after review):** Σ of the remaining of the open **leaves** below; the parent's own remaining counts only when no leaf below has an estimate or a set remaining. A parent's own estimate is the top-down guess beside the bottom-up sum, never added to it: a 40 h task over 38 h of sub-tasks has 38 h left, not 78 |
 
 A stage's rollup is a parent's; a project's is the sum over its depth-1 items, done the same way.
 
 - **Call: derived on read, never stored.** A stored rollup would make every child's write update one to two ancestor rows, a hot
   row under every stage and a second lock path through the tree. Read cost is bounded by the project (≤ 5 000 items, §6.19):
-  one grouped statement attributes each item and its logged minutes to its parent and grandparent
-  (`work_items` joined to its parent, `unnest(array[parent_id, grandparent_id])`, grouped), with time summed by
-  `time_entries (item_id)`. Measured in §6.23.
-- **Call:** the rule is one pure function in `packages/types/src/projects-rollup.ts` (`rollup(nodes)`), as health is: the server
-  answers sums, the function turns them into progress and flags, and the web uses the same function to draw a tree it already
-  holds. Rounding happens once, in the web, when minutes become words.
+  the web holds the project's snapshot (§6.25), every item with its own estimate, remaining and `logged_minutes`, and derives
+  every rollup from it; the server needs the same sums only for the overview (§6.15), one grouped statement over
+  `work_items` joined to its parent (`unnest(array[parent_id, grandparent_id])`). Measured in §6.23.
+- **Call:** the rule is one pure function in `packages/types/src/projects-rollup.ts` (`rollup(nodes)`), as health is, used by the
+  web on the snapshot and by the server's tests as the oracle. Rounding happens once, in the web, when minutes become words.
 
 ### 6.15 Health inputs, widened (decision 14)
 
@@ -807,8 +839,9 @@ gains inputs and two rules; every rule of §6.4 stays and stays in its place.
 | Input | Meaning |
 |---|---|
 | §6.4's | due date; item counts; open non-container due dates counted per date; open stages with their due date and open children |
-| `remainingMinutes`, `unestimatedOpen`, `peopleWithWork` | per open stage and for the project: Σ remaining of open items with an estimate or a hand-set remaining; how many open items have neither; how many distinct assignees hold open items with remaining > 0 (at least 1) |
-| `crossProjectBlockerDueDates` | open items of the project blocked by an open item of **another** project, counted per the blocker's due date (as `openTaskDueDates` counts per date, so "overdue" is compared in the function, not in SQL); complete, never truncated |
+| `remainingMinutes`, `unestimatedOpen`, `peopleWithWork` | per open stage and for the project: Σ remaining of open **leaves** with an estimate or a set remaining, by §6.14's rule (no parent's own guess added to its children's); how many open leaves have neither; how many distinct assignees hold open leaves with remaining > 0 (at least 1) |
+| `crossProjectBlockerDueDates` | open items of the project blocked by an open item of **another** project, counted per the blocker's due date (as `openTaskDueDates` counts per date, so "overdue" is compared in the function, not in SQL); complete, never truncated. **Call:** a blocker with no project, or in an archived project, is "another project" and is counted; this read is its own statement, not the overview's tallies, which leave archived projects out |
+| `latestCrossProjectBlocker` | for each project, the one open cross-project blocker due earliest, with its title, its project's name and the title of the item it blocks (one `DISTINCT ON (project)` read), so `blocked_by_late`'s words always have a name, whatever the cut of `blockedBy` |
 | `blockedBy` | the chains of §6.12 for at most `BLOCKED_ITEMS_READ_MAX = 20` open blocked items per project, **the twenty whose first blocker is due earliest** (undated last, ties by id), so the most-late chains are the ones read: each chain followed through open blockers, each step the open blocker with the earliest due date (ties by id), at most `BLOCKER_CHAIN_MAX = 5` steps, each step `{ id, title, projectId, projectName, dueOn }`. Only the "Why" reads it; no rule depends on the cut |
 
 **Health, first match wins** (rows added in bold):
@@ -830,15 +863,22 @@ gains inputs and two rules; every rule of §6.4 stays and stays in its place.
   the assumption ("needs 62 h, 40 h of working time left").
 - **Call:** the rule applies only when at least one open item in scope has an estimate; unestimated items are said
   ("4 items without estimate") and never counted as zero work silently.
+- **Call:** a stage's "*m* open" in `stage_due_soon` counts its open descendants at both levels below, not only its children.
 - **Call: the in-project overdue blocker is not a second rule**: it is already an overdue item and `items_overdue` fires first;
   the chain below tells which.
 
-**The blocker chain in "Why".** Besides its reason, every row may carry `cause`: the chain, from the given `blockedBy`, whose
+**The blocker chain in "Why".** Besides its reason, every row may carry `cause` (**Call:** on an *On track* row too, said in
+the muted ink as "Waiting on …", never coloured as a warning: the rule did not fire, the chain is information): the chain, from the given `blockedBy`, whose
 **last** step is the most days late (ties: the blocked item due first, then by id); absent when no open item is blocked by
 anything overdue. Words: "Install waits on Supplier sign-off (Customer B), 5 days late", and "… via 2 more" when the chain is
 longer than one step. The pick is in the pure function; the server's choice of which chains to send (the twenty whose first
 blocker is due earliest) is a bound on the words, and `blocked_by_late` reads the complete count above, so the health never
 changes with the cut.
+
+**Call (after review): two depths of one route.** The sidebar's glyphs and a project's header read `project-overview` for health
+and reason only — the §6.4 reads plus the two complete cross-project reads above; the Overview screen asks
+`?detail=cause`, which adds the chains. Both are timed (§6.23) from the task that writes them, with the volume world, not at the
+end. A read on focus is conditional (§6.25), so an unchanged workspace answers `304`.
 
 **Call: the critical path is the Timeline's, not the overview's.** The overview names one chain per row, read by one bounded
 walk; the longest path through a whole project needs every item and link, which the Timeline already loads (§6.17).
@@ -849,15 +889,19 @@ walk; the longest path through a whole project needs every item and link, which 
 **Call (amends the first draft's "comments stay out", D-364):** an item has comments of its own. A Projects-only workspace has
 no other place to discuss work, and an override's reason (§6.12) needs a place to be read.
 
-- A comment: author, body (plain text, `1..10 000`, `format: 'plain-text'`), created and edited times; edited by its author,
-  deleted by its author or `projects.delete-any`. **Call:** a deleted comment is removed, not tombstoned, as items are (D-254
+- A comment: a kind (`comment`, or `override_reason` for §6.12's reason, which is never edited or deleted alone), author,
+  body (plain text, `1..10 000`, `format: 'plain-text'`), created and edited times; edited by its author, deleted by its
+  author or `projects.delete-any`. **Call:** a deleted comment is removed, not tombstoned, as items are (D-254
   §2's real deletes); the trail keeps `comment.deleted` by id when somebody else deletes it.
 - **Mentions** are written `@` + a person picked from the workspace's members; the body stores `<@uuid>` tokens and the server
   checks each id is a member who can see the item (unknown ids are refused `400` on `body`). Rendering is the web's: a chip with
   the name, or "a former member".
 - **Following.** The creator, the assignee, everyone who comments and everyone mentioned follow an item; anyone may follow or
-  unfollow any item. **Call:** followers are told of comments and of status changes (§6.21), the assignee is told of being
-  assigned (as today), a mentioned person is told as needing them. Following a project is not in this cut.
+  unfollow any item, up to `FOLLOWERS_PER_ITEM_MAX` (an automatic follow past it is skipped, a chosen one refused). A comment
+  mentions at most `MENTIONS_PER_COMMENT_MAX` people. **Call:** followers are told of comments and of a status change **that
+  changes the category** (finished, reopened) — not of every move between open statuses, which a board makes by the dozen
+  (§6.21); the assignee is told of being assigned (as today), a mentioned person as needing them. Following a project is not in
+  this cut.
 - **Call:** comments are not searched in this cut; the find stays the two sources of §6.8.
 - Markdown stays chat's (§6.10); a comment is text with mention chips and links made clickable.
 
@@ -868,12 +912,15 @@ file, one entry, loaded the first time it is chosen, its choice in `?view=`. Eac
 
 | View | Where | What |
 |---|---|---|
-| **List** | project, My work, No project | rows as a **tree** (parents with their children, collapsible, indented), or **grouped** by status, assignee, stage or none; sorted by due, start, created, title or remaining; the rollups of §6.14 on parent rows; blocked marked as a word |
-| **Board** | project | a column per status in position order; cards by due date, paged per column; a card moves by drag or by its status menu; a refusal of §6.11 or §6.12 returns the card with the server's words; **Call:** sub-items are cards like any item, with their parent named on the card |
-| **Timeline** | project, then the Overview | bars from start to due (an item with a due date and no start: a bar of its estimate's working days ending on the due date, drawn hatched as "assumed"; no dates: listed apart); parents as summary bars of their span; `blocks` links as arrows; the critical path marked; a blocked item that starts before its blocker is due flagged. Dates change by dragging a bar's ends **or** by the date fields of the item (the keyboard's way) |
+| **List** | project, My work, No project | rows as a **tree** (parents with their children, collapsible, indented), or **grouped** by status, assignee, stage or none; sorted by due, start, created, title or remaining; the rollups of §6.14 on parent rows; blocked marked as a word. In a project, tree, groups, sorts and rollups are derived in the browser from the project's snapshot (§6.25) and drawn in windows; My work and No project page by keyset as today |
+| **Board** | project | a column per status in position order; cards by due date, from the snapshot, each column drawn in windows; a card moves by drag or by its status menu; a refusal of §6.11 or §6.12 returns the card with the server's words; **Call:** sub-items are cards like any item, with their parent named on the card |
+| **Timeline** | project, then the Overview | bars from start to due (an item with a due date and no start: a bar of its estimate's working days ending on the due date, drawn hatched as "assumed"; no dates: listed apart); parents as summary bars of their span; `blocks` links as arrows; the critical path marked; a blocked item that starts before its blocker is due flagged. Dates change by dragging a bar or its ends **or** by the date fields of the item (the keyboard's way). **Call:** the drag is pointer events with pointer capture, moved by `transform` each animation frame and written once on release (the browser's drag-and-drop cannot drag within an element or animate its ghost); rows windowed vertically and days horizontally (§6.25) |
 | **Calendar** | project, My work | a month of items by due date, containers marked, "+N" past three a day, the undated beside the month; first weekday from the person's language |
 | **Portfolio timeline** | Overview | a bar per project (start to due) with its stages as segments, coloured by health, the health a word as well |
 
+- **Call: the critical path, defined** where nothing is scheduled automatically: the chain of `blocks` and child→parent edges
+  whose items' dated spans (start to due, or the assumed span above), laid end to end, end latest; it is the chain whose slip
+  moves the project's last date first. An item with neither dates nor estimate has no span and is never on it.
 - **Call: no automatic rescheduling.** Moving a bar never moves another; a dependency the dates contradict is shown, not fixed.
   Moving dependents for the person is the scheduling engine §6.22 leaves out.
 - **Saved views** (`saved_views`, §6.18): a name, the view, its filters, grouping and sorting, as one validated JSON document
@@ -881,13 +928,14 @@ file, one entry, loaded the first time it is chosen, its choice in `?view=`. Eac
   built-in views; shared ones are deleted by their owner, the lead or an admin. A saved view whose filter names a status or a
   person that no longer exists drops that clause and says so.
 - **My work** (`/w/:slug/projects/mine`): my open items across projects, grouped *Overdue*, *Today*, *This week*, *Later*,
-  *No date*, then my done items of the last 14 days; each row shows blocked, remaining and a start/stop timer.
-- **Workload** (`/w/:slug/projects/workload`): per member, per week for the next six weeks from today, the remaining minutes of
+  *No date*, then my done items of the last 14 days (since the start of the viewer's day 14 days ago, sent as an instant); each row shows blocked, remaining and a start/stop timer.
+- **Workload** (`/w/:slug/projects/workload`): per member, per week (**Call:** weeks start on Monday here, whatever the
+  calendar's first weekday, since the working week is Monday to Friday) for the next six weeks from today, the remaining minutes of
   their open assigned items, spread evenly over each item's working days between start (else today) and due; against a week's
   `5 × WORKDAY_MINUTES`. Items without a due date or remaining are counted apart, "unscheduled". **Call:** every member sees it
-  (it is the plan, not the person, §6.13); it never shows logged time.
-- **The weekly meeting view**: the Overview with a **since** day (default seven days ago): per project, items finished since
-  (`completed_at`), items due in the next seven days, blocked items, and the projects whose health is *Late* or *At risk*,
+  (it is the plan, not the person, §6.13); it never shows anyone's logged time or entries.
+- **The weekly meeting view**: the Overview with a **since** day (default seven days ago), sent as the instant the viewer's day
+  began (§6.13): per project, items finished since (`completed_at`), items due in the next seven days, blocked items, and the projects whose health is *Late* or *At risk*,
   expanded. **Call:** no health history is stored; "newly late" is a project whose row date fell between *since* and today,
   which the function already knows.
 
@@ -900,40 +948,47 @@ to `workspaces` (cascade), is in `TABLE_LIFECYCLE` and `TABLE_OWNERS`, and is em
 are grouped by the milestone that first reads them, so no table ships before its route (`migration-cells`, `modules:smoke`).
 
 ```sql
--- Hierarchy and finishing (with the item tree)
+-- Hierarchy, dates and finishing (with the item tree). In this order (amended after review): a NOT VALID check is still
+-- applied to every later UPDATE of an old row, so a check added before the backfill would refuse any write to a child row
+-- not yet backfilled.
 ALTER TABLE work_items
     ADD COLUMN depth SMALLINT NOT NULL DEFAULT 1,             -- a constant default: no rewrite
     ADD COLUMN parent_depth SMALLINT,                         -- written beside parent_id (§6.11)
-    ADD COLUMN completed_at TIMESTAMPTZ;
--- checks added NOT VALID, then validated after the backfill:
---   CHECK (depth BETWEEN 1 AND 3), CHECK ((parent_id IS NULL) = (depth = 1)),
---   CHECK ((parent_id IS NULL) = (parent_depth IS NULL)), CHECK (parent_depth IS NULL OR parent_depth = depth - 1)
--- backfill, batched: depth = 2, parent_depth = 1 where parent_id IS NOT NULL (the first draft had two levels);
---                    completed_at = updated_at where state = 'done' (the best evidence there is, said in DATA.md)
--- no-transaction: UNIQUE (project_id, id, depth), UNIQUE (workspace_id, id), CONCURRENTLY
+    ADD COLUMN completed_at TIMESTAMPTZ,
+    ADD COLUMN starts_on DATE,                                -- here, not with time: templates copy start offsets in M3
+    ADD COLUMN estimate_minutes INTEGER, ADD COLUMN remaining_minutes INTEGER;
+-- 1. backfill, batched and idempotent: depth = 2, parent_depth = 1 where parent_id IS NOT NULL (the first draft had two
+--    levels); completed_at = updated_at where state = 'done' (approximate, said in DATA.md and on the meeting view)
+-- 2. checks added NOT VALID: depth BETWEEN 1 AND 3; (parent_id IS NULL) = (depth = 1);
+--    (parent_id IS NULL) = (parent_depth IS NULL); parent_depth IS NULL OR parent_depth = depth - 1;
+--    due_on >= starts_on when both; 0 <= estimate_minutes <= 59940; 0 <= remaining_minutes <= 59940
+-- 3. VALIDATE each
+-- 4. project_types_glyph_known widened with 'epic' (drop and add NOT VALID, then VALIDATE; existing values all pass)
+-- no-transaction: UNIQUE (project_id, id, depth); UNIQUE (workspace_id, id) (the old (workspace_id, id DESC) stays: the
+--   no-project list pages by it); (project_id, status_id, due_on, id) for the board, all CONCURRENTLY
 -- then: FOREIGN KEY (project_id, parent_id, parent_depth) REFERENCES work_items (project_id, id, depth)
 --       DEFERRABLE INITIALLY DEFERRED, NOT VALID then VALIDATE
 
+CREATE TYPE work_item_comment_kind AS ENUM ('comment', 'override_reason');
 CREATE TABLE work_item_comments (
     id UUID PRIMARY KEY, workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-    item_id UUID NOT NULL, author_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    item_id UUID NOT NULL, kind work_item_comment_kind NOT NULL DEFAULT 'comment',
+    author_id UUID REFERENCES users(id) ON DELETE SET NULL,
     body TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 10000),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), edited_at TIMESTAMPTZ,
     FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
-);  -- index (item_id, id)
+);  -- (item_id, id); (workspace_id)
 CREATE TABLE work_item_followers (
     workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, item_id UUID NOT NULL,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (item_id, user_id),
     FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
-);  -- index (user_id)
+);  -- (user_id); (workspace_id)
 
 -- Dependencies and time
-ALTER TABLE work_items
-    ADD COLUMN starts_on DATE,
-    ADD COLUMN estimate_minutes INTEGER, ADD COLUMN remaining_minutes INTEGER;
--- checks NOT VALID then validated: due_on >= starts_on when both; 0 <= estimate_minutes <= 59940; 0 <= remaining_minutes <= 59940
--- no-transaction: (project_id, starts_on, id) for the timeline; (workspace_id, assignee_id, state, starts_on) for workload
+ALTER TABLE work_items ADD COLUMN logged_minutes INTEGER NOT NULL DEFAULT 0;   -- a constant default: no rewrite
+-- check NOT VALID then validated: logged_minutes >= 0
+-- no-transaction: (workspace_id, assignee_id, state, starts_on) for workload, CONCURRENTLY
 
 CREATE TYPE work_item_link_kind AS ENUM ('blocks', 'relates');
 CREATE TABLE work_item_links (
@@ -944,7 +999,8 @@ CREATE TABLE work_item_links (
     CHECK (kind = 'blocks' OR source_id < target_id),       -- a related pair is stored one way
     FOREIGN KEY (workspace_id, source_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE,
     FOREIGN KEY (workspace_id, target_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
-);  -- UNIQUE (least(source_id, target_id), greatest(source_id, target_id)); (target_id, kind); (source_id, kind)
+);  -- UNIQUE (least(source_id, target_id), greatest(source_id, target_id)); (target_id, kind); (source_id, kind);
+    -- (workspace_id): the per-workspace count under the workspace's row (§6.19) and the purge
 
 CREATE TYPE time_entry_source AS ENUM ('manual', 'timer');
 CREATE TABLE time_entries (
@@ -962,7 +1018,7 @@ CREATE TABLE work_item_timers (
     started_at TIMESTAMPTZ NOT NULL, started_on DATE NOT NULL,
     PRIMARY KEY (workspace_id, user_id),
     FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
-);
+);  -- (item_id): an item's delete reaches its timers by it
 
 -- Saved views (with the timeline and calendar)
 CREATE TABLE saved_views (
@@ -973,7 +1029,7 @@ CREATE TABLE saved_views (
     definition JSONB NOT NULL CHECK (octet_length(definition::text) <= 4096),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CHECK (NOT shared OR project_id IS NOT NULL)
-);  -- (owner_id), (project_id) WHERE shared
+);  -- (owner_id); (project_id), for a project's delete and its shared views; (workspace_id)
 ```
 
 - **Call:** `time_entries.user_id` is `SET NULL` like every people key of the module, but erasure does not reach it that way:
@@ -981,24 +1037,28 @@ CREATE TABLE saved_views (
 - **Call:** a timer's and a follower's person keys cascade: neither is a record of work, both are a person's live state.
 - **Call:** `work_items (workspace_id, id)` gains a unique index so every row hanging off an item names the item's workspace by
   key, and a cross-workspace link, entry or comment is unrepresentable, as `(project_id, id)` does for projects (§6.2).
-- **Rollback.** Every file here is additive, so `MODULES.md` §5's one-release rollback holds: an older image ignores the columns
-  and tables. No backup-only exception, unlike `0138` (D-364).
+- **Rollback (corrected after review).** Every file here is additive, but not every one is safe for an older image to **write**
+  against: after the depth checks, an image that does not write `depth` and `parent_depth` cannot make a sub-item. These files
+  ship in the same release as `0138` (the last release, v0.9.1, carries no `projects`), whose way back is already the backup
+  (§7, D-364); none adds an exception of its own.
 
 ### 6.19 Limits added (named constants in `packages/types/src/projects.ts`)
 
 | Constant | Value | Answer | Why this size |
 |---|---|---|---|
 | `WORK_ITEM_DEPTH_MAX` | 3 | `409 DEPTH_LIMIT` | decision 11 |
-| `WORK_ITEMS_PER_PROJECT_MAX` | 5 000 (was 2 000) | `409 PROJECT_ITEMS_LIMIT` | **Call:** the scale the owner names; every per-project read is held to it in §6.23 |
+| `WORK_ITEMS_PER_PROJECT_MAX` | 5 000 (was 2 000; the owner agreed on 2026-11-30) | `409 PROJECT_ITEMS_LIMIT` | the scale the owner names; every per-project read is held to it in §6.23 |
 | `WORK_ITEM_LINKS_PER_ITEM_MAX` | 50, both directions and kinds | `409 LINKS_LIMIT` | bounds an item's panel and one step of the walk |
 | `WORK_ITEM_LINKS_PER_WORKSPACE_MAX` | 100 000 | `409 LINKS_LIMIT` | bounds the cycle walk (§6.23); counted under the workspace lock the link write already takes |
 | `BLOCKER_CHAIN_MAX`, `BLOCKED_ITEMS_READ_MAX` | 5 steps, 20 items | — (a bound of the read) | the overview's "Why" (§6.15) |
+| `WAIT_GRAPH_VISIT_MAX` | 20 000 items visited | `409 WAIT_GRAPH_TOO_LARGE` | bounds the cycle walk under the workspace's row (§6.12) |
+| `FOLLOWERS_PER_ITEM_MAX`, `MENTIONS_PER_COMMENT_MAX` | 200, 20 | `409 FOLLOWERS_LIMIT` / `400 VALIDATION_FAILED` | bounds the notices one write makes (§6.21) |
 | `ESTIMATE_MAX_MINUTES` | 59 940 (999 h) | `400 VALIDATION_FAILED` | an item larger than that is a project |
 | `TIME_ENTRY_MAX_MINUTES` | 1 440, and 1 440 per person per day | `400 VALIDATION_FAILED` | a day |
-| `TIME_ENTRIES_PER_ITEM_MAX` | 1 000 | `409 TIME_ENTRIES_LIMIT` | bounds an item's entries list; counted under the item's row locked `FOR NO KEY UPDATE`, which no child's key share waits on |
+| `TIME_ENTRIES_PER_ITEM_MAX` | 1 000 | `409 TIME_ENTRIES_LIMIT` | bounds an item's entries list; counted under the item's row locked `FOR NO KEY UPDATE`, which no child's key share waits on, and under which `logged_minutes` changes |
 | `TIMER_MAX_HOURS` | 12 | `409 TIMER_TOO_LONG` | §6.13 |
-| `WORK_ITEM_COMMENT_MAX`, `COMMENTS_PER_ITEM_MAX` | 10 000 characters, 1 000 | `400` / `409 COMMENTS_LIMIT` | as a body; an item with a thousand comments is a conversation for chat |
-| `SAVED_VIEWS_PER_PERSON_MAX`, `SHARED_VIEWS_PER_PROJECT_MAX` | 50, 20 | `409 SAVED_VIEWS_LIMIT` | a list somebody scans |
+| `WORK_ITEM_COMMENT_MAX`, `COMMENTS_PER_ITEM_MAX` | 10 000 characters, 1 000 (override reasons not counted) | `400` / `409 COMMENTS_LIMIT` | as a body; an item with a thousand comments is a conversation for chat |
+| `SAVED_VIEWS_PER_PERSON_MAX`, `SHARED_VIEWS_PER_PROJECT_MAX` | 50, 20 | `409 SAVED_VIEWS_LIMIT` | a list somebody scans; counted under the workspace's row, as a make is (views are written rarely) |
 | `WORKDAY_MINUTES`, `WORKLOAD_WEEKS` | 480, 6 | — | §6.15, §6.17 |
 
 **Call:** every value is mine, one constant each. A workspace cap on time entries is left out: entries are bounded per item and
@@ -1012,12 +1072,12 @@ Under `/api/workspaces/:workspaceId/`, as §6.6: membership guard, `atomicallyOn
 | Resource | Verbs | Rules |
 |---|---|---|
 | `work-items` | `POST`, `PATCH :itemId` gain `startsOn`, `estimateMinutes`, `remainingMinutes` (`null` to derive), `parentId` at any allowed depth, and on `PATCH` `override: { reason }` | §6.11–§6.13; `override` only on a finishing change of a blocked item, by the rights of §6.7 |
-| `work-items` | `GET` rows gain `depth`, `startsOn`, `estimateMinutes`, `remainingMinutes`, `loggedMinutes`, `childCount`, `blocked`, `completedAt`; filters `depth`, `blocked=true`, `starts_from`/`starts_to`; `order=start` | `loggedMinutes` and `blocked` from two grouped reads over the page's ids, never per row |
+| `work-items` | `GET` rows gain `depth`, `startsOn`, `estimateMinutes`, `remainingMinutes`, `loggedMinutes`, `childCount`, `blocked`, `completedAt`; filters `depth`, `blocked=true`, `starts_from`/`starts_to`; `order=start` | for the keyset lists (My work, No project, a calendar month); `childCount` and `blocked` from two grouped reads over the page's ids, never per row |
+| `projects/:projectId/items` | `GET` | **(after review, from M3)** the project's **snapshot**: every item in the compact shape (`id, parentId, depth, typeId, title, state, statusId, assigneeId, startsOn, dueOn, estimateMinutes, remainingMinutes, loggedMinutes, completedAt, updatedAt`; no body), one answer, not paged, bounded by the per-project cap; with an `ETag` from the project's latest `updated_at` and item count, so a read on focus of an unchanged project is `304` (§6.25). From M4 it carries `blocked` per item and the project's `blocks` links |
 | `work-items/:itemId` | `GET` adds `links` (`blocks`, `blockedBy`, `related`, each `{ linkId, item: { id, title, state, dueOn, projectId, archived } }`; the `{ hidden: true, state, dueOn }` shape is reserved for private projects), `rollup`, `following`, `myLoggedMinutes` | §6.12, §6.14 |
 | `work-items/:itemId/links` | `POST { kind: 'blocks' \| 'blocked_by' \| 'relates', otherId }` | `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `404` for an item out of sight |
-| `work-item-links/:linkId` | `DELETE` | any member who sees one side |
-| `projects/:projectId/rollups` | `GET` | every parent's rollup sums of the project, one grouped read; the web turns them into progress with `rollup()` |
-| `projects/:projectId/timeline` | `GET` | every item of the project in a compact shape (`id, parentId, depth, title, state, statusId, assigneeId, startsOn, dueOn, estimateMinutes, remainingMinutes`) and every `blocks` link touching them; one answer, not paged, bounded by the per-project cap |
+| `work-item-links/:linkId` | `DELETE` | any member who sees both sides (§6.7) |
+| `projects/:projectId/timeline` | — | **(after review)** not a route of its own: the Timeline reads the snapshot above, which already holds every item, its dates and the `blocks` links; links to items of other projects come with those items' dates. Rollups are derived from the snapshot, so `projects/:projectId/rollups` is not built either. An archived project's snapshot is readable as its screen is |
 | `project-timeline` | `GET ?today=` | every non-archived project's start, due, health and its depth-1 containers' dates, for the portfolio timeline |
 | `work-items/:itemId/time-entries` | `GET` (own, or everyone's for the rights of §6.13), `POST { minutes, workedOn, note, userId? }` | `userId` other than the caller needs the right |
 | `time-entries` | `GET ?user=me\|<id>&from=&to=` (a person's days; another person's needs the right), `PATCH`/`DELETE :entryId` | |
@@ -1027,10 +1087,10 @@ Under `/api/workspaces/:workspaceId/`, as §6.6: membership guard, `atomicallyOn
 | `work-items/:itemId/follow` | `PUT`, `DELETE` | idempotent |
 | `saved-views` | `GET ?project=<id>\|none`, `POST`; `PATCH`/`DELETE :viewId` | §6.17 |
 | `workload` | `GET ?today=` | §6.17 |
-| `project-overview` | `GET ?today=&since=` | rows gain `cause` (§6.15) and, with `since`, `finishedSince`, `dueNextWeek`, `blockedCount` |
+| `project-overview` | `GET ?today=&detail=cause&since=` | rows gain the new reasons; `cause` only with `detail=cause` (§6.15); with `since` (an instant, at most 400 days back, not after now), `finishedSince`, `dueNextWeek`, `blockedCount`; conditional by `ETag` |
 
 **Errors added:** `LINK_NOT_FOUND`, `TIME_ENTRY_NOT_FOUND`, `COMMENT_NOT_FOUND`, `SAVED_VIEW_NOT_FOUND` (404);
-`DEPTH_LIMIT`, `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `BLOCKED_BY_OPEN_ITEM`, `TIMER_TOO_LONG`, `TIME_ENTRIES_LIMIT`, `COMMENTS_LIMIT`, `SAVED_VIEWS_LIMIT` (409). Each joins the contract in the
+`DEPTH_LIMIT`, `LINK_EXISTS`, `LINK_CYCLE`, `WAIT_GRAPH_TOO_LARGE`, `LINKS_LIMIT`, `FOLLOWERS_LIMIT`, `BLOCKED_BY_OPEN_ITEM`, `TIMER_TOO_LONG`, `TIME_ENTRIES_LIMIT`, `COMMENTS_LIMIT`, `SAVED_VIEWS_LIMIT` (409). Each joins the contract in the
 task that first answers it, with its words in `data/failure.ts` and the exhaustive switch (§6.6).
 
 **Backward compatibility.** Every field is added; no field changes meaning. `WORK_ITEMS_PER_PROJECT_MAX` rising is a relaxation.
@@ -1041,8 +1101,8 @@ The one change a client sees is `STAGE_HAS_OPEN_ITEMS` and `CONTAINER_DONE` answ
 
 | Channel | Added |
 |---|---|
-| Notices (**amends** §6.8's one kind) | `work_item_mentioned` (`needsYou`, `pushed`, not `mailed`); `work_item_commented` and `work_item_status_changed` to followers but the actor (neither `needsYou` nor `pushed`: an inbox line); `work_item_unblocked` to the assignee and followers of an item whose last open blocker finished or went (not `pushed`). **Call:** the "one kind" Call held while assignment was the only event anyone waited on; comments and blockers are events people wait on, and the meeting does not read them. No reminders: still no jobs. Words in `notice-words.ts` without the titles, as today |
-| Audit | `work_item.link_added`, `work_item.link_removed` (kind, the other id), `work_item.block_overridden` (blocker ids, comment id), `time_entry.created`, `time_entry.updated`, `time_entry.deleted` (item, person, minutes from/to; never the note), `comment.deleted` (when not by its author), `saved_view.deleted` (when not by its owner); targets `work_item`, `time_entry`, `comment`, `saved_view` |
+| Notices (**amends** §6.8's one kind) | `work_item_mentioned` (`needsYou`, `pushed`, not `mailed`); `work_item_commented` and `work_item_status_changed` to followers but the actor (neither `needsYou` nor `pushed`: an inbox line); `work_item_unblocked` to the assignee and followers of an item whose last open blocker finished or went (not `pushed`). **Call (after review):** every recipient is filtered when the notice is written by whether they still reach the module (`membershipReachesModule`, as `isAssignable` does for an assignment, D-300), so a guest whose access no longer names `projects` is told nothing; the delete of a project or of a branch tells nobody "unblocked" (the work went, it was not finished); two blockers finishing at the same instant may each see the other open and tell nobody, which is accepted and said in §6.24. **Call:** the "one kind" Call held while assignment was the only event anyone waited on; comments and blockers are events people wait on, and the meeting does not read them. No reminders: still no jobs. Words in `notice-words.ts` without the titles, as today |
+| Audit | `work_item.deleted` gains `links` and the minutes of time per person it held; `work_item.link_added`, `work_item.link_removed` (kind, the other id), `work_item.block_overridden` (blocker ids, comment id), `time_entry.created`, `time_entry.updated`, `time_entry.deleted` (item, person, minutes from/to; never the note), `comment.deleted` (when not by its author), `saved_view.deleted` (when not by its owner); targets `work_item`, `time_entry`, `comment`, `saved_view` |
 | Facts | none added; chat's status line (§6.9) reads the existing `projects.item-status-changed` |
 | Member left | open assignments and leads as today; their follows and running timer go; their entries, comments and saved views stay |
 | Erasure | as member left in every workspace; what they wrote (comments, entries, shared views) stays under the anonymised account (D-254 §5) |
@@ -1073,13 +1133,28 @@ runs; a number that cannot be met is a design change brought to the owner, not a
 
 | Read or write | 300 items | 5 000 items | How |
 |---|---|---|---|
-| Project List, first page with rollups | ≤ 60 ms | ≤ 150 ms | keyset page; `rollups` one grouped read over `(project_id)` and `time_entries (item_id)` |
-| Project timeline answer | ≤ 80 ms, ≤ 60 KB gzipped | ≤ 400 ms, ≤ 600 KB gzipped | the compact shape of §6.20; web draws visible rows only above 500 |
-| Board, a column's page | ≤ 60 ms | ≤ 100 ms | `(project_id, status_id, due_on)` |
-| Overview, 500 projects, 50 000 items | ≤ 250 ms | — | one grouped read per kind of fact; chains read for at most 20 blocked items per project, each ≤ 5 indexed steps |
-| Link write with its cycle walk | ≤ 50 ms at 50 links per item, 100 000 per workspace | | recursive statement on `(source_id, kind)`, stops at the first path |
-| Time entry write, timer stop | ≤ 40 ms | | one row and one sum by `(workspace_id, user_id, worked_on)` |
-| Web: Timeline first paint | ≤ 1 s | ≤ 2.5 s | its own chunk; `criticalPath` linear |
+| Project snapshot (`projects/:projectId/items`) | ≤ 80 ms, ≤ 60 KB gzipped | ≤ 400 ms, ≤ 600 KB gzipped; `304` on an unchanged project ≤ 20 ms | one indexed read by `project_id`; the `ETag` from `max(updated_at)` and the count |
+| My work / No project / calendar month page | ≤ 60 ms | — | keyset on `(workspace_id, assignee_id, state, due_on, id)` and `(project_id, due_on, id)` |
+| Overview health (sidebar, header), 500 projects, 50 000 items | ≤ 150 ms | — | §6.4's grouped reads and the two complete cross-project reads |
+| Overview with `detail=cause` | ≤ 250 ms | — | plus the chains for at most 20 blocked items per project, each ≤ 5 indexed steps |
+| Link write with its cycle walk | ≤ 50 ms with no cycle on a layered, diamond-shaped graph of 50 000 items and 100 000 links | | node-only recursion with `UNION`, `(source_id, kind)`, bounded by `WAIT_GRAPH_VISIT_MAX` |
+| Time entry write, timer stop | ≤ 40 ms | | one row, one sum by `(workspace_id, user_id, worked_on)`, `logged_minutes` on the locked item |
+| Deleting a project at the cap (5 000 items with their entries, comments and links) | within the module's statement timeout | | measured from the milestone that raises the cap; beyond it a batched delete is a design change |
+
+**In the browser** (the performance profile of `performance.e2e.ts`, a mid-range laptop with the CPU slowed four times, the
+5 000-item seeded project; p95 over a scripted run; each written as JSON and held against main's last run by
+`budget:browser`, the house's rule for hosted runners, D-49):
+
+| Interaction | Budget |
+|---|---|
+| Scrolling List, a Board column, the Timeline (rows and days) | frame time p95 ≤ 16.7 ms, no long task over 50 ms |
+| Opening or closing a tree branch | ≤ 100 ms to the next painted frame |
+| A status, assignee or date change | the row repainted in the next frame (optimistic), the answer reconciled without a visible jump |
+| Dragging a card or a timeline bar | frame time p95 ≤ 16.7 ms while dragging; the settle animation on the compositor |
+| Switching views with the view's chunk cached | ≤ 150 ms; first switch ≤ 400 ms |
+| Opening the item panel | ≤ 100 ms to its first frame, its body as it arrives |
+| Timeline first paint | ≤ 1 s at 300 items, ≤ 2.5 s at 5 000 |
+| Layout shift when data arrives behind a skeleton | 0 for the view's frame (CLS ≤ 0.01) |
 
 ### 6.24 Failure modes
 
@@ -1087,7 +1162,14 @@ runs; a number that cannot be met is a design change brought to the owner, not a
 |---|---|---|
 | Two links written at once close a cycle | one is refused `LINK_CYCLE` with the path | the workspace row serialises them (§6.12); a concurrency test of fifty rounds |
 | A blocker is finished while its dependant's "Finish" is in flight | the dependant finishes or is refused, by the order they commit; either is a true history | no lock needed (§6.12) |
-| A blocker is deleted | the dependant is unblocked and its people told | cascade, counted in the trail |
+| A blocker is deleted on its own | the dependant is unblocked and its people told | cascade, counted in the trail |
+| A project or a branch holding blockers is deleted | the dependants are unblocked; nobody is told (the work went, it was not done) | §6.21 |
+| Two blockers of one item finish at the same instant | each saw the other open; the item is unblocked and nobody is told | accepted: a notice missed, never a wrong state |
+| A grandchild is written while its grandparent's branch is deleted | the write waits and then finds its item gone (`404`) | the delete locks the branch deepest first (§6.11) |
+| A stop races the item's delete | one of them first; never a deadlock | the timer's lock order (§6.13) |
+| A dependency graph past `WAIT_GRAPH_VISIT_MAX` | `409 WAIT_GRAPH_TOO_LARGE` with what to do | the walk's bound (§6.12) |
+| An optimistic change the server refuses, or a network failure | the change moves back with the reason, in place | §6.25 |
+| An optimistic change that another person's write overtook | the server's answer wins; the row shows it, with "changed by Ayşe" when the field differs from what was sent | §6.25 |
 | A move would make depth 4 | `409 DEPTH_LIMIT` naming the branch's height | the contract; the deferred key as a backstop |
 | A browser closed with a timer running | "Running for 14 h — did you forget it?" next time | no entry without the person (§6.13) |
 | Stop pressed twice, or in two tabs | one entry; the second stop answers `200` with no entry | the timer row is deleted in the stop's transaction |
@@ -1096,7 +1178,67 @@ runs; a number that cannot be met is a design change brought to the owner, not a
 | A clock far from the server's | `startedOn` and `today` refused beyond a day | §6.4 |
 | The cycle walk or a rollup read exceeds the module's statement timeout | the module's busy answer; nothing written | the budget pool (§6.8) |
 | The deferred depth key fails at commit | `500` with the request id; nothing written | a bug, never a person's error: the contract refuses first |
-| A 5 000-item timeline on a slow machine | rows drawn as they scroll; the header and the critical path at once | windowing above 500 rows |
+| A 5 000-item timeline on a slow machine | rows and days drawn as they scroll; the header and the critical path at once | windowing (§6.25) |
+
+### 6.25 The web: motion, optimism and scale (the owner's requirement of 2026-11-30)
+
+The owner requires the interface to be **animated, smooth and fluid, dark first, and fast with thousands of items and a large
+timeline — advanced, not a toy**. This replaces `UX.md` §9's "Motion: quiet", which `UX.md` now states as a motion system; this
+section is how Projects meets it. It is a requirement on every screen of the plan from the project screen on, not a polish
+milestone.
+
+**One snapshot per project** (resolves the review's first blocker). A project's views — the List tree, its groups and sorts,
+the Board, the Timeline, rollups, "has overdue sub-items" on a collapsed parent — are derived in the browser from the project's
+snapshot (`projects/:projectId/items`, §6.20), at most 5 000 compact rows (≤ 600 KB gzipped), held in the client's cache and
+read again conditionally on focus (`ETag`, `304` when nothing changed). The derivations are pure functions in `packages/types`
+(`projects-tree.ts`: tree, flatten with expansion, group, sort, overdue descendants; `projects-rollup.ts`; critical path), tested
+case by case and shared with the server's tests. Keyset paging stays for the lists that cross projects (My work, No project).
+**Call:** the snapshot rather than paged trees: a tree, a cross-level grouping and sorting by remaining cannot be paged by any
+keyset, and the cap makes the whole project small enough to hold.
+
+**Windowing.** **Call:** one primitive of our own, `apps/web/src/ui/windowed-rows.tsx` (and its horizontal twin for the
+Timeline's days): fixed row heights per view, an overscan, `aria-rowcount` and `aria-rowindex`/`aria-setsize` so a screen reader
+knows the size, keyboard focus kept when its row scrolls out (the row stays mounted while focused), `contain: strict` on the
+viewport. List, each Board column, the Timeline and My work use it; under 200 rows it draws everything. A library is a
+candidate only as below.
+
+**Optimistic changes with rollback.** A status, assignee, date, estimate, parent or board move is shown at once from the
+snapshot, then sent. One mutation helper does every one: it keeps the row as it was, applies the change, and on the answer
+**replaces the row with the server's** (the authority); on a refusal (`STAGE_HAS_OPEN_ITEMS`, `BLOCKED_BY_OPEN_ITEM`,
+`DEPTH_LIMIT`, `403`, …) or a network failure it moves the row back, animated, and says why beside it. Two quick changes to one
+item are sent in order and the last answer wins; a change whose answer differs from what was sent in a field the person did not
+touch (somebody else's write landed between) shows the server's value with "changed by *name*". Creates and deletes are not
+optimistic beyond a pending row: an id is the server's. **Call:** this replaces "painted from the server's answer" (§6.10) for
+edits; a refusal is now a visible move back rather than a change that never appeared.
+
+**Motion.** By `UX.md` §9's system: tokens for durations (feedback 80–120 ms, opening 150 ms, panels 200–240 ms, layout moves
+200–280 ms) and easings (standard, enter, exit, and a spring as a CSS `linear()` curve); `transform` and `opacity` only; layout
+moves by FLIP (a card dropped in a column, rows re-sorted or filtered, a branch opening, a bar settling), limited to the rows in
+the window; the item panel slides from its edge; a refused change moves back on the same curve; skeletons in each view's shape.
+Every duration is 0 under `prefers-reduced-motion`, and a test per moving component says so. **Call:** the token gate rises
+from 200 ms to 300 ms for layout moves (the celebration stays the one exception); that is a token rule changed in the task
+that brings the tokens, with its test.
+
+**Dragging.** The Board uses the browser's own drag and drop with the status menu beside it (the owner's choice): the ghost the
+browser draws cannot be animated, so the motion is the drop, played by FLIP from where the card was let go; on touch, the
+status menu is the way. The Timeline cannot use drag and drop (a bar's ends move inside one element): pointer events with
+`setPointerCapture`, the bar moved by `transform` in an animation frame, the dates written once on release and reconciled as
+any optimistic change, Escape cancelling the drag.
+
+**A dependency only with a measured case.** No new runtime dependency is assumed (`CONTRIBUTING.md` §1.12). The specialist who
+builds the motion and windowing primitives may propose one — the candidates are a small animation library for springs and
+layout moves, and a list virtualiser — only with its gzipped size measured in the projects chunk, a frame-time comparison
+against the own primitive on the 5 000-item project, and the no-dependency alternative written beside it (CSS transitions,
+the Web Animations API and `linear()` springs; the own windowing primitive). **The budget is hard:** the motion and windowing
+primitives together at most 6 KB gzipped in the module's chunks, whichever is chosen.
+
+**Dark first.** Designed in the dark theme first; checked in all three (light, dark, midnight) with computed contrast for every
+new pair (health colours, the hatched "assumed" bar, the critical path, the blocked mark, selection during a drag) and a visual
+snapshot per theme, from the milestone that builds each screen.
+
+**Web budgets.** The shell stays under its bound (projects' client and primitives load with the module, plan Task 3.1); each
+view is its own lazy chunk with its own bound in `scripts/budget-web.ts` from the task that adds it, so a view cannot grow
+unseen until release.
 
 ## 7. Migration of existing issues
 
@@ -1232,7 +1374,7 @@ cap under lock, the health rule's order, the reserved id, the alias's expiry); `
 4. "Today" at 23:30 and 00:30 in a non-UTC zone; a `today` two days off is refused.
 5. Save as template, then change the template: the first project is unchanged. Changing a used status's category is refused.
 6. Move a migrated issue into a project; move a container with children (refused); archive a project and its items leave My work.
-7. Limits (the 501st project, the 2 001st item, a 64 KiB template) each with its code; the quota override; Turkish and Unicode
+7. Limits (the 501st project, the 5 001st item of a project, a 64 KiB template) each with its code; the quota override; Turkish and Unicode
    titles (`İş`, an emoji; a bidi override refused) searched and sorted.
 8. A member who leaves loses open items and leads; an erased account's items stay under the anonymised name.
 9. Chat and Projects: a message in a private channel becomes an item with the visibility warning; "Discuss" twice opens one
@@ -1266,6 +1408,9 @@ started server and a browser):
 20. Timeline at 300 and 5 000 items within §6.23's budgets; the critical path equals a hand-computed one on a ten-item fixture.
 21. Comments: a mention notifies, a follower sees a comment in Updates, the author edits, an admin deletes and the trail says so.
 22. Saved views: one saved and shared, opened by another member; a status it filtered on deleted, the view says so.
+23. The 5 000-item project in a real browser: §6.23's interaction budgets measured and reported; a status change refused by
+    the gate moves back with its words; another person's write between two of one's own shows "changed by"; every motion
+    absent under reduced motion; each new screen in light, dark and midnight with axe clean.
 
 ## 11. Risks
 
@@ -1306,7 +1451,9 @@ started server and a browser):
 7. **Do people need short item keys** to say aloud in the meeting ("item 14")? Left out (§6.1); a counter and a column later.
 
 The owner approved the design with its defaults on 2026-11-29 (D-364), which answers questions 1–7 as written unless the owner
-reopens one. Decisions 10–16 raise these, most important first:
+reopens one. Decisions 10–16 raised these; **the owner answered all of them on 2026-11-30 with the default given** (questions
+8–14 below, and the working week, estimates in time only, no workspace time zone, the board's native drag and the shell's
+bound raised by a dated decision if moving the client is not enough). They are kept for the record:
 
 8. **Who may finish a blocked item over an open blocker?** Default: the project's lead and admins, with a reason posted as a
    comment and audited (§6.12). The alternative is nobody: the link must be removed first, which is also audited.
@@ -1375,7 +1522,10 @@ The record above was written as D-364. Decisions 10–16 are proposed as a secon
 > every member the totals; no notice or ranking about time. (4) Rollups and health are derived on read by pure functions in
 > `packages/types`; health gains `blocked_by_late`, `short_of_time` and a blocker chain in its reason; *Late* stays a missed
 > date. (5) Items have comments, mentions and followers of their own; chat's thread stays an optional, unmirrored conversation.
-> (6) Views are the registry's: List (tree or grouped), Board, Timeline, Calendar, saved views, My work, Workload.
+> (6) Views are the registry's: List (tree or grouped), Board, Timeline, Calendar, saved views, My work, Workload; a project's
+> views derive from one snapshot of its items in the browser, windowed, with optimistic changes reconciled by the server's
+> answer, a motion system on compositor properties honouring reduced motion, dark first, and frame budgets measured in a real
+> browser (this changes `UX.md` §9's "Motion: quiet").
 > (7) No rule engine, workflow scripting, custom-field builder, scheduler, timesheet approval or activity monitoring.
 >
 > **What stands of D-364.** Everything not named here: the absorption of issues, copied templates, gates, the derived
@@ -1384,7 +1534,8 @@ The record above was written as D-364. Decisions 10–16 are proposed as a secon
 > **What is amended.** D-364 (2) "nesting is two levels" → three; (7) "no dependencies, Gantt, time tracking" → built as above;
 > its "comments stay out" of D-254 §1 → comments in. Per-project cap 2 000 → 5 000.
 >
-> **Rejected.** Stored rollups (a hot row per stage and a second lock path); locking only the two items of a new link (a cycle
+> **Rejected.** Stored rollups (a hot row per stage and a second lock path; an item's own `logged_minutes` is kept, being no
+> ancestor's); paged trees for a project (no keyset orders a tree); locking only the two items of a new link (a cycle
 > closes across four items); a workspace time zone in this decision (a core decision of its own); estimates in points; an
 > automatic scheduler.
 >

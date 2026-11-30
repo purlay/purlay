@@ -19,6 +19,7 @@
   --color-table-hover: var(--table-hover);
   --color-table-selected: var(--table-selected);
   --color-table-border: var(--table-border);
+  --color-table-divider: var(--table-divider);
   --color-table-danger-text: var(--table-danger-text);
   --color-table-warning-text: var(--table-warning-text);
   --color-table-success-text: var(--table-success-text);

@@ -22,6 +22,7 @@ export const colorTokens = [
   'table-hover',
   'table-selected',
   'table-border',
+  'table-divider',
   'table-danger-text',
   'table-warning-text',
   'table-success-text',

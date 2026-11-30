@@ -62,10 +62,11 @@ const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
 const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-selected'] as const;
 /**
  * How far a raised panel of the projects product (a table, the List, a board's column, the item panel) must stand from its
- * page to be seen at first glance (the owner's feedback of 2026-11-30): a lighter panel in the dark themes, a white one on a
- * cooler page in the light, and an edge that is seen in every theme. Not a text's ratio: a surface's.
+ * page to be seen at first glance (the owner's decisions of 2026-11-30): a lighter panel on a neutral near-black page in the
+ * dark themes; in the light theme the page is pure white like the panel, which its edge (`PANEL_EDGE`) and its grey header
+ * band set apart. Not a text's ratio: a surface's.
  */
-const PANEL_FROM_PAGE = { light: 1.15, dark: 1.6, midnight: 1.6 } as const;
+const PANEL_FROM_PAGE = { dark: 1.6, midnight: 1.6 } as const;
 const PANEL_EDGE = 1.5;
 const SYNTAX = [
   'syntax-keyword',
@@ -234,6 +235,8 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   accent: 'a fill; its legibility is `on-accent` on it, and its words are `accent-text`',
   'accent-hover': 'a fill; its legibility is `on-accent` on it',
   'border-subtle': 'decorative: a divider that carries no meaning, so it is allowed to be faint',
+  'table-divider':
+    'decorative: the line between a table’s rows, softer than its edge (`table-border`), which carries the panel’s boundary',
   'composer-rest':
     'decorative: the composer’s resting edge, one fine line; the box also has its fill, its words and its caret',
   'composer-hover': 'decorative: the composer’s edge under the pointer, a hair firmer than at rest',

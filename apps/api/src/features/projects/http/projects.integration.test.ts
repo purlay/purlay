@@ -245,6 +245,103 @@ describe('integration: making a project', () => {
     });
   });
 
+  test('Staged delivery makes five stages at the top, each a gate starting where the one before is due; Software team its four types', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      await db.updateTable('users').set({ locale: 'tr' }).where('id', '=', ada.userId).execute();
+      const made = await call('POST', w.path, ada, {
+        templateId: 'staged-delivery',
+        name: 'Müşteri A kurulumu',
+        startsOn: '2026-11-29',
+        leadId: ada.userId,
+      });
+      expect(made.status).toBe(201);
+      const project = made.body as ProjectDetail;
+      expect(project.templateName).toBe('Aşamalı teslim');
+      expect(project.types.map((type) => [type.name, type.contains])).toEqual([
+        ['Aşama', true],
+        ['Görev', false],
+        ['Belge', false],
+      ]);
+      const { rows } = await sql<{
+        title: string;
+        depth: number;
+        state: string;
+        starts: string;
+        due: string;
+        created_by: string;
+      }>`
+        select title, depth, state::text as state, to_char(starts_on, 'YYYY-MM-DD') as starts,
+               to_char(due_on, 'YYYY-MM-DD') as due, created_by
+        from work_items where project_id = ${project.id} order by due_on`.execute(db);
+      const stages: readonly (readonly [string, string, string])[] = [
+        ['Planlama', '2026-11-29', '2026-12-13'],
+        ['Hazırlık', '2026-12-13', '2027-01-10'],
+        ['Deneme', '2027-01-10', '2027-02-07'],
+        ['Onay', '2027-02-07', '2027-02-21'],
+        ['Teslim', '2027-02-21', '2027-03-07'],
+      ];
+      expect(rows).toEqual(
+        stages.map(([title, starts, due]) => ({
+          title,
+          depth: 1,
+          state: 'open',
+          starts,
+          due,
+          created_by: ada.userId,
+        })),
+      );
+      const software = (
+        await call('POST', w.path, ada, { templateId: 'software-team', name: 'Uygulama' })
+      ).body as ProjectDetail;
+      expect(software.types.map((type) => [type.glyph, type.contains])).toEqual([
+        ['epic', true],
+        ['milestone', true],
+        ['task', false],
+        ['bug', false],
+      ]);
+      expect(software.statuses).toHaveLength(6);
+    });
+  });
+
+  test('a template’s items count against the workspace’s items: a workspace without room for them makes no project', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      await db
+        .insertInto('workspace_quotas')
+        .values({
+          workspace_id: w.id,
+          kind: 'projects:items',
+          limit_value: '4',
+          reason: 'a test',
+          changed_at: NOW,
+        })
+        .execute();
+      const refused = await call('POST', w.path, ada, {
+        templateId: 'staged-delivery',
+        name: 'Too many stages',
+      });
+      expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([
+        409,
+        'WORK_ITEMS_LIMIT',
+      ]);
+      // An empty template still fits.
+      expect(
+        (await call('POST', w.path, ada, { templateId: 'simple-list', name: 'Fits' })).status,
+      ).toBe(201);
+      const projects = await db
+        .selectFrom('projects')
+        .select('name')
+        .where('workspace_id', '=', w.id)
+        .execute();
+      expect(projects).toEqual([{ name: 'Fits' }]);
+    });
+  });
+
   test('refuses what the contract and the template refuse, naming the field and writing nothing', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

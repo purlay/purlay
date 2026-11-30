@@ -46,7 +46,7 @@ import {
 } from './shape';
 import { shippedTemplate } from './shipped-templates';
 import { rowsFromTemplate, wordsIn } from './template-copy';
-import { PROJECTS_DELETE_ANY, isAssignable } from './work-items';
+import { PROJECTS_DELETE_ANY, isAssignable, requireRoom as requireItemsRoom } from './work-items';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
 
 const projectNotFound = (): AppError =>
@@ -216,10 +216,11 @@ export const createProject = async (
   await requireRoom(transaction, context);
   const language = await languageOf(transaction, context.userId);
   const now = clock.now();
-  // Simple list, the one template a project is made from today, has no ready-made items: the copy is its shape.
-  const { types, statuses } = rowsFromTemplate(template.definition, startsOn, language, () =>
+  const { types, statuses, items } = rowsFromTemplate(template.definition, startsOn, language, () =>
     newId(now),
   );
+  // Its ready-made items are the workspace's items from now on, counted as a make counts one (D-366).
+  if (items.length > 0) await requireItemsRoom(transaction, context, items.length);
   const row = await transaction
     .insertInto('projects')
     .values({
@@ -245,6 +246,31 @@ export const createProject = async (
     .insertInto('project_statuses')
     .values(statuses.map((status) => ({ ...status, ...owned })))
     .execute();
+  if (items.length > 0) {
+    await transaction
+      .insertInto('work_items')
+      .values(
+        items.map((item) => ({
+          id: item.id,
+          ...owned,
+          title: item.title,
+          body: item.body,
+          state: 'open' as const,
+          created_by: context.userId,
+          created_at: now,
+          updated_at: now,
+          type_id: item.typeId,
+          status_id: item.statusId,
+          parent_id: item.parentId,
+          depth: item.depth,
+          parent_depth: item.parentId === null ? null : item.depth - 1,
+          starts_on: item.startsOn,
+          due_on: item.dueOn,
+          estimate_minutes: item.estimateMinutes,
+        })),
+      )
+      .execute();
+  }
   await recordAudit(transaction, clock, audit(context, 'project.created', row.id));
   return await detailOf(transaction, row);
 };

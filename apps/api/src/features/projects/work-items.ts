@@ -147,7 +147,15 @@ const audit = (
   metadata,
 });
 
-const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
+/**
+ * Whether the workspace may hold `adding` more items, counted under its row locked so that two makes at the cap cannot both be
+ * the last: one for a make, a template's ready-made items for a project made from one.
+ */
+export const requireRoom = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  adding = 1,
+): Promise<void> => {
   await lockWorkspace(transaction, context);
   const held = await transaction
     .selectFrom('work_items')
@@ -161,7 +169,7 @@ const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): 
     'projects:items',
     WORK_ITEMS_PER_WORKSPACE_MAX,
   );
-  if (passes(limit, Number(held.count), 1)) {
+  if (passes(limit, Number(held.count), adding)) {
     throw new AppError({
       code: 'WORK_ITEMS_LIMIT',
       message: `A workspace holds at most ${String(limit)} work items; delete some first.`,

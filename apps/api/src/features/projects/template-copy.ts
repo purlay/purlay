@@ -1,6 +1,7 @@
 /**
  * A template copied into the rows of a new project (design §6.2): its types, statuses and ready-made items, each with a
- * new id, the words in the language of the one who makes it, and each item's date its offset from the project's start.
+ * new id, the words in the language of the one who makes it, each item's dates their offsets from the project's start, its
+ * level under its parents and its estimate (version 2, D-366; a version-1 definition has neither starts nor estimates).
  * Pure: the ids come from `newId`, and nothing is read or written. A copy is the project's from then on; changing the
  * template later reaches no project made from it.
  */
@@ -28,7 +29,9 @@ export interface CopiedDefinition {
     readonly title: TemplateWords;
     readonly body?: TemplateWords;
     readonly parentKey?: string;
+    readonly startOffsetDays?: number;
     readonly dueOffsetDays?: number;
+    readonly estimateMinutes?: number;
   }[];
 }
 
@@ -51,9 +54,13 @@ export interface CopiedRows {
     readonly typeId: string;
     readonly statusId: string;
     readonly parentId: string | null;
+    /** 1 at the top, its parent's plus one under one. */
+    readonly depth: number;
     readonly title: string;
     readonly body: string;
+    readonly startsOn: string | null;
     readonly dueOn: string | null;
+    readonly estimateMinutes: number | null;
   }[];
 }
 
@@ -94,6 +101,16 @@ export const rowsFromTemplate = (
   }));
   const typeIds = new Map(definition.types.map((type, at) => [type.key, types[at]?.id ?? '']));
   const itemIds = new Map(definition.items.map((item) => [item.key, newId()]));
+  const parentKeys = new Map(definition.items.map((item) => [item.key, item.parentKey]));
+  /** An item's level, counted up its parents; the definition was held to three (`templateDefinitionProblems`). */
+  const depthOf = (key: string): number => {
+    let depth = 1;
+    for (let parent = parentKeys.get(key); parent !== undefined; parent = parentKeys.get(parent))
+      depth += 1;
+    return depth;
+  };
+  const dayAfterStart = (offset: number | undefined): string | null =>
+    startsOn === null || offset === undefined ? null : plusDays(startsOn, offset);
   // A ready-made item starts where work starts: the first open status.
   const firstOpen = statuses.find((status) => status.category === 'open');
   const items = definition.items.map((item) => {
@@ -103,12 +120,12 @@ export const rowsFromTemplate = (
       typeId: idOf(typeIds, 'type', item.typeKey),
       statusId: firstOpen.id,
       parentId: item.parentKey === undefined ? null : idOf(itemIds, 'item', item.parentKey),
+      depth: depthOf(item.key),
       title: wordsIn(item.title, language),
       body: item.body === undefined ? '' : wordsIn(item.body, language),
-      dueOn:
-        startsOn === null || item.dueOffsetDays === undefined
-          ? null
-          : plusDays(startsOn, item.dueOffsetDays),
+      startsOn: dayAfterStart(item.startOffsetDays),
+      dueOn: dayAfterStart(item.dueOffsetDays),
+      estimateMinutes: item.estimateMinutes ?? null,
     };
   });
   return { types, statuses, items };

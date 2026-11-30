@@ -10,6 +10,9 @@ import {
   PROJECTS_PER_WORKSPACE_MAX,
   PutProjectStatusesRequest,
   TemplateDefinition,
+  templateDefinitionProblems,
+  type TemplateProblem,
+  type TemplateShape,
   UpdateProjectRequest,
   WORK_ITEM_GLYPHS,
   STATUSES_PER_PROJECT_MAX,
@@ -297,7 +300,145 @@ describe('a project on the wire', () => {
         items: [{ key: 'plan', typeKey: 'stage', title: 'Plan', dueOffsetDays: -1 }],
       }),
     ).toBe(false);
-    expect(Value.Check(TemplateDefinition, { ...definition, version: 2 })).toBe(false);
+    expect(Value.Check(TemplateDefinition, { ...definition, version: 3 })).toBe(false);
+  });
+
+  test('version 2 adds a start offset and an estimate, and is read beside version 1 (D-366)', () => {
+    const second = {
+      version: 2,
+      types: [{ key: 'task', name: 'İş', glyph: 'task', contains: false }],
+      statuses: [{ key: 'done', name: 'Bitti', category: 'done' }],
+      items: [
+        {
+          key: 'plan',
+          typeKey: 'task',
+          title: 'Plan',
+          startOffsetDays: 0,
+          dueOffsetDays: 14,
+          estimateMinutes: 90,
+        },
+      ],
+    };
+    expect(Value.Check(TemplateDefinition, second)).toBe(true);
+    const item = second.items[0];
+    for (const wrong of [
+      { ...item, startOffsetDays: 1.5 },
+      { ...item, estimateMinutes: ESTIMATE_MAX_MINUTES + 1 },
+      { ...item, estimateMinutes: -1 },
+    ]) {
+      expect(Value.Check(TemplateDefinition, { ...second, items: [wrong] })).toBe(false);
+    }
+  });
+});
+
+describe('what is wrong with a template, each problem by its name (D-366)', () => {
+  const shape = (
+    items: TemplateShape['items'],
+    extra: Partial<TemplateShape> = {},
+  ): TemplateShape => ({
+    types: [
+      { key: 'stage', contains: true },
+      { key: 'task', contains: false },
+    ],
+    statuses: [
+      { key: 'todo', category: 'open' },
+      { key: 'done', category: 'done' },
+    ],
+    items,
+    ...extra,
+  });
+  const fine: TemplateShape['items'] = [
+    { key: 'plan', typeKey: 'stage', startOffsetDays: 0, dueOffsetDays: 14 },
+    { key: 'brief', typeKey: 'task', parentKey: 'plan' },
+    { key: 'page', typeKey: 'task', parentKey: 'brief', estimateMinutes: 60 },
+  ];
+
+  test('three levels with a container on top, dated in order, is nothing wrong', () => {
+    expect(templateDefinitionProblems(shape(fine))).toEqual([]);
+  });
+
+  test('each problem is named once, whatever else is wrong', () => {
+    const many = (count: number, prefix: string) =>
+      Array.from({ length: count }, (_, at) => ({ key: `${prefix}${String(at)}` }));
+    const cases: readonly [TemplateProblem, TemplateShape][] = [
+      [
+        'types',
+        shape(fine, {
+          types: [
+            { key: 'stage', contains: true },
+            { key: 'task', contains: false },
+            ...many(11, 't').map((type) => ({ ...type, contains: false })),
+          ],
+        }),
+      ],
+      [
+        'statuses',
+        shape(fine, {
+          statuses: [
+            ...many(12, 's').map((s) => ({ ...s, category: 'open' as const })),
+            { key: 'done', category: 'done' as const },
+          ],
+        }),
+      ],
+      ['items', shape(many(301, 'i').map((i) => ({ ...i, typeKey: 'task' })))],
+      ['no-done-status', shape(fine, { statuses: [{ key: 'todo', category: 'open' }] })],
+      ['no-open-status', shape(fine, { statuses: [{ key: 'done', category: 'done' }] })],
+      [
+        'container-below-top',
+        shape([
+          { key: 'plan', typeKey: 'stage' },
+          { key: 'inner', typeKey: 'stage', parentKey: 'plan' },
+        ]),
+      ],
+      ['too-deep', shape([...fine, { key: 'fourth', typeKey: 'task', parentKey: 'page' }])],
+      ['repeated-key', shape([...fine, { key: 'plan', typeKey: 'task' }])],
+      [
+        'repeated-key',
+        shape(fine, {
+          types: [
+            { key: 'stage', contains: true },
+            { key: 'task', contains: false },
+            { key: 'task', contains: false },
+          ],
+        }),
+      ],
+      ['unknown-key', shape([{ key: 'x', typeKey: 'epic' }])],
+      ['unknown-key', shape([{ key: 'x', typeKey: 'task', parentKey: 'nowhere' }])],
+      ['offset', shape([{ key: 'x', typeKey: 'task', dueOffsetDays: -1 }])],
+      ['offset', shape([{ key: 'x', typeKey: 'task', startOffsetDays: 2.5 }])],
+      [
+        'estimate',
+        shape([{ key: 'x', typeKey: 'task', estimateMinutes: ESTIMATE_MAX_MINUTES + 1 }]),
+      ],
+      [
+        'start-after-due',
+        shape([{ key: 'x', typeKey: 'task', startOffsetDays: 15, dueOffsetDays: 14 }]),
+      ],
+      // A loop of parents is never a tree: it is deeper than any level.
+      [
+        'too-deep',
+        shape([
+          { key: 'a', typeKey: 'task', parentKey: 'b' },
+          { key: 'b', typeKey: 'task', parentKey: 'a' },
+        ]),
+      ],
+    ];
+    for (const [problem, definition] of cases) {
+      expect({ problem, found: templateDefinitionProblems(definition) }).toEqual({
+        problem,
+        found: [problem],
+      });
+    }
+  });
+
+  test('a definition past its octets is named, counted as UTF-8', () => {
+    const title = 'ş'.repeat(200);
+    const items = Array.from({ length: 200 }, (_, at) => ({
+      key: `item-${String(at)}`,
+      typeKey: 'task',
+      title,
+    }));
+    expect(templateDefinitionProblems(shape(items))).toEqual(['size']);
   });
 
   test('the glyphs a type may have are the ones the database lets a type hold, the epic among them', () => {

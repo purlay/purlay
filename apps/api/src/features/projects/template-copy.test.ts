@@ -82,27 +82,36 @@ describe('a template copied into a project', () => {
         typeId: 'id-1',
         statusId: 'id-4',
         parentId: null,
+        depth: 1,
         title: 'Planlama',
         body: '',
+        startsOn: null,
         dueOn: '2026-12-15',
+        estimateMinutes: null,
       },
       {
         id: 'id-6',
         typeId: 'id-1',
         statusId: 'id-4',
         parentId: null,
+        depth: 1,
         title: 'Trial',
         body: '',
+        startsOn: null,
         dueOn: '2027-02-09',
+        estimateMinutes: null,
       },
       {
         id: 'id-7',
         typeId: 'id-2',
         statusId: 'id-4',
         parentId: 'id-5',
+        depth: 2,
         title: 'Write the brief',
         body: 'One page.',
+        startsOn: null,
         dueOn: null,
+        estimateMinutes: null,
       },
     ]);
   });
@@ -129,5 +138,51 @@ describe('a template copied into a project', () => {
     expect(() => rowsFromTemplate(closed, null, 'en', counting())).toThrow(
       'the template has no open status',
     );
+  });
+
+  test('version 2: three levels with their depths, a start and a due day from the start, and an estimate', () => {
+    const deep: CopiedDefinition = {
+      ...STAGED,
+      items: [
+        { key: 'plan', typeKey: 'stage', title: 'Plan', startOffsetDays: 0, dueOffsetDays: 14 },
+        { key: 'brief', typeKey: 'task', title: 'Brief', parentKey: 'plan', estimateMinutes: 120 },
+        {
+          key: 'page',
+          typeKey: 'task',
+          title: 'Page',
+          parentKey: 'brief',
+          startOffsetDays: 2,
+          dueOffsetDays: 3,
+          estimateMinutes: 45,
+        },
+      ],
+    };
+    const rows = rowsFromTemplate(deep, '2026-11-29', 'en', counting());
+    expect(
+      rows.items.map((item) => [
+        item.title,
+        item.depth,
+        item.parentId,
+        item.startsOn,
+        item.dueOn,
+        item.estimateMinutes,
+      ]),
+    ).toEqual([
+      ['Plan', 1, null, '2026-11-29', '2026-12-13', null],
+      ['Brief', 2, 'id-5', null, null, 120],
+      ['Page', 3, 'id-6', '2026-12-01', '2026-12-02', 45],
+    ]);
+    // A parent named after its child is still placed first: depths come from the parents, not the order.
+    const reversed = rowsFromTemplate(
+      { ...deep, items: [...deep.items].reverse() },
+      null,
+      'en',
+      counting(),
+    );
+    expect(reversed.items.map((item) => [item.title, item.depth])).toEqual([
+      ['Page', 3],
+      ['Brief', 2],
+      ['Plan', 1],
+    ]);
   });
 });

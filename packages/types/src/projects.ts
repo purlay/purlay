@@ -476,13 +476,19 @@ export type ProjectOverview = Static<typeof ProjectOverview>;
 
 const TemplateKey = /* @__PURE__ */ Type.String({ minLength: 1, maxLength: 64 });
 
+const OffsetDays = /* @__PURE__ */ Type.Integer({ minimum: 0 });
+
 /**
- * A template (design §6.2), version 1: types and statuses, and ready-made items, each named by a key of the template's
- * own. An item's date is an offset in days from the project's start, since calendar dates mean nothing for the next
- * project. Copied whole, never referenced.
+ * A template (design §6.2), version 2 (D-366): types and statuses, and ready-made items, each named by a key of the template's
+ * own, nested up to three levels by their parents' keys. An item's dates are offsets in days from the project's start, since
+ * calendar dates mean nothing for the next project, and its estimate is whole minutes. Version 1 is read as version 2 without
+ * starts and estimates. Copied whole, never referenced; what the schema cannot say is `templateDefinitionProblems`'.
  */
 export const TemplateDefinition = /* @__PURE__ */ Type.Object({
-  version: /* @__PURE__ */ Type.Literal(1),
+  version: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Literal(1),
+    /* @__PURE__ */ Type.Literal(2),
+  ]),
   types: /* @__PURE__ */ Type.Array(
     /* @__PURE__ */ Type.Object({
       key: TemplateKey,
@@ -501,11 +507,131 @@ export const TemplateDefinition = /* @__PURE__ */ Type.Object({
       title: ItemTitle,
       body: /* @__PURE__ */ Type.Optional(ItemBody),
       parentKey: /* @__PURE__ */ Type.Optional(TemplateKey),
-      dueOffsetDays: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Integer({ minimum: 0 })),
+      startOffsetDays: /* @__PURE__ */ Type.Optional(OffsetDays),
+      dueOffsetDays: /* @__PURE__ */ Type.Optional(OffsetDays),
+      estimateMinutes: /* @__PURE__ */ Type.Optional(
+        /* @__PURE__ */ Type.Integer({ minimum: 0, maximum: ESTIMATE_MAX_MINUTES }),
+      ),
     }),
   ),
 });
 export type TemplateDefinition = Static<typeof TemplateDefinition>;
+
+/**
+ * What the rules of a template read, whatever words it holds: a saved template's plain names, or a shipped one's per language.
+ */
+export interface TemplateShape {
+  readonly types: readonly { readonly key: string; readonly contains: boolean }[];
+  readonly statuses: readonly { readonly key: string; readonly category: WorkItemState }[];
+  readonly items: readonly {
+    readonly key: string;
+    readonly typeKey: string;
+    readonly parentKey?: string;
+    readonly startOffsetDays?: number;
+    readonly dueOffsetDays?: number;
+    readonly estimateMinutes?: number;
+  }[];
+}
+
+/** One thing wrong with a template, by name, so a refusal can say which. */
+export type TemplateProblem =
+  | 'types'
+  | 'statuses'
+  | 'items'
+  | 'size'
+  | 'no-open-status'
+  | 'no-done-status'
+  | 'repeated-key'
+  | 'unknown-key'
+  | 'container-below-top'
+  | 'too-deep'
+  | 'offset'
+  | 'estimate'
+  | 'start-after-due';
+
+/** An offset that is a whole number of days from the start, not before it. */
+const isOffset = (days: number | undefined): boolean =>
+  days === undefined || (Number.isInteger(days) && days >= 0);
+
+const hasRepeats = (keys: readonly string[]): boolean => new Set(keys).size !== keys.length;
+
+/**
+ * What is wrong with a template (D-366, design §6.2): more types or statuses than a board has columns, more items than one
+ * copy makes, more octets than the column holds, no open or no done status, a key used twice or naming nothing, a container
+ * under another item, a fourth level (a loop of parents is deeper than any), an offset before the start or not whole days, an
+ * estimate past the bound, a start after the due day. Each problem once, in this order; `[]` for a template that is whole.
+ */
+export const templateDefinitionProblems = (definition: TemplateShape): TemplateProblem[] => {
+  const problems = new Set<TemplateProblem>();
+  if (definition.types.length > TYPES_PER_PROJECT_MAX) problems.add('types');
+  if (definition.statuses.length > STATUSES_PER_PROJECT_MAX) problems.add('statuses');
+  if (definition.items.length > TEMPLATE_ITEMS_MAX) problems.add('items');
+  if (new TextEncoder().encode(JSON.stringify(definition)).length > TEMPLATE_DEFINITION_MAX_BYTES)
+    problems.add('size');
+  if (!definition.statuses.some((status) => status.category === 'open'))
+    problems.add('no-open-status');
+  if (!definition.statuses.some((status) => status.category === 'done'))
+    problems.add('no-done-status');
+  const { types, statuses, items } = definition;
+  if (
+    hasRepeats(types.map((type) => type.key)) ||
+    hasRepeats(statuses.map((status) => status.key)) ||
+    hasRepeats(items.map((item) => item.key))
+  )
+    problems.add('repeated-key');
+  const container = new Map(types.map((type) => [type.key, type.contains]));
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  for (const item of items) {
+    if (
+      !container.has(item.typeKey) ||
+      (item.parentKey !== undefined && !byKey.has(item.parentKey))
+    )
+      problems.add('unknown-key');
+    if (item.parentKey !== undefined && container.get(item.typeKey) === true)
+      problems.add('container-below-top');
+    // The item's level, counted up its parents; past three, or round a loop, it is too deep.
+    let level = 1;
+    for (
+      let parent = item.parentKey === undefined ? undefined : byKey.get(item.parentKey);
+      parent !== undefined && level <= WORK_ITEM_DEPTH_MAX;
+      parent = parent.parentKey === undefined ? undefined : byKey.get(parent.parentKey)
+    )
+      level += 1;
+    if (level > WORK_ITEM_DEPTH_MAX) problems.add('too-deep');
+    if (!isOffset(item.startOffsetDays) || !isOffset(item.dueOffsetDays)) problems.add('offset');
+    if (
+      item.estimateMinutes !== undefined &&
+      !(
+        Number.isInteger(item.estimateMinutes) &&
+        item.estimateMinutes >= 0 &&
+        item.estimateMinutes <= ESTIMATE_MAX_MINUTES
+      )
+    )
+      problems.add('estimate');
+    if (
+      item.startOffsetDays !== undefined &&
+      item.dueOffsetDays !== undefined &&
+      item.startOffsetDays > item.dueOffsetDays
+    )
+      problems.add('start-after-due');
+  }
+  const order: readonly TemplateProblem[] = [
+    'types',
+    'statuses',
+    'items',
+    'size',
+    'no-open-status',
+    'no-done-status',
+    'repeated-key',
+    'unknown-key',
+    'container-below-top',
+    'too-deep',
+    'offset',
+    'estimate',
+    'start-after-due',
+  ];
+  return order.filter((problem) => problems.has(problem));
+};
 
 /**
  * The facts projects publishes (`docs/MODULE-GUIDE.md` §5), joined to `FACTS` in `facts.ts` already. Declare each with

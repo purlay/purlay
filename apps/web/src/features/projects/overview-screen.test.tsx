@@ -42,6 +42,8 @@ const ROWS: readonly Row[] = [
     health: 'late',
     reason: { code: 'stage_overdue', stage: 'Kira ve tadilat', date: '2026-11-21' },
     stage: 'Kira ve tadilat',
+    stageDueOn: '2026-11-21',
+    dueOn: '2026-12-25',
     date: '2026-11-21',
     daysOver: 9,
     openItems: 5,
@@ -54,6 +56,8 @@ const ROWS: readonly Row[] = [
     health: 'late',
     reason: { code: 'project_overdue', date: '2026-11-29' },
     stage: null,
+    stageDueOn: null,
+    dueOn: '2026-11-29',
     date: '2026-11-29',
     daysOver: 1,
     openItems: 2,
@@ -66,6 +70,8 @@ const ROWS: readonly Row[] = [
     health: 'at_risk',
     reason: { code: 'stage_due_soon', stage: 'Sayım', days: 4, open: 9 },
     stage: 'Sayım',
+    stageDueOn: '2026-12-04',
+    dueOn: '2026-12-30',
     date: '2026-12-04',
     daysOver: -4,
     openItems: 9,
@@ -78,6 +84,8 @@ const ROWS: readonly Row[] = [
     health: 'at_risk',
     reason: { code: 'items_overdue', count: 3 },
     stage: null,
+    stageDueOn: null,
+    dueOn: null,
     date: null,
     daysOver: null,
     openItems: 6,
@@ -90,6 +98,8 @@ const ROWS: readonly Row[] = [
     health: 'on_track',
     reason: null,
     stage: 'Hazırlık',
+    stageDueOn: '2026-12-21',
+    dueOn: '2027-01-29',
     date: '2026-12-21',
     daysOver: -21,
     openItems: 4,
@@ -102,6 +112,8 @@ const ROWS: readonly Row[] = [
     health: 'on_track',
     reason: null,
     stage: null,
+    stageDueOn: null,
+    dueOn: null,
     date: null,
     daysOver: null,
     openItems: 0,
@@ -114,6 +126,8 @@ const ROWS: readonly Row[] = [
     health: 'done',
     reason: { code: 'all_done' },
     stage: null,
+    stageDueOn: null,
+    dueOn: null,
     date: null,
     daysOver: null,
     openItems: 0,
@@ -207,11 +221,12 @@ describe('the table', () => {
     const [late, lateByDate, soon, overdueItems, onTrack, empty] = rowsOf(view).map(cellsOf);
     expect(late?.slice(1)).toEqual([
       '9 days late',
-      'Nov 21',
-      'Kira ve tadilat',
+      // The project's own due date, never the stage's that set the health: that one is beside its stage.
+      'Dec 25',
+      'Kira ve tadilat · due Nov 21',
       'Alice',
       '51 overdue',
-      'Stage “Kira ve tadilat” missed Nov 21',
+      'Stage “Kira ve tadilat” was due on Nov 21',
     ]);
     expect(lateByDate?.slice(1)).toEqual([
       '1 day late',
@@ -219,15 +234,15 @@ describe('the table', () => {
       '—',
       'Former member',
       '2',
-      'Project due Nov 29 missed',
+      'The project was due on Nov 29',
     ]);
     expect(soon?.slice(1)).toEqual([
       '4 days left',
-      'Dec 4',
-      'Sayım',
+      'Dec 30',
+      'Sayım · due Dec 4',
       'Bob',
       '9',
-      'Stage “Sayım” due in 4 days, 9 open',
+      'Stage “Sayım” is due in 4 days, with 9 still open',
     ]);
     expect(overdueItems?.slice(1)).toEqual([
       'No date',
@@ -235,11 +250,11 @@ describe('the table', () => {
       '—',
       'No lead',
       '63 overdue',
-      '3 items overdue',
+      '3 items are past their due date',
     ]);
-    expect(onTrack?.slice(1, 3)).toEqual(['21 days left', 'Dec 21']);
+    expect(onTrack?.slice(1, 4)).toEqual(['21 days left', 'Jan 29', 'Hazırlık · due Dec 21']);
     expect(onTrack?.at(-1)).toBe('—');
-    expect(empty?.at(-1)).toBe('No items');
+    expect(empty?.at(-1)).toBe('No items yet');
     // The health is a word to a screen reader, never the colour of the days alone.
     expect(
       rowsOf(view).map((row) => within(row).getByRole('img').getAttribute('aria-label')),
@@ -259,7 +274,7 @@ describe('the table', () => {
     await person().click(done);
     expect(done.getAttribute('aria-expanded')).toBe('true');
     expect(namesOf(view).at(-1)).toBe('Bahar kataloğu');
-    expect(cellsOf(nth(rowsOf(view), -1)).at(-1)).toBe('All items done');
+    expect(cellsOf(nth(rowsOf(view), -1)).at(-1)).toBe('All items are done');
     await person().click(done);
     expect(namesOf(view)).not.toContain('Bahar kataloğu');
   });
@@ -282,19 +297,19 @@ describe('the table', () => {
     ).toEqual(['Proje', 'Gidişat', 'Son tarih', 'Aşama', 'Sorumlu', 'Açık', 'Neden']);
     const [late, lateByDate, soon, overdueItems, , empty] = rowsOf(view).map(cellsOf);
     expect(late?.slice(1)).toEqual([
-      '9 gün geç',
-      '21 Kas',
-      'Kira ve tadilat',
+      '9 gün gecikti',
+      '25 Ara',
+      'Kira ve tadilat · son tarih 21 Kas',
       'Alice',
       '51 iş gecikti',
       '“Kira ve tadilat” aşaması 21 Kas tarihinde bitmeliydi',
     ]);
     expect(lateByDate?.at(-1)).toBe('Proje 29 Kas tarihinde bitmeliydi');
     expect(lateByDate?.[4]).toBe('Eski üye');
-    expect(soon?.at(-1)).toBe('“Sayım” aşamasına 4 gün kaldı, 9 iş açık');
-    expect(overdueItems?.at(-1)).toBe('3 işin tarihi geçti');
+    expect(soon?.at(-1)).toBe('“Sayım” aşamasının bitmesine 4 gün var, 9 iş açık');
+    expect(overdueItems?.at(-1)).toBe('3 işin son tarihi geçti');
     expect(overdueItems?.[4]).toBe('Sorumlu yok');
-    expect(empty?.at(-1)).toBe('İş yok');
+    expect(empty?.at(-1)).toBe('Henüz iş yok');
   });
 });
 
@@ -344,11 +359,39 @@ describe('the health counts are the table’s filters', () => {
   });
 });
 
+describe('the reason', () => {
+  test('is never cut short: it wraps to as many lines as it needs, and a pointer’s tooltip is only extra', async () => {
+    const view = await visit('/w/acme/projects', serving(), 'tr');
+    for (const row of rowsOf(view)) {
+      const why = within(row).getAllByRole('cell').at(-1);
+      const clipped = why?.querySelector('.truncate, [class*="line-clamp"]') ?? null;
+      expect(clipped).toBeNull();
+      expect(why?.className ?? '').not.toMatch(/truncate|line-clamp|whitespace-nowrap/);
+    }
+  });
+});
+
+describe('a filter and a project the find opened', () => {
+  test('the opened project is shown and marked even when the address also names a health it is not in', async () => {
+    const view = await visit(`/w/acme/projects?health=late&project=${id(3)}`);
+    expect(openedRow(view).querySelector('[data-project-name]')?.textContent).toBe(
+      'Yıl sonu sayımı',
+    );
+    expect(filter(view, /^All/).getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
 describe('on a phone', () => {
   test('the reason, lead and date the hidden columns hold are the row’s second line, read by a screen reader too', async () => {
     const view = await visit();
     const line = rowsOf(view)[0]?.querySelector('[data-phone-line]');
-    expect(line?.textContent).toBe('Stage “Kira ve tadilat” missed Nov 21 · Alice · Nov 21');
+    expect(line?.textContent).toBe(
+      'Stage “Kira ve tadilat” was due on Nov 21 · Alice · due Dec 25',
+    );
+    // A reason that already names the project's date is not followed by it again.
+    expect(rowsOf(view)[1]?.querySelector('[data-phone-line]')?.textContent).toBe(
+      'The project was due on Nov 29 · Former member',
+    );
     expect(line?.closest('[aria-hidden="true"]') ?? null).toBeNull();
   });
 });

@@ -105,7 +105,7 @@ const Lead = ({
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar size="sm" name={lead.displayName} username={lead.username} />
-      <span className="truncate">{lead.displayName}</span>
+      <span className="break-words">{lead.displayName}</span>
     </span>
   );
 };
@@ -150,8 +150,15 @@ const ProjectRow = ({
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const reason = reasonWords(t, locale, row);
-  const due = row.date === null ? null : shortDay(locale, row.date);
+  // The project's own due date, never the date that set the health: a stage's date is said beside its stage.
+  const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
+  const stageDue = row.stageDueOn === null ? null : shortDay(locale, row.stageDueOn);
   const lead = leadName(t, row.leadId, members);
+  // On a phone the date follows the reason, unless the reason already names the project's date.
+  const phoneDue =
+    due === null || row.reason?.code.startsWith('project_') === true
+      ? null
+      : t('projects.overview.phoneDue', { date: due });
   return (
     <tr
       data-project-row=""
@@ -174,9 +181,8 @@ const ProjectRow = ({
       >
         <span
           data-project-name=""
-          title={row.name}
           className={cn(
-            'block truncate text-body text-ink max-narrow:line-clamp-2 max-narrow:whitespace-normal max-narrow:wrap-anywhere',
+            'block text-body break-words text-ink',
             row.health === 'late' && 'font-semibold',
             row.health !== 'late' && 'font-medium',
           )}
@@ -188,15 +194,15 @@ const ProjectRow = ({
           data-phone-line=""
           className="hidden text-caption text-ink-muted wrap-anywhere max-narrow:block"
         >
-          {[reason, lead, due]
+          {[reason, lead, phoneDue]
             .filter((part) => part !== null && part !== '' && part !== '—')
             .join(' · ')}
         </span>
       </td>
-      <td className="py-3 pr-3 whitespace-nowrap">
+      <td className="py-3 pr-3">
         <span
           className={cn(
-            'inline-flex items-center gap-2 text-label tabular-nums',
+            'inline-flex items-start gap-2 text-label tabular-nums',
             HEALTH_TONE[row.health],
             row.health === 'late' && 'font-semibold',
           )}
@@ -212,8 +218,10 @@ const ProjectRow = ({
         {row.stage === null ? (
           NONE
         ) : (
-          <span title={row.stage} className="block truncate">
-            {row.stage}
+          <span className="block break-words">
+            {stageDue === null
+              ? row.stage
+              : t('projects.overview.stageDue', { stage: row.stage, date: stageDue })}
           </span>
         )}
       </td>
@@ -230,9 +238,8 @@ const ProjectRow = ({
         )}
       </td>
       <td className="py-3 pr-4 pl-3 text-label text-ink-muted max-narrow:hidden">
-        <span title={reason} className="line-clamp-2 wrap-anywhere">
-          {reason === '—' ? NONE : reason}
-        </span>
+        {/* Whole, on as many lines as it takes: the reason is what the screen is for. */}
+        <span className="block break-words">{reason === '—' ? NONE : reason}</span>
       </td>
     </tr>
   );
@@ -240,7 +247,7 @@ const ProjectRow = ({
 
 const COLUMNS = [
   { key: 'project', label: 'projects.overview.column.project', className: '' },
-  { key: 'health', label: 'projects.overview.column.health', className: 'w-1/6 max-narrow:w-1/3' },
+  { key: 'health', label: 'projects.overview.column.health', className: 'w-1/8 max-narrow:w-1/3' },
   { key: 'due', label: 'projects.overview.column.due', className: 'w-1/12 max-narrow:hidden' },
   {
     key: 'stage',
@@ -256,7 +263,7 @@ const COLUMNS = [
   {
     key: 'why',
     label: 'projects.overview.column.why',
-    className: 'w-1/6 pr-4 pl-3 max-narrow:hidden',
+    className: 'w-1/4 pr-4 pl-3 max-narrow:hidden',
   },
 ] as const;
 
@@ -294,7 +301,7 @@ const HealthFilter = ({
     >
       {mark}
       <span>{label}</span>
-      <span className="font-mono text-label text-ink">{format.number(count)}</span>
+      <span className="text-label text-ink tabular-nums">{format.number(count)}</span>
     </button>
   );
   return (
@@ -341,8 +348,10 @@ const OverviewTable = ({
   const { search, navigate } = useRoute();
   const members = useMembers(workspace.id).data;
   const table = useRef<HTMLTableElement>(null);
-  const chosen = healthIn(search);
   const opened = rows.find((row) => row.projectId === openedId);
+  // A project the find opened is never hidden by a health the address also names: the filter yields to it.
+  const named = healthIn(search);
+  const chosen = opened !== undefined && named !== opened.health ? null : named;
   // Done is the meeting's least concern: folded until asked for, or until it holds the project the find opened.
   // Unasked, it follows the marked row, which may be known only once an opened item is read; asked, it is the person's.
   const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
@@ -478,7 +487,7 @@ const GroupName = ({
         <HealthMark health={health} />
       </span>
       <span className={cn('font-semibold', HEALTH_TONE[health])}>{t(HEALTH_WORD[health])}</span>
-      <span className="font-mono text-ink-muted">{format.number(count)}</span>
+      <span className="text-ink-muted tabular-nums">{format.number(count)}</span>
     </>
   );
 };

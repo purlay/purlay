@@ -1073,6 +1073,7 @@ export interface WorkItems {
   title: string;
   type_id: string | null;
   updated_at: Generated<Timestamp>;
+  updated_by: string | null;
   workspace_id: string;
 }
 

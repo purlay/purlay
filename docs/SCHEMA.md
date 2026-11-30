@@ -3110,6 +3110,12 @@ Upgrading was batched: the columns with no check, then the backfill a batch at a
 validated, so a write to a child row during the upgrade never meets a check its row does not yet satisfy. An image older than
 `0006` can read the table but cannot write a sub-item, as it writes no `depth` (design §6.18).
 
+**Who last changed an item** (`projects/0010`, D-366, design §6.25). `updated_by` is written with `updated_at` by every change a
+person makes, so a view can say who changed an item. It is `NULL` for an item last changed before `0010` (not backfilled:
+`created_by` would be a guess) and for one the server changed itself (a departure's fact taking an assignee off). It keys to
+`users` as `created_by` does: an erased account is anonymised and its row stays, so the item goes on naming it. An image older
+than `0010` writes no `updated_by`; an item it changes keeps naming its earlier changer until the next write by a newer one.
+
 ```sql
 CREATE TYPE work_item_state AS ENUM ('open', 'done');
 
@@ -3136,6 +3142,8 @@ CREATE TABLE work_items (
     starts_on         DATE,
     estimate_minutes  INTEGER,
     remaining_minutes INTEGER,
+    -- projects/0010: who last changed it; NULL for nobody known (an item changed before it, or by the server itself)
+    updated_by        UUID,
     -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
     CONSTRAINT work_items_project_shape
         CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
@@ -3160,7 +3168,10 @@ CREATE TABLE work_items (
     -- projects/0008: a child's depth is its parent's plus one, checked at the commit
     CONSTRAINT work_items_parent_depth_fkey
         FOREIGN KEY (project_id, parent_id, parent_depth) REFERENCES work_items(project_id, id, depth)
-        DEFERRABLE INITIALLY DEFERRED
+        DEFERRABLE INITIALLY DEFERRED,
+    -- projects/0010: added NOT VALID, then validated, outside a transaction
+    CONSTRAINT work_items_updated_by_fkey
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 );
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
@@ -3184,6 +3195,8 @@ CREATE UNIQUE INDEX idx_work_items_project_item_depth ON work_items (project_id,
 CREATE UNIQUE INDEX idx_work_items_workspace_item     ON work_items (workspace_id, id);
 CREATE INDEX idx_work_items_project_status_due        ON work_items (project_id, status_id, due_on, id)
     WHERE project_id IS NOT NULL;
+-- projects/0010, built CONCURRENTLY: the key's own, as `created_by` has
+CREATE INDEX idx_work_items_updated_by ON work_items (updated_by) WHERE updated_by IS NOT NULL;
 
 CREATE TABLE projects (
     id            UUID PRIMARY KEY,                      -- UUIDv7 made by the application: the page's cursor
@@ -4849,6 +4862,7 @@ projects/0006_projects_depth.sql   work_items: depth, parent_depth, completed_at
 projects/0007_projects_depth_indexes.sql  work_items: the unique (project_id, id, depth) and (workspace_id, id), and the board's (project_id, status_id, due_on, id); CONCURRENTLY  (D-366)
 projects/0008_projects_depth_key.sql      work_items: the deferred key from (project_id, parent_id, parent_depth) to the parent's depth, NOT VALID then validated  (D-366)
 projects/0009_projects_comments.sql       work_item_comments and work_item_followers, each keyed to its item by (workspace_id, id); the kind of a comment, a finishing reason among them  (D-366)
+projects/0010_projects_updated_by.sql     work_items: updated_by, who last changed an item, no backfill; its key to users NOT VALID then validated, its index CONCURRENTLY; outside a transaction  (D-366)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

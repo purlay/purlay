@@ -810,5 +810,112 @@ describe('integration: three levels, a start, an estimate and a finish (D-366)',
   );
 });
 
+describe('integration: who last changed an item (D-366, design §6.25)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b101';
+  const ITEM = '00000000-0000-7000-8000-00000000f101';
+  const ADA = '00000000-0000-7000-8000-00000000a101';
+
+  /** The projects set as Part A of the third milestone left it: its files up to `0009`, under the set's own id. */
+  const atComments = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0009-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^000[1-9]_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  const beforeUpdatedBy = async (): Promise<Kysely<unknown>> => {
+    const db = await scratch();
+    await migrated(db, [...setsNamedBy('chat'), atComments()]);
+    await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
+      db,
+    );
+    await sql`insert into users (id, email, username, display_name)
+        values (${ADA}, 'ada@example.test', 'ada', 'Ada Şahin')`.execute(db);
+    await sql`insert into work_items (id, workspace_id, title, created_by)
+        values (${ITEM}, ${WORKSPACE}, 'Eski iş', ${ADA})`.execute(db);
+    return db;
+  };
+
+  const updatedBy = async (db: Kysely<unknown>): Promise<string | null | undefined> =>
+    (
+      await sql<{
+        updated_by: string | null;
+      }>`select updated_by from work_items where id = ${ITEM}`.execute(db)
+    ).rows[0]?.updated_by;
+
+  test(
+    'an upgraded item names nobody as its last changer rather than guess; the column names a person by key, kept as `created_by` is',
+    async () => {
+      const db = await beforeUpdatedBy();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await updatedBy(db)).toBeNull();
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        await sql`update work_items set updated_by = ${ADA} where id = ${ITEM}`.execute(db);
+        expect(await updatedBy(db)).toBe(ADA);
+        // Somebody who never was is refused by the key.
+        let refused = 'none';
+        try {
+          await sql`update work_items set updated_by = ${crypto.randomUUID()} where id = ${ITEM}`.execute(
+            db,
+          );
+        } catch (error) {
+          refused = (error as { code?: string }).code ?? 'unknown';
+        }
+        expect(refused).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        const index = await sql<{
+          indexdef: string;
+        }>`select indexdef from pg_indexes where indexname = 'idx_work_items_updated_by'`.execute(db);
+        expect(index.rows[0]?.indexdef).toContain('WHERE (updated_by IS NOT NULL)');
+        // An account's row gone (never in the product, which anonymises it; a backstop) leaves the item, naming nobody.
+        await sql`delete from users where id = ${ADA}`.execute(db);
+        expect(await updatedBy(db)).toBeNull();
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'an item’s title is written between every statement of the upgrade, and each write succeeds',
+    async () => {
+      const db = await beforeUpdatedBy();
+      const writer = open(lastScratch());
+      try {
+        const file = readFileSync(
+          join(import.meta.dir, '../migrations/projects/0010_projects_updated_by.sql'),
+          'utf8',
+        );
+        const said: string[] = [];
+        for (const [index, statement] of splitStatements(file).entries()) {
+          await sql.raw(statement).execute(db);
+          try {
+            await sql`update work_items set title = ${`Eski iş · ${String(index)}`} where id = ${ITEM}`.execute(
+              writer,
+            );
+            said.push('none');
+          } catch (error) {
+            said.push((error as { code?: string }).code ?? 'unknown');
+          }
+        }
+        expect(said.length).toBeGreaterThan(3);
+        expect(said.filter((outcome) => outcome !== 'none')).toEqual([]);
+      } finally {
+        await writer.destroy();
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';

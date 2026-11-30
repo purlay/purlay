@@ -379,10 +379,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   {...attributes}
                   role="row"
                   aria-level={1}
-                  className={cn(
-                    attributes.className,
-                    'outline-none focus-visible:-outline-offset-focus',
-                  )}
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
                   <div
                     role="gridcell"
@@ -409,7 +406,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                 <div
                   {...attributes}
                   role="row"
-                  className={cn(attributes.className, 'outline-none')}
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
                   <div role="gridcell" className="h-full pt-2 pb-1 pl-2">
                     <div
@@ -445,10 +442,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                     event.preventDefault();
                     setAddingTo(line.stage.id);
                   }}
-                  className={cn(
-                    attributes.className,
-                    'outline-none focus-visible:-outline-offset-focus',
-                  )}
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
                   <div role="gridcell" className="h-full">
                     {editing ? (
@@ -492,10 +486,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   aria-level={1}
                   aria-expanded={line.hasChildren ? line.expanded : undefined}
                   data-stage-row=""
-                  className={cn(
-                    attributes.className,
-                    'group outline-none focus-visible:-outline-offset-focus',
-                  )}
+                  className={cn(attributes.className, 'group focus-visible:-outline-offset-focus')}
                 >
                   <div
                     role="gridcell"
@@ -637,7 +628,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                 }}
                 className={cn(
                   attributes.className,
-                  'group cursor-default outline-none focus-visible:-outline-offset-focus',
+                  'group cursor-default focus-visible:-outline-offset-focus',
                 )}
               >
                 <div

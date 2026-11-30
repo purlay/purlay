@@ -142,6 +142,8 @@ export const keys = {
       ? (['search', workspaceId, words, channelId, authorId] as const)
       : (['search', workspaceId, words, channelId, authorId, filters] as const),
   savedSearches: (workspaceId: string) => ['saved-searches', workspaceId] as const,
+  /** The workspace-wide find for some words (D-285), as the palette asks it. */
+  find: (workspaceId: string, words: string) => ['find', workspaceId, words] as const,
   invitation: (token: string) => ['invitation', token] as const,
   invitationRecipients: (workspaceId: string, filter?: InvitationRecipientQuery) =>
     filter === undefined

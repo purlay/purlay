@@ -294,7 +294,9 @@ projects, which takes the person off the workspace's open work items (D-355). Ea
   inbox for a server that runs no chat (the screen is chat's). Chat's `notifications` stays chat's and unmoved.
 - *The search fan-out* (14k to 14m): **built** in 14k and 14l (D-285): the `SearchSource` port, the route `find`, a deadline and a
   `skipped` list (`off`, `slow`, `error`) and the sources of chat and projects; each source's time and skips are counted
-  (`purlay_search_source_*`, with an alert rule, D-326). **Not built:** the web's groups (14m).
+  (`purlay_search_source_*`, with an alert rule, D-326). The web's groups (14m) are **built** in the palette: three characters ask
+  the find, each source that found something is a section of its own after the places, `more` reads "10+", a source `off` is
+  not drawn and a `partial` answer says that what is shown is what finished in time.
 
 **Not built and not decided here, each with what would start it.** *`AttachmentOwner`*: the first module that is not chat to
 attach a file. *Mail for a module's notice*: a kind declared `mailed: true`. *A system message from a module into a chat channel*
@@ -1099,7 +1101,6 @@ file and cluster check, and the scaffold. Not built:
 
 | Not built | What would start it | What watches for it today |
 |---|---|---|
-| The web's search groups and the skipped line (14m) | the product wants the find drawn; the route answers them today | none |
 | Tracing across modules (OpenTelemetry) | a latency question that the per-module histograms, `purlay_worker_failures_total` and the request id in the logs cannot answer | none |
 | Per-tenant quotas of a module's work (requests, notices) | one workspace measured filling a share | the share of the pool and the rate limits are per module and per connection, not per tenant; facts have a ceiling per workspace and consumer (D-288 §10); D-283 §10 names `pg_stat_user_tables.n_dead_tup` of `outbox` and `purlay_outbox_pending` as the watchers of partitioning (`DEPLOY.md`) |
 | The web feature of a new module (C2b) | the client's API object, keys and catalogues gain a declaration a module can be added to without editing them (D-294 §5) | `module:new` makes the server side only; item 5 of §9 is by hand |

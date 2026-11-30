@@ -21,8 +21,11 @@ import type { GlyphName } from '../../components/icon';
 import { matchText } from './match';
 import { compareText } from '../../lib/collation';
 
-/** `search` holds one row, searching the messages for what was typed: always last. */
-export type PaletteGroup = 'views' | 'channels' | 'people' | 'settings' | 'search';
+/**
+ * `found` holds what the workspace-wide find answered, a section for each source, after what the client already holds;
+ * `search` holds one row, searching the messages for what was typed: always last.
+ */
+export type PaletteGroup = 'views' | 'channels' | 'people' | 'settings' | 'found' | 'search';
 
 /** The order the groups are shown in. */
 export const GROUPS = [
@@ -30,6 +33,7 @@ export const GROUPS = [
   'channels',
   'people',
   'settings',
+  'found',
   'search',
 ] as const satisfies readonly PaletteGroup[];
 
@@ -55,6 +59,8 @@ export interface PaletteItem {
   readonly faces?: readonly User[];
   /** When it was last active, ISO; `''` when that means nothing (a setting). Newest first. */
   readonly recency: string;
+  /** The section of the `found` group it is shown under: the source that found it, and that section's heading. */
+  readonly section?: { readonly id: string; readonly label: string };
   /** Do it. A promise means the palette stays open until it settles. */
   readonly run: () => void | Promise<void>;
 }

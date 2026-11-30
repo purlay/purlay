@@ -19,6 +19,12 @@ export interface ProjectsApi {
     query?: Pick<WorkItemQuery, 'project' | 'state' | 'before'>,
     signal?: AbortSignal,
   ) => Promise<WorkItemPage>;
+  /** One item of the workspace, by its id. */
+  readonly workItem: (
+    workspaceId: string,
+    itemId: string,
+    signal?: AbortSignal,
+  ) => Promise<WorkItem>;
   readonly createWorkItem: (workspaceId: string, input: CreateWorkItemRequest) => Promise<WorkItem>;
   readonly updateWorkItem: (
     workspaceId: string,
@@ -47,6 +53,13 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       `/api/workspaces/${at(workspaceId)}/work-items`,
       WorkItemPage,
       options({ query: { ...query } }, signal),
+    ),
+  workItem: (workspaceId, itemId, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`,
+      WorkItem,
+      options({}, signal),
     ),
   createWorkItem: (workspaceId, input) =>
     http.request(

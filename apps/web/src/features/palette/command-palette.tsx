@@ -37,6 +37,8 @@ import { useRoute } from '../../router/router-provider';
 import { useSearchOperators } from '../chat/search/use-operators';
 import { useRuns } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
+import { useApi } from '../../data/api-provider';
+import { foundItems, useFind } from './find';
 import { GROUPS, rank, type PaletteGroup, type PaletteItem, type Shown } from './rank';
 import { usePaletteItems } from './use-palette-items';
 
@@ -84,8 +86,32 @@ const GROUP_LABEL = {
   channels: 'palette.group.channels',
   people: 'palette.group.people',
   settings: 'palette.group.settings',
+  // Each source the find answered is a section with its own heading (`find.ts`); this one is never drawn as one.
+  found: 'palette.group.search',
   search: 'palette.group.search',
 } as const satisfies Record<PaletteGroup, string>;
+
+/** The sections a group is drawn in: one for most groups, one for each source in the find's. */
+const sectionsOf = (
+  group: PaletteGroup,
+  entries: readonly Shown[],
+  heading: string,
+): readonly {
+  readonly id: string;
+  readonly heading: string;
+  readonly entries: readonly Shown[];
+}[] => {
+  if (group !== 'found') return [{ id: group, heading, entries }];
+  const sections: { id: string; heading: string; entries: Shown[] }[] = [];
+  for (const entry of entries) {
+    const section = entry.item.section ?? { id: 'found', label: heading };
+    const known = sections.find((candidate) => candidate.id === section.id);
+    if (known === undefined)
+      sections.push({ id: section.id, heading: section.label, entries: [entry] });
+    else known.entries.push(entry);
+  }
+  return sections;
+};
 
 /**
  * The most of a query the empty message quotes, in characters. Shortened in the words, not by the line's
@@ -117,7 +143,10 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
 
   const { navigate } = useRoute();
   const { workspace } = useWorkspace();
+  const api = useApi();
   const operators = useSearchOperators();
+  const found = useFind(query);
+  const findFailure = found.failure === null ? null : describe(found.failure);
   // Searching the messages is chat's: a server without it offers no such last row.
   const chat = useRuns('chat');
   // Whatever was typed can always be searched for in the messages: the last row, never the only
@@ -126,7 +155,14 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
   const matched = useMemo(() => rank(items, query), [items, query]);
   const shown = useMemo((): readonly Shown[] => {
     const words = query.trim();
-    if (words === '' || !chat) return matched;
+    const withFound = [
+      ...matched,
+      ...foundItems(found.groups, { t, api, workspace, navigate }).map((item) => ({
+        item,
+        positions: [],
+      })),
+    ];
+    if (words === '' || !chat) return withFound;
     const searching: PaletteItem = {
       id: 'search:messages',
       group: 'search',
@@ -146,8 +182,8 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         );
       },
     };
-    return [...matched, { item: searching, positions: [] }];
-  }, [matched, query, t, navigate, workspace.slug, operators, chat]);
+    return [...withFound, { item: searching, positions: [] }];
+  }, [matched, query, t, navigate, workspace, operators, chat, found.groups, api]);
   const current = shown[selected];
   const optionId = (index: number): string => `${base}-option-${String(index)}`;
 
@@ -214,11 +250,12 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
   };
 
   const typed = query.trim() !== '';
+  const listed = shown.filter((entry) => entry.item.group !== 'search').length;
   const announcement = !typed
     ? ''
-    : matched.length === 0
+    : listed === 0
       ? t('palette.empty', { query: query.trim() })
-      : t('palette.results', { count: matched.length });
+      : t('palette.results', { count: listed });
 
   let index = -1;
   return (
@@ -255,7 +292,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         </div>
       </div>
 
-      {typed && matched.length === 0 && (
+      {typed && listed === 0 && (
         // A long query is shortened in the words (`quoted`); the clamp only guards a narrow screen. Margins,
         // not padding, so a clamped third line is not drawn into them.
         <p className="mx-5 my-2 line-clamp-2 text-body text-ink-muted wrap-anywhere">
@@ -273,18 +310,23 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
           }}
           className="max-h-palette-list scroll-py-2 overflow-y-auto px-2 pb-2"
         >
-          {GROUPS.map((group) => {
-            const entries = shown.filter((entry) => entry.item.group === group);
+          {GROUPS.flatMap((group) =>
+            sectionsOf(
+              group,
+              shown.filter((entry) => entry.item.group === group),
+              t(GROUP_LABEL[group]),
+            ),
+          ).map(({ id: section, heading, entries }) => {
             if (entries.length === 0) return null;
-            const headingId = `${base}-group-${group}`;
+            const headingId = `${base}-group-${section}`;
             return (
-              <div key={group} role="group" aria-labelledby={headingId}>
+              <div key={section} role="group" aria-labelledby={headingId}>
                 <div
                   id={headingId}
                   role="presentation"
                   className="px-3 pb-1 pt-2 text-label text-ink-muted"
                 >
-                  {t(GROUP_LABEL[group])}
+                  {heading}
                 </div>
                 {entries.map((entry) => {
                   index += 1;
@@ -348,9 +390,12 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         </div>
       )}
 
-      {failed !== null && (
+      {found.partial && (
+        <p className="px-5 pb-2 text-caption text-ink-muted">{t('palette.findPartial')}</p>
+      )}
+      {(failed ?? findFailure) !== null && (
         <p role="alert" className="px-5 pb-2 text-label text-danger-text">
-          {`${t('palette.error')} ${failed}`}
+          {`${t(failed === null ? 'palette.findError' : 'palette.error')} ${failed ?? findFailure ?? ''}`}
         </p>
       )}
       <VisuallyHidden role="status" aria-live="polite">

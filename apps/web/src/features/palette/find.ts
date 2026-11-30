@@ -1,0 +1,136 @@
+/**
+ * The workspace-wide find in the palette (D-285, `MODULES.md` §10 step 14m): once three characters are typed, the words are
+ * asked of every source of every module the server runs, and each source that found something is a section of its own, never
+ * one ranked list. A source that is not run here (`off`) is simply not drawn; one that has more than it shows says "10+".
+ * Asked a moment after the typing stops, so a word typed letter by letter is one request and not one per letter.
+ */
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { SEARCH_QUERY_MIN, type FindGroup, type FindHit } from '@purlay/types';
+import type { GlyphName } from '../../components/icon';
+import type { Api } from '../../data/api';
+import { useApi } from '../../data/api-provider';
+import { keys } from '../../data/keys';
+import type { Translate } from '../../i18n/types';
+import { href, messageHref } from '../../router/routes';
+import { useWorkspace } from '../shell/workspace';
+import type { PaletteItem } from './rank';
+
+/** How long the typing rests before the words are asked. */
+export const FIND_DELAY_MS = 200;
+
+export interface Found {
+  /** The sections, in the order the server answered them; empty while nothing is asked or nothing found. */
+  readonly groups: readonly FindGroup[];
+  /** Why the find failed, for the palette's error line; null while it has not. */
+  readonly failure: unknown;
+  /** A source that could have answered was slow or failed: what is shown is what finished in time. */
+  readonly partial: boolean;
+}
+
+/** What the palette's find answered for the words typed, once they have rested. */
+export const useFind = (query: string): Found => {
+  const api = useApi();
+  const { workspace } = useWorkspace();
+  const words = query.trim();
+  const [asked, setAsked] = useState(words);
+  useEffect(() => {
+    const timer = setTimeout((): void => {
+      setAsked(words);
+    }, FIND_DELAY_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [words]);
+  // Below the minimum the server would refuse: nothing is asked, and nothing is said.
+  const enough = Array.from(asked).length >= SEARCH_QUERY_MIN;
+  const find = useQuery({
+    queryKey: keys.find(workspace.id, asked),
+    queryFn: ({ signal }) => api.find(workspace.id, asked, signal),
+    enabled: enough,
+    retry: false,
+  });
+  // What was found for other words is not shown under these.
+  if (!enough || asked !== words) return { groups: [], failure: null, partial: false };
+  return {
+    groups: find.data?.groups.filter((group) => group.hits.length > 0) ?? [],
+    failure: find.isError ? find.error : null,
+    partial: find.data?.partial ?? false,
+  };
+};
+
+const SECTION_LABEL: Readonly<Record<string, 'projects.title' | 'palette.group.messages'>> = {
+  projects: 'projects.title',
+  messages: 'palette.group.messages',
+};
+
+const glyphOf = (target: FindHit['target']): GlyphName => {
+  switch (target.type) {
+    case 'message':
+      return 'channel';
+    case 'work_item':
+      return 'item-item';
+    case 'project':
+      return 'table';
+  }
+};
+
+/**
+ * Where a hit leads. A message opens in its channel, as chat opens one. An item and a project have no screen of their own yet:
+ * an item with no project opens the items with no project, and anything in a project opens the Overview, where the project is.
+ */
+const runOf = (
+  api: Api,
+  workspace: { readonly id: string; readonly slug: string },
+  navigate: (to: string) => void,
+  target: FindHit['target'],
+): PaletteItem['run'] => {
+  const slug = workspace.slug;
+  switch (target.type) {
+    case 'message':
+      return () => {
+        navigate(messageHref(slug, target.channelId, target.messageId));
+      };
+    case 'project':
+      return () => {
+        navigate(href('projectsOverview', { slug }));
+      };
+    case 'work_item':
+      return async () => {
+        const item = await api.workItem(workspace.id, target.itemId);
+        navigate(
+          item.projectId === null
+            ? href('projectsNone', { slug })
+            : href('projectsOverview', { slug }),
+        );
+      };
+  }
+};
+
+/** The find's sections as palette rows, each under its source's heading, with "10+" where the source had more. */
+export const foundItems = (
+  groups: readonly FindGroup[],
+  context: {
+    readonly t: Translate;
+    readonly api: Api;
+    readonly workspace: { readonly id: string; readonly slug: string };
+    readonly navigate: (to: string) => void;
+  },
+): PaletteItem[] =>
+  groups.flatMap((group) => {
+    const named = SECTION_LABEL[group.source];
+    const heading = named === undefined ? group.source : context.t(named);
+    const label = group.more
+      ? `${heading} · ${context.t('palette.more', { count: group.hits.length })}`
+      : heading;
+    return group.hits.map((hit): PaletteItem => ({
+      id: `find:${group.source}:${hit.id}`,
+      group: 'found',
+      section: { id: group.source, label },
+      label: hit.title,
+      ...(hit.excerpt === null ? {} : { hint: hit.excerpt }),
+      glyph: glyphOf(hit.target),
+      recency: hit.at,
+      run: runOf(context.api, context.workspace, context.navigate, hit.target),
+    }));
+  });

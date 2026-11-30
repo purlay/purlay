@@ -22,6 +22,7 @@ import type { PlainKey, Translate } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
+import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { Face } from './parts/face';
@@ -164,11 +165,9 @@ export const LeadPicker = ({
   return (
     <WorkMenu
       trigger={
-        <button
-          type="button"
-          aria-label={`${t('projects.newProject.lead')}: ${chosen?.displayName ?? t('projects.overview.lead.none')}`}
-          className={cn(fieldClasses, 'flex items-center gap-2 text-left')}
-        >
+        <button type="button" className={cn(fieldClasses, 'flex items-center gap-2 text-left')}>
+          {/* Named by what it shows, the field's name before it (WCAG 2.5.3, label in name). */}
+          <VisuallyHidden>{`${t('projects.newProject.lead')}: `}</VisuallyHidden>
           {chosen === undefined ? (
             <span className="text-ink-tertiary">{t('projects.overview.lead.none')}</span>
           ) : (

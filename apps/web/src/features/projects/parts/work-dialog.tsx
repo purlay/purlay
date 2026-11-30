@@ -66,18 +66,18 @@ export const WorkDialog = ({
               opener.focus();
             }}
           >
-            <div className="flex h-14 items-center px-6 pt-5 pb-1">
+            <div className="flex h-14 shrink-0 items-center px-6 pt-5 pb-1">
               <RadixDialog.Title className="m-0 min-w-0 text-dialog-title text-ink wrap-anywhere">
                 {title}
               </RadixDialog.Title>
             </div>
-            <div className="px-6 py-2">
+            <div className="shrink-0 px-6 py-2">
               <RadixDialog.Description className="m-0 text-control font-normal text-ink-tertiary">
                 {description}
               </RadixDialog.Description>
               {children}
             </div>
-            <div className="mt-4 flex items-center gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5">
+            <div className="mt-4 flex shrink-0 items-center gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5">
               <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>
               {footer}
             </div>

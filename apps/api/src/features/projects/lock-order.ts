@@ -12,6 +12,7 @@
  * project and container only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`,
  * and a delete takes its items before it removes anything, so the item's write is either before it or after it.
  */
+import type { WorkspaceContext } from '../../platform/tenancy';
 import type { ProjectsTx } from './schema';
 
 /** Which items a writer is about to change: every condition given narrows the last. */
@@ -72,4 +73,21 @@ export const lockProjectsLedBy = async (
     .orderBy('id');
   if (workspaceId !== undefined) led = led.where('workspace_id', '=', workspaceId);
   await led.forNoKeyUpdate().execute();
+};
+
+/**
+ * The workspace's row, locked for no key update: the first level of the order above. A make, a move and a project's delete take
+ * it first, so two makes at a cap count one after the other, and a count and not bytes is what they compare
+ * (`WORK_ITEMS_PER_WORKSPACE_MAX`).
+ */
+export const lockWorkspace = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+): Promise<void> => {
+  await transaction
+    .selectFrom('workspaces')
+    .select('id')
+    .where('id', '=', context.workspaceId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
 };

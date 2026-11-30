@@ -1,0 +1,284 @@
+/**
+ * Where an item goes (D-364 design §6.1, D-366 design §6.11): a project and its type, status and parent there, or none of them;
+ * its depth under its parent; what a move between projects maps it to (`move.ts`); and the project's room for one more.
+ */
+import {
+  WORK_ITEMS_PER_PROJECT_MAX,
+  type CreateWorkItemRequest,
+  type UpdateWorkItemRequest,
+  type WorkItemState,
+} from '@purlay/types';
+import { AppError } from '../../platform/errors';
+import type { PermissionTable } from '../../platform/module-kit/permissions';
+import type { WorkspaceContext } from '../../platform/tenancy';
+import { MAKE_DONE_REFUSAL, requireGatekeeper, requireOpenParent } from './gate';
+import { invalid, type ItemRow, type Place } from './item-row';
+import { lockWorkspace } from './lock-order';
+import { moveTarget, type Destination } from './move';
+import type { ProjectsTx } from './schema';
+
+/**
+ * Whether the project may hold one more item, counted under the workspace's row locked, as the workspace's count is: a make and
+ * a move into the same project at once cannot both be the last.
+ */
+export const requireProjectRoom = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<void> => {
+  await lockWorkspace(transaction, context);
+  const held = await transaction
+    .selectFrom('work_items')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('project_id', '=', projectId)
+    .executeTakeFirstOrThrow();
+  if (Number(held.count) >= WORK_ITEMS_PER_PROJECT_MAX) {
+    throw new AppError({
+      code: 'PROJECT_ITEMS_LIMIT',
+      message: `A project holds at most ${String(WORK_ITEMS_PER_PROJECT_MAX)} items; move or delete some first.`,
+    });
+  }
+};
+
+/** A project's types and statuses, each in its order, as an item is placed by them, and whether it is archived. */
+export interface Shape extends Destination {
+  readonly statuses: readonly (Destination['statuses'][number] & { readonly name: string })[];
+  readonly archived: boolean;
+}
+
+/**
+ * The project of this workspace an item is placed in, with its types and statuses, under a key-share lock: a change of the
+ * project's types or statuses (`projects.ts`, `usedIn`) locks its rows for update, so it either sees this item or waits for it,
+ * and the category read here is the one the item is written with. A project of another workspace is as absent as one that is not.
+ */
+export const requireShape = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<Shape> => {
+  const project = await transaction
+    .selectFrom('projects')
+    .select('archived_at')
+    .where('id', '=', projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .forKeyShare()
+    .executeTakeFirst();
+  if (project === undefined) throw invalid('projectId', 'Choose a project of this workspace.');
+  const types = await transaction
+    .selectFrom('project_types')
+    .select(['id', 'position', 'contains'])
+    .where('project_id', '=', projectId)
+    .orderBy('position')
+    .forKeyShare()
+    .execute();
+  const statuses = await transaction
+    .selectFrom('project_statuses')
+    .select(['id', 'position', 'category', 'name'])
+    .where('project_id', '=', projectId)
+    .orderBy('position')
+    .forKeyShare()
+    .execute();
+  return { projectId, types, statuses, archived: project.archived_at !== null };
+};
+
+/**
+ * An archived project is out of sight (design §6.4): nothing is made in it or moved into it, where nobody would see it arrive.
+ * What it holds can still be changed and moved out. A make that meets an archiving at the same moment may land just before it:
+ * the item is then one more of the project's, hidden with the rest, which nothing here needs to prevent.
+ */
+export const requireNotArchived = (shape: Shape): void => {
+  if (shape.archived)
+    throw invalid('projectId', 'This project is archived: restore it first to add items to it.');
+};
+
+/** The project's first status of a category: what a state given in a project means. */
+const firstStatusOf = (shape: Shape, state: WorkItemState): Shape['statuses'][number] => {
+  const status = shape.statuses.find((row) => row.category === state);
+  // A project keeps at least one status of each category (`shape.ts`), so there is always one.
+  if (status === undefined) throw invalid('state', `This project has no ${state} status.`);
+  return status;
+};
+
+/** A status of the project, named on a make as `statusId` and on a change as `status`. */
+const statusOf = (
+  shape: Shape,
+  statusId: string,
+  field: 'statusId' | 'status',
+): Shape['statuses'][number] => {
+  const status = shape.statuses.find((row) => row.id === statusId);
+  if (status === undefined) throw invalid(field, 'Choose a status of this project.');
+  return status;
+};
+
+const holdsOthers = (shape: Shape, typeId: string | null): boolean =>
+  shape.types.find((row) => row.id === typeId)?.contains === true;
+
+/**
+ * A parent is an item of the same project whose type holds others, and only an item that holds none sits in one: nesting is two
+ * levels (design §6.1). Read under a key-share lock, so it is not deleted between this read and the write that names it; the
+ * same lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked for in two strengths.
+ */
+const requireParent = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  parentId: string,
+  childHoldsOthers: boolean,
+): Promise<number> => {
+  if (childHoldsOthers)
+    throw invalid('parentId', 'An item that holds others cannot sit inside another.');
+  const parent = await transaction
+    .selectFrom('work_items')
+    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
+    .select(['project_types.contains', 'work_items.depth'])
+    .where('work_items.id', '=', parentId)
+    .where('work_items.project_id', '=', projectId)
+    .forKeyShare()
+    .executeTakeFirst();
+  if (parent === undefined) throw invalid('parentId', 'Choose an item of the same project.');
+  if (!parent.contains) throw invalid('parentId', 'Choose an item whose type holds others.');
+  return parent.depth + 1;
+};
+
+const NO_PROJECT = {
+  project_id: null,
+  type_id: null,
+  status_id: null,
+  parent_id: null,
+  depth: 1,
+} as const;
+
+/** Where a new item goes: in no project, open; or in the project named, by what was given and the project's first rows. */
+export const placeOfNew = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  input: CreateWorkItemRequest,
+): Promise<Place> => {
+  if (input.projectId === undefined) {
+    for (const field of ['typeId', 'statusId', 'parentId'] as const) {
+      if (input[field] !== undefined)
+        throw invalid(field, 'Only an item in a project has one: name the project.');
+    }
+    return { ...NO_PROJECT, state: 'open' };
+  }
+  const shape = await requireShape(transaction, context, input.projectId);
+  requireNotArchived(shape);
+  await requireProjectRoom(transaction, context, shape.projectId);
+  const type =
+    input.typeId === undefined
+      ? shape.types.find((row) => !row.contains)
+      : shape.types.find((row) => row.id === input.typeId);
+  if (type === undefined) throw invalid('typeId', 'Choose a type of this project.');
+  const status =
+    input.statusId === undefined
+      ? firstStatusOf(shape, 'open')
+      : statusOf(shape, input.statusId, 'statusId');
+  if (type.contains && status.category === 'done')
+    await requireGatekeeper(transaction, context, permissions, shape.projectId, MAKE_DONE_REFUSAL);
+  const depth =
+    input.parentId === undefined
+      ? 1
+      : await requireParent(transaction, shape.projectId, input.parentId, type.contains);
+  const place: Place = {
+    project_id: shape.projectId,
+    type_id: type.id,
+    status_id: status.id,
+    parent_id: input.parentId ?? null,
+    depth,
+    state: status.category,
+  };
+  await requireOpenParent(transaction, null, place);
+  return place;
+};
+
+/** What the move rule reads of an item: whether its type holds others, and whether it holds any now. */
+const movingOf = async (
+  transaction: ProjectsTx,
+  before: ItemRow,
+  state: WorkItemState,
+): Promise<Parameters<typeof moveTarget>[0]> => {
+  if (before.type_id === null) return { state, isContainer: false, hasChildren: false };
+  const type = await transaction
+    .selectFrom('project_types')
+    .select('contains')
+    .where('id', '=', before.type_id)
+    .executeTakeFirstOrThrow();
+  const child = await transaction
+    .selectFrom('work_items')
+    .select('id')
+    .where('parent_id', '=', before.id)
+    .limit(1)
+    .executeTakeFirst();
+  return { state, isContainer: type.contains, hasChildren: child !== undefined };
+};
+
+const moved = async (
+  transaction: ProjectsTx,
+  before: ItemRow,
+  state: WorkItemState,
+  destination: Shape | null,
+): Promise<Place> => {
+  const plan = moveTarget(await movingOf(transaction, before, state), destination);
+  if ('refused' in plan) throw invalid('projectId', plan.refused);
+  return {
+    project_id: plan.projectId,
+    type_id: plan.typeId,
+    status_id: plan.statusId,
+    parent_id: plan.parentId,
+    // An item moves between projects only with nothing under it, and lands at the top (design §6.11).
+    depth: 1,
+    state: plan.state,
+  };
+};
+
+/**
+ * Where a change puts the item. A project other than its own moves it first (design §6.1), and a status or a parent given with
+ * the move is then the destination's; a state in a project is its first status of that category.
+ */
+export const placeAfter = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  before: ItemRow,
+  input: UpdateWorkItemRequest,
+): Promise<Place> => {
+  const state = input.state ?? before.state;
+  const projectId = input.projectId === undefined ? before.project_id : input.projectId;
+  const moves = projectId !== before.project_id;
+  if (projectId === null) {
+    if (input.status !== undefined)
+      throw invalid('status', 'An item in no project has no status: give it a state.');
+    if (input.parentId !== undefined && input.parentId !== null)
+      throw invalid('parentId', 'Only an item in a project sits inside another.');
+    return moves ? await moved(transaction, before, state, null) : { ...NO_PROJECT, state };
+  }
+  const shape = await requireShape(transaction, context, projectId);
+  let place: Place;
+  if (moves) {
+    requireNotArchived(shape);
+    await requireProjectRoom(transaction, context, projectId);
+    place = await moved(transaction, before, state, shape);
+  } else {
+    place =
+      state === before.state
+        ? before
+        : { ...before, status_id: firstStatusOf(shape, state).id, state };
+  }
+  if (input.status !== undefined) {
+    const status = statusOf(shape, input.status, 'status');
+    place = { ...place, status_id: status.id, state: status.category };
+  }
+  if (input.parentId !== undefined) {
+    const depth =
+      input.parentId === null
+        ? 1
+        : await requireParent(
+            transaction,
+            projectId,
+            input.parentId,
+            holdsOthers(shape, place.type_id),
+          );
+    place = { ...place, parent_id: input.parentId, depth };
+  }
+  await requireOpenParent(transaction, before, place);
+  return place;
+};

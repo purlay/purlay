@@ -33,7 +33,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
-import { lockItems } from './lock-order';
+import { lockItems, lockWorkspace } from './lock-order';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import {
   STATUS_RULES,
@@ -46,12 +46,8 @@ import {
 } from './shape';
 import { shippedTemplate } from './shipped-templates';
 import { rowsFromTemplate, wordsIn } from './template-copy';
-import {
-  PROJECTS_CLOSE_ANY_STAGE,
-  PROJECTS_DELETE_ANY,
-  isAssignable,
-  lockWorkspace,
-} from './work-items';
+import { PROJECTS_DELETE_ANY, isAssignable } from './work-items';
+import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
 
 const projectNotFound = (): AppError =>
   new AppError({ code: 'PROJECT_NOT_FOUND', message: 'Project not found.' });

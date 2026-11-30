@@ -22,7 +22,8 @@ import type { Batch, WorkspacePurge } from '../../modules/workspaces/deletion-pu
 import { projectsBudget } from './budget';
 import type { PermissionDeclaration } from '../../platform/module-kit/manifest';
 import type { CapabilityPorts } from '../../platform/ports/module-ports';
-import { PROJECTS_CLOSE_ANY_STAGE, PROJECTS_DELETE_ANY } from './work-items';
+import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
+import { PROJECTS_DELETE_ANY } from './work-items';
 import { projectsExport } from './export';
 import { projectsFactConsumers } from './facts';
 import { lockItems, lockProjectsLedBy } from './lock-order';

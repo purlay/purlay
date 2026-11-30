@@ -1,0 +1,102 @@
+/**
+ * A work item as a row and as the contract's `WorkItem` (D-364, D-366): the columns every read of an item selects, where it is
+ * (`Place`), and the refusals every file of the item's writes and reads shares.
+ */
+import { Value } from '@sinclair/typebox/value';
+import { Uuid, type WorkItem, type WorkItemState } from '@purlay/types';
+import { AppError } from '../../platform/errors';
+import { dayOf } from './dates';
+
+export const itemNotFound = (): AppError =>
+  new AppError({ code: 'WORK_ITEM_NOT_FOUND', message: 'Work item not found.' });
+
+/** An id that is no UUID is no work item, and is not sent to the database to be refused there as a 500. */
+export const requireItemId = (itemId: string): void => {
+  if (!Value.Check(Uuid, itemId)) throw itemNotFound();
+};
+
+export const invalid = (field: string, says: string): AppError =>
+  new AppError({
+    code: 'VALIDATION_FAILED',
+    message: 'The request did not match the contract.',
+    details: { fields: { [field]: says } },
+  });
+
+export const ITEM_COLUMNS = [
+  'id',
+  'title',
+  'body',
+  'state',
+  'assignee_id',
+  'created_by',
+  'created_at',
+  'updated_at',
+  'project_id',
+  'type_id',
+  'status_id',
+  'parent_id',
+  'depth',
+  'starts_on',
+  'due_on',
+  'estimate_minutes',
+  'remaining_minutes',
+  'completed_at',
+] as const;
+
+/** Where an item is: a project and its type, status and parent there, or none of them, its depth, and the state. */
+export interface Place {
+  readonly project_id: string | null;
+  readonly type_id: string | null;
+  readonly status_id: string | null;
+  readonly parent_id: string | null;
+  /** 1 with no parent, the parent's plus one under one (D-366). */
+  readonly depth: number;
+  readonly state: WorkItemState;
+}
+
+/** The columns a place is written as: the parent's depth beside the parent, which the depth key reads (`projects/0008`). */
+export const placeColumns = (place: Place): Place & { readonly parent_depth: number | null } => ({
+  project_id: place.project_id,
+  type_id: place.type_id,
+  status_id: place.status_id,
+  parent_id: place.parent_id,
+  depth: place.depth,
+  parent_depth: place.parent_id === null ? null : place.depth - 1,
+  state: place.state,
+});
+
+export interface ItemRow extends Place {
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+  readonly assignee_id: string | null;
+  readonly created_by: string | null;
+  readonly created_at: Date;
+  readonly updated_at: Date;
+  readonly starts_on: Date | null;
+  readonly due_on: Date | null;
+  readonly estimate_minutes: number | null;
+  readonly remaining_minutes: number | null;
+  readonly completed_at: Date | null;
+}
+
+export const toWorkItem = (row: ItemRow): WorkItem => ({
+  id: row.id,
+  title: row.title,
+  body: row.body,
+  state: row.state,
+  assigneeId: row.assignee_id,
+  createdBy: row.created_by,
+  createdAt: row.created_at.toISOString(),
+  updatedAt: row.updated_at.toISOString(),
+  projectId: row.project_id,
+  typeId: row.type_id,
+  statusId: row.status_id,
+  parentId: row.parent_id,
+  depth: row.depth,
+  startsOn: dayOf(row.starts_on),
+  dueOn: dayOf(row.due_on),
+  estimateMinutes: row.estimate_minutes,
+  remainingMinutes: row.remaining_minutes,
+  completedAt: row.completed_at?.toISOString() ?? null,
+});

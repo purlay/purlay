@@ -16,13 +16,8 @@ import type { ModuleRouteDependencies } from '../../../ingress/http/module-route
 import type { ProjectsDb } from '../schema';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
-import {
-  createWorkItem,
-  deleteWorkItem,
-  updateWorkItem,
-  workItemOf,
-  workItemPage,
-} from '../work-items';
+import { createWorkItem, deleteWorkItem, updateWorkItem } from '../work-items';
+import { workItemOf, workItemPage } from '../list';
 
 // Every statement these routes run is held to the projects module's share of the database by the database they are
 // handed (`../budget.ts`, `platform/module-budget.ts`). Who may ask is settled first, by the core's read of

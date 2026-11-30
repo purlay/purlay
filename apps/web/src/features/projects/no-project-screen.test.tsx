@@ -145,7 +145,10 @@ describe('the No project screen', () => {
     const rows = within(view.getByRole('main')).getAllByRole('listitem');
     expect(rows[0]?.textContent).toContain('Item 2');
     expect(rows[0]?.textContent).toContain('with details');
-    expect(rows[0]?.textContent).toContain('Assigned to Bob');
+    expect(rows[0]?.textContent).toContain('Bob');
+    // A row heard from the keyboard says what it is, where it stands and who has it, once.
+    expect(rows[0]?.getAttribute('aria-label')).toBe('Item 2, Done, Bob');
+    expect(rows[1]?.getAttribute('aria-label')).toBe('Item 1, Open, Assigned to a former member');
     expect(rows[0]?.textContent).toContain('Done');
     expect(rows[1]?.textContent).toContain('Assigned to a former member');
     // Projects' door marks the product; the sidebar's No project is the page.
@@ -371,12 +374,12 @@ describe('the edit form, from the keyboard', () => {
     workItems: () => Promise.resolve(page([anItem(1), anItem(2)])),
     updateWorkItem: () => Promise.resolve(anItem(1)),
   };
+  const rowOf = (view: Awaited<ReturnType<typeof visit>>, n: number): HTMLElement =>
+    nth(within(view.getByRole('main')).getAllByRole('listitem'), n);
   const editOf = (view: Awaited<ReturnType<typeof visit>>, n: number): HTMLElement =>
-    within(nth(within(view.getByRole('main')).getAllByRole('listitem'), n)).getByRole('button', {
-      name: /^Edit /,
-    });
+    within(rowOf(view, n)).getByRole('button', { name: /^Edit / });
 
-  test('Enter on a focused Edit puts the caret in the title; Escape closes the form and gives focus back to Edit', async () => {
+  test('Enter on a focused Edit puts the caret in the title; Escape closes the form and gives focus back to the row', async () => {
     const view = await visit(twoItems);
     const someone = person();
     act(() => {
@@ -388,11 +391,11 @@ describe('the edit form, from the keyboard', () => {
     await someone.keyboard('{Escape}');
     await settle();
     expect(view.queryByRole('textbox', { name: 'Title' })).toBeNull();
-    expectFocusOn(editOf(view, 1));
+    expectFocusOn(rowOf(view, 1));
     view.unmount();
   });
 
-  test('Escape from the details or the assignee closes it too, and Cancel, a Save with nothing changed and a Save that lands all give focus back to Edit', async () => {
+  test('Escape from the details or the assignee closes it too, and Cancel, a Save with nothing changed and a Save that lands all give focus back to the row, where Enter opens it again', async () => {
     const view = await visit(twoItems);
     const someone = person();
     await someone.click(editOf(view, 0));
@@ -401,7 +404,7 @@ describe('the edit form, from the keyboard', () => {
     });
     await someone.keyboard('{Escape}');
     await settle();
-    expectFocusOn(editOf(view, 0));
+    expectFocusOn(rowOf(view, 0));
 
     await someone.keyboard('{Enter}');
     act(() => {
@@ -409,23 +412,23 @@ describe('the edit form, from the keyboard', () => {
     });
     await someone.keyboard('{Escape}');
     await settle();
-    expectFocusOn(editOf(view, 0));
+    expectFocusOn(rowOf(view, 0));
 
     await someone.keyboard('{Enter}');
     await someone.click(view.getByRole('button', { name: 'Cancel' }));
     await settle();
-    expectFocusOn(editOf(view, 0));
+    expectFocusOn(rowOf(view, 0));
 
     await someone.keyboard('{Enter}');
     await someone.click(view.getByRole('button', { name: 'Save' }));
     await settle();
-    expectFocusOn(editOf(view, 0));
+    expectFocusOn(rowOf(view, 0));
 
     await someone.keyboard('{Enter}');
     await someone.type(view.getByRole('textbox', { name: 'Title' }), '!{Enter}');
     await settle();
     expect(view.queryByRole('textbox', { name: 'Title' })).toBeNull();
-    expectFocusOn(editOf(view, 0));
+    expectFocusOn(rowOf(view, 0));
     view.unmount();
   });
 
@@ -448,7 +451,7 @@ describe('the edit form, from the keyboard', () => {
 });
 
 describe('focus when an item leaves the list from under it', () => {
-  test('a deleted item hands focus to the next item, and the last one to the heading', async () => {
+  test('a deleted item hands focus to the next row, and the last one to the heading', async () => {
     let items = [anItem(1), anItem(2)];
     const view = await visit({
       workItems: () => Promise.resolve(page(items)),
@@ -462,7 +465,7 @@ describe('focus when an item leaves the list from under it', () => {
     await someone.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(view.queryByText('Item 1')).toBeNull();
-    expectFocusOn(view.getByRole('button', { name: 'Mark done: Item 2' }));
+    expectFocusOn(view.getByRole('listitem', { name: /^Item 2,/ }));
 
     await someone.click(view.getByRole('button', { name: 'Delete Item 2' }));
     await someone.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
@@ -471,7 +474,7 @@ describe('focus when an item leaves the list from under it', () => {
     view.unmount();
   });
 
-  test('an item marked done under Open hands focus to the one that was before it', async () => {
+  test('an item marked done under Open hands focus to the row that was before it', async () => {
     let items = [anItem(1), anItem(2)];
     const view = await visit(
       {
@@ -486,7 +489,7 @@ describe('focus when an item leaves the list from under it', () => {
     await person().click(view.getByRole('button', { name: 'Mark done: Item 2' }));
     await settle();
     expect(view.queryByText('Item 2')).toBeNull();
-    expectFocusOn(view.getByRole('button', { name: 'Mark done: Item 1' }));
+    expectFocusOn(view.getByRole('listitem', { name: /^Item 1,/ }));
     view.unmount();
   });
 });
@@ -698,6 +701,30 @@ describe('what a title or details may hold, said beside the field before anythin
     view.unmount();
   });
 
+  test('in the edit form, a title left with only spaces or only invisible characters is said while it is typed, not only on Save', async () => {
+    const { api, changed } = counting();
+    const view = await visit(api);
+    const someone = person();
+    await someone.click(view.getByRole('button', { name: 'Edit Item 1' }));
+    const title = view.getByRole('textbox', { name: 'Title' });
+    await someone.clear(title);
+    await someone.type(title, '   ');
+    expect(saidBeside(title)).toBe('This title is only spaces. Write something people can see.');
+    await someone.clear(title);
+    await pasteInto(someone, title, '\u200B\u2060');
+    expect(saidBeside(title)).toBe(
+      'This title is only invisible characters. Write something people can see.',
+    );
+    // A title with padding is counted once trimmed: 200 emoji between spaces are not too long.
+    await someone.clear(title);
+    await pasteInto(someone, title, ` ${'\u{1F600}'.repeat(200)}  `);
+    expect(saidBeside(title)).toBe('');
+    await someone.click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(changed).toEqual([{ title: '\u{1F600}'.repeat(200) }]);
+    view.unmount();
+  });
+
   test('the reasons for an empty or blank title are said in Turkish', async () => {
     const view = await visit(counting().api, { locale: 'tr' });
     const someone = person();
@@ -818,6 +845,132 @@ describe('the buttons of a row', () => {
       expect(turkish.getByRole('button', { name })).toBeDefined();
     }
     turkish.unmount();
+  });
+});
+
+describe('the List view, from the keyboard', () => {
+  const three: Partial<Api> = {
+    workItems: () => Promise.resolve(page([anItem(3), anItem(2), anItem(1)])),
+  };
+  const rows = (view: Awaited<ReturnType<typeof visit>>): HTMLElement[] =>
+    within(view.getByRole('main')).getAllByRole('listitem');
+
+  test('one row is in the Tab order; the arrows, Home and End walk the rows, and Enter opens the row’s form', async () => {
+    const view = await visit(three);
+    const someone = person();
+    expect(rows(view).map((row) => row.tabIndex)).toEqual([0, -1, -1]);
+    act(() => {
+      nth(rows(view), 0).focus();
+    });
+    await someone.keyboard('{ArrowDown}');
+    expectFocusOn(nth(rows(view), 1));
+    await someone.keyboard('{ArrowDown}{ArrowDown}');
+    expectFocusOn(nth(rows(view), 2));
+    await someone.keyboard('{Home}');
+    expectFocusOn(nth(rows(view), 0));
+    await someone.keyboard('{End}');
+    expectFocusOn(nth(rows(view), 2));
+    await someone.keyboard('{ArrowUp}');
+    expectFocusOn(nth(rows(view), 1));
+    // The row last walked to is the one Tab comes back to.
+    expect(rows(view).map((row) => row.tabIndex)).toEqual([-1, 0, -1]);
+    await someone.keyboard('{Enter}');
+    await settle();
+    const title = view.getByRole('textbox', { name: 'Title' });
+    expectFocusOn(title);
+    expect((title as HTMLInputElement).value).toBe('Item 2');
+    await someone.keyboard('{Escape}');
+    await settle();
+    expectFocusOn(nth(rows(view), 1));
+    view.unmount();
+  });
+
+  test('a key on one of a row’s buttons is the button’s, not the row’s', async () => {
+    const view = await visit(three);
+    act(() => {
+      view.getByRole('button', { name: 'Edit Item 3' }).focus();
+    });
+    await person().keyboard('{ArrowDown}');
+    expectFocusOn(view.getByRole('button', { name: 'Edit Item 3' }));
+    view.unmount();
+  });
+
+  test('a 200-character title wraps inside its row rather than widening it', async () => {
+    const long = `${'Uzun başlık İŞ ışık '.repeat(10).trim()}!`;
+    const view = await visit({
+      workItems: () => Promise.resolve(page([anItem(1, { title: long })])),
+    });
+    const title = within(nth(rows(view), 0)).getByText(long);
+    expect(title.className).toContain('wrap-anywhere');
+    view.unmount();
+  });
+});
+
+describe('the views of the list', () => {
+  test('List is the view, chosen in a tablist, and an address naming no view or an unknown one opens it', async () => {
+    for (const path of ['/w/acme/projects/none', '/w/acme/projects/none?view=board']) {
+      const view = await visit({ workItems: () => Promise.resolve(page([anItem(1)])) }, { path });
+      const tabs = view.getByRole('tablist', { name: 'Views' });
+      const list = within(tabs).getByRole('tab', { name: 'List' });
+      expect(list.getAttribute('aria-selected')).toBe('true');
+      const panel = view.getByRole('tabpanel', { name: 'List' });
+      expect(within(panel).getByText('Item 1')).toBeDefined();
+      view.unmount();
+    }
+  });
+
+  test('the filter keeps the view, and the view keeps the filter, in the address', async () => {
+    const view = await visit(
+      { workItems: () => Promise.resolve(page([anItem(1)])) },
+      { path: '/w/acme/projects/none?view=list' },
+    );
+    await person().click(view.getByRole('button', { name: 'Open' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none?state=open');
+    view.unmount();
+  });
+
+  test('in Turkish, the tabs and the columns are Turkish', async () => {
+    const view = await visit(
+      { workItems: () => Promise.resolve(page([anItem(1)])) },
+      { locale: 'tr' },
+    );
+    expect(view.getByRole('tablist', { name: 'Görünümler' })).toBeDefined();
+    expect(view.getByRole('tab', { name: 'Liste' })).toBeDefined();
+    view.unmount();
+  });
+});
+
+describe('deleting an item', () => {
+  test('the question names the item, whole, so the right one of a long list is deleted', async () => {
+    const title = `${'\u{1F680}'.repeat(150)} İŞ ışık`;
+    const view = await visit({
+      workItems: () => Promise.resolve(page([anItem(1, { title })])),
+    });
+    await person().click(view.getByRole('button', { name: `Delete ${title}` }));
+    const dialog = view.getByRole('dialog');
+    expect(dialog.textContent).toContain(`“${title}” is deleted for everybody`);
+    await person().click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    view.unmount();
+    const turkish = await visit(
+      { workItems: () => Promise.resolve(page([anItem(1, { title: 'Iğdır sayımı' })])) },
+      { locale: 'tr' },
+    );
+    await person().click(turkish.getByRole('button', { name: 'Iğdır sayımı işini sil' }));
+    expect(turkish.getByRole('dialog').textContent).toContain(
+      '“Iğdır sayımı” çalışma alanındaki herkes için silinir',
+    );
+    turkish.unmount();
+  });
+
+  test('its button is quiet on every row: the danger tone only under the pointer or focus', async () => {
+    const view = await visit({ workItems: () => Promise.resolve(page([anItem(1)])) });
+    const button = view.getByRole('button', { name: 'Delete Item 1' });
+    const classes = button.className.split(' ');
+    expect(classes).not.toContain('bg-danger-subtle');
+    expect(classes).not.toContain('text-danger-text');
+    expect(classes).toContain('hover:text-danger-text');
+    view.unmount();
   });
 });
 

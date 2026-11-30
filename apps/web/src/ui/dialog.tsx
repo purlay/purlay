@@ -167,9 +167,12 @@ export const Dialog = ({
               opener.focus();
             }}
           >
-            <div className="flex flex-col gap-1 pr-8">
-              <RadixDialog.Title className="text-title text-ink">{title}</RadixDialog.Title>
-              <RadixDialog.Description className="text-body text-ink-muted">
+            {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}
+            <div className="flex min-w-0 flex-col gap-1 pr-8">
+              <RadixDialog.Title className="text-title text-ink wrap-anywhere">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Description className="text-body text-ink-muted wrap-anywhere">
                 {description}
               </RadixDialog.Description>
             </div>

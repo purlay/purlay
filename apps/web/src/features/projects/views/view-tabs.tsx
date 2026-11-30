@@ -1,0 +1,120 @@
+/**
+ * The switch between the views of a list of items (`item-views.ts`): an ARIA tablist whose choice is in the address, the
+ * arrows, Home and End moving between the tabs as a tablist's do, and the chosen view drawn in its panel, loaded the first
+ * time it is chosen. What the list is waiting for, or that it is empty or failed, is drawn in the panel in place of the view.
+ */
+import { lazy, Suspense, useId, useRef } from 'react';
+import { Icon } from '../../../components/icon';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { ListSkeleton } from '../../../ui/list-column';
+import type { ItemView, ItemViewProps } from './item-views';
+
+// One lazy component per view, made once: a new one on each draw would load and mount the view again.
+const loaded = new Map<ItemView, React.LazyExoticComponent<React.ComponentType<ItemViewProps>>>();
+const componentOf = (
+  view: ItemView,
+): React.LazyExoticComponent<React.ComponentType<ItemViewProps>> => {
+  const known = loaded.get(view);
+  if (known !== undefined) return known;
+  const made = lazy(view.load);
+  loaded.set(view, made);
+  return made;
+};
+
+interface ViewSwitchProps {
+  readonly views: readonly ItemView[];
+  readonly current: ItemView;
+  readonly onChoose: (view: ItemView) => void;
+  /** What the tabs choose between, for a screen reader. */
+  readonly label: string;
+  /** Beside the tabs, at the end of their row: the list's filter. */
+  readonly aside?: React.ReactNode;
+  /** The view's props, or what stands in its place while the list is not there to draw. */
+  readonly content: ItemViewProps | React.ReactNode;
+}
+
+const isViewProps = (content: ViewSwitchProps['content']): content is ItemViewProps =>
+  typeof content === 'object' && content !== null && 'items' in content && 'canDelete' in content;
+
+export const ViewSwitch = ({
+  views,
+  current,
+  onChoose,
+  label,
+  aside,
+  content,
+}: ViewSwitchProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const base = useId();
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const go = (to: number): void => {
+    const view = views[to];
+    if (view === undefined) return;
+    onChoose(view);
+    tabs.current[to]?.focus();
+  };
+  const View = componentOf(current);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b-hairline border-border-subtle">
+        <div role="tablist" aria-label={label} className="flex items-center gap-1">
+          {views.map((view, index) => {
+            const selected = view.id === current.id;
+            return (
+              <button
+                key={view.id}
+                ref={(element) => {
+                  tabs.current[index] = element;
+                }}
+                type="button"
+                role="tab"
+                id={`${base}-tab-${view.id}`}
+                aria-selected={selected}
+                aria-controls={`${base}-panel`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => {
+                  onChoose(view);
+                }}
+                onKeyDown={(event) => {
+                  const to =
+                    event.key === 'ArrowRight'
+                      ? (index + 1) % views.length
+                      : event.key === 'ArrowLeft'
+                        ? (index - 1 + views.length) % views.length
+                        : event.key === 'Home'
+                          ? 0
+                          : event.key === 'End'
+                            ? views.length - 1
+                            : null;
+                  if (to === null) return;
+                  event.preventDefault();
+                  go(to);
+                }}
+                className={cn(
+                  '-mb-px inline-flex h-control items-center gap-1 border-b-marker px-3 text-label transition-colors duration-hover ease-standard max-narrow:h-touch',
+                  selected
+                    ? 'border-accent text-ink'
+                    : 'border-transparent text-ink-muted hover:text-ink',
+                )}
+              >
+                <Icon name={view.glyph} size="sm" />
+                {t(view.label)}
+              </button>
+            );
+          })}
+        </div>
+        {aside === undefined ? null : <div className="pb-2">{aside}</div>}
+      </div>
+      <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${current.id}`}>
+        {isViewProps(content) ? (
+          <Suspense fallback={<ListSkeleton label={t('projects.items.loading')} />}>
+            <View {...content} />
+          </Suspense>
+        ) : (
+          content
+        )}
+      </div>
+    </div>
+  );
+};

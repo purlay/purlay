@@ -136,10 +136,10 @@ const CHANGED_FIELDS = [
   'remainingMinutes',
 ] as const satisfies readonly (keyof SnapshotItem)[];
 
-export type ChangedField = (typeof CHANGED_FIELDS)[number];
+type ChangedField = (typeof CHANGED_FIELDS)[number];
 
 /** What a change shown at once looks like on its row: the fields it sets. */
-export type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>>;
+type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>>;
 
 /**
  * How a change ended: settled by the server's answer, which its row now is, naming any field the person did not touch that the
@@ -209,6 +209,8 @@ export const optimisticChanges = ({
     const before = rowOf(itemId);
     const pending: Pending = { fields: optimistic };
     inFlight.set(itemId, [...(inFlight.get(itemId) ?? []), pending]);
+    // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
+    void client.cancelQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
     if (before !== undefined)
       patchSnapshot(client, workspaceId, projectId, { ...before, ...optimistic });
     const run = async (): Promise<ChangeOutcome> => {

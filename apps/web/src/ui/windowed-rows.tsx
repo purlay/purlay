@@ -48,7 +48,7 @@ export const windowOf = ({
  * What a drawn row must carry: its place (a class the row joins to its own, and a style of its height and offset), its index
  * for a screen reader, its tab stop, and the handlers that track focus.
  */
-export interface RowAttributes {
+interface RowAttributes {
   readonly 'aria-rowindex': number;
   readonly tabIndex: 0 | -1;
   readonly className: string;

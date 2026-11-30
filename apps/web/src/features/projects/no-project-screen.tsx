@@ -13,18 +13,19 @@
  * This file is the module's chunk (`manifest.ts`): nothing the shell loads first imports it, and `budget:web` looks for
  * `PROJECTS_SCREEN` in the initial chunks.
  */
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import {
   useInfiniteQuery,
   type InfiniteData,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
-import type { WorkItemPage } from '@purlay/types';
+import type { WorkItem, WorkItemPage } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
+import { itemInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useArrivals } from '../../ui/arrival';
@@ -43,6 +44,9 @@ import { REFUSED, refusedFields, titleReason, useChange } from './item-change';
 import { titleProblem } from './work-item-text';
 import { ITEM_VIEWS, VIEW_PARAM, viewIn, type ItemView } from './views/item-views';
 import { ViewSwitch } from './views/view-tabs';
+
+// Its own chunk: only an address a link made (the find, a notice) asks for it.
+const OpenedItem = lazy(() => import('./opened-item'));
 
 /** What `budget:web` looks for in the initial chunks: this screen's code must never be among them. */
 export const PROJECTS_SCREEN = 'screen-of-the-projects-module';
@@ -162,10 +166,14 @@ export const NoProjectScreen = (): React.JSX.Element => {
   const role = useWorkspaceRole();
   const filter = filterIn(search);
   const view = viewIn(search);
+  const opened = itemInSearch(search);
   const query = useWorkItems(workspace.id, filter);
   const members = useMembers(workspace.id).data ?? [];
   const items = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data]);
   const admin = role === 'owner' || role === 'admin';
+  const canDelete = (item: WorkItem): boolean => admin || item.createdBy === user.id;
+  // The opened item is shown above the list, so it is not drawn a second time in it.
+  const listed = opened === null ? items : items.filter((item) => item.id !== opened);
   const heading = useRef<HTMLHeadingElement>(null);
   // An item just added rises into the list where it now stands; the first page, and a filter's, are not arrivals.
   const arrival = useArrivals(
@@ -197,6 +205,8 @@ export const NoProjectScreen = (): React.JSX.Element => {
         }}
       />
     );
+  } else if (listed.length === 0 && items.length > 0) {
+    content = null;
   } else if (items.length === 0) {
     content = (
       <GlyphEmptyState
@@ -208,9 +218,9 @@ export const NoProjectScreen = (): React.JSX.Element => {
     );
   } else {
     content = {
-      items,
+      items: listed,
       members,
-      canDelete: (item): boolean => admin || item.createdBy === user.id,
+      canDelete,
       arrival,
       label: t('projects.none.title'),
       scope: filter,
@@ -235,6 +245,21 @@ export const NoProjectScreen = (): React.JSX.Element => {
         </div>
       </ListHeader>
       <ListColumn>
+        {opened !== null && (
+          <Suspense fallback={<ListSkeleton label={t('projects.opened.loading')} />}>
+            <OpenedItem
+              key={opened}
+              itemId={opened}
+              view={view}
+              members={members}
+              canDelete={canDelete}
+              heading={heading}
+              onClose={() => {
+                navigate(address({ filter, view }));
+              }}
+            />
+          </Suspense>
+        )}
         <NewWorkItem />
         <ViewSwitch
           views={ITEM_VIEWS}

@@ -12,7 +12,7 @@ import type { ItemView, ItemViewProps } from './item-views';
 
 // One lazy component per view, made once: a new one on each draw would load and mount the view again.
 const loaded = new Map<ItemView, React.LazyExoticComponent<React.ComponentType<ItemViewProps>>>();
-const componentOf = (
+export const componentOf = (
   view: ItemView,
 ): React.LazyExoticComponent<React.ComponentType<ItemViewProps>> => {
   const known = loaded.get(view);

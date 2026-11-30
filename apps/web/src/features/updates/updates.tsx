@@ -140,10 +140,13 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   const name = actor?.displayName ?? t('user.erased');
   const notice = noticesOf(modules)[entry.kind];
   const unread = entry.readAt === null;
+  const title = entry.params['title'];
   const sentence =
     notice === undefined
       ? t('inbox.updates.unknown', { name: entry.module })
-      : t(notice.words, { name });
+      : notice.titled !== undefined && typeof title === 'string' && title !== ''
+        ? t(notice.titled, { name, title })
+        : t(notice.words, { name });
   return (
     <li className={cn('group relative', listRowClasses)}>
       <button
@@ -151,7 +154,7 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
         onClick={() => {
           if (unread) readIds([entry.id]);
           if (notice === undefined) return;
-          navigate(`/w/${workspace.slug}/${notice.path}`);
+          navigate(`/w/${workspace.slug}/${notice.path(entry.subject.id)}`);
         }}
         className={listButtonClasses()}
       >

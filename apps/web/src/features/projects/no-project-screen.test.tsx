@@ -998,3 +998,128 @@ describe('where the server does not run the module', () => {
     }
   });
 });
+
+describe('an item a link opens', () => {
+  const PROJECT = '0199155c-9000-7b7f-8c11-2a4d3f9e1b70';
+  const overviewWith = (name: string): Partial<Api> => ({
+    projectOverview: () =>
+      Promise.resolve({
+        rows: [
+          {
+            projectId: PROJECT,
+            name,
+            leadId: null,
+            health: 'on_track',
+            reason: null,
+            stage: null,
+            date: null,
+            daysOver: null,
+            openItems: 3,
+            overdueItems: 0,
+          },
+        ],
+        noProjectCount: 1,
+        myOpenCount: 0,
+      }),
+  });
+  const opened = (view: Awaited<ReturnType<typeof visit>>): HTMLElement =>
+    view.getByRole('region', { name: /Opened item/ });
+
+  test('in a project and past the first page, it is shown above the list with its project, focused, and Close leaves the list', async () => {
+    const far = anItem(183, { projectId: PROJECT, title: 'Legal approval' });
+    const asked: string[] = [];
+    const view = await visit(
+      {
+        ...overviewWith('Office move'),
+        workItems: () => Promise.resolve(page([anItem(1)], anItem(1).id)),
+        workItem: (_workspace, id) => {
+          asked.push(id);
+          return Promise.resolve(far);
+        },
+      },
+      { path: `/w/acme/projects/none?item=${far.id}` },
+    );
+    expect(asked).toEqual([far.id]);
+    const section = opened(view);
+    expect(section.textContent).toContain('Project: Office move');
+    const row = within(section).getByRole('listitem');
+    expect(row.getAttribute('aria-label')).toBe('Legal approval, Open, Nobody');
+    expectFocusOn(row);
+    await expectNoAxeViolations(view.container);
+
+    await person().click(within(section).getByRole('button', { name: 'Close' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+    expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
+    view.unmount();
+  });
+
+  test('one with no project that the list holds is drawn once, above it, and its changes are read back', async () => {
+    let state: 'open' | 'done' = 'open';
+    const item = (): WorkItem => anItem(2, { state });
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([item(), anItem(1)])),
+        workItem: () => Promise.resolve(item()),
+        updateWorkItem: () => {
+          state = 'done';
+          return Promise.resolve(item());
+        },
+      },
+      { path: `/w/acme/projects/none?item=${anItem(2).id}` },
+    );
+    expect(opened(view).textContent).toContain('No project');
+    expect(view.getAllByText('Item 2')).toHaveLength(1);
+    expect(view.getAllByText('Item 1')).toHaveLength(1);
+    await person().click(within(opened(view)).getByRole('button', { name: 'Mark done: Item 2' }));
+    await settle();
+    expect(within(opened(view)).getByRole('listitem').getAttribute('aria-label')).toBe(
+      'Item 2, Done, Nobody',
+    );
+    view.unmount();
+  });
+
+  test('one in a project the overview no longer lists is said to be in a project out of use, never a blank name', async () => {
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([])),
+        workItem: () => Promise.resolve(anItem(5, { projectId: PROJECT })),
+      },
+      { path: `/w/acme/projects/none?item=${anItem(5).id}` },
+    );
+    expect(opened(view).textContent).toContain('In a project that is no longer in use');
+    view.unmount();
+  });
+
+  test('one that is gone, or out of reach, is said as gone with the way back, not as a failure to retry', async () => {
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1)])),
+        workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
+      },
+      { path: `/w/acme/projects/none?item=${anItem(9).id}` },
+    );
+    const section = opened(view);
+    expect(section.textContent).toContain('This item is no longer available.');
+    expect(within(section).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(view.getByText('Item 1')).toBeDefined();
+    await person().click(within(section).getByRole('button', { name: 'Close' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+    view.unmount();
+  });
+
+  test('an address whose item is not an id opens nothing and asks for nothing', async () => {
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1)])),
+        workItem: () => {
+          throw new Error('asked for a malformed id');
+        },
+      },
+      { path: '/w/acme/projects/none?item=not-an-id' },
+    );
+    expect(view.queryByRole('region', { name: /Opened item/ })).toBeNull();
+    view.unmount();
+  });
+});

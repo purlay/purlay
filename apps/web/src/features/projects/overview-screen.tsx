@@ -3,10 +3,12 @@
  * only what is already true of the workspace: how many projects are in use and how each health counts, against the viewer's
  * own day, and the line to the items with no project. With no project in use, the overview's final empty state.
  */
+import { lazy, Suspense } from 'react';
 import type { ProjectOverview } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
-import { Link } from '../../router/router-provider';
+import { projectInSearch } from '../../router/project-addresses';
+import { Link, useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { ListColumn, ListHeader, ListSkeleton } from '../../ui/list-column';
 import { ErrorState, GlyphEmptyState } from '../../ui/states';
@@ -14,6 +16,9 @@ import { NavToggle } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { HEALTHS, HEALTH_TONE, HEALTH_WORD, HealthMark } from './health';
 import { useProjectOverview } from './overview-query';
+
+// Its own chunk: only an address the find made asks for it.
+const OpenedProject = lazy(() => import('./opened-project'));
 
 /** The line to the items with no project, drawn only while there are some. */
 const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element | null => {
@@ -66,6 +71,8 @@ const HealthCounts = ({ rows }: { readonly rows: ProjectOverview['rows'] }): Rea
 
 export const OverviewScreen = (): React.JSX.Element => {
   const { t } = useI18n();
+  const { search } = useRoute();
+  const opened = projectInSearch(search);
   const overview = useProjectOverview();
   const rows = overview.data?.rows ?? [];
 
@@ -87,6 +94,11 @@ export const OverviewScreen = (): React.JSX.Element => {
   } else if (rows.length === 0) {
     body = (
       <>
+        {opened !== null && (
+          <Suspense fallback={null}>
+            <OpenedProject key={opened} projectId={opened} rows={rows} />
+          </Suspense>
+        )}
         <GlyphEmptyState
           glyph="table"
           tone="accent"
@@ -99,6 +111,11 @@ export const OverviewScreen = (): React.JSX.Element => {
   } else {
     body = (
       <>
+        {opened !== null && (
+          <Suspense fallback={null}>
+            <OpenedProject key={opened} projectId={opened} rows={rows} />
+          </Suspense>
+        )}
         <HealthCounts rows={rows} />
         <NoProjectLine count={overview.data.noProjectCount} />
       </>

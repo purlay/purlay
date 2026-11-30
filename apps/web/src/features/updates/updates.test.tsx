@@ -27,7 +27,7 @@ const entry = (n: number, over: Partial<InboxEntry> = {}): InboxEntry => ({
   kind: 'work_item_assigned',
   actorId: ALICE.id,
   subject: { type: 'work_item', id: id(100 + n) },
-  params: { title: 'A title nobody should see in the sentence' },
+  params: { title: 'Renew the domain' },
   readAt: null,
   createdAt: '2026-09-09T08:00:00.000Z',
   ...over,
@@ -132,7 +132,7 @@ describe('the Updates section', () => {
     held.unmount();
   });
 
-  test('says an assignment in the person’s words, never with the title, and opening it reads it, goes to the items with no project and takes the dot away', async () => {
+  test('says an assignment in the person’s words, naming the item, and opening it reads it, opens that item and takes the dot away', async () => {
     const reads: MarkInboxReadRequest[] = [];
     let read = false;
     const view = await visit({
@@ -149,16 +149,28 @@ describe('the Updates section', () => {
     expect(inboxButton(view).textContent).toContain('unread');
     const panel = await openUpdates(view);
     const row = await within(panel).findByRole('button', {
-      name: /Alice assigned an item to you/,
+      name: /Alice assigned you “Renew the domain”/,
     });
-    expect(row.textContent).not.toContain('nobody should see');
     await expectNoAxeViolations(panel);
 
     await person().click(row);
     await settle();
     expect(reads).toEqual([{ ids: [id(1)] }]);
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${id(101)}`);
     expect(inboxButton(view).textContent.trim()).toBe('Inbox');
+    view.unmount();
+  });
+
+  test('a notice that carries no title is still said, by who did it, and still opens its item', async () => {
+    const view = await visit({
+      inbox: () => Promise.resolve(page([entry(1, { params: {} })])),
+      readInbox: () => Promise.resolve(),
+    });
+    const panel = await openUpdates(view);
+    const row = await within(panel).findByRole('button', { name: /Alice assigned an item to you/ });
+    await person().click(row);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${id(101)}`);
     view.unmount();
   });
 
@@ -219,12 +231,12 @@ describe('the Updates section', () => {
       },
       '/w/acme/inbox?category=updates',
     );
-    const onPage = await view.findByRole('button', { name: /assigned an item to you/ });
+    const onPage = await view.findByRole('button', { name: /assigned you “/ });
     expect(onPage.textContent).toContain('Deleted user');
     await person().click(view.getByRole('button', { name: 'Load more' }));
     await settle();
     expect(before).toBe(id(1));
-    expect(view.getAllByRole('button', { name: /assigned an item to you/ })).toHaveLength(2);
+    expect(view.getAllByRole('button', { name: /assigned you “/ })).toHaveLength(2);
     view.unmount();
   });
 
@@ -257,9 +269,7 @@ describe('the Updates section', () => {
     });
     const panel = await openUpdates(view);
     const before = asked;
-    await person().click(
-      await within(panel).findByRole('button', { name: /Alice assigned an item/ }),
-    );
+    await person().click(await within(panel).findByRole('button', { name: /Alice assigned you/ }));
     await settle();
     expect(asked).toBeGreaterThan(before);
     expect(view.getByText(/Not marked read\./)).toBeDefined();
@@ -295,12 +305,11 @@ describe('Updates in the core (design §8.1)', () => {
     await settle();
     const main = view.getByRole('main');
     expect(view.getByRole('navigation', { name: 'Projects' })).toBeDefined();
-    const row = within(main).getByRole('button', { name: /assigned an item to you/ });
-    expect(row.textContent).not.toContain('A title nobody should see');
+    const row = within(main).getByRole('button', { name: /assigned you “Renew the domain”/ });
     await expectNoAxeViolations(main);
     await person().click(row);
     await settle();
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${id(101)}`);
   });
 
   test('in Turkish, the place and the sentence are the person’s language', async () => {
@@ -320,7 +329,9 @@ describe('Updates in the core (design §8.1)', () => {
     );
     expect(await view.findByRole('heading', { level: 1, name: 'Güncellemeler' })).toBeDefined();
     await settle();
-    expect(view.getByRole('button', { name: /size bir iş atadı/ })).toBeDefined();
+    expect(
+      view.getByRole('button', { name: /size bir iş atadı: “Renew the domain”/ }),
+    ).toBeDefined();
   });
 
   test('with chat, the rail has no second place for them, and the address is the same view', async () => {
@@ -332,7 +343,7 @@ describe('Updates in the core (design §8.1)', () => {
     expect(await view.findByRole('heading', { level: 1, name: 'Updates' })).toBeDefined();
     await settle();
     expect(
-      within(view.getByRole('main')).getByRole('button', { name: /assigned an item to you/ }),
+      within(view.getByRole('main')).getByRole('button', { name: /assigned you “Renew/ }),
     ).toBeDefined();
   });
 

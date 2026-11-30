@@ -1,0 +1,156 @@
+/**
+ * The one item a link opened (`?item=`, from the find and from an assignment's notice), above the list of the items with no
+ * project: asked for by its id, so it is shown wherever it stands — in a project, or far past the first page — drawn by the
+ * list's own view, so it can be marked done, edited and deleted where it is, and focused on arrival.
+ *
+ * It says where the item belongs: no project, or the project's name from the overview's answer. A project that is not in that
+ * answer is not in use (archived), which is said as that. An item that cannot be read is said as gone, with the way back to
+ * the whole list, not as a failure to retry. A chunk of its own, loaded only for such an address.
+ */
+import { Suspense, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { WorkItem, WorkspaceMember } from '@purlay/types';
+import { Icon } from '../../components/icon';
+import { useApi } from '../../data/api-provider';
+import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
+import { keys } from '../../data/keys';
+import { useI18n } from '../../i18n/i18n-provider';
+import { Button } from '../../ui/button';
+import { ListSkeleton } from '../../ui/list-column';
+import { ErrorState } from '../../ui/states';
+import { useWorkspace } from '../shell/workspace';
+import { useProjectOverview } from './overview-query';
+import type { ItemView } from './views/item-views';
+import { componentOf } from './views/view-tabs';
+
+const NO_ARRIVAL = (): Record<string, never> => ({});
+
+/** Rendered after the view inside its Suspense, so it runs once the row is in the page: the row takes focus, in view. */
+const FocusRow = ({
+  within,
+  itemId,
+}: {
+  readonly within: React.RefObject<HTMLElement | null>;
+  readonly itemId: string;
+}): null => {
+  useEffect(() => {
+    const row = within.current?.querySelector<HTMLElement>('[data-item-row]');
+    row?.scrollIntoView({ block: 'nearest' });
+    row?.focus();
+  }, [within, itemId]);
+  return null;
+};
+
+/** Where the item belongs, in a line: no project, the project's name, or a project that is no longer in use. */
+const WhereItIs = ({ item }: { readonly item: WorkItem }): React.JSX.Element => {
+  const { t } = useI18n();
+  const overview = useProjectOverview();
+  if (item.projectId === null) return <>{t('projects.opened.noProject')}</>;
+  if (overview.data === undefined) return <>{t('projects.opened.inProject.unknown')}</>;
+  const project = overview.data.rows.find((row) => row.projectId === item.projectId);
+  return (
+    <>
+      {project === undefined
+        ? t('projects.opened.inProject.archived')
+        : t('projects.opened.inProject', { name: project.name })}
+    </>
+  );
+};
+
+const OpenedItem = ({
+  itemId,
+  view,
+  members,
+  canDelete,
+  heading,
+  onClose,
+}: {
+  readonly itemId: string;
+  readonly view: ItemView;
+  readonly members: readonly WorkspaceMember[];
+  readonly canDelete: (item: WorkItem) => boolean;
+  readonly heading: React.RefObject<HTMLHeadingElement | null>;
+  /** Back to the whole list: the address without the item. */
+  readonly onClose: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const api = useApi();
+  const { workspace } = useWorkspace();
+  const describe = useDescribeFailure();
+  const section = useRef<HTMLElement>(null);
+  // Under the items' key, so every change to an item, here or in the list, reads it again.
+  const item = useQuery({
+    queryKey: [...keys.workItems(workspace.id), 'one', itemId],
+    queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),
+  });
+  const View = componentOf(view);
+
+  const close = (
+    <Button variant="secondary" onClick={onClose}>
+      {t('projects.opened.close')}
+    </Button>
+  );
+
+  let body: React.JSX.Element;
+  if (item.isPending) {
+    body = <ListSkeleton label={t('projects.opened.loading')} />;
+  } else if (item.isError) {
+    const gone = failureKey(codeOf(item.error)) === 'failure.gone';
+    body = gone ? (
+      <div role="status" className="flex flex-col items-start gap-3 px-4 py-3">
+        <p className="text-body text-ink">{t('projects.opened.gone')}</p>
+        {close}
+      </div>
+    ) : (
+      <ErrorState
+        framed
+        title={t('projects.opened.error')}
+        body={describe(item.error)}
+        retryLabel={t('common.retry')}
+        onRetry={() => {
+          void item.refetch();
+        }}
+      />
+    );
+  } else {
+    body = (
+      <>
+        <Suspense fallback={<ListSkeleton label={t('projects.opened.loading')} />}>
+          <View
+            items={[item.data]}
+            members={members}
+            canDelete={canDelete}
+            arrival={NO_ARRIVAL}
+            label={t('projects.opened.title')}
+            scope={`opened:${itemId}`}
+            heading={heading}
+          />
+          <FocusRow within={section} itemId={itemId} />
+        </Suspense>
+        <div className="flex">{close}</div>
+      </>
+    );
+  }
+
+  return (
+    <section
+      ref={section}
+      aria-labelledby="projects-opened-item"
+      // Marked as what the person came for: an accent edge, kept while it is open, not a flash that a click would hide.
+      className="flex flex-col gap-2 rounded-xl border-l-marker border-accent bg-accent-subtle p-3"
+    >
+      <h2 id="projects-opened-item" className="flex items-center gap-2 text-label text-ink">
+        <Icon name="item-item" size="sm" />
+        {t('projects.opened.title')}
+        {item.data === undefined ? null : (
+          <span className="min-w-0 truncate font-normal text-ink-muted">
+            · <WhereItIs item={item.data} />
+          </span>
+        )}
+      </h2>
+      {body}
+    </section>
+  );
+};
+
+export default OpenedItem;

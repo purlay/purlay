@@ -8,12 +8,13 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { en } from '../i18n/catalogue/en';
+import { tr } from '../i18n/catalogue/tr';
 import { matchRoute, moduleOf, spell, type RouteName } from '../router/routes';
 import { sectionsFor } from '../features/settings/sections';
 import { installDom } from '../testing/dom';
 import { renderApp } from '../testing/render';
 import { ShortcutList } from '../features/shortcuts/shortcuts-dialog';
-import type { ModuleSettingsPage, ModuleShortcut } from './manifest';
+import type { ModuleNotice, ModuleSettingsPage, ModuleShortcut } from './manifest';
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
 import { MODULES, auditActionsOf, noticesOf, running, sidebarModule } from './registry';
 
@@ -214,10 +215,18 @@ describe('the audit actions a server offers to filter by (D-265)', () => {
 describe('every module’s notices (D-286)', () => {
   test('open a place of the module’s own, in words both languages have', () => {
     for (const module of MODULES) {
-      for (const [kind, notice] of Object.entries(module.notices)) {
+      const notices: Readonly<Record<string, ModuleNotice>> = module.notices;
+      for (const [kind, notice] of Object.entries(notices)) {
         const routes: readonly string[] = Object.values(module.routes);
-        expect(routes, `${kind} opens ${notice.path}`).toContain(`/w/:slug/${notice.path}`);
+        const place = notice.path('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
+        // A route of the module's own, which may name the subject in its query.
+        expect(routes, `${kind} opens ${place}`).toContain(`/w/:slug/${place.split('?')[0] ?? ''}`);
+        expect(place, kind).toContain('0199155c-8100-7b7f-8c11-2a4d3f9e1b80');
         expect(en[notice.words], kind).toContain('{name}');
+        if (notice.titled !== undefined) {
+          expect(en[notice.titled], kind).toContain('{title}');
+          expect(tr[notice.titled], kind).toContain('{title}');
+        }
       }
     }
   });

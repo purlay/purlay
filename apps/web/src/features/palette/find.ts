@@ -8,11 +8,11 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { SEARCH_QUERY_MIN, type FindGroup, type FindHit } from '@purlay/types';
 import type { GlyphName } from '../../components/icon';
-import type { Api } from '../../data/api';
 import { useApi } from '../../data/api-provider';
 import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
-import { href, messageHref } from '../../router/routes';
+import { itemHref, projectHref } from '../../router/project-addresses';
+import { messageHref } from '../../router/routes';
 import { useWorkspace } from '../shell/workspace';
 import type { PaletteItem } from './rank';
 
@@ -76,16 +76,14 @@ const glyphOf = (target: FindHit['target']): GlyphName => {
 };
 
 /**
- * Where a hit leads. A message opens in its channel, as chat opens one. An item and a project have no screen of their own yet:
- * an item with no project opens the items with no project, and anything in a project opens the Overview, where the project is.
+ * Where a hit leads. A message opens in its channel, as chat opens one. An item opens above the list of the items with no
+ * project, asked for by its id wherever it stands; a project opens first on the Overview. Neither has a screen of its own yet.
  */
 const runOf = (
-  api: Api,
-  workspace: { readonly id: string; readonly slug: string },
+  slug: string,
   navigate: (to: string) => void,
   target: FindHit['target'],
 ): PaletteItem['run'] => {
-  const slug = workspace.slug;
   switch (target.type) {
     case 'message':
       return () => {
@@ -93,16 +91,11 @@ const runOf = (
       };
     case 'project':
       return () => {
-        navigate(href('projectsOverview', { slug }));
+        navigate(projectHref(slug, target.projectId));
       };
     case 'work_item':
-      return async () => {
-        const item = await api.workItem(workspace.id, target.itemId);
-        navigate(
-          item.projectId === null
-            ? href('projectsNone', { slug })
-            : href('projectsOverview', { slug }),
-        );
+      return () => {
+        navigate(itemHref(slug, target.itemId));
       };
   }
 };
@@ -112,8 +105,7 @@ export const foundItems = (
   groups: readonly FindGroup[],
   context: {
     readonly t: Translate;
-    readonly api: Api;
-    readonly workspace: { readonly id: string; readonly slug: string };
+    readonly slug: string;
     readonly navigate: (to: string) => void;
   },
 ): PaletteItem[] =>
@@ -131,6 +123,6 @@ export const foundItems = (
       ...(hit.excerpt === null ? {} : { hint: hit.excerpt }),
       glyph: glyphOf(hit.target),
       recency: hit.at,
-      run: runOf(context.api, context.workspace, context.navigate, hit.target),
+      run: runOf(context.slug, context.navigate, hit.target),
     }));
   });

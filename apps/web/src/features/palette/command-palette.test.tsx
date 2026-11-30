@@ -458,25 +458,13 @@ describe('the workspace-wide find (D-285)', () => {
     expect(options()).toContain('Overview');
   });
 
-  test('an item with no project opens the items with no project; a project opens the Overview', async () => {
+  test('an item opens by its id above the items with no project, wherever it stands; a project opens first on the Overview', async () => {
     const item = await mount(
       projectsOnly({
-        workItem: () =>
-          Promise.resolve({
-            id: ITEM,
-            title: 'İşler listesini güncelle',
-            body: '',
-            state: 'open',
-            assigneeId: null,
-            createdBy: IDS.alice,
-            createdAt: WHEN,
-            updatedAt: WHEN,
-            projectId: null,
-            typeId: null,
-            statusId: null,
-            parentId: null,
-            dueOn: null,
-          }),
+        // The palette asks for nothing before it goes: the screen it opens asks for the item.
+        workItem: () => {
+          throw new Error('the palette asked for the item');
+        },
       }),
       '/w/acme',
     );
@@ -485,14 +473,14 @@ describe('the workspace-wide find (D-285)', () => {
       await item.view.findByRole('option', { name: /İşler listesini güncelle/ }),
     );
     await settle();
-    expect(item.here()).toBe('/w/acme/projects/none');
+    expect(item.here()).toBe(`/w/acme/projects/none?item=${ITEM}`);
     item.view.unmount();
 
     const project = await mount(projectsOnly(), '/w/acme');
     await person().type(project.input(), 'işler');
     await person().click(await project.view.findByRole('option', { name: /Yıl sonu işleri/ }));
     await settle();
-    expect(project.here()).toBe('/w/acme/projects');
+    expect(project.here()).toBe(`/w/acme/projects?project=${PROJECT}`);
   });
 
   test('with projects alone, the words are asked as typed: no operator of chat’s search is read', async () => {

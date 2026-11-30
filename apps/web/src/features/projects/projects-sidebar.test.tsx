@@ -11,6 +11,7 @@ import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { IDS, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
@@ -307,6 +308,36 @@ describe('the Overview', () => {
     await person().click(within(main).getByRole('button', { name: 'Retry' }));
     await settle();
     expect(within(main).getByText('5 projects')).toBeDefined();
+  });
+
+  test('a project the find opened is shown first, with how it is going and its counts, and focused', async () => {
+    const view = await visit(
+      `/w/acme/projects?project=${id(2)}`,
+      serving(['chat', 'projects'], {
+        projectOverview: () =>
+          Promise.resolve({
+            ...OVERVIEW,
+            rows: OVERVIEW.rows.map((row) =>
+              row.projectId === id(2) ? { ...row, openItems: 4, overdueItems: 1 } : row,
+            ),
+          }),
+      }),
+    );
+    const main = view.getByRole('main');
+    const card = within(main).getByRole('region', { name: /ışık bakımı/ });
+    expect(card.textContent).toContain('Late');
+    expect(card.textContent).toContain('4 open items');
+    expect(card.textContent).toContain('1 overdue');
+    expectFocusOn(within(card).getByRole('heading', { name: /ışık bakımı/ }));
+    // The rest of the Overview stays below it.
+    expect(within(main).getByText('5 projects')).toBeDefined();
+    await expectNoAxeViolations(main);
+  });
+
+  test('a project the find opened that is no longer in use is said so, and where archived ones are', async () => {
+    const view = await visit(`/w/acme/projects?project=${id(77)}`);
+    const card = within(view.getByRole('main')).getByRole('region', { name: 'Opened project' });
+    expect(card.textContent).toContain('This project is not in use');
   });
 
   test('asks the overview once for the screen and the sidebar together, with the viewer’s own day', async () => {

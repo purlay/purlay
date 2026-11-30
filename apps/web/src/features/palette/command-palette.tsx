@@ -37,7 +37,6 @@ import { useRoute } from '../../router/router-provider';
 import { useSearchOperators } from '../chat/search/use-operators';
 import { useRuns } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
-import { useApi } from '../../data/api-provider';
 import { foundItems, useFind } from './find';
 import { GROUPS, rank, type PaletteGroup, type PaletteItem, type Shown } from './rank';
 import { usePaletteItems } from './use-palette-items';
@@ -143,7 +142,6 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
 
   const { navigate } = useRoute();
   const { workspace } = useWorkspace();
-  const api = useApi();
   const operators = useSearchOperators();
   const found = useFind(query);
   const findFailure = found.failure === null ? null : describe(found.failure);
@@ -157,7 +155,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
     const words = query.trim();
     const withFound = [
       ...matched,
-      ...foundItems(found.groups, { t, api, workspace, navigate }).map((item) => ({
+      ...foundItems(found.groups, { t, slug: workspace.slug, navigate }).map((item) => ({
         item,
         positions: [],
       })),
@@ -183,7 +181,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
       },
     };
     return [...withFound, { item: searching, positions: [] }];
-  }, [matched, query, t, navigate, workspace, operators, chat, found.groups, api]);
+  }, [matched, query, t, navigate, workspace, operators, chat, found.groups]);
   const current = shown[selected];
   const optionId = (index: number): string => `${base}-option-${String(index)}`;
 

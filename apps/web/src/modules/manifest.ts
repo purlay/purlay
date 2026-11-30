@@ -10,7 +10,7 @@
 import type { AuditAction } from '@purlay/types';
 import type { GlyphName } from '../components/icon';
 import type { KeyLabels } from '../features/shortcuts/platform';
-import type { NamedKey, PlainKey } from '../i18n/types';
+import type { NamedKey, PlainKey, TitledKey } from '../i18n/types';
 
 /** A route of a module is inside a workspace, so the shell around it is `Shell` and its params carry the slug. */
 type ModuleRoutePath = `/w/:slug/${string}`;
@@ -71,11 +71,13 @@ export interface ModuleChunk {
 
 /**
  * How the Updates section of the inbox says and opens one kind of notice the module writes (D-286): the sentence, which takes
- * who did it, and the place in the workspace it opens (a route of the module, without the slash).
+ * who did it; the sentence that also names the subject, said when the notice carries its title (`params.title`); and the place
+ * in the workspace the subject opens at (a route of the module with its query, without the slash), by the subject's id.
  */
 export interface ModuleNotice {
   readonly words: NamedKey;
-  readonly path: string;
+  readonly titled?: TitledKey;
+  readonly path: (subjectId: string) => string;
 }
 
 export interface ModuleManifest {

@@ -5,6 +5,7 @@
  */
 import { PROJECTS_AUDIT_ACTIONS, PROJECTS_HISTORICAL_AUDIT_ACTIONS } from '@purlay/types';
 import { defineModule, type ModuleScreens } from '../../modules/manifest';
+import { itemPath } from '../../router/project-addresses';
 
 const routes = {
   projectsOverview: '/w/:slug/projects',
@@ -34,6 +35,10 @@ export const projects = defineModule({
   settings: [],
   auditActions: [...PROJECTS_AUDIT_ACTIONS, ...PROJECTS_HISTORICAL_AUDIT_ACTIONS],
   notices: {
-    work_item_assigned: { words: 'projects.items.notice.assigned', path: 'projects/none' },
+    work_item_assigned: {
+      words: 'projects.items.notice.assigned',
+      titled: 'projects.items.notice.assignedTitled',
+      path: itemPath,
+    },
   },
 });

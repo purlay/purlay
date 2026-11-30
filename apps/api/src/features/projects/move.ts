@@ -75,3 +75,17 @@ export const moveTarget = (
     state: item.state,
   };
 };
+
+/** An item of a branch, with its level. */
+export interface BranchItem {
+  readonly id: string;
+  readonly depth: number;
+}
+
+/** How many levels a branch spans: the item's own and those down to the deepest item under it (D-366, design §6.11). */
+export const heightOf = (item: BranchItem, branch: readonly BranchItem[]): number =>
+  Math.max(item.depth, ...branch.map((row) => row.depth)) - item.depth + 1;
+
+/** Whether an id is the item's own or one of the items under it: no item goes under its own branch. */
+export const isInBranch = (id: string, branch: readonly BranchItem[]): boolean =>
+  branch.some((row) => row.id === id);

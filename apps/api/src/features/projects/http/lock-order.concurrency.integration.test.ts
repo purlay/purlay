@@ -39,7 +39,7 @@ import { aUniqueSlug, aUserRow } from '../../../testing/users';
 import { projectsFactConsumers } from '../facts';
 import { projectsModule } from '../module';
 import { createProject, deleteProject, replaceProjectTypes } from '../projects';
-import { createWorkItem, deleteWorkItem } from '../work-items';
+import { createWorkItem, deleteWorkItem, updateWorkItem } from '../work-items';
 
 /** Nobody is assigned through the service here, so nobody is told: a sink that is never asked. */
 const noInbox: NotificationSink = {
@@ -217,10 +217,12 @@ const projectDelete: Writer = async (people, round) =>
     await deleteProject(transaction, clock, context, permissions, round.projectId);
   });
 
-const stageDelete: Writer = async (people, round) =>
+const stageDeleteOf = async (people: People, stageId: string): Promise<string> =>
   await asOwner(people, 'deleted', async (transaction, context) => {
-    await deleteWorkItem(transaction, clock, context, permissions, round.stageId);
+    await deleteWorkItem(transaction, clock, context, permissions, stageId);
   });
+
+const stageDelete: Writer = async (people, round) => await stageDeleteOf(people, round.stageId);
 
 /** Holds the loose item as any write of it would, for `HOLD_MS`: the sweep that reaches it waits there. */
 const holdTheLooseItem = async (round: Round): Promise<string> =>
@@ -366,4 +368,186 @@ describe('integration: a deleted workspace’s purge takes its items in the same
       }
     }, 120_000);
   }
+});
+
+/** Fifty rounds a race, as the plan's concurrency suites run when lock code changes (D-366). */
+const BRANCH_ROUNDS = 50;
+/** Long enough that the other side has asked for what it waits on by then; short enough for fifty rounds of three races. */
+const BRANCH_HOLD_MS = 40;
+
+interface Branch {
+  readonly projectId: string;
+  /** The stage at the top of the branch. */
+  readonly stageId: string;
+  /** The task under it, and its done sub-task two levels down. */
+  readonly taskId: string;
+  readonly subId: string;
+  /** Another stage of the project, where the task's branch may move. */
+  readonly otherStageId: string;
+}
+
+/** A project led by the owner: a stage holding a task holding a done sub-task, and a second stage. */
+const aBranch = async (people: People): Promise<Branch> =>
+  await atomicallyOn(cloned.db)(async (transaction) => {
+    const context = await requireWorkspaceMembership(
+      transaction,
+      people.ownerId,
+      people.workspaceId,
+    );
+    const made = await createProject(transaction, clock, context, {
+      templateId: 'simple-list',
+      name: 'Üç düzey',
+      leadId: people.ownerId,
+    });
+    const [task] = made.types;
+    const done = made.statuses.find((status) => status.category === 'done');
+    if (task === undefined || done === undefined) throw new Error('no shape');
+    const shaped = await replaceProjectTypes(transaction, clock, context, made.id, {
+      types: [
+        { id: task.id, name: task.name, glyph: task.glyph, contains: false },
+        { name: 'Aşama', glyph: 'stage', contains: true },
+      ],
+    });
+    const stageType = shaped.types.find((type) => type.contains);
+    if (stageType === undefined) throw new Error('no stage type');
+    const make = async (input: Parameters<typeof createWorkItem>[4]): Promise<string> =>
+      (await createWorkItem(transaction, nextClock(), context, permissions, input, noInbox)).item
+        .id;
+    const stageId = await make({ title: 'Plan', projectId: made.id, typeId: stageType.id });
+    const otherStageId = await make({ title: 'Teslim', projectId: made.id, typeId: stageType.id });
+    const taskId = await make({ title: 'İş', projectId: made.id, parentId: stageId });
+    const subId = await make({
+      title: 'Alt iş',
+      projectId: made.id,
+      parentId: taskId,
+      statusId: done.id,
+    });
+    return { projectId: made.id, stageId, taskId, subId, otherStageId };
+  });
+
+/** The sub-task reopened as its own write does: its row held first, a moment, then the change that asks for its parent. */
+const reopenTheSubItem = async (people: People, branch: Branch): Promise<string> =>
+  await asOwner(people, 'written', async (transaction, context) => {
+    await transaction
+      .selectFrom('work_items')
+      .select('id')
+      .where('id', '=', branch.subId)
+      .forUpdate()
+      .execute();
+    await pause(BRANCH_HOLD_MS);
+    await updateWorkItem(
+      transaction,
+      clock,
+      context,
+      permissions,
+      branch.subId,
+      { state: 'open' },
+      noInbox,
+      () => Promise.resolve(),
+    );
+  });
+
+const moveTheTask = async (people: People, branch: Branch): Promise<string> =>
+  await asOwner(people, 'moved', async (transaction, context) => {
+    await updateWorkItem(
+      transaction,
+      clock,
+      context,
+      permissions,
+      branch.taskId,
+      { parentId: branch.otherStageId },
+      noInbox,
+      () => Promise.resolve(),
+    );
+    await pause(BRANCH_HOLD_MS);
+  });
+
+/** Rows whose depth is not their parent's plus one: none, whatever won. */
+const brokenDepths = async (workspaceId: string): Promise<number> =>
+  (
+    await cloned.db
+      .selectFrom('work_items as child')
+      .innerJoin('work_items as parent', 'parent.id', 'child.parent_id')
+      .select('child.id')
+      .where('child.workspace_id', '=', workspaceId)
+      .where((where) => where('child.depth', '<>', where('parent.depth', '+', 1)))
+      .execute()
+  ).length;
+
+describe('integration: three levels, written, moved and deleted at once (D-366, design §6.11)', () => {
+  test(`a sub-task written while its stage is deleted: in ${String(BRANCH_ROUNDS)} races the delete waits for it, and neither meets a deadlock`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
+      const branch = await aBranch(people);
+      const [written, deleted] = await Promise.all([
+        reopenTheSubItem(people, branch),
+        pause(BRANCH_HOLD_MS / 4).then(() => stageDeleteOf(people, branch.stageId)),
+      ]);
+      expect({ round, written, deleted }).toEqual({
+        round,
+        written: 'written',
+        deleted: 'deleted',
+      });
+      const left = await cloned.db
+        .selectFrom('work_items')
+        .select('id')
+        .where('id', 'in', [branch.stageId, branch.taskId, branch.subId])
+        .execute();
+      expect(left).toEqual([]);
+    }
+  }, 120_000);
+
+  test(`a branch moved while its project is deleted: in ${String(BRANCH_ROUNDS)} races, whoever starts first, they take turns and neither meets a deadlock`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
+      const branch = await aBranch(people);
+      const remove = async (): Promise<string> =>
+        await asOwner(people, 'deleted', async (transaction, context) => {
+          await deleteProject(transaction, clock, context, permissions, branch.projectId);
+          await pause(BRANCH_HOLD_MS);
+        });
+      const outcomes =
+        round % 2 === 0
+          ? await Promise.all([moveTheTask(people, branch), pause(BRANCH_HOLD_MS / 4).then(remove)])
+          : await Promise.all([
+              remove(),
+              pause(BRANCH_HOLD_MS / 4).then(() => moveTheTask(people, branch)),
+            ]);
+      // A move that comes second finds its item gone: told, never failed.
+      expect({ round, outcomes: outcomes.sort() }).toEqual({
+        round,
+        outcomes: round % 2 === 0 ? ['deleted', 'moved'] : ['WORK_ITEM_NOT_FOUND', 'deleted'],
+      });
+      expect(
+        await cloned.db
+          .selectFrom('work_items')
+          .select('id')
+          .where('project_id', '=', branch.projectId)
+          .execute(),
+      ).toEqual([]);
+    }
+  }, 120_000);
+
+  test(`a sub-task written while its branch moves: in ${String(BRANCH_ROUNDS)} races the move waits for it, and the depths agree after`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < BRANCH_ROUNDS; round += 1) {
+      const branch = await aBranch(people);
+      const [written, moved] = await Promise.all([
+        reopenTheSubItem(people, branch),
+        pause(BRANCH_HOLD_MS / 4).then(() => moveTheTask(people, branch)),
+      ]);
+      expect({ round, written, moved }).toEqual({ round, written: 'written', moved: 'moved' });
+      const rows = await cloned.db
+        .selectFrom('work_items')
+        .select(['id', 'parent_id', 'depth', 'state'])
+        .where('id', 'in', [branch.taskId, branch.subId])
+        .orderBy('depth')
+        .execute();
+      expect(rows).toEqual([
+        { id: branch.taskId, parent_id: branch.otherStageId, depth: 2, state: 'open' },
+        { id: branch.subId, parent_id: branch.taskId, depth: 3, state: 'open' },
+      ]);
+    }
+    expect(await brokenDepths(people.workspaceId)).toBe(0);
+  }, 120_000);
 });

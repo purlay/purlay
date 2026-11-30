@@ -181,9 +181,10 @@ const WRITES: readonly {
     ),
   },
   {
+    // A new parent moves a branch (D-366): the write takes the workspace's row first, then the branch.
     name: 'an item put in a stage',
-    first: async (transaction, _owner, round): Promise<void> => {
-      await lockItem(transaction, round.itemId);
+    first: async (transaction, owner): Promise<void> => {
+      await lockWorkspace(transaction, owner.workspaceId);
     },
     write: update(
       (round) => round.itemId,

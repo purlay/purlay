@@ -1,16 +1,21 @@
 /**
  * The one order in which every writer of projects' tables that holds several rows takes them, so that no two writers wait for
- * each other in a circle (PostgreSQL would end one as a deadlock's victim, and nothing on a request retries it: a 500):
+ * each other in a circle (PostgreSQL would end one as a deadlock's victim, and nothing on a request retries it: a 500). Restated
+ * for three levels (D-366, design §6.11):
  *
- * 1. the workspace's row (a make, a move, a project's delete: `lockWorkspace`);
+ * 1. the workspace's row (a make, a move, a project's delete, a parent change: `lockWorkspace`);
  * 2. projects, by id (a project's delete takes its own; the departure sweep and the erasure hook take those the person led);
- * 3. work items: those that hold no others before the stages, each group by id (the items of a project's delete, a stage's
- *    items before the stage on its delete, everything assigned to a person who left or was erased, every item of a deleted
- *    workspace's purge).
+ * 3. work items, deepest first: those at level 3, then 2, then 1, each level by id (the items of a project's delete, a branch on
+ *    its delete or its move, everything assigned to a person who left or was erased, every item of a deleted workspace's purge).
+ *    "Those that hold no others before the stages" was this rule for two levels;
+ * 4. rows that hang off an item — comments, followers, and later links, time entries and timers — after the items they hang
+ *    off, by id. They are never locked on their own but by the statement that writes them, after the item rows above.
  *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
- * project and container only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`,
- * and a delete takes its items before it removes anything, so the item's write is either before it or after it.
+ * project and its parent only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`;
+ * a delete and a move take the whole branch, deepest first, before they change anything, so a write of an item two levels down
+ * is either before them or after them: a delete that took only two levels and let the cascade reach the third would wait on a
+ * grandchild's write while it waited on the delete's hold of its parent.
  */
 import type { WorkspaceContext } from '../../platform/tenancy';
 import type { ProjectsTx } from './schema';
@@ -21,26 +26,30 @@ export interface ItemsToLock {
   readonly projectId?: string;
   readonly assigneeId?: string;
   readonly openOnly?: boolean;
-  /** An item and the items it holds. */
+  /** An item and its branch: the items under it, and the items under those. */
   readonly withItemsOf?: string;
 }
 
+/** An item a writer holds, as it was when locked. */
+export interface LockedItem {
+  readonly id: string;
+  readonly depth: number;
+}
+
 /**
- * Locks the items `which` names, in the order above: `update` for a writer that deletes them, `no key update` for one that
- * changes a column no key reads (an assignee), which leaves an item made in a stage or put in one free to name it meanwhile.
- * PostgreSQL sorts before it locks, so the rows are locked in the order asked for.
+ * Locks the items `which` names, in the order above, deepest first and then by id, and answers them: `update` for a writer that
+ * deletes them or rewrites their depth, `no key update` for one that changes a column no key reads (an assignee), which leaves
+ * an item made under one free to name it meanwhile. PostgreSQL sorts before it locks, so the rows are locked in the order asked.
  */
 export const lockItems = async (
   transaction: ProjectsTx,
   strength: 'update' | 'no key update',
   which: ItemsToLock,
-): Promise<void> => {
+): Promise<readonly LockedItem[]> => {
   let items = transaction
     .selectFrom('work_items')
-    .leftJoin('project_types', 'project_types.id', 'work_items.type_id')
-    .select('work_items.id')
-    // An item in no project has no type, and holds no others.
-    .orderBy((order) => order.fn.coalesce('project_types.contains', order.lit(false)))
+    .select(['work_items.id', 'work_items.depth'])
+    .orderBy('work_items.depth', 'desc')
     .orderBy('work_items.id');
   if (which.workspaceId !== undefined)
     items = items.where('work_items.workspace_id', '=', which.workspaceId);
@@ -52,10 +61,21 @@ export const lockItems = async (
   const holder = which.withItemsOf;
   if (holder !== undefined) {
     items = items.where((where) =>
-      where.or([where('work_items.parent_id', '=', holder), where('work_items.id', '=', holder)]),
+      where.or([
+        where('work_items.id', '=', holder),
+        where('work_items.parent_id', '=', holder),
+        where(
+          'work_items.parent_id',
+          'in',
+          where
+            .selectFrom('work_items as child')
+            .select('child.id')
+            .where('child.parent_id', '=', holder),
+        ),
+      ]),
     );
   }
-  await (
+  return await (
     strength === 'update' ? items.forUpdate('work_items') : items.forNoKeyUpdate('work_items')
   ).execute();
 };

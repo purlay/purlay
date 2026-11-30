@@ -2656,6 +2656,156 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       });
     });
 
+    test('a branch moves whole within its project: its depths follow, and the refusals of design §6.11 each say why', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const second = await aShapedProject(call, w, ada, 'Başka proje');
+        const stage = await make(call, w, ada, {
+          title: 'Plan',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const other = await make(call, w, ada, {
+          title: 'Teslim',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const task = await make(call, w, ada, { title: 'İş', projectId: project.id });
+        const sub = await make(call, w, ada, {
+          title: 'Alt iş',
+          projectId: project.id,
+          parentId: task.id,
+        });
+        const depths = async (): Promise<Readonly<Record<string, number>>> =>
+          Object.fromEntries(
+            (
+              await db
+                .selectFrom('work_items')
+                .select(['id', 'depth'])
+                .where('id', 'in', [task.id, sub.id])
+                .execute()
+            ).map((row) => [row.id, row.depth]),
+          );
+        // Under a stage: the task goes to level 2 and its sub-item to level 3, in one change.
+        const moved = await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: stage.id });
+        expect(moved.body).toMatchObject({ parentId: stage.id, depth: 2 });
+        expect(await depths()).toEqual({ [task.id]: 2, [sub.id]: 3 });
+        // From one stage to another, and back to the top.
+        expect(
+          (await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: other.id })).body,
+        ).toMatchObject({ parentId: other.id, depth: 2 });
+        expect(
+          (await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: null })).body,
+        ).toMatchObject({ parentId: null, depth: 1 });
+        expect(await depths()).toEqual({ [task.id]: 1, [sub.id]: 2 });
+        // Under an item at level 2, a branch two levels tall would reach level 4.
+        const deep = await make(call, w, ada, {
+          title: 'Derin',
+          projectId: project.id,
+          parentId: stage.id,
+        });
+        const tooDeep = await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: deep.id });
+        expect([tooDeep.status, tooDeep.body]).toEqual([
+          409,
+          {
+            error: {
+              code: 'DEPTH_LIMIT',
+              message: expect.any(String) as string,
+              details: { depth: 3, height: 2 },
+            },
+          },
+        ]);
+        // Under its own sub-item, or itself.
+        for (const parentId of [sub.id, task.id]) {
+          const own = await call('PATCH', `${w.path}/${task.id}`, ada, { parentId });
+          expect([own.status, code(own)]).toEqual([400, 'VALIDATION_FAILED']);
+          expect(JSON.stringify(own.body)).toContain('parentId');
+        }
+        // Under a done parent.
+        const closed = await make(call, w, ada, {
+          title: 'Kapalı',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        await call('PATCH', `${w.path}/${closed.id}`, ada, { state: 'done' });
+        const intoDone = await call('PATCH', `${w.path}/${task.id}`, ada, { parentId: closed.id });
+        expect([intoDone.status, code(intoDone)]).toEqual([409, 'CONTAINER_DONE']);
+        // To another project, an item with sub-items does not go: they move out first.
+        const across = await call('PATCH', `${w.path}/${task.id}`, ada, { projectId: second.id });
+        expect([across.status, code(across)]).toEqual([400, 'VALIDATION_FAILED']);
+        expect(JSON.stringify(across.body)).toContain('projectId');
+        expect(await depths()).toEqual({ [task.id]: 1, [sub.id]: 2 });
+        // The trail says where it went.
+        const trail = await db
+          .selectFrom('audit_log')
+          .select('metadata')
+          .where('target_id', '=', task.id)
+          .where('action', '=', 'work_item.moved')
+          .orderBy('id')
+          .execute();
+        expect(trail.map((row) => (row.metadata as { toParent: string }).toParent)).toEqual([
+          stage.id,
+          other.id,
+          '',
+        ]);
+      });
+    });
+
+    test('deleting a task deletes its sub-items, and deleting a stage its whole branch; the trail counts every level', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const stage = await make(call, w, ada, {
+          title: 'Stage',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        const task = await make(call, w, ada, {
+          title: 'Task',
+          projectId: project.id,
+          parentId: stage.id,
+        });
+        const subs = [
+          await make(call, w, ada, { title: 'Sub 1', projectId: project.id, parentId: task.id }),
+          await make(call, w, ada, { title: 'Sub 2', projectId: project.id, parentId: task.id }),
+        ];
+        const lone = await make(call, w, ada, {
+          title: 'Lone',
+          projectId: project.id,
+          parentId: stage.id,
+        });
+        const loneSub = await make(call, w, ada, {
+          title: 'Lone sub',
+          projectId: project.id,
+          parentId: lone.id,
+        });
+        expect((await call('DELETE', `${w.path}/${lone.id}`, ada)).status).toBe(204);
+        expect((await call('DELETE', `${w.path}/${stage.id}`, ada)).status).toBe(204);
+        const left = await db
+          .selectFrom('work_items')
+          .select('id')
+          .where('id', 'in', [stage.id, task.id, lone.id, loneSub.id, ...subs.map((sub) => sub.id)])
+          .execute();
+        expect(left).toEqual([]);
+        const trail = await db
+          .selectFrom('audit_log')
+          .select(['target_id', 'metadata'])
+          .where('workspace_id', '=', w.id)
+          .where('action', '=', 'work_item.deleted')
+          .orderBy('id')
+          .execute();
+        expect(trail).toEqual([
+          { target_id: lone.id, metadata: { children: '1' } },
+          { target_id: stage.id, metadata: { children: '3' } },
+        ]);
+      });
+    });
+
     test('deleting a stage deletes its items, and the trail records the stage with how many went with it', async () => {
       await withRollback(async (db) => {
         const call = caller(db);

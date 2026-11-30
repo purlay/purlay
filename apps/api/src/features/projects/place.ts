@@ -15,7 +15,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { MAKE_DONE_REFUSAL, requireGatekeeper, requireOpenParent } from './gate';
 import { invalid, type ItemRow, type Place } from './item-row';
 import { lockWorkspace } from './lock-order';
-import { moveTarget, type Destination } from './move';
+import { heightOf, isInBranch, moveTarget, type BranchItem, type Destination } from './move';
 import type { ProjectsTx } from './schema';
 
 /**
@@ -245,24 +245,19 @@ const moved = async (
   };
 };
 
-/** Whether any item sits under this one. */
-const holdsItems = async (transaction: ProjectsTx, itemId: string): Promise<boolean> =>
-  (await transaction
-    .selectFrom('work_items')
-    .select('id')
-    .where('parent_id', '=', itemId)
-    .limit(1)
-    .executeTakeFirst()) !== undefined;
-
 /**
  * Where a change puts the item. A project other than its own moves it first (design §6.1), and a status or a parent given with
- * the move is then the destination's; a state in a project is its first status of that category.
+ * the move is then the destination's; a state in a project is its first status of that category. A new parent within the project
+ * moves the item's whole branch (D-366, design §6.11): never under the branch itself, and only where the branch's height leaves
+ * its deepest item within three levels.
  */
 export const placeAfter = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   before: ItemRow,
   input: UpdateWorkItemRequest,
+  /** The item and every item under it, locked deepest first, when the change names a parent; else the item alone. */
+  branch: readonly BranchItem[],
 ): Promise<Place> => {
   const state = input.state ?? before.state;
   const projectId = input.projectId === undefined ? before.project_id : input.projectId;
@@ -290,11 +285,9 @@ export const placeAfter = async (
     const status = statusOf(shape, input.status, 'status');
     place = { ...place, status_id: status.id, state: status.category };
   }
-  if (input.parentId !== undefined && input.parentId !== before.parent_id) {
-    if (await holdsItems(transaction, before.id))
-      throw invalid('parentId', 'An item that holds others moves once they are moved out of it.');
-  }
   if (input.parentId !== undefined) {
+    if (input.parentId !== null && isInBranch(input.parentId, branch))
+      throw invalid('parentId', 'An item cannot go under itself, or under an item it holds.');
     const depth =
       input.parentId === null
         ? 1
@@ -303,6 +296,7 @@ export const placeAfter = async (
             projectId,
             input.parentId,
             holdsOthers(shape, place.type_id),
+            heightOf(before, branch),
           );
     place = { ...place, parent_id: input.parentId, depth };
   }

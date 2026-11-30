@@ -238,6 +238,17 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-delete-locks-two-levels-only',
+    why: 'a delete or a move locks an item and its children but not their children, so a sub-task written two levels down waits on the delete’s hold of its parent while the cascade waits on it: a deadlock, answered 500 (D-366, design §6.11)',
+    file: 'apps/api/src/features/projects/lock-order.ts',
+    find: "        where('work_items.parent_id', '=', holder),\n        where(\n          'work_items.parent_id',\n          'in',\n          where\n            .selectFrom('work_items as child')\n            .select('child.id')\n            .where('child.parent_id', '=', holder),\n        ),\n",
+    replace: "        where('work_items.parent_id', '=', holder),\n",
+    tests: [
+      'apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts',
+      'apps/api/src/features/projects/http/work-items.integration.test.ts',
+    ],
+  },
+  {
     id: 'projects-delete-not-audited',
     why: 'an item is deleted for good and the trail never says by whom (D-222, D-254)',
     file: 'apps/api/src/features/projects/work-items.ts',
@@ -251,6 +262,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/work-items.ts',
     find: 'permissions.holds(context.role, PROJECTS_DELETE_ANY) || createdBy === context.userId;',
     replace: 'createdBy !== undefined;',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
+    id: 'projects-depth-skips-the-branch-height',
+    why: 'a task with sub-tasks is moved under an item at level 2 as if it were alone, and its sub-tasks would land at level 4: the deferred key refuses it at the commit as a 500 rather than the contract as a 409 (D-366, design §6.11)',
+    file: 'apps/api/src/features/projects/place.ts',
+    find: '            heightOf(before, branch),\n',
+    replace: '            1,\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -416,14 +435,6 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
-    id: 'projects-items-locked-by-id-alone',
-    why: 'a delete takes a stage before the items in it, the reverse of an item’s write, which holds its item and asks for its stage: one of the two meets a deadlock and answers 500 (lock-order.ts)',
-    file: 'apps/api/src/features/projects/lock-order.ts',
-    find: "    .orderBy((order) => order.fn.coalesce('project_types.contains', order.lit(false)))\n",
-    replace: '',
-    tests: ['apps/api/src/features/projects/http/project-delete.concurrency.integration.test.ts'],
-  },
-  {
     id: 'projects-limit-ignores-the-operators',
     why: 'the work items limit an operator set for one workspace is not the one used, so the workspace is held to the default (#1306)',
     file: 'apps/api/src/features/projects/work-items.ts',
@@ -438,6 +449,17 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "    .where('workspace_id', '=', context.workspaceId)\n    .limit(limit + 1);",
     replace: '    .limit(limit + 1);',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
+    id: 'projects-lock-items-ignores-depth',
+    why: 'a writer of many items takes them by id alone, so a stage is held before the sub-task a write holds, and the write then waits on the stage’s task while the delete waits on it: a deadlock (D-366, design §6.11)',
+    file: 'apps/api/src/features/projects/lock-order.ts',
+    find: "    .orderBy('work_items.depth', 'desc')\n",
+    replace: '',
+    tests: [
+      'apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts',
+      'apps/api/src/features/projects/http/project-delete.concurrency.integration.test.ts',
+    ],
   },
   {
     id: 'projects-member-left-crosses-workspaces',

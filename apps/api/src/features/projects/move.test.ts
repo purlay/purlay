@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { moveTarget, type Destination } from './move';
+import { heightOf, isInBranch, moveTarget, type Destination } from './move';
 
 /** The project an item moves into: its types and statuses out of their order, so the plan is seen to read the position. */
 const SOFTWARE: Destination = {
@@ -108,5 +108,24 @@ describe('where an item lands when it moves (design §6.1)', () => {
     expect(moveTarget({ ...PLAIN_OPEN, state: 'done' }, nothingDone)).toEqual({
       refused: 'That project has no done status.',
     });
+  });
+});
+
+describe('a branch under a new parent (D-366, design §6.11)', () => {
+  const task = { id: 'task', depth: 2 };
+  const branch = [task, { id: 'sub-1', depth: 3 }, { id: 'sub-2', depth: 3 }];
+
+  test('its height is the item and the deepest level under it', () => {
+    expect(heightOf(task, branch)).toBe(2);
+    expect(heightOf(task, [task])).toBe(1);
+    expect(heightOf({ id: 'stage', depth: 1 }, [{ id: 'stage', depth: 1 }, task, ...branch])).toBe(
+      3,
+    );
+  });
+
+  test('a new parent may not be the item itself or an item of its branch', () => {
+    expect(isInBranch('task', branch)).toBe(true);
+    expect(isInBranch('sub-2', branch)).toBe(true);
+    expect(isInBranch('elsewhere', branch)).toBe(false);
   });
 });

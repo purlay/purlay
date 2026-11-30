@@ -37,7 +37,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitFor, passes } from '../../platform/quotas';
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
-import { passContainerGate } from './gate';
+import { isContainerType, passContainerGate } from './gate';
 import {
   ITEM_COLUMNS,
   invalid,
@@ -48,7 +48,7 @@ import {
   type ItemRow,
   type Place,
 } from './item-row';
-import { lockItems, lockWorkspace } from './lock-order';
+import { lockItems, lockWorkspace, type LockedItem } from './lock-order';
 import { placeAfter, placeOfNew } from './place';
 import type { ProjectsTx } from './schema';
 
@@ -300,6 +300,28 @@ const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolea
   place.parent_id === before.parent_id &&
   place.state === before.state;
 
+/**
+ * The items under a moved item follow it by as many levels as it moved, in one statement; the depth key checks the branch at the
+ * commit, when it is whole (`projects/0008`). They were locked with it, deepest first.
+ */
+const moveBranchBelow = async (
+  transaction: ProjectsTx,
+  itemId: string,
+  branch: readonly LockedItem[],
+  levels: number,
+): Promise<void> => {
+  const below = branch.filter((row) => row.id !== itemId).map((row) => row.id);
+  if (levels === 0 || below.length === 0) return;
+  await transaction
+    .updateTable('work_items')
+    .set((builder) => ({
+      depth: builder('depth', '+', levels),
+      parent_depth: builder('parent_depth', '+', levels),
+    }))
+    .where('id', 'in', below)
+    .execute();
+};
+
 export const updateWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -323,8 +345,18 @@ export const updateWorkItem = async (
     await requireAssignable(transaction, context, input.assigneeId);
   }
   // A move counts the destination under the workspace's row lock. Taken before the item's, as a make takes it before the parent's,
-  // so a move and a make that both reach for the two rows take them in one order and never wait on each other in a circle.
-  if (input.projectId !== undefined) await lockWorkspace(transaction, context);
+  // so a move and a make that both reach for the two rows take them in one order and never wait on each other in a circle. A new
+  // parent moves the item's branch (D-366): the workspace's row first, then the branch, deepest first (`lock-order.ts`), so a
+  // write of an item under it, which holds its own row and asks for its parent's, is before the move or after it.
+  if (input.projectId !== undefined || input.parentId !== undefined)
+    await lockWorkspace(transaction, context);
+  const branch =
+    input.parentId === undefined
+      ? []
+      : await lockItems(transaction, 'update', {
+          workspaceId: context.workspaceId,
+          withItemsOf: itemId,
+        });
   const before = await transaction
     .selectFrom('work_items')
     .select(ITEM_COLUMNS)
@@ -333,7 +365,7 @@ export const updateWorkItem = async (
     .forUpdate()
     .executeTakeFirst();
   if (before === undefined) throw itemNotFound();
-  const place = await placeAfter(transaction, context, before, input);
+  const place = await placeAfter(transaction, context, before, input, branch);
   await passContainerGate(transaction, context, permissions, before, place);
   if (changes.assignee_id !== undefined && changes.assignee_id !== before.assignee_id) {
     await requireProjectInSight(transaction, changes.assignee_id, place.project_id);
@@ -357,6 +389,7 @@ export const updateWorkItem = async (
     .returning(ITEM_COLUMNS)
     .executeTakeFirst();
   if (row === undefined) throw itemNotFound();
+  await moveBranchBelow(transaction, itemId, branch, row.depth - before.depth);
   if (row.project_id !== before.project_id || row.parent_id !== before.parent_id) {
     await recordAudit(
       transaction,
@@ -400,27 +433,6 @@ const mayDelete = (
   createdBy: string | null,
 ): boolean => permissions.holds(context.role, PROJECTS_DELETE_ANY) || createdBy === context.userId;
 
-/** How many items a container holds, which go with it; `null` for an item that is no container. */
-const childrenOf = async (
-  transaction: ProjectsTx,
-  typeId: string | null,
-  itemId: string,
-): Promise<number | null> => {
-  if (typeId === null) return null;
-  const type = await transaction
-    .selectFrom('project_types')
-    .select('contains')
-    .where('id', '=', typeId)
-    .executeTakeFirstOrThrow();
-  if (!type.contains) return null;
-  const held = await transaction
-    .selectFrom('work_items')
-    .select((builder) => builder.fn.countAll<string>().as('count'))
-    .where('parent_id', '=', itemId)
-    .executeTakeFirstOrThrow();
-  return Number(held.count);
-};
-
 export const deleteWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -429,10 +441,10 @@ export const deleteWorkItem = async (
   itemId: string,
 ): Promise<void> => {
   requireItemId(itemId);
-  // A container's items are deleted with it, and an item's write locks the item and then its container (`requireOpenParent`):
-  // so the items and the container are locked here first, in the one order of `lock-order.ts` (the items, which hold no others,
-  // before the container), and no write, sweep or project's delete waits for this in a circle.
-  await lockItems(transaction, 'update', {
+  // An item's branch is deleted with it, and an item's write locks the item and then its parent (`requireOpenParent`): so the
+  // whole branch is locked here first, deepest first (`lock-order.ts`), and no write two levels down, sweep or project's delete
+  // waits for this in a circle (D-366, design §6.11).
+  const branch = await lockItems(transaction, 'update', {
     workspaceId: context.workspaceId,
     withItemsOf: itemId,
   });
@@ -449,7 +461,9 @@ export const deleteWorkItem = async (
       message: 'Only the one who made an item, or an owner or an admin, can delete it.',
     });
   }
-  const children = await childrenOf(transaction, item.type_id, itemId);
+  // Every item under it, at both levels, goes with it; a container's trail says how many even when none.
+  const held = branch.filter((row) => row.id !== itemId).length;
+  const children = held > 0 || (await isContainerType(transaction, item.type_id)) ? held : null;
   await transaction.deleteFrom('work_items').where('id', '=', itemId).execute();
   await recordAudit(
     transaction,

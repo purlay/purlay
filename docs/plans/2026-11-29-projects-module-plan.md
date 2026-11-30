@@ -2053,6 +2053,23 @@ the guest pages say nothing of channels; with chat running, each page is as toda
 
 **Order:** Last. The verification above, and the Projects-only settings walk of Task 7.7, on both previews.
 
+### Task 7.9: The chat feed moves
+
+**Order:** After Task 3.3 (the motion tokens and primitives); independent of Tasks 7.1–7.8, and may be brought forward by the
+owner.
+
+**Files:** The message feed's rows and list in `apps/web/src/features/chat/` (arrival, send, reaction, edit, day separator,
+unread line), through the motion primitives of Task 3.3 and the rules of `docs/UX.md` §9 ("The chat feed moves too"); the
+feed's tests and the performance profile's channel of ten thousand messages.
+
+**Tests first:** a message arriving while the feed follows the bottom carries the movement class, and does not when a history
+page, a reconnect's catch-up, a just-opened channel or a person scrolled up is the cause; under reduced motion no row draws
+a movement class; a sent message is in the feed at once and keeps its place when the server answers; scroll anchoring holds
+when a message arrives above the viewport; in a real browser the frame budget (p95 ≤ 16.7ms, no long task over 50ms) holds
+while thirty messages arrive in a second in a channel of ten thousand.
+
+**Commit:** `feat(web): the chat feed's arrivals, sends, reactions and edits move, and a burst is drawn still`
+
 ### Owner checkpoint (ask before M8)
 
 1. **Is a Projects-only package sold on the shared cloud in this release** (open question 1)? *Recommended:* no; Projects-only

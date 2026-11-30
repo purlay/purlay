@@ -1189,8 +1189,14 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   - **Curves.** One family of easings in tokens: *standard* (in place), *enter* (decelerating, for what arrives), *exit*
     (accelerating, for what leaves) and *spring* (a slight overshoot for what settles after a drag), each a CSS
     `cubic-bezier` or `linear()` curve, so springs are CSS and need no script.
-  - **What does not move.** A message entering the feed (at conversational speed it reads as lag), text being typed, counts
-    and numbers, and anything a person did not cause or is not looking at. Nothing loops but a progress indicator.
+  - **The chat feed moves too** (the owner's decision of 2026-11-30). A message that arrives or is sent while the person is
+    following the bottom of the feed rises into place in 160ms (`opacity` and a short `transform`), a reaction and an edit settle
+    in 120ms, and a day's separator and an unread line fade in. It never delays reading or sending: the movement follows the
+    change, a sent message is shown at once, scroll anchoring holds, and a burst of messages (a history page, a reconnect's
+    catch-up, a channel just opened, a person scrolled up) is drawn without movement. Rows are windowed as long lists are, and the
+    frame budget below holds in a channel of ten thousand messages.
+  - **What does not move.** Text being typed, counts and numbers, a feed being filled in bulk, and anything a person did not
+    cause or is not looking at. Nothing loops but a progress indicator.
   - **Only compositor properties** — `transform` and `opacity` — animate; never width, height, top or left. Reads and writes of
     layout happen in separate frames; rows carry `contain`; a dragged element moves by `transform` only.
   - **Waiting is shown, not hidden.** A view loads behind a skeleton of its own shape (a tree's indentation, a board's columns, a

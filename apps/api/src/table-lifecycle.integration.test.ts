@@ -26,7 +26,7 @@ import {
 } from '@purlay/db';
 import { messageId } from '@purlay/types';
 import { sweepWebhookDeliveries } from './features/chat/integrations/webhook-dispatcher';
-import { chatUserErased } from './features/chat/channels/user-hooks';
+import { composition } from './composition';
 import { mailMissedMessages } from './features/chat/notifications/missed-mail';
 import { sendMessage } from './features/chat/messages/messages';
 import { purgeRetention } from './features/chat/messages/retention-purge';
@@ -1297,6 +1297,17 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  work_item_followers: ofAda('work_item_followers', async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({ id: item, workspace_id: world.workspaceId, title: 'followed', created_by: null })
+      .execute();
+    await db
+      .insertInto('work_item_followers')
+      .values({ workspace_id: world.workspaceId, item_id: item, user_id: world.adaId })
+      .execute();
+  }),
   thread_follows: ofAda('thread_follows', async (db, world) => {
     await db
       .insertInto('thread_follows')
@@ -1464,6 +1475,23 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
         workspace_id: world.workspaceId,
         title: 'a work item',
         created_by: world.adaId,
+      })
+      .execute();
+  }),
+  work_item_comments: by('work_item_comments', 'author_id', adas, async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({ id: item, workspace_id: world.workspaceId, title: 'commented', created_by: null })
+      .execute();
+    await db
+      .insertInto('work_item_comments')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        item_id: item,
+        author_id: world.adaId,
+        body: 'a comment',
       })
       .execute();
   }),
@@ -2277,7 +2305,8 @@ describe('integration: what TABLE_LIFECYCLE decides is what the code does', () =
         clock,
         { userId: world.adaId, sessionId: world.sessionId },
         world.adaUsername,
-        chatUserErased(),
+        // Every bundled module's hook, as the product erases: chat's and projects' (its follows are `deleted`, D-366).
+        composition.userErased,
       );
 
       const left: Record<Table, number> = {};

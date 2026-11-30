@@ -172,7 +172,10 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       </div>
       {places.length > 0 || core ? (
         <>
-          <hr className="mx-2 my-2 self-stretch border-0 border-t-hairline border-nav-border" />
+          <div
+            role="separator"
+            className="mx-2 my-2 self-stretch border-t-hairline border-nav-border"
+          />
           <div className="flex flex-col items-center gap-2">
             {places.map(({ module, entry }) => (
               <RailItem key={`${module}.${entry.route}`} entry={entry} />

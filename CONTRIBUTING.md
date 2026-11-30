@@ -317,6 +317,8 @@ What belongs here is the discipline around them:
   screenshots, which you then look at before committing (they depend on the machine's fonts).
   `bun run test:modules-none` serves the same seeded world with `MODULES=none` and drives one spec in a real browser (no chat
   route asked for, no chat screen drawn, no console error); CI runs it beside the suite in each project (D-250).
+  `bun run test:modules-projects` does the same with `MODULES=projects`: one product door, the Overview as the front door,
+  Updates and the find from the core, and no route of chat asked for; CI runs it beside the other.
   `PURLAY_E2E_ENGINES=webkit` (or `firefox`, or both) adds Safari's or Firefox's engine to a run, and
   `PURLAY_E2E_PROJECT=webkit` runs WebKit alone, as CI's `webkit` job does after `bun run test:e2e:install:webkit`
   (Firefox is opt in only); screenshots are ignored and each engine's known limits are skipped in the test,

@@ -25,7 +25,7 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
       <Link
         to="projectsNone"
         params={{ slug: workspace.slug }}
-        className="inline-flex items-center gap-1 rounded-sm text-accent-text underline-offset-2 hover:underline"
+        className="inline-flex items-center gap-1 rounded-sm text-accent-text hover:underline"
       >
         <Icon name="task-list" size="sm" />
         {t('projects.overview.noProject', { count })}

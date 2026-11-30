@@ -92,7 +92,7 @@ export const ViewSwitch = ({
                   go(to);
                 }}
                 className={cn(
-                  '-mb-px inline-flex h-control items-center gap-1 border-b-marker px-3 text-label transition-colors duration-hover ease-standard max-narrow:h-touch',
+                  'inline-flex h-control items-center gap-1 border-b-marker px-3 text-label transition-colors duration-hover ease-standard max-narrow:h-touch',
                   selected
                     ? 'border-accent text-ink'
                     : 'border-transparent text-ink-muted hover:text-ink',

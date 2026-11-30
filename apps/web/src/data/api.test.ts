@@ -1078,6 +1078,33 @@ describe('the endpoints', () => {
     ]);
   });
 
+  test('the workspace find: the words in the query, the groups decoded', async () => {
+    const answer = {
+      groups: [
+        {
+          source: 'projects',
+          hits: [
+            {
+              id: ID,
+              title: 'İş planı',
+              excerpt: null,
+              at: WHEN,
+              target: { type: 'work_item', itemId: ID },
+            },
+          ],
+          more: false,
+        },
+      ],
+      skipped: [{ source: 'messages', reason: 'off' }],
+      partial: false,
+    };
+    const found = harness(answer);
+    expect(await found.api.find(ID, 'iş planı')).toEqual(answer);
+    expect(found.calls.map((c) => c.url)).toEqual([
+      `/api/workspaces/${ID}/find?q=i%C5%9F+plan%C4%B1`,
+    ]);
+  });
+
   test('Shared carries link filters, the opaque cursor and cancellation through the authenticated HTTP boundary', async () => {
     const page: SharedPage = {
       data: [

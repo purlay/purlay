@@ -64,6 +64,14 @@ describe('the projects endpoints', () => {
     ]);
   });
 
+  test('one item is read at its own path with GET', async () => {
+    const one = harness(item);
+    expect(await one.api.workItem(ID, ITEM)).toEqual(item);
+    expect(one.calls).toEqual([
+      { method: 'GET', url: `/api/workspaces/${ID}/work-items/${ITEM}`, body: undefined },
+    ]);
+  });
+
   test('an item is made with POST, changed with PATCH and deleted with DELETE at its own path', async () => {
     const make = harness(item, 201);
     expect(await make.api.createWorkItem(ID, { title: 'İş planı' })).toEqual(item);

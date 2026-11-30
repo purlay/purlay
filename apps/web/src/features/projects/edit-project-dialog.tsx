@@ -18,7 +18,6 @@ import { Checkbox } from '../../ui/checkbox';
 import { cn } from '../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../ui/flip';
 import { useReducedMotion } from '../../ui/reduced-motion';
-import { Select } from '../../ui/select';
 import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
@@ -102,8 +101,8 @@ const ShapeList = ({
               className="h-small min-w-0 flex-1 rounded-segment bg-transparent px-2 text-row text-ink transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus focus:outline-none max-narrow:h-touch"
             />
             {kind === 'statuses' ? (
-              <Select
-                className={cn(fieldClasses, 'h-small w-auto text-control')}
+              <select
+                className="h-small shrink-0 cursor-pointer rounded-md border-hairline border-table-border bg-field px-2 text-control font-normal text-ink transition duration-hover ease-standard focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none max-narrow:h-touch"
                 aria-label={t('projects.panel.status')}
                 value={row.category}
                 onChange={(event) => {
@@ -115,7 +114,7 @@ const ShapeList = ({
               >
                 <option value="open">{t('projects.edit.category.open')}</option>
                 <option value="done">{t('projects.edit.category.done')}</option>
-              </Select>
+              </select>
             ) : (
               <label className="flex items-center gap-1-5 text-meta text-ink-tertiary">
                 <Checkbox

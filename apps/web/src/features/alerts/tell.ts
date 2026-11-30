@@ -8,7 +8,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 import type { Channel, Notification, Workspace } from '@purlay/types';
-import type { Api } from '../../data/api';
+import type { ShellApi } from '../../data/api';
 import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
 import { href } from '../../router/routes';
@@ -20,7 +20,7 @@ import { newestFor, summaryTag, tagOf, type Plan } from './decide';
 export interface Telling {
   readonly plan: Exclude<Plan, { readonly kind: 'none' }>;
   readonly client: QueryClient;
-  readonly api: Api;
+  readonly api: ShellApi;
   readonly workspace: Pick<Workspace, 'id' | 'slug' | 'name'>;
   readonly me: string;
   readonly channels: readonly Channel[];

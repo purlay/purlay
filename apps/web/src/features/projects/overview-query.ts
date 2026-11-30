@@ -11,7 +11,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import type { ProjectOverview, ProjectPage } from '@purlay/types';
-import { useApi } from '../../data/api-provider';
+import { useProjectsApi } from './projects-api';
 import { codeOf, useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import { keys } from '../../data/keys';
@@ -19,7 +19,7 @@ import { useWorkspace } from '../shell/workspace';
 import { useToday } from './today';
 
 export const useProjectOverview = (): UseQueryResult<ProjectOverview> => {
-  const api = useApi();
+  const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const today = useToday();
   return useQuery({
@@ -48,7 +48,7 @@ export const useOverviewFailure = (): ((failure: unknown) => string) => {
 export const useArchivedProjects = (
   enabled: boolean,
 ): UseInfiniteQueryResult<InfiniteData<ProjectPage, string | undefined>> => {
-  const api = useApi();
+  const api = useProjectsApi();
   const { workspace } = useWorkspace();
   return useInfiniteQuery({
     queryKey: keys.archivedProjects(workspace.id),

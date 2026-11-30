@@ -11,7 +11,7 @@ import { Suspense, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkItem, WorkspaceMember } from '@purlay/types';
 import { Icon } from '../../components/icon';
-import { useApi } from '../../data/api-provider';
+import { useProjectsApi } from './projects-api';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -77,7 +77,7 @@ const OpenedItem = ({
   readonly onInProject?: (projectId: string) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const api = useApi();
+  const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const describe = useDescribeFailure();
   const section = useRef<HTMLElement>(null);

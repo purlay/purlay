@@ -24,7 +24,7 @@ import type {
   Message,
   Workspace,
 } from '@purlay/types';
-import type { Api } from './api';
+import type { ShellApi } from './api';
 import {
   allChannelsRead,
   channelAdded,
@@ -85,7 +85,7 @@ export interface Actions {
 }
 
 export const createActions = (
-  api: Api,
+  api: ShellApi,
   client: QueryClient,
   storage: ClientStorage | null = null,
   // The guess painted before the server answers is replaced by the server's own time.

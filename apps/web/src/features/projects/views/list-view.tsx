@@ -20,7 +20,7 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import { Icon } from '../../../components/icon';
-import { useApi } from '../../../data/api-provider';
+import { useProjectsApi } from '../projects-api';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
@@ -44,7 +44,7 @@ interface EditFormProps {
 const EditForm = ({ item, members, onDone }: EditFormProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const { workspace } = useWorkspace();
-  const api = useApi();
+  const api = useProjectsApi();
   const change = useChange();
   const bodyId = useId();
   const assigneeId = useId();
@@ -277,7 +277,7 @@ const Row = ({
 }: RowProps): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const api = useApi();
+  const api = useProjectsApi();
   const change = useChange();
   const [asking, setAsking] = useState(false);
   const row = useRef<HTMLLIElement>(null);

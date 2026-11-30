@@ -21,7 +21,7 @@ import {
 } from '@tanstack/react-query';
 import type { WorkItemPage } from '@purlay/types';
 import { Icon } from '../../components/icon';
-import { useApi } from '../../data/api-provider';
+import { useProjectsApi } from './projects-api';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
@@ -69,7 +69,7 @@ const useWorkItems = (
   workspaceId: string,
   filter: Filter,
 ): UseInfiniteQueryResult<InfiniteData<WorkItemPage>> => {
-  const api = useApi();
+  const api = useProjectsApi();
   return useInfiniteQuery({
     queryKey: pagesKey(workspaceId, filter),
     queryFn: ({ pageParam, signal }) =>
@@ -90,7 +90,7 @@ const useWorkItems = (
 const NewWorkItem = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const api = useApi();
+  const api = useProjectsApi();
   const change = useChange();
   const field = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');

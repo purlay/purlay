@@ -5,10 +5,13 @@
  * the real tree with an `Api` it wrote by hand and a screen cannot reach the network
  * by another door. The default is the browser's `fetch` on the same origin — one
  * origin in development as in production (D-61).
+ *
+ * A module's client is not built here: the module builds it from `useApiSource()` when its chunk loads, so its endpoints
+ * and their schemas stay out of the first page (`useProjectsApi`). A test's hand-written `Api` serves both.
  */
 import { createContext, useContext, useMemo, useRef, useCallback } from 'react';
-import { createApi, type Api } from './api';
-import { createHttp } from './http';
+import { createApi, type Api, type ShellApi } from './api';
+import { createHttp, type Http } from './http';
 import { QueryClientContext } from '@tanstack/react-query';
 import { workspaceAccessRequired } from './access-change';
 import { useRoute } from '../router/router-provider';
@@ -16,7 +19,15 @@ import { contentWorkspaceSlug } from '../router/routes';
 import { keys } from './keys';
 import type { MeResponse } from '@purlay/types';
 
-const ApiContext = createContext<Api | null>(null);
+/**
+ * Where the clients come from: the `Http` the shell made, from which a module builds its own; or the `Api` a test wrote,
+ * which already holds every module's methods.
+ */
+export type ApiSource =
+  | { readonly kind: 'http'; readonly api: ShellApi; readonly http: Http }
+  | { readonly kind: 'given'; readonly api: Api };
+
+const ApiContext = createContext<ApiSource | null>(null);
 
 export const ApiProvider = ({
   api,
@@ -28,34 +39,38 @@ export const ApiProvider = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const client = useContext(QueryClientContext);
-  const value = useMemo(
-    () =>
-      api ??
-      createApi(
-        createHttp(
-          (input, init) => fetch(input, init),
-          undefined,
-          undefined,
-          (error) => {
-            if (
-              client !== undefined &&
-              error.code === 'WORKSPACE_ACCESS_REQUIRED' &&
-              error.workspaceId !== null
-            )
-              workspaceAccessRequired(client, error.workspaceId);
-          },
-          activeWorkspace,
-        ),
-      ),
-    [api, client, activeWorkspace],
-  );
+  const value = useMemo((): ApiSource => {
+    if (api !== undefined) return { kind: 'given', api };
+    const http = createHttp(
+      (input, init) => fetch(input, init),
+      undefined,
+      undefined,
+      (error) => {
+        if (
+          client !== undefined &&
+          error.code === 'WORKSPACE_ACCESS_REQUIRED' &&
+          error.workspaceId !== null
+        )
+          workspaceAccessRequired(client, error.workspaceId);
+      },
+      activeWorkspace,
+    );
+    return { kind: 'http', api: createApi(http), http };
+  }, [api, client, activeWorkspace]);
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>;
 };
 
-export const useApi = (): Api => {
-  const api = useContext(ApiContext);
-  if (api === null) throw new Error('useApi was called outside an ApiProvider');
-  return api;
+/** Where the clients come from, for a module that builds its own (`useProjectsApi`). */
+export const useApiSource = (): ApiSource => {
+  const source = useContext(ApiContext);
+  if (source === null) throw new Error('useApiSource was called outside an ApiProvider');
+  return source;
+};
+
+export const useApi = (): ShellApi => {
+  const source = useContext(ApiContext);
+  if (source === null) throw new Error('useApi was called outside an ApiProvider');
+  return source.api;
 };
 
 /** Browser-only assembly seam. Navigation changes the reader, never the stable API/engine identity. */

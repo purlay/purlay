@@ -14,7 +14,7 @@ import type {
   ScheduledMessage,
   SharedPage,
 } from '@purlay/types';
-import { createApi, type Api } from './api';
+import { createApi, type ShellApi } from './api';
 import { ApiError } from './errors';
 import { createHttp, type UploadRequest } from './http';
 
@@ -63,7 +63,7 @@ interface Call {
   body: unknown;
 }
 
-const harness = (body: unknown): { api: Api; calls: Call[] } => {
+const harness = (body: unknown): { api: ShellApi; calls: Call[] } => {
   const calls: Call[] = [];
   const fetchFn = ((url: string, init: RequestInit) => {
     calls.push({
@@ -222,77 +222,6 @@ describe('the endpoints', () => {
     await remove.api.deleteSearch(ID, ID);
     expect(remove.calls[0]?.method).toBe('DELETE');
     expect(remove.calls[0]?.url).toBe(`/api/workspaces/${ID}/saved-searches/${ID}`);
-  });
-  test('the projects module’s four work-item endpoints, each at its path with its method and body, decoded and refused', async () => {
-    const item = {
-      id: ID,
-      title: 'Fix it',
-      body: '',
-      state: 'open' as const,
-      assigneeId: null,
-      createdBy: ID,
-      createdAt: WHEN,
-      updatedAt: WHEN,
-      projectId: null,
-      typeId: null,
-      statusId: null,
-      parentId: null,
-      dueOn: null,
-    };
-    const list = harness({ data: [item], nextCursor: ID });
-    expect((await list.api.workItems(ID)).data).toEqual([item]);
-    expect(list.calls[0]).toMatchObject({ method: 'GET', url: `/api/workspaces/${ID}/work-items` });
-    const narrowed = harness({ data: [], nextCursor: null });
-    await narrowed.api.workItems(ID, { project: 'none', state: 'done', before: ID });
-    expect(narrowed.calls[0]?.url).toBe(
-      `/api/workspaces/${ID}/work-items?project=none&state=done&before=${ID}`,
-    );
-
-    const make = harness(item);
-    expect(await make.api.createWorkItem(ID, { title: 'Fix it' })).toEqual(item);
-    expect(make.calls[0]).toEqual({
-      method: 'POST',
-      url: `/api/workspaces/${ID}/work-items`,
-      body: { title: 'Fix it' },
-    });
-    const change = harness({ ...item, state: 'done' });
-    expect((await change.api.updateWorkItem(ID, ID, { state: 'done' })).state).toBe('done');
-    expect(change.calls[0]).toEqual({
-      method: 'PATCH',
-      url: `/api/workspaces/${ID}/work-items/${ID}`,
-      body: { state: 'done' },
-    });
-    const remove = harness(null);
-    await remove.api.deleteWorkItem(ID, ID);
-    expect(remove.calls[0]).toMatchObject({
-      method: 'DELETE',
-      url: `/api/workspaces/${ID}/work-items/${ID}`,
-    });
-
-    // A refusal is an ApiError carrying the server's code, and a body that is no item is refused too.
-    const refusing = createApi(
-      createHttp(() =>
-        Promise.resolve(
-          new Response(
-            JSON.stringify({ error: { code: 'WORK_ITEMS_LIMIT', message: 'full', details: {} } }),
-            { status: 409 },
-          ),
-        ),
-      ),
-    );
-    const failure = await refusing.createWorkItem(ID, { title: 'x' }).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    expect(failure).toBeInstanceOf(ApiError);
-    expect((failure as ApiError).code).toBe('WORK_ITEMS_LIMIT');
-    const malformed = harness({ id: ID });
-    expect(
-      await malformed.api.updateWorkItem(ID, ID, { title: 'x' }).then(
-        () => 'taken',
-        () => 'refused',
-      ),
-    ).toBe('refused');
   });
   test('identity and workspaces', async () => {
     const me = harness({

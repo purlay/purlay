@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   BUDGET_BYTES,
+  LAZY_CHUNK_BYTES,
   MODULE_BYTES,
   SHELL_BYTES,
   describeReport,
@@ -30,7 +31,7 @@ import {
   shapeProblems,
   webModules,
 } from './budget-web';
-import { webImports } from './web-imports';
+import { staticClosure, webImports } from './web-imports';
 
 const FEATURES_DIRECTORY = join(import.meta.dirname, '..', 'apps', 'web', 'src', 'features');
 /** The client's import graph, read once for the file: reading it is what costs, and every test but one is about the judging. */
@@ -322,6 +323,7 @@ describe("where each module's code is", () => {
       'features/projects/overview-query.ts',
       'features/projects/overview-screen.tsx',
       'features/projects/overview-table.tsx',
+      'features/projects/projects-api.ts',
       'features/projects/projects-sidebar.tsx',
       'features/projects/today.ts',
       'features/projects/views/item-views.ts',
@@ -422,6 +424,65 @@ describe("where each module's code is", () => {
     expect(
       problems.some((problem) => problem.includes("the odd module's manifest does not load")),
     ).toBe(true);
+  });
+
+  test("projects' client is not reached from the first page: the shell's static imports hold neither its screens nor its endpoints", () => {
+    const shell = staticClosure(GRAPH, ['main.tsx']);
+    const projects = webModules().find((module) => module.id === 'projects');
+    expect(projects).toBeDefined();
+    const held = [...(projects === undefined ? [] : screenSources(projects, GRAPH))].filter(
+      (file) => shell.has(file),
+    );
+    expect(held).toEqual([]);
+    expect(shell.has('data/endpoints/projects.ts')).toBe(false);
+    // The manifest is the shell's to read, and stays in it.
+    expect(shell.has('features/projects/manifest.ts')).toBe(true);
+  });
+
+  test('each lazy chunk of a module with chunk bounds has one: a chunk without one, or over it, is named', () => {
+    const bounds = LAZY_CHUNK_BYTES['projects'] ?? {};
+    const [named] = Object.keys(bounds);
+    expect(named).toBeDefined();
+    const lazy = (
+      name: string,
+      body: string | Buffer,
+      source: string,
+    ): Record<string, string | Buffer> => ({
+      [`assets/${name}-abcdefgh.js`]: body,
+      [`assets/${name}-abcdefgh.js.map`]: JSON.stringify({
+        sources: [`../../src/${source}`],
+        sourcesContent: ['x'],
+      }),
+    });
+    const bounded = named ?? '';
+    expect(
+      problemsOf({ ...aShell([]), ...lazy(bounded, 'x', 'features/projects/overview-table.tsx') }),
+    ).toEqual([]);
+    const unbounded = problemsOf({
+      ...aShell([]),
+      ...lazy('a-new-view', 'x', 'features/projects/overview-table.tsx'),
+    });
+    expect(unbounded).toHaveLength(1);
+    expect(unbounded[0]).toContain('assets/a-new-view-abcdefgh.js');
+    expect(unbounded[0]).toContain('no bound in LAZY_CHUNK_BYTES');
+    const over = problemsOf({
+      ...aShell([]),
+      ...lazy(
+        bounded,
+        incompressible((bounds[bounded] ?? 0) + 2_000),
+        'features/projects/overview-table.tsx',
+      ),
+    });
+    expect(over).toHaveLength(1);
+    expect(over[0]).toContain(`over its ${((bounds[bounded] ?? 0) / 1024).toFixed(2)} KB bound`);
+    // A chunk of chat's, which bounds its entry only, and a chunk of nobody's are not asked for one.
+    expect(
+      problemsOf({
+        ...aShell([]),
+        ...lazy('emoji-grid', 'x', 'features/chat/composer/composer.tsx'),
+        ...lazy('vendor', 'x', 'ui/button.tsx'),
+      }),
+    ).toEqual([]);
   });
 
   test('the shell bound sits under the backstop', () => {

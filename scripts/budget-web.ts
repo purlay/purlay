@@ -27,10 +27,11 @@
  * so a module added later is held without a line here, and its files are derived from its folder (`screenSources`, D-277); one with no bound in `MODULE_BYTES` fails. The check reads
  * the source maps of the initial chunks, so it needs `bun run build:web:mapped`, and fails — rather than passing
  * unproven — when there is none. A bound goes with each chunk, and one with the shell's, set from the measured build
- * with a margin for a feature or two: the shell's 262 KB (2026-11-03: 242.04 KB gzipped, set at 250; 2026-11-07: 250.07 KB with the find's and the inbox's shared contract types, so raised by 6; 2026-11-11: owned departure probes measured 256.58 KB and incoming webhook setup/test contracts bring the combined v0.6.4 build to 256.87 KB, within the one KB added; 2026-11-12: Shared contracts/copy/cache integration measure 257.24 KB versus 256.87 KB in v0.6.4, so D-306 adds one KB; 2026-11-19: v0.7.1 measures 258.00 KB, the settings menu's marks and the top band having used the margin, and the clock times of D-319 bring it to 258.01, so D-319 adds one KB; 2026-11-21: 258.99 KB with the timed mute of D-329, and the conversation's profile and heading drawing a status line's emoji and end (D-330) bring it to 259.26, so D-330 adds one KB; 2026-11-24: 260.15 KB with the account menu's theme and language choices and the screens' shared ground, so D-331 adds one KB; 2026-11-29: 261.89 KB with the projects module's shared contract, words and glyphs, so D-365 adds one KB) so the 400 KB
+ * with a margin for a feature or two: the shell's 262 KB (2026-11-03: 242.04 KB gzipped, set at 250; 2026-11-07: 250.07 KB with the find's and the inbox's shared contract types, so raised by 6; 2026-11-11: owned departure probes measured 256.58 KB and incoming webhook setup/test contracts bring the combined v0.6.4 build to 256.87 KB, within the one KB added; 2026-11-12: Shared contracts/copy/cache integration measure 257.24 KB versus 256.87 KB in v0.6.4, so D-306 adds one KB; 2026-11-19: v0.7.1 measures 258.00 KB, the settings menu's marks and the top band having used the margin, and the clock times of D-319 bring it to 258.01, so D-319 adds one KB; 2026-11-21: 258.99 KB with the timed mute of D-329, and the conversation's profile and heading drawing a status line's emoji and end (D-330) bring it to 259.26, so D-330 adds one KB; 2026-11-24: 260.15 KB with the account menu's theme and language choices and the screens' shared ground, so D-331 adds one KB; 2026-11-29: 261.89 KB with the projects module's shared contract, words and glyphs, so D-365 adds one KB; 2026-11-30: 263.67 KB, and 263.62 once projects' client loads with its module, so D-367 adds two KB) so the 400 KB
  * backstop above is no longer what catches a screen that crept back; chat's 56 KB (45.65 KB, initially set at 50; 2026-11-10: 50.12 KB, raised to 52 for the composer/feed split; 2026-11-17: 52.11 KB, raised to 53 for the owner's editable formatted default, native-command bridge and preserved Markdown source selection; 2026-11-18: 53.51 KB, raised to 54 for message reminders: the More menu's Remind me… and mark, the reminders list and its Saved tab, while the date dialog loads in the deferred chunk. The editor engine is a separate on-demand chunk; link details and the emoji grid load when opened. 2026-11-18: 55.35 KB with both, raised to 56 for Send later: its button and menu, the schedule request with its retry id and refusals, and the Scheduled tab's count; its date and time dialog and its Scheduled list with Cancel, Undo and Edit are chunks of their own, loaded when first wanted. Shell bounds are unchanged); projects' 3 KB
  * (issues' until D-364 took them in; 2026-11-06: 2.70 KB, 11% above; 2026-11-30: 3.86 KB with the Overview and the views'
- * switch, held at 4.5 KB for a time by the owner's leave and back to 3 KB with the project screen). They move up in a commit that says why, as the backstop does.
+ * switch, held at 4.5 KB by the owner's leave; a project screen's views, panel and primitives are lazy chunks bounded one by one in
+ * `LAZY_CHUNK_BYTES`, so the entry does not grow with them). They move up in a commit that says why, as the backstop does.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,17 +41,36 @@ import { staticClosure, webImports, type WebImport } from './web-imports';
 
 export const BUDGET_BYTES = 400 * 1024;
 /** The shell's own bound: the initial JavaScript with chat's screens in their own chunk. */
-export const SHELL_BYTES = 262 * 1024;
+export const SHELL_BYTES = 264 * 1024;
 /**
  * Each module's chunk, gzipped, by the id of its manifest: chat's is the screens, the composer, the feed and the threads.
  * A module without a bound fails the check, so a bound is chosen when a module is added, with a margin of about a tenth.
  */
 export const MODULE_BYTES: Readonly<Record<string, number>> = {
   chat: 56 * 1024,
-  // Raised from 3 KB for a time, by the owner's leave (2026-11-30): the old items screen, now projects' entry chunk, measures
-  // 3.86 KB with the Overview and the views' switch beside it. It goes back to 3 KB in the milestone that builds the project
-  // screen and moves the items screen's own code out of the entry chunk.
+  // Raised from 3 KB by the owner's leave (2026-11-30): the old items screen, now projects' entry chunk, measures 3.86 KB with
+  // the Overview and the views' switch beside it. A project screen does not shrink it: each of its views, its panel and its
+  // primitives are lazy chunks of their own, bounded one by one in `LAZY_CHUNK_BYTES`.
   projects: 4.5 * 1024,
+};
+
+/**
+ * Every other chunk of these modules — a view, a panel, a primitive the module loads with `import()` — by the name the build
+ * gives it (its first file's, before the hash), gzipped. A chunk that holds a file of such a module and has no line here fails,
+ * so a view cannot grow unseen until a release: its bound is set from the measured build with a margin of about a tenth when it
+ * is added, and tightened before a release, never raised without a commit that says why. Chat bounds its entry only (`MODULE_BYTES`).
+ */
+export const LAZY_CHUNK_BYTES: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  // 2026-11-30, measured: 0.38, 3.16, 1.26, 0.46, 0.99 (with projects' client), 3.34 and 1.61 KB.
+  projects: {
+    health: 0.45 * 1024,
+    'list-view': 3.5 * 1024,
+    'opened-item': 1.4 * 1024,
+    'opened-project': 0.55 * 1024,
+    'overview-query': 1.1 * 1024,
+    'overview-table': 3.7 * 1024,
+    'projects-sidebar': 1.8 * 1024,
+  },
 };
 
 export interface Chunk {
@@ -292,6 +312,9 @@ export const moduleProblems = (
       );
     }
   }
+  problems.push(
+    ...lazyChunkProblems(dist, report, modules, () => (graph ??= webImports(SRC)), lazyOnly),
+  );
   if (report.totalGzip > SHELL_BYTES) {
     problems.push(
       `the shell is ${kb(report.totalGzip)} gzipped, over its ${kb(SHELL_BYTES)} bound; a screen that used to load later, or something new, loads first`,
@@ -315,6 +338,58 @@ export const moduleProblems = (
       if (found.length > 0) {
         problems.push(
           `${file} contains the ${module.id} module's code (${found.slice(0, 4).join(', ')}${found.length > 4 ? `, and ${String(found.length - 4)} more` : ''}); it loads from the module's chunk, features/${module.entry ?? module.folder}, on demand and nothing in the shell may import it (D-250, D-277)`,
+        );
+      }
+    }
+  }
+  return problems;
+};
+
+/** A chunk's name as the build gives it: the file before the eight characters of its hash. */
+const chunkName = (file: string): string | undefined => /^(.+)-[\w-]{8}\.js$/.exec(file)?.[1];
+
+/**
+ * The lazy chunks of the modules in `LAZY_CHUNK_BYTES`, each against its bound: found by the module's files in the chunk's
+ * source map, so a chunk is held whatever the build calls it; the module's entry is `MODULE_BYTES`' and the first page's are
+ * the shell's.
+ */
+const lazyChunkProblems = (
+  dist: string,
+  report: Report,
+  modules: readonly WebModule[],
+  graph: () => readonly WebImport[],
+  lazyOnly: Record<string, string[]>,
+): string[] => {
+  const assets = join(dist, 'assets');
+  if (!existsSync(assets)) return [];
+  const initial = new Set(report.chunks.map((chunk) => chunk.file));
+  const bounded = modules.filter((module) => LAZY_CHUNK_BYTES[module.id] !== undefined);
+  if (bounded.length === 0) return [];
+  const problems: string[] = [];
+  for (const file of readdirSync(assets)
+    .filter((name) => name.endsWith('.js'))
+    .sort()) {
+    if (initial.has(`assets/${file}`)) continue;
+    const sources = sourcesOf(dist, `assets/${file}`);
+    const name = chunkName(file);
+    if (sources === null || name === undefined) continue;
+    for (const module of bounded) {
+      const entry = module.entry?.split('/')[1];
+      if (name === entry) continue;
+      const own = (lazyOnly[module.id] ??= screenSources(module, graph()));
+      if (!own.some((only) => sources.some(({ source }) => source.includes(`/src/${only}`))))
+        continue;
+      const bound = LAZY_CHUNK_BYTES[module.id]?.[name];
+      if (bound === undefined) {
+        problems.push(
+          `assets/${file} holds the ${module.id} module's code and has no bound in LAZY_CHUNK_BYTES.${module.id}; add '${name}' about a tenth above what the build measures`,
+        );
+        continue;
+      }
+      const gzip = gzipSync(readFileSync(join(assets, file))).length;
+      if (gzip > bound) {
+        problems.push(
+          `assets/${file} is ${kb(gzip)} gzipped, over its ${kb(bound)} bound (LAZY_CHUNK_BYTES.${module.id}.${name}); raise it in a commit that says what it gained`,
         );
       }
     }

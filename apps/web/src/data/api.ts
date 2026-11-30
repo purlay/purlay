@@ -5,6 +5,10 @@
  * for each domain, so a path that is wrong is wrong in one place and a shape the server changes fails the
  * response check there, not three screens away. Each method returns what the contract says and throws an
  * `ApiError` — it never returns half of a response. This file is the one door the rest of the client uses.
+ *
+ * **The shell builds `ShellApi`; a module's client loads with the module.** Projects' endpoints and their schemas are not
+ * in the first page: the module builds its client from the same `Http` when its chunk loads (`useProjectsApi`). `Api`
+ * is both together, the surface a test fakes by hand in one object.
  */
 import type { Http } from './http';
 import {
@@ -28,7 +32,7 @@ import { createScheduledApi, type ScheduledApi } from './endpoints/scheduled';
 import { createIncidentsApi, type IncidentsApi } from './endpoints/incidents';
 import { createSearchApi, type SearchApi } from './endpoints/search';
 import { createRemindersApi, type RemindersApi } from './endpoints/reminders';
-import { createProjectsApi, type ProjectsApi } from './endpoints/projects';
+import type { ProjectsApi } from './endpoints/projects';
 import { createNotificationsApi, type NotificationsApi } from './endpoints/notifications';
 import { createGitHubApi, type GitHubApi } from './endpoints/github';
 import { createAccountApi, type AccountApi } from './endpoints/account';
@@ -37,7 +41,8 @@ import { createCompanyIdentityApi, type CompanyIdentityApi } from './endpoints/c
 
 export type { SetupStatusAnswer } from './endpoints/server';
 
-export interface Api
+/** What the shell builds and `useApi` hands out: every endpoint but those a module's chunk brings. */
+export interface ShellApi
   extends
     ServerApi,
     WorkspacesApi,
@@ -48,7 +53,6 @@ export interface Api
     IncidentsApi,
     SearchApi,
     RemindersApi,
-    ProjectsApi,
     NotificationsApi,
     GitHubApi,
     AccountApi,
@@ -58,7 +62,10 @@ export interface Api
     WorkspaceProvisioningApi,
     WorkspaceDirectoryApi {}
 
-export const createApi = (http: Http): Api => ({
+/** The shell's endpoints and the modules' clients together: what a test hands the provider, faked by hand. */
+export interface Api extends ShellApi, ProjectsApi {}
+
+export const createApi = (http: Http): ShellApi => ({
   ...createServerApi(http),
   ...createWorkspacesApi(http),
   ...createInvitationsApi(http),
@@ -68,7 +75,6 @@ export const createApi = (http: Http): Api => ({
   ...createIncidentsApi(http),
   ...createSearchApi(http),
   ...createRemindersApi(http),
-  ...createProjectsApi(http),
   ...createNotificationsApi(http),
   ...createGitHubApi(http),
   ...createAccountApi(http),

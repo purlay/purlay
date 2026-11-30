@@ -147,6 +147,26 @@ describe('the projects endpoints', () => {
     );
   });
 
+  test('a 409 keeps its status and its code, so a screen can say which limit or which gate', async () => {
+    const full = harness(
+      {
+        error: {
+          code: 'STAGE_HAS_OPEN_ITEMS',
+          message: 'open',
+          details: { open: 2, container: true },
+        },
+      },
+      409,
+    );
+    const failure = await full.api.updateWorkItem(ID, ITEM, { state: 'done' }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).code).toBe('STAGE_HAS_OPEN_ITEMS');
+    expect((failure as ApiError).status).toBe(409);
+  });
+
   test('an answer that is not the contract’s is refused, and a refusal of the server is an ApiError with its code', async () => {
     const odd = await harness({ data: [{ id: 'not-an-id' }], nextCursor: null })
       .api.workItems(ID)

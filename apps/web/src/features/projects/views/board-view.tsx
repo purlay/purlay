@@ -488,6 +488,15 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     cards.current.get(itemId)?.focus();
   };
 
+  // A card moved from the keyboard is drawn anew in its new column: the focus follows it there, so the keys carry on from it.
+  const following = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const itemId = following.current;
+    if (itemId === null) return;
+    following.current = null;
+    work.focusItem.current?.(itemId);
+  });
+
   // The roving tab stop: the focused card, or the first card of the board.
   const firstCard = statuses
     .map((status) => columns.get(status.id)?.[0])
@@ -541,6 +550,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       const to = statuses[Number(event.key) - 1];
       if (to === undefined || to.id === item.statusId) return;
       event.preventDefault();
+      following.current = item.id;
       move(item, to);
     }
   };
@@ -650,8 +660,10 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           onKey(event, card);
         }}
         onPointerDown={(event) => {
-          // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's.
+          // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's, and so is
+          // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
           if (event.button !== 0 || event.pointerType === 'touch') return;
+          if (!event.currentTarget.contains(event.target as Node)) return;
           if (event.target instanceof Element && event.target.closest('button') !== null) return;
           dragged.current = false;
           press.current = {
@@ -661,7 +673,9 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             box: event.currentTarget.getBoundingClientRect(),
           };
         }}
-        onClick={() => {
+        onClick={(event) => {
+          // A choice in the card's menu bubbles here too: it is not a click on the card.
+          if (!event.currentTarget.contains(event.target as Node)) return;
           if (dragged.current) {
             dragged.current = false;
             return;

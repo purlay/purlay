@@ -317,6 +317,8 @@ describe("where each module's code is", () => {
       'features/projects/issues-redirect.tsx',
       'features/projects/item-change.ts',
       'features/projects/no-project-screen.tsx',
+      'features/projects/opened-item.tsx',
+      'features/projects/opened-project.tsx',
       'features/projects/overview-query.ts',
       'features/projects/overview-screen.tsx',
       'features/projects/projects-sidebar.tsx',

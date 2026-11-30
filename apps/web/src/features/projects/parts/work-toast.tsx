@@ -13,7 +13,7 @@ import { createToastStore, type Toast } from '../../../ui/toast';
 import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
-export interface WorkToastInput {
+interface WorkToastInput {
   readonly message: string;
   readonly detail?: string;
   /** The glyph at its start (check after a change, eye after following…); an error's is always the alert. */
@@ -59,7 +59,7 @@ export const useWorkToast = (): WorkToast => {
 };
 
 /** At most three at once: the oldest goes when a fourth comes. */
-export const WORK_TOAST_MAX = 3;
+const WORK_TOAST_MAX = 3;
 /** How long a toast takes to sink away (`duration-opening`). */
 const LEAVE_MS = 150;
 

@@ -13,7 +13,7 @@ import { WorkButton } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 /** One bar of a skeleton: 10px tall, round ends, the shimmer across it. */
-export const SkeletonBar = ({ className }: { readonly className?: string }): React.JSX.Element => (
+const SkeletonBar = ({ className }: { readonly className?: string }): React.JSX.Element => (
   <span
     aria-hidden="true"
     className={cn('skeleton-shimmer block h-2-5 rounded-check', className)}

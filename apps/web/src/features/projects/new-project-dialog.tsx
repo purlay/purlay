@@ -207,7 +207,7 @@ export const LeadPicker = ({
   );
 };
 
-export const NewProjectDialog = ({
+const NewProjectDialog = ({
   onClose,
 }: {
   readonly onClose: () => void;

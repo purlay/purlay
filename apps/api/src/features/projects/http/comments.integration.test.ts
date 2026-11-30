@@ -334,6 +334,32 @@ describe('integration: an item’s comments', () => {
     });
   });
 
+  test('its author fixes a comment that mentions somebody who has since left: the old mention stays, a new one is checked', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const [ada, bob, cem] = ['ada', 'bob', 'cem'].map((name) => who(world, name));
+      if (ada === undefined || bob === undefined || cem === undefined) throw new Error('no people');
+      const comment = (
+        await world.call('POST', world.comments, cem, { body: `${mention(bob)} bakar mısn?` })
+      ).body as WorkItemComment;
+      await db
+        .deleteFrom('workspace_members')
+        .where('workspace_id', '=', world.workspaceId)
+        .where('user_id', '=', bob.userId)
+        .execute();
+      const path = `/api/workspaces/${world.workspaceId}/work-item-comments/${comment.id}`;
+      const fixed = await world.call('PATCH', path, cem, { body: `${mention(bob)} bakar mısın?` });
+      expect(fixed.status).toBe(200);
+      // A newly added mention of somebody who is not here is still refused.
+      const stranger = await aSignedInUser(db, nextClock(), 'stranger2');
+      const refused = await world.call('PATCH', path, cem, {
+        body: `${mention(bob)} ve ${mention(stranger)} bakar mısın?`,
+      });
+      expect([refused.status, code(refused)]).toEqual([400, 'VALIDATION_FAILED']);
+      expect(ada.userId).toBeDefined();
+    });
+  });
+
   test('a finishing reason is neither edited nor deleted on its own, and is not counted against the item’s comments', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

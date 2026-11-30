@@ -115,19 +115,24 @@ export const commentPage = async (
   };
 };
 
-/** The mentions of a body, held to the bound and to members the item reaches, or the body refused. */
+/**
+ * The mentions of a body, held to the bound, and the ones not in `already` held to members the item reaches, or the body
+ * refused: an edit keeps a mention of somebody who has since left, as the words were written, and checks only what it adds.
+ */
 const requireMentions = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   body: string,
+  already: ReadonlySet<string> = new Set(),
 ): Promise<readonly string[]> => {
   const mentioned = mentionsIn(body);
   if (mentioned.length > MENTIONS_PER_COMMENT_MAX)
     throw invalid('body', `A comment mentions at most ${String(MENTIONS_PER_COMMENT_MAX)} people.`);
-  const reached = await whoReachTheItem(transaction, context.workspaceId, mentioned);
-  if (reached.length !== mentioned.length)
+  const added = mentioned.filter((id) => !already.has(id));
+  const reached = await whoReachTheItem(transaction, context.workspaceId, added);
+  if (reached.length !== added.length)
     throw invalid('body', 'Mention only members of this workspace who can see this item.');
-  return mentioned;
+  return added;
 };
 
 export const createComment = async (
@@ -233,9 +238,11 @@ export const updateComment = async (
     throw forbidden('Only the one who wrote a comment can change it.');
   // A save of what is there changes nothing, its time of edit included.
   if (row.body === body) return { comment: toComment(row), told: [] };
-  const before = new Set(mentionsIn(row.body));
-  const mentioned = (await requireMentions(transaction, context, body)).filter(
-    (id) => !before.has(id),
+  const mentioned = await requireMentions(
+    transaction,
+    context,
+    body,
+    new Set(mentionsIn(row.body)),
   );
   const updated = await transaction
     .updateTable('work_item_comments')

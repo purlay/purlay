@@ -43,7 +43,11 @@ test.describe('the inbox’s Updates', () => {
     }
     await (await railLink(page, 'Inbox')).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
-    await page.getByRole('button', { name: 'Updates' }).click();
+    // All holds the conversations; it says where the waiting update is rather than that nothing waits.
+    await expect(
+      page.getByRole('button', { name: '1 unread update is under Updates' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Updates', exact: true }).click();
 
     const row = page.getByRole('button', { name: /assigned you “Ship the bus”/ });
     await expect(row).toContainText('unread');

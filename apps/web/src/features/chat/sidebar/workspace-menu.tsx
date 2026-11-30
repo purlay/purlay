@@ -44,7 +44,6 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
  */
 const MARK_SIZES = {
   sm: 'size-avatar-sm rounded-md text-caption',
-  band: 'size-6 rounded-md text-caption',
   lg: 'size-avatar-lg rounded-lg text-label',
 } as const;
 
@@ -65,6 +64,20 @@ const WorkspaceMark = ({
   >
     {initialsOf(name)}
   </span>
+);
+
+/** The design's 14px chevron beside the workspace's name. */
+const RailChevron = (): React.JSX.Element => (
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    focusable="false"
+    className="size-3-5 fill-none stroke-current icon-stroke"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="m6 9 6 6 6-6" />
+  </svg>
 );
 
 export const WorkspaceMenu = (): React.JSX.Element => {
@@ -110,17 +123,14 @@ export const WorkspaceMenu = (): React.JSX.Element => {
           // heads the menu it opens. Hover tints the fill and nothing else (D-188); open takes the selected tone.
           <button
             type="button"
-            className="group flex h-row min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left transition-colors duration-hover ease-standard hover:bg-nav-hover data-[state=open]:bg-nav-selected max-narrow:h-touch"
+            className="-ml-1-5 flex min-w-0 items-center gap-1-5 rounded-md px-1-5 py-1 text-left text-workspace text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover data-[state=open]:bg-nav-selected max-narrow:h-touch"
           >
-            {/* A picture of the workspace, as an avatar's initials are, its edge on the rows' glyph column. */}
-            <WorkspaceMark name={workspace.name} size="band" />
-            <span className="min-w-0 flex-1 truncate text-body font-semibold text-nav-ink">
-              {workspace.name}
-            </span>
+            {/* The approved design (2026-11-30): the name and a chevron; the workspace's mark heads the rail beside it. */}
+            <span className="min-w-0 truncate">{workspace.name}</span>
             {/* The name is what is seen, so it is first in what is heard; then what it does. */}
             <VisuallyHidden> {t('sidebar.switch')}</VisuallyHidden>
-            <span className="text-nav-ink-muted transition-colors duration-hover ease-standard group-hover:text-accent-text">
-              <Icon name="switch" />
+            <span className="shrink-0 text-nav-ink-muted">
+              <RailChevron />
             </span>
           </button>
         }

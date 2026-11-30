@@ -163,6 +163,7 @@
   --spacing-3-25: var(--space-3-25);
   --spacing-3-5: var(--space-3-5);
   --spacing-4: var(--space-4);
+  --spacing-4-25: var(--space-4-25);
   --spacing-4-5: var(--space-4-5);
   --spacing-5: var(--space-5);
   --spacing-5-5: var(--space-5-5);
@@ -248,12 +249,14 @@
   --height-group-pill: var(--size-group-pill);
   --height-sub-row: var(--size-sub-row);
   --height-composer: var(--size-composer);
+  --container-tip: var(--size-tip);
   --breakpoint-narrow: 900px;
 
   /* Stroke widths */
   --border-width-hairline: var(--stroke-hairline);
   --outline-width-focus: var(--stroke-focus);
   --border-width-marker: var(--stroke-marker);
+  --border-width-check: var(--stroke-check);
 
   /* Stacking: z- */
   --z-index-sticky: var(--z-sticky);
@@ -794,4 +797,8 @@
 
 @utility icon-stroke {
   stroke-width: var(--stroke-icon);
+}
+
+@utility icon-stroke-heavy {
+  stroke-width: var(--stroke-icon-heavy);
 }

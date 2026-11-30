@@ -135,7 +135,7 @@ describe('a narrow window', () => {
     const panel = view.getByRole('dialog', { name: 'Workspace' });
     const settings = within(panel)
       .queryAllByRole('link')
-      .find((link) => link.textContent.trim() === 'Settings');
+      .find((link) => link.textContent.trim() === 'Search');
     expect(settings === undefined).toBe(false);
     act(() => {
       settings?.focus();

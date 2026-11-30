@@ -160,6 +160,7 @@ export const spacingTokens = [
   'space-3-25',
   'space-3-5',
   'space-4',
+  'space-4-25',
   'space-4-5',
   'space-5',
   'space-5-5',
@@ -293,6 +294,7 @@ export const sizeTokens = [
   'size-group-pill',
   'size-sub-row',
   'size-composer',
+  'size-tip',
 ] as const;
 
 export const zIndexTokens = [
@@ -308,6 +310,8 @@ export const borderWidthTokens = [
   'stroke-focus',
   'stroke-marker',
   'stroke-icon',
+  'stroke-icon-heavy',
+  'stroke-check',
 ] as const;
 
 export const durationTokens = [

@@ -41,10 +41,11 @@ const aRow = (n: number, name: string, health: Row['health']): Row => ({
   dueOn: null,
   date: null,
   daysOver: null,
-  openItems: 0,
+  openItems: health === 'done' ? 0 : 2,
   overdueItems: 0,
-  totalItems: 0,
-  doneItems: 0,
+  // A project in use has items: one with none is drawn as empty, whatever its health.
+  totalItems: 2,
+  doneItems: health === 'done' ? 2 : 0,
   finishedAt: null,
 });
 
@@ -103,7 +104,8 @@ const sidebarOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
 const projectNames = (view: Awaited<ReturnType<typeof renderApp>>): string[] =>
   within(within(sidebarOf(view)).getByRole('region', { name: /^(Projects|Projeler)$/ }))
     .getAllByRole('listitem')
-    .map((row) => row.textContent.trim());
+    // The health is said after the name, to a screen reader only: the name is what is seen.
+    .map((row) => row.textContent.trim().replace(/, [^,]+$/, ''));
 
 describe('whose sidebar the column draws', () => {
   test('on a screen of projects, projects’ own, and no channel list', async () => {
@@ -154,8 +156,39 @@ describe('whose sidebar the column draws', () => {
 });
 
 describe('projects’ sidebar', () => {
-  test('lists the projects in use by name, as the person’s language sorts them, each health said in words', async () => {
+  test('lists the projects in use by health, late first as the Overview groups them, each health said in words', async () => {
     const english = await visit('/w/acme/projects');
+    expect(projectNames(english)).toEqual([
+      'ışık bakımı',
+      'İzmir ofisi',
+      'Çağrı merkezi',
+      'Zeytin hasadı',
+      'Iğdır deposu',
+    ]);
+    expect(
+      within(sidebarOf(english))
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+        .filter((words) => /, /.test(words)),
+    ).toEqual([
+      'ışık bakımı, Late',
+      'İzmir ofisi, At risk',
+      'Çağrı merkezi, On track',
+      'Zeytin hasadı, On track',
+      'Iğdır deposu, Done',
+    ]);
+    english.unmount();
+  });
+
+  test('within one health, by name as the person’s language sorts them', async () => {
+    const same = serving(['chat', 'projects'], {
+      projectOverview: () =>
+        Promise.resolve({
+          ...OVERVIEW,
+          rows: OVERVIEW.rows.map((row) => ({ ...row, health: 'on_track' as const })),
+        }),
+    });
+    const english = await visit('/w/acme/projects', same);
     // English reads I and İ as one letter and ı as another, after it.
     expect(projectNames(english)).toEqual([
       'Çağrı merkezi',
@@ -164,14 +197,19 @@ describe('projects’ sidebar', () => {
       'ışık bakımı',
       'Zeytin hasadı',
     ]);
-    const marks = within(sidebarOf(english))
-      .getAllByRole('img')
-      .map((mark) => mark.getAttribute('aria-label'));
-    expect(marks).toEqual(['On track', 'Done', 'At risk', 'Late', 'On track']);
     english.unmount();
-
     // Turkish reads I and ı as one letter, and İ and i as the next one.
-    const turkish = await visit('/w/acme/projects', serving(['chat', 'projects']), 'tr');
+    const turkish = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () =>
+          Promise.resolve({
+            ...OVERVIEW,
+            rows: OVERVIEW.rows.map((row) => ({ ...row, health: 'on_track' as const })),
+          }),
+      }),
+      'tr',
+    );
     expect(projectNames(turkish)).toEqual([
       'Çağrı merkezi',
       'Iğdır deposu',
@@ -183,6 +221,22 @@ describe('projects’ sidebar', () => {
     expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Projesiz 7' })).toBeDefined();
   });
 
+  test('a project with no items yet is drawn and said as empty, not as on track', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () =>
+          Promise.resolve({
+            ...OVERVIEW,
+            rows: [{ ...aRow(9, 'Yeni fikir', 'on_track'), totalItems: 0, openItems: 0 }],
+          }),
+      }),
+    );
+    expect(
+      within(sidebarOf(view)).getByRole('link', { name: 'Yeni fikir, No items yet' }),
+    ).toBeDefined();
+  });
+
   test('a name cut to the column can still be read whole', async () => {
     const long = `${'Uzun bir proje adı '.repeat(6)}son`;
     const view = await visit(
@@ -191,7 +245,7 @@ describe('projects’ sidebar', () => {
         projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [aRow(9, long, 'on_track')] }),
       }),
     );
-    expect(within(sidebarOf(view)).getByTitle(long).textContent).toBe(long);
+    expect(within(sidebarOf(view)).getByTitle(`${long} — On track`).textContent).toContain(long);
   });
 
   test('with no project in use, says so, and the No project count still stands', async () => {
@@ -240,7 +294,7 @@ describe('projects’ sidebar', () => {
     expect(projectNames(view)).toHaveLength(5);
   });
 
-  test('the archived projects are folded, asked for only when opened, by name', async () => {
+  test('the archived projects are folded, their first page asked for at once for the count beside the name, by name', async () => {
     let asked = 0;
     const view = await visit(
       '/w/acme/projects',
@@ -255,9 +309,12 @@ describe('projects’ sidebar', () => {
         },
       }),
     );
-    const toggle = within(sidebarOf(view)).getByRole('button', { name: 'Archived' });
+    await settle();
+    const toggle = within(sidebarOf(view)).getByRole('button', {
+      name: 'Archived 2 archived projects',
+    });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(asked).toBe(0);
+    expect(asked).toBe(1);
     await person().click(toggle);
     await settle();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -275,7 +332,7 @@ describe('projects’ sidebar', () => {
         projects: () => Promise.resolve({ data: [], nextCursor: null }),
       }),
     );
-    await person().click(within(sidebarOf(view)).getByRole('button', { name: 'Archived' }));
+    await person().click(within(sidebarOf(view)).getByRole('button', { name: /^Archived/ }));
     await settle();
     expect(within(sidebarOf(view)).getByText('No archived projects')).toBeDefined();
   });
@@ -311,7 +368,7 @@ describe('every project archived', () => {
     expect(within(sidebar).queryByText('No projects yet')).toBeNull();
     expect(within(sidebar).getByText('Every project is archived')).toBeDefined();
     // The archived section is open, its names there.
-    const toggle = within(sidebar).getByRole('button', { name: 'Archived' });
+    const toggle = within(sidebar).getByRole('button', { name: /^Archived/ });
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(within(sidebar).getByText('Yaz kampanyası')).toBeDefined();
     await person().click(within(main).getByRole('button', { name: 'Show the archived projects' }));
@@ -340,7 +397,7 @@ describe('every project archived', () => {
     );
     await settle();
     const panel = view.getByRole('dialog', { name: 'Workspace' });
-    const toggle = await within(panel).findByRole('button', { name: 'Archived' });
+    const toggle = await within(panel).findByRole('button', { name: /^Archived/ });
     await settle();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement === toggle).toBe(true);

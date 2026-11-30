@@ -1,0 +1,202 @@
+/**
+ * The Projects screens' line glyphs, as the approved design draws them (2026-11-30): one 24-unit box, a 1.5 stroke (1.75 at
+ * the smallest size), round ends, the current colour. They load with the module; the rail's six are in the shell
+ * (`components/drawn-glyphs`).
+ */
+import { RAIL_GLYPHS } from '../../../components/drawn-glyphs';
+import { cn } from '../../../ui/cn';
+
+const GLYPHS = {
+  ...RAIL_GLYPHS,
+  plus: <path d="M12 5v14M5 12h14" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
+  'chevron-right': <path d="m9 6 6 6-6 6" />,
+  'chevron-left': <path d="m15 6-6 6 6 6" />,
+  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
+  sort: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />,
+  group: (
+    <>
+      <rect x="3.5" y="4" width="17" height="6" rx="1.5" />
+      <rect x="3.5" y="14" width="17" height="6" rx="1.5" />
+    </>
+  ),
+  density: <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />,
+  list: (
+    <>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="4.5" cy="6" r=".8" />
+      <circle cx="4.5" cy="12" r=".8" />
+      <circle cx="4.5" cy="18" r=".8" />
+    </>
+  ),
+  board: (
+    <>
+      <rect x="3.5" y="4" width="5" height="16" rx="1.5" />
+      <rect x="10.5" y="4" width="5" height="11" rx="1.5" />
+      <rect x="17.5" y="4" width="3" height="7" rx="1.5" />
+    </>
+  ),
+  timeline: (
+    <>
+      <path d="M4 6h9M8 12h10M6 18h7" />
+      <path d="M4 3v18" opacity=".5" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+    </>
+  ),
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  more: (
+    <>
+      <circle cx="5.5" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="18.5" cy="12" r="1.2" fill="currentColor" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  link: (
+    <>
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </>
+  ),
+  flag: <path d="M5.5 21V4.5M5.5 4.5h11l-2 4 2 4h-11" />,
+  task: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="m8.5 12 2.5 2.5 4.5-5" />
+    </>
+  ),
+  sub: (
+    <>
+      <path d="M6 4v8a3 3 0 0 0 3 3h9" />
+      <path d="m15 11.5 3.5 3.5-3.5 3.5" />
+    </>
+  ),
+  comment: (
+    <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17H10l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5Z" />
+  ),
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  archive: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="4.5" rx="1" />
+      <path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" />
+    </>
+  ),
+  alert: (
+    <>
+      <path d="M10.3 4.3 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4M12 17h.01" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M20 11a8 8 0 0 0-14.3-4.3L4 9" />
+      <path d="M4 4v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.3 4.3L20 15" />
+      <path d="M20 20v-5h-5" />
+    </>
+  ),
+  overview: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </>
+  ),
+  tray: (
+    <path d="M4 8h16M4 8v10.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V8M4 8l2-4h12l2 4" />
+  ),
+  edit: (
+    <path d="M14.5 5.5 18.5 9.5M4 20l1-4.5L15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19 4 20Z" />
+  ),
+  trash: (
+    <path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l1 12.5A1.5 1.5 0 0 0 9 21h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
+  ),
+  'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
+  hash: <path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" />,
+  signal: <path d="M6 19v-4M12 19V10M18 19V5" />,
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1" fill="currentColor" />
+      <circle cx="15" cy="6" r="1" fill="currentColor" />
+      <circle cx="9" cy="12" r="1" fill="currentColor" />
+      <circle cx="15" cy="12" r="1" fill="currentColor" />
+      <circle cx="9" cy="18" r="1" fill="currentColor" />
+      <circle cx="15" cy="18" r="1" fill="currentColor" />
+    </>
+  ),
+} as const;
+
+export type WorkGlyphName = keyof typeof GLYPHS;
+
+/** The design's sizes: 12 (`i-xs`, a heavier line), 14 (`i-sm`), 16 (`i`), 20 (`i-lg`). */
+const SIZE = {
+  xs: 'size-icon-sm icon-stroke-heavy',
+  sm: 'size-3-5 icon-stroke',
+  md: 'size-icon-md icon-stroke',
+  lg: 'size-icon-lg icon-stroke',
+} as const;
+
+export type WorkGlyphSize = keyof typeof SIZE;
+
+interface WorkGlyphProps {
+  readonly name: WorkGlyphName;
+  readonly size?: WorkGlyphSize;
+  /** Given only when the glyph stands alone and must say what it is. */
+  readonly label?: string;
+  readonly className?: string;
+  /** A chevron folded shut: turned a quarter back, as the design's closed sections are. */
+  readonly turned?: boolean;
+}
+
+/** A quarter turn back, written once: a closed section's chevron (the design's `rotate(-90deg)`). */
+const TURNED = { rotate: '-90deg' } as const;
+
+export const WorkGlyph = ({
+  name,
+  size = 'md',
+  label,
+  className,
+  turned = false,
+}: WorkGlyphProps): React.JSX.Element => (
+  <svg
+    {...(turned ? { style: TURNED } : {})}
+    viewBox="0 0 24 24"
+    focusable="false"
+    {...(label === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}
+    className={cn('shrink-0 fill-none stroke-current', SIZE[size], className)}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {GLYPHS[name]}
+  </svg>
+);

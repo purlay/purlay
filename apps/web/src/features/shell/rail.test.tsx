@@ -48,7 +48,7 @@ const root = (n: number): Message =>
   });
 
 describe('the rail', () => {
-  test('holds chat’s door, then its six places, each named, and Settings at its foot (D-146) — not the workspace (D-206)', async () => {
+  test('holds chat’s door, then its six places, each named, and the person at its foot (approved design) — not the workspace’s menu (D-206)', async () => {
     const view = await open();
     const rail = within(places(view));
     // The workspace is drawn once, at the head of the sidebar; the rail is the places.
@@ -63,42 +63,31 @@ describe('the rail', () => {
       'Shared',
       'Saved',
       'Drafts and sent',
-      'Settings',
     ]);
-    // The inbox is the link to its page on every width (D-208, amended): no place in the rail is a button.
-    expect(rail.queryAllByRole('button')).toEqual([]);
-    // A link to a page, not a menu of its own.
-    expect(rail.queryByRole('button', { name: 'Settings' })).toBeNull();
+    // The inbox is the link to its page on every width (D-208, amended): the one button on the rail is the person's menu.
+    expect(rail.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
+    ]);
   });
 
-  test('Settings opens the person’s Profile page, and is the current page while any settings page is', async () => {
+  test('the person at the rail’s foot opens their menu, whose Settings opens their Profile page (D-146)', async () => {
     const view = await open();
-    const settings = within(places(view)).getByRole('link', { name: 'Settings' });
-    expect(settings.getAttribute('href')).toBe('/w/acme/settings');
-    expect(settings.hasAttribute('aria-current')).toBe(false);
-    await person().click(settings);
+    await person().click(within(places(view)).getByRole('button', { name: /^Account: Dogancan @/ }));
+    await person().click(view.getByRole('menuitem', { name: /^Settings/ }));
     expect(await view.findByRole('heading', { level: 1, name: 'Profile' })).toBeDefined();
-    expect(view.world.history.stack.at(-1)).toBe('/w/acme/settings');
-    const marked = (): string[] =>
-      within(places(view))
-        .getAllByRole('link')
-        .filter((link) => link.hasAttribute('aria-current'))
-        .map((link) => link.textContent.trim().replace(/\d+$/, ''));
-    expect(marked()).toEqual(['Settings']);
-    await person().click(view.getByRole('link', { name: 'Preferences' }));
-    await view.findByRole('heading', { level: 1, name: 'Preferences' });
-    expect(marked()).toEqual(['Settings']);
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/settings/profile');
   });
 
-  test('the workspace’s one door is its mark and name, outside the rail, and opens the switcher', async () => {
+  test('the workspace’s one door is its name, outside the rail, and opens the switcher; its mark heads the rail as a picture', async () => {
     const view = await open();
     const doors = view.getAllByRole('button', { name: /Switch workspace/ });
     expect(doors).toHaveLength(1);
     const [door] = doors as [HTMLElement];
     expect(places(view).contains(door)).toBe(false);
-    // The name is seen and heard first; the initials beside it are a picture, hidden from a screen reader.
-    expect(door.querySelector('[aria-hidden="true"]')?.textContent).toBe('AE');
     expect(door.textContent).toContain('acme-eng');
+    // The mark is the workspace's first letter, hidden from a screen reader: the name beside it says it.
+    expect(places(view).firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(places(view).firstElementChild?.textContent).toBe('A');
     await person().click(door);
     expect(view.getByRole('menuitemradio', { name: 'acme-eng' }).getAttribute('aria-checked')).toBe(
       'true',
@@ -170,7 +159,7 @@ describe('the rail', () => {
         api: serving(['projects']),
       });
       const rail = await railOf(view);
-      expect(linksOf(rail)).toEqual(['Projects', 'Updates', 'Settings']);
+      expect(linksOf(rail)).toEqual(['Projects', 'Updates']);
       expect(within(rail).getByRole('separator')).toBeDefined();
     });
 
@@ -410,7 +399,7 @@ describe('the open questions', () => {
 });
 
 describe('the keyboard', () => {
-  test('Tab runs chat’s door, its six places and Settings, then the sidebar from the workspace’s name', async () => {
+  test('Tab runs chat’s door, its six places and the person, then the sidebar from the workspace’s name', async () => {
     const view = await open();
     act(() => {
       within(places(view)).getByRole('link', { name: 'Chat' }).focus();
@@ -430,10 +419,9 @@ describe('the keyboard', () => {
       'Shared',
       'Saved',
       'Drafts and sent',
-      'Settings',
-      // The mark's two letters come first in its text and are hidden from a screen reader, which hears
-      // the name and then what the button does; the card's line under the name is seen, not heard.
-      expect.stringMatching(/^AEacme-eng.* Switch workspace$/) as unknown as string,
+      expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
+      // The name, then what the button does; the workspace's mark is the rail's picture, not part of it.
+      expect.stringMatching(/^acme-eng.* Switch workspace$/) as unknown as string,
       // Beside the name, before the jump field: the person's own arrangement of the column (D-195).
       'Sidebar options',
       expect.stringMatching(/^Jump to…/) as unknown as string,

@@ -52,8 +52,9 @@ describe('the frame with no module', () => {
     const view = await renderApp(<Outlet />, { path: '/w/acme', api });
     await settle();
     expect(view.getByRole('heading', { level: 1, name: 'Your workspace' })).toBeDefined();
-    // Settings stays in the rail, and the front door offers it too.
-    expect(view.getAllByRole('link', { name: 'Settings' }).length).toBeGreaterThanOrEqual(2);
+    // The front door offers Settings; the person's menu at the rail's foot does too.
+    expect(view.getAllByRole('link', { name: 'Settings' }).length).toBeGreaterThanOrEqual(1);
+    expect(view.getByRole('button', { name: /^Account: / })).toBeDefined();
     // The rail and the sidebar draw no chat entry.
     expect(view.queryByRole('link', { name: 'Inbox' })).toBeNull();
     expect(view.queryByRole('link', { name: 'Saved' })).toBeNull();

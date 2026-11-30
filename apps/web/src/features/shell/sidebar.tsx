@@ -28,7 +28,6 @@ import { isModuleMatch, moduleOf } from '../../router/routes';
 import { sidebarModule } from '../../modules/registry';
 import { ModuleSidebar } from './module-sidebar';
 import { LazySettingsNav } from '../settings/load';
-import { AccountMenu } from './account-menu';
 import { WhenRun } from './module-gate';
 
 interface SidebarProps {
@@ -60,7 +59,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         <LazySettingsNav />
       ) : own !== null ? (
         <>
-          <div className="flex h-header shrink-0 items-center gap-1 border-b-hairline border-nav-border px-2">
+          <div className="work-type flex h-header shrink-0 items-center gap-2 pr-3 pl-4">
             <WorkspaceMenu />
           </div>
           <ModuleSidebar module={own} />
@@ -74,7 +73,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         >
           {/* The workspace's band is as tall as the header beside it and ends on the same line, so the
               first row of the sidebar and the first row of the screen read as one. */}
-          <div className="flex h-header shrink-0 items-center gap-1 border-b-hairline border-nav-border px-2">
+          <div className="work-type flex h-header shrink-0 items-center gap-2 pr-3 pl-4">
             <WorkspaceMenu />
             <SidebarOptions />
           </div>
@@ -105,10 +104,6 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
           </div>
         </SidebarPreferencesProvider>
       )}
-      {/* Inset as the rows above it are, so the avatar stands in the column of their glyphs. */}
-      <footer className="shrink-0 border-t-hairline border-nav-border p-2">
-        <AccountMenu />
-      </footer>
     </aside>
   );
 };

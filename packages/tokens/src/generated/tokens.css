@@ -617,6 +617,7 @@
   --space-3-25: 13px;
   --space-3-5: 14px;
   --space-4: 16px;
+  --space-4-25: 17px;
   --space-4-5: 18px;
   --space-5: 20px;
   --space-5-5: 22px;
@@ -724,6 +725,7 @@
   --size-group-pill: 26px;
   --size-sub-row: 30px;
   --size-composer: 42px;
+  --size-tip: 260px;
   --z-sticky: 10;
   --z-overlay: 20;
   --z-popover: 30;
@@ -733,6 +735,8 @@
   --stroke-focus: 2px;
   --stroke-marker: 2px;
   --stroke-icon: 1.5px;
+  --stroke-icon-heavy: 1.75px;
+  --stroke-check: 1.5px;
   --duration-collapse: 120ms;
   --duration-hover: 120ms;
   --duration-overlay: 150ms;

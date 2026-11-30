@@ -1,23 +1,24 @@
 /**
  * The rail: the places you go, down the window's left edge (D-110).
  *
- * The workspace is not on it: its mark and name head the sidebar beside it, the one door to the
+ * The workspace's name heads the sidebar beside it, the one door to the
  * workspace menu (D-206). Every entry is a route or a menu that exists without the rail — it adds
- * no destination. At its foot a gear opens Settings (D-146), which the account menu and the palette also open. Its top
- * is an empty strip the desktop shell will draw its window controls over (D-14). Below the narrow
+ * no destination. Drawn to the approved design (2026-11-30): the workspace's mark at the top, the products' doors, a
+ * hairline, the places, and at the foot the person, whose menu opens Settings (D-146), as the palette also does. Below the narrow
  * breakpoint it is not in the layout: it opens with the sidebar, in the same overlay.
  */
 import { useI18n } from '../../i18n/i18n-provider';
 import { noticesOf, running, type RailEntry as Entry } from '../../modules/registry';
 import { useUpdatesUnread } from '../../data/queries';
 import { useDeepWork } from './deep-work';
-import { Icon } from '../../components/icon';
 import { moduleOf, type RouteName } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { Tooltip } from '../../ui/tooltip';
 import { InboxLink } from '../chat/inbox/inbox-link';
 import { OpenQuestionsLink } from '../chat/sidebar/open-questions-link';
-import { RailItemContent, railDoorClasses, railItemClasses } from './rail-item';
+import { RailItemContent, RailMark, railDoorClasses, railItemClasses } from './rail-item';
+import { AccountMenu } from './account-menu';
+import { initialsOf } from '../../ui/avatar';
 import { useModules } from '../session/session';
 import { useWorkspace } from './workspace';
 
@@ -45,34 +46,10 @@ const DoorLink = ({
       {...(current ? { 'aria-current': 'true' as const } : {})}
       className={railDoorClasses(current)}
     >
-      <Icon name={entry.glyph} size="lg" />
+      <RailMark glyph={entry.glyph} />
       {/* A name longer than the door wraps, hyphenated in the page's language, rather than run into the rail's edge. */}
-      <span className="max-w-full px-1 text-center text-caption break-words hyphens-auto">
-        {t(entry.label)}
-      </span>
+      <span className="max-w-full px-1 text-center break-words hyphens-auto">{t(entry.label)}</span>
     </Link>
-  );
-};
-
-/** Settings (D-146): the person's Profile page first, the workspace's pages beside it. */
-const SettingsLink = (): React.JSX.Element => {
-  const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const { match } = useRoute();
-  const current = match.name === 'settings' || match.name === 'settingsHome';
-  return (
-    <Tooltip content={t('settings.label')} side="right">
-      <Link
-        to="settingsHome"
-        params={{ slug: workspace.slug }}
-        // A section, not the page itself: the open channel's row, or the settings page, is the page,
-        // and two links that both say "current page" leave a screen reader unsure which.
-        {...(current ? { 'aria-current': 'true' as const } : {})}
-        className={railItemClasses(current)}
-      >
-        <RailItemContent glyph="settings" label={t('settings.label')} />
-      </Link>
-    </Tooltip>
   );
 };
 
@@ -88,7 +65,7 @@ const UpdatesLink = (): React.JSX.Element => {
   const quiet = useDeepWork().until !== null;
   const current = match.name === 'updates';
   return (
-    <Tooltip content={t('inbox.category.updates')} side="right">
+    <Tooltip look="slip" content={t('inbox.category.updates')} side="right">
       <Link
         to="updates"
         params={{ slug: workspace.slug }}
@@ -114,7 +91,7 @@ const PlaceLink = ({ entry }: { readonly entry: Entry }): React.JSX.Element => {
   const { match } = useRoute();
   const current = match.name === entry.route;
   return (
-    <Tooltip content={t(entry.label)} side="right">
+    <Tooltip look="slip" content={t(entry.label)} side="right">
       <Link
         to={entry.route}
         params={{ slug: workspace.slug }}
@@ -148,6 +125,7 @@ interface RailProps {
 
 export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const { t } = useI18n();
+  const { workspace } = useWorkspace();
   const modules = useModules();
   // The core's own place, Updates, where chat is not there to hold them (`UpdatesLink`).
   const core = !modules.includes('chat') && Object.keys(noticesOf(modules)).length > 0;
@@ -161,34 +139,34 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       aria-label={t('rail.label')}
       className={
         overlay
-          ? 'flex h-full w-rail shrink-0 flex-col items-center bg-nav-rail pb-3'
-          : 'flex w-rail shrink-0 flex-col items-center border-r-hairline border-nav-border bg-nav-rail pb-3'
+          ? 'work-type flex h-full w-rail shrink-0 flex-col items-center gap-1 bg-nav-rail py-3'
+          : 'work-type flex w-rail shrink-0 flex-col items-center gap-1 border-r-hairline border-nav-border bg-nav-rail py-3'
       }
     >
-      {/* The first door sits level with the workspace's name in the sidebar's band and the screen's header. The products
-          come first, a hairline under them, then the places, one column of squares a step apart; the gear at the foot
-          sits level with the account's row beside it. */}
-      <div className="flex flex-col items-center gap-1 self-stretch px-1 pt-2">
-        {doors.map(({ module, entry }) => (
-          <DoorLink key={`${module}.${entry.route}`} module={module} entry={entry} />
-        ))}
-      </div>
+      {/* The workspace's mark heads the rail (approved design, 2026-11-30): its first letter on the accent, a picture and not
+          a control; its name and its menu are the sidebar's band beside it. */}
+      <span
+        aria-hidden="true"
+        className="mb-2 inline-grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-workspace text-on-accent"
+      >
+        {Array.from(initialsOf(workspace.name))[0]}
+      </span>
+      {/* The products first, a hairline under them, then the places, one column of squares a step apart; at the foot the
+          person, whose menu holds Settings, the theme and signing out. */}
+      {doors.map(({ module, entry }) => (
+        <DoorLink key={`${module}.${entry.route}`} module={module} entry={entry} />
+      ))}
       {places.length > 0 || core ? (
         <>
-          <div
-            role="separator"
-            className="mx-2 my-2 self-stretch border-t-hairline border-nav-border"
-          />
-          <div className="flex flex-col items-center gap-2">
-            {places.map(({ module, entry }) => (
-              <RailItem key={`${module}.${entry.route}`} entry={entry} />
-            ))}
-            {core && <UpdatesLink />}
-          </div>
+          <div role="separator" className="my-1-5 w-8 border-t-hairline border-nav-border" />
+          {places.map(({ module, entry }) => (
+            <RailItem key={`${module}.${entry.route}`} entry={entry} />
+          ))}
+          {core && <UpdatesLink />}
         </>
       ) : null}
-      <div className="mt-auto">
-        <SettingsLink />
+      <div className="mt-auto flex flex-col items-center gap-1">
+        <AccountMenu look="face" />
       </div>
     </nav>
   );

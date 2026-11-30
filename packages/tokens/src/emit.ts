@@ -108,6 +108,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-group-pill': '--height-group-pill',
   'size-sub-row': '--height-sub-row',
   'size-composer': '--height-composer',
+  'size-tip': '--container-tip',
 };
 
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */
@@ -115,11 +116,14 @@ const BREAKPOINT = { token: 'size-narrow', variable: '--breakpoint-narrow' } as 
 
 /** The icon's line is an SVG presentation property with no theme namespace, so it is a utility rather than a theme key. */
 const ICON_STROKE = 'stroke-icon';
+/** The smallest glyph's line (12px), a step heavier so it does not thin out (approved Projects design). */
+const ICON_STROKE_HEAVY = 'stroke-icon-heavy';
 
 const STROKE_BINDING: Readonly<Record<string, string>> = {
   'stroke-hairline': '--border-width-hairline',
   'stroke-focus': '--outline-width-focus',
   'stroke-marker': '--border-width-marker',
+  'stroke-check': '--border-width-check',
 };
 
 const HEADER = `Generated from tokens.json by \`bun run tokens:generate\`. Do not edit: the build
@@ -293,7 +297,7 @@ const emitThemeCss = (model: Model): string => {
   for (const [token, target] of bound(
     model.borderWidth,
     STROKE_BINDING,
-    [ICON_STROKE],
+    [ICON_STROKE, ICON_STROKE_HEAVY],
     'borderWidth',
   )) {
     map(target, token.name);
@@ -358,6 +362,7 @@ const emitThemeCss = (model: Model): string => {
   }
   utilities.push(
     `@utility icon-stroke {\n${declaration('stroke-width', `var(--${ICON_STROKE})`)}\n}`,
+    `@utility icon-stroke-heavy {\n${declaration('stroke-width', `var(--${ICON_STROKE_HEAVY})`)}\n}`,
   );
   return `/*\n * ${HEADER.split('\n').join('\n * ')}\n *\n * Tailwind's default theme is never imported, so nothing exists here that is not\n * a token. \`inline\` keeps utilities pointing at the custom properties, which\n * is what lets \`[data-theme]\` change them at runtime.\n */\n@theme inline {\n${lines.join('\n')}\n}\n\n/* One class per text style sets all five properties: the style is the unit.\n * icon-stroke is the one weight an icon has. */\n${utilities.join('\n\n')}\n`;
 };

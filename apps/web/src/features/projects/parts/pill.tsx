@@ -1,0 +1,260 @@
+/**
+ * The approved design's marks of meaning (spec §1.5, §5): a pill is a tint with coloured words and no outline; a status is
+ * also a glyph (dashed ring, half, three quarters, check) and a health a shape (filled, half, ring), so colour is never the
+ * only cue; a priority is bars, or a red square with "!" when urgent.
+ */
+import type { STATUS_GLYPHS, STATUS_TONES, WorkItemPriority } from '@purlay/types';
+import { cn } from '../../../ui/cn';
+
+export type Hue = 'red' | 'amber' | 'green' | 'blue' | 'violet' | 'neutral';
+export type StatusTone = (typeof STATUS_TONES)[number];
+export type StatusShape = (typeof STATUS_GLYPHS)[number];
+
+/** A status's tone is a pill's hue; "neutral" is the grey of To do. */
+export const hueOfTone = (tone: StatusTone): Hue => tone;
+
+export const PILL_HUE: Readonly<Record<Hue, string>> = {
+  red: 'bg-pill-red-bg text-pill-red-ink',
+  amber: 'bg-pill-amber-bg text-pill-amber-ink',
+  green: 'bg-pill-green-bg text-pill-green-ink',
+  blue: 'bg-pill-blue-bg text-pill-blue-ink',
+  violet: 'bg-pill-violet-bg text-pill-violet-ink',
+  neutral: 'bg-pill-neutral-bg text-pill-neutral-ink',
+};
+
+/** A glyph drawn in the hue's dot colour, outside a pill (a menu, a sub-item row). */
+export const DOT_TEXT: Readonly<Record<Hue, string>> = {
+  red: 'text-pill-red-dot',
+  amber: 'text-pill-amber-dot',
+  green: 'text-pill-green-dot',
+  blue: 'text-pill-blue-dot',
+  violet: 'text-pill-violet-dot',
+  neutral: 'text-pill-neutral-dot',
+};
+
+const PILL_SIZE = {
+  md: 'h-pill gap-1-5 pr-2-25 pl-2 text-pill',
+  sm: 'h-pill-sm gap-1 pr-1-75 pl-1-5 text-pill-small',
+  group: 'h-group-pill gap-2 pr-2-75 pl-2-25 text-group-pill',
+} as const;
+
+export const pillLook = (hue: Hue, size: keyof typeof PILL_SIZE): string =>
+  cn(
+    'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill transition-[background-color,color,box-shadow] duration-hover ease-standard',
+    PILL_HUE[hue],
+    PILL_SIZE[size],
+  );
+
+/** A pill that is only words: a health with its reason, a stage, a priority on a card. */
+export const Pill = ({
+  hue,
+  size = 'md',
+  className,
+  children,
+  title,
+}: {
+  readonly hue: Hue;
+  readonly size?: keyof typeof PILL_SIZE;
+  readonly className?: string;
+  readonly children: React.ReactNode;
+  readonly title?: string;
+}): React.JSX.Element => (
+  <span className={cn(pillLook(hue, size), className)} {...(title === undefined ? {} : { title })}>
+    {children}
+  </span>
+);
+
+const STATUS_SIZE = { 12: 'size-icon-sm', 14: 'size-3-5', 16: 'size-icon-md' } as const;
+
+/**
+ * A status's glyph, as the design draws it at 12, 14 or 16px: a dashed ring (to do), a ring half filled (in progress), three
+ * quarters (in review), a filled disc with a check (done). The ring's radius leaves the 1.5 line inside the box.
+ */
+export const StatusGlyph = ({
+  shape,
+  size = 12,
+  className,
+}: {
+  readonly shape: StatusShape;
+  readonly size?: keyof typeof STATUS_SIZE;
+  readonly className?: string;
+}): React.JSX.Element => {
+  const c = size / 2;
+  const r = c - 1.25;
+  const inner = r - 1.75;
+  const box = `0 0 ${String(size)} ${String(size)}`;
+  const classes = cn('shrink-0', STATUS_SIZE[size], className);
+  if (shape === 'dashed') {
+    return (
+      <svg viewBox={box} aria-hidden="true" focusable="false" className={classes}>
+        <circle
+          cx={c}
+          cy={c}
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeDasharray="2 1.6"
+        />
+      </svg>
+    );
+  }
+  if (shape === 'check') {
+    return (
+      <svg viewBox={box} aria-hidden="true" focusable="false" className={classes}>
+        <circle cx={c} cy={c} r={r + 0.75} fill="currentColor" />
+        <path
+          d={`M${String(c - 2.4)} ${String(c)}l1.7 1.7 3.2-3.4`}
+          fill="none"
+          className="stroke-table-surface"
+          strokeWidth={1.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  const wedge =
+    shape === 'half'
+      ? `M${String(c)} ${String(c - inner)}A${String(inner)} ${String(inner)} 0 0 1 ${String(c)} ${String(c + inner)}Z`
+      : `M${String(c)} ${String(c - inner)}A${String(inner)} ${String(inner)} 0 1 1 ${String(c - inner)} ${String(c)}L${String(c)} ${String(c)}Z`;
+  return (
+    <svg viewBox={box} aria-hidden="true" focusable="false" className={classes}>
+      <circle cx={c} cy={c} r={r} fill="none" stroke="currentColor" strokeWidth={1.5} />
+      <path d={wedge} fill="currentColor" />
+    </svg>
+  );
+};
+
+export type HealthShape = 'late' | 'at_risk' | 'on_track' | 'done' | 'empty';
+
+const HEALTH_SIZE = { 10: 'size-glyph', 8: 'size-glyph-sm' } as const;
+
+/**
+ * A health's shape (spec §1.5): late a filled red disc, at risk an amber ring half filled from below, on track a green
+ * ring, done a grey disc, a project with no items yet a faint grey ring. Decorative: the words beside it, or the name it
+ * is part of, say the health.
+ */
+export const HealthGlyph = ({
+  health,
+  size = 10,
+  className,
+}: {
+  readonly health: HealthShape;
+  readonly size?: keyof typeof HEALTH_SIZE;
+  readonly className?: string;
+}): React.JSX.Element => {
+  const classes = cn('shrink-0', HEALTH_SIZE[size], className);
+  const box = `0 0 ${String(size)} ${String(size)}`;
+  const c = size / 2;
+  switch (health) {
+    case 'late':
+    case 'done':
+      return (
+        <svg
+          viewBox={box}
+          aria-hidden="true"
+          focusable="false"
+          className={cn(classes, health === 'late' ? 'text-pill-red-dot' : 'text-pill-neutral-dot')}
+        >
+          <circle cx={c} cy={c} r={c} fill="currentColor" />
+        </svg>
+      );
+    case 'at_risk':
+      return (
+        <svg
+          viewBox={box}
+          aria-hidden="true"
+          focusable="false"
+          className={cn(classes, 'text-pill-amber-dot')}
+        >
+          <path
+            d={`M0 ${String(c)}A${String(c)} ${String(c)} 0 0 0 ${String(size)} ${String(c)}Z`}
+            fill="currentColor"
+          />
+          <circle cx={c} cy={c} r={c - 0.75} fill="none" stroke="currentColor" strokeWidth={1.5} />
+        </svg>
+      );
+    case 'on_track':
+      return (
+        <svg
+          viewBox={box}
+          aria-hidden="true"
+          focusable="false"
+          className={cn(classes, 'text-pill-green-dot')}
+        >
+          <circle cx={c} cy={c} r={c - 1} fill="none" stroke="currentColor" strokeWidth={2} />
+        </svg>
+      );
+    case 'empty':
+      return (
+        <svg
+          viewBox={box}
+          aria-hidden="true"
+          focusable="false"
+          className={cn(classes, 'text-pill-neutral-dot')}
+        >
+          <circle
+            cx={c}
+            cy={c}
+            r={c - 0.75}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeOpacity={0.7}
+          />
+        </svg>
+      );
+  }
+};
+
+const BAR_HEIGHT = ['h-1-25', 'h-2', 'h-3'] as const;
+const LEVEL: Readonly<Record<Exclude<WorkItemPriority, 'none' | 'urgent'>, number>> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+};
+
+/** A priority as the List draws it: three rising bars, as many filled as the level; urgent a red "!" in its words' colour. */
+export const PriorityMark = ({
+  priority,
+  label,
+}: {
+  readonly priority: WorkItemPriority;
+  readonly label: string;
+}): React.JSX.Element => {
+  if (priority === 'none') {
+    return <span className="text-meta text-ink-faint">—</span>;
+  }
+  if (priority === 'urgent') {
+    return (
+      <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta font-medium text-pill-red-ink">
+        <span
+          aria-hidden="true"
+          className="inline-grid size-3-5 place-items-center rounded-sm bg-danger-fill text-initials text-on-accent"
+        >
+          !
+        </span>
+        {label}
+      </span>
+    );
+  }
+  const filled = LEVEL[priority];
+  return (
+    <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta text-ink-secondary">
+      <span aria-hidden="true" className="inline-flex h-3 items-end gap-0-5">
+        {BAR_HEIGHT.map((height, index) => (
+          <i
+            key={height}
+            className={cn(
+              'w-0-75 rounded-hair',
+              height,
+              index < filled ? 'bg-ink-secondary' : 'bg-table-divider',
+            )}
+          />
+        ))}
+      </span>
+      {label}
+    </span>
+  );
+};

@@ -62,6 +62,10 @@ describe('the edges (D-188)', () => {
     'group-hover:border-nav-hover',
     // The composer's one fine line firms a hair under the pointer: the product's only box you type in.
     'hover:border-composer-hover',
+    // The approved Projects design (2026-11-30, spec §1.4.1, §5): a secondary button's soft edge firms under the pointer,
+    // with its fill; the board's card does the same with its raised shadow.
+    'hover:border-control-edge-hover',
+    'hover:border-edge-strong',
   ]);
   /** An edge colour that depends on hover, on a group's or a peer's hover too, whichever sides it draws. */
   const hoverEdge = (name: string): boolean => /(^|[:-])hover:border-/.test(name);

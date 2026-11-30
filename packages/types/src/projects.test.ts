@@ -358,7 +358,7 @@ describe('what is wrong with a template, each problem by its name (D-366)', () =
   });
 
   test('each problem is named once, whatever else is wrong', () => {
-    const many = (count: number, prefix: string) =>
+    const many = (count: number, prefix: string): { readonly key: string }[] =>
       Array.from({ length: count }, (_, at) => ({ key: `${prefix}${String(at)}` }));
     const cases: readonly [TemplateProblem, TemplateShape][] = [
       [

@@ -168,7 +168,14 @@ describe('the application as its modules make it', () => {
     expect(composition.modules).toEqual(started);
     expect(composition.workspaceChannels).toBe(chatModule.workspaceChannels);
     expect(composition.workspacePurge.before).toHaveLength(2);
-    expect(composition.workspacePurge.after).toHaveLength(1);
+    // Chat's step, and the one projects runs for its items once the content is gone: two steps, each once.
+    expect(composition.workspacePurge.after).toHaveLength(2);
+    for (const step of [
+      ...chatModule.workspacePurge.after,
+      ...projectsModule.workspacePurge.after,
+    ]) {
+      expect(composition.workspacePurge.after).toContain(step);
+    }
     expect(composition.workspacePurge.tables).toContain('mentions');
     expect(composition.collatedColumns).toContainEqual(['channels', 'name']);
     expect(composition.exportCatalogue.order).toContain('messages');

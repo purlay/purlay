@@ -5,7 +5,7 @@
  * wide is moved by hand through the port; no browser is resized.
  */
 import { describe, expect, spyOn, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { Outlet } from '../../app/outlet';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
@@ -125,6 +125,28 @@ describe('a narrow window', () => {
     expect(view.queryByRole('dialog')).toBeNull();
     expectFocusOn(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('one Escape closes it even from a place of the rail whose tooltip is showing', async () => {
+    const { view } = await open(channel, true);
+    const toggle = view.getByRole('button', { name: 'Open navigation' });
+    await person().click(toggle);
+    await settle();
+    const panel = view.getByRole('dialog', { name: 'Workspace' });
+    const settings = within(panel)
+      .queryAllByRole('link')
+      .find((link) => link.textContent.trim() === 'Settings');
+    expect(settings === undefined).toBe(false);
+    act(() => {
+      settings?.focus();
+    });
+    await waitFor(() => {
+      expect(document.querySelector('[role="tooltip"]') === null).toBe(false);
+    });
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(document.querySelector('[role="dialog"]') === null).toBe(true);
+    expectFocusOn(toggle);
   });
 
   test('choosing a channel closes it and puts focus on the page, not on the toggle', async () => {

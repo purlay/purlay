@@ -44,6 +44,18 @@ export const SidebarSlot = (): React.JSX.Element => {
             event.preventDefault();
             returnFocus(nav);
           }}
+          onKeyDown={(event) => {
+            // Escape is the panel's, whatever has focus: a rail place's tooltip, opened by that focus, is the topmost
+            // layer and would take the first one (Radix gives Escape to the topmost layer), as the image viewer found
+            // (#623), and has already marked the key handled. A menu or a dialog opened from the panel keeps its own.
+            if (event.key !== 'Escape' || !(event.target instanceof Element)) return;
+            const owner = event.target.closest(
+              '[role="dialog"], [role="alertdialog"], [role="menu"]',
+            );
+            if (owner !== event.currentTarget) return;
+            event.preventDefault();
+            nav.setOpen(false);
+          }}
         >
           <RadixDialog.Title asChild>
             <VisuallyHidden>{t('sidebar.label')}</VisuallyHidden>

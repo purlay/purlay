@@ -14,7 +14,7 @@
  *
  * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   buildTree,
@@ -311,13 +311,46 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     measure();
     toggle(line.item.id, to);
   };
-  const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
   const linkOf = (item: SnapshotItem): string =>
     new URL(
       `${href('project', { slug: workspace.slug, projectId: work.project.id })}?item=${encodeURIComponent(item.id)}`,
       window.location.origin,
     ).href;
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
+
+  // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data.
+  const latest = useRef({ choose, open, measure, copy, linkOf, t });
+  latest.current = { choose, open, measure, copy, linkOf, t };
+  const rowContext = useMemo(
+    (): RowContext => ({
+      work,
+      tree,
+      reduced,
+      me: user.id,
+      inner: inner,
+      choose: (id): void => {
+        latest.current.choose(id);
+      },
+      open: (line, to): void => {
+        latest.current.open(line, to);
+      },
+      measure: (): void => {
+        latest.current.measure();
+      },
+      copyLink: (item): void => {
+        latest.current.copy(
+          latest.current.linkOf(item),
+          latest.current.t('projects.head.linkCopied'),
+        );
+      },
+      keyOf: (item) => itemKeyOf(work.project.key, item.number),
+      askDelete: (id): void => {
+        setChosen(new Set([id]));
+        setDeleting(true);
+      },
+    }),
+    [work, tree, reduced, user.id],
+  );
 
   const [deleting, setDeleting] = useState(false);
   const refresh = async (): Promise<void> => {
@@ -499,10 +532,6 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                       type="button"
                       tabIndex={-1}
                       aria-expanded={line.expanded}
-                      aria-label={t(
-                        line.expanded ? 'projects.work.collapse' : 'projects.work.expand',
-                        { title: item.title },
-                      )}
                       onClick={() => {
                         open(line, !line.expanded);
                       }}
@@ -595,13 +624,6 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             const { item } = line;
             const opened = work.openId === item.id;
             const isChosen = selected.has(item.id);
-            const due = item.dueOn;
-            const overdue = item.state === 'open' && due !== null && due < work.today;
-            const noted = work.notes.get(item.id);
-            const done = item.state === 'done';
-            const key = keyOf(item);
-            const children = tree.children.get(item.id) ?? [];
-            const childrenDone = children.filter((child) => child.state === 'done').length;
             const stop = attributes.tabIndex;
             return (
               <div
@@ -631,299 +653,14 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   'group cursor-default focus-visible:-outline-offset-focus',
                 )}
               >
-                <div
-                  ref={(element) => {
-                    if (element === null) inner.current.delete(item.id);
-                    else inner.current.set(item.id, element);
-                  }}
-                  onAnimationEnd={() => {
-                    if (work.movingBack.has(item.id)) work.movedBack(item.id);
-                  }}
-                  className={cn(
-                    'relative flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard max-phone:items-start max-phone:py-2-5',
-                    opened
-                      ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
-                      : isChosen
-                        ? 'bg-table-selected hover:bg-table-selected-hover'
-                        : 'hover:bg-table-hover',
-                    work.movingBack.has(item.id) && movementClass('move-back', reduced),
-                  )}
-                >
-                  <div
-                    role="gridcell"
-                    className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}
-                  >
-                    <button
-                      type="button"
-                      role="checkbox"
-                      tabIndex={-1}
-                      aria-checked={isChosen}
-                      aria-label={t('projects.list.select', { title: item.title })}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        choose(item.id);
-                      }}
-                      className={cn(
-                        'inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard focus-visible:opacity-100',
-                        isChosen
-                          ? 'border-accent bg-accent opacity-100'
-                          : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
-                        selected.size > 0 && 'opacity-100',
-                      )}
-                    >
-                      {isChosen && <WorkGlyph name="check" size="xs" />}
-                    </button>
-                  </div>
-                  <div
-                    role="gridcell"
-                    className="relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2"
-                    style={{
-                      paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
-                    }}
-                  >
-                    {Array.from({ length: line.depth - 1 }, (_, at) => (
-                      <span
-                        key={at}
-                        aria-hidden="true"
-                        className={cn(
-                          'absolute top-0 w-hair bg-table-divider',
-                          line.last && at === line.depth - 2 ? 'bottom-1/2' : 'bottom-0',
-                        )}
-                        style={{ left: `calc(var(--space-6) * ${String(at)} + var(--space-3-25))` }}
-                      />
-                    ))}
-                    {line.depth > 1 && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-1/2 h-hair w-2-5 bg-table-divider"
-                        style={{
-                          left: `calc(var(--space-6) * ${String(line.depth - 2)} + var(--space-3-5))`,
-                        }}
-                      />
-                    )}
-                    {line.hasChildren ? (
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-expanded={line.expanded}
-                        aria-label={t(
-                          line.expanded ? 'projects.work.collapse' : 'projects.work.expand',
-                          { title: item.title },
-                        )}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          open(line, !line.expanded);
-                        }}
-                        className="inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink"
-                      >
-                        <WorkGlyph
-                          name="chevron"
-                          size="sm"
-                          turned={!line.expanded}
-                          className="transition-transform duration-opening ease-standard"
-                        />
-                      </button>
-                    ) : (
-                      <span aria-hidden="true" className="w-5 shrink-0" />
-                    )}
-                    <span className="flex min-w-0 flex-1 flex-col gap-0-5">
-                      <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
-                        <WorkGlyph
-                          name="task"
-                          size={line.depth === 1 ? 'md' : 'sm'}
-                          className="text-ink-tertiary"
-                        />
-                        {
-                          <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                            {key}
-                          </span>
-                        }
-                        <span
-                          className={cn(
-                            'min-w-0 truncate max-phone:flex-1 max-phone:whitespace-normal',
-                            done ? 'text-ink-tertiary' : 'text-ink',
-                          )}
-                          title={item.title}
-                        >
-                          {item.title}
-                        </span>
-                        {children.length > 0 && (
-                          <span
-                            title={t('projects.list.subDone')}
-                            className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
-                          >
-                            <WorkGlyph name="sub" size="xs" />
-                            {`${format.number(childrenDone)}/${format.number(children.length)}`}
-                          </span>
-                        )}
-                        {item.commentCount > 0 && (
-                          <span
-                            className={cn(
-                              'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
-                              phoneOff,
-                            )}
-                          >
-                            <WorkGlyph name="comment" size="xs" />
-                            <span aria-hidden="true">{format.number(item.commentCount)}</span>
-                            <VisuallyHidden>
-                              {t('projects.list.comments', { count: item.commentCount })}
-                            </VisuallyHidden>
-                          </span>
-                        )}
-                        {noted !== undefined && !noted.refused ? (
-                          <span
-                            className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
-                            title={noted.words}
-                          >
-                            {noted.words}
-                          </span>
-                        ) : noted?.refused === true ? (
-                          <span
-                            className="min-w-0 truncate text-fine-loose text-pill-red-ink"
-                            title={noted.words}
-                          >
-                            {noted.words}
-                          </span>
-                        ) : (
-                          !line.expanded &&
-                          line.overdueBelow > 0 && (
-                            <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
-                              {t('projects.work.overdueBelow', { count: line.overdueBelow })}
-                            </span>
-                          )
-                        )}
-                      </span>
-                      <span className="hidden items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
-                        {due === null ? null : (
-                          <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
-                            {overdue
-                              ? t('projects.work.dueLate', { date: shortDay(locale, due) })
-                              : shortDay(locale, due)}
-                          </span>
-                        )}
-                        <Assignee work={work} item={item} named={false} />
-                      </span>
-                    </span>
-                    <div
-                      role="group"
-                      aria-label={t('projects.list.quick')}
-                      className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-phone:hidden"
-                    >
-                      <WorkIconButton
-                        glyph="arrow-right"
-                        size="sm"
-                        tabIndex={-1}
-                        label={t('projects.list.open')}
-                        shortcut="Enter"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          work.open(item.id);
-                        }}
-                      />
-                      <WorkIconButton
-                        glyph="link"
-                        size="sm"
-                        tabIndex={-1}
-                        label={t('projects.list.copyLink')}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          copy(linkOf(item), t('projects.head.linkCopied'));
-                        }}
-                      />
-                      <WorkMenu
-                        align="end"
-                        label={t('projects.list.more')}
-                        trigger={
-                          <WorkIconButton
-                            glyph="more"
-                            size="sm"
-                            tabIndex={-1}
-                            label={t('projects.list.more')}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                            }}
-                          />
-                        }
-                      >
-                        <WorkMenuItem
-                          glyph="arrow-right"
-                          shortcut="↵"
-                          onSelect={() => {
-                            work.open(item.id);
-                          }}
-                        >
-                          {t('projects.list.open')}
-                        </WorkMenuItem>
-                        <WorkMenuItem
-                          glyph="user"
-                          disabled={item.assigneeId === user.id}
-                          onSelect={() => {
-                            work.change(item, { assigneeId: user.id }, { assigneeId: user.id });
-                          }}
-                        >
-                          {t('projects.list.assignMe')}
-                        </WorkMenuItem>
-                        <WorkMenuItem
-                          glyph="link"
-                          onSelect={() => {
-                            copy(linkOf(item), t('projects.head.linkCopied'));
-                          }}
-                        >
-                          {t('projects.list.copyLink')}
-                        </WorkMenuItem>
-                        <WorkMenuSeparator />
-                        <WorkMenuItem
-                          glyph="trash"
-                          danger
-                          onSelect={() => {
-                            setChosen(new Set([item.id]));
-                            setDeleting(true);
-                          }}
-                        >
-                          {t('projects.list.delete')}
-                        </WorkMenuItem>
-                      </WorkMenu>
-                    </div>
-                  </div>
-                  <div
-                    role="gridcell"
-                    className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-0')}
-                  >
-                    <StatusMenu work={work} item={item} tabIndex={stop} onBeforeChange={measure} />
-                  </div>
-                  <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
-                    <Assignee work={work} item={item} named />
-                  </div>
-                  <div
-                    role="gridcell"
-                    className={cn(
-                      COL.due,
-                      cellClasses,
-                      'text-control font-normal tabular-nums whitespace-nowrap',
-                      phoneOff,
-                    )}
-                  >
-                    {due === null ? (
-                      <span className="text-ink-faint">—</span>
-                    ) : overdue ? (
-                      <span
-                        className="font-medium text-pill-red-ink"
-                        title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
-                      >
-                        {shortDay(locale, due)}
-                        <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
-                      </span>
-                    ) : (
-                      <span className="text-ink-secondary">{shortDay(locale, due)}</span>
-                    )}
-                  </div>
-                  <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
-                    <PriorityMark
-                      priority={item.priority}
-                      label={t(`projects.priority.${item.priority}`)}
-                    />
-                  </div>
-                </div>
+                <RowBody
+                  line={line}
+                  opened={opened}
+                  isChosen={isChosen}
+                  anySelected={selected.size > 0}
+                  stop={stop}
+                  ctx={rowContext}
+                />
               </div>
             );
           }}
@@ -965,6 +702,339 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     </div>
   );
 };
+
+/** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
+interface RowContext {
+  readonly work: ProjectWork;
+  readonly tree: ItemTree;
+  readonly reduced: boolean;
+  readonly me: string;
+  readonly inner: { readonly current: Map<string, HTMLElement> };
+  readonly choose: (id: string) => void;
+  readonly open: (line: Line & { kind: 'item' | 'stage' }, to: boolean) => void;
+  readonly measure: () => void;
+  readonly copyLink: (item: SnapshotItem) => void;
+  readonly keyOf: (item: SnapshotItem) => string;
+  readonly askDelete: (id: string) => void;
+}
+
+/**
+ * A row's cells (memoised): drawn again when its line, its choice, its opening or the shared context changes, never because
+ * the list scrolled (D-366 performance gate: the window re-renders its rows on every scroll).
+ */
+const RowBody = memo(function RowBody({
+  line,
+  opened,
+  isChosen,
+  anySelected,
+  stop,
+  ctx,
+}: {
+  readonly line: Line & { kind: 'item' };
+  readonly opened: boolean;
+  readonly isChosen: boolean;
+  readonly anySelected: boolean;
+  readonly stop: 0 | -1;
+  readonly ctx: RowContext;
+}): React.JSX.Element {
+  const { t, locale, format } = useI18n();
+  const { work, tree, reduced, inner, choose, open, measure, keyOf } = ctx;
+  const { item } = line;
+  const due = item.dueOn;
+  const overdue = item.state === 'open' && due !== null && due < work.today;
+  const noted = work.notes.get(item.id);
+  const done = item.state === 'done';
+  const key = keyOf(item);
+  const children = tree.children.get(item.id) ?? [];
+  const childrenDone = children.filter((child) => child.state === 'done').length;
+  return (
+    <div
+      ref={(element) => {
+        if (element === null) inner.current.delete(item.id);
+        else inner.current.set(item.id, element);
+      }}
+      onAnimationEnd={() => {
+        if (work.movingBack.has(item.id)) work.movedBack(item.id);
+      }}
+      className={cn(
+        'relative flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard max-phone:items-start max-phone:py-2-5',
+        opened
+          ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
+          : isChosen
+            ? 'bg-table-selected hover:bg-table-selected-hover'
+            : 'hover:bg-table-hover',
+        work.movingBack.has(item.id) && movementClass('move-back', reduced),
+      )}
+    >
+      <div role="gridcell" className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}>
+        <button
+          type="button"
+          role="checkbox"
+          tabIndex={-1}
+          aria-checked={isChosen}
+          aria-label={t('projects.list.select', { title: item.title })}
+          onClick={(event) => {
+            event.stopPropagation();
+            choose(item.id);
+          }}
+          className={cn(
+            'inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard focus-visible:opacity-100',
+            isChosen
+              ? 'border-accent bg-accent opacity-100'
+              : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
+            anySelected && 'opacity-100',
+          )}
+        >
+          {isChosen && <WorkGlyph name="check" size="xs" />}
+        </button>
+      </div>
+      <div
+        role="gridcell"
+        className="relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2"
+        style={{
+          paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
+        }}
+      >
+        {Array.from({ length: line.depth - 1 }, (_, at) => (
+          <span
+            key={at}
+            aria-hidden="true"
+            className={cn(
+              'absolute top-0 w-hair bg-table-divider',
+              line.last && at === line.depth - 2 ? 'bottom-1/2' : 'bottom-0',
+            )}
+            style={{ left: `calc(var(--space-6) * ${String(at)} + var(--space-3-25))` }}
+          />
+        ))}
+        {line.depth > 1 && (
+          <span
+            aria-hidden="true"
+            className="absolute top-1/2 h-hair w-2-5 bg-table-divider"
+            style={{
+              left: `calc(var(--space-6) * ${String(line.depth - 2)} + var(--space-3-5))`,
+            }}
+          />
+        )}
+        {line.hasChildren ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-expanded={line.expanded}
+            aria-label={t(line.expanded ? 'projects.work.collapse' : 'projects.work.expand', {
+              title: item.title,
+            })}
+            onClick={(event) => {
+              event.stopPropagation();
+              open(line, !line.expanded);
+            }}
+            className="inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink"
+          >
+            <WorkGlyph
+              name="chevron"
+              size="sm"
+              turned={!line.expanded}
+              className="transition-transform duration-opening ease-standard"
+            />
+          </button>
+        ) : (
+          <span aria-hidden="true" className="w-5 shrink-0" />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0-5">
+          <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
+            <WorkGlyph
+              name="task"
+              size={line.depth === 1 ? 'md' : 'sm'}
+              className="text-ink-tertiary"
+            />
+            {
+              <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                {key}
+              </span>
+            }
+            <span
+              className={cn(
+                'min-w-0 truncate max-phone:flex-1 max-phone:whitespace-normal',
+                done ? 'text-ink-tertiary' : 'text-ink',
+              )}
+              title={item.title}
+            >
+              {item.title}
+            </span>
+            {children.length > 0 && (
+              <span
+                title={t('projects.list.subDone')}
+                className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
+              >
+                <WorkGlyph name="sub" size="xs" />
+                {`${format.number(childrenDone)}/${format.number(children.length)}`}
+              </span>
+            )}
+            {item.commentCount > 0 && (
+              <span
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
+                  phoneOff,
+                )}
+              >
+                <WorkGlyph name="comment" size="xs" />
+                <span aria-hidden="true">{format.number(item.commentCount)}</span>
+                <VisuallyHidden>
+                  {t('projects.list.comments', { count: item.commentCount })}
+                </VisuallyHidden>
+              </span>
+            )}
+            {noted !== undefined && !noted.refused ? (
+              <span
+                className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
+                title={noted.words}
+              >
+                {noted.words}
+              </span>
+            ) : noted?.refused === true ? (
+              <span
+                className="min-w-0 truncate text-fine-loose text-pill-red-ink"
+                title={noted.words}
+              >
+                {noted.words}
+              </span>
+            ) : (
+              !line.expanded &&
+              line.overdueBelow > 0 && (
+                <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
+                  {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                </span>
+              )
+            )}
+          </span>
+          <span className="hidden items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+            {due === null ? null : (
+              <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
+                {overdue
+                  ? t('projects.work.dueLate', { date: shortDay(locale, due) })
+                  : shortDay(locale, due)}
+              </span>
+            )}
+            <Assignee work={work} item={item} named={false} />
+          </span>
+        </span>
+        <div
+          role="group"
+          aria-label={t('projects.list.quick')}
+          className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-phone:hidden"
+        >
+          <WorkIconButton
+            glyph="arrow-right"
+            size="sm"
+            tabIndex={-1}
+            label={t('projects.list.open')}
+            shortcut="Enter"
+            onClick={(event) => {
+              event.stopPropagation();
+              work.open(item.id);
+            }}
+          />
+          <WorkIconButton
+            glyph="link"
+            size="sm"
+            tabIndex={-1}
+            label={t('projects.list.copyLink')}
+            onClick={(event) => {
+              event.stopPropagation();
+              ctx.copyLink(item);
+            }}
+          />
+          <WorkMenu
+            align="end"
+            label={t('projects.list.more')}
+            trigger={
+              <WorkIconButton
+                glyph="more"
+                size="sm"
+                tabIndex={-1}
+                label={t('projects.list.more')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                }}
+              />
+            }
+          >
+            <WorkMenuItem
+              glyph="arrow-right"
+              shortcut="↵"
+              onSelect={() => {
+                work.open(item.id);
+              }}
+            >
+              {t('projects.list.open')}
+            </WorkMenuItem>
+            <WorkMenuItem
+              glyph="user"
+              disabled={item.assigneeId === ctx.me}
+              onSelect={() => {
+                work.change(item, { assigneeId: ctx.me }, { assigneeId: ctx.me });
+              }}
+            >
+              {t('projects.list.assignMe')}
+            </WorkMenuItem>
+            <WorkMenuItem
+              glyph="link"
+              onSelect={() => {
+                ctx.copyLink(item);
+              }}
+            >
+              {t('projects.list.copyLink')}
+            </WorkMenuItem>
+            <WorkMenuSeparator />
+            <WorkMenuItem
+              glyph="trash"
+              danger
+              onSelect={() => {
+                ctx.askDelete(item.id);
+              }}
+            >
+              {t('projects.list.delete')}
+            </WorkMenuItem>
+          </WorkMenu>
+        </div>
+      </div>
+      <div
+        role="gridcell"
+        className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-0')}
+      >
+        <StatusMenu work={work} item={item} tabIndex={stop} onBeforeChange={measure} />
+      </div>
+      <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
+        <Assignee work={work} item={item} named />
+      </div>
+      <div
+        role="gridcell"
+        className={cn(
+          COL.due,
+          cellClasses,
+          'text-control font-normal tabular-nums whitespace-nowrap',
+          phoneOff,
+        )}
+      >
+        {due === null ? (
+          <span className="text-ink-faint">—</span>
+        ) : overdue ? (
+          <span
+            className="font-medium text-pill-red-ink"
+            title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
+          >
+            {shortDay(locale, due)}
+            <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
+          </span>
+        ) : (
+          <span className="text-ink-secondary">{shortDay(locale, due)}</span>
+        )}
+      </div>
+      <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
+        <PriorityMark priority={item.priority} label={t(`projects.priority.${item.priority}`)} />
+      </div>
+    </div>
+  );
+});
 
 /** Whether the window is a phone's (≤720px), where a row is two lines: its title, then its due date and face. */
 const usePhone = (): boolean => {

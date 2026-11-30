@@ -165,12 +165,19 @@ export const durationTokens = [
   'duration-mark',
   'duration-arrive',
   'duration-slide',
+  'duration-feedback',
+  'duration-opening',
+  'duration-panel',
+  'duration-layout',
   'duration-celebrate',
   'duration-nudge',
 ] as const;
 
 export const easingTokens = [
   'easing-standard',
+  'easing-enter',
+  'easing-exit',
+  'easing-spring',
 ] as const;
 
 export const textStyles = [

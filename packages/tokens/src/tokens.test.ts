@@ -137,14 +137,39 @@ describe('the validator refuses', () => {
     expect(problemsOf(file).join('\n')).toContain('is not 400, 500 or 600');
   });
 
-  test('a motion longer than the system allows', () => {
+  test('a motion longer than the system allows: 300ms for a layout move, the longest (UX §9, D-366)', () => {
     const file = copy();
-    damage(file, 'duration', 'duration-collapse', { value: '300ms' });
-    expect(problemsOf(file).join('\n')).toContain('longer than the 200ms');
+    damage(file, 'duration', 'duration-collapse', { value: '301ms' });
+    expect(problemsOf(file).join('\n')).toContain('longer than the 300ms');
+    const layout = copy();
+    damage(layout, 'duration', 'duration-layout', { value: '280ms' });
+    expect(problemsOf(layout)).toEqual([]);
+  });
+
+  test('a spring is a CSS linear() curve: its points numbers, its stops in order within the curve', () => {
+    const spring = copy();
+    damage(spring, 'easing', 'easing-spring', {
+      value: 'linear(0, 0.4 20%, 1.08 55%, 0.98 80%, 1)',
+    });
+    expect(problemsOf(spring)).toEqual([]);
+    for (const value of [
+      'linear(0, 1.1 80%, 1 40%)',
+      'linear(0, big, 1)',
+      'linear(0, 1 120%)',
+      'linear()',
+      'steps(4)',
+    ]) {
+      const wrong = copy();
+      damage(wrong, 'easing', 'easing-spring', { value });
+      expect({ value, said: problemsOf(wrong).join('\n') }).toEqual({
+        value,
+        said: expect.stringContaining('linear(') as string,
+      });
+    }
   });
 
   test('a celebration may run for seconds, the whole family under one cap of five seconds, and nothing else may (D-261)', () => {
-    // The one that exists is over the interface's 200ms and are fine.
+    // The one that exists is over the interface's 300ms and is fine.
     expect(problemsOf(copy()).join('\n')).not.toContain('longer than');
     // The family is its name and what is named under it, up to five seconds.
     const long = copy();
@@ -156,7 +181,7 @@ describe('the validator refuses', () => {
       name: 'duration-celebratex',
       value: '3000ms',
     });
-    expect(problemsOf(other).join('\n')).toContain('longer than the 200ms');
+    expect(problemsOf(other).join('\n')).toContain('longer than the 300ms');
   });
 
   test('a colour that is missing from one theme', () => {
@@ -305,7 +330,7 @@ describe('the validator refuses', () => {
   test('and reports every problem at once, not the first', () => {
     const file = copy();
     damage(file, 'spacing', 'space-1', { value: '5px' });
-    damage(file, 'duration', 'duration-collapse', { value: '300ms' });
+    damage(file, 'duration', 'duration-collapse', { value: '301ms' });
     expect(problemsOf(file).length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -361,6 +361,53 @@
 }
 
 /*
+ * The work views' movements (UX §9, D-366): a panel slides in from its edge beside the list and out again, a card or a bar
+ * settles where it was let go with a slight overshoot, and a change the server refused moves back to where it was, on the
+ * same curve, with the reason beside it. `transform` and `opacity` only; lengths are tokens (0ms under reduced motion).
+ */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: scale(1.02);
+  }
+}
+
+@keyframes move-back {
+  25% {
+    transform: translateX(calc(var(--space-2) * -1));
+  }
+}
+
+@utility animate-panel-in {
+  animation: panel-in var(--duration-panel) var(--easing-enter);
+}
+
+@utility animate-panel-out {
+  animation: panel-out var(--duration-panel) var(--easing-exit) forwards;
+}
+
+@utility animate-settle {
+  animation: settle var(--duration-layout) var(--easing-spring);
+}
+
+@utility animate-move-back {
+  animation: move-back var(--duration-layout) var(--easing-standard);
+}
+
+/*
  * The release confetti (`ui/confetti.tsx`): a piece is thrown up and inward from a bottom corner, slows at the
  * top of its arc, then flutters down turning. Its path is its own custom properties; one run, no loop, its
  * length is `duration-celebrate` (not drawn under reduced motion).

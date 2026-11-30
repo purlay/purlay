@@ -22,6 +22,15 @@ describe('the wizard’s motion', () => {
     expect(movementClass('nudge', true)).toBe('');
   });
 
+  test('a panel slides in and out, a dropped thing settles, a refused change moves back; none under reduced motion (D-366)', () => {
+    expect(movementClass('panel-in', false)).toBe('animate-panel-in');
+    expect(movementClass('panel-out', false)).toBe('animate-panel-out');
+    expect(movementClass('settle', false)).toBe('animate-settle');
+    expect(movementClass('move-back', false)).toBe('animate-move-back');
+    for (const movement of ['panel-in', 'panel-out', 'settle', 'move-back'] as const)
+      expect(movementClass(movement, true)).toBe('');
+  });
+
   test('follows the preference when it changes while the screen is open, and stops listening when it closes', async () => {
     let matches = false;
     const listeners = new Set<() => void>();

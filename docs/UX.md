@@ -1172,8 +1172,9 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   and colour-blindness both.
 - **Contrast:** WCAG AA minimum, including code syntax tokens, which are the usual casualty.
 - **Motion:** a system, not an absence (the owner's requirement of 2026-11-30, which replaced "Motion: quiet"; recorded in D-366;
-  the projects plan's Task 3.3 brings the tokens and the primitives, until when the durations named
-  here are the ones in `tokens.json`). The interface moves so a person sees **where things went and what caused it**, and it
+  the durations and curves are the tokens `duration-feedback`, `duration-opening`, `duration-panel`, `duration-layout`,
+  `easing-enter`, `easing-exit` and `easing-spring` beside the older ones, and the primitives are `ui/motion.ts` and
+  `ui/flip.ts`). The interface moves so a person sees **where things went and what caused it**, and it
   stays fast: motion follows the change, never delays it.
   - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 80–120ms. What opens from a
     control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); the palette and a dialog in

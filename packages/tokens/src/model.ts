@@ -15,8 +15,8 @@
  * - **Spacing off the 4px grid.** The grid is the claim "nothing is sized by eye".
  * - **A weight outside 400/500/600.** The system has no bold (`README` of the design
  *   system, `UX.md` §9); a 700 in the file is a 700 in the interface.
- * - **A motion longer than 200ms.** "Effectively none" (`UX.md` §9) needs a number
- *   to be checkable.
+ * - **A motion longer than 300ms.** Motion follows the change and never delays it (`UX.md` §9, D-366): a layout move
+ *   is the longest an interface transition may be, and a celebration the one exception.
  * - **A name that is not in its family's namespace.** `space-`, `radius-`,
  *   `shadow-`, `size-`, `z-`, `stroke-`, `duration-`, `easing-` belong to their
  *   families; a colour may not use them. Every name becomes one CSS custom
@@ -44,8 +44,11 @@ const PREFIX = {
 /** A colour token may not take a name that belongs to another family, or to the type scale. */
 const RESERVED = [...Object.values(PREFIX), 'text-', 'font-'];
 
-/** Motion is "effectively none" (`UX.md` §9): the longest transition the system allows, in ms. */
-const MAX_DURATION_MS = 200;
+/**
+ * The longest transition the system allows, in ms: a layout move (`UX.md` §9's 200–280ms, D-366). It was 200 while motion was
+ * "effectively none"; a row or a card that changes place needs a little longer to be followed by the eye, and no more.
+ */
+const MAX_DURATION_MS = 300;
 
 /**
  * The motions allowed to run longer: a celebration is an event, not an interface transition (D-261). The family is
@@ -151,6 +154,27 @@ const SHADOW = new RegExp(`^${SHADOW_LAYER}(?:, ${SHADOW_LAYER})*$`);
 const BEZIER =
   /^cubic-bezier\((0|1|0?\.\d+), (-?\d+|-?\d*\.\d+), (0|1|0?\.\d+), (-?\d+|-?\d*\.\d+)\)$/;
 const STACK = /^[A-Za-z0-9 ,"_-]+$/;
+
+/**
+ * A CSS `linear()` easing (a spring drawn as points, `UX.md` §9): at least two points, each a number (the curve may overshoot
+ * past 1), each with at most one stop, a percentage between 0% and 100%, the stops never going back.
+ */
+const LINEAR_POINT = /^(-?\d*\.?\d+)(?: (\d*\.?\d+)%)?$/;
+const isLinearCurve = (value: string): boolean => {
+  const inner = /^linear\((.*)\)$/.exec(value)?.[1];
+  if (inner === undefined) return false;
+  const points = inner.split(',').map((point) => LINEAR_POINT.exec(point.trim()));
+  if (points.length < 2 || points.some((point) => point === null)) return false;
+  let last = 0;
+  for (const point of points) {
+    const stop = point?.[2];
+    if (stop === undefined) continue;
+    const at = Number(stop);
+    if (at < last || at > 100) return false;
+    last = at;
+  }
+  return true;
+};
 
 const isColorLiteral = (value: string): boolean => {
   if (HEX.test(value)) return true;
@@ -326,12 +350,11 @@ export const parseTokens = (raw: unknown): Parsed => {
       ? undefined
       : `${value} is longer than the ${String(limit)}ms motion allows (UX §9)`;
   });
-  const easing = plain('easing', file.easing.tokens, ({ value }) => {
-    const match = BEZIER.exec(value);
-    return match === null
-      ? `"${value}" is not cubic-bezier(x1, y1, x2, y2) with x in [0, 1]`
-      : undefined;
-  });
+  const easing = plain('easing', file.easing.tokens, ({ value }) =>
+    BEZIER.test(value) || isLinearCurve(value)
+      ? undefined
+      : `"${value}" is not cubic-bezier(x1, y1, x2, y2) with x in [0, 1], nor a linear(…) curve of numbers whose stops run in order from 0% to 100%`,
+  );
   const zIndex = plain('zIndex', file.zIndex.tokens, ({ value }) =>
     /^(0|[1-9]\d{0,3})$/.test(value) ? undefined : `"${value}" is not a whole number`,
   );

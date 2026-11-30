@@ -1,10 +1,21 @@
 /**
  * The movements of a card that changes — the setup wizard's (UX §11), the sign-in's and the password reset's
- * (UX §12, D-363): each is a class of `index.css`, played only when the person has not asked for less motion
- * (`ui/reduced-motion.ts`).
+ * (UX §12, D-363) — and of the work views (UX §9, D-366): a panel that slides in beside a list and out again, a thing that
+ * settles where it was dropped, and a change the server refused moving back. Each is a class of `index.css` on `transform`
+ * and `opacity` alone, played only when the person has not asked for less motion (`ui/reduced-motion.ts`). A row or a card
+ * that changes place moves by FLIP instead (`ui/flip.ts`).
  */
 /** The movements there are; each is a class of `index.css`. */
-export type Movement = 'step-in' | 'step-back' | 'mark-settle' | 'nudge' | 'rise-in';
+export type Movement =
+  | 'step-in'
+  | 'step-back'
+  | 'mark-settle'
+  | 'nudge'
+  | 'rise-in'
+  | 'panel-in'
+  | 'panel-out'
+  | 'settle'
+  | 'move-back';
 
 const CLASSES: Record<Movement, string> = {
   'step-in': 'animate-step-in',
@@ -12,6 +23,10 @@ const CLASSES: Record<Movement, string> = {
   'mark-settle': 'animate-mark-settle',
   nudge: 'animate-nudge',
   'rise-in': 'animate-rise-in',
+  'panel-in': 'animate-panel-in',
+  'panel-out': 'animate-panel-out',
+  settle: 'animate-settle',
+  'move-back': 'animate-move-back',
 };
 
 /** The class that plays `movement`, or nothing under reduced motion. */

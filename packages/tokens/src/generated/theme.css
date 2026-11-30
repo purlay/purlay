@@ -142,9 +142,16 @@
   --transition-duration-mark: var(--duration-mark);
   --transition-duration-arrive: var(--duration-arrive);
   --transition-duration-slide: var(--duration-slide);
+  --transition-duration-feedback: var(--duration-feedback);
+  --transition-duration-opening: var(--duration-opening);
+  --transition-duration-panel: var(--duration-panel);
+  --transition-duration-layout: var(--duration-layout);
   --transition-duration-celebrate: var(--duration-celebrate);
   --transition-duration-nudge: var(--duration-nudge);
   --ease-standard: var(--easing-standard);
+  --ease-enter: var(--easing-enter);
+  --ease-exit: var(--easing-exit);
+  --ease-spring: var(--easing-spring);
 
   /* Type: families, weights; the sizes are the text- utilities below */
   --font-weight-normal: var(--weight-normal);

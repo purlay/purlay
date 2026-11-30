@@ -198,6 +198,7 @@ const emitTokensCss = (model: Model): string => {
   fixed.push(
     declaration('--font-sans', model.fonts.sans),
     declaration('--font-mono', model.fonts.mono),
+    declaration('--font-work', model.fonts.work),
   );
   for (const [weight, name] of Object.entries(WEIGHTS))
     fixed.push(declaration(`--weight-${name}`, weight));
@@ -304,6 +305,7 @@ const emitThemeCss = (model: Model): string => {
   section('Type: families, weights; the sizes are the text- utilities below');
   map('--font-sans', 'font-sans');
   map('--font-mono', 'font-mono');
+  map('--font-work', 'font-work');
   for (const name of Object.values(WEIGHTS)) map(`--font-weight-${name}`, `weight-${name}`);
   section('What the base layer reads');
   lines.push(

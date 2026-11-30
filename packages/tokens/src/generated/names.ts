@@ -338,12 +338,15 @@ export const textStyles = [
   'body',
   'label',
   'caption',
+  'code',
   'page-title',
   'page-title-narrow',
   'panel-title',
   'dialog-title',
   'workspace',
   'empty-title',
+  'control',
+  'fine',
   'row',
   'prose',
   'comment',
@@ -356,7 +359,6 @@ export const textStyles = [
   'door',
   'soon',
   'badge-count',
-  'code',
 ] as const;
 
 /** Every token that is a CSS custom property, by name (type styles are `text-*` utilities). */

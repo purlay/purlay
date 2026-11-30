@@ -201,6 +201,16 @@
   }
 }
 
+/*
+ * The Projects product's type (approved design, 2026-11-30): Inter's variable cut, its optical size following the size,
+ * and its single-storey a (cv11). Set on the projects screens and the left menu; chat keeps the static cut.
+ */
+@utility work-type {
+  font-family: var(--font-work);
+  font-feature-settings: 'cv11';
+  font-optical-sizing: auto;
+}
+
 @utility animate-overlay-in {
   animation: overlay-in var(--duration-overlay) var(--easing-standard);
 }

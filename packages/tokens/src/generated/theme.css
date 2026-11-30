@@ -339,6 +339,14 @@
   letter-spacing: var(--text-caption-tracking);
 }
 
+@utility text-code {
+  font-family: var(--text-code-family);
+  font-size: var(--text-code-size);
+  line-height: var(--text-code-leading);
+  font-weight: var(--text-code-weight);
+  letter-spacing: var(--text-code-tracking);
+}
+
 @utility text-page-title {
   font-family: var(--text-page-title-family);
   font-size: var(--text-page-title-size);
@@ -385,6 +393,22 @@
   line-height: var(--text-empty-title-leading);
   font-weight: var(--text-empty-title-weight);
   letter-spacing: var(--text-empty-title-tracking);
+}
+
+@utility text-control {
+  font-family: var(--text-control-family);
+  font-size: var(--text-control-size);
+  line-height: var(--text-control-leading);
+  font-weight: var(--text-control-weight);
+  letter-spacing: var(--text-control-tracking);
+}
+
+@utility text-fine {
+  font-family: var(--text-fine-family);
+  font-size: var(--text-fine-size);
+  line-height: var(--text-fine-leading);
+  font-weight: var(--text-fine-weight);
+  letter-spacing: var(--text-fine-tracking);
 }
 
 @utility text-row {
@@ -481,14 +505,6 @@
   line-height: var(--text-badge-count-leading);
   font-weight: var(--text-badge-count-weight);
   letter-spacing: var(--text-badge-count-tracking);
-}
-
-@utility text-code {
-  font-family: var(--text-code-family);
-  font-size: var(--text-code-size);
-  line-height: var(--text-code-leading);
-  font-weight: var(--text-code-weight);
-  letter-spacing: var(--text-code-tracking);
 }
 
 @utility rounded-hair {
@@ -727,6 +743,10 @@
 
 @utility font-mono {
   font-family: var(--font-mono);
+}
+
+@utility font-work {
+  font-family: var(--font-work);
 }
 
 @utility icon-stroke {

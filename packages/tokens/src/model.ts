@@ -106,7 +106,7 @@ export interface ThemedToken {
 export interface TextStyle {
   readonly name: string;
   readonly group: string;
-  readonly family: 'sans' | 'mono';
+  readonly family: 'sans' | 'mono' | 'work';
   readonly size: string;
   readonly leading: number;
   readonly weight: Weight;
@@ -129,7 +129,7 @@ export interface Model {
   readonly borderWidth: readonly PlainToken[];
   readonly duration: readonly PlainToken[];
   readonly easing: readonly PlainToken[];
-  readonly fonts: { readonly sans: string; readonly mono: string };
+  readonly fonts: { readonly sans: string; readonly mono: string; readonly work: string };
   readonly faces: readonly FontFace[];
   readonly text: readonly TextStyle[];
 }
@@ -402,7 +402,7 @@ export const parseTokens = (raw: unknown): Parsed => {
   for (const [key, stack] of Object.entries(file.type.families)) {
     if (!STACK.test(stack))
       problem(`type.families.${key}: only letters, digits, spaces, commas and quotes`);
-    const generic = key === 'sans' ? 'sans-serif' : 'monospace';
+    const generic = key === 'mono' ? 'monospace' : 'sans-serif';
     if (!stack.endsWith(generic))
       problem(`type.families.${key}: must end with the generic ${generic}`);
     if ((stack.match(/"/g) ?? []).length % 2 !== 0)

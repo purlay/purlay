@@ -19,7 +19,7 @@ export const projects = defineModule({
   load: () => import('./no-project-screen'),
   waiting: 'plain',
   routes,
-  rail: [{ route: 'projectsNone', glyph: 'projects', label: 'projects.title' }],
+  rail: [{ route: 'projectsNone', glyph: 'projects', label: 'projects.title', door: true }],
   palette: [{ route: 'projectsNone', glyph: 'projects', label: 'projects.title' }],
   shortcuts: [],
   settings: [],

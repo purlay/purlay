@@ -9,34 +9,43 @@
  */
 import { useI18n } from '../../i18n/i18n-provider';
 import { running, type RailEntry as Entry } from '../../modules/registry';
-import type { RouteName } from '../../router/routes';
+import { Icon } from '../../components/icon';
+import { moduleOf, type RouteName } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { Tooltip } from '../../ui/tooltip';
 import { InboxLink } from '../chat/inbox/inbox-link';
 import { OpenQuestionsLink } from '../chat/sidebar/open-questions-link';
-import { RailItemContent, railItemClasses } from './rail-item';
+import { RailItemContent, railDoorClasses, railItemClasses } from './rail-item';
 import { useModules } from '../session/session';
 import { useWorkspace } from './workspace';
 
-/** The conversations: the workspace's front door, which opens the channel you were last in. */
-const ChannelsLink = (): React.JSX.Element => {
+/**
+ * A product's door (design §6.10): its glyph with its name under it, so the products read as a choice and not as places
+ * among places. Marked while any screen of its module is open, as a section is, since the screen's own row or tab is the
+ * page; its route may be the core's front door (chat's opens the channel you were last in).
+ */
+const DoorLink = ({
+  entry,
+  module,
+}: {
+  readonly entry: Entry;
+  readonly module: string;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { match } = useRoute();
-  const current = match.name === 'channel' || match.name === 'workspace';
+  const current =
+    match.name === entry.route || (match.name !== 'notFound' && moduleOf(match.name) === module);
   return (
-    <Tooltip content={t('sidebar.channels')} side="right">
-      <Link
-        to="workspace"
-        params={{ slug: workspace.slug }}
-        // A section, not the page itself: the open channel's row, or the settings page, is the page,
-        // and two links that both say "current page" leave a screen reader unsure which.
-        {...(current ? { 'aria-current': 'true' as const } : {})}
-        className={railItemClasses(current)}
-      >
-        <RailItemContent glyph="channels" label={t('sidebar.channels')} />
-      </Link>
-    </Tooltip>
+    <Link
+      to={entry.route}
+      params={{ slug: workspace.slug }}
+      {...(current ? { 'aria-current': 'true' as const } : {})}
+      className={railDoorClasses(current)}
+    >
+      <Icon name={entry.glyph} size="lg" />
+      <span className="max-w-full text-caption">{t(entry.label)}</span>
+    </Link>
   );
 };
 
@@ -87,7 +96,6 @@ const PlaceLink = ({ entry }: { readonly entry: Entry }): React.JSX.Element => {
  * on the rail for. Every other entry a manifest lists is a `PlaceLink`.
  */
 const OWN_ITEMS: Partial<Record<RouteName, () => React.JSX.Element>> = {
-  workspace: ChannelsLink,
   inbox: InboxLink,
   questions: OpenQuestionsLink,
 };
@@ -104,7 +112,11 @@ interface RailProps {
 
 export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const { t } = useI18n();
-  const modules = useModules();
+  const entries = running(useModules()).flatMap((module) =>
+    module.rail.map((entry: Entry) => ({ module: module.id, entry })),
+  );
+  const doors = entries.filter(({ entry }) => 'door' in entry);
+  const places = entries.filter(({ entry }) => !('door' in entry));
   return (
     <nav
       aria-label={t('rail.label')}
@@ -114,15 +126,24 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
           : 'flex w-rail shrink-0 flex-col items-center border-r-hairline border-nav-border bg-nav-rail pb-3'
       }
     >
-      {/* The first place sits level with the workspace's name in the sidebar's band and the screen's header; the places
-          are one column of squares a step apart, and the gear at the foot sits level with the account's row beside it. */}
-      <div className="flex flex-col items-center gap-2 pt-2">
-        {running(modules).flatMap((module) =>
-          module.rail.map((entry) => (
-            <RailItem key={`${module.id}.${entry.route}`} entry={entry} />
-          )),
-        )}
+      {/* The first door sits level with the workspace's name in the sidebar's band and the screen's header. The products
+          come first, a hairline under them, then the places, one column of squares a step apart; the gear at the foot
+          sits level with the account's row beside it. */}
+      <div className="flex flex-col items-center gap-1 self-stretch px-1 pt-2">
+        {doors.map(({ module, entry }) => (
+          <DoorLink key={`${module}.${entry.route}`} module={module} entry={entry} />
+        ))}
       </div>
+      {places.length > 0 && (
+        <>
+          <hr className="mx-2 my-2 self-stretch border-0 border-t-hairline border-nav-border" />
+          <div className="flex flex-col items-center gap-2">
+            {places.map(({ module, entry }) => (
+              <RailItem key={`${module}.${entry.route}`} entry={entry} />
+            ))}
+          </div>
+        </>
+      )}
       <div className="mt-auto">
         <SettingsLink />
       </div>

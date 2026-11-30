@@ -2887,6 +2887,7 @@ export const tr = {
 
   // ── Tema ve dil ─────────────────────────────────────────────────────────
   'rail.label': 'Yerler',
+  'rail.chat': 'Sohbet',
   'settings.label': 'Ayarlar',
   'settings.title': 'Ayarlar',
   'settings.back': '{workspace} alanına dön',

@@ -2899,6 +2899,7 @@ export const en = {
 
   // ── Theme and language ──────────────────────────────────────────────────
   'rail.label': 'Places',
+  'rail.chat': 'Chat',
   'settings.label': 'Settings',
   'settings.title': 'Settings',
   'settings.back': 'Back to {workspace}',

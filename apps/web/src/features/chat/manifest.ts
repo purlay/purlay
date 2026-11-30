@@ -29,8 +29,8 @@ export const chat = defineModule({
   waiting: 'bar',
   routes,
   rail: [
-    // The conversations: the workspace's front door, which opens the channel you were last in.
-    { route: 'workspace', glyph: 'channels', label: 'sidebar.channels' },
+    // Chat's door: the workspace's front door, which opens the channel you were last in.
+    { route: 'workspace', glyph: 'channels', label: 'rail.chat', door: true },
     { route: 'inbox', glyph: 'inbox', label: 'inbox.title' },
     { route: 'questions', glyph: 'open-question', label: 'sidebar.questions' },
     { route: 'search', glyph: 'search', label: 'search.title' },

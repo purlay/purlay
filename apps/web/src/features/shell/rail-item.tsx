@@ -19,6 +19,13 @@ export const railItemClasses = (current: boolean): string =>
     current ? 'bg-nav-selected text-accent-text' : 'text-nav-ink hover:bg-nav-hover',
   );
 
+/** The classes of a product's door: as wide as the rail allows, its name under its glyph, at rest or while its module is open. */
+export const railDoorClasses = (current: boolean): string =>
+  cn(
+    'flex w-full flex-col items-center gap-1 rounded-lg py-2 transition-colors duration-hover ease-standard max-narrow:min-h-touch',
+    current ? 'bg-nav-selected text-accent-text font-medium' : 'text-nav-ink hover:bg-nav-hover',
+  );
+
 interface RailItemContentProps {
   readonly glyph: GlyphName;
   readonly label: string;

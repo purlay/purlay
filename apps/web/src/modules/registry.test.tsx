@@ -54,6 +54,46 @@ describe('every module’s rail entries', () => {
   });
 });
 
+/** What makes a manifest's doors wrong: more than one, or one that opens another module's route. */
+const doorProblems = (module: {
+  readonly id: string;
+  readonly rail: readonly { readonly route: string; readonly door?: true }[];
+}): string[] => {
+  const doors = module.rail.filter((entry) => entry.door === true);
+  const problems = doors.length > 1 ? [`${module.id} has ${String(doors.length)} doors`] : [];
+  for (const door of doors) {
+    const owner = moduleOf(door.route as RouteName);
+    if (owner !== null && owner !== module.id) {
+      problems.push(`${module.id}'s door opens ${door.route}, a route of ${owner}`);
+    }
+  }
+  return problems;
+};
+
+describe('every module’s product door (design §6.10)', () => {
+  test('is one at most, and opens a route of its own module or the core’s front door', () => {
+    for (const module of MODULES) expect(doorProblems(module)).toEqual([]);
+    expect(MODULES.map((module) => module.rail.filter((entry) => 'door' in entry).length)).toEqual(
+      MODULES.map(() => 1),
+    );
+  });
+
+  test('the rule refuses two doors, and a door to another module’s screen', () => {
+    expect(
+      doorProblems({
+        id: 'projects',
+        rail: [
+          { route: 'projectsNone', door: true },
+          { route: 'issuesRedirect', door: true },
+        ],
+      }),
+    ).toEqual(['projects has 2 doors']);
+    expect(doorProblems({ id: 'projects', rail: [{ route: 'inbox', door: true }] })).toEqual([
+      "projects's door opens inbox, a route of chat",
+    ]);
+  });
+});
+
 describe('every module’s palette places', () => {
   test('are the module’s own routes, so the module’s gate is the one that offers them', () => {
     for (const module of MODULES) {

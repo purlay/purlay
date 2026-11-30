@@ -48,7 +48,7 @@ const root = (n: number): Message =>
   });
 
 describe('the rail', () => {
-  test('holds the seven places, each named, and Settings at its foot (D-146) — not the workspace (D-206)', async () => {
+  test('holds chat’s door, then its six places, each named, and Settings at its foot (D-146) — not the workspace (D-206)', async () => {
     const view = await open();
     const rail = within(places(view));
     // The workspace is drawn once, at the head of the sidebar; the rail is the places.
@@ -56,7 +56,7 @@ describe('the rail', () => {
     expect(
       rail.getAllByRole('link').map((link) => link.textContent.trim().replace(/\d+$/, '')),
     ).toEqual([
-      'Channels',
+      'Chat',
       'Inbox',
       'Open questions',
       'Search',
@@ -109,60 +109,107 @@ describe('the rail', () => {
   });
 
   test.each([
-    [`/w/acme/c/${IDS.api}`, 'Channels'],
     ['/w/acme/inbox', 'Inbox'],
     ['/w/acme/questions', 'Open questions'],
     ['/w/acme/search', 'Search'],
     ['/w/acme/saved', 'Saved'],
     ['/w/acme/drafts', 'Drafts and sent'],
-  ])('on %s, %s is the current page and nothing else is', async (path, current) => {
-    const view = await open(
-      aSignedInApi({ saved: () => Promise.resolve({ data: [], nextCursor: null }) }),
-      path,
-    );
-    // Whichever place says where the person is.
-    const marked = [...places(view).querySelectorAll('[aria-current]')].map((link) =>
-      link.textContent.trim().replace(/\d+$/, ''),
-    );
-    expect(marked).toEqual([current]);
-  });
+  ])(
+    'on %s, %s is the current page, inside chat’s door, and nothing else is',
+    async (path, current) => {
+      const view = await open(
+        aSignedInApi({ saved: () => Promise.resolve({ data: [], nextCursor: null }) }),
+        path,
+      );
+      // Whichever place says where the person is; the door says which product it is in.
+      const marked = [...places(view).querySelectorAll('[aria-current]')].map((link) => [
+        link.textContent.trim().replace(/\d+$/, ''),
+        link.getAttribute('aria-current'),
+      ]);
+      expect(marked).toEqual([
+        ['Chat', 'true'],
+        [current, 'page'],
+      ]);
+    },
+  );
 
-  describe('Projects, a place a module adds', () => {
-    const withProjects = (): Api =>
+  describe('the product doors (design §6.10)', () => {
+    const serving = (modules: MeResponse['modules']): Api =>
       aSignedInApi({
-        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        me: () => Promise.resolve({ ...aSession(), modules: [...modules] }),
         workItems: () => Promise.resolve({ data: [], nextCursor: null }),
       });
     const railOf = async (view: View): Promise<HTMLElement> =>
       await view.findByRole('navigation', { name: 'Places' });
+    const linksOf = (rail: HTMLElement): string[] =>
+      within(rail)
+        .getAllByRole('link')
+        .map((link) => link.textContent.trim().replace(/\d+$/, ''));
 
-    test('is the current page on its own screen, and the only one', async () => {
+    test('with chat and projects, Chat and Projects come first, a hairline after them, then chat’s places', async () => {
       const view = await renderApp(<Outlet />, {
-        path: '/w/acme/projects/none',
-        api: withProjects(),
+        path: '/w/acme/inbox',
+        api: serving(['chat', 'projects']),
       });
       const rail = await railOf(view);
+      expect(linksOf(rail).slice(0, 3)).toEqual(['Chat', 'Projects', 'Inbox']);
+      const separator = within(rail).getByRole('separator');
+      const projects = within(rail).getByRole('link', { name: 'Projects' });
+      expect(projects.compareDocumentPosition(separator) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      // The name is seen under the glyph, not only heard.
+      expect(projects.textContent.trim()).toBe('Projects');
+    });
+
+    test('with projects alone, one door and no place of chat, and no hairline under nothing', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none',
+        api: serving(['projects']),
+      });
+      const rail = await railOf(view);
+      expect(linksOf(rail)).toEqual(['Projects', 'Settings']);
+      expect(within(rail).queryByRole('separator')).toBeNull();
+    });
+
+    test('with chat alone, one door', async () => {
+      const view = await renderApp(<Outlet />, { path: '/w/acme/inbox', api: serving(['chat']) });
+      const rail = await railOf(view);
+      expect(within(rail).getAllByRole('link', { name: /^(Chat|Projects)$/ })).toHaveLength(1);
+      expect(within(rail).queryByRole('link', { name: 'Projects' })).toBeNull();
+    });
+
+    test('the door of the module whose screen is open is marked, and only it', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      // A section while another of its screens is open; the page itself when the door's own screen is.
       expect(
         within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current'),
-      ).toBe('page');
+      ).not.toBeNull();
       expect(
         [...rail.querySelectorAll('[aria-current]')].map((link) => link.textContent.trim()),
       ).toEqual(['Projects']);
     });
 
-    test('is still the current page at an address the router reads the same, with a trailing slash, which the link’s own comparison does not', async () => {
+    test('is still marked at an address the router reads the same, with a trailing slash', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/projects/none/',
-        api: withProjects(),
+        api: serving(['chat', 'projects']),
       });
       const rail = await railOf(view);
       expect(
         within(rail).getByRole('link', { name: 'Projects' }).getAttribute('aria-current'),
-      ).toBe('page');
+      ).not.toBeNull();
     });
 
-    test('is not marked on another page', async () => {
-      const view = await renderApp(<Outlet />, { path: '/w/acme/search', api: withProjects() });
+    test('is not marked on another module’s page', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/search',
+        api: serving(['chat', 'projects']),
+      });
       const rail = await railOf(view);
       expect(
         within(rail).getByRole('link', { name: 'Projects' }).hasAttribute('aria-current'),
@@ -217,10 +264,10 @@ describe('the rail', () => {
     });
   });
 
-  test('Channels marks a section, not a page: the open channel’s row is the page', async () => {
+  test('Chat marks a section, not a page: the open channel’s row is the page', async () => {
     const view = await open();
     expect(
-      within(places(view)).getByRole('link', { name: 'Channels' }).getAttribute('aria-current'),
+      within(places(view)).getByRole('link', { name: 'Chat' }).getAttribute('aria-current'),
     ).toBe('true');
     // In the navigation; the channel's own Feed tab is a page of the channel, and says so there.
     const pages = [places(view), view.getByRole('complementary', { name: 'Workspace' })]
@@ -229,18 +276,18 @@ describe('the rail', () => {
     expect(pages).toEqual(['api']);
   });
 
-  test('Channels goes to the workspace, which opens the channel you were last in', async () => {
+  test('Chat goes to the workspace, which opens the channel you were last in', async () => {
     const view = await open(aSignedInApi(), '/w/acme/inbox');
-    expect(within(places(view)).getByRole('link', { name: 'Channels' }).getAttribute('href')).toBe(
+    expect(within(places(view)).getByRole('link', { name: 'Chat' }).getAttribute('href')).toBe(
       '/w/acme',
     );
   });
 
-  test('Channels takes you back to the channel you were last in, not the first in the list', async () => {
+  test('Chat takes you back to the channel you were last in, not the first in the list', async () => {
     const view = await open(aSignedInApi(), `/w/acme/c/${IDS.deploys}`);
     await person().click(within(places(view)).getByRole('link', { name: 'Saved' }));
     await settle();
-    await person().click(within(places(view)).getByRole('link', { name: 'Channels' }));
+    await person().click(within(places(view)).getByRole('link', { name: 'Chat' }));
     await settle();
     expect(view.world.history.stack.at(-1)).toBe(`/w/acme/c/${IDS.deploys}`);
   });
@@ -361,10 +408,10 @@ describe('the open questions', () => {
 });
 
 describe('the keyboard', () => {
-  test('Tab runs the seven places and Settings, then the sidebar from the workspace’s name', async () => {
+  test('Tab runs chat’s door, its six places and Settings, then the sidebar from the workspace’s name', async () => {
     const view = await open();
     act(() => {
-      within(places(view)).getByRole('link', { name: 'Channels' }).focus();
+      within(places(view)).getByRole('link', { name: 'Chat' }).focus();
     });
     const names: string[] = [];
     for (let step = 0; step < 10; step++) {

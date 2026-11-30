@@ -1173,7 +1173,7 @@ change to one item queued after the first; the fields that changed elsewhere whe
 
 **Tests first:** the row changes in the same frame as the click; `STAGE_HAS_OPEN_ITEMS`, `BLOCKED_BY_OPEN_ITEM` (a fake answer),
 `403` and a network failure each restore the row with the words; two quick changes end as the last answer; another person's
-write between them shows "changed by"; under reduced motion the restore is instant.
+write between them shows "changed by" (the fields; the name as design §6.25, amended, decides); under reduced motion the restore is instant.
 
 **Commit:** `feat(web): show a change at once and take it back with the reason when the server refuses it`
 
@@ -1768,7 +1768,7 @@ saved views, a workspace template).
 - **Happy path** as "What the owner can click"; the critical path compared with a hand computation on the seeded project.
 - **Invalid:** a bar dragged so its due falls before its start (moves back); a 64 KiB template.
 - **Unauthorized:** the member saving a template; deleting a shared view.
-- **Concurrent:** two people dragging one bar (the last answer wins; the other sees "changed by").
+- **Concurrent:** two people dragging one bar (the last answer wins; the other sees "changed by", as design §6.25, amended, decides).
 - **Timezone:** offsets add calendar days, the same in every zone; the calendar at month and year ends.
 - **Performance:** design §6.23's timeline numbers at 300 and 5 000 items, measured and reported.
 - **Narrow and keyboard only:** the timeline scrolls in its region; every date change by the panel's fields.

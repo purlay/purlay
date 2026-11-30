@@ -1169,7 +1169,7 @@ runs; a number that cannot be met is a design change brought to the owner, not a
 | A stop races the item's delete | one of them first; never a deadlock | the timer's lock order (§6.13) |
 | A dependency graph past `WAIT_GRAPH_VISIT_MAX` | `409 WAIT_GRAPH_TOO_LARGE` with what to do | the walk's bound (§6.12) |
 | An optimistic change the server refuses, or a network failure | the change moves back with the reason, in place | §6.25 |
-| An optimistic change that another person's write overtook | the server's answer wins; the row shows it, with "changed by Ayşe" when the field differs from what was sent | §6.25 |
+| An optimistic change that another person's write overtook | the server's answer wins; the row shows it, with "changed by Ayşe" when the field differs from what was sent (the name awaits the owner's word, §6.25 as amended) | §6.25 |
 | A move would make depth 4 | `409 DEPTH_LIMIT` naming the branch's height | the contract; the deferred key as a backstop |
 | A browser closed with a timer running | "Running for 14 h — did you forget it?" next time | no entry without the person (§6.13) |
 | Stop pressed twice, or in two tabs | one entry; the second stop answers `200` with no entry | the timer row is deleted in the stop's transaction |
@@ -1414,7 +1414,7 @@ started server and a browser):
 21. Comments: a mention notifies, a follower sees a comment in Updates, the author edits, an admin deletes and the trail says so.
 22. Saved views: one saved and shared, opened by another member; a status it filtered on deleted, the view says so.
 23. The 5 000-item project in a real browser: §6.23's interaction budgets measured and reported; a status change refused by
-    the gate moves back with its words; another person's write between two of one's own shows "changed by"; every motion
+    the gate moves back with its words; another person's write between two of one's own shows "changed by" (the fields, and the name once §6.25's open point is decided); every motion
     absent under reduced motion; each new screen in light, dark and midnight with axe clean.
 
 ## 11. Risks

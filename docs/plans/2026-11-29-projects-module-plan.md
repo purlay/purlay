@@ -1303,6 +1303,23 @@ relative to the seed's day). Test: `apps/api/src/testing/preview/projects.test.t
 
 **Commit:** `test(projects): seed a preview world of three levels, a large project and a sign-in per role`
 
+### Task 3.18a: The chat feed moves
+
+**Order:** After Tasks 3.3 (the motion tokens and primitives) and 3.10 (the optimistic helper), before Task 3.19, which
+verifies it. Brought forward from M7 at the owner's request of 2026-11-30; independent of the rest of M3's screens.
+
+**Files:** The message feed's rows and list in `apps/web/src/features/chat/` (arrival, send, reaction, edit, day separator,
+unread line), through the motion primitives of Task 3.3 and the rules of `docs/UX.md` §9 ("The chat feed moves too"); the
+feed's tests and the performance profile's channel of ten thousand messages.
+
+**Tests first:** a message arriving while the feed follows the bottom carries the movement class, and does not when a history
+page, a reconnect's catch-up, a just-opened channel or a person scrolled up is the cause; under reduced motion no row draws
+a movement class; a sent message is in the feed at once and keeps its place when the server answers; scroll anchoring holds
+when a message arrives above the viewport; in a real browser the frame budget (p95 ≤ 16.7ms, no long task over 50ms) holds
+while thirty messages arrive in a second in a channel of ten thousand.
+
+**Commit:** `feat(web): the chat feed's arrivals, sends, reactions and edits move, and a burst is drawn still`
+
 ### Task 3.19: Verify M3 end to end, with the performance gate
 
 **Order:** Last. Fixes found here are their own test-first commits.
@@ -1315,6 +1332,7 @@ relative to the seed's day). Test: `apps/api/src/testing/preview/projects.test.t
   (`a11y.e2e.ts`, `visual.e2e.ts`).
 - Concurrency: `gate.concurrency`, `lock-order.concurrency`; mutations `projects-gate-skips-level-two`,
   `projects-lock-items-ignores-depth`, `projects-delete-locks-two-levels-only`, `projects-depth-skips-the-branch-height`.
+- The chat feed's motion of Task 3.18a: its tests, and the channel of ten thousand messages in the performance profile.
 - `bun run test:all`, `bun run typecheck && bun run lint && bun run knip && bun run format:check && bun run check:docs`,
   `bun run build:web:mapped && bun run budget:web`, `bun run mutate --changed=origin/main`.
 
@@ -2052,23 +2070,6 @@ the guest pages say nothing of channels; with chat running, each page is as toda
 ### Task 7.8: Verify M7 end to end
 
 **Order:** Last. The verification above, and the Projects-only settings walk of Task 7.7, on both previews.
-
-### Task 7.9: The chat feed moves
-
-**Order:** After Task 3.3 (the motion tokens and primitives); independent of Tasks 7.1–7.8, and may be brought forward by the
-owner.
-
-**Files:** The message feed's rows and list in `apps/web/src/features/chat/` (arrival, send, reaction, edit, day separator,
-unread line), through the motion primitives of Task 3.3 and the rules of `docs/UX.md` §9 ("The chat feed moves too"); the
-feed's tests and the performance profile's channel of ten thousand messages.
-
-**Tests first:** a message arriving while the feed follows the bottom carries the movement class, and does not when a history
-page, a reconnect's catch-up, a just-opened channel or a person scrolled up is the cause; under reduced motion no row draws
-a movement class; a sent message is in the feed at once and keeps its place when the server answers; scroll anchoring holds
-when a message arrives above the viewport; in a real browser the frame budget (p95 ≤ 16.7ms, no long task over 50ms) holds
-while thirty messages arrive in a second in a channel of ten thousand.
-
-**Commit:** `feat(web): the chat feed's arrivals, sends, reactions and edits move, and a burst is drawn still`
 
 ### Owner checkpoint (ask before M8)
 

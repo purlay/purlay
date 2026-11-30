@@ -45,7 +45,8 @@ export const projectsFactConsumers: FactConsumers = {
     });
     const unassigned = await transaction
       .updateTable('work_items')
-      .set({ assignee_id: null, updated_at: deliveredAt })
+      // Changed by nobody, as the trail says below: leaving the last changer would name them as the one who took it off.
+      .set({ assignee_id: null, updated_at: deliveredAt, updated_by: null })
       .where('workspace_id', '=', workspaceId)
       .where('assignee_id', '=', payload.userId)
       .where('state', '=', 'open')

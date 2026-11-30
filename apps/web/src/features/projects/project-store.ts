@@ -44,6 +44,7 @@ export const snapshotItemOf = (item: WorkItem): SnapshotItem | null =>
         remainingMinutes: item.remainingMinutes,
         completedAt: item.completedAt,
         updatedAt: item.updatedAt,
+        updatedBy: item.updatedBy,
       };
 
 /** Changes the held snapshot of one project, if it was read; leaves every row it does not touch the same object. */

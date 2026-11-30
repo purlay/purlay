@@ -85,6 +85,8 @@ const anItem = async (
       assignee_id: assigneeId,
       created_at: at,
       updated_at: at,
+      // Last changed by the one it is given to, which a sweep must not leave standing as the changer of its own change.
+      updated_by: assigneeId,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -202,10 +204,18 @@ describe('integration: a member who leaves is taken off their open work items (D
     }).toEqual({ open: null, done: bob, adas: ada, theirs: bob });
     const changed = await cloned.db
       .selectFrom('work_items')
-      .select('updated_at')
+      .select(['updated_at', 'updated_by'])
       .where('id', '=', open)
       .executeTakeFirstOrThrow();
-    expect(changed.updated_at).toEqual(clock.now());
+    // Changed by nobody: the core's fact did it, not a person, as the trail says.
+    expect(changed).toEqual({ updated_at: clock.now(), updated_by: null });
+    const untouched = await cloned.db
+      .selectFrom('work_items')
+      .select('updated_by')
+      .where('id', 'in', [done, adas, theirs])
+      .orderBy('id')
+      .execute();
+    expect(untouched.map((row) => row.updated_by).toSorted()).toEqual([ada, bob, bob].toSorted());
     expect(await trailOf(w.id)).toEqual([
       { target_id: open, actor_user_id: null, metadata: { from: bob, to: '' } },
     ]);

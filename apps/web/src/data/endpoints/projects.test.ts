@@ -19,6 +19,7 @@ const item: WorkItem = {
   createdBy: ID,
   createdAt: '2026-09-09T08:00:00.000Z',
   updatedAt: '2026-09-09T08:00:00.000Z',
+  updatedBy: ID,
   projectId: null,
   typeId: null,
   statusId: null,
@@ -171,6 +172,7 @@ describe('the projects endpoints', () => {
           remainingMinutes: null,
           completedAt: null,
           updatedAt: '2026-11-30T09:00:00.000Z',
+          updatedBy: ID,
         },
       ],
     };

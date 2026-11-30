@@ -186,6 +186,7 @@ describe('integration: a project’s snapshot', () => {
         remainingMinutes: null,
         completedAt: null,
         updatedAt: sub.updatedAt,
+        updatedBy: ada.userId,
       });
       expect(read.text).not.toContain('"body"');
       expect(read.etag).toMatch(/^W\/"[0-9a-f]{32}"$/);
@@ -237,7 +238,7 @@ describe('integration: a project’s snapshot', () => {
     });
   });
 
-  test('a change that leaves `updated_at` behind still changes the validator: a sweep, a late fact, a write that commits after a later one, one out and one in', async () => {
+  test('a change that leaves `updated_at` behind still changes the validator: a sweep, a late fact, a write that commits after a later one, only who changed it, one out and one in', async () => {
     await withRollback(async (db) => {
       const { call, ada, project, path, task, sub } = await aWorld(db);
       await db
@@ -272,6 +273,16 @@ describe('integration: a project’s snapshot', () => {
                 title: 'Geç gelen',
                 updated_at: new Date(before.updated_at.getTime() - 60_000),
               })
+              .where('id', '=', task.id)
+              .execute(),
+        ],
+        // Who last changed it, and nothing else: an older image's write, or a change of hands no time records.
+        [
+          'only who last changed it',
+          (): Promise<unknown> =>
+            db
+              .updateTable('work_items')
+              .set({ updated_by: null })
               .where('id', '=', task.id)
               .execute(),
         ],

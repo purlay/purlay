@@ -32,6 +32,7 @@ const SNAPSHOT_COLUMNS = [
   'remaining_minutes',
   'completed_at',
   'updated_at',
+  'updated_by',
 ] as const;
 
 const projectNotFound = (): AppError =>
@@ -121,6 +122,7 @@ export const projectSnapshot = async (
     remainingMinutes: row.remaining_minutes,
     completedAt: row.completed_at?.toISOString() ?? null,
     updatedAt: row.updated_at.toISOString(),
+    updatedBy: row.updated_by,
   }));
   return { unchanged: false, validator, snapshot: { projectId, items } };
 };

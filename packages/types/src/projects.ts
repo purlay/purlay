@@ -77,9 +77,9 @@ const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 export const PROJECT_SHAPE_NAME_MAX = 40;
 
 /**
- * A work item. `assigneeId` and `createdBy` are people's ids — the workspace's members come from `/members` — and are
- * `null` for nobody. An erased account is taken off what was assigned to it; `createdBy` stays, naming the anonymised
- * account (D-256). An item in a project has a type, a status (whose category is its `state`) and maybe a parent; an item in
+ * A work item. `assigneeId`, `createdBy` and `updatedBy` are people's ids — the workspace's members come from `/members` — and
+ * are `null` for nobody. An erased account is taken off what was assigned to it; `createdBy` and `updatedBy` stay, naming the
+ * anonymised account (D-256). An item in a project has a type, a status (whose category is its `state`) and maybe a parent; an item in
  * none has only its state (design §6.1).
  */
 export const WorkItem = /* @__PURE__ */ Type.Object({
@@ -91,6 +91,11 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
   createdBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   createdAt: Timestamp,
   updatedAt: Timestamp,
+  /**
+   * Who made its last change, with `updatedAt`; `null` when nobody is known: changed before this was recorded, or by the server
+   * itself (a departure's sweep).
+   */
+  updatedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   projectId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   typeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   statusId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
@@ -149,6 +154,8 @@ export const SnapshotItem = /* @__PURE__ */ Type.Object({
   ]),
   completedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
   updatedAt: Timestamp,
+  /** As `WorkItem`'s: who made its last change, or `null` for nobody known. */
+  updatedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
 });
 export type SnapshotItem = Static<typeof SnapshotItem>;
 

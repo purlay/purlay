@@ -1,7 +1,7 @@
 /**
  * What projects puts in a workspace's export (D-140, D-250, D-364): every project of the workspace with its types and
  * statuses, every work item, and the workspace's own templates, whole — they are the team's, so nothing of them is a
- * person's own state to leave out. The people they name (who made an item or a project, who it was given to, who leads
+ * person's own state to leave out. The people they name (who made or last changed an item, who made a project, who it was given to, who leads
  * it, who saved a template) are named in the export's people, so a reader can say who each one is.
  */
 import type { RawBuilder } from '@purlay/db';
@@ -70,6 +70,7 @@ const tables = [
       created_by: 'export',
       created_at: 'export',
       updated_at: 'export',
+      updated_by: 'export',
       project_id: 'export',
       type_id: 'export',
       status_id: 'export',
@@ -143,6 +144,7 @@ export const projectsExport = {
       : [
           namedInWorkspace('work_items', 'created_by', scope),
           namedInWorkspace('work_items', 'assignee_id', scope),
+          namedInWorkspace('work_items', 'updated_by', scope),
           namedInWorkspace('projects', 'lead_id', scope),
           namedInWorkspace('projects', 'created_by', scope),
           namedInWorkspace('project_templates', 'created_by', scope),

@@ -259,6 +259,7 @@ export const createProject = async (
           created_by: context.userId,
           created_at: now,
           updated_at: now,
+          updated_by: context.userId,
           type_id: item.typeId,
           status_id: item.statusId,
           parent_id: item.parentId,

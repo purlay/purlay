@@ -226,6 +226,7 @@ export const createWorkItem = async (
       created_by: context.userId,
       created_at: now,
       updated_at: now,
+      updated_by: context.userId,
       ...placeColumns(place),
       // Made done, it was finished as it was made.
       completed_at: place.state === 'done' ? now : null,
@@ -386,7 +387,8 @@ export const updateWorkItem = async (
   if (changes.assignee_id !== undefined && changes.assignee_id !== before.assignee_id) {
     await requireProjectInSight(transaction, changes.assignee_id, place.project_id);
   }
-  // A save of what is already there is answered with the item as it is: its time of change stays, and the trail has nothing.
+  // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
+  // nothing.
   if (changesNothing(before, changes, place)) return { item: toWorkItem(before), told: [] };
   const now = clock.now();
   const row = await transaction
@@ -399,6 +401,7 @@ export const updateWorkItem = async (
         ? {}
         : { completed_at: place.state === 'done' ? now : null }),
       updated_at: now,
+      updated_by: context.userId,
     })
     // By id alone: the row is this workspace's and locked above.
     .where('id', '=', itemId)

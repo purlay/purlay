@@ -872,7 +872,9 @@ describe('integration: who last changed an item (D-366, design §6.25)', () => {
         expect(refused).toBe(FOREIGN_KEY_VIOLATION_CODE);
         const index = await sql<{
           indexdef: string;
-        }>`select indexdef from pg_indexes where indexname = 'idx_work_items_updated_by'`.execute(db);
+        }>`select indexdef from pg_indexes where indexname = 'idx_work_items_updated_by'`.execute(
+          db,
+        );
         expect(index.rows[0]?.indexdef).toContain('WHERE (updated_by IS NOT NULL)');
         // An account's row gone (never in the product, which anonymises it; a backstop) leaves the item, naming nobody.
         await sql`delete from users where id = ${ADA}`.execute(db);

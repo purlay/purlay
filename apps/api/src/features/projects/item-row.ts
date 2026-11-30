@@ -31,6 +31,7 @@ export const ITEM_COLUMNS = [
   'created_by',
   'created_at',
   'updated_at',
+  'updated_by',
   'project_id',
   'type_id',
   'status_id',
@@ -73,6 +74,7 @@ export interface ItemRow extends Place {
   readonly created_by: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
+  readonly updated_by: string | null;
   readonly starts_on: Date | null;
   readonly due_on: Date | null;
   readonly estimate_minutes: number | null;
@@ -89,6 +91,7 @@ export const toWorkItem = (row: ItemRow): WorkItem => ({
   createdBy: row.created_by,
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
+  updatedBy: row.updated_by,
   projectId: row.project_id,
   typeId: row.type_id,
   statusId: row.status_id,

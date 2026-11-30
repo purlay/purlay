@@ -55,9 +55,10 @@ const tables = [
       remaining_minutes: 'export',
       completed_at: 'export',
       due_on: 'export',
-      // Another person's on one row or the other: who an item was given to, and who made one given to them.
+      // Another person's on one row or the other: who an item was given to, who made one given to them, and who changed it last.
       assignee_id: 'omit',
       created_by: 'omit',
+      updated_by: 'omit',
     },
     // An item they made, or one given to them.
     ownedBy('created_by', 'assignee_id'),

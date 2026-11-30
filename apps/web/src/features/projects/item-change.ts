@@ -287,6 +287,7 @@ const emptyRow = (itemId: string): SnapshotItem => ({
   remainingMinutes: null,
   completedAt: null,
   updatedAt: '',
+  updatedBy: null,
 });
 
 /**

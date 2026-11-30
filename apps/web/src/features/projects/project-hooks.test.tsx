@@ -39,6 +39,7 @@ const snapshot: ProjectSnapshot = {
       remainingMinutes: null,
       completedAt: null,
       updatedAt: '2026-11-30T09:00:00.000Z',
+      updatedBy: null,
     },
   ],
 };

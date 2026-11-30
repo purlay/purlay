@@ -872,7 +872,8 @@ describe('integration: how a title and a body are measured and refused', () => {
         { state: 'open' },
         { title: 'Aynı', body: 'Gövde', assigneeId: bob.userId, dueOn: '2026-12-31' },
       ]) {
-        const answer = await call('PATCH', path, ada, change);
+        // Saved by somebody else, it is still nobody's change: the item goes on naming its maker as its last changer.
+        const answer = await call('PATCH', path, bob, change);
         expect({ change, status: answer.status, body: answer.body }).toEqual({
           change,
           status: 200,
@@ -880,8 +881,10 @@ describe('integration: how a title and a body are measured and refused', () => {
         });
       }
       expect(await trail()).toBe(before);
-      const changed = (await call('PATCH', path, ada, { title: 'Başka' })).body as WorkItem;
+      expect(made.updatedBy).toBe(ada.userId);
+      const changed = (await call('PATCH', path, bob, { title: 'Başka' })).body as WorkItem;
       expect(changed.updatedAt > made.updatedAt).toBe(true);
+      expect(changed.updatedBy).toBe(bob.userId);
     });
   });
 });
@@ -1038,16 +1041,18 @@ describe('integration: what projects does for the core’s open places', () => {
         .body as WorkItem;
       const given = (await call('POST', w.path, ada, { title: 'Ada made', assigneeId: bob.userId }))
         .body as WorkItem;
+      await call('PATCH', `${w.path}/${given.id}`, bob, { title: 'Bob changed' });
       await composition.userErased.run(db, bob.userId, () => undefined);
       const rows = await db
         .selectFrom('work_items')
-        .select(['id', 'assignee_id', 'created_by'])
+        .select(['id', 'assignee_id', 'created_by', 'updated_by'])
         .where('workspace_id', '=', w.id)
         .orderBy('id')
         .execute();
+      // Who changed an item last is kept as who made it is: the anonymised account, which the members' list names so.
       expect(rows).toEqual([
-        { id: mine.id, assignee_id: ada.userId, created_by: bob.userId },
-        { id: given.id, assignee_id: null, created_by: ada.userId },
+        { id: mine.id, assignee_id: ada.userId, created_by: bob.userId, updated_by: bob.userId },
+        { id: given.id, assignee_id: null, created_by: ada.userId, updated_by: bob.userId },
       ]);
     });
   });
@@ -1363,6 +1368,86 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     }
     throw new Error('the pages never ended');
   };
+
+  test('an item names who last changed it: its maker, then whoever changed its words, status, assignee or place, wherever it is read', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member', cem: 'member' });
+      const [ada, bob, cem] = [person(w, 'ada'), person(w, 'bob'), person(w, 'cem')];
+      const project = await aShapedProject(call, w, ada);
+      const stage = await make(call, w, ada, {
+        title: 'Aşama',
+        projectId: project.id,
+        typeId: typeNamed(project, 'Stage'),
+      });
+      const item = await make(call, w, ada, { title: 'İş', projectId: project.id });
+      expect([stage.updatedBy, item.updatedBy]).toEqual([ada.userId, ada.userId]);
+      const path = `${w.path}/${item.id}`;
+      let last = item;
+      for (const [who, change] of [
+        [bob, { title: 'İş · yeniden' }],
+        [cem, { body: 'Gövde' }],
+        [bob, { status: statusNamed(project, 'In progress') }],
+        [cem, { state: 'done' }],
+        [bob, { assigneeId: cem.userId }],
+        [cem, { dueOn: '2026-12-31' }],
+        [bob, { parentId: stage.id }],
+        [cem, { projectId: null }],
+      ] as const) {
+        const answer = await call('PATCH', path, who, change);
+        expect({ change, status: answer.status }).toEqual({ change, status: 200 });
+        const changed = answer.body as WorkItem;
+        expect({ change, by: changed.updatedBy }).toEqual({ change, by: who.userId });
+        expect(changed.updatedAt > last.updatedAt).toBe(true);
+        last = changed;
+      }
+      // Read back as one item and in the list, as the change answered it.
+      expect(((await call('GET', path, ada)).body as WorkItem).updatedBy).toBe(cem.userId);
+      const listed = (await call('GET', `${w.path}?project=none`, ada)).body as WorkItemPage;
+      expect(listed.data.find((each) => each.id === item.id)?.updatedBy).toBe(cem.userId);
+      // A move that only follows its parent is nobody's change of the item under it: a sub-item keeps its own last changer.
+      const sub = await make(call, w, bob, {
+        title: 'Alt',
+        projectId: project.id,
+        parentId: stage.id,
+      });
+      const subMove = await make(call, w, bob, {
+        title: 'Alt alt',
+        projectId: project.id,
+        parentId: sub.id,
+      });
+      await call('PATCH', `${w.path}/${sub.id}`, cem, { parentId: null });
+      const below = await db
+        .selectFrom('work_items')
+        .select(['depth', 'updated_by'])
+        .where('id', '=', subMove.id)
+        .executeTakeFirstOrThrow();
+      expect(below).toEqual({ depth: 2, updated_by: bob.userId });
+    });
+  });
+
+  test('the ready-made items of a template name the project’s maker as their last changer, as their maker', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const made = await call('POST', `/api/workspaces/${w.id}/projects`, ada, {
+        templateId: 'staged-delivery',
+        name: 'Kurulum',
+        startsOn: '2026-11-29',
+      });
+      expect(made.status).toBe(201);
+      const rows = await db
+        .selectFrom('work_items')
+        .select(['created_by', 'updated_by'])
+        .where('project_id', '=', (made.body as ProjectDetail).id)
+        .execute();
+      expect(rows.length).toBeGreaterThan(0);
+      expect(
+        new Set(rows.map((row) => `${String(row.created_by)}:${String(row.updated_by)}`)),
+      ).toEqual(new Set([`${ada.userId}:${ada.userId}`]));
+    });
+  });
 
   test('an item made in a project takes its first plain type and first open status unless told, and its state is its status’s category', async () => {
     await withRollback(async (db) => {

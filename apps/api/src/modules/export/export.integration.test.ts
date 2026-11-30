@@ -440,6 +440,17 @@ describe('integration: exporting a workspace', () => {
     await withRollback(async (db) => {
       const a = await aRoom(db, ['pat', 'ann']);
       await fill(db, a, 'pat', 'ann');
+      // Somebody named by nothing but having last changed an item: no longer a member, and still to be named (D-366).
+      const changer = await db
+        .insertInto('users')
+        .values({ email: 'gone@example.test', username: 'gone', display_name: 'Gönül' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .updateTable('work_items')
+        .set({ updated_by: changer.id })
+        .where('workspace_id', '=', a.workspaceId)
+        .execute();
       const target = join(await mkdtemp(join(tmpdir(), 'purlay-export-')), 'out');
       const workspace = { id: a.workspaceId, slug: 'acme', name: 'Acme' };
       await exportWorkspace(
@@ -833,6 +844,7 @@ describe('integration: the shape of an export', () => {
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 // D-312 adds public outgoing-hook configuration, with URL and signing credentials omitted.
+// D-366 adds `work_items.updated_by`, who last changed an item, named among the export's people as its maker is.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -1089,6 +1101,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'title',
           'type_id',
           'updated_at',
+          'updated_by',
           'workspace_id',
         ],
       },
@@ -1450,6 +1463,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'title',
           'type_id',
           'updated_at',
+          'updated_by',
           'workspace_id',
         ],
       },

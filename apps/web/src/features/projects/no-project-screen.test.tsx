@@ -38,6 +38,7 @@ const anItem = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   createdBy: IDS.alice,
   createdAt: '2026-09-09T11:00:00.000Z',
   updatedAt: '2026-09-09T11:00:00.000Z',
+  updatedBy: IDS.alice,
   projectId: null,
   typeId: null,
   statusId: null,

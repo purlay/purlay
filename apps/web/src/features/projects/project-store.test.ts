@@ -34,6 +34,7 @@ const row = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   remainingMinutes: null,
   completedAt: null,
   updatedAt: '2026-11-30T09:00:00.000Z',
+  updatedBy: null,
   ...over,
 });
 
@@ -67,8 +68,10 @@ describe('a project’s snapshot in the cache', () => {
   });
 
   test('an item’s answer becomes its row: the compact shape, without the body', () => {
-    const made = snapshotItemOf(answer(3, { title: 'Yeni', dueOn: '2026-12-01' }));
-    expect(made).toEqual(row(3, { title: 'Yeni', dueOn: '2026-12-01' }));
+    const made = snapshotItemOf(
+      answer(3, { title: 'Yeni', dueOn: '2026-12-01', updatedBy: id(300) }),
+    );
+    expect(made).toEqual(row(3, { title: 'Yeni', dueOn: '2026-12-01', updatedBy: id(300) }));
     expect(snapshotItemOf(answer(3, { projectId: null, typeId: null, statusId: null }))).toBeNull();
   });
 

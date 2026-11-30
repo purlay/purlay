@@ -111,6 +111,46 @@ export const WORK_ITEM_DUE_CURSOR_PATTERN =
 const WorkItemDueCursor = /* @__PURE__ */ Type.String({ pattern: WORK_ITEM_DUE_CURSOR_PATTERN });
 
 /**
+ * One item as a project's snapshot carries it (D-366, design §6.20, §6.25): what a view of the project draws and derives its
+ * tree, groups, sorts and rollups from, without the body, which only the item's panel reads. In a project every item has a
+ * type and a status.
+ */
+export const SnapshotItem = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  parentId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  depth: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: WORK_ITEM_DEPTH_MAX }),
+  typeId: Uuid,
+  title: /* @__PURE__ */ Type.String(),
+  state: WorkItemState,
+  statusId: Uuid,
+  assigneeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  startsOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  estimateMinutes: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+    /* @__PURE__ */ Type.Null(),
+  ]),
+  remainingMinutes: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+    /* @__PURE__ */ Type.Null(),
+  ]),
+  completedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
+  updatedAt: Timestamp,
+});
+export type SnapshotItem = Static<typeof SnapshotItem>;
+
+/**
+ * `GET /api/workspaces/:workspaceId/projects/:projectId/items` — every item of the project, in the order they were made (by id),
+ * in one answer: not paged, bounded by `WORK_ITEMS_PER_PROJECT_MAX`. Answered with an `ETag`, and `304` with no body while
+ * nothing in it changed.
+ */
+export const ProjectSnapshot = /* @__PURE__ */ Type.Object({
+  projectId: Uuid,
+  items: /* @__PURE__ */ Type.Array(SnapshotItem),
+});
+export type ProjectSnapshot = Static<typeof ProjectSnapshot>;
+
+/**
  * `GET /api/workspaces/:workspaceId/work-items` — newest first, keyset on `id`, and `nextCursor` is the next page's `before`;
  * in due order (`order=due`) it is the next page's `after`.
  */

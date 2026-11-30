@@ -14,6 +14,7 @@ import {
   removeWorkItem,
 } from './handlers';
 import { getProjectOverview } from './overview';
+import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
 import {
   getProject,
   listProjects,
@@ -65,6 +66,21 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/projects/:projectId',
       async ({ request, params }) =>
         await getProject(context, request, params.workspaceId, params.projectId),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/projects/:projectId/items',
+      async ({ request, params, set }) => {
+        const answer = await getProjectSnapshot(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+        );
+        set.headers.etag = answer.etag;
+        set.headers['cache-control'] = SNAPSHOT_CACHE_CONTROL;
+        set.status = answer.status;
+        return answer.status === 304 ? null : answer.body;
+      },
     )
     .patch(
       '/api/workspaces/:workspaceId/projects/:projectId',

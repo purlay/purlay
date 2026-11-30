@@ -301,7 +301,23 @@ const aTenant = async (
     name: 'Crossing',
   });
   expect(project.status).toBe(201);
-  const { id: projectId } = (await project.json()) as { id: string };
+  const {
+    id: projectId,
+    types: [projectType],
+    statuses: [projectToDo, projectDone],
+  } = (await project.json()) as {
+    id: string;
+    types: readonly { id: string }[];
+    statuses: readonly { id: string }[];
+  };
+  if (projectType === undefined || projectToDo === undefined || projectDone === undefined)
+    throw new Error('Simple list made no type or no statuses');
+  // An item in it, so the project's snapshot holds a row (D-366).
+  const placed = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
+    title: 'Crossing in a project',
+    projectId,
+  });
+  expect(placed.status).toBe(201);
   // What a module made by `module:new` keeps of the workspace: a row, so that its list is proved not to show another workspace's.
   for (const seedModule of (await moduleSeeders()).values()) await seedModule(db, workspaceId);
   // An incoming webhook to revoke (D-245).
@@ -426,6 +442,9 @@ const aTenant = async (
     bookmarkId,
     itemId,
     projectId,
+    projectTypeId: projectType.id,
+    projectToDoId: projectToDo.id,
+    projectDoneId: projectDone.id,
     webhookId,
     outgoingWebhookId,
     deliveryId,

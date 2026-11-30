@@ -1,0 +1,99 @@
+/**
+ * The project's snapshot in the client's cache (D-366, design §6.25): one entry per project, in the items' family so whatever
+ * reads the items again reads it too, and one row patched in place when an item's answer arrives, so a view moves that row and
+ * no other.
+ */
+import { describe, expect, test } from 'bun:test';
+import { QueryClient } from '@tanstack/react-query';
+import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
+import { keys } from '../../data/keys';
+import {
+  patchSnapshot,
+  projectSnapshotKey,
+  removeFromSnapshot,
+  snapshotItemOf,
+} from './project-store';
+
+const WORKSPACE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
+const PROJECT = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
+const OTHER_PROJECT = '0199155c-8100-7b7f-8c11-2a4d3f9e1b72';
+const id = (n: number): string => `0199155c-${(0x9000 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
+
+const row = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
+  id: id(n),
+  parentId: null,
+  depth: 1,
+  typeId: id(100),
+  title: `Item ${String(n)}`,
+  state: 'open',
+  statusId: id(200),
+  assigneeId: null,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: '2026-11-30T09:00:00.000Z',
+  ...over,
+});
+
+const answer = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
+  ...row(n),
+  body: 'not in the snapshot',
+  createdBy: null,
+  createdAt: '2026-11-30T08:00:00.000Z',
+  projectId: PROJECT,
+  typeId: id(100),
+  statusId: id(200),
+  ...over,
+});
+
+const seeded = (): QueryClient => {
+  const client = new QueryClient();
+  const snapshot: ProjectSnapshot = { projectId: PROJECT, items: [row(1), row(2), row(4)] };
+  client.setQueryData(projectSnapshotKey(WORKSPACE, PROJECT), snapshot);
+  return client;
+};
+
+const titles = (client: QueryClient): readonly string[] =>
+  client
+    .getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))
+    ?.items.map((item) => item.title) ?? [];
+
+describe('a project’s snapshot in the cache', () => {
+  test('its key is in the items’ family, so reading the items again reads it again', () => {
+    const key = projectSnapshotKey(WORKSPACE, PROJECT);
+    expect(key.slice(0, keys.workItems(WORKSPACE).length)).toEqual([...keys.workItems(WORKSPACE)]);
+  });
+
+  test('an item’s answer becomes its row: the compact shape, without the body', () => {
+    const made = snapshotItemOf(answer(3, { title: 'Yeni', dueOn: '2026-12-01' }));
+    expect(made).toEqual(row(3, { title: 'Yeni', dueOn: '2026-12-01' }));
+    expect(snapshotItemOf(answer(3, { projectId: null, typeId: null, statusId: null }))).toBeNull();
+  });
+
+  test('a patch replaces its row in place and leaves every other row the same object', () => {
+    const client = seeded();
+    const before = client.getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT));
+    patchSnapshot(client, WORKSPACE, PROJECT, row(2, { title: 'İkinci iş', state: 'done' }));
+    const after = client.getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT));
+    expect(titles(client)).toEqual(['Item 1', 'İkinci iş', 'Item 4']);
+    expect(after?.items[0]).toBe(before?.items[0]);
+    expect(after?.items[2]).toBe(before?.items[2]);
+  });
+
+  test('a row not there joins in the order items were made; one moved out, or deleted, leaves', () => {
+    const client = seeded();
+    patchSnapshot(client, WORKSPACE, PROJECT, row(3, { title: 'Üçüncü' }));
+    expect(titles(client)).toEqual(['Item 1', 'Item 2', 'Üçüncü', 'Item 4']);
+    removeFromSnapshot(client, WORKSPACE, PROJECT, id(2));
+    expect(titles(client)).toEqual(['Item 1', 'Üçüncü', 'Item 4']);
+  });
+
+  test('a patch reaches only its own project’s snapshot, and none that was never read', () => {
+    const client = seeded();
+    patchSnapshot(client, WORKSPACE, OTHER_PROJECT, row(9));
+    expect(titles(client)).toEqual(['Item 1', 'Item 2', 'Item 4']);
+    expect(client.getQueryData(projectSnapshotKey(WORKSPACE, OTHER_PROJECT))).toBeUndefined();
+  });
+});

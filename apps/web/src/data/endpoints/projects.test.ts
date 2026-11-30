@@ -3,7 +3,7 @@
  * answers are real shapes, so the schema check of `http.ts` is exercised too: an endpoint wired to the wrong schema fails here.
  */
 import { describe, expect, test } from 'bun:test';
-import type { Project, ProjectOverview, WorkItem } from '@purlay/types';
+import type { Project, ProjectOverview, ProjectSnapshot, WorkItem } from '@purlay/types';
 import { ApiError } from '../errors';
 import { createHttp } from '../http';
 import { createProjectsApi } from './projects';
@@ -150,6 +150,42 @@ describe('the projects endpoints', () => {
     expect(archived.calls[0]?.url).toBe(
       `/api/workspaces/${ID}/projects?archived=true&before=${ITEM}`,
     );
+  });
+
+  test('a project’s snapshot is read whole from its own path, the compact rows decoded', async () => {
+    const snapshot: ProjectSnapshot = {
+      projectId: ITEM,
+      items: [
+        {
+          id: ID,
+          parentId: null,
+          depth: 1,
+          typeId: ID,
+          title: 'Onay Aşaması',
+          state: 'open',
+          statusId: ID,
+          assigneeId: null,
+          startsOn: '2026-11-29',
+          dueOn: '2026-12-13',
+          estimateMinutes: null,
+          remainingMinutes: null,
+          completedAt: null,
+          updatedAt: '2026-11-30T09:00:00.000Z',
+        },
+      ],
+    };
+    const read = harness(snapshot);
+    expect(await read.api.projectSnapshot(ID, ITEM)).toEqual(snapshot);
+    expect(read.calls).toEqual([
+      { method: 'GET', url: `/api/workspaces/${ID}/projects/${ITEM}/items`, body: undefined },
+    ]);
+    const odd = await harness({ projectId: ITEM, items: [{ id: ID }] })
+      .api.projectSnapshot(ID, ITEM)
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(odd).toBe('refused');
   });
 
   test('a 409 keeps its status and its code, so a screen can say which limit or which gate', async () => {

@@ -2,6 +2,7 @@
 import {
   ProjectOverview,
   ProjectPage,
+  ProjectSnapshot,
   WorkItem,
   WorkItemPage,
   type CreateWorkItemRequest,
@@ -38,6 +39,15 @@ export interface ProjectsApi {
     today: string,
     signal?: AbortSignal,
   ) => Promise<ProjectOverview>;
+  /**
+   * Every item of a project in the compact shape its views draw from (D-366): the browser keeps the answer and asks with its
+   * `ETag`, so a project that did not change answers `304` and the kept one is used.
+   */
+  readonly projectSnapshot: (
+    workspaceId: string,
+    projectId: string,
+    signal?: AbortSignal,
+  ) => Promise<ProjectSnapshot>;
   /** The workspace's projects, newest first, a page from `query.before`; `archived` lists only the archived. */
   readonly projects: (
     workspaceId: string,
@@ -83,6 +93,13 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       `/api/workspaces/${at(workspaceId)}/project-overview`,
       ProjectOverview,
       options({ query: { today } }, signal),
+    ),
+  projectSnapshot: (workspaceId, projectId, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/projects/${at(projectId)}/items`,
+      ProjectSnapshot,
+      options({}, signal),
     ),
   projects: (workspaceId, query = {}, signal) =>
     http.request(

@@ -85,6 +85,13 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly itemId: string;
   /** A project of the workspace, made from Simple list: what reading, changing and deleting one act on (D-364). */
   readonly projectId: string;
+  /**
+   * Its one type and two statuses, which an item in it uses (D-366): a replacement of the project's shape names them, or it is
+   * refused as removing what is in use. Only the seeded tenant has them; a crossing made of ids that never existed has none.
+   */
+  readonly projectTypeId?: string;
+  readonly projectToDoId?: string;
+  readonly projectDoneId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -167,6 +174,9 @@ type Visibility =
  * the body was read is told from one that came after.
  */
 export interface OwnerIds extends Partial<CompanyCatalogueIds> {
+  readonly projectTypeId?: string;
+  readonly projectToDoId?: string;
+  readonly projectDoneId?: string;
   readonly channelId: string;
   readonly replyId: string;
   readonly userId: string;
@@ -890,6 +900,13 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
       reason: 'the workspace’s own project; no channel is named or listed',
     },
   },
+  'GET /api/workspaces/:workspaceId/projects/:projectId/items': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s items; no channel is named or listed',
+    },
+  },
   'PATCH /api/workspaces/:workspaceId/projects/:projectId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     body: () => ({ name: 'Crossed' }),
@@ -908,7 +925,12 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   // The whole list, new rows only: the project's own are removed, as nothing uses them, so the owner's request succeeds.
   'PUT /api/workspaces/:workspaceId/projects/:projectId/types': {
     refusal: 'WORKSPACE_NOT_FOUND',
-    body: () => ({ types: [{ name: 'Crossing', glyph: 'task', contains: false }] }),
+    body: (_now, owner) => ({
+      types: [
+        { id: owner.projectTypeId, name: 'Task', glyph: 'task', contains: false },
+        { name: 'Crossing', glyph: 'task', contains: false },
+      ],
+    }),
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project; no channel is named or listed',
@@ -916,10 +938,10 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   },
   'PUT /api/workspaces/:workspaceId/projects/:projectId/statuses': {
     refusal: 'WORKSPACE_NOT_FOUND',
-    body: () => ({
+    body: (_now, owner) => ({
       statuses: [
-        { name: 'Open', category: 'open' },
-        { name: 'Closed', category: 'done' },
+        { id: owner.projectToDoId, name: 'Open', category: 'open' },
+        { id: owner.projectDoneId, name: 'Closed', category: 'done' },
       ],
     }),
     visibility: {

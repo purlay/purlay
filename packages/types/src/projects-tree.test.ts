@@ -1,0 +1,206 @@
+import { describe, expect, test } from 'bun:test';
+import type { SnapshotItem } from './projects';
+import {
+  buildTree,
+  compareBy,
+  flattenTree,
+  groupItems,
+  overdueBelow,
+  remainingOf,
+  type TreeSort,
+} from './projects-tree';
+
+const turkish = new Intl.Collator('tr').compare;
+
+/** An item of the snapshot; ids sort in the order the test makes them. */
+const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
+  id: `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+  parentId: null,
+  depth: 1,
+  typeId: 'type-task',
+  title: `Item ${String(n)}`,
+  state: 'open',
+  statusId: 'status-to-do',
+  assigneeId: null,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: '2026-11-30T09:00:00.000Z',
+  ...over,
+});
+
+const id = (n: number): string => item(n).id;
+
+/**
+ * Onay Aşaması (a stage) › İş 1 › ışık testi, and İş 2 under the stage; a second stage, empty; a task at the top with a
+ * sub-task; made in that order.
+ */
+const STAGE = item(1, { title: 'Onay Aşaması', typeId: 'type-stage', dueOn: '2026-12-20' });
+const TASK = item(2, { title: 'İş 1', parentId: id(1), depth: 2, dueOn: '2026-12-10' });
+const SUB = item(3, { title: 'ışık testi', parentId: id(2), depth: 3, dueOn: '2026-11-25' });
+const TASK_TWO = item(4, { title: 'İş 2', parentId: id(1), depth: 2, dueOn: '2026-12-05' });
+const EMPTY_STAGE = item(5, { title: 'Teslim', typeId: 'type-stage', dueOn: '2026-12-01' });
+const LOOSE = item(6, { title: 'Iğdır kurulumu' });
+const LOOSE_SUB = item(7, { title: 'Alt iş', parentId: id(6), depth: 2, state: 'done' });
+const ITEMS = [STAGE, TASK, SUB, TASK_TWO, EMPTY_STAGE, LOOSE, LOOSE_SUB];
+const TODAY = '2026-11-30';
+const isStage = (one: SnapshotItem): boolean => one.typeId === 'type-stage';
+
+describe('the tree of a project', () => {
+  test('three levels, each parent before its children, children only under an open parent', () => {
+    const tree = buildTree(ITEMS, 'created', turkish);
+    const all = new Set([id(1), id(2), id(6)]);
+    expect(
+      flattenTree(tree, all, TODAY).map((row) => [row.item.title, row.level, row.hasChildren]),
+    ).toEqual([
+      ['Onay Aşaması', 1, true],
+      ['İş 1', 2, true],
+      ['ışık testi', 3, false],
+      ['İş 2', 2, false],
+      ['Teslim', 1, false],
+      ['Iğdır kurulumu', 1, true],
+      ['Alt iş', 2, false],
+    ]);
+    // Collapsed, the stage hides both levels below it; a closed branch under an open stage hides its own.
+    expect(flattenTree(tree, new Set(), TODAY).map((row) => row.item.title)).toEqual([
+      'Onay Aşaması',
+      'Teslim',
+      'Iğdır kurulumu',
+    ]);
+    expect(flattenTree(tree, new Set([id(1)]), TODAY).map((row) => row.item.title)).toEqual([
+      'Onay Aşaması',
+      'İş 1',
+      'İş 2',
+      'Teslim',
+      'Iğdır kurulumu',
+    ]);
+  });
+
+  test('a collapsed parent says how many open items under it are overdue, two levels down included', () => {
+    const tree = buildTree(ITEMS, 'created', turkish);
+    const [stage] = flattenTree(tree, new Set(), TODAY);
+    expect(stage?.overdueBelow).toBe(1);
+    expect(overdueBelow(tree, id(2), TODAY)).toBe(1);
+    // On the day it is due, it is not yet overdue; a done one never is.
+    expect(overdueBelow(tree, id(2), '2026-11-25')).toBe(0);
+    expect(
+      overdueBelow(
+        buildTree([STAGE, { ...TASK }, { ...SUB, state: 'done' }], 'created', turkish),
+        id(1),
+        TODAY,
+      ),
+    ).toBe(0);
+  });
+
+  test('an item whose parent is not in the snapshot is shown at the top, not lost', () => {
+    const tree = buildTree([TASK, SUB], 'created', turkish);
+    expect(tree.roots.map((root) => root.title)).toEqual(['İş 1']);
+  });
+});
+
+describe('the sorts, each stable by when an item was made', () => {
+  const ordered = (sort: TreeSort, items: readonly SnapshotItem[]): string[] =>
+    items.toSorted(compareBy(sort, turkish)).map((one) => one.title);
+
+  test('by due and by start, the undated last; equal days in the order they were made', () => {
+    const a = item(10, { title: 'a', dueOn: '2026-12-02', startsOn: '2026-12-01' });
+    const b = item(11, { title: 'b', dueOn: '2026-12-01' });
+    const c = item(12, { title: 'c' });
+    const d = item(13, { title: 'd', dueOn: '2026-12-01', startsOn: '2026-11-01' });
+    expect(ordered('due', [c, a, d, b])).toEqual(['b', 'd', 'a', 'c']);
+    expect(ordered('start', [c, a, d, b])).toEqual(['d', 'a', 'b', 'c']);
+    expect(ordered('created', [d, c, b, a])).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  test('by title in Turkish: dotted and dotless letters where a Turkish reader looks for them', () => {
+    const titles = ['ışık', 'İş', 'Iğdır', 'iş', 'Zaman', 'çay'].map((title, at) =>
+      item(20 + at, { title }),
+    );
+    expect(ordered('title', titles)).toEqual(['çay', 'Iğdır', 'ışık', 'iş', 'İş', 'Zaman']);
+  });
+
+  test('by remaining: a done item has none left, a set remaining before the estimate, the unknown last', () => {
+    const done = item(30, { title: 'done', state: 'done', estimateMinutes: 600 });
+    const set = item(31, { title: 'set', estimateMinutes: 600, remainingMinutes: 30 });
+    const estimated = item(32, { title: 'estimated', estimateMinutes: 120 });
+    const unknown = item(33, { title: 'unknown' });
+    expect(remainingOf(done)).toBe(0);
+    expect(remainingOf(set)).toBe(30);
+    expect(ordered('remaining', [unknown, estimated, set, done])).toEqual([
+      'done',
+      'set',
+      'estimated',
+      'unknown',
+    ]);
+  });
+
+  test('siblings in the tree are sorted, every level by itself', () => {
+    const tree = buildTree(ITEMS, 'due', turkish);
+    expect(tree.roots.map((root) => root.title)).toEqual([
+      'Teslim',
+      'Onay Aşaması',
+      'Iğdır kurulumu',
+    ]);
+    expect(tree.children.get(id(1))?.map((child) => child.title)).toEqual(['İş 2', 'İş 1']);
+  });
+});
+
+describe('groups across the levels', () => {
+  const options = {
+    sort: 'created' as const,
+    compareTitles: turkish,
+    isStage,
+    order: [] as readonly string[],
+  };
+
+  test('by status, in the statuses’ order, every level in its group', () => {
+    const items = [
+      { ...STAGE, statusId: 'status-doing' },
+      TASK,
+      { ...SUB, statusId: 'status-done', state: 'done' as const },
+    ];
+    expect(
+      groupItems(items, 'status', {
+        ...options,
+        order: ['status-to-do', 'status-doing', 'status-done'],
+      }).map((group) => [group.key, group.items.map((one) => one.title)]),
+    ).toEqual([
+      ['status-to-do', ['İş 1']],
+      ['status-doing', ['Onay Aşaması']],
+      ['status-done', ['ışık testi']],
+    ]);
+  });
+
+  test('by assignee, the unassigned last', () => {
+    const items = [
+      { ...TASK, assigneeId: 'ayse' },
+      SUB,
+      { ...TASK_TWO, assigneeId: 'ayse' },
+      { ...LOOSE, assigneeId: 'ilker' },
+    ];
+    expect(
+      groupItems(items, 'assignee', { ...options, order: ['ilker', 'ayse'] }).map((group) => [
+        group.key,
+        group.items.map((one) => one.title),
+      ]),
+    ).toEqual([
+      ['ilker', ['Iğdır kurulumu']],
+      ['ayse', ['İş 1', 'İş 2']],
+      [null, ['ışık testi']],
+    ]);
+  });
+
+  test('by stage, two levels down in the stage’s group; outside any stage in the group of none', () => {
+    expect(
+      groupItems(ITEMS, 'stage', options).map((group) => [
+        group.key,
+        group.items.map((one) => one.title),
+      ]),
+    ).toEqual([
+      [id(1), ['İş 1', 'ışık testi', 'İş 2']],
+      [null, ['Iğdır kurulumu', 'Alt iş']],
+    ]);
+  });
+});

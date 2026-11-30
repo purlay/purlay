@@ -679,7 +679,55 @@ const timeSends = async (scene: Scene): Promise<(count: number) => Promise<Timed
  * The list of a workspace's items in no project, through its route, one request at a time; a request the share refuses is timed
  * at what it waited, since a module starved of its connections is what this measures, and counted by `countAnswer`.
  */
+/**
+ * A project of `WORK_ITEMS_PER_PROJECT_MAX` items over three levels, made by SQL in the scene's workspace: eight stages, 48
+ * tasks under each, twelve sub-tasks under each task, a fifth of them done. The shape of the tests' large world
+ * (`testing/projects-volume.ts`), which this harness, as production code, does not import (D-47).
+ */
+const aProjectAtTheCap = async (scene: Scene): Promise<string> => {
+  const db = scene.clone.db;
+  const projectId = crypto.randomUUID();
+  const [stageType, taskType, open, done] = [1, 2, 3, 4].map(() => crypto.randomUUID());
+  await sql`insert into projects (id, workspace_id, name, created_by)
+            values (${projectId}, ${scene.workspaceId}, 'At the cap', ${scene.sender.id})`.execute(
+    db,
+  );
+  await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains) values
+            (${stageType}, ${scene.workspaceId}, ${projectId}, 'Stage', 0, 'stage', true),
+            (${taskType}, ${scene.workspaceId}, ${projectId}, 'Task', 1, 'task', false)`.execute(
+    db,
+  );
+  await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category) values
+            (${open}, ${scene.workspaceId}, ${projectId}, 'To do', 0, 'open'),
+            (${done}, ${scene.workspaceId}, ${projectId}, 'Done', 1, 'done')`.execute(db);
+  const prefix = projectId.slice(0, 24);
+  await sql`
+    with rows as (
+      select s as n, null::int as parent, 1 as depth from generate_series(1, 8) s
+      union all
+      select 8 + (s - 1) * 48 + t, s, 2 from generate_series(1, 8) s, generate_series(1, 48) t
+      union all
+      select 392 + ((s - 1) * 48 + t - 1) * 12 + u, 8 + (s - 1) * 48 + t, 3
+      from generate_series(1, 8) s, generate_series(1, 48) t, generate_series(1, 12) u
+    )
+    insert into work_items (id, workspace_id, title, state, created_by, project_id, type_id, status_id, parent_id,
+                            depth, parent_depth, due_on, completed_at)
+    select (${prefix} || lpad(to_hex(n), 12, '0'))::uuid, ${scene.workspaceId}, 'Item ' || n,
+           (case when depth = 3 and n % 5 = 0 then 'done' else 'open' end)::work_item_state, ${scene.sender.id},
+           ${projectId}, case when depth = 1 then ${stageType}::uuid else ${taskType}::uuid end,
+           case when depth = 3 and n % 5 = 0 then ${done}::uuid else ${open}::uuid end,
+           case when parent is null then null else (${prefix} || lpad(to_hex(parent), 12, '0'))::uuid end,
+           depth, case when depth = 1 then null else depth - 1 end, date '2026-12-01' + n % 120,
+           case when depth = 3 and n % 5 = 0 then now() end
+    from rows`.execute(db);
+  return projectId;
+};
+
 const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promise<TimedPath>> => {
+  // A project at the cap, made by SQL, whose snapshot is read whole and then again with its validator (design §6.23: at
+  // most 400 ms whole, 20 ms unchanged, D-366).
+  const projectId = await aProjectAtTheCap(scene);
+  const snapshotPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/projects/${projectId}/items`;
   for (let n = 0; n < ITEMS_LISTED; n += 1) {
     const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/work-items`, {
       method: 'POST',
@@ -693,23 +741,41 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
     if (response.status !== 201)
       throw new Error(`creating a work item answered ${String(response.status)}`);
   }
+  const headers = { cookie: scene.listener.cookie, origin: scene.origin };
   return async (count) => {
     const timed: number[] = [];
+    const whole: number[] = [];
+    const unchanged: number[] = [];
     const tally = { answered: 0, refused: 0 };
+    let etag = '';
     for (let n = 0; n < count; n += 1) {
       const started = performance.now();
       const response = await fetch(
         `${scene.origin}/api/workspaces/${scene.workspaceId}/work-items?project=none`,
-        {
-          headers: { cookie: scene.listener.cookie, origin: scene.origin },
-        },
+        { headers },
       );
       await response.arrayBuffer();
       timed.push(performance.now() - started);
       countAnswer(tally, response.status);
+      // The whole snapshot one read in four, since it is the heaviest answer; its 304 every read.
+      if (n % 4 === 0) {
+        const read = performance.now();
+        const snapshot = await fetch(snapshotPath, { headers });
+        await snapshot.arrayBuffer();
+        whole.push(performance.now() - read);
+        if (snapshot.status !== 200)
+          throw new Error(`the snapshot answered ${String(snapshot.status)}`);
+        etag = snapshot.headers.get('etag') ?? '';
+      }
+      const asked = performance.now();
+      const same = await fetch(snapshotPath, { headers: { ...headers, 'if-none-match': etag } });
+      await same.arrayBuffer();
+      unchanged.push(performance.now() - asked);
+      if (same.status !== 304)
+        throw new Error(`an unchanged snapshot answered ${String(same.status)}`);
       await Bun.sleep(READ_PACE_MS);
     }
-    return { samples: { list: timed } };
+    return { samples: { list: timed, snapshot: whole, snapshotUnchanged: unchanged } };
   };
 };
 

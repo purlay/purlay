@@ -125,6 +125,8 @@ export const aProjectWorld = async (
           name: 'Yapılacak',
           position: 0,
           category: 'open',
+          tone: 'neutral',
+          glyph: 'dashed',
         },
         {
           id: crypto.randomUUID(),
@@ -133,6 +135,8 @@ export const aProjectWorld = async (
           name: 'In progress',
           position: 1,
           category: 'open',
+          tone: 'blue',
+          glyph: 'half',
         },
         {
           id: crypto.randomUUID(),
@@ -141,6 +145,8 @@ export const aProjectWorld = async (
           name: 'Bitti',
           position: 2,
           category: 'done',
+          tone: 'green',
+          glyph: 'check',
         },
       ])
       .returning('id')
@@ -188,7 +194,7 @@ export const aProjectWorld = async (
     )
     insert into work_items (id, workspace_id, title, state, created_by, assignee_id, project_id, type_id, status_id,
                             parent_id, depth, parent_depth, due_on, completed_at, created_at, updated_at, updated_by,
-                            number)
+                            number, priority)
     select ${id('n')}, ${workspaceId}, title,
            (case when done then 'done' else 'open' end)::work_item_state,
            ${ownerId}, case when n % 2 = 0 then (${people}::uuid[])[1 + (n / 2) % ${people.length}] end, ${projectId},
@@ -199,7 +205,8 @@ export const aProjectWorld = async (
            case when done then timestamptz '2026-11-20T09:00:00Z' end,
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
-           (${people}::uuid[])[1 + n % ${people.length}], n
+           (${people}::uuid[])[1 + n % ${people.length}], n,
+           (array['none', 'low', 'medium', 'high', 'urgent'])[1 + n % 5]::work_item_priority
     from rows`.execute(executor);
   return {
     workspaceId,

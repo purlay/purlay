@@ -12,7 +12,13 @@
  * are the product's own.
  */
 import { sql } from '@purlay/db';
-import type { ProjectDetail, WorkItem, WorkItemComment } from '@purlay/types';
+import {
+  projectKeyFrom,
+  uniqueProjectKey,
+  type ProjectDetail,
+  type WorkItem,
+  type WorkItemComment,
+} from '@purlay/types';
 import { systemClock } from '../../platform/clock';
 import { aProjectWorld, PROJECT_WORLDS, VOLUME_DAY_ZERO } from '../projects-volume';
 import type { PreviewContext, PreviewSeeder } from './context';
@@ -154,9 +160,17 @@ export const seedWork: PreviewSeeder = async (context) => {
       ownerId: owner.userId,
       people,
     });
+    // Named as a person would name it, its key the one its name makes among the workspace's (design §6.26).
+    const taken = await context.database
+      .selectFrom('projects')
+      .select('key')
+      .where('workspace_id', '=', workspace.id)
+      .where('id', '<>', world.projectId)
+      .execute();
+    const key = uniqueProjectKey(projectKeyFrom(name), new Set(taken.map((row) => row.key)));
     await context.database
       .updateTable('projects')
-      .set({ name, starts_on: start })
+      .set({ name, key, starts_on: start })
       .where('id', '=', world.projectId)
       .execute();
     // The worlds are dated from a fixed day; here every date counts from the seed's, as the rest of the preview's do.

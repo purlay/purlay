@@ -373,6 +373,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/search.integration.test.ts'],
   },
   {
+    id: 'projects-find-key-crosses-workspaces',
+    why: "an item's key names a project of any workspace, so a person who types another workspace's key is shown its item (D-21, design §6.26)",
+    file: 'apps/api/src/features/projects/search.ts',
+    find: "        .where('named.workspace_id', '=', workspaceId)\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/search.integration.test.ts'],
+  },
+  {
     id: 'projects-find-matches-a-pattern',
     why: 'the words are a LIKE pattern, so `%` finds everything and `_` any character, and the index is asked a question it cannot serve (D-285)',
     file: 'apps/api/src/features/projects/search.ts',
@@ -481,6 +489,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/list.ts',
     find: "    .where('workspace_id', '=', context.workspaceId)\n    .limit(limit + 1);",
     replace: '    .limit(limit + 1);',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
+    id: 'projects-list-key-crosses-workspaces',
+    why: "the list's key looks its project up in every workspace, so a key two workspaces both hold answers a 500 where it names one item (D-21, design §6.26)",
+    file: 'apps/api/src/features/projects/list.ts',
+    find: "        .where('projects.workspace_id', '=', context.workspaceId)\n",
+    replace: '',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

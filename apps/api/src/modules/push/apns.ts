@@ -19,6 +19,12 @@ const TOKEN_AGE_SECONDS = 45 * 60;
 const TIMEOUT_MS = 5_000;
 const PAYLOAD_MAX_BYTES = 4_096;
 const RESPONSE_MAX_BYTES = 1_024;
+/**
+ * The notification category of a push that opens a conversation: the Apple apps give it a Reply action, which the
+ * iPhone shows and an Apple Watch mirrors, so a person can answer from the notice. Other pushes carry none.
+ */
+export const APNS_CONVERSATION_CATEGORY = 'purlay.conversation';
+const CONVERSATION_PATH = /^\/w\/[^/?#]+\/c\/[0-9a-f-]{36}(?:[?#]|$)/i;
 
 interface ApnsPush {
   readonly deviceToken: string;
@@ -115,6 +121,7 @@ export const createApnsProvider = async (
       aps: {
         alert: { title: payload.title, body: payload.body },
         ...(payload.silent === true ? {} : { sound: 'default' }),
+        ...(CONVERSATION_PATH.test(payload.url) ? { category: APNS_CONVERSATION_CATEGORY } : {}),
       },
       url: payload.url,
       tag: payload.tag,

@@ -3297,7 +3297,7 @@ export const en = {
   'palette.notJoined': 'Not joined',
   'palette.searchFor': 'Search messages for “{query}”',
   'palette.title': 'Command palette',
-  'palette.placeholder': 'Jump to a channel, person or view…',
+  'palette.placeholder': 'Jump to a channel, person or view, or find something…',
   'palette.placeholder.noChat': 'Jump to a place or find something…',
   'palette.empty': 'No match for “{query}”',
   'palette.group.views': 'Views',
@@ -3318,7 +3318,8 @@ export const en = {
   'palette.hint.close': 'close',
 
   // ── Command palette, continued ──────────────────────────────────────────
-  'palette.description': 'Type to find a channel, person or view, then press Enter.',
+  'palette.description':
+    'Type to find a channel, person or view, or something in the workspace, then press Enter.',
   'palette.description.noChat':
     'Type to find a place, a setting or something in the workspace, then press Enter.',
   'palette.listLabel': 'Results',

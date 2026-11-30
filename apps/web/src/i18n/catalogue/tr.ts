@@ -3277,7 +3277,7 @@ export const tr = {
   'palette.notJoined': 'Katılmadınız',
   'palette.searchFor': 'Mesajlarda ara: “{query}”',
   'palette.title': 'Komut paleti',
-  'palette.placeholder': 'Bir kanala, kişiye ya da görünüme gidin…',
+  'palette.placeholder': 'Bir kanala, kişiye ya da görünüme gidin ya da bir şey bulun…',
   'palette.placeholder.noChat': 'Bir yere gidin ya da bir şey bulun…',
   'palette.empty': '“{query}” için eşleşme yok',
   'palette.group.views': 'Görünümler',
@@ -3297,7 +3297,8 @@ export const tr = {
   'palette.hint.close': 'kapat',
 
   // ── Komut paleti, devamı ────────────────────────────────────────────────
-  'palette.description': 'Bir kanal, kişi ya da görünüm bulmak için yazın, sonra Enter’a basın.',
+  'palette.description':
+    'Bir kanal, kişi, görünüm ya da çalışma alanında bir şey bulmak için yazın, sonra Enter’a basın.',
   'palette.description.noChat':
     'Bir yer, bir ayar ya da çalışma alanında bir şey bulmak için yazın, sonra Enter’a basın.',
   'palette.listLabel': 'Sonuçlar',

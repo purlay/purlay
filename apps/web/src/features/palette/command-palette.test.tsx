@@ -566,6 +566,16 @@ describe('the workspace-wide find (D-285)', () => {
     expect(project.here()).toBe(`/w/acme/projects?project=${PROJECT}`);
   });
 
+  test('beside chat, the palette says it finds things too, not only channels, people and views', async () => {
+    const both = await mount(
+      apiWith({ me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }) }),
+      '/w/acme',
+    );
+    expect(both.input().getAttribute('placeholder')).toBe(
+      'Jump to a channel, person or view, or find something…',
+    );
+  });
+
   test('with projects alone, the palette speaks of no channel', async () => {
     const alone = await mount(projectsOnly(), '/w/acme');
     expect(alone.input().getAttribute('placeholder')).toBe('Jump to a place or find something…');
@@ -1064,7 +1074,9 @@ describe('focus', () => {
 describe('in Turkish', () => {
   test('every word is Turkish, and the groups keep their order', async () => {
     const { view, input } = await mount(apiWith(), `/w/acme/c/${IDS.api}`, 'tr');
-    expect(input().placeholder).toBe('Bir kanala, kişiye ya da görünüme gidin…');
+    expect(input().placeholder).toBe(
+      'Bir kanala, kişiye ya da görünüme gidin ya da bir şey bulun…',
+    );
     expect(view.getByText('Görünümler')).toBeDefined();
     expect(view.getByText('Ayarlar')).toBeDefined();
     await person().type(input(), 'zzz');

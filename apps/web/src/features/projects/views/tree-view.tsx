@@ -440,7 +440,15 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                 <div
                   {...attributes}
                   role="row"
-                  className={cn(attributes.className, 'outline-none')}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                    event.preventDefault();
+                    setAddingTo(line.stage.id);
+                  }}
+                  className={cn(
+                    attributes.className,
+                    'outline-none focus-visible:-outline-offset-focus',
+                  )}
                 >
                   <div role="gridcell" className="h-full">
                     {editing ? (
@@ -449,6 +457,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         projectId={work.project.id}
                         onClose={() => {
                           setAddingTo(null);
+                          // Back to the line it was opened from, so the keyboard carries on from where it was.
+                          const at = lines.indexOf(line);
+                          if (at !== -1) handle.current?.focusRow(at);
                         }}
                       />
                     ) : (
@@ -576,7 +587,11 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                           tabIndex={-1}
                           label={t('projects.list.addTip')}
                           onClick={() => {
-                            if (!line.expanded) open(line, true);
+                            // An empty stage has nothing to open, but its add line is drawn only while it is open.
+                            if (!line.expanded) {
+                              measure();
+                              toggle(item.id, true);
+                            }
                             setAddingTo(item.id);
                           }}
                         />
@@ -605,7 +620,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                 aria-expanded={line.hasChildren ? line.expanded : undefined}
                 aria-selected={opened}
                 data-item-row=""
-                onClick={() => {
+                onClick={(event) => {
+                  // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
+                  if (!event.currentTarget.contains(event.target as Node)) return;
                   work.open(item.id);
                 }}
                 onKeyDown={(event) => {

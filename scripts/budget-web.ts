@@ -53,7 +53,9 @@ export const MODULE_BYTES: Readonly<Record<string, number>> = {
   // Raised from 3 KB by the owner's leave (2026-11-30): the old items screen, now projects' entry chunk, measures 3.86 KB with
   // the Overview and the views' switch beside it. A project screen does not shrink it: each of its views, its panel and its
   // primitives are lazy chunks of their own, bounded one by one in `LAZY_CHUNK_BYTES`.
-  projects: 4.5 * 1024,
+  // Raised from 4.5 KB on 2026-12-01: the screens rebuilt to the approved design (the Overview's page and table frame, the
+  // Projects toast and its own store, the states and the No project screen in the Projects page) measured 7.19 KB gzipped.
+  projects: 8 * 1024,
 };
 
 /**
@@ -63,9 +65,13 @@ export const MODULE_BYTES: Readonly<Record<string, number>> = {
  * is added, and tightened before a release, never raised without a commit that says why. Chat bounds its entry only (`MODULE_BYTES`).
  */
 export const LAZY_CHUNK_BYTES: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  // 2026-11-30, measured: 0.38, 3.16, 1.26, 0.46, 0.99 (with projects' client), 3.34 and 1.61 KB.
+  // 2026-12-01, measured after the screens were rebuilt to the approved design (KB gzipped): health 3.76 (the shared chunk the
+  // build names after it now carries the design's glyphs, pills and buttons), overview-table 3.38, projects-sidebar 3.58,
+  // project-screen 7.85, tree-view 6.62, board-view 5.19, item-panel 7.15, item-comments 4.17, new-project-dialog 3.50,
+  // edit-project-dialog 2.60, row-parts 2.33, work-toast 1.20, work-menu 0.95, item-route 0.82, face 0.40, health-pill 0.39,
+  // work-item-text 0.39. Each bound is about a tenth above.
   projects: {
-    health: 0.45 * 1024,
+    health: 4.2 * 1024,
     'list-view': 3.5 * 1024,
     'opened-item': 1.4 * 1024,
     'opened-project': 0.55 * 1024,
@@ -73,7 +79,21 @@ export const LAZY_CHUNK_BYTES: Readonly<Record<string, Readonly<Record<string, n
     // project, its shape, comments and following, and the change's answer with its previous changer: 1.28 KB measured.
     'overview-query': 1.4 * 1024,
     'overview-table': 3.7 * 1024,
-    'projects-sidebar': 1.8 * 1024,
+    'projects-sidebar': 4 * 1024,
+    'project-screen': 8.6 * 1024,
+    'tree-view': 7.3 * 1024,
+    'board-view': 5.7 * 1024,
+    'item-panel': 7.9 * 1024,
+    'item-comments': 4.6 * 1024,
+    'new-project-dialog': 3.9 * 1024,
+    'edit-project-dialog': 2.9 * 1024,
+    'row-parts': 2.6 * 1024,
+    'work-toast': 1.35 * 1024,
+    'work-menu': 1.05 * 1024,
+    'item-route': 0.9 * 1024,
+    face: 0.45 * 1024,
+    'health-pill': 0.45 * 1024,
+    'work-item-text': 0.45 * 1024,
   },
 };
 

@@ -22,6 +22,7 @@ import {
   IDS,
   aChannel,
   aMessage,
+  aSession,
   aSignedInApi,
   aUser,
   messageIdAt,
@@ -335,6 +336,51 @@ describe('the states', () => {
     expect(view.getByText(/Alice sizden bahsetti/)).toBeDefined();
     expect(view.getByRole('button', { name: 'Tümünü okundu yap' })).toBeDefined();
     view.unmount();
+  });
+});
+
+describe('updates the modules wrote, beside the conversations (D-286)', () => {
+  const withUpdates = (
+    unreadCount: number,
+    notifications: readonly Notification[] = [],
+  ): Partial<Api> => ({
+    me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+    notifications: () => Promise.resolve(page(notifications)),
+    inbox: () => Promise.resolve({ data: [], nextCursor: null, unreadCount }),
+  });
+
+  test('All with no conversation waiting never says nothing needs the person while updates wait; it says where they are', async () => {
+    const view = await visit(withUpdates(18));
+    expect(view.queryByRole('heading', { name: 'Nothing needs you' })).toBeNull();
+    expect(view.getByRole('heading', { name: 'No conversation needs you' })).toBeDefined();
+    // Under Unread too: "All caught up" would be as false.
+    await person().click(view.getByRole('button', { name: 'Unread' }));
+    await settle();
+    expect(view.queryByText('All caught up')).toBeNull();
+    expect(view.getByRole('heading', { name: 'No conversation needs you' })).toBeDefined();
+    await person().click(view.getByRole('button', { name: '18 unread updates are under Updates' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/inbox?category=updates');
+    view.unmount();
+  });
+
+  test('above a list of conversations, it says so too', async () => {
+    const view = await visit(withUpdates(1, [told(1, 'mention')]));
+    expect(view.getByText('words 1')).toBeDefined();
+    expect(view.getByRole('button', { name: '1 unread update is under Updates' })).toBeDefined();
+    view.unmount();
+  });
+
+  test('with no update waiting, nothing is said of them, and in Turkish the words are Turkish', async () => {
+    const none = await visit(withUpdates(0));
+    expect(none.getByRole('heading', { name: 'Nothing needs you' })).toBeDefined();
+    expect(none.queryByRole('button', { name: /under Updates/ })).toBeNull();
+    none.unmount();
+    const tr = await visit(withUpdates(3), 'tr');
+    expect(
+      tr.getByRole('button', { name: 'Güncellemeler altında okunmamış 3 güncelleme var' }),
+    ).toBeDefined();
+    tr.unmount();
   });
 });
 

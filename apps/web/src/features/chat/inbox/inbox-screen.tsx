@@ -16,7 +16,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Icon, type GlyphName } from '../../../components/icon';
-import { useChannels, useNotifications } from '../../../data/queries';
+import { useChannels, useNotifications, useUpdatesUnread } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
@@ -105,6 +105,9 @@ export const InboxScreen = (): React.JSX.Element => {
     const path = href('inbox', { slug: workspace.slug });
     navigate(query === undefined ? path : `${path}?${query}`, { replace: true });
   };
+  // The updates are another list (D-286), so All does not hold them; while some wait unread, All says where they are rather
+  // than that nothing needs the person. The rail's dot reads the same count.
+  const updatesWaiting = useUpdatesUnread(workspace.id, updates && category !== 'updates');
   const channels = useChannels(workspace.id);
   const byId = useMemo(() => new Map((channels.data ?? []).map((c) => [c.id, c])), [channels.data]);
   const all = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data]);
@@ -138,6 +141,15 @@ export const InboxScreen = (): React.JSX.Element => {
         onRetry={() => {
           void query.refetch();
         }}
+      />
+    );
+  } else if (all.length === 0 && category === 'all' && updatesWaiting > 0) {
+    body = (
+      <GlyphEmptyState
+        glyph="notifications"
+        tone="accent"
+        title={t('inbox.conversationsEmpty.title')}
+        body={t('inbox.conversationsEmpty.body')}
       />
     );
   } else if (all.length === 0) {
@@ -263,6 +275,18 @@ export const InboxScreen = (): React.JSX.Element => {
             </div>
           )}
         </div>
+        {category === 'all' && updatesWaiting > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              showCategory('updates');
+            }}
+            className="inline-flex items-center gap-2 self-start rounded-lg border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
+          >
+            <Icon name={TAB_GLYPH.updates} size="sm" />
+            {t('inbox.updatesWaiting', { count: updatesWaiting })}
+          </button>
+        )}
         {body}
       </ListColumn>
     </>

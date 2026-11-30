@@ -3253,6 +3253,7 @@ export const tr = {
   'palette.more': '{count}+',
   'palette.findError': 'Arama yanıt vermedi.',
   'palette.findPartial': 'Bazı yerler zamanında yanıt vermedi; içerdikleri burada gösterilmiyor.',
+  'palette.findTooLong': 'Arama en fazla {max} karakter alır; bu yüzden bu kelimeler aranmadı.',
   'palette.group.settings': 'Ayarlar',
   'palette.hint.move': 'gez',
   'palette.hint.open': 'aç',

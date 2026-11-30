@@ -446,6 +446,25 @@ describe('the workspace-wide find (D-285)', () => {
     expect(view.getByText(/did not answer in time/)).toBeDefined();
   });
 
+  test('words longer than the find takes are not asked, and the limit is said, not a refusal', async () => {
+    let asked = 0;
+    const { view, input, options } = await mount(
+      projectsOnly({
+        find: () => {
+          asked += 1;
+          return Promise.resolve(answer);
+        },
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), `overview ${'ş'.repeat(200)}`);
+    await settle();
+    expect(asked).toBe(0);
+    expect(await view.findByText(/The find takes at most 200 characters/)).toBeDefined();
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(options()).toEqual([]);
+  });
+
   test('a find that fails says so on the palette’s error line, and the places stay', async () => {
     const { view, input, options } = await mount(
       projectsOnly({

@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { SEARCH_QUERY_MIN, type FindGroup, type FindHit } from '@purlay/types';
+import { SEARCH_QUERY_MAX, SEARCH_QUERY_MIN, type FindGroup, type FindHit } from '@purlay/types';
 import type { GlyphName } from '../../components/icon';
 import { useApi } from '../../data/api-provider';
 import { keys } from '../../data/keys';
@@ -26,6 +26,8 @@ export interface Found {
   readonly failure: unknown;
   /** A source that could have answered was slow or failed: what is shown is what finished in time. */
   readonly partial: boolean;
+  /** The words are longer than the find takes: nothing is asked, and the palette says so instead of a refusal. */
+  readonly tooLong: boolean;
 }
 
 /** What the palette's find answered for the words typed, once they have rested. */
@@ -42,8 +44,11 @@ export const useFind = (query: string): Found => {
       clearTimeout(timer);
     };
   }, [words]);
-  // Below the minimum the server would refuse: nothing is asked, and nothing is said.
-  const enough = Array.from(asked).length >= SEARCH_QUERY_MIN;
+  // Below the minimum the server would refuse: nothing is asked, and nothing is said. Past the maximum it would refuse too:
+  // nothing is asked, and the limit is said.
+  const length = Array.from(asked).length;
+  const tooLong = length > SEARCH_QUERY_MAX;
+  const enough = length >= SEARCH_QUERY_MIN && !tooLong;
   const find = useQuery({
     queryKey: keys.find(workspace.id, asked),
     queryFn: ({ signal }) => api.find(workspace.id, asked, signal),
@@ -51,11 +56,14 @@ export const useFind = (query: string): Found => {
     retry: false,
   });
   // What was found for other words is not shown under these.
-  if (!enough || asked !== words) return { groups: [], failure: null, partial: false };
+  if (!enough || asked !== words) {
+    return { groups: [], failure: null, partial: false, tooLong: tooLong && asked === words };
+  }
   return {
     groups: find.data?.groups.filter((group) => group.hits.length > 0) ?? [],
     failure: find.isError ? find.error : null,
     partial: find.data?.partial ?? false,
+    tooLong: false,
   };
 };
 

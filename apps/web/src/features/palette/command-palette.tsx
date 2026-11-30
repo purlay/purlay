@@ -25,6 +25,7 @@
 import { useDescribeFailure } from '../../data/failure';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { Avatar } from '../../ui/avatar';
 import { GroupFace } from '../../ui/group-face';
@@ -388,6 +389,11 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
         </div>
       )}
 
+      {found.tooLong && (
+        <p className="px-5 pb-2 text-caption text-ink-muted">
+          {t('palette.findTooLong', { max: SEARCH_QUERY_MAX })}
+        </p>
+      )}
       {found.partial && (
         <p className="px-5 pb-2 text-caption text-ink-muted">{t('palette.findPartial')}</p>
       )}

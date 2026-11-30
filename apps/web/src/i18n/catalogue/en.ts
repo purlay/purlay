@@ -3265,6 +3265,8 @@ export const en = {
   'palette.more': '{count}+',
   'palette.findError': 'The find did not answer.',
   'palette.findPartial': 'Some places did not answer in time, so what they hold is not shown here.',
+  'palette.findTooLong':
+    'The find takes at most {max} characters, so these words were not looked for.',
   'palette.group.settings': 'Settings',
   'palette.hint.move': 'move',
   'palette.hint.open': 'open',

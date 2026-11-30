@@ -53,7 +53,7 @@ const daysWords = (t: Translate, row: OverviewRow): string => {
 };
 
 /** The reason the health function gave, in words (design §6.4); an empty project says so, any other none is a dash. */
-export const reasonWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
+const reasonWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
   const reason = row.reason;
   if (reason === null) return row.openItems === 0 ? t('projects.overview.reason.noItems') : '—';
   switch (reason.code) {

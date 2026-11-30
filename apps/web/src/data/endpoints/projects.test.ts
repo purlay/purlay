@@ -84,8 +84,12 @@ describe('the projects endpoints', () => {
     expect(make.calls).toEqual([
       { method: 'POST', url: `/api/workspaces/${ID}/work-items`, body: { title: 'İş planı' } },
     ]);
-    const change = harness({ ...item, state: 'done' });
-    expect((await change.api.updateWorkItem(ID, ITEM, { state: 'done' })).state).toBe('done');
+    // A change answers who changed the item before it, too (design §6.25).
+    const change = harness({ ...item, state: 'done', previousUpdatedBy: ID });
+    expect(await change.api.updateWorkItem(ID, ITEM, { state: 'done' })).toMatchObject({
+      state: 'done',
+      previousUpdatedBy: ID,
+    });
     expect(change.calls).toEqual([
       {
         method: 'PATCH',
@@ -228,5 +232,81 @@ describe('the projects endpoints', () => {
     );
     expect(failure).toBeInstanceOf(ApiError);
     expect((failure as ApiError).code).toBe('WORK_ITEM_NOT_FOUND');
+  });
+
+  test('a project, its shape, its comments and following are asked at their paths and decoded', async () => {
+    const detail = {
+      id: ID,
+      name: 'Kurulum',
+      description: '',
+      leadId: null,
+      startsOn: null,
+      dueOn: null,
+      archivedAt: null,
+      templateName: 'Staged delivery',
+      createdBy: ID,
+      createdAt: '2026-09-09T08:00:00.000Z',
+      updatedAt: '2026-09-09T08:00:00.000Z',
+      types: [],
+      statuses: [],
+    };
+    const comment = {
+      id: ITEM,
+      itemId: ITEM,
+      kind: 'comment',
+      authorId: ID,
+      body: `<@${ID}> bakar mısınız? 📐`,
+      createdAt: '2026-09-09T08:00:00.000Z',
+      editedAt: null,
+    };
+    const asked: Call[] = [];
+    const run = async (
+      answer: unknown,
+      call: (api: ReturnType<typeof createProjectsApi>) => Promise<unknown>,
+    ) => {
+      const one = harness(answer);
+      const got = await call(one.api);
+      asked.push(...one.calls);
+      return got;
+    };
+    expect(await run(detail, (api) => api.project(ID, ID))).toEqual(detail);
+    await run(detail, (api) =>
+      api.createProject(ID, { templateId: 'staged-delivery', name: 'Kurulum' }),
+    );
+    await run(detail, (api) => api.updateProject(ID, ID, { archived: true }));
+    await run(null, (api) => api.deleteProject(ID, ID));
+    await run(detail, (api) =>
+      api.putProjectTypes(ID, ID, { types: [{ name: 'Task', glyph: 'task', contains: false }] }),
+    );
+    await run(detail, (api) =>
+      api.putProjectStatuses(ID, ID, { statuses: [{ name: 'Bitti', category: 'done' }] }),
+    );
+    expect(
+      await run({ data: [comment], nextCursor: null }, (api) => api.itemComments(ID, ITEM, ITEM)),
+    ).toEqual({ data: [comment], nextCursor: null });
+    await run(comment, (api) => api.createComment(ID, ITEM, 'Merhaba'));
+    await run(comment, (api) => api.updateComment(ID, ITEM, 'Merhaba!'));
+    await run(null, (api) => api.deleteComment(ID, ITEM));
+    expect(await run({ following: true }, (api) => api.itemFollow(ID, ITEM))).toEqual({
+      following: true,
+    });
+    await run({ following: true }, (api) => api.setItemFollow(ID, ITEM, true));
+    await run({ following: false }, (api) => api.setItemFollow(ID, ITEM, false));
+    const w = `/api/workspaces/${ID}`;
+    expect(asked.map((call) => `${call.method} ${call.url} ${JSON.stringify(call.body)}`)).toEqual([
+      `GET ${w}/projects/${ID} undefined`,
+      `POST ${w}/projects {"templateId":"staged-delivery","name":"Kurulum"}`,
+      `PATCH ${w}/projects/${ID} {"archived":true}`,
+      `DELETE ${w}/projects/${ID} undefined`,
+      `PUT ${w}/projects/${ID}/types {"types":[{"name":"Task","glyph":"task","contains":false}]}`,
+      `PUT ${w}/projects/${ID}/statuses {"statuses":[{"name":"Bitti","category":"done"}]}`,
+      `GET ${w}/work-items/${ITEM}/comments?after=${ITEM} undefined`,
+      `POST ${w}/work-items/${ITEM}/comments {"body":"Merhaba"}`,
+      `PATCH ${w}/work-item-comments/${ITEM} {"body":"Merhaba!"}`,
+      `DELETE ${w}/work-item-comments/${ITEM} undefined`,
+      `GET ${w}/work-items/${ITEM}/follow undefined`,
+      `PUT ${w}/work-items/${ITEM}/follow undefined`,
+      `DELETE ${w}/work-items/${ITEM}/follow undefined`,
+    ]);
   });
 });

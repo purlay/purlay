@@ -1,13 +1,21 @@
 // The projects module’s client (D-364): its work items, every issue among them, its projects and their overview.
 import {
   ChangedWorkItem,
+  ProjectDetail,
   ProjectOverview,
   ProjectPage,
   ProjectSnapshot,
   WorkItem,
+  WorkItemComment,
+  WorkItemCommentPage,
+  WorkItemFollow,
   WorkItemPage,
+  type CreateProjectRequest,
   type CreateWorkItemRequest,
   type ProjectQuery,
+  type PutProjectStatusesRequest,
+  type PutProjectTypesRequest,
+  type UpdateProjectRequest,
   type UpdateWorkItemRequest,
   type WorkItemQuery,
 } from '@purlay/types';
@@ -55,7 +63,68 @@ export interface ProjectsApi {
     query?: Pick<ProjectQuery, 'archived' | 'before'>,
     signal?: AbortSignal,
   ) => Promise<ProjectPage>;
+  /** One project with its types and statuses, each in its order. */
+  readonly project: (
+    workspaceId: string,
+    projectId: string,
+    signal?: AbortSignal,
+  ) => Promise<ProjectDetail>;
+  readonly createProject: (
+    workspaceId: string,
+    input: CreateProjectRequest,
+  ) => Promise<ProjectDetail>;
+  readonly updateProject: (
+    workspaceId: string,
+    projectId: string,
+    input: UpdateProjectRequest,
+  ) => Promise<ProjectDetail>;
+  readonly deleteProject: (workspaceId: string, projectId: string) => Promise<void>;
+  /** The whole list of a project's types, or of its statuses, in their order. */
+  readonly putProjectTypes: (
+    workspaceId: string,
+    projectId: string,
+    input: PutProjectTypesRequest,
+  ) => Promise<ProjectDetail>;
+  readonly putProjectStatuses: (
+    workspaceId: string,
+    projectId: string,
+    input: PutProjectStatusesRequest,
+  ) => Promise<ProjectDetail>;
+  /** An item's comments, oldest first, a page from `after`. */
+  readonly itemComments: (
+    workspaceId: string,
+    itemId: string,
+    after?: string,
+    signal?: AbortSignal,
+  ) => Promise<WorkItemCommentPage>;
+  readonly createComment: (
+    workspaceId: string,
+    itemId: string,
+    body: string,
+  ) => Promise<WorkItemComment>;
+  readonly updateComment: (
+    workspaceId: string,
+    commentId: string,
+    body: string,
+  ) => Promise<WorkItemComment>;
+  readonly deleteComment: (workspaceId: string, commentId: string) => Promise<void>;
+  /** Whether the caller follows the item. */
+  readonly itemFollow: (
+    workspaceId: string,
+    itemId: string,
+    signal?: AbortSignal,
+  ) => Promise<WorkItemFollow>;
+  readonly setItemFollow: (
+    workspaceId: string,
+    itemId: string,
+    following: boolean,
+  ) => Promise<WorkItemFollow>;
 }
+
+const projectPath = (workspaceId: string, projectId: string): string =>
+  `/api/workspaces/${at(workspaceId)}/projects/${at(projectId)}`;
+const itemPath = (workspaceId: string, itemId: string): string =>
+  `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`;
 
 export const createProjectsApi = (http: Http): ProjectsApi => ({
   workItems: (workspaceId, query = {}, signal) =>
@@ -116,5 +185,78 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
         },
         signal,
       ),
+    ),
+  project: (workspaceId, projectId, signal) =>
+    http.request('GET', projectPath(workspaceId, projectId), ProjectDetail, options({}, signal)),
+  createProject: (workspaceId, input) =>
+    http.request(
+      'POST',
+      `/api/workspaces/${at(workspaceId)}/projects`,
+      ProjectDetail,
+      options({ body: input }),
+    ),
+  updateProject: (workspaceId, projectId, input) =>
+    http.request(
+      'PATCH',
+      projectPath(workspaceId, projectId),
+      ProjectDetail,
+      options({ body: input }),
+    ),
+  deleteProject: (workspaceId, projectId) =>
+    http.send('DELETE', projectPath(workspaceId, projectId), options()),
+  putProjectTypes: (workspaceId, projectId, input) =>
+    http.request(
+      'PUT',
+      `${projectPath(workspaceId, projectId)}/types`,
+      ProjectDetail,
+      options({ body: input }),
+    ),
+  putProjectStatuses: (workspaceId, projectId, input) =>
+    http.request(
+      'PUT',
+      `${projectPath(workspaceId, projectId)}/statuses`,
+      ProjectDetail,
+      options({ body: input }),
+    ),
+  itemComments: (workspaceId, itemId, after, signal) =>
+    http.request(
+      'GET',
+      `${itemPath(workspaceId, itemId)}/comments`,
+      WorkItemCommentPage,
+      options({ query: { after } }, signal),
+    ),
+  createComment: (workspaceId, itemId, body) =>
+    http.request(
+      'POST',
+      `${itemPath(workspaceId, itemId)}/comments`,
+      WorkItemComment,
+      options({ body: { body } }),
+    ),
+  updateComment: (workspaceId, commentId, body) =>
+    http.request(
+      'PATCH',
+      `/api/workspaces/${at(workspaceId)}/work-item-comments/${at(commentId)}`,
+      WorkItemComment,
+      options({ body: { body } }),
+    ),
+  deleteComment: (workspaceId, commentId) =>
+    http.send(
+      'DELETE',
+      `/api/workspaces/${at(workspaceId)}/work-item-comments/${at(commentId)}`,
+      options(),
+    ),
+  itemFollow: (workspaceId, itemId, signal) =>
+    http.request(
+      'GET',
+      `${itemPath(workspaceId, itemId)}/follow`,
+      WorkItemFollow,
+      options({}, signal),
+    ),
+  setItemFollow: (workspaceId, itemId, following) =>
+    http.request(
+      following ? 'PUT' : 'DELETE',
+      `${itemPath(workspaceId, itemId)}/follow`,
+      WorkItemFollow,
+      options(),
     ),
 });

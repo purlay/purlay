@@ -2363,7 +2363,8 @@ export const tr = {
   'projects.panel.activity': 'Etkinlik',
   'projects.panel.created': '{name} bu işi oluşturdu · {date}',
   'projects.panel.changedBy': '{name} değiştirdi',
-  'projects.panel.conflict': 'Siz düzenlerken {name} {fields} alanını değiştirdi. Onun değeri gösteriliyor.',
+  'projects.panel.conflict':
+    'Siz düzenlerken {name} {fields} alanını değiştirdi. Onun değeri gösteriliyor.',
   'projects.panel.useMine': 'Benimkini kullan',
   'projects.panel.moveUnder': 'Başka bir işin altına taşı…',
   'projects.panel.moveToProjectMenu': 'Başka projeye taşı…',
@@ -2401,7 +2402,8 @@ export const tr = {
   'projects.follow.following': 'Takip ediliyor',
   'projects.follow.failed': 'Takip değiştirilemedi.',
   'projects.newProject.title': 'Yeni proje',
-  'projects.newProject.about': 'Bir şablonla başlayın. Aşamaların ve durumların adını sonra değiştirebilirsiniz.',
+  'projects.newProject.about':
+    'Bir şablonla başlayın. Aşamaların ve durumların adını sonra değiştirebilirsiniz.',
   'projects.newProject.name': 'Ad',
   'projects.newProject.template': 'Şablon',
   'projects.newProject.lead': 'Sorumlu',
@@ -2428,10 +2430,12 @@ export const tr = {
   'projects.newProject.keyPlaceholder': 'Addan yapılır',
   'projects.newProject.keyInvalid': 'Anahtar, harfle başlayan 2–10 büyük harf ya da rakamdır.',
   'projects.newProject.you': '(siz)',
-  'projects.newProject.stagesNote': 'Aşama tarihleri başlangıçtan sayılır: 2., 6., 10., 12. ve 14. hafta.',
+  'projects.newProject.stagesNote':
+    'Aşama tarihleri başlangıçtan sayılır: 2., 6., 10., 12. ve 14. hafta.',
   'projects.template.creates.stages': { other: '{count} aşama oluşturur:' },
   'projects.template.creates.statuses': { other: '{count} durum oluşturur:' },
-  'projects.template.simple-list.preview': 'Yapılacak ve Bitti durumlarıyla boş bir liste oluşturur.',
+  'projects.template.simple-list.preview':
+    'Yapılacak ve Bitti durumlarıyla boş bir liste oluşturur.',
   'projects.template.staged-delivery.stage1': 'Planlama',
   'projects.template.staged-delivery.stage2': 'Hazırlık',
   'projects.template.staged-delivery.stage3': 'Deneme',

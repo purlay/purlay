@@ -12,7 +12,9 @@
  * - **A colour in only some themes.** The design tool lets a missing theme inherit
  *   the first; this does not. Inheritance is how a light theme ships with one dark
  *   panel in it.
- * - **Spacing off the 4px grid.** The grid is the claim "nothing is sized by eye".
+ * - **Spacing off the 4px grid,** except below 24px: the grid is the claim "nothing is sized by eye", and the nudges
+ *   inside a control the approved Projects design measures (a pill's 9px start, a door's 5px foot, 2026-11-30) are
+ *   whole pixels taken from that design, not guesses.
  * - **A weight outside 400/500/600.** The system has no bold (`README` of the design
  *   system, `UX.md` §9); a 700 in the file is a 700 in the interface.
  * - **A motion longer than 300ms.** Motion follows the change and never delays it (`UX.md` §9, D-366): a layout move
@@ -62,6 +64,8 @@ const MAX_CELEBRATION_MS = 5000;
 
 /** The spacing grid, in px. */
 const GRID = 4;
+/** Below this, a step may be any whole pixel: a nudge inside a control, measured from the approved design. */
+const FINE_BELOW = 24;
 
 /** The platform's `color-scheme` a theme is drawn in: Midnight is a dark theme. */
 export const schemeOf = (theme: string): 'light' | 'dark' => (theme === 'light' ? 'light' : 'dark');
@@ -144,11 +148,11 @@ export type Parsed =
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
 const RGBA = /^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (0|1|0?\.\d{1,3})\)$/;
 const ALIAS = /^\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}$/;
-const PX = /^(\d+)px$/;
+const PX = /^(\d+(?:\.\d+)?)px$/;
 const MS = /^(\d+)ms$/;
 const EM = /^-?\d*\.?\d+em$/;
-const LENGTH = '(?:0|-?\\d+px)';
-const SHADOW_LAYER = `(?:inset )?${LENGTH} ${LENGTH} ${LENGTH} ${LENGTH} (?:#[0-9a-f]{6,8}|rgba\\(\\d{1,3}, \\d{1,3}, \\d{1,3}, (?:0|1|0?\\.\\d{1,3})\\))`;
+const LENGTH = '(?:0|-?\\d+(?:\\.\\d+)?px)';
+const SHADOW_LAYER = `(?:inset )?${LENGTH} ${LENGTH} ${LENGTH} ${LENGTH} (?:#[0-9a-f]{6,8}|currentcolor|rgba\\(\\d{1,3}, \\d{1,3}, \\d{1,3}, (?:0|1|0?\\.\\d{1,3})\\))`;
 /** One layer, or several joined by ", ": a soft shadow is a contact line plus an ambient spread (D-362). */
 const SHADOW = new RegExp(`^${SHADOW_LAYER}(?:, ${SHADOW_LAYER})*$`);
 const BEZIER =
@@ -324,7 +328,10 @@ export const parseTokens = (raw: unknown): Parsed => {
     const n = px(value);
     // Zero is a step: `p-0`, `m-0` and `inset-0` exist only if the scale has one.
     if (n === undefined) return `"${value}" is not a px length`;
-    return n % GRID === 0 ? undefined : `${value} is off the ${String(GRID)}px grid`;
+    if (n % GRID === 0) return undefined;
+    return n < FINE_BELOW && Number.isInteger(n)
+      ? undefined
+      : `${value} is off the ${String(GRID)}px grid`;
   });
   const radius = plain('radius', file.radius.tokens, ({ name, value }) => {
     const n = px(value);
@@ -412,8 +419,11 @@ export const parseTokens = (raw: unknown): Parsed => {
       if (colorNames.has(style.name))
         problem(`type style "${style.name}": the same name as a colour`);
       const size = px(style.fontSize);
-      if (size === undefined || size < 11 || size > 32) {
-        problem(`type style "${style.name}": font size "${style.fontSize}" is not 11px to 32px`);
+      // 9.5px is the rail badge's count, white on the danger fill, the one figure that small (approved design, 2026-11-30).
+      if (size === undefined || size < 9.5 || size > 32 || (size * 2) % 1 !== 0) {
+        problem(
+          `type style "${style.name}": font size "${style.fontSize}" is not 9.5px to 32px in half pixels`,
+        );
       }
       if (style.lineHeight < 1.2 || style.lineHeight > 1.7) {
         problem(

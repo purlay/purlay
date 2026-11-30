@@ -60,7 +60,7 @@ describe('tokens:check', () => {
   test('fails on an unsound source, listing the problem', () => {
     const root = aCopy();
     const file = join(root, 'tokens.json');
-    writeFileSync(file, readFileSync(file, 'utf8').replace('"value": "4px"', '"value": "5px"'));
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"value": "4px"', '"value": "26px"'));
     const { status, out } = run(root, '--check');
     expect(status).toBe(1);
     expect(out).toContain('not a sound token file');

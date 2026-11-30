@@ -61,13 +61,24 @@ const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
 /** A data table's grounds under its rows (the Overview, No project): its panel, its group rows, a row under the pointer, the chosen row. */
 const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-selected'] as const;
 /**
- * How far a raised panel of the projects product (a table, the List, a board's column, the item panel) must stand from its
- * page to be seen at first glance (the owner's decisions of 2026-11-30): a lighter panel on a neutral near-black page in the
- * dark themes; in the light theme the page is pure white like the panel, which its edge (`PANEL_EDGE`) and its grey header
- * band set apart. Not a text's ratio: a surface's.
+ * The projects product's grounds (approved design, 2026-11-30): its page, its raised surfaces, a row under the pointer, a
+ * chosen row, a field, the well under a segmented control and the soft accent of a drop zone. In light the page and the raised
+ * surface are both white and are told apart by a soft shadow and a translucent edge (spec §1.2: the owner retired the ≥1.5:1
+ * edge rule), so no pair asks a surface to stand off its page.
  */
-const PANEL_FROM_PAGE = { dark: 1.6, midnight: 1.6 } as const;
-const PANEL_EDGE = 1.5;
+const WORK = [
+  'table-page',
+  'table-surface',
+  'table-hover',
+  'table-selected',
+  'table-selected-hover',
+  'field',
+  'surface-well',
+  'accent-soft',
+  'button-hover',
+] as const;
+const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
+const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'] as const;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -156,14 +167,39 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'a project screen’s header, its health and its reason, written on the page around the panels',
   ),
-  ...(Object.entries(PANEL_FROM_PAGE) as [string, number][]).map(([theme, minimum]): Pair => ({
-    foreground: 'table-surface',
-    background: 'table-page',
-    minimum,
-    why: 'a raised panel of the projects product, seen apart from its page at first glance',
-    theme,
+  ...cross(
+    ['ink', 'ink-secondary', 'ink-tertiary', 'accent-text', 'pill-red-ink', 'pill-amber-ink'],
+    WORK,
+    TEXT,
+    'the projects product: a name, its secondary and tertiary words, a link, an overdue date, a warning, on every ground they sit on',
+  ),
+  ...HUES.map((hue): Pair => ({
+    foreground: `pill-${hue}-ink`,
+    background: `pill-${hue}-bg`,
+    minimum: TEXT,
+    why: 'a pill: a health, a status, a priority, said in words on its own tint',
   })),
-  ...cross(['table-border'], ['table-page'], PANEL_EDGE, 'a panel’s edge, seen against the page'),
+  ...cross(['pill-blue-ink'], ['pill-blue-bg'], TEXT, 'a mention in a comment'),
+  ...cross(['face-ink'], FACES, TEXT, 'the initials in a person’s face'),
+  ...cross(
+    ['on-accent'],
+    ['primary', 'primary-hover', 'primary-press', 'danger-fill', 'danger-fill-hover'],
+    TEXT,
+    'white words on a primary or a destructive button, at rest, hovered and pressed, and on the rail’s count',
+  ),
+  ...cross(
+    ['toast-ink', 'toast-ink-muted', 'toast-action'],
+    ['toast-bg'],
+    TEXT,
+    'a toast and a tooltip',
+  ),
+  ...cross(
+    ['check-edge'],
+    ['table-page', 'table-surface', 'table-hover'],
+    BOUNDARY,
+    'a checkbox, whose edge is its only cue',
+  ),
+  ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
   ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
   ...cross(
     ['ink', 'ink-muted', 'table-danger-text', 'table-warning-text', 'table-success-text'],
@@ -237,6 +273,41 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'border-subtle': 'decorative: a divider that carries no meaning, so it is allowed to be faint',
   'table-divider':
     'decorative: the line between a table’s rows, softer than its edge (`table-border`), which carries the panel’s boundary',
+  'table-border':
+    'translucent ink, so it has the contrast of what it lands on: the edge of a header, a card, a panel; the owner retired the ≥1.5:1 edge rule (spec §1.2), the surfaces are told apart by tone and a soft shadow',
+  'edge-strong':
+    'translucent: a card’s edge under the pointer, a step firmer than its rest; the card also has its fill and shadow',
+  'control-edge':
+    'translucent: a secondary button’s edge; the button also has its soft shadow and its words, so the edge is never the only cue',
+  'control-edge-hover': 'translucent: the same edge under the pointer',
+  'ink-faint':
+    'never for words that must be read: the dash of an empty value and a tab that is not here yet, whose name is also in its tooltip',
+  'work-scrim':
+    'translucent, so it has the contrast of what it covers; it dims the page behind a dialog',
+  'tint-hover': 'translucent: the fill under a row’s chevron when the pointer is on it',
+  'field-ring':
+    'translucent: the glow outside a focused search; the field’s accent edge carries the focus',
+  'input-ring':
+    'translucent: the glow outside a focused field; the field’s accent edge carries the focus',
+  'comment-ring':
+    'translucent: the glow outside the focused comment box; its accent edge carries the focus',
+  'drop-edge':
+    'translucent: the dashed edge of the place a dragged card will land, beside its accent fill',
+  'template-art-on':
+    'translucent: the drawing on a chosen template card, whose edge and tick say it is chosen',
+  'refusal-hover': 'translucent: the fill under the close button of a refusal',
+  'toast-danger': 'an icon in a toast, beside the words that say the failure',
+  'disabled-bg': 'a disabled control’s fill; WCAG asks no contrast of an inactive control',
+  'disabled-ink': 'a disabled control’s words; WCAG asks no contrast of an inactive control',
+  skeleton: 'decorative: the shape of what is loading, with a status said to a screen reader',
+  'skeleton-hi': 'decorative: the shimmer across a skeleton',
+  'button-press':
+    'a background a button has only while it is pressed, under the same words as at rest',
+  primary: 'a fill; its legibility is `on-accent` on it',
+  'primary-hover': 'a fill; its legibility is `on-accent` on it',
+  'primary-press': 'a fill; its legibility is `on-accent` on it',
+  'danger-fill': 'a fill; its legibility is `on-accent` on it',
+  'danger-fill-hover': 'a fill; its legibility is `on-accent` on it',
   'composer-rest':
     'decorative: the composer’s resting edge, one fine line; the box also has its fill, its words and its caret',
   'composer-hover': 'decorative: the composer’s edge under the pointer, a hair firmer than at rest',
@@ -261,5 +332,17 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     "a brand mark's slice of Google's \"G\", the same in every theme as Google's sign-in branding asks; it is drawn beside a label and carries no meaning or text",
   'brand-google-red':
     "a brand mark's slice of Google's \"G\", the same in every theme as Google's sign-in branding asks; it is drawn beside a label and carries no meaning or text",
+  'pill-red-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-amber-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-green-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-blue-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-violet-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-neutral-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
   scrim: 'translucent, so it has the contrast of what it covers; it dims the page behind a layer',
 };

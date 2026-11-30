@@ -107,9 +107,18 @@ describe('the committed generated files', () => {
 });
 
 describe('the validator refuses', () => {
+  test('a whole-pixel nudge below 24px, the approved design’s, and nothing finer', () => {
+    const fine = copy();
+    damage(fine, 'spacing', 'space-1', { value: '5px' });
+    expect(problemsOf(fine)).toEqual([]);
+    const half = copy();
+    damage(half, 'spacing', 'space-1', { value: '5.5px' });
+    expect(problemsOf(half).join('\n')).toContain('5.5px');
+  });
+
   test('a spacing step off the 4px grid', () => {
     const file = copy();
-    damage(file, 'spacing', 'space-1', { value: '5px' });
+    damage(file, 'spacing', 'space-1', { value: '26px' });
     expect(problemsOf(file).join('\n')).toContain('off the 4px grid');
   });
 
@@ -329,7 +338,7 @@ describe('the validator refuses', () => {
 
   test('and reports every problem at once, not the first', () => {
     const file = copy();
-    damage(file, 'spacing', 'space-1', { value: '5px' });
+    damage(file, 'spacing', 'space-1', { value: '26px' });
     damage(file, 'duration', 'duration-collapse', { value: '301ms' });
     expect(problemsOf(file).length).toBeGreaterThanOrEqual(2);
   });

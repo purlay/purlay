@@ -721,6 +721,9 @@
   --size-col-lead: 156px;
   --size-col-lead-narrow: 60px;
   --size-col-open: 104px;
+  --size-group-pill: 26px;
+  --size-sub-row: 30px;
+  --size-composer: 42px;
   --z-sticky: 10;
   --z-overlay: 20;
   --z-popover: 30;
@@ -889,6 +892,31 @@
   --text-badge-count-leading: 1.4737;
   --text-badge-count-weight: var(--weight-semibold);
   --text-badge-count-tracking: 0em;
+  --text-initials-xs-family: var(--font-work);
+  --text-initials-xs-size: 8px;
+  --text-initials-xs-leading: 1.25;
+  --text-initials-xs-weight: var(--weight-semibold);
+  --text-initials-xs-tracking: 0em;
+  --text-initials-sm-family: var(--font-work);
+  --text-initials-sm-size: 9.5px;
+  --text-initials-sm-leading: 1.2632;
+  --text-initials-sm-weight: var(--weight-semibold);
+  --text-initials-sm-tracking: 0em;
+  --text-initials-family: var(--font-work);
+  --text-initials-size: 10px;
+  --text-initials-leading: 1.2;
+  --text-initials-weight: var(--weight-semibold);
+  --text-initials-tracking: 0em;
+  --text-initials-md-family: var(--font-work);
+  --text-initials-md-size: 12px;
+  --text-initials-md-leading: 1.3334;
+  --text-initials-md-weight: var(--weight-semibold);
+  --text-initials-md-tracking: 0em;
+  --text-initials-lg-family: var(--font-work);
+  --text-initials-lg-size: 13.5px;
+  --text-initials-lg-leading: 1.2593;
+  --text-initials-lg-weight: var(--weight-semibold);
+  --text-initials-lg-tracking: 0em;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -419,10 +419,11 @@ export const parseTokens = (raw: unknown): Parsed => {
       if (colorNames.has(style.name))
         problem(`type style "${style.name}": the same name as a colour`);
       const size = px(style.fontSize);
-      // 9.5px is the rail badge's count, white on the danger fill, the one figure that small (approved design, 2026-11-30).
-      if (size === undefined || size < 9.5 || size > 32 || (size * 2) % 1 !== 0) {
+      // Below 11px only a figure that is never read as a sentence: the rail badge's count and a small face's initials
+      // (approved design, 2026-11-30).
+      if (size === undefined || size < 8 || size > 32 || (size * 2) % 1 !== 0) {
         problem(
-          `type style "${style.name}": font size "${style.fontSize}" is not 9.5px to 32px in half pixels`,
+          `type style "${style.name}": font size "${style.fontSize}" is not 8px to 32px in half pixels`,
         );
       }
       if (style.lineHeight < 1.2 || style.lineHeight > 1.7) {

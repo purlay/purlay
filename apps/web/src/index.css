@@ -209,6 +209,29 @@
   font-family: var(--font-work);
   font-feature-settings: 'cv11';
   font-optical-sizing: auto;
+  --focus-ring: var(--work-focus);
+}
+
+/* A press, in the approved design: the control sinks a little while held (spec §4, 100ms). */
+@utility press {
+  transition-property: background-color, border-color, color, box-shadow, transform;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--easing-standard);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: scale(0.98);
+    }
+  }
+}
+@utility press-icon {
+  transition-property: background-color, color, transform;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--easing-standard);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: scale(0.96);
+    }
+  }
 }
 
 @utility animate-overlay-in {

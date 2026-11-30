@@ -290,6 +290,9 @@ export const sizeTokens = [
   'size-col-lead',
   'size-col-lead-narrow',
   'size-col-open',
+  'size-group-pill',
+  'size-sub-row',
+  'size-composer',
 ] as const;
 
 export const zIndexTokens = [
@@ -359,6 +362,11 @@ export const textStyles = [
   'door',
   'soon',
   'badge-count',
+  'initials-xs',
+  'initials-sm',
+  'initials',
+  'initials-md',
+  'initials-lg',
 ] as const;
 
 /** Every token that is a CSS custom property, by name (type styles are `text-*` utilities). */

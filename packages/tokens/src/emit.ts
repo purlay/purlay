@@ -105,6 +105,9 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-glyph-sm': '--size-glyph-sm',
   'size-bullet': '--size-bullet',
   'size-check': '--size-check',
+  'size-group-pill': '--height-group-pill',
+  'size-sub-row': '--height-sub-row',
+  'size-composer': '--height-composer',
 };
 
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */

@@ -245,6 +245,9 @@
   --container-col-lead: var(--size-col-lead);
   --container-col-lead-narrow: var(--size-col-lead-narrow);
   --container-col-open: var(--size-col-open);
+  --height-group-pill: var(--size-group-pill);
+  --height-sub-row: var(--size-sub-row);
+  --height-composer: var(--size-composer);
   --breakpoint-narrow: 900px;
 
   /* Stroke widths */
@@ -505,6 +508,46 @@
   line-height: var(--text-badge-count-leading);
   font-weight: var(--text-badge-count-weight);
   letter-spacing: var(--text-badge-count-tracking);
+}
+
+@utility text-initials-xs {
+  font-family: var(--text-initials-xs-family);
+  font-size: var(--text-initials-xs-size);
+  line-height: var(--text-initials-xs-leading);
+  font-weight: var(--text-initials-xs-weight);
+  letter-spacing: var(--text-initials-xs-tracking);
+}
+
+@utility text-initials-sm {
+  font-family: var(--text-initials-sm-family);
+  font-size: var(--text-initials-sm-size);
+  line-height: var(--text-initials-sm-leading);
+  font-weight: var(--text-initials-sm-weight);
+  letter-spacing: var(--text-initials-sm-tracking);
+}
+
+@utility text-initials {
+  font-family: var(--text-initials-family);
+  font-size: var(--text-initials-size);
+  line-height: var(--text-initials-leading);
+  font-weight: var(--text-initials-weight);
+  letter-spacing: var(--text-initials-tracking);
+}
+
+@utility text-initials-md {
+  font-family: var(--text-initials-md-family);
+  font-size: var(--text-initials-md-size);
+  line-height: var(--text-initials-md-leading);
+  font-weight: var(--text-initials-md-weight);
+  letter-spacing: var(--text-initials-md-tracking);
+}
+
+@utility text-initials-lg {
+  font-family: var(--text-initials-lg-family);
+  font-size: var(--text-initials-lg-size);
+  line-height: var(--text-initials-lg-leading);
+  font-weight: var(--text-initials-lg-weight);
+  letter-spacing: var(--text-initials-lg-tracking);
 }
 
 @utility rounded-hair {

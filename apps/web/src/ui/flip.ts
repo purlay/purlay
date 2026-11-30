@@ -16,6 +16,25 @@ export interface FlipMotion {
   readonly reduced: boolean;
 }
 
+/**
+ * The layout move's length and curve as the page resolves its tokens (`duration-layout`, `easing-spring`): the Web Animations
+ * API takes no `var()`, so the values are read off the root, where reduced motion has already made the length 0. `read` is the
+ * page's computed style; a test hands one in.
+ */
+export const layoutMotion = (
+  reduced: boolean,
+  read: (name: string) => string = (name) =>
+    getComputedStyle(document.documentElement).getPropertyValue(name),
+): FlipMotion => {
+  const duration = Number.parseFloat(read('--duration-layout'));
+  const easing = read('--easing-spring').trim();
+  return {
+    duration: Number.isFinite(duration) ? duration : 0,
+    easing: easing === '' ? 'linear' : easing,
+    reduced,
+  };
+};
+
 /** The box each element is drawn at now, read before the layout changes. */
 export type Boxes = ReadonlyMap<HTMLElement, DOMRect>;
 

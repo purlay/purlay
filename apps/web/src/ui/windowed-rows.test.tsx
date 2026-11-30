@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../testing/dom';
-import { WINDOW_ALL_BELOW, WindowedRows, windowOf } from './windowed-rows';
+import { WINDOW_ALL_BELOW, WindowedRows, windowOf, type WindowedRowsHandle } from './windowed-rows';
 
 installDom();
 
@@ -143,5 +143,39 @@ describe('the window of a long list', () => {
     });
     expect(drawn(view)).toContain('Row 2020');
     expect(document.activeElement?.textContent).toBe('Row 3');
+  });
+
+  test('a key the list leaves to its caller moves to the row the caller names, and the handle focuses any row', () => {
+    observeResizes();
+    const handle: { current: WindowedRowsHandle | null } = { current: null };
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(5000)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        handle={handle}
+        // ← goes to the first row, as a tree goes to a parent.
+        moveFrom={(key) => (key === 'ArrowLeft' ? 0 : null)}
+        renderRow={(row, attributes) => (
+          <div {...attributes} role="row">
+            {row}
+          </div>
+        )}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    act(() => {
+      handle.current?.focusRow(1200);
+    });
+    expect(document.activeElement?.textContent).toBe('Row 1201');
+    expect(grid.scrollTop).toBe(1201 * ROW - 320);
+    fireEvent.keyDown(document.activeElement ?? grid, { key: 'ArrowLeft' });
+    expect(document.activeElement?.textContent).toBe('Row 1');
+    expect(grid.scrollTop).toBe(0);
   });
 });

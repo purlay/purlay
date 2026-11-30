@@ -9,7 +9,14 @@
  * List, each Board column and My work draw their rows through it; the Timeline's days take the same `windowOf` on their
  * own axis when they are built.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 /** Below this many rows every row is drawn: windowing a short list buys nothing and costs the browser's own find. */
 export const WINDOW_ALL_BELOW = 200;
@@ -68,6 +75,17 @@ export interface WindowedRowsProps<Row> {
   readonly renderRow: (row: Row, attributes: RowAttributes, index: number) => React.ReactNode;
   /** The viewport's role: a grid of rows, or a tree grid for the List's tree. */
   readonly role?: 'grid' | 'treegrid';
+  /**
+   * A key the list does not take itself, from the row at `index`: the row to move the focus to (a tree's → and ←), or none.
+   * Asked before the list's own keys, so a caller may also take one of those.
+   */
+  readonly moveFrom?: (key: string, index: number) => number | null;
+  /** What the caller may ask of the list: focus a row, scrolling it into sight (focus coming back from a panel). */
+  readonly handle?: React.Ref<WindowedRowsHandle>;
+}
+
+export interface WindowedRowsHandle {
+  readonly focusRow: (index: number) => void;
 }
 
 /** The row a key moves the focus to, or none for a key the list does not take. */
@@ -97,6 +115,8 @@ export const WindowedRows = <Row,>({
   rowKey,
   renderRow,
   role = 'grid',
+  moveFrom,
+  handle,
 }: WindowedRowsProps<Row>): React.JSX.Element => {
   const viewport = useRef<HTMLDivElement>(null);
   const elements = useRef(new Map<number, HTMLElement>());
@@ -133,14 +153,11 @@ export const WindowedRows = <Row,>({
   // The row with the tab stop stays in the page wherever the list is scrolled.
   if (count > 0 && (current < start || current >= end)) drawn.unshift(current);
 
-  const onKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>): void => {
+  /** Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. */
+  const goTo = useCallback(
+    (next: number): void => {
       const element = viewport.current;
-      if (element === null || count === 0) return;
-      const page = Math.max(1, Math.floor(element.clientHeight / rowHeight));
-      const next = nextIndex(event.key, current, count, page);
-      if (next === null) return;
-      event.preventDefault();
+      if (element === null) return;
       const top = next * rowHeight;
       const bottom = top + rowHeight;
       let scrolled = element.scrollTop;
@@ -151,7 +168,36 @@ export const WindowedRows = <Row,>({
       setActive(next);
       setToFocus(next);
     },
-    [count, current, rowHeight],
+    [rowHeight],
+  );
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      focusRow: (index) => {
+        if (index >= 0 && index < count) goTo(index);
+      },
+    }),
+    [count, goTo],
+  );
+
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>): void => {
+      const element = viewport.current;
+      if (element === null || count === 0) return;
+      // A key from inside a row's own control (a menu button, a field) is the control's.
+      if (
+        !(event.target instanceof HTMLElement) ||
+        event.target.getAttribute('aria-rowindex') === null
+      )
+        return;
+      const page = Math.max(1, Math.floor(element.clientHeight / rowHeight));
+      const next = moveFrom?.(event.key, current) ?? nextIndex(event.key, current, count, page);
+      if (next === null || next < 0 || next >= count) return;
+      event.preventDefault();
+      goTo(next);
+    },
+    [count, current, rowHeight, moveFrom, goTo],
   );
 
   return (

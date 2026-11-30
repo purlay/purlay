@@ -4,7 +4,7 @@
  * move starts from where the element is drawn now; under reduced motion nothing moves.
  */
 import { describe, expect, test } from 'bun:test';
-import { captureBoxes, playFlip } from './flip';
+import { captureBoxes, layoutMotion, playFlip } from './flip';
 
 interface Played {
   readonly keyframes: readonly Keyframe[];
@@ -85,5 +85,25 @@ describe('a layout move', () => {
     box.y = 0;
     expect(playFlip(first, { ...MOTION, reduced: true })).toEqual([]);
     expect(played).toEqual([]);
+  });
+
+  test('plays on the layout tokens as the page resolves them, and is still under reduced motion', () => {
+    const style = new Map([
+      ['--duration-layout', ' 240ms'],
+      ['--easing-spring', ' linear(0, 1.05 60%, 1)'],
+    ]);
+    const read = (name: string): string => style.get(name) ?? '';
+    expect(layoutMotion(false, read)).toEqual({
+      duration: 240,
+      easing: 'linear(0, 1.05 60%, 1)',
+      reduced: false,
+    });
+    expect(layoutMotion(true, read).reduced).toBe(true);
+    // A page with no tokens (a test's) moves on nothing rather than on a curve the API refuses.
+    expect(layoutMotion(false, () => '')).toEqual({
+      duration: 0,
+      easing: 'linear',
+      reduced: false,
+    });
   });
 });

@@ -16,7 +16,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useI18n } from '../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useRunsIfAny } from '../session/session';
-import { returnFocus, useNav } from './nav';
+import { focusWhenThere, returnFocus, useNav } from './nav';
 import { Rail } from './rail';
 import { Sidebar } from './sidebar';
 
@@ -39,6 +39,14 @@ export const SidebarSlot = (): React.JSX.Element => {
         <RadixDialog.Content
           id={nav.panelId}
           className="fixed inset-y-0 left-0 z-overlay flex max-w-full shadow-float outline-none"
+          onOpenAutoFocus={(event) => {
+            // A screen that sent focus somewhere in the panel gets it there, not on the panel's first control.
+            const wanted = nav.focusOnOpen.current;
+            if (wanted === null) return;
+            nav.focusOnOpen.current = null;
+            event.preventDefault();
+            focusWhenThere(wanted);
+          }}
           onCloseAutoFocus={(event) => {
             // The dialog is controlled and its opener is not a Radix trigger: focus is ours to place.
             event.preventDefault();

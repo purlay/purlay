@@ -13,6 +13,7 @@ import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
 import { IDS, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
+import { NarrowPortContext, type NarrowPort } from '../shell/narrow';
 import { person } from '../../testing/user';
 
 installDom();
@@ -313,6 +314,32 @@ describe('every project archived', () => {
     await settle();
     expect(document.activeElement === toggle).toBe(true);
     await expectNoAxeViolations(main);
+  });
+
+  test('on a phone, Show the archived projects opens the menu with focus on Archived, not on its first control', async () => {
+    const narrow: NarrowPort = () => ({
+      matches: true,
+      addEventListener: (): void => undefined,
+      removeEventListener: (): void => undefined,
+    });
+    const view = await renderApp(
+      <NarrowPortContext.Provider value={narrow}>
+        <Outlet />
+      </NarrowPortContext.Provider>,
+      { path: '/w/acme/projects', api: allArchived() },
+    );
+    await settle();
+    await person().click(
+      await within(view.getByRole('main')).findByRole('button', {
+        name: 'Show the archived projects',
+      }),
+    );
+    await settle();
+    const panel = view.getByRole('dialog', { name: 'Workspace' });
+    const toggle = await within(panel).findByRole('button', { name: 'Archived' });
+    await settle();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement === toggle).toBe(true);
   });
 
   test('with none archived either, it is the empty state as before', async () => {

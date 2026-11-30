@@ -96,10 +96,12 @@ export const OverviewScreen = (): React.JSX.Element => {
   const nav = useNav();
   /** To the sidebar's archive: open where the sidebar is an overlay, then focus on its Archived section. */
   const showArchived = (): void => {
-    if (nav?.narrow === true) nav.setOpen(true);
-    setTimeout(() => {
-      document.getElementById(ARCHIVED_TOGGLE_ID)?.focus();
-    }, 0);
+    if (nav?.narrow === true) {
+      nav.focusOnOpen.current = ARCHIVED_TOGGLE_ID;
+      nav.setOpen(true);
+      return;
+    }
+    document.getElementById(ARCHIVED_TOGGLE_ID)?.focus();
   };
 
   let body: React.JSX.Element;

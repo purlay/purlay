@@ -32,6 +32,8 @@ interface Nav {
   readonly toggle: React.RefObject<HTMLButtonElement | null>;
   /** Set when the overlay closes because the person chose a place: focus then goes to the page. */
   readonly arrived: React.RefObject<boolean>;
+  /** The id of what takes focus when the overlay next opens, in place of its first control: a screen sending focus into it. */
+  readonly focusOnOpen: React.RefObject<string | null>;
 }
 
 const NavContext = createContext<Nav | null>(null);
@@ -46,6 +48,7 @@ export const NavProvider = ({
   const panelId = useId();
   const toggle = useRef<HTMLButtonElement | null>(null);
   const arrived = useRef(false);
+  const focusOnOpen = useRef<string | null>(null);
   const { pathname } = useRoute();
   const lastPath = useRef(pathname);
 
@@ -63,7 +66,7 @@ export const NavProvider = ({
   }, [narrow, open]);
 
   const value = useMemo<Nav>(
-    () => ({ narrow, open: narrow && open, setOpen, panelId, toggle, arrived }),
+    () => ({ narrow, open: narrow && open, setOpen, panelId, toggle, arrived, focusOnOpen }),
     [narrow, open, panelId],
   );
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;
@@ -80,6 +83,26 @@ export const returnFocus = (nav: Nav): void => {
 };
 
 export const useNav = (): Nav | null => useContext(NavContext);
+
+/** How long an asked-for element is waited for once the overlay opens: its part of the sidebar may still be loading. */
+const FOCUS_WAIT_MS = 2_000;
+
+/**
+ * Focus on the element a screen asked for, once it is in the overlay: tried each frame until it is there or the wait is over,
+ * as a lazily loaded sidebar may draw it a moment after the overlay opens.
+ */
+export const focusWhenThere = (id: string): void => {
+  const started = performance.now();
+  const attempt = (): void => {
+    const element = document.getElementById(id);
+    if (element !== null) {
+      element.focus();
+      return;
+    }
+    if (performance.now() - started < FOCUS_WAIT_MS) requestAnimationFrame(attempt);
+  };
+  attempt();
+};
 
 /**
  * The button that opens the sidebar, for a screen's header. Drawn only on a narrow window

@@ -1986,7 +1986,6 @@ export const tr = {
   'projects.health.atRisk': 'Riskte',
   'projects.health.onTrack': 'Yolunda',
   'projects.health.done': 'Bitti',
-  'projects.sidebar.itemCount': { other: '{count} iş' },
   'projects.sidebar.archived': 'Arşivlenenler',
   'projects.sidebar.archivedEmpty': 'Arşivlenmiş proje yok',
   'projects.sidebar.error': 'Projeler yüklenemedi.',

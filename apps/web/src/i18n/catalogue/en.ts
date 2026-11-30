@@ -1980,7 +1980,6 @@ export const en = {
   'projects.health.atRisk': 'At risk',
   'projects.health.onTrack': 'On track',
   'projects.health.done': 'Done',
-  'projects.sidebar.itemCount': { one: '{count} item', other: '{count} items' },
   'projects.sidebar.archived': 'Archived',
   'projects.sidebar.archivedEmpty': 'No archived projects',
   'projects.sidebar.error': 'The projects could not be loaded.',

@@ -105,7 +105,7 @@ describe('whose sidebar the column draws', () => {
     expect(
       within(sidebar).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
     ).toBe('page');
-    expect(within(sidebar).getByRole('link', { name: 'No project, 7 items' })).toBeDefined();
+    expect(within(sidebar).getByRole('link', { name: 'No project 7' })).toBeDefined();
     expect(view.queryByRole('navigation', { name: 'Channels' })).toBeNull();
     // The workspace's band and the account row are still the shell's.
     expect(view.getAllByRole('button', { name: /Switch workspace/ })).toHaveLength(1);
@@ -162,7 +162,7 @@ describe('projects’ sidebar', () => {
       'Zeytin hasadı',
     ]);
     expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Genel bakış' })).toBeDefined();
-    expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Projesiz, 7 iş' })).toBeDefined();
+    expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Projesiz 7' })).toBeDefined();
   });
 
   test('with no project in use, says so, and the No project count still stands', async () => {
@@ -173,9 +173,7 @@ describe('projects’ sidebar', () => {
       }),
     );
     expect(within(sidebarOf(view)).getByText('No projects yet')).toBeDefined();
-    expect(
-      within(sidebarOf(view)).getByRole('link', { name: 'No project, 0 items' }),
-    ).toBeDefined();
+    expect(within(sidebarOf(view)).getByRole('link', { name: 'No project 0' })).toBeDefined();
   });
 
   test('while the projects load, the places are there and the list waits quietly', async () => {

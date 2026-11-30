@@ -71,7 +71,7 @@ const Place = ({
   readonly label: string;
   readonly count?: number | undefined;
 }): React.JSX.Element => {
-  const { t, format } = useI18n();
+  const { format } = useI18n();
   const { workspace } = useWorkspace();
   const { match } = useRoute();
   const here = match.name === route;
@@ -79,18 +79,13 @@ const Place = ({
     <Link
       to={route}
       params={{ slug: workspace.slug }}
-      // The count is heard as words after the name; the figure is what the eye reads.
-      {...(count === undefined
-        ? {}
-        : { 'aria-label': `${label}, ${t('projects.sidebar.itemCount', { count })}` })}
       className={cn(navRowClasses, here ? navRowHereClasses : navRowAwayClasses)}
     >
       <Icon name={glyph} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined && (
-        <span aria-hidden="true" className="font-mono text-caption text-nav-ink-muted">
-          {format.number(count)}
-        </span>
+        // Heard as it is seen: the place's name and its figure, so the name a person says is the one a voice control knows.
+        <span className="font-mono text-caption text-nav-ink-muted">{format.number(count)}</span>
       )}
     </Link>
   );

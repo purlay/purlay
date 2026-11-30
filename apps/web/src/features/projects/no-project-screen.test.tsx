@@ -963,6 +963,33 @@ describe('deleting an item', () => {
     turkish.unmount();
   });
 
+  test('a failed delete is said, and taken back when the same delete then succeeds', async () => {
+    let fail = true;
+    let items = [anItem(1), anItem(2)];
+    const view = await visit({
+      workItems: () => Promise.resolve(page(items)),
+      deleteWorkItem: (_workspace, id) => {
+        if (fail) return Promise.reject(new ApiError(500, 'INTERNAL', 'down'));
+        items = items.filter((item) => item.id !== id);
+        return Promise.resolve();
+      },
+    });
+    const remove = async (): Promise<void> => {
+      await person().click(view.getByRole('button', { name: 'Delete Item 1' }));
+      await person().click(
+        within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }),
+      );
+      await settle();
+    };
+    await remove();
+    expect(view.getByText(/The item was not deleted\./)).toBeDefined();
+    fail = false;
+    await remove();
+    expect(view.queryByText('Item 1')).toBeNull();
+    expect(view.queryByText(/The item was not deleted\./)).toBeNull();
+    view.unmount();
+  });
+
   test('its button is quiet on every row: the danger tone only under the pointer or focus', async () => {
     const view = await visit({ workItems: () => Promise.resolve(page([anItem(1)])) });
     const button = view.getByRole('button', { name: 'Delete Item 1' });

@@ -2,6 +2,7 @@
  * What every place that changes a work item shares (D-364): asking and reading the list again either way, the server's
  * refusal said where it belongs, and the reason a title would be refused, said before anything is sent.
  */
+import { useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WORK_ITEM_TITLE_MAX } from '@purlay/types';
 import { isApiError } from '../../data/errors';
@@ -14,7 +15,9 @@ import { SAID_WHILE_TYPING, characters, titleProblem, type TitleProblem } from '
 
 /**
  * Asks, reads the list again either way, and says why when the server refused: in a toast, unless the
- * form that asked says it beside the field it concerns (`saidInPlace` answers whether it did).
+ * form that asked says it beside the field it concerns (`saidInPlace` answers whether it did). A failure
+ * said here is taken back when the same change, asked again from the same place, succeeds: the toast
+ * must not say the item was not deleted once it has been.
  */
 export const useChange = (): ((
   ask: () => Promise<unknown>,
@@ -23,14 +26,23 @@ export const useChange = (): ((
 ) => Promise<boolean>) => {
   const { workspace } = useWorkspace();
   const client = useQueryClient();
-  const { show } = useToast();
+  const { show, dismiss } = useToast();
   const describe = useDescribeFailure();
+  // The toast each kind of failure said, by its sentence: what a later success of the same change takes back.
+  const said = useRef(new Map<string, number>());
   return async (ask, failed, saidInPlace) => {
     try {
       await ask();
+      const earlier = said.current.get(failed);
+      if (earlier !== undefined) {
+        dismiss(earlier);
+        said.current.delete(failed);
+      }
       return true;
     } catch (failure) {
-      if (saidInPlace?.(failure) !== true) show({ message: `${failed} ${describe(failure)}` });
+      if (saidInPlace?.(failure) !== true) {
+        said.current.set(failed, show({ message: `${failed} ${describe(failure)}` }));
+      }
       return false;
     } finally {
       await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });

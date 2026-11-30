@@ -408,6 +408,44 @@
 }
 
 /*
+ * The chat feed's movements (UX §9, "The chat feed moves too"; `features/chat/channel/feed-motion.ts`): a message that arrives
+ * or is sent while the reader follows the bottom rises a short way into place, a day's separator or an unread line that comes
+ * with it fades in, and a reaction's count or an edit settles. Each plays over a row already in the page, so reading and
+ * sending wait for nothing; `transform` and `opacity` only; lengths are tokens (0ms under reduced motion).
+ */
+@keyframes feed-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@keyframes feed-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes feed-settle {
+  from {
+    opacity: 0.6;
+    transform: scale(0.98);
+  }
+}
+
+@utility animate-feed-rise {
+  animation: feed-rise var(--duration-opening) var(--easing-enter);
+}
+
+@utility animate-feed-fade {
+  animation: feed-fade var(--duration-opening) var(--easing-enter);
+}
+
+@utility animate-feed-settle {
+  animation: feed-settle var(--duration-feedback) var(--easing-spring);
+}
+
+/*
  * The release confetti (`ui/confetti.tsx`): a piece is thrown up and inward from a bottom corner, slows at the
  * top of its arc, then flutters down turning. Its path is its own custom properties; one run, no loop, its
  * length is `duration-celebrate` (not drawn under reduced motion).

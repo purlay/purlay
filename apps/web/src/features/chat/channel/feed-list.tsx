@@ -14,6 +14,8 @@ import { ThreadedMessageRow } from '../threads/threaded-row';
 import { useEditing } from '../messages/editing';
 import { handleRowKeys } from '../messages/row-keys';
 import type { FeedItem } from './feed-model';
+import { FEED_FADE, FeedMotionContext, feedMovementClass, type FeedMotion } from './feed-motion';
+import { cn } from '../../../ui/cn';
 
 /**
  * The channel's composer, wherever the screen put it: the text box in this region that is for
@@ -47,6 +49,8 @@ interface FeedListProps {
   readonly onRetry: (id: string) => void;
   readonly onDiscard: (id: string) => void;
   readonly onFocusRow: (id: string) => void;
+  /** Which rows move as they are drawn (`feed-motion.ts`). */
+  readonly motion: FeedMotion;
 }
 
 /**
@@ -68,6 +72,7 @@ export const FeedList = ({
   onRetry,
   onDiscard,
   onFocusRow,
+  motion,
 }: FeedListProps): React.JSX.Element => {
   const { t } = useI18n();
   const threads = useThreads();
@@ -94,61 +99,92 @@ export const FeedList = ({
     if (id !== undefined) onFocusRow(id);
   };
 
+  /** A separator or an unread line that fades in once, and is an ordinary row when it has. */
+  const fading = (
+    key: string,
+  ): Pick<React.HTMLAttributes<HTMLDivElement>, 'onAnimationEnd'> & {
+    readonly className: string;
+  } =>
+    motion.movementOf(key) === 'fade'
+      ? {
+          className: feedMovementClass('fade'),
+          onAnimationEnd: (event): void => {
+            if (event.target !== event.currentTarget || event.animationName !== FEED_FADE) return;
+            event.currentTarget.classList.remove(feedMovementClass('fade'));
+            motion.played(key);
+          },
+        }
+      : { className: '' };
+
   return (
-    /* A feed is an ordered stream of articles, and a screen reader needs to know it is one. */
-    <div
-      ref={content}
-      role="feed"
-      className="w-full px-6 max-narrow:px-4"
-      aria-label={ariaLabel}
-      aria-busy={busy}
-      onKeyDown={onKeyDown}
-      onFocusCapture={onFocus}
-    >
-      {items.map((item) => {
-        if (item.kind === 'day') {
+    <FeedMotionContext.Provider value={motion.context}>
+      {/* A feed is an ordered stream of articles, and a screen reader needs to know it is one. */}
+      <div
+        ref={content}
+        role="feed"
+        className="w-full px-6 max-narrow:px-4"
+        aria-label={ariaLabel}
+        aria-busy={busy}
+        onKeyDown={onKeyDown}
+        onFocusCapture={onFocus}
+      >
+        {items.map((item) => {
+          if (item.kind === 'day') {
+            const fade = fading(item.key);
+            return (
+              <div
+                key={item.key}
+                aria-hidden="true"
+                onAnimationEnd={fade.onAnimationEnd}
+                // pb-3: the row after it brings its own pt-3, so the rule sits midway between the two messages.
+                className={cn(
+                  'flex items-center pt-6 pb-3 text-caption font-medium text-ink-muted',
+                  fade.className,
+                )}
+              >
+                <span className="flex-1 border-t-hairline border-border-subtle" />
+                <span className="shrink-0 px-3">{item.label}</span>
+                <span className="flex-1 border-t-hairline border-border-subtle" />
+              </div>
+            );
+          }
+          if (item.kind === 'marker') {
+            const fade = fading(item.key);
+            return (
+              <div
+                key={item.key}
+                data-feed-marker=""
+                onAnimationEnd={fade.onAnimationEnd}
+                className={cn(
+                  'flex items-center gap-3 py-3 text-caption font-semibold text-danger-text',
+                  fade.className,
+                )}
+              >
+                <span className="flex-1 border-t-hairline border-danger" />
+                <span className="shrink-0">{t('message.newMarker')}</span>
+              </div>
+            );
+          }
           return (
-            <div
+            <ThreadedMessageRow
               key={item.key}
-              aria-hidden="true"
-              // pb-3: the row after it brings its own pt-3, so the rule sits midway between the two messages.
-              className="flex items-center pt-6 pb-3 text-caption font-medium text-ink-muted"
-            >
-              <span className="flex-1 border-t-hairline border-border-subtle" />
-              <span className="shrink-0 px-3">{item.label}</span>
-              <span className="flex-1 border-t-hairline border-border-subtle" />
-            </div>
+              message={item.message}
+              delivery={item.delivery}
+              failure={item.failure}
+              grouped={item.grouped}
+              meId={meId}
+              nowMinute={rowStamp(item.message.createdAt, nowMinute)}
+              members={members}
+              tabIndex={item.key === tabbable ? 0 : -1}
+              landed={item.key === landed}
+              onRetry={onRetry}
+              onDiscard={onDiscard}
+              arriving={motion.movementOf(item.key) === 'rise'}
+              onArrived={motion.played}
+            />
           );
-        }
-        if (item.kind === 'marker') {
-          return (
-            <div
-              key={item.key}
-              data-feed-marker=""
-              className="flex items-center gap-3 py-3 text-caption font-semibold text-danger-text"
-            >
-              <span className="flex-1 border-t-hairline border-danger" />
-              <span className="shrink-0">{t('message.newMarker')}</span>
-            </div>
-          );
-        }
-        return (
-          <ThreadedMessageRow
-            key={item.key}
-            message={item.message}
-            delivery={item.delivery}
-            failure={item.failure}
-            grouped={item.grouped}
-            meId={meId}
-            nowMinute={rowStamp(item.message.createdAt, nowMinute)}
-            members={members}
-            tabIndex={item.key === tabbable ? 0 : -1}
-            landed={item.key === landed}
-            onRetry={onRetry}
-            onDiscard={onDiscard}
-          />
-        );
-      })}
-    </div>
+        })}
+      </div>
+    </FeedMotionContext.Provider>
   );
 };

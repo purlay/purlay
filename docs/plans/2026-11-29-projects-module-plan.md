@@ -1148,7 +1148,8 @@ schema in Task 4.2.
 **Order:** After Task 3.6.
 
 **Files:** Create `apps/api/src/features/projects/snapshot.ts`, `http/snapshot.ts` (`projects/:projectId/items`, the compact
-shape of design §6.20, `ETag` and `304`), `packages/types/src/projects-tree.ts` (build the tree; flatten with an expansion set;
+shape of design §6.20, `ETag` and `304`; the validator a hash of the snapshot's own columns of every row, read in the same
+database snapshot as the rows, as design §6.23 says), `packages/types/src/projects-tree.ts` (build the tree; flatten with an expansion set;
 group by status, assignee or stage; sort by due, start, created, title, remaining; open overdue descendants of a parent),
 `apps/web/src/features/projects/project-store.ts` (the snapshot in the query cache; conditional read on focus; a patch of one
 row). Modify `module.ts` (route), `cross-tenant.ts`, `docs/API.md`, `apps/api/src/cli/budget-latency.ts` (a line for the
@@ -1166,7 +1167,8 @@ levels, groups across levels, each sort stable by id, a collapsed parent reporti
 
 **Files:** Modify `apps/web/src/features/projects/item-change.ts` (one mutation helper: keep the row, apply, send; on the answer
 replace with the server's; on a refusal or a network failure restore with `move-back` and say why beside the row; a second
-change to one item queued after the first; "changed by *name*" when the answer differs in a field not sent), its callers in
+change to one item queued after the first; the fields that changed elsewhere when the answer differs in a field not sent, and
+"changed by *name*" from the item's `updatedBy` where the screen has the changer, see design §6.25), its callers in
 `views/list-view.tsx`. Test: `item-change.test.ts`.
 
 **Tests first:** the row changes in the same frame as the click; `STAGE_HAS_OPEN_ITEMS`, `BLOCKED_BY_OPEN_ITEM` (a fake answer),
@@ -1377,8 +1379,8 @@ read a colleague's entries (refused, the totals shown); find the forgotten timer
 
 **Order:** First of M4. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0010_projects_links_time.sql` (`logged_minutes`; `work_item_links`,
-`time_entries`, `work_item_timers`, their enums and indexes, design §6.18), `0011_projects_time_indexes.sql`
+**Files:** Create `packages/db/migrations/projects/0011_projects_links_time.sql` (`logged_minutes`; `work_item_links`,
+`time_entries`, `work_item_timers`, their enums and indexes, design §6.18), `0012_projects_time_indexes.sql`
 (`-- purlay: no-transaction`: the workload index on `work_items`, `CONCURRENTLY`). Modify `module.ts` (the three tables'
 hooks: erasure, member left — the timer goes —, purge, export, personal export), `testing.ts` (`seedLifecycle`), `export.ts`,
 `personal-export.ts`, `facts.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `apps/api/src/features/projects/schema.ts`,
@@ -1708,7 +1710,7 @@ its entry in `ITEM_VIEWS`, `scripts/budget-web.ts`. Test: `calendar-view.test.ts
 
 **Order:** After Task 5.1. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0012_projects_saved_views.sql` (with its indexes and the hooks of the table),
+**Files:** Create `packages/db/migrations/projects/0013_projects_saved_views.sql` (with its indexes and the hooks of the table),
 `apps/api/src/features/projects/saved-views.ts`, `http/saved-views.ts`; `packages/types/src/projects.ts` (the definition's
 schema, `SAVED_VIEW_NOT_FOUND`, `SAVED_VIEWS_LIMIT`); `module.ts` (routes; audit `saved_view.deleted`; hooks); `cross-tenant.ts`;
 `docs/{API,SCHEMA,DATA}.md`. Test: `http/saved-views.integration.test.ts`.

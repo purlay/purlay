@@ -3,7 +3,8 @@
  * answer, and the validator a read on focus is answered `304` by while nothing in it changed.
  *
  * **The validator is the content's own.** It is a hash of exactly the columns the snapshot sends, of every row, taken in the
- * same snapshot of the database as the rows: so it changes when what the reader would be sent changes, and not otherwise. The design names `max(updated_at)` and the count instead; that misses a change that leaves `updated_at`
+ * same snapshot of the database as the rows: so it changes when what the reader would be sent changes, and not otherwise
+ * (design §6.20, as amended). `max(updated_at)` and the count, the design's first word, miss a change that leaves `updated_at`
  * behind (the erasure hook clears an assignee without it, a departure's fact stamps the moment it was delivered) and a write
  * that commits after another stamped later, which would answer `304` over a changed project. A save of what an item already
  * holds changes no column, and the reader is still answered `304`.

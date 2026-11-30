@@ -439,7 +439,7 @@ Permissions are manifest declarations asked through `permissions.holds` (D-265);
 | Notices | **Call:** one kind (reminders would need a per-workspace job, `MODULE-GUIDE.md` §7, and the meeting reads the overview), `work_item_assigned` (`needsYou`, `pushed`, not `mailed`), written in the assignment's transaction through the `NotificationSink`, words in `notice-words.ts` without the title, as issues |
 | Search | **Call:** two sources, `projects` (project names, one more trigram index) and `work_items` (item title and body, the two trigram indexes, renamed), each with its own `more`, so newer items never push a project out; an item's hit names its project in `within`; members read everything, so the workspace is the only narrowing |
 | Ports | `projects.records` resolves `project` and `work_item` to their name or title (a read, as `issues.records` is today) |
-| Audit (`PROJECTS_AUDIT_ACTIONS`, read by `audit.read`) | `project.created`, `project.deleted`, `project.archived` (from/to), `project.lead_changed` (from/to ids), `work_item.created`, `work_item.status_changed` (from/to status ids and states), `work_item.assigned` (from/to ids), `work_item.moved` (from/to project and parent ids), `work_item.deleted` (with `children` count), `template.created`, `template.deleted`; targets `project`, `work_item`, `template` in `modules/audit/audit.ts` |
+| Audit (`PROJECTS_AUDIT_ACTIONS`, read by `audit.read`) | `project.created`, `project.deleted`, `project.archived` (from/to), `project.lead_changed` (from/to ids), `work_item.created` (a template's ready-made items are recorded by their project's `project.created`, not one entry each), `work_item.status_changed` (from/to status ids and states), `work_item.assigned` (from/to ids), `work_item.moved` (from/to project and parent ids), `work_item.deleted` (with `children` count), `template.created`, `template.deleted`; targets `project`, `work_item`, `template` in `modules/audit/audit.ts` |
 | Erasure | the person leaves every assignment and every lead; what they made stays under the anonymised account (D-254 §5 stands) |
 | Purge | `work_items`, `project_statuses`, `project_types`, `projects`, `project_templates`, by name |
 | Export | all five tables in the workspace export; the personal export holds the items the person made or is assigned and the projects they lead |
@@ -1073,8 +1073,8 @@ Under `/api/workspaces/:workspaceId/`, as §6.6: membership guard, `atomicallyOn
 |---|---|---|
 | `work-items` | `POST`, `PATCH :itemId` gain `startsOn`, `estimateMinutes`, `remainingMinutes` (`null` to derive), `parentId` at any allowed depth, and on `PATCH` `override: { reason }` | §6.11–§6.13; `override` only on a finishing change of a blocked item, by the rights of §6.7 |
 | `work-items` | `GET` rows gain `depth`, `startsOn`, `estimateMinutes`, `remainingMinutes`, `loggedMinutes`, `childCount`, `blocked`, `completedAt`; filters `depth`, `blocked=true`, `starts_from`/`starts_to`; `order=start` | for the keyset lists (My work, No project, a calendar month); `childCount` and `blocked` from two grouped reads over the page's ids, never per row |
-| `projects/:projectId/items` | `GET` | **(after review, from M3)** the project's **snapshot**: every item in the compact shape (`id, parentId, depth, typeId, title, state, statusId, assigneeId, startsOn, dueOn, estimateMinutes, remainingMinutes, loggedMinutes, completedAt, updatedAt`; no body), one answer, not paged, bounded by the per-project cap; with an `ETag` from the project's latest `updated_at` and item count, so a read on focus of an unchanged project is `304` (§6.25). From M4 it carries `blocked` per item and the project's `blocks` links |
-| `work-items/:itemId` | `GET` adds `links` (`blocks`, `blockedBy`, `related`, each `{ linkId, item: { id, title, state, dueOn, projectId, archived } }`; the `{ hidden: true, state, dueOn }` shape is reserved for private projects), `rollup`, `following`, `myLoggedMinutes` | §6.12, §6.14 |
+| `projects/:projectId/items` | `GET` | **(after review, from M3)** the project's **snapshot**: every item in the compact shape (`id, parentId, depth, typeId, title, state, statusId, assigneeId, startsOn, dueOn, estimateMinutes, remainingMinutes, loggedMinutes, completedAt, updatedAt, updatedBy`; no body), one answer, not paged, bounded by the per-project cap; with a weak `ETag` that is a hash of exactly the columns sent, of every row, read in the same database snapshot as the rows, so a read on focus of an unchanged project is `304` (§6.25) and any change that reaches a row is `200`. **Amended 2026-11-30 (owner):** first written as the latest `updated_at` and the item count, which answers `304` over a changed project: the erasure hook clears an assignee without touching `updated_at`, a departure's fact stamps the moment it was delivered, a write can commit after a later-stamped one, and one item deleted with another made at an older time keeps the count. `updatedBy` (who made the change `updatedAt` dates, `null` for nobody known) was added with `projects/0010`. Answered `Cache-Control: private, no-cache`: the browser keeps it in its private cache and asks before each use. From M4 it carries `blocked` per item and the project's `blocks` links |
+| `work-items/:itemId` | `GET` adds `links` (`blocks`, `blockedBy`, `related`, each `{ linkId, item: { id, title, state, dueOn, projectId, archived } }`; the `{ hidden: true, state, dueOn }` shape is reserved for private projects), `rollup`, `myLoggedMinutes` | §6.12, §6.14. **Amended 2026-11-30 (owner):** `following` is not on the item but on `GET work-items/:itemId/follow` below, so `WorkItem`, which every list carries, does not gain a field only the item's panel reads |
 | `work-items/:itemId/links` | `POST { kind: 'blocks' \| 'blocked_by' \| 'relates', otherId }` | `LINK_EXISTS`, `LINK_CYCLE`, `LINKS_LIMIT`, `404` for an item out of sight |
 | `work-item-links/:linkId` | `DELETE` | any member who sees both sides (§6.7) |
 | `projects/:projectId/timeline` | — | **(after review)** not a route of its own: the Timeline reads the snapshot above, which already holds every item, its dates and the `blocks` links; links to items of other projects come with those items' dates. Rollups are derived from the snapshot, so `projects/:projectId/rollups` is not built either. An archived project's snapshot is readable as its screen is |
@@ -1084,7 +1084,7 @@ Under `/api/workspaces/:workspaceId/`, as §6.6: membership guard, `atomicallyOn
 | `timer` | `GET`, `PUT { itemId, startedOn }`, `POST timer/stop { minutes? }`, `DELETE` | one per person per workspace; `TIMER_TOO_LONG` asks for `minutes` |
 | `work-items/:itemId/comments` | `GET` (keyset), `POST { body }` | mentions checked; followers added |
 | `work-item-comments/:commentId` | `PATCH { body }`, `DELETE` | |
-| `work-items/:itemId/follow` | `PUT`, `DELETE` | idempotent |
+| `work-items/:itemId/follow` | `GET` (`{ following }`, the caller's), `PUT`, `DELETE` | idempotent; the item's panel reads `GET` |
 | `saved-views` | `GET ?project=<id>\|none`, `POST`; `PATCH`/`DELETE :viewId` | §6.17 |
 | `workload` | `GET ?today=` | §6.17 |
 | `project-overview` | `GET ?today=&detail=cause&since=` | rows gain the new reasons; `cause` only with `detail=cause` (§6.15); with `since` (an instant, at most 400 days back, not after now), `finishedSince`, `dueNextWeek`, `blockedCount`; conditional by `ETag` |
@@ -1133,7 +1133,7 @@ runs; a number that cannot be met is a design change brought to the owner, not a
 
 | Read or write | 300 items | 5 000 items | How |
 |---|---|---|---|
-| Project snapshot (`projects/:projectId/items`) | ≤ 80 ms, ≤ 60 KB gzipped | ≤ 400 ms, ≤ 600 KB gzipped; `304` on an unchanged project ≤ 20 ms | one indexed read by `project_id`; the `ETag` from `max(updated_at)` and the count |
+| Project snapshot (`projects/:projectId/items`) | ≤ 80 ms, ≤ 60 KB gzipped | ≤ 400 ms, ≤ 600 KB gzipped; `304` on an unchanged project ≤ 20 ms | one indexed read by `project_id`; the `ETag` from the sum of each row's hash of the columns sent, and the count, in the rows' own database snapshot (§6.20; measured 2.9 ms median at 5 000 items, against 2.3 ms for `max(updated_at)` and the count, which misses changes) |
 | My work / No project / calendar month page | ≤ 60 ms | — | keyset on `(workspace_id, assignee_id, state, due_on, id)` and `(project_id, due_on, id)` |
 | Overview health (sidebar, header), 500 projects, 50 000 items | ≤ 150 ms | — | §6.4's grouped reads and the two complete cross-project reads |
 | Overview with `detail=cause` | ≤ 250 ms | — | plus the chains for at most 20 blocked items per project, each ≤ 5 indexed steps |
@@ -1190,7 +1190,7 @@ milestone.
 **One snapshot per project** (resolves the review's first blocker). A project's views — the List tree, its groups and sorts,
 the Board, the Timeline, rollups, "has overdue sub-items" on a collapsed parent — are derived in the browser from the project's
 snapshot (`projects/:projectId/items`, §6.20), at most 5 000 compact rows (≤ 600 KB gzipped), held in the client's cache and
-read again conditionally on focus (`ETag`, `304` when nothing changed). The derivations are pure functions in `packages/types`
+read again conditionally on focus (`ETag`, `304` when nothing changed: the validator of §6.20, a hash of what is sent, and the browser's own private cache doing the conditional read). The derivations are pure functions in `packages/types`
 (`projects-tree.ts`: tree, flatten with expansion, group, sort, overdue descendants; `projects-rollup.ts`; critical path), tested
 case by case and shared with the server's tests. Keyset paging stays for the lists that cross projects (My work, No project).
 **Call:** the snapshot rather than paged trees: a tree, a cross-level grouping and sorting by remaining cannot be paged by any
@@ -1209,7 +1209,12 @@ snapshot, then sent. One mutation helper does every one: it keeps the row as it 
 item are sent in order and the last answer wins; a change whose answer differs from what was sent in a field the person did not
 touch (somebody else's write landed between) shows the server's value with "changed by *name*". Creates and deletes are not
 optimistic beyond a pending row: an id is the server's. **Call:** this replaces "painted from the server's answer" (§6.10) for
-edits; a refusal is now a visible move back rather than a change that never appeared.
+edits; a refusal is now a visible move back rather than a change that never appeared. **Amended 2026-11-30:** an item
+carries `updatedBy`, who made its last change (§6.20, `projects/0010`), so a row read from the snapshot names who last changed it.
+The answer to one's own change names oneself, though, so when it differs in a field not sent the helper knows which fields
+changed elsewhere (`changedElsewhere`) but not who changed them; until the owner decides whether a change's answer should also
+name the item's changer before it (a contract change), the screen says the fields changed elsewhere, and "changed by *name*"
+where a read shows somebody else's change.
 
 **Motion.** By `UX.md` §9's system: tokens for durations (feedback 80–120 ms, opening 150 ms, panels 200–240 ms, layout moves
 200–280 ms) and easings (standard, enter, exit, and a spring as a CSS `linear()` curve); `transform` and `opacity` only; layout

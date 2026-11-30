@@ -268,7 +268,7 @@ describe('the projects endpoints', () => {
     const run = async (
       answer: unknown,
       call: (api: ReturnType<typeof createProjectsApi>) => Promise<unknown>,
-    ) => {
+    ): Promise<unknown> => {
       const one = harness(answer);
       const got = await call(one.api);
       asked.push(...one.calls);

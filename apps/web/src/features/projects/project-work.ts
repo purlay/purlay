@@ -74,18 +74,11 @@ export const refusalWords = (
 ): string => {
   if (!isApiError(failure)) return describe(failure);
   const container = isContainer(project, item);
-  switch (failure.code) {
-    case 'STAGE_HAS_OPEN_ITEMS':
-      return t(
-        container ? 'projects.work.refused.openItems' : 'projects.work.refused.openSubItems',
-      );
-    case 'CONTAINER_DONE':
-      return t('projects.work.refused.parentDone');
-    case 'DEPTH_LIMIT':
-      return t('projects.work.refused.depth', { height: branchHeight(items, item.id) });
-    case 'FORBIDDEN':
-      return container ? t('projects.work.refused.gatekeeper') : describe(failure);
-    default:
-      return describe(failure);
-  }
+  if (failure.code === 'STAGE_HAS_OPEN_ITEMS')
+    return t(container ? 'projects.work.refused.openItems' : 'projects.work.refused.openSubItems');
+  if (failure.code === 'CONTAINER_DONE') return t('projects.work.refused.parentDone');
+  if (failure.code === 'DEPTH_LIMIT')
+    return t('projects.work.refused.depth', { height: branchHeight(items, item.id) });
+  if (failure.code === 'FORBIDDEN' && container) return t('projects.work.refused.gatekeeper');
+  return describe(failure);
 };

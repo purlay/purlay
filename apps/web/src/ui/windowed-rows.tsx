@@ -173,8 +173,8 @@ export const WindowedRows = <Row,>({
 
   useImperativeHandle(
     handle,
-    () => ({
-      focusRow: (index) => {
+    (): WindowedRowsHandle => ({
+      focusRow: (index): void => {
         if (index >= 0 && index < count) goTo(index);
       },
     }),

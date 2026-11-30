@@ -7,6 +7,7 @@
  */
 import type { ProjectDetail } from '@purlay/types';
 import { expect, test } from './fixtures';
+import { uniqueName } from './support';
 
 const THEMES = ['light', 'dark', 'midnight'] as const;
 /** In light the page is white like the panel (the owner's decision): its edge sets it apart. */
@@ -40,7 +41,7 @@ test.describe('the projects’ panels stand off their page', () => {
     const owner = api('dogancan');
     const late = await owner.post<ProjectDetail>(`/api/workspaces/${tenant.workspaceId}/projects`, {
       templateId: 'simple-list',
-      name: `Geç kalan ${String(Date.now())}`,
+      name: `Geç kalan ${uniqueName('surfaces')}`,
       dueOn: '2020-01-01',
     });
     await owner.post(`/api/workspaces/${tenant.workspaceId}/work-items`, {

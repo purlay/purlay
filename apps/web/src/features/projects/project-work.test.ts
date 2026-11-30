@@ -96,7 +96,7 @@ describe('a refusal in words', () => {
     values === undefined ? key : `${key} ${JSON.stringify(values)}`;
   const describe_ = (): string => 'described';
   const say = (failure: unknown, of: SnapshotItem): string =>
-    refusalWords(t as never, describe_, failure, project, items, of);
+    refusalWords(t, describe_, failure, project, items, of);
 
   test('open work under a stage and under a task are said differently', () => {
     const open = new ApiError(409, 'STAGE_HAS_OPEN_ITEMS', 'open');

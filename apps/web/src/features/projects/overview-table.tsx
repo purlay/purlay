@@ -191,8 +191,8 @@ const ProjectRow = ({
       className={cn(
         'group border-t-hairline border-border-subtle align-middle outline-none transition-colors duration-hover ease-standard',
         // Chosen by a click as by the keyboard: the focused row is the selected one, so it shows either way.
-        'hover:bg-surface-050 focus:bg-accent-subtle',
-        opened && 'bg-accent-subtle',
+        'hover:bg-table-hover focus:bg-table-selected',
+        opened && 'bg-table-selected',
       )}
     >
       {/* The edge says late before a word is read, and only late: the word and glyph still say it. */}
@@ -416,11 +416,11 @@ const OverviewTable = ({
       </VisuallyHidden>
       <HealthFilter rows={rows} chosen={chosen} onChoose={choose} />
       {groups.length === 0 && chosen !== null ? (
-        <p className="rounded-xl border-hairline border-border-subtle bg-surface-100 px-4 py-6 text-center text-body text-ink-muted shadow-card">
+        <p className="rounded-xl border-hairline border-border-subtle bg-table-surface px-4 py-6 text-center text-body text-ink-muted shadow-card">
           {t(FILTER_EMPTY[chosen])}
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl border-hairline border-border-subtle bg-surface-100 shadow-card">
+        <div className="overflow-hidden rounded-xl border-hairline border-border-subtle bg-table-surface shadow-card">
           <table
             ref={table}
             // Fixed columns on a wide window; on a phone, where four columns are hidden, the two left share the width.
@@ -436,14 +436,14 @@ const OverviewTable = ({
               all[step(at, all.length - 1)]?.focus();
             }}
           >
-            <thead className="bg-surface-050">
+            <thead className="bg-table-head">
               <tr>
                 {COLUMNS.map((column) => (
                   <th
                     key={column.key}
                     scope="col"
                     className={cn(
-                      'py-2 pr-3 text-caption font-medium text-ink-muted',
+                      'py-2 pr-3 text-caption font-semibold text-ink',
                       column.key === 'project' && 'pl-4',
                       column.className,
                     )}
@@ -455,7 +455,7 @@ const OverviewTable = ({
             </thead>
             {groups.map((group) => (
               <tbody key={group.health}>
-                <tr className="border-t-hairline border-border-subtle bg-surface-050">
+                <tr className="border-t-hairline border-border-subtle bg-table-group">
                   <th scope="rowgroup" colSpan={COLUMNS.length} className="py-2 pr-3 pl-4">
                     {group.health === 'done' && chosen === null ? (
                       <button

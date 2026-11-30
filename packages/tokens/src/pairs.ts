@@ -58,6 +58,14 @@ const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
+/** A data table's grounds (the Overview, No project): its panel, its column band, its group rows, a row under the pointer, the chosen row. */
+const TABLE = [
+  'table-surface',
+  'table-head',
+  'table-group',
+  'table-hover',
+  'table-selected',
+] as const;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -119,6 +127,21 @@ export const PAIRS: readonly Pair[] = [
   ...cross(['danger-text'], ['danger-subtle'], TEXT, 'a status pill: failed'),
   ...cross(['warning-text'], ['warning-subtle'], TEXT, 'a status pill: open, Deep Work'),
   ...cross(['success-text'], ['success-subtle'], TEXT, 'a status pill: resolved'),
+  ...cross(
+    [
+      'ink',
+      'ink-muted',
+      'ink-subtle',
+      'accent-text',
+      'danger-text',
+      'warning-text',
+      'success-text',
+    ],
+    TABLE,
+    TEXT,
+    'a data table: a project, its health in words, its dates and its reason, on every ground a row can have',
+  ),
+  ...cross(['focus-ring'], TABLE, BOUNDARY, 'the keyboard focus ring on a table'),
   ...cross(['ink'], ['match'], TEXT, 'the words a search matched, marked in the text'),
   ...cross(SYNTAX, ['code-bg'], TEXT, 'code, the usual casualty (UX §9)'),
   ...inNav([
@@ -162,6 +185,11 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'surface-050': 'a background; it is the `background` of the pairs above',
   'surface-100': 'a background; it is the `background` of the pairs above',
   'surface-200': 'a background; it is the `background` of the pairs above',
+  'table-surface': 'a background; it is the `background` of the pairs above',
+  'table-head': 'a background; it is the `background` of the pairs above',
+  'table-group': 'a background; it is the `background` of the pairs above',
+  'table-hover': 'a background; it is the `background` of the pairs above',
+  'table-selected': 'a background; it is the `background` of the pairs above',
   'avatar-1': 'a background; it is the `background` of the pairs above',
   'avatar-2': 'a background; it is the `background` of the pairs above',
   'avatar-3': 'a background; it is the `background` of the pairs above',

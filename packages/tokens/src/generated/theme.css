@@ -12,6 +12,11 @@
   --color-surface-050: var(--surface-050);
   --color-surface-100: var(--surface-100);
   --color-surface-200: var(--surface-200);
+  --color-table-surface: var(--table-surface);
+  --color-table-head: var(--table-head);
+  --color-table-group: var(--table-group);
+  --color-table-hover: var(--table-hover);
+  --color-table-selected: var(--table-selected);
   --color-code-bg: var(--code-bg);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);

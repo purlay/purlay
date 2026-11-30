@@ -352,7 +352,7 @@ const Row = ({
         }
       }}
       className={cn(
-        'group flex items-start gap-3 px-4 py-2 not-first:border-t-hairline border-border-subtle transition-colors duration-hover ease-standard hover:bg-surface-050 focus-visible:-outline-offset-focus data-arrived:animate-arrive max-narrow:flex-wrap',
+        'group flex items-start gap-3 px-4 py-2 not-first:border-t-hairline border-border-subtle transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus data-arrived:animate-arrive max-narrow:flex-wrap',
       )}
     >
       <IconButton
@@ -472,11 +472,11 @@ const ListView = ({
     : (items[0]?.id ?? null);
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border-hairline border-border-subtle bg-surface-100 shadow-card">
+    <section className="flex flex-col overflow-hidden rounded-xl border-hairline border-border-subtle bg-table-surface shadow-card">
       {/* The columns' names, as a table's head is read by the eye; each row says them again to a screen reader. */}
       <div
         aria-hidden="true"
-        className="flex items-center gap-3 border-b-hairline border-border-subtle bg-surface-050 px-4 py-2 text-caption font-medium text-ink-muted max-narrow:hidden"
+        className="flex items-center gap-3 border-b-hairline border-border-subtle bg-table-head px-4 py-2 text-caption font-semibold text-ink max-narrow:hidden"
       >
         <span className="w-8 shrink-0" />
         <span className="min-w-0 flex-1">{t('projects.items.column.item')}</span>

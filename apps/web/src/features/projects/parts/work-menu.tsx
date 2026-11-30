@@ -1,0 +1,149 @@
+/**
+ * The approved design's menu (spec §5, 2026-11-30) for the Projects screens: a raised card at least 200px wide, radius 12,
+ * 4px inside, a floating shadow with a hairline; 32px items with a 16px glyph in the tertiary ink, a key at the end or a
+ * check on the chosen one; a small label over a group; a danger item in red. It grows from its trigger in 150ms and leaves
+ * in 100ms (the shared pop motion, none under reduced motion). Chat keeps `ui/menu`.
+ */
+import * as RadixMenu from '@radix-ui/react-dropdown-menu';
+import { cn } from '../../../ui/cn';
+import { WorkGlyph, type WorkGlyphName } from './work-glyph';
+
+const contentClasses =
+  'work-type z-popover min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+
+const itemClasses =
+  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal outline-none data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
+
+/** A key at the end of an item, as the design draws its kbd: 18px, a well, 11px words. */
+export const MenuKey = ({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <span className="ml-auto inline-grid h-4-5 min-w-4-5 place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary">
+    {children}
+  </span>
+);
+
+interface WorkMenuProps {
+  readonly trigger: React.ReactElement;
+  readonly align?: 'start' | 'center' | 'end';
+  readonly side?: 'top' | 'right' | 'bottom' | 'left';
+  readonly children: React.ReactNode;
+  readonly label?: string;
+  readonly onOpenChange?: (open: boolean) => void;
+  readonly open?: boolean;
+  readonly modal?: boolean;
+}
+
+export const WorkMenu = ({
+  trigger,
+  align = 'start',
+  side = 'bottom',
+  children,
+  label,
+  onOpenChange,
+  open,
+  modal,
+}: WorkMenuProps): React.JSX.Element => (
+  <RadixMenu.Root
+    {...(onOpenChange === undefined ? {} : { onOpenChange })}
+    {...(open === undefined ? {} : { open })}
+    {...(modal === undefined ? {} : { modal })}
+  >
+    <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+    <RadixMenu.Portal>
+      <RadixMenu.Content
+        className={contentClasses}
+        align={align}
+        side={side}
+        sideOffset={4}
+        collisionPadding={8}
+        {...(label === undefined ? {} : { 'aria-label': label })}
+      >
+        {children}
+      </RadixMenu.Content>
+    </RadixMenu.Portal>
+  </RadixMenu.Root>
+);
+
+interface WorkMenuItemProps {
+  readonly onSelect: () => void;
+  readonly glyph?: WorkGlyphName;
+  /** A drawn mark in place of a glyph: a status's shape. */
+  readonly mark?: React.ReactNode;
+  readonly shortcut?: string;
+  readonly danger?: boolean;
+  readonly disabled?: boolean;
+  readonly children: React.ReactNode;
+}
+
+export const WorkMenuItem = ({
+  onSelect,
+  glyph,
+  mark,
+  shortcut,
+  danger = false,
+  disabled = false,
+  children,
+}: WorkMenuItemProps): React.JSX.Element => (
+  <RadixMenu.Item
+    className={cn(itemClasses, danger ? 'text-pill-red-ink' : 'text-ink')}
+    onSelect={onSelect}
+    disabled={disabled}
+  >
+    {mark ??
+      (glyph === undefined ? null : (
+        <WorkGlyph name={glyph} className={danger ? 'text-pill-red-ink' : 'text-ink-tertiary'} />
+      ))}
+    <span className="min-w-0 flex-1 truncate">{children}</span>
+    {shortcut === undefined ? null : <MenuKey>{shortcut}</MenuKey>}
+  </RadixMenu.Item>
+);
+
+/** One choice of several (a status): the chosen one checked, the others their number key. */
+export const WorkMenuChoice = ({
+  checked,
+  onSelect,
+  mark,
+  shortcut,
+  disabled = false,
+  children,
+}: {
+  readonly checked: boolean;
+  readonly onSelect: () => void;
+  readonly mark?: React.ReactNode;
+  readonly shortcut?: string;
+  readonly disabled?: boolean;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <RadixMenu.CheckboxItem
+    checked={checked}
+    onSelect={onSelect}
+    disabled={disabled}
+    role="menuitemradio"
+    className={cn(itemClasses, 'text-ink')}
+  >
+    {mark}
+    <span className="min-w-0 flex-1 truncate">{children}</span>
+    {checked ? (
+      <WorkGlyph name="check" className="ml-auto text-accent-text" />
+    ) : shortcut === undefined ? null : (
+      <MenuKey>{shortcut}</MenuKey>
+    )}
+  </RadixMenu.CheckboxItem>
+);
+
+export const WorkMenuLabel = ({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <RadixMenu.Label className="px-2-5 pt-1-5 pb-1 text-pill-small text-ink-tertiary">
+    {children}
+  </RadixMenu.Label>
+);
+
+export const WorkMenuSeparator = (): React.JSX.Element => (
+  <RadixMenu.Separator className="mx-1-5 my-1 h-hair bg-table-divider" />
+);

@@ -134,6 +134,8 @@ describe('whose sidebar the column draws', () => {
     expect(view.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
     expect(view.getByRole('link', { name: 'Go to your start page' })).toBeDefined();
     expect(view.container.textContent).not.toMatch(/channel/i);
+    // The tab says so too, not the place of a module this server does not run.
+    expect(document.title).toBe('Nothing here · acme-eng · Purlay');
     expect(within(sidebarOf(view)).getByRole('link', { name: 'Overview' })).toBeDefined();
     expect(view.queryByRole('navigation', { name: 'People' })).toBeNull();
   });

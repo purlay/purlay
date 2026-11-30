@@ -16,6 +16,7 @@ import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { useRoute } from '../../router/router-provider';
+import { isModuleMatch, moduleOf } from '../../router/routes';
 import { useModules, useRuns, useSession } from '../session/session';
 import {
   useIsServerAdmin,
@@ -75,7 +76,10 @@ export const TabTitle = (): null => {
   const channelCapabilities = useWorkspaceChannelCapabilities();
 
   let place: string | null = null;
-  if (match.name === 'inbox') place = t('inbox.title');
+  // An address of a module that is not run here is the not-found page, and its tab says so, not the module's place.
+  const owner = isModuleMatch(match) ? moduleOf(match.name) : null;
+  if (owner !== null && !modules.includes(owner)) place = t('app.notFound.title');
+  else if (match.name === 'inbox') place = t('inbox.title');
   else if (match.name === 'search') place = t('search.title');
   else if (match.name === 'shared') place = t('shared.title');
   else if (match.name === 'saved') place = t('saved.title');

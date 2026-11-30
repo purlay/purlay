@@ -40,7 +40,7 @@ const PILL_SIZE = {
 
 export const pillLook = (hue: Hue, size: keyof typeof PILL_SIZE): string =>
   cn(
-    'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill transition-[background-color,color,box-shadow] duration-hover ease-standard',
+    'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill transition duration-hover ease-standard',
     PILL_HUE[hue],
     PILL_SIZE[size],
   );
@@ -64,7 +64,11 @@ export const Pill = ({
   </span>
 );
 
-const STATUS_SIZE = { 12: 'size-icon-sm', 14: 'size-3-5', 16: 'size-icon-md' } as const;
+const STATUS_SIZE = {
+  xs: { box: 12, className: 'size-icon-sm' },
+  sm: { box: 14, className: 'size-3-5' },
+  md: { box: 16, className: 'size-icon-md' },
+} as const;
 
 /**
  * A status's glyph, as the design draws it at 12, 14 or 16px: a dashed ring (to do), a ring half filled (in progress), three
@@ -72,18 +76,19 @@ const STATUS_SIZE = { 12: 'size-icon-sm', 14: 'size-3-5', 16: 'size-icon-md' } a
  */
 export const StatusGlyph = ({
   shape,
-  size = 12,
+  size = 'xs',
   className,
 }: {
   readonly shape: StatusShape;
   readonly size?: keyof typeof STATUS_SIZE;
   readonly className?: string;
 }): React.JSX.Element => {
-  const c = size / 2;
+  const { box: side, className: sized } = STATUS_SIZE[size];
+  const c = side / 2;
   const r = c - 1.25;
   const inner = r - 1.75;
-  const box = `0 0 ${String(size)} ${String(size)}`;
-  const classes = cn('shrink-0', STATUS_SIZE[size], className);
+  const box = `0 0 ${String(side)} ${String(side)}`;
+  const classes = cn('shrink-0', sized, className);
   if (shape === 'dashed') {
     return (
       <svg viewBox={box} aria-hidden="true" focusable="false" className={classes}>
@@ -93,7 +98,7 @@ export const StatusGlyph = ({
           r={r}
           fill="none"
           stroke="currentColor"
-          strokeWidth={1.5}
+          className="icon-stroke"
           strokeDasharray="2 1.6"
         />
       </svg>
@@ -106,8 +111,7 @@ export const StatusGlyph = ({
         <path
           d={`M${String(c - 2.4)} ${String(c)}l1.7 1.7 3.2-3.4`}
           fill="none"
-          className="stroke-table-surface"
-          strokeWidth={1.6}
+          className="glyph-tick stroke-table-surface"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -120,7 +124,7 @@ export const StatusGlyph = ({
       : `M${String(c)} ${String(c - inner)}A${String(inner)} ${String(inner)} 0 1 1 ${String(c - inner)} ${String(c)}L${String(c)} ${String(c)}Z`;
   return (
     <svg viewBox={box} aria-hidden="true" focusable="false" className={classes}>
-      <circle cx={c} cy={c} r={r} fill="none" stroke="currentColor" strokeWidth={1.5} />
+      <circle cx={c} cy={c} r={r} fill="none" stroke="currentColor" className="icon-stroke" />
       <path d={wedge} fill="currentColor" />
     </svg>
   );
@@ -128,7 +132,10 @@ export const StatusGlyph = ({
 
 export type HealthShape = 'late' | 'at_risk' | 'on_track' | 'done' | 'empty';
 
-const HEALTH_SIZE = { 10: 'size-glyph', 8: 'size-glyph-sm' } as const;
+const HEALTH_SIZE = {
+  md: { box: 10, className: 'size-glyph' },
+  sm: { box: 8, className: 'size-glyph-sm' },
+} as const;
 
 /**
  * A health's shape (spec §1.5): late a filled red disc, at risk an amber ring half filled from below, on track a green
@@ -137,16 +144,17 @@ const HEALTH_SIZE = { 10: 'size-glyph', 8: 'size-glyph-sm' } as const;
  */
 export const HealthGlyph = ({
   health,
-  size = 10,
+  size = 'md',
   className,
 }: {
   readonly health: HealthShape;
   readonly size?: keyof typeof HEALTH_SIZE;
   readonly className?: string;
 }): React.JSX.Element => {
-  const classes = cn('shrink-0', HEALTH_SIZE[size], className);
-  const box = `0 0 ${String(size)} ${String(size)}`;
-  const c = size / 2;
+  const { box: side, className: sized } = HEALTH_SIZE[size];
+  const classes = cn('shrink-0', sized, className);
+  const box = `0 0 ${String(side)} ${String(side)}`;
+  const c = side / 2;
   switch (health) {
     case 'late':
     case 'done':
@@ -169,10 +177,17 @@ export const HealthGlyph = ({
           className={cn(classes, 'text-pill-amber-dot')}
         >
           <path
-            d={`M0 ${String(c)}A${String(c)} ${String(c)} 0 0 0 ${String(size)} ${String(c)}Z`}
+            d={`M0 ${String(c)}A${String(c)} ${String(c)} 0 0 0 ${String(side)} ${String(c)}Z`}
             fill="currentColor"
           />
-          <circle cx={c} cy={c} r={c - 0.75} fill="none" stroke="currentColor" strokeWidth={1.5} />
+          <circle
+            cx={c}
+            cy={c}
+            r={c - 0.75}
+            fill="none"
+            stroke="currentColor"
+            className="icon-stroke"
+          />
         </svg>
       );
     case 'on_track':
@@ -183,7 +198,14 @@ export const HealthGlyph = ({
           focusable="false"
           className={cn(classes, 'text-pill-green-dot')}
         >
-          <circle cx={c} cy={c} r={c - 1} fill="none" stroke="currentColor" strokeWidth={2} />
+          <circle
+            cx={c}
+            cy={c}
+            r={c - 1}
+            fill="none"
+            stroke="currentColor"
+            className="glyph-ring"
+          />
         </svg>
       );
     case 'empty':
@@ -200,7 +222,7 @@ export const HealthGlyph = ({
             r={c - 0.75}
             fill="none"
             stroke="currentColor"
-            strokeWidth={1.5}
+            className="icon-stroke"
             strokeOpacity={0.7}
           />
         </svg>

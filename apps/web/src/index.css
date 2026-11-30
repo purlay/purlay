@@ -212,6 +212,14 @@
   --focus-ring: var(--work-focus);
 }
 
+/* The approved design's glyph lines: a ring's 2px (on track), a check's 1.6px inside a filled disc. */
+@utility glyph-ring {
+  stroke-width: var(--stroke-marker);
+}
+@utility glyph-tick {
+  stroke-width: var(--stroke-tick);
+}
+
 /* A press, in the approved design: the control sinks a little while held (spec §4, 100ms). */
 @utility press {
   transition-property: background-color, border-color, color, box-shadow, transform;

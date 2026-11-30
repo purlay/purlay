@@ -1040,32 +1040,6 @@ describe('where the server does not run the module', () => {
 
 describe('an item a link opens', () => {
   const PROJECT = '0199155c-9000-7b7f-8c11-2a4d3f9e1b70';
-  const overviewWith = (name: string): Partial<Api> => ({
-    projectOverview: () =>
-      Promise.resolve({
-        rows: [
-          {
-            projectId: PROJECT,
-            name,
-            leadId: null,
-            health: 'on_track',
-            reason: null,
-            stage: null,
-            stageDueOn: null,
-            dueOn: null,
-            date: null,
-            daysOver: null,
-            openItems: 3,
-            overdueItems: 0,
-            totalItems: 5,
-            doneItems: 2,
-            finishedAt: null,
-          },
-        ],
-        noProjectCount: 1,
-        myOpenCount: 0,
-      }),
-  });
   const opened = (view: Awaited<ReturnType<typeof visit>>): HTMLElement =>
     view.getByRole('region', { name: /Opened item/ });
 

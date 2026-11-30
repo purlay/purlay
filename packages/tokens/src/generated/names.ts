@@ -315,6 +315,7 @@ export const borderWidthTokens = [
   'stroke-icon',
   'stroke-icon-heavy',
   'stroke-check',
+  'stroke-tick',
 ] as const;
 
 export const durationTokens = [

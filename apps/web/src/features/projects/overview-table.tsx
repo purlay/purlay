@@ -24,12 +24,12 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { HEALTHS, HEALTH_WORD, type Health } from './health';
-import { dueWords, healthWords, reasonIsQuiet, reasonWords, shortDay } from './health-words';
+import { dueWords, reasonIsQuiet, reasonWords, shortDay } from './health-words';
 import { useDensity } from './parts/density';
 import { Face } from './parts/face';
-import { HealthGlyph, Pill, type Hue } from './parts/pill';
+import { HEALTH_HUE, HealthPill } from './parts/health-pill';
+import { HealthGlyph, Pill } from './parts/pill';
 import { WorkGlyph } from './parts/work-glyph';
-import { healthShapeOf } from './projects-sidebar';
 import { useToday } from './today';
 
 const HEALTH_PARAM = 'health';
@@ -38,33 +38,6 @@ const HEALTH_PARAM = 'health';
 export const healthIn = (search: string): Health | null => {
   const named = new URLSearchParams(search).get(HEALTH_PARAM);
   return HEALTHS.find((health) => health === named) ?? null;
-};
-
-/** A health's hue (spec §1.5): late red, at risk amber, on track green, done grey. */
-export const HEALTH_HUE: Readonly<Record<Health, Hue>> = {
-  late: 'red',
-  at_risk: 'amber',
-  on_track: 'green',
-  done: 'neutral',
-};
-
-/** The health's pill: its shape, its word for a screen reader, and the reason in a few words. */
-export const HealthPill = ({
-  row,
-  small = false,
-}: {
-  readonly row: OverviewRow;
-  readonly small?: boolean;
-}): React.JSX.Element => {
-  const { t, locale } = useI18n();
-  const shape = healthShapeOf(row);
-  return (
-    <Pill hue={shape === 'empty' ? 'neutral' : HEALTH_HUE[row.health]} size={small ? 'sm' : 'md'}>
-      <HealthGlyph health={shape} size={8} />
-      <VisuallyHidden>{`${t(shape === 'empty' ? 'projects.health.empty' : HEALTH_WORD[row.health])}: `}</VisuallyHidden>
-      {healthWords(t, locale, row)}
-    </Pill>
-  );
 };
 
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
@@ -326,7 +299,7 @@ const HealthFilter = ({
           pressed ? 'text-ink' : 'text-ink-secondary hover:text-ink',
         )}
       >
-        {value === null ? null : <HealthGlyph health={value} size={8} />}
+        {value === null ? null : <HealthGlyph health={value} size="sm" />}
         {label}
         <span
           className={cn(
@@ -396,7 +369,7 @@ const GroupToggle = ({
         className="text-ink-tertiary transition-transform duration-opening ease-standard"
       />
       <Pill hue={HEALTH_HUE[health]} size="group">
-        <HealthGlyph health={health} size={8} />
+        <HealthGlyph health={health} size="sm" />
         {t(HEALTH_WORD[health])}
         <span className="font-medium tabular-nums">{format.number(count)}</span>
       </Pill>

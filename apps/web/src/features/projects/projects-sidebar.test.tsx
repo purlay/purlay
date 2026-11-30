@@ -169,7 +169,7 @@ describe('projects’ sidebar', () => {
       within(sidebarOf(english))
         .getAllByRole('link')
         .map((link) => link.textContent)
-        .filter((words) => /, /.test(words)),
+        .filter((words) => words.includes(', ')),
     ).toEqual([
       'ışık bakımı, Late',
       'İzmir ofisi, At risk',

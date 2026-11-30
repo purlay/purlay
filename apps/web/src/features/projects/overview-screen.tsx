@@ -102,9 +102,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   const archivedFirst = archive.data?.pages[0];
   const allArchived = none && (archivedFirst?.data.length ?? 0) > 0;
   const archivedCount =
-    archivedFirst !== undefined && archive.hasNextPage !== true
-      ? archivedFirst.data.length
-      : undefined;
+    archivedFirst !== undefined && !archive.hasNextPage ? archivedFirst.data.length : undefined;
   const today = useToday();
   const nav = useNav();
   /** To the sidebar's archive: open where the sidebar is an overlay, then focus on its Archived section. */

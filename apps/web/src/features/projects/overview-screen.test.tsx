@@ -318,7 +318,7 @@ describe('the table', () => {
       .getAllByRole('button')
       .find(
         (button) =>
-          button.getAttribute('aria-expanded') === 'true' && /Late/.test(button.textContent),
+          button.getAttribute('aria-expanded') === 'true' && button.textContent.includes('Late'),
       );
     if (heading === undefined) throw new Error('no Late heading');
     await person().click(heading);

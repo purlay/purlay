@@ -27,14 +27,14 @@ export const RAIL_GLYPHS = {
   ),
   search: (
     <>
-      <circle cx="11" cy="11" r="6.5" />
+      <path d="M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0Z" />
       <path d="m20 20-4.2-4.2" />
     </>
   ),
   saved: <path d="M6.5 4h11a1 1 0 0 1 1 1v15l-6.5-4-6.5 4V5a1 1 0 0 1 1-1Z" />,
   mentions: (
     <>
-      <circle cx="12" cy="12" r="4" />
+      <path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" />
       <path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1" />
     </>
   ),

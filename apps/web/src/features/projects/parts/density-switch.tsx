@@ -17,7 +17,7 @@ export const segmentTrackClasses = 'inline-flex shrink-0 rounded-primary bg-surf
 
 export const segmentClasses = (chosen: boolean): string =>
   cn(
-    'inline-flex h-small items-center gap-1-5 rounded-segment px-2-5 text-pill transition-[background-color,color,box-shadow] duration-hover ease-standard',
+    'inline-flex h-small items-center gap-1-5 rounded-segment px-2-5 text-pill transition duration-hover ease-standard',
     chosen ? 'bg-table-surface text-ink shadow-card' : 'text-ink-secondary hover:text-ink',
   );
 

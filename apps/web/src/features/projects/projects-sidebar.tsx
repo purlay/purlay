@@ -278,9 +278,7 @@ const ProjectsSidebar = (): React.JSX.Element => {
   const archive = useArchivedProjects(true);
   const archivedFirst = archive.data?.pages[0];
   const archivedCount =
-    archivedFirst !== undefined && archive.hasNextPage !== true
-      ? archivedFirst.data.length
-      : undefined;
+    archivedFirst !== undefined && !archive.hasNextPage ? archivedFirst.data.length : undefined;
   const allArchived = none && (archivedFirst?.data.length ?? 0) > 0;
   const archivedOpen = archivedAsked ?? allArchived;
   // By health, as the Overview groups them (late first), then by name as the person's language sorts: `İ` and `ı` where

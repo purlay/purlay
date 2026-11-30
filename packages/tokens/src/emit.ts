@@ -313,7 +313,7 @@ const emitThemeCss = (model: Model): string => {
   for (const [token, target] of bound(
     model.borderWidth,
     STROKE_BINDING,
-    [ICON_STROKE, ICON_STROKE_HEAVY],
+    [ICON_STROKE, ICON_STROKE_HEAVY, 'stroke-tick'],
     'borderWidth',
   )) {
     map(target, token.name);

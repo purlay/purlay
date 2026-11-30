@@ -16,24 +16,24 @@ const GLYPHS = {
   sort: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5" />,
   group: (
     <>
-      <rect x="3.5" y="4" width="17" height="6" rx="1.5" />
-      <rect x="3.5" y="14" width="17" height="6" rx="1.5" />
+      <path d="M5 4h14a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-14a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M5 14h14a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-14a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5Z" />
     </>
   ),
   density: <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />,
   list: (
     <>
       <path d="M9 6h11M9 12h11M9 18h11" />
-      <circle cx="4.5" cy="6" r=".8" />
-      <circle cx="4.5" cy="12" r=".8" />
-      <circle cx="4.5" cy="18" r=".8" />
+      <path d="M3.7 6a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0Z" />
+      <path d="M3.7 12a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0Z" />
+      <path d="M3.7 18a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0Z" />
     </>
   ),
   board: (
     <>
-      <rect x="3.5" y="4" width="5" height="16" rx="1.5" />
-      <rect x="10.5" y="4" width="5" height="11" rx="1.5" />
-      <rect x="17.5" y="4" width="3" height="7" rx="1.5" />
+      <path d="M5 4h2a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1 -1.5 1.5h-2a1.5 1.5 0 0 1 -1.5 -1.5v-13a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M12 4h2a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1 -1.5 1.5h-2a1.5 1.5 0 0 1 -1.5 -1.5v-8a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M19 4h0a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-0a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
     </>
   ),
   timeline: (
@@ -44,28 +44,28 @@ const GLYPHS = {
   ),
   calendar: (
     <>
-      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2Z" />
       <path d="M3.5 10h17M8 3v4M16 3v4" />
     </>
   ),
   lock: (
     <>
-      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M7 10.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2Z" />
       <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
     </>
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   more: (
     <>
-      <circle cx="5.5" cy="12" r="1.2" fill="currentColor" />
-      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-      <circle cx="18.5" cy="12" r="1.2" fill="currentColor" />
+      <path d="M4.3 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z" fill="currentColor" />
+      <path d="M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z" fill="currentColor" />
+      <path d="M17.3 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z" fill="currentColor" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
   clock: (
     <>
-      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" />
       <path d="M12 7.5V12l3 2" />
     </>
   ),
@@ -78,13 +78,13 @@ const GLYPHS = {
   eye: (
     <>
       <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
-      <circle cx="12" cy="12" r="2.8" />
+      <path d="M9.2 12a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0 -5.6 0Z" />
     </>
   ),
   flag: <path d="M5.5 21V4.5M5.5 4.5h11l-2 4 2 4h-11" />,
   task: (
     <>
-      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-8a4 4 0 0 1 -4 -4v-8a4 4 0 0 1 4 -4Z" />
       <path d="m8.5 12 2.5 2.5 4.5-5" />
     </>
   ),
@@ -100,7 +100,7 @@ const GLYPHS = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   archive: (
     <>
-      <rect x="3.5" y="4.5" width="17" height="4.5" rx="1" />
+      <path d="M4.5 4.5h15a1 1 0 0 1 1 1v2.5a1 1 0 0 1 -1 1h-15a1 1 0 0 1 -1 -1v-2.5a1 1 0 0 1 1 -1Z" />
       <path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" />
     </>
   ),
@@ -120,15 +120,15 @@ const GLYPHS = {
   ),
   overview: (
     <>
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+      <path d="M5 3.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M15 3.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M5 13.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M15 13.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
     </>
   ),
   user: (
     <>
-      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M8.5 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z" />
       <path d="M5 20a7 7 0 0 1 14 0" />
     </>
   ),
@@ -146,12 +146,12 @@ const GLYPHS = {
   signal: <path d="M6 19v-4M12 19V10M18 19V5" />,
   grip: (
     <>
-      <circle cx="9" cy="6" r="1" fill="currentColor" />
-      <circle cx="15" cy="6" r="1" fill="currentColor" />
-      <circle cx="9" cy="12" r="1" fill="currentColor" />
-      <circle cx="15" cy="12" r="1" fill="currentColor" />
-      <circle cx="9" cy="18" r="1" fill="currentColor" />
-      <circle cx="15" cy="18" r="1" fill="currentColor" />
+      <path d="M8 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="currentColor" />
+      <path d="M14 6a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="currentColor" />
+      <path d="M8 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="currentColor" />
+      <path d="M14 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="currentColor" />
+      <path d="M8 18a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="currentColor" />
+      <path d="M14 18a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="currentColor" />
     </>
   ),
 } as const;

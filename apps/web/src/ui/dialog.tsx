@@ -27,6 +27,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
 import { cn } from './cn';
 import { IconButton } from './icon-button';
+import { Icon } from '../components/icon';
 
 /**
  * The scrim, and what scrolls when a dialog is taller than the window (Radix's scrollable overlay): the
@@ -36,6 +37,11 @@ import { IconButton } from './icon-button';
 // The backdrop fades; the dialog opens as the palette does, and both leave faster than they came (D-211).
 const overlayClasses =
   'fixed inset-0 z-palette overflow-y-auto bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out';
+
+const workOverlayClasses =
+  'fixed inset-0 z-palette overflow-y-auto data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out';
+
+const workContentClasses = 'relative flex flex-col text-ink outline-none';
 
 const contentClasses =
   'relative mx-auto flex flex-col gap-4 bg-surface-100 text-ink outline-none data-[state=open]:animate-overlay-in data-[state=closed]:animate-pop-out';
@@ -55,6 +61,18 @@ const sizeClasses = {
     overlay: 'px-4 py-8',
     content: 'max-w-dialog rounded-2xl border-hairline border-border-subtle p-6 shadow-float',
     close: 'right-4 top-5 max-narrow:right-3 max-narrow:top-3',
+  },
+  /**
+   * The Projects product's dialog (approved design, 2026-11-30): up to 720px on a softer scrim, radius 16, settling from a
+   * hair smaller; its title 18/26 in a head band, its footer under a hairline with a note at its start; on a phone a sheet
+   * from the bottom with its top corners rounded.
+   */
+  work: {
+    overlay:
+      'work-type grid place-items-center bg-work-scrim p-6 narrow:left-84 max-phone:place-items-end max-phone:p-0',
+    content:
+      'w-full max-w-dialog-wide gap-0 rounded-3xl bg-table-surface shadow-float-edge animate-work-dialog-in max-phone:rounded-b-none',
+    close: '',
   },
   wide: {
     overlay: 'narrow:px-4 narrow:py-8',
@@ -84,6 +102,8 @@ interface DialogProps {
   readonly size?: keyof typeof sizeClasses;
   /** Explicit return target when a menu opener moves, disappears or was never focused by the browser. */
   readonly returnFocus?: () => HTMLElement | null;
+  /** The `work` dialog's footer note, at its start before the buttons. */
+  readonly note?: React.ReactNode;
 }
 
 /**
@@ -125,15 +145,27 @@ export const Dialog = ({
   focusFirst = 'control',
   size = 'default',
   returnFocus,
+  note,
 }: DialogProps): React.JSX.Element => {
+  const work = size === 'work';
   const returnTo = useRef<HTMLElement | null>(null);
   const close = useRef<HTMLButtonElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className={cn(overlayClasses, sizeClasses[size].overlay)}>
+        <RadixDialog.Overlay
+          className={
+            work
+              ? cn(workOverlayClasses, sizeClasses.work.overlay)
+              : cn(overlayClasses, sizeClasses[size].overlay)
+          }
+        >
           <RadixDialog.Content
-            className={cn(contentClasses, sizeClasses[size].content)}
+            className={
+              work
+                ? cn(workContentClasses, sizeClasses.work.content)
+                : cn(contentClasses, sizeClasses[size].content)
+            }
             onOpenAutoFocus={(event) => {
               // Fired before Radix moves focus in, so the active element is still the opener.
               returnTo.current = openerOf(document.activeElement);
@@ -167,27 +199,64 @@ export const Dialog = ({
               opener.focus();
             }}
           >
-            {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}
-            <div className="flex min-w-0 flex-col gap-1 pr-8">
-              <RadixDialog.Title className="text-title text-ink wrap-anywhere">
-                {title}
-              </RadixDialog.Title>
-              <RadixDialog.Description className="text-body text-ink-muted wrap-anywhere">
-                {description}
-              </RadixDialog.Description>
-            </div>
-            {children}
-            {footer === undefined ? null : <div className="flex justify-end gap-2">{footer}</div>}
+            {work ? (
+              <>
+                <div className="flex h-14 items-center px-6 pt-5 pb-1">
+                  <RadixDialog.Title className="m-0 min-w-0 text-dialog-title text-ink wrap-anywhere">
+                    {title}
+                  </RadixDialog.Title>
+                </div>
+                <div className="px-6 py-2">
+                  <RadixDialog.Description className="text-control font-normal text-ink-tertiary">
+                    {description}
+                  </RadixDialog.Description>
+                  {children}
+                </div>
+                {footer === undefined ? null : (
+                  <div className="mt-4 flex items-center gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5">
+                    <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>
+                    {footer}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {/* A word longer than the line (a title of emoji, a pasted address) breaks rather than widening the dialog. */}
+                <div className="flex min-w-0 flex-col gap-1 pr-8">
+                  <RadixDialog.Title className="text-title text-ink wrap-anywhere">
+                    {title}
+                  </RadixDialog.Title>
+                  <RadixDialog.Description className="text-body text-ink-muted wrap-anywhere">
+                    {description}
+                  </RadixDialog.Description>
+                </div>
+                {children}
+                {footer === undefined ? null : (
+                  <div className="flex justify-end gap-2">{footer}</div>
+                )}
+              </>
+            )}
             {/* Last in the tree, first in the corner: Radix focuses the first focusable
             thing, and that should be the form, not a close button whose tooltip then
             takes the first Escape. */}
             <RadixDialog.Close asChild>
-              <IconButton
-                ref={close}
-                label={closeLabel}
-                glyph="close"
-                className={cn('absolute', sizeClasses[size].close)}
-              />
+              {work ? (
+                <button
+                  ref={close}
+                  type="button"
+                  aria-label={closeLabel}
+                  className="press-icon absolute top-5 right-6 inline-grid size-control place-items-center rounded-md text-ink-tertiary hover:bg-button-hover hover:text-ink"
+                >
+                  <Icon name="close" />
+                </button>
+              ) : (
+                <IconButton
+                  ref={close}
+                  label={closeLabel}
+                  glyph="close"
+                  className={cn('absolute', sizeClasses[size].close)}
+                />
+              )}
             </RadixDialog.Close>
           </RadixDialog.Content>
         </RadixDialog.Overlay>

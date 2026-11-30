@@ -1,0 +1,44 @@
+/**
+ * The approved design's form fields (spec §1.2, §3, 2026-11-30): a 40px field with a fill tone and a soft edge, white with an
+ * accent edge and a ring when focused, a red edge when invalid; its label 12.5/500 above it; what is wrong said under it in
+ * red with an alert glyph.
+ */
+import { forwardRef } from 'react';
+import { cn } from '../../../ui/cn';
+import { WorkGlyph } from './work-glyph';
+
+export const fieldLabelClasses = 'mt-5 mb-2 block text-meta-loose font-medium text-ink-secondary';
+
+export const fieldClasses =
+  'h-input w-full rounded-lg border-hairline border-table-border bg-field px-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-pill-red-dot';
+
+/** What is wrong with a field, under it: an alert glyph and the words, in red. */
+export const FieldError = ({
+  id,
+  children,
+}: {
+  readonly id?: string;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <div
+    {...(id === undefined ? {} : { id })}
+    role="alert"
+    className="mt-1-5 flex items-center gap-1-5 text-meta text-pill-red-ink"
+  >
+    <WorkGlyph name="alert" size="sm" />
+    {children}
+  </div>
+);
+
+export const WorkInput = forwardRef<
+  HTMLInputElement,
+  React.ComponentPropsWithoutRef<'input'> & { readonly invalid?: boolean }
+>(({ className, invalid = false, ...rest }, ref) => (
+  <input
+    {...rest}
+    ref={ref}
+    aria-invalid={invalid || undefined}
+    className={cn(fieldClasses, className)}
+  />
+));
+WorkInput.displayName = 'WorkInput';

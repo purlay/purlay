@@ -216,8 +216,20 @@
 @utility glyph-ring {
   stroke-width: var(--stroke-marker);
 }
+@utility glyph-check {
+  stroke-width: var(--stroke-check-mark);
+}
+@utility glyph-light {
+  stroke-width: var(--stroke-icon-light);
+}
 @utility glyph-tick {
   stroke-width: var(--stroke-tick);
+}
+
+/* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
+@utility mark-hidden {
+  opacity: 0;
+  transform: scale(0.6);
 }
 
 /* A press, in the approved design: the control sinks a little while held (spec §4, 100ms). */
@@ -308,6 +320,68 @@
 
 @utility animate-fade-out {
   animation: fade-out var(--duration-exit) var(--easing-standard) forwards;
+}
+
+/*
+ * The Projects product's dialog (approved design, 2026-11-30): it settles from a hair smaller and a step lower, 150ms; its
+ * toast rises 12px in 220ms and sinks 8px as it fades in 150ms; a skeleton's shimmer runs left across it every 1.4s. All
+ * of them are tokens' lengths, so none moves under reduced motion (the shimmer stops: its duration is the motion token's).
+ */
+@keyframes work-dialog-in {
+  from {
+    transform: scale(0.98) translateY(var(--space-1));
+  }
+}
+
+@utility animate-work-dialog-in {
+  animation: work-dialog-in var(--duration-opening) var(--easing-enter);
+}
+
+@keyframes work-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3)) scale(0.98);
+  }
+}
+
+@keyframes work-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@utility animate-work-toast-in {
+  animation: work-toast-in var(--duration-panel) var(--easing-enter);
+}
+
+@utility animate-work-toast-out {
+  animation: work-toast-out var(--duration-opening) var(--easing-exit) forwards;
+}
+
+@keyframes work-shimmer {
+  from {
+    background-position: var(--shimmer-from);
+  }
+  to {
+    background-position: var(--shimmer-to);
+  }
+}
+
+/* The sweep is the design's own band (its stops and its 300% span), named once here as the skeleton's custom properties. */
+@utility skeleton-shimmer {
+  --shimmer-band: linear-gradient(
+    90deg,
+    var(--skeleton) 0 40%,
+    var(--skeleton-hi) 50%,
+    var(--skeleton) 60% 100%
+  );
+  --shimmer-span: 300% 100%;
+  --shimmer-from: 100% 0;
+  --shimmer-to: 0 0;
+  background-image: var(--shimmer-band);
+  background-size: var(--shimmer-span);
+  animation: work-shimmer var(--duration-shimmer) linear infinite;
 }
 
 /* A toast rises into its corner: it arrives where the eye is not, so it moves, a little, to be seen. */
@@ -432,12 +506,61 @@
   }
 }
 
+/*
+ * The Projects item panel (approved design, 2026-11-30): it slides in from the window's right edge, wholly off it at first,
+ * and leaves the same way; no fade. 0ms under reduced motion.
+ */
+@keyframes work-panel-in {
+  from {
+    transform: translateX(calc(100% + var(--space-6)));
+  }
+}
+
+@keyframes work-panel-out {
+  to {
+    transform: translateX(calc(100% + var(--space-6)));
+  }
+}
+
+@utility animate-work-panel-in {
+  animation: work-panel-in var(--duration-panel) var(--easing-enter);
+}
+
+@utility animate-work-panel-out {
+  animation: work-panel-out var(--duration-panel) var(--easing-exit) forwards;
+}
+
 @utility animate-panel-in {
   animation: panel-in var(--duration-panel) var(--easing-enter);
 }
 
 @utility animate-panel-out {
   animation: panel-out var(--duration-panel) var(--easing-exit) forwards;
+}
+
+/*
+ * The board's card (approved design, 2026-11-30): it settles where it was let go from a little larger, lifted, on the spring;
+ * a move the server refused slides it back from 16px where it was dropped. Both 0ms under reduced motion.
+ */
+@keyframes card-settle {
+  from {
+    transform: scale(1.03);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+@keyframes card-reject {
+  from {
+    transform: translateX(var(--space-4));
+  }
+}
+
+@utility animate-card-settle {
+  animation: card-settle var(--duration-layout) var(--easing-spring);
+}
+
+@utility animate-card-reject {
+  animation: card-reject var(--duration-layout) var(--easing-standard);
 }
 
 @utility animate-settle {

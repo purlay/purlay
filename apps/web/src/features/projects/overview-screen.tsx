@@ -9,8 +9,6 @@ import { useMembers } from '../../data/queries';
 import { itemInSearch, projectInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { ListSkeleton } from '../../ui/list-column';
-import { ErrorState, GlyphEmptyState } from '../../ui/states';
 import { useNav } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { useCanDelete } from './item-change';
@@ -22,6 +20,7 @@ import {
 } from './overview-query';
 import { ITEM_VIEWS } from './views/item-views';
 import { DensitySwitch } from './parts/density-switch';
+import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton, workButtonClasses } from './parts/work-button';
 
 /** New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button. */
@@ -77,7 +76,7 @@ export const OverviewScreen = (): React.JSX.Element => {
 
   const itemSection =
     openedItem === null ? null : (
-      <Suspense fallback={<ListSkeleton label={t('projects.opened.loading')} />}>
+      <Suspense fallback={<SkeletonRows label={t('projects.opened.loading')} rows={2} />}>
         <OpenedItem
           key={openedItem}
           itemId={openedItem}
@@ -117,11 +116,11 @@ export const OverviewScreen = (): React.JSX.Element => {
 
   let body: React.JSX.Element;
   if (overview.isPending) {
-    body = <ListSkeleton label={t('projects.overview.loading')} />;
+    body = <SkeletonRows label={t('projects.overview.loading')} className="mt-6" />;
   } else if (overview.isError && overview.data === undefined) {
     body = (
-      <ErrorState
-        framed
+      <WorkError
+        className="mt-6"
         title={t('projects.overview.error.title')}
         body={failure(overview.error)}
         retryLabel={t('common.retry')}
@@ -140,21 +139,21 @@ export const OverviewScreen = (): React.JSX.Element => {
         )}
         {itemSection}
         {allArchived ? (
-          <GlyphEmptyState
+          <WorkState
+            className="mt-6"
             glyph="archive"
-            tone="accent"
             title={t('projects.overview.allArchived.title')}
             body={t('projects.overview.allArchived.body')}
-            action={
+            actions={
               <WorkButton onClick={showArchived}>
                 {t('projects.overview.allArchived.show')}
               </WorkButton>
             }
           />
         ) : (
-          <GlyphEmptyState
-            glyph="table"
-            tone="accent"
+          <WorkState
+            className="mt-6"
+            glyph="overview"
             title={t('projects.overview.empty.title')}
             body={t('projects.overview.empty.body')}
           />
@@ -173,7 +172,9 @@ export const OverviewScreen = (): React.JSX.Element => {
           </Suspense>
         )}
         {itemSection}
-        <Suspense fallback={<ListSkeleton label={t('projects.overview.loading')} />}>
+        <Suspense
+          fallback={<SkeletonRows label={t('projects.overview.loading')} className="mt-6" />}
+        >
           <OverviewTable
             rows={rows}
             openedId={markedProject}

@@ -164,6 +164,8 @@ const SIZE = {
   sm: 'size-3-5 icon-stroke',
   md: 'size-icon-md icon-stroke',
   lg: 'size-icon-lg icon-stroke',
+  /** The art of an empty or failed state: 24px, a lighter line. */
+  xl: 'size-6 glyph-light',
 } as const;
 
 export type WorkGlyphSize = keyof typeof SIZE;

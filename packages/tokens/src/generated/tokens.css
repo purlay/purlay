@@ -633,9 +633,11 @@
   --space-15: 60px;
   --space-16: 64px;
   --space-20: 80px;
+  --space-22: 88px;
   --space-24: 96px;
   --space-28: 112px;
   --space-30: 120px;
+  --space-84: 336px;
   --radius-hair: 1px;
   --radius-bar: 3px;
   --radius-sm: 4px;
@@ -682,7 +684,7 @@
   --size-avatar-lg: 36px;
   --size-rail-item: 40px;
   --size-row: 32px;
-  --size-card-row: 80px;
+  --size-card-row: 170px;
   --size-board-column: 240px;
   --size-item-panel: 540px;
   --size-dialog-wide: 720px;
@@ -729,6 +731,20 @@
   --size-phone: 720px;
   --size-laptop: 1180px;
   --size-desk: 1360px;
+  --size-board-window: 640px;
+  --size-list-status: 128px;
+  --size-list-status-narrow: 124px;
+  --size-list-who: 148px;
+  --size-list-who-narrow: 44px;
+  --size-list-due: 96px;
+  --size-list-due-narrow: 92px;
+  --size-list-due-laptop: 88px;
+  --size-list-prio: 100px;
+  --size-list-prio-narrow: 92px;
+  --size-stage-head: 67px;
+  --size-stage-head-first: 55px;
+  --size-refusal: 72px;
+  --size-composer-field: 46px;
   --z-sticky: 10;
   --z-overlay: 20;
   --z-popover: 30;
@@ -741,6 +757,8 @@
   --stroke-icon-heavy: 1.75px;
   --stroke-check: 1.5px;
   --stroke-tick: 1.6px;
+  --stroke-check-mark: 2.25px;
+  --stroke-icon-light: 1.25px;
   --duration-collapse: 120ms;
   --duration-hover: 120ms;
   --duration-overlay: 150ms;
@@ -755,6 +773,7 @@
   --duration-layout: 240ms;
   --duration-celebrate: 3600ms;
   --duration-nudge: 200ms;
+  --duration-shimmer: 1400ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --easing-enter: cubic-bezier(0, 0, 0, 1);
   --easing-exit: cubic-bezier(0.3, 0, 1, 1);
@@ -935,6 +954,16 @@
   --text-meta-loose-leading: 1.6;
   --text-meta-loose-weight: var(--weight-normal);
   --text-meta-loose-tracking: 0em;
+  --text-card-line-family: var(--font-work);
+  --text-card-line-size: 12.5px;
+  --text-card-line-leading: 1.36;
+  --text-card-line-weight: var(--weight-normal);
+  --text-card-line-tracking: 0em;
+  --text-lede-family: var(--font-work);
+  --text-lede-size: 13.5px;
+  --text-lede-leading: 1.4815;
+  --text-lede-weight: var(--weight-normal);
+  --text-lede-tracking: 0em;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -953,5 +982,6 @@
     --duration-layout: 0ms;
     --duration-celebrate: 0ms;
     --duration-nudge: 0ms;
+    --duration-shimmer: 0ms;
   }
 }

@@ -25,11 +25,25 @@ import type { Schedule } from '../lib/schedule';
 import { browserSchedule } from '../lib/schedule';
 import { Button } from './button';
 import { IconButton } from './icon-button';
+import { cn } from './cn';
 
 /** Long enough to read a sentence and reach for Undo; short enough not to pile up. */
 export const TOAST_DURATION_MS = 6_000;
 
+/** The Projects product's toast (approved design, 2026-11-30): dark, bottom centre, at most three. */
+export const WORK_TOAST_MAX = 3;
+/** How long a Projects toast takes to sink away before it is gone (`duration-opening`; 0 is never waited on). */
+const WORK_TOAST_LEAVE_MS = 150;
+
 interface ToastInput {
+  /** `work`: the Projects product's dark toast at the bottom centre; chat's raised card otherwise. */
+  readonly look?: 'work';
+  /** A Projects toast's glyph or face at its start: decorative, the words say it. */
+  readonly lead?: React.ReactNode;
+  /** A Projects toast's second line, quieter. */
+  readonly detail?: string;
+  /** An error is said at once (`role="alert"`), its glyph in red. */
+  readonly tone?: 'info' | 'error';
   readonly title?: string;
   readonly tag?: string;
   readonly message: string;
@@ -39,6 +53,12 @@ interface ToastInput {
 }
 
 interface Toast {
+  readonly look?: 'work';
+  readonly lead?: React.ReactNode;
+  readonly detail?: string;
+  readonly tone?: 'info' | 'error';
+  /** A Projects toast on its way out: drawn sinking, then gone. */
+  readonly leaving?: boolean;
   readonly title?: string;
   readonly tag?: string;
   readonly id: number;
@@ -90,6 +110,10 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
             : { label: input.actionLabel, run: input.onAction };
         const toast: Toast = {
           id,
+          ...(input.look === undefined ? {} : { look: input.look }),
+          ...(input.lead === undefined ? {} : { lead: input.lead }),
+          ...(input.detail === undefined ? {} : { detail: input.detail }),
+          ...(input.tone === undefined ? {} : { tone: input.tone }),
           ...(input.title === undefined ? {} : { title: input.title }),
           ...(input.tag === undefined ? {} : { tag: input.tag }),
           message: input.message,
@@ -102,12 +126,32 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
             : [...state.toasts, toast],
         }));
         start(id);
+        // At most three Projects toasts at once: the oldest goes when a fourth comes.
+        if (toast.look === 'work') {
+          const work = get().toasts.filter(
+            (entry) => entry.look === 'work' && entry.leaving !== true,
+          );
+          for (const old of work.slice(0, Math.max(0, work.length - WORK_TOAST_MAX)))
+            get().dismiss(old.id);
+        }
         return id;
       },
       dismiss: (id): void => {
         stop(id);
         paused.delete(id);
-        set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
+        const toast = get().toasts.find((entry) => entry.id === id);
+        if (toast?.look === 'work' && toast.leaving !== true) {
+          set((state) => ({
+            toasts: state.toasts.map((entry) =>
+              entry.id === id ? { ...entry, leaving: true } : entry,
+            ),
+          }));
+          schedule(() => {
+            set((state) => ({ toasts: state.toasts.filter((entry) => entry.id !== id) }));
+          }, WORK_TOAST_LEAVE_MS);
+          return;
+        }
+        set((state) => ({ toasts: state.toasts.filter((entry) => entry.id !== id) }));
       },
       pause: (id): void => {
         paused.add(id);
@@ -152,6 +196,12 @@ export const useToast = (): UseToast => {
   return { show, dismiss };
 };
 
+const workStackClasses =
+  'pointer-events-none fixed inset-x-4 bottom-6 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
+
+const workToastClasses =
+  'work-type pointer-events-auto flex w-full items-start gap-2-5 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
+
 const toastClasses =
   'pointer-events-auto flex max-w-toast items-center gap-3 rounded-2xl border-hairline border-border-subtle bg-surface-100 py-2 pl-3 pr-2 text-body text-ink shadow-float animate-rise-in';
 
@@ -164,61 +214,113 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
   const store = useToastStore();
   const toasts = useStore(store, (state) => state.toasts);
   const { dismiss, pause, resume } = store.getState();
+  /** The clock stops while a toast is read: under the pointer or with focus in it. */
+  const reading = (id: number): React.HTMLAttributes<HTMLDivElement> => ({
+    onPointerEnter: (): void => {
+      pause(id);
+    },
+    onPointerLeave: (event): void => {
+      if (!event.currentTarget.contains(document.activeElement)) resume(id);
+    },
+    onFocus: (): void => {
+      pause(id);
+    },
+    onBlur: (event): void => {
+      if (
+        !event.currentTarget.contains(event.relatedTarget) &&
+        !event.currentTarget.matches(':hover')
+      )
+        resume(id);
+    },
+    onKeyDown: (event): void => {
+      if (event.key === 'Escape') dismiss(id);
+    },
+  });
   return (
-    <div
-      role="status"
-      className="pointer-events-none fixed bottom-16 left-4 right-4 z-toast flex flex-col items-start gap-2 max-narrow:bottom-4"
-    >
-      {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          className={toastClasses}
-          onPointerEnter={() => {
-            pause(toast.id);
-          }}
-          onPointerLeave={(event) => {
-            if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
-          }}
-          onFocus={() => {
-            pause(toast.id);
-          }}
-          onBlur={(event) => {
-            if (
-              !event.currentTarget.contains(event.relatedTarget) &&
-              !event.currentTarget.matches(':hover')
-            )
-              resume(toast.id);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') dismiss(toast.id);
-          }}
-        >
-          <span className="min-w-0 break-words">
-            {toast.title !== undefined && (
-              <strong className="block text-label">{toast.title}</strong>
-            )}
-            {toast.message}
-          </span>
-          {toast.action === null ? null : (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                toast.action?.run();
-                dismiss(toast.id);
-              }}
+    <>
+      <div
+        role="status"
+        className="pointer-events-none fixed bottom-16 left-4 right-4 z-toast flex flex-col items-start gap-2 max-narrow:bottom-4"
+      >
+        {toasts
+          .filter((toast) => toast.look !== 'work')
+          .map((toast) => (
+            <div key={toast.id} className={toastClasses} {...reading(toast.id)}>
+              <span className="min-w-0 break-words">
+                {toast.title !== undefined && (
+                  <strong className="block text-label">{toast.title}</strong>
+                )}
+                {toast.message}
+              </span>
+              {toast.action === null ? null : (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    toast.action?.run();
+                    dismiss(toast.id);
+                  }}
+                >
+                  {toast.action.label}
+                </Button>
+              )}
+              <IconButton
+                label={dismissLabel}
+                glyph="close"
+                onClick={() => {
+                  dismiss(toast.id);
+                }}
+              />
+            </div>
+          ))}
+      </div>
+      <div aria-live="polite" className={workStackClasses}>
+        {toasts
+          .filter((toast) => toast.look === 'work')
+          .map((toast) => (
+            <div
+              key={toast.id}
+              {...(toast.tone === 'error' ? { role: 'alert' } : {})}
+              className={cn(
+                workToastClasses,
+                toast.leaving === true ? 'animate-work-toast-out' : 'animate-work-toast-in',
+              )}
+              {...reading(toast.id)}
             >
-              {toast.action.label}
-            </Button>
-          )}
-          <IconButton
-            label={dismissLabel}
-            glyph="close"
-            onClick={() => {
-              dismiss(toast.id);
-            }}
-          />
-        </div>
-      ))}
-    </div>
+              {toast.lead === undefined ? null : (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'mt-hair inline-flex shrink-0',
+                    toast.tone === 'error' ? 'text-toast-danger' : 'text-toast-ink-muted',
+                  )}
+                >
+                  {toast.lead}
+                </span>
+              )}
+              <span className="min-w-0 flex-1 break-words">
+                {toast.title !== undefined && (
+                  <strong className="block font-semibold">{toast.title}</strong>
+                )}
+                {toast.message}
+                {toast.detail === undefined ? null : (
+                  <span className="block text-toast-ink-muted">{toast.detail}</span>
+                )}
+              </span>
+              {toast.action === null ? null : (
+                <button
+                  type="button"
+                  className="h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action hover:underline"
+                  onClick={() => {
+                    toast.action?.run();
+                    dismiss(toast.id);
+                  }}
+                >
+                  {toast.action.label}
+                </button>
+              )}
+            </div>
+          ))}
+      </div>
+    </>
   );
 };

@@ -58,6 +58,9 @@ const MAX_DURATION_MS = 300;
  * confetti fits.
  */
 const CELEBRATION_TOKEN = 'duration-celebrate';
+/** A loop that shows something is still on its way (a skeleton's shimmer): slow on purpose, and still under reduced motion. */
+const LOOP_TOKEN = 'duration-shimmer';
+const MAX_LOOP_MS = 2000;
 const isCelebration = (name: string): boolean =>
   name === CELEBRATION_TOKEN || name.startsWith(`${CELEBRATION_TOKEN}-`);
 const MAX_CELEBRATION_MS = 5000;
@@ -352,7 +355,11 @@ export const parseTokens = (raw: unknown): Parsed => {
     const { value } = token;
     const match = MS.exec(value);
     if (match === null) return `"${value}" is not a whole number of ms`;
-    const limit = isCelebration(token.name) ? MAX_CELEBRATION_MS : MAX_DURATION_MS;
+    const limit = isCelebration(token.name)
+      ? MAX_CELEBRATION_MS
+      : token.name === LOOP_TOKEN
+        ? MAX_LOOP_MS
+        : MAX_DURATION_MS;
     return Number(match[1]) <= limit
       ? undefined
       : `${value} is longer than the ${String(limit)}ms motion allows (UX §9)`;

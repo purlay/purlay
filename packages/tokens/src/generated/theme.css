@@ -179,9 +179,11 @@
   --spacing-15: var(--space-15);
   --spacing-16: var(--space-16);
   --spacing-20: var(--space-20);
+  --spacing-22: var(--space-22);
   --spacing-24: var(--space-24);
   --spacing-28: var(--space-28);
   --spacing-30: var(--space-30);
+  --spacing-84: var(--space-84);
 
   /* Radius */
 
@@ -250,6 +252,20 @@
   --height-sub-row: var(--size-sub-row);
   --height-composer: var(--size-composer);
   --container-tip: var(--size-tip);
+  --height-board-window: var(--size-board-window);
+  --container-list-status: var(--size-list-status);
+  --container-list-status-narrow: var(--size-list-status-narrow);
+  --container-list-who: var(--size-list-who);
+  --container-list-who-narrow: var(--size-list-who-narrow);
+  --container-list-due: var(--size-list-due);
+  --container-list-due-narrow: var(--size-list-due-narrow);
+  --container-list-due-laptop: var(--size-list-due-laptop);
+  --container-list-prio: var(--size-list-prio);
+  --container-list-prio-narrow: var(--size-list-prio-narrow);
+  --height-stage-head: var(--size-stage-head);
+  --height-stage-head-first: var(--size-stage-head-first);
+  --height-refusal: var(--size-refusal);
+  --height-composer-field: var(--size-composer-field);
   --breakpoint-narrow: 900px;
   --breakpoint-phone: 720px;
   --breakpoint-laptop: 1180px;
@@ -283,6 +299,7 @@
   --transition-duration-layout: var(--duration-layout);
   --transition-duration-celebrate: var(--duration-celebrate);
   --transition-duration-nudge: var(--duration-nudge);
+  --transition-duration-shimmer: var(--duration-shimmer);
   --ease-standard: var(--easing-standard);
   --ease-enter: var(--easing-enter);
   --ease-exit: var(--easing-exit);
@@ -570,6 +587,22 @@
   line-height: var(--text-meta-loose-leading);
   font-weight: var(--text-meta-loose-weight);
   letter-spacing: var(--text-meta-loose-tracking);
+}
+
+@utility text-card-line {
+  font-family: var(--text-card-line-family);
+  font-size: var(--text-card-line-size);
+  line-height: var(--text-card-line-leading);
+  font-weight: var(--text-card-line-weight);
+  letter-spacing: var(--text-card-line-tracking);
+}
+
+@utility text-lede {
+  font-family: var(--text-lede-family);
+  font-size: var(--text-lede-size);
+  line-height: var(--text-lede-leading);
+  font-weight: var(--text-lede-weight);
+  letter-spacing: var(--text-lede-tracking);
 }
 
 @utility rounded-hair {

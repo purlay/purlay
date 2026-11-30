@@ -13,14 +13,13 @@
  * This file is the module's chunk (`manifest.ts`): nothing the shell loads first imports it, and `budget:web` looks for
  * `PROJECTS_SCREEN` in the initial chunks.
  */
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
 import {
   useInfiniteQuery,
   type InfiniteData,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import type { WorkItemPage } from '@purlay/types';
-import { Icon } from '../../components/icon';
 import { useProjectsApi } from './projects-api';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
@@ -30,11 +29,8 @@ import { itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useArrivals } from '../../ui/arrival';
-import { Button } from '../../ui/button';
-import { ListColumn, ListFilter, ListSkeleton, ListHeader } from '../../ui/list-column';
-import { ErrorState, GlyphEmptyState } from '../../ui/states';
-import { TextField } from '../../ui/text-field';
-import { NavToggle } from '../shell/nav';
+import { ListFilter } from '../../ui/list-column';
+import { cn } from '../../ui/cn';
 import { useWorkspace } from '../shell/workspace';
 import { IssuesRedirect } from './issues-redirect';
 import { OverviewScreen } from './overview-screen';
@@ -49,6 +45,10 @@ import {
   type ItemViewProps,
 } from './views/item-views';
 import { ViewSwitch } from './views/view-tabs';
+import { FieldError, WorkInput, fieldLabelClasses } from './parts/work-field';
+import { WorkButton } from './parts/work-button';
+import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
+import { PageHead, WorkPage, pageTitleClasses } from './parts/work-page';
 
 // Its own chunk: only an address a link made (the find, a notice) asks for it.
 const OpenedItem = lazy(() => import('./opened-item'));
@@ -103,6 +103,8 @@ const NewWorkItem = (): React.JSX.Element => {
   const api = useProjectsApi();
   const change = useChange();
   const field = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
+  const reasonId = useId();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -112,7 +114,7 @@ const NewWorkItem = (): React.JSX.Element => {
     // The button stands level with the field, not with the foot of its column, so a reason appearing under the
     // field does not move it; on a narrow window they stack and the reason sits between them.
     <form
-      className="flex items-start gap-3 max-narrow:flex-col max-narrow:items-stretch"
+      className="mt-6 flex items-start gap-3 max-narrow:flex-col max-narrow:items-stretch"
       onSubmit={(event) => {
         event.preventDefault();
         if (titleProblem(title) !== null) {
@@ -141,27 +143,39 @@ const NewWorkItem = (): React.JSX.Element => {
       }}
     >
       <div className="min-w-0 flex-1">
-        <TextField
+        <label htmlFor={fieldId} className={cn(fieldLabelClasses, 'mt-0')}>
+          {t('projects.items.new.title')}
+        </label>
+        <WorkInput
           ref={field}
-          label={t('projects.items.new.title')}
+          id={fieldId}
           placeholder={t('projects.items.new.placeholder')}
           value={title}
           autoComplete="off"
-          {...(problem === null ? {} : { error: problem })}
+          invalid={problem !== null}
+          {...(problem === null ? {} : { 'aria-describedby': reasonId })}
           onChange={(event) => {
             setTitle(event.target.value);
             setRefused(false);
           }}
         />
+        {problem === null ? null : <FieldError id={reasonId}>{problem}</FieldError>}
       </div>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col">
         {/* As tall as the field's label, so the button lines up with the field itself. */}
-        <span aria-hidden="true" className="text-label max-narrow:hidden">
+        <span aria-hidden="true" className={cn(fieldLabelClasses, 'mt-0 max-narrow:hidden')}>
           &nbsp;
         </span>
-        <Button type="submit" variant="primary" glyph="add" busy={busy} disabled={title === ''}>
+        <WorkButton
+          type="submit"
+          tier="primary"
+          glyph="plus"
+          aria-busy={busy || undefined}
+          disabled={title === '' || busy}
+          className="h-input"
+        >
           {t('projects.items.new.add')}
-        </Button>
+        </WorkButton>
       </div>
     </form>
   );
@@ -199,11 +213,10 @@ export const NoProjectScreen = (): React.JSX.Element => {
 
   let content: ItemViewProps | React.ReactNode;
   if (query.isPending) {
-    content = <ListSkeleton label={t('projects.items.loading')} />;
+    content = <SkeletonRows label={t('projects.items.loading')} />;
   } else if (query.isError && query.data === undefined) {
     content = (
-      <ErrorState
-        framed
+      <WorkError
         title={t('projects.items.error.title')}
         body={describe(query.error)}
         retryLabel={t('common.retry')}
@@ -216,9 +229,8 @@ export const NoProjectScreen = (): React.JSX.Element => {
     content = null;
   } else if (items.length === 0) {
     content = (
-      <GlyphEmptyState
-        glyph="projects"
-        tone="accent"
+      <WorkState
+        glyph="tray"
         title={t(`projects.items.empty.${filter}`)}
         body={t('projects.items.empty.body')}
       />
@@ -236,24 +248,15 @@ export const NoProjectScreen = (): React.JSX.Element => {
   }
 
   return (
-    <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col bg-table-page">
-      <ListHeader>
-        <div data-header-title="" className="flex min-w-0 flex-1 items-center gap-2">
-          <NavToggle />
-          <span
-            aria-hidden="true"
-            className="inline-flex shrink-0 text-ink-subtle max-narrow:hidden"
-          >
-            <Icon name="task-list" size="lg" />
-          </span>
-          <h1 ref={heading} tabIndex={-1} className="whitespace-nowrap text-heading text-ink">
+    <div data-screen={PROJECTS_SCREEN} className="flex min-h-0 flex-1 flex-col">
+      <WorkPage title={t('projects.none.title')} className="flex flex-col gap-6">
+        <PageHead>
+          <h1 ref={heading} tabIndex={-1} className={pageTitleClasses}>
             {t('projects.none.title')}
           </h1>
-        </div>
-      </ListHeader>
-      <ListColumn ground="work">
+        </PageHead>
         {opened !== null && (
-          <Suspense fallback={<ListSkeleton label={t('projects.opened.loading')} />}>
+          <Suspense fallback={<SkeletonRows label={t('projects.opened.loading')} rows={2} />}>
             <OpenedItem
               key={opened}
               itemId={opened}
@@ -298,18 +301,18 @@ export const NoProjectScreen = (): React.JSX.Element => {
         />
         {query.hasNextPage && (
           <div className="flex justify-center">
-            <Button
-              variant="secondary"
-              busy={query.isFetchingNextPage}
+            <WorkButton
+              aria-busy={query.isFetchingNextPage || undefined}
+              disabled={query.isFetchingNextPage}
               onClick={() => {
                 void query.fetchNextPage();
               }}
             >
               {t('projects.items.more')}
-            </Button>
+            </WorkButton>
           </div>
         )}
-      </ListColumn>
+      </WorkPage>
     </div>
   );
 };
@@ -335,9 +338,9 @@ const NewProjectScreen = (): React.JSX.Element => {
 const Waiting = (): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-table-page p-6">
-      <ListSkeleton label={t('projects.work.loading')} />
-    </div>
+    <WorkPage title={t('projects.title')}>
+      <SkeletonRows label={t('projects.work.loading')} />
+    </WorkPage>
   );
 };
 

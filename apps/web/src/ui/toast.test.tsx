@@ -229,3 +229,67 @@ describe('the hooks', () => {
     expect(getByRole('status').textContent).toContain('Pasted');
   });
 });
+
+describe('a Projects toast (the approved design)', () => {
+  /** The provider with its toaster, and the show the page would call. */
+  const mount = (): {
+    readonly clock: ReturnType<typeof fakeSchedule>;
+    readonly container: HTMLElement;
+    readonly show: ReturnType<typeof useToast>['show'];
+  } => {
+    const clock = fakeSchedule();
+    let show: ReturnType<typeof useToast>['show'] = () => 0;
+    const Grab = (): null => {
+      show = useToast().show;
+      return null;
+    };
+    const { container } = render(
+      <ToastProvider schedule={clock.schedule}>
+        <Grab />
+        <Toaster dismissLabel="Dismiss" />
+      </ToastProvider>,
+    );
+    return { clock, container, show: (input) => show(input) };
+  };
+
+  test('stands apart from chat’s, at the bottom centre: its glyph, its words, a quieter line and one action', () => {
+    const { container, show } = mount();
+    const undo = mock(() => undefined);
+    act(() => {
+      show({
+        look: 'work',
+        lead: <svg data-lead="" />,
+        message: 'Moved IZM-24 to In review',
+        detail: 'Showing her value, Nov 20.',
+        actionLabel: 'Undo',
+        onAction: undo,
+      });
+    });
+    const stack = container.querySelector('[aria-live="polite"]');
+    expect(stack?.textContent).toBe('Moved IZM-24 to In reviewShowing her value, Nov 20.Undo');
+    expect(stack?.querySelector('[data-lead]')?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('');
+    fireEvent.click(stack?.querySelector('button') ?? container);
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  test('an error is said at once; a fourth takes the oldest away, which sinks before it is gone', () => {
+    const { clock, container, show } = mount();
+    act(() => {
+      show({ look: 'work', tone: 'error', message: 'Couldn’t save the status.' });
+    });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Couldn’t save');
+    act(() => {
+      for (const n of [2, 3, 4]) show({ look: 'work', message: `Toast ${String(n)}` });
+    });
+    const stack = (): Element[] => [
+      ...(container.querySelector('[aria-live="polite"]')?.children ?? []),
+    ];
+    expect(stack()).toHaveLength(4);
+    expect(stack()[0]?.className).toContain('animate-work-toast-out');
+    act(() => {
+      clock.advance(150);
+    });
+    expect(stack().map((toast) => toast.textContent)).toEqual(['Toast 2', 'Toast 3', 'Toast 4']);
+  });
+});

@@ -176,9 +176,11 @@ export const spacingTokens = [
   'space-15',
   'space-16',
   'space-20',
+  'space-22',
   'space-24',
   'space-28',
   'space-30',
+  'space-84',
 ] as const;
 
 export const radiusTokens = [
@@ -298,6 +300,20 @@ export const sizeTokens = [
   'size-phone',
   'size-laptop',
   'size-desk',
+  'size-board-window',
+  'size-list-status',
+  'size-list-status-narrow',
+  'size-list-who',
+  'size-list-who-narrow',
+  'size-list-due',
+  'size-list-due-narrow',
+  'size-list-due-laptop',
+  'size-list-prio',
+  'size-list-prio-narrow',
+  'size-stage-head',
+  'size-stage-head-first',
+  'size-refusal',
+  'size-composer-field',
 ] as const;
 
 export const zIndexTokens = [
@@ -316,6 +332,8 @@ export const borderWidthTokens = [
   'stroke-icon-heavy',
   'stroke-check',
   'stroke-tick',
+  'stroke-check-mark',
+  'stroke-icon-light',
 ] as const;
 
 export const durationTokens = [
@@ -333,6 +351,7 @@ export const durationTokens = [
   'duration-layout',
   'duration-celebrate',
   'duration-nudge',
+  'duration-shimmer',
 ] as const;
 
 export const easingTokens = [
@@ -377,6 +396,8 @@ export const textStyles = [
   'initials-lg',
   'fine-loose',
   'meta-loose',
+  'card-line',
+  'lede',
 ] as const;
 
 /** Every token that is a CSS custom property, by name (type styles are `text-*` utilities). */

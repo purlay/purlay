@@ -15,7 +15,9 @@ export type Movement =
   | 'panel-in'
   | 'panel-out'
   | 'settle'
-  | 'move-back';
+  | 'move-back'
+  | 'card-settle'
+  | 'card-reject';
 
 const CLASSES: Record<Movement, string> = {
   'step-in': 'animate-step-in',
@@ -27,6 +29,9 @@ const CLASSES: Record<Movement, string> = {
   'panel-out': 'animate-panel-out',
   settle: 'animate-settle',
   'move-back': 'animate-move-back',
+  // The board's card (approved Projects design): it settles lifted, and a refused move slides back from 16px.
+  'card-settle': 'animate-card-settle',
+  'card-reject': 'animate-card-reject',
 };
 
 /** The class that plays `movement`, or nothing under reduced motion. */

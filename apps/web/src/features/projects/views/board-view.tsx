@@ -1,26 +1,45 @@
 /**
- * A project's Board (design §6.17, §6.25; D-366): a column per status in the project's order, its cards by due date, each column
- * drawn in windows so one of 3 000 cards scrolls as one of 30. A card moves to another status by the browser's own drag and
- * drop or by its status menu, so nothing is drag-only; the move is shown at once, the card settling from where it was let go
- * (FLIP), and a refusal moves it back with the reason on it. A sub-item's card names what it is under.
- *
- * On a narrow window the board scrolls sideways inside its own region, never the page; on touch the status menu is the way.
+ * A project's Board (design §6.17, §6.25; D-366), as the approved design draws it (2026-11-30): a column per status in the
+ * project's order, 240–320px wide, headed by the status's pill and count, its cards by due date; a stage is the List's
+ * grouping and has no card here. A card moves to another status by dragging it (it lifts under the pointer, its place stays
+ * faint, a dashed place opens where it would land, it settles there on the spring), by its menu, or from the keyboard: the
+ * arrows walk the cards, a number key moves the focused card to that status, Enter opens it. A refused move slides back
+ * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
  */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
-import { Icon } from '../../../components/icon';
+import { itemKeyOf } from '@purlay/types';
+import { useQueryClient } from '@tanstack/react-query';
+import { useDescribeFailure } from '../../../data/failure';
+import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { projectItemHref } from '../../../router/project-addresses';
 import { cn } from '../../../ui/cn';
 import { layoutMotion, playFlip } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
-import { shortDay } from '../health-words';
+import { useToast } from '../../../ui/toast';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
+import { useCopier } from '../../content/content-ports';
+import { useWorkspace } from '../../shell/workspace';
+import { useDensity } from '../parts/density';
+import { BoardCard, type CardFacts } from '../parts/board-card';
+import { StatusGlyph, pillLook } from '../parts/pill';
+import { WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSeparator,
+} from '../parts/work-menu';
+import { isContainer } from '../project-work';
+import { useProjectsApi } from '../projects-api';
+import { titleProblem } from '../work-item-text';
 import type { ProjectViewProps, ProjectWork } from './project-views';
-import { Assignee, StatusMenu, glyphOf, useRowHeight } from './row-parts';
-
-/** What a drag carries: the item's id, under a type of the board's own so nothing else dropped here is taken for one. */
-const DRAG_TYPE = 'application/x-purlay-work-item';
+import { lookOf, useRowHeight } from './row-parts';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -32,109 +51,232 @@ const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };
 
-interface CardProps {
-  readonly work: ProjectWork;
-  readonly item: SnapshotItem;
-  readonly parent: SnapshotItem | undefined;
-  readonly attributes: React.HTMLAttributes<HTMLElement> & {
-    readonly tabIndex: 0 | -1;
-    readonly ref: (element: HTMLElement | null) => void;
-  };
-  readonly register: (element: HTMLElement | null) => void;
-  readonly onBeforeChange: () => void;
+/** How far the pointer must travel before a press becomes a drag: a click that wobbles stays a click. */
+const DRAG_SLOP = 6;
+/** The lifted card, as the design draws it: turned a little and a little larger. */
+const LIFT = 'rotate(1.6deg) scale(1.02)';
+/** The card's own place while it is carried: faint, so the column keeps its shape. */
+const LEFT_BEHIND = 0.35;
+
+interface Drag {
+  readonly itemId: string;
+  readonly from: string;
+  readonly dx: number;
+  readonly dy: number;
+  readonly width: number;
+  readonly height: number;
+  readonly x: number;
+  readonly y: number;
+  /** The status column under the pointer, and the place among its cards the card would take. */
+  readonly over: string | null;
+  readonly at: number;
 }
 
-const Card = ({
+/** What a card says beyond its own fields: its key, what it is in, its sub-items, its assignee. */
+const useFacts = (work: ProjectWork): ((item: SnapshotItem) => CardFacts) => {
+  const { t } = useI18n();
+  return useMemo(() => {
+    const byId = new Map(work.items.map((item) => [item.id, item]));
+    const children = new Map<string, SnapshotItem[]>();
+    for (const item of work.items) {
+      if (item.parentId === null) continue;
+      const list = children.get(item.parentId) ?? [];
+      list.push(item);
+      children.set(item.parentId, list);
+    }
+    const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
+    return (item) => {
+      const parent = item.parentId === null ? undefined : byId.get(item.parentId);
+      const sub = parent !== undefined && !isContainer(work.project, parent);
+      let stage: SnapshotItem | undefined = parent;
+      while (stage !== undefined && !isContainer(work.project, stage)) {
+        stage = stage.parentId === null ? undefined : byId.get(stage.parentId);
+      }
+      const kids = children.get(item.id) ?? [];
+      const person =
+        item.assigneeId === null
+          ? undefined
+          : work.members.find((member) => member.user.id === item.assigneeId)?.user;
+      return {
+        key: keyOf(item),
+        within:
+          parent === undefined
+            ? null
+            : sub
+              ? t('projects.board.under', { key: keyOf(parent), title: parent.title })
+              : (stage?.title ?? null),
+        subItems:
+          kids.length === 0
+            ? null
+            : { done: kids.filter((kid) => kid.state === 'done').length, total: kids.length },
+        sub,
+        assignee:
+          person === undefined ? null : { name: person.displayName, username: person.username },
+      };
+    };
+  }, [work.items, work.members, work.project, t]);
+};
+
+/** A card's menu: open it, copy its link, and the statuses it can move to, each with its number key. */
+const CardMenu = ({
   work,
   item,
-  parent,
-  attributes,
-  register,
-  onBeforeChange,
-}: CardProps): React.JSX.Element => {
-  const { t, locale } = useI18n();
-  const reduced = useReducedMotion();
-  const noted = work.notes.get(item.id);
-  const late = item.state === 'open' && item.dueOn !== null && item.dueOn < work.today;
-  const movingBack = work.movingBack.has(item.id);
+  facts,
+  onMove,
+}: {
+  readonly work: ProjectWork;
+  readonly item: SnapshotItem;
+  readonly facts: CardFacts;
+  readonly onMove: (to: ProjectStatus) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const copy = useCopier();
   return (
-    <div
-      {...attributes}
-      role="row"
-      aria-selected={work.openId === item.id}
-      draggable
-      onDragStart={(event) => {
-        event.dataTransfer.setData(DRAG_TYPE, item.id);
-        event.dataTransfer.effectAllowed = 'move';
-      }}
-      onClick={() => {
-        work.open(item.id);
-      }}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget || event.key !== 'Enter') return;
-        event.preventDefault();
-        work.open(item.id);
-      }}
-      className={cn(attributes.className, 'px-2 pb-2 outline-none')}
+    <WorkMenu
+      align="end"
+      label={t('projects.board.cardMenu', { key: facts.key })}
+      trigger={
+        <WorkIconButton
+          glyph="more"
+          size="xs"
+          className="opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+          label={t('projects.board.cardMenu', { key: facts.key })}
+          tabIndex={-1}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+          }}
+        />
+      }
     >
-      <div
-        ref={register}
-        role="gridcell"
-        onAnimationEnd={() => {
-          if (movingBack) work.movedBack(item.id);
+      <WorkMenuItem
+        glyph="arrow-right"
+        shortcut="↵"
+        onSelect={() => {
+          work.open(item.id);
         }}
-        className={cn(
-          'flex h-full cursor-grab flex-col justify-between gap-1 rounded-lg border-hairline bg-table-head px-3 py-2 shadow-card transition-colors duration-hover ease-standard hover:bg-table-hover active:cursor-grabbing',
-          work.openId === item.id ? 'border-accent' : 'border-table-border',
-          noted?.refused === true && 'border-danger',
-          movingBack && movementClass('move-back', reduced),
-        )}
       >
-        <span className="flex min-w-0 items-start gap-2">
-          <span aria-hidden="true" className="mt-0 inline-flex shrink-0 text-ink-muted">
-            <Icon name={glyphOf(work, item)} size="sm" />
-          </span>
-          <span
-            className={cn(
-              'line-clamp-2 min-w-0 text-label wrap-anywhere',
-              item.state === 'done' ? 'text-ink-muted line-through' : 'text-ink',
-            )}
+        {t('projects.board.open')}
+      </WorkMenuItem>
+      <WorkMenuItem
+        glyph="link"
+        onSelect={() => {
+          copy(
+            new URL(
+              projectItemHref(workspace.slug, work.project.id, item.id),
+              window.location.origin,
+            ).href,
+            t('rowMenu.linkCopied'),
+          );
+        }}
+      >
+        {t('rowMenu.copyLink')}
+      </WorkMenuItem>
+      <WorkMenuSeparator />
+      <WorkMenuLabel>{t('projects.board.moveTo')}</WorkMenuLabel>
+      {work.project.statuses.map((status, index) => {
+        const look = lookOf(work, status.id);
+        return (
+          <WorkMenuChoice
+            key={status.id}
+            checked={status.id === item.statusId}
+            {...(index < 9 ? { shortcut: String(index + 1) } : {})}
+            mark={<StatusGlyph shape={look.shape} size="sm" className={DOT[look.hue]} />}
+            onSelect={() => {
+              if (status.id !== item.statusId) onMove(status);
+            }}
           >
-            {item.title}
-          </span>
-        </span>
-        <span className="flex min-w-0 items-center gap-2 text-caption text-ink-muted">
-          {noted !== undefined ? (
-            <span
-              className={cn('min-w-0 flex-1 truncate', noted.refused && 'text-table-danger-text')}
-              title={noted.words}
-            >
-              {noted.words}
-            </span>
-          ) : (
-            <span className="min-w-0 flex-1 truncate">
-              {parent === undefined ? null : t('projects.board.under', { title: parent.title })}
-            </span>
-          )}
-          {item.dueOn !== null && (
-            <span
-              className={cn('shrink-0 tabular-nums', late && 'font-medium text-table-danger-text')}
-            >
-              {late
-                ? t('projects.work.dueLate', { date: shortDay(locale, item.dueOn) })
-                : shortDay(locale, item.dueOn)}
-            </span>
-          )}
-          <Assignee work={work} item={item} named={false} />
-          <StatusMenu
-            work={work}
-            item={item}
-            tabIndex={attributes.tabIndex}
-            onBeforeChange={onBeforeChange}
-          />
-        </span>
-      </div>
-    </div>
+            {status.name}
+          </WorkMenuChoice>
+        );
+      })}
+    </WorkMenu>
+  );
+};
+
+const DOT = {
+  red: 'text-pill-red-dot',
+  amber: 'text-pill-amber-dot',
+  green: 'text-pill-green-dot',
+  blue: 'text-pill-blue-dot',
+  violet: 'text-pill-violet-dot',
+  neutral: 'text-pill-neutral-dot',
+} as const;
+
+/** The new item a column's Add item opens: a title and Enter, made in this status; Escape lets it go. */
+const AddCard = ({
+  work,
+  status,
+  onDone,
+}: {
+  readonly work: ProjectWork;
+  readonly status: ProjectStatus;
+  readonly onDone: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { show } = useToast();
+  const describe = useDescribeFailure();
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="flex h-9 items-center gap-1-5 rounded-md bg-table-surface px-2 shadow-title-focus-inset"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy || titleProblem(title) !== null) return;
+        setBusy(true);
+        api
+          .createWorkItem(workspace.id, {
+            title: title.trim(),
+            projectId: work.project.id,
+            statusId: status.id,
+          })
+          .then(async () => {
+            setTitle('');
+            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+          })
+          .catch((failure: unknown) => {
+            show({ message: `${t('projects.board.addFailed')} ${describe(failure)}` });
+          })
+          .finally(() => {
+            setBusy(false);
+          });
+      }}
+    >
+      <WorkGlyph name="task" className="text-ink-tertiary" />
+      <label className="min-w-0 flex-1">
+        <VisuallyHidden>{t('projects.board.addTitle')}</VisuallyHidden>
+        <input
+          ref={(input) => {
+            // A field that opens on the person's own press takes the focus it was opened for.
+            input?.focus();
+          }}
+          value={title}
+          autoComplete="off"
+          aria-busy={busy}
+          placeholder={t('projects.board.addPlaceholder')}
+          onChange={(event) => {
+            setTitle(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              onDone();
+            }
+          }}
+          onBlur={() => {
+            if (title.trim() === '') onDone();
+          }}
+          className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+        />
+      </label>
+    </form>
   );
 };
 
@@ -142,9 +284,9 @@ interface ColumnProps {
   readonly work: ProjectWork;
   readonly status: ProjectStatus;
   readonly cards: readonly SnapshotItem[];
-  readonly register: (itemId: string, element: HTMLElement | null) => void;
-  readonly onDrop: (itemId: string, to: ProjectStatus, at: DOMRect | null) => void;
-  readonly onBeforeChange: (itemId: string) => void;
+  readonly drag: Drag | null;
+  readonly body: (element: HTMLElement | null) => void;
+  readonly renderCard: (card: SnapshotItem, fixed: boolean) => React.ReactNode;
   readonly handle: (element: WindowedRowsHandle | null) => void;
 }
 
@@ -152,75 +294,101 @@ const Column = ({
   work,
   status,
   cards,
-  register,
-  onDrop,
-  onBeforeChange,
+  drag,
+  body,
+  renderCard,
   handle,
 }: ColumnProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const rowHeight = useRowHeight('--size-card-row', '--size-card-row');
-  const [over, setOver] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const look = lookOf(work, status.id);
   const label = t('projects.board.column', { status: status.name, count: cards.length });
+  const over = drag !== null && drag.over === status.id && drag.from !== status.id;
+  const windowed = cards.length >= WINDOW_ALL_BELOW;
+  const placeholder =
+    over && !windowed ? (
+      <div
+        key="placeholder"
+        aria-hidden="true"
+        style={{ height: drag.height }}
+        className="shrink-0 rounded-xl border-check border-dashed border-drop-edge bg-accent-soft"
+      />
+    ) : null;
   return (
     <section
       aria-label={label}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        setOver(false);
-        const itemId = event.dataTransfer.getData(DRAG_TYPE);
-        if (itemId === '') return;
-        event.preventDefault();
-        onDrop(itemId, status, null);
-      }}
-      className={cn(
-        'flex w-board-column shrink-0 flex-col rounded-xl border-hairline transition-colors duration-feedback ease-standard',
-        over
-          ? 'border-accent bg-table-selected'
-          : 'border-table-border bg-table-surface shadow-card',
-      )}
+      data-board-column={status.id}
+      className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col rounded-xl max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
     >
-      <header className="flex h-header shrink-0 items-center gap-2 px-3 text-label text-ink">
-        <Icon name={status.category === 'done' ? 'task-done' : 'task-open'} size="sm" />
-        <span className="min-w-0 truncate font-semibold">{status.name}</span>
-        <span className="text-ink-muted tabular-nums">{format.number(cards.length)}</span>
+      <header className="flex h-10 items-center gap-2 pr-1 pl-0-5">
+        <span className={pillLook(look.hue, 'md')}>
+          <StatusGlyph shape={look.shape} />
+          {status.name}
+        </span>
+        <span className="text-meta-loose font-medium text-ink-tertiary tabular-nums">
+          {format.number(cards.length)}
+        </span>
+        <WorkIconButton
+          glyph="plus"
+          size="sm"
+          className="ml-auto"
+          label={t('projects.board.addTo', { status: status.name })}
+          onClick={() => {
+            setAdding(true);
+          }}
+        />
       </header>
-      <div className="min-h-0 flex-1">
-        {cards.length === 0 ? (
-          <p className="px-3 py-2 text-caption text-ink-muted">{t('projects.board.empty')}</p>
+      <div
+        ref={body}
+        className={cn(
+          'flex min-h-30 flex-col gap-2 rounded-xl px-0-5 pt-1 pb-3 transition-colors duration-hover ease-standard',
+          over && 'bg-accent-soft',
+        )}
+      >
+        {windowed ? (
+          <div className="h-board-window">
+            <WindowedRows
+              label={label}
+              rows={cards}
+              rowHeight={rowHeight}
+              handle={handle}
+              rowKey={(card) => card.id}
+              renderRow={(card, attributes) => (
+                <div {...attributes} role="row" className={cn(attributes.className, 'pb-2')}>
+                  {renderCard(card, true)}
+                </div>
+              )}
+            />
+          </div>
         ) : (
-          <WindowedRows
-            label={label}
-            rows={cards}
-            rowHeight={rowHeight}
-            handle={handle}
-            rowKey={(card) => card.id}
-            renderRow={(card, attributes) => (
-              <Card
-                work={work}
-                item={card}
-                parent={
-                  card.parentId === null
-                    ? undefined
-                    : work.items.find((each) => each.id === card.parentId)
-                }
-                attributes={attributes}
-                register={(element) => {
-                  register(card.id, element);
-                }}
-                onBeforeChange={() => {
-                  onBeforeChange(card.id);
-                }}
-              />
-            )}
+          <div role="list" aria-label={label} className="flex flex-col gap-2">
+            {cards.map((card, index) => [
+              drag !== null && over && drag.at === index ? placeholder : null,
+              renderCard(card, false),
+            ])}
+            {over && drag.at >= cards.length ? placeholder : null}
+          </div>
+        )}
+        {adding ? (
+          <AddCard
+            work={work}
+            status={status}
+            onDone={() => {
+              setAdding(false);
+            }}
           />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(true);
+            }}
+            className="flex h-9 items-center gap-1-5 rounded-md px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink"
+          >
+            <WorkGlyph name="plus" />
+            {t('projects.board.addItem')}
+          </button>
         )}
       </div>
     </section>
@@ -228,70 +396,349 @@ const Column = ({
 };
 
 const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const { show } = useToast();
   const reduced = useReducedMotion();
+  const density = useDensity();
+  const facts = useFacts(work);
+  const statuses = work.project.statuses;
   const columns = useMemo(() => {
-    const by = new Map<string, SnapshotItem[]>(
-      work.project.statuses.map((status) => [status.id, []]),
-    );
-    for (const item of work.items) by.get(item.statusId)?.push(item);
+    const by = new Map<string, SnapshotItem[]>(statuses.map((status) => [status.id, []]));
+    for (const item of work.items) {
+      // A stage is the List's grouping, closed at its gate: it has no card here.
+      if (isContainer(work.project, item)) continue;
+      by.get(item.statusId)?.push(item);
+    }
     for (const cards of by.values()) cards.sort(byDue);
     return by;
-  }, [work.items, work.project.statuses]);
+  }, [work.items, work.project, statuses]);
 
   const cards = useRef(new Map<string, HTMLElement>());
+  const bodies = useRef(new Map<string, HTMLElement>());
   const handles = useRef(new Map<string, WindowedRowsHandle>());
+  const [focused, setFocused] = useState<string | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [settling, setSettling] = useState<string | null>(null);
+  const press = useRef<{ itemId: string; x: number; y: number; box: DOMRect } | null>(null);
+  const dragged = useRef(false);
   // The box a card left from, played to where it lands once it is drawn there.
   const from = useRef<{ readonly itemId: string; readonly box: DOMRect } | null>(null);
   useLayoutEffect(() => {
     const leaving = from.current;
     if (leaving === null) return;
     const element = cards.current.get(leaving.itemId);
-    if (element === undefined || !element.isConnected) return;
+    if (!element?.isConnected) return;
     from.current = null;
     playFlip(new Map([[element, leaving.box]]), layoutMotion(reduced));
   });
 
-  const remember = (itemId: string): void => {
+  // A refused move: said in a toast once, as it starts back; with less motion there is no slide to wait for.
+  const told = useRef(new Set<string>());
+  useEffect(() => {
+    for (const itemId of work.movingBack) {
+      if (told.current.has(itemId)) continue;
+      told.current.add(itemId);
+      const note = work.notes.get(itemId);
+      if (note !== undefined) show({ message: note.words });
+      if (reduced) work.movedBack(itemId);
+    }
+    for (const itemId of told.current)
+      if (!work.movingBack.has(itemId)) told.current.delete(itemId);
+  }, [work, reduced, show]);
+
+  const remember = (itemId: string, box?: DOMRect): void => {
     const element = cards.current.get(itemId);
-    if (element !== undefined) from.current = { itemId, box: element.getBoundingClientRect() };
+    const at = box ?? element?.getBoundingClientRect();
+    if (at !== undefined) from.current = { itemId, box: at };
   };
 
-  work.focusItem.current = (itemId) => {
-    const item = work.items.find((each) => each.id === itemId);
-    const at = item === undefined ? -1 : (columns.get(item.statusId)?.indexOf(item) ?? -1);
-    if (item !== undefined && at !== -1) handles.current.get(item.statusId)?.focusRow(at);
+  const move = (item: SnapshotItem, to: ProjectStatus, box?: DOMRect): void => {
+    const was = statuses.find((status) => status.id === item.statusId);
+    remember(item.id, box);
+    setSettling(item.id);
+    work.change(item, { statusId: to.id, state: to.category }, { status: to.id });
+    const key = itemKeyOf(work.project.key, item.number);
+    show({
+      message: t('projects.board.movedTo', { key, status: to.name }),
+      ...(was === undefined
+        ? {}
+        : {
+            actionLabel: t('projects.board.undo'),
+            onAction: (): void => {
+              const now = work.items.find((each) => each.id === item.id) ?? item;
+              work.change(
+                { ...now, statusId: to.id, state: to.category },
+                { statusId: was.id, state: was.category },
+                { status: was.id },
+              );
+            },
+          }),
+    });
   };
+
+  work.focusItem.current = (itemId): void => {
+    const item = work.items.find((each) => each.id === itemId);
+    if (item === undefined) return;
+    const column = columns.get(item.statusId) ?? [];
+    if (column.length >= WINDOW_ALL_BELOW) {
+      handles.current.get(item.statusId)?.focusRow(column.indexOf(item));
+      return;
+    }
+    setFocused(itemId);
+    cards.current.get(itemId)?.focus();
+  };
+
+  // The roving tab stop: the focused card, or the first card of the board.
+  const firstCard = statuses
+    .map((status) => columns.get(status.id)?.[0])
+    .find((card) => card !== undefined);
+  const tabStop =
+    focused !== null && work.items.some((item) => item.id === focused)
+      ? focused
+      : (firstCard?.id ?? null);
+
+  const focusAt = (statusIndex: number, index: number): void => {
+    const status = statuses[statusIndex];
+    if (status === undefined) return;
+    const column = columns.get(status.id) ?? [];
+    const card = column[Math.min(index, column.length - 1)];
+    if (card === undefined) return;
+    setFocused(card.id);
+    cards.current.get(card.id)?.focus();
+  };
+
+  const onKey = (event: React.KeyboardEvent<HTMLElement>, item: SnapshotItem): void => {
+    if (event.target !== event.currentTarget) return;
+    const statusIndex = statuses.findIndex((status) => status.id === item.statusId);
+    const index = (columns.get(item.statusId) ?? []).indexOf(item);
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      work.open(item.id);
+      return;
+    }
+    const step: Readonly<Record<string, () => void>> = {
+      ArrowDown: () => {
+        focusAt(statusIndex, index + 1);
+      },
+      ArrowUp: () => {
+        focusAt(statusIndex, Math.max(0, index - 1));
+      },
+      ArrowRight: () => {
+        focusAt(statusIndex + 1, index);
+      },
+      ArrowLeft: () => {
+        focusAt(statusIndex - 1, index);
+      },
+    };
+    const go = step[event.key];
+    if (go !== undefined) {
+      event.preventDefault();
+      go();
+      return;
+    }
+    // A number moves the card to that status, as its menu's keys say.
+    if (/^[1-9]$/.test(event.key)) {
+      const to = statuses[Number(event.key) - 1];
+      if (to === undefined || to.id === item.statusId) return;
+      event.preventDefault();
+      move(item, to);
+    }
+  };
+
+  /** Where the pointer is over the board: the column under it, and the place among its cards. */
+  const placeAt = (x: number, y: number, itemId: string): { over: string | null; at: number } => {
+    for (const [statusId, element] of bodies.current) {
+      const box = element.getBoundingClientRect();
+      if (x < box.left || x > box.right) continue;
+      const column = (columns.get(statusId) ?? []).filter((card) => card.id !== itemId);
+      const at = column.findIndex((card) => {
+        const cardBox = cards.current.get(card.id)?.getBoundingClientRect();
+        return cardBox !== undefined && y < cardBox.top + cardBox.height / 2;
+      });
+      return { over: statusId, at: at === -1 ? column.length : at };
+    }
+    return { over: null, at: 0 };
+  };
+
+  // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the card too.
+  useEffect(() => {
+    const onMove = (event: PointerEvent): void => {
+      const pressed = press.current;
+      if (pressed === null) return;
+      if (drag === null) {
+        if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_SLOP) return;
+        const item = work.items.find((each) => each.id === pressed.itemId);
+        if (item === undefined) return;
+        dragged.current = true;
+        setDrag({
+          itemId: item.id,
+          from: item.statusId,
+          dx: pressed.x - pressed.box.left,
+          dy: pressed.y - pressed.box.top,
+          width: pressed.box.width,
+          height: pressed.box.height,
+          x: event.clientX,
+          y: event.clientY,
+          ...placeAt(event.clientX, event.clientY, item.id),
+        });
+        return;
+      }
+      setDrag({
+        ...drag,
+        x: event.clientX,
+        y: event.clientY,
+        ...placeAt(event.clientX, event.clientY, drag.itemId),
+      });
+    };
+    const onUp = (): void => {
+      press.current = null;
+      if (drag === null) return;
+      const item = work.items.find((each) => each.id === drag.itemId);
+      const to = statuses.find((status) => status.id === drag.over);
+      setDrag(null);
+      if (item === undefined) return;
+      if (to === undefined || to.id === item.statusId) {
+        // Let go where it came from, or off the board: it settles back into its place.
+        remember(item.id, new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height));
+        setSettling(item.id);
+        return;
+      }
+      move(item, to, new DOMRect(drag.x - drag.dx, drag.y - drag.dy, drag.width, drag.height));
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || drag === null) return;
+      press.current = null;
+      setDrag(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('keydown', onKeyDown);
+    return (): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  });
+
+  const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
+    const cardFacts = facts(card);
+    const movingBack = work.movingBack.has(card.id);
+    return (
+      <BoardCard
+        key={card.id}
+        ref={(element) => {
+          if (element === null) cards.current.delete(card.id);
+          else cards.current.set(card.id, element);
+        }}
+        role={fixed ? 'gridcell' : 'listitem'}
+        aria-label={t('projects.board.card', { key: cardFacts.key, title: card.title })}
+        tabIndex={card.id === tabStop ? 0 : -1}
+        item={card}
+        facts={cardFacts}
+        today={work.today}
+        fixed={fixed}
+        compact={density === 'compact'}
+        chosen={work.openId === card.id}
+        note={work.notes.get(card.id)}
+        {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
+        onFocus={() => {
+          setFocused(card.id);
+        }}
+        onKeyDown={(event) => {
+          onKey(event, card);
+        }}
+        onPointerDown={(event) => {
+          // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's.
+          if (event.button !== 0 || event.pointerType === 'touch') return;
+          if (event.target instanceof Element && event.target.closest('button') !== null) return;
+          dragged.current = false;
+          press.current = {
+            itemId: card.id,
+            x: event.clientX,
+            y: event.clientY,
+            box: event.currentTarget.getBoundingClientRect(),
+          };
+        }}
+        onClick={() => {
+          if (dragged.current) {
+            dragged.current = false;
+            return;
+          }
+          work.open(card.id);
+        }}
+        onAnimationEnd={() => {
+          if (movingBack) work.movedBack(card.id);
+          if (settling === card.id) setSettling(null);
+        }}
+        className={cn(
+          movingBack
+            ? movementClass('card-reject', reduced)
+            : settling === card.id && drag === null && movementClass('card-settle', reduced),
+        )}
+        menu={
+          <CardMenu
+            work={work}
+            item={card}
+            facts={cardFacts}
+            onMove={(to) => {
+              move(card, to);
+            }}
+          />
+        }
+      />
+    );
+  };
+
+  const lifted = drag === null ? undefined : work.items.find((item) => item.id === drag.itemId);
 
   return (
     <div
       role="region"
       aria-label={label}
-      className="flex min-h-0 flex-1 gap-3 overflow-x-auto overscroll-x-contain pb-4"
+      className={cn(
+        'relative mt-4 flex min-h-board-min items-start gap-4 overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        drag !== null && 'cursor-grabbing select-none',
+      )}
     >
-      {work.project.statuses.map((status) => (
+      {statuses.map((status) => (
         <Column
           key={status.id}
           work={work}
           status={status}
           cards={columns.get(status.id) ?? []}
-          register={(itemId, element) => {
-            if (element === null) cards.current.delete(itemId);
-            else cards.current.set(itemId, element);
+          drag={drag}
+          body={(element) => {
+            if (element === null) bodies.current.delete(status.id);
+            else bodies.current.set(status.id, element);
           }}
           handle={(element) => {
             if (element === null) handles.current.delete(status.id);
             else handles.current.set(status.id, element);
           }}
-          onBeforeChange={remember}
-          onDrop={(itemId, to) => {
-            const item = work.items.find((each) => each.id === itemId);
-            if (item === undefined || item.statusId === to.id) return;
-            // Played by FLIP from where it was let go, on the spring: the settle is the curve's overshoot.
-            remember(itemId);
-            work.change(item, { statusId: to.id, state: to.category }, { status: to.id });
-          }}
+          renderCard={renderCard}
         />
       ))}
+      {drag !== null && lifted !== undefined ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 left-0 z-popover"
+          style={{
+            width: drag.width,
+            transform: `translate(${String(drag.x - drag.dx)}px, ${String(drag.y - drag.dy)}px)${reduced ? '' : ` ${LIFT}`}`,
+          }}
+        >
+          <BoardCard
+            item={lifted}
+            facts={facts(lifted)}
+            today={work.today}
+            compact={density === 'compact'}
+            menu={null}
+            className="cursor-grabbing border-table-border shadow-lift"
+          />
+        </div>
+      ) : null}
     </div>
   );
 };

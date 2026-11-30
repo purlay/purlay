@@ -1,6 +1,7 @@
 /**
  * The sidebar (`UX.md` §2, D-110): the workspace's name, which opens the workspace menu, the way into the palette, the channels,
- * the people, and — at the foot — who you are, which opens the account menu (D-124).
+ * the people, and — at the foot — who you are, which opens the account menu (D-124). While a screen of a module with a sidebar of
+ * its own is open (Projects), the column between the band and the account row is that module's (design §6.10).
  *
  * Flat, `w-sidebar` wide, in the navigation tone it shares with the rail, and divided from the
  * conversation by one hairline. Sections scroll together when there are more channels than the
@@ -19,10 +20,13 @@ import { JumpField } from '../chat/sidebar/jump-field';
 import { PeopleList } from '../chat/sidebar/people-list';
 import { SidebarOptions } from '../chat/sidebar/sidebar-options';
 import { SidebarPreferencesProvider } from '../chat/sidebar/preferences-context';
-import { useSession } from '../session/session';
+import { useModules, useSession } from '../session/session';
 import { useWorkspace } from './workspace';
 import { WorkspaceMenu } from '../chat/sidebar/workspace-menu';
 import { useRoute } from '../../router/router-provider';
+import { isModuleMatch, moduleOf } from '../../router/routes';
+import { sidebarModule } from '../../modules/registry';
+import { ModuleSidebar } from './module-sidebar';
 import { LazySettingsNav } from '../settings/load';
 import { AccountMenu } from './account-menu';
 import { WhenRun } from './module-gate';
@@ -37,8 +41,13 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
   const { match } = useRoute();
   const { user } = useSession();
   const { workspace } = useWorkspace();
+  const modules = useModules();
   // While a settings page is open, the column lists the settings' pages instead (D-146).
   const settings = match.name === 'settings' || match.name === 'settingsHome';
+  // A module's screen draws the module's own sidebar where it has one (design §6.10).
+  const own = settings
+    ? null
+    : sidebarModule(isModuleMatch(match) ? moduleOf(match.name) : null, modules);
   return (
     <aside
       aria-label={t('sidebar.label')}
@@ -49,6 +58,13 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
     >
       {settings ? (
         <LazySettingsNav />
+      ) : own !== null ? (
+        <>
+          <div className="flex h-header shrink-0 items-center gap-1 border-b-hairline border-nav-border px-2">
+            <WorkspaceMenu />
+          </div>
+          <ModuleSidebar module={own} />
+        </>
       ) : (
         // Remounted for each person and workspace, so one's folds are never drawn in another (D-195).
         <SidebarPreferencesProvider

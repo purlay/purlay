@@ -1,12 +1,13 @@
 /**
- * What the projects module tells the shell (D-250, D-364): the items with no project — every issue among them — at one
- * route, the address the issues screen had redirecting there, one place on the rail and in the palette. Data only — the
- * screens are behind `load`, and nothing else imports them.
+ * What the projects module tells the shell (D-250, D-364): the Overview, its front door; the items with no project — every
+ * issue among them — and the address the issues screen had redirecting there; its door on the rail, its own sidebar and its
+ * places in the palette. Data only — the screens are behind `load`, the sidebar behind its own, and nothing else imports them.
  */
 import { PROJECTS_AUDIT_ACTIONS, PROJECTS_HISTORICAL_AUDIT_ACTIONS } from '@purlay/types';
 import { defineModule, type ModuleScreens } from '../../modules/manifest';
 
 const routes = {
+  projectsOverview: '/w/:slug/projects',
   projectsNone: '/w/:slug/projects/none',
   issuesRedirect: '/w/:slug/issues',
 } as const;
@@ -19,8 +20,16 @@ export const projects = defineModule({
   load: () => import('./no-project-screen'),
   waiting: 'plain',
   routes,
-  rail: [{ route: 'projectsNone', glyph: 'projects', label: 'projects.title', door: true }],
-  palette: [{ route: 'projectsNone', glyph: 'projects', label: 'projects.title' }],
+  rail: [{ route: 'projectsOverview', glyph: 'projects', label: 'projects.title', door: true }],
+  sidebar: {
+    load: async (): Promise<{ readonly default: React.ComponentType }> => ({
+      default: (await import('./projects-sidebar')).default,
+    }),
+  },
+  palette: [
+    { route: 'projectsOverview', glyph: 'table', label: 'projects.overview.title' },
+    { route: 'projectsNone', glyph: 'task-list', label: 'projects.none.title' },
+  ],
   shortcuts: [],
   settings: [],
   auditActions: [...PROJECTS_AUDIT_ACTIONS, ...PROJECTS_HISTORICAL_AUDIT_ACTIONS],

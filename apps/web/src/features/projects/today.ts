@@ -1,0 +1,50 @@
+/**
+ * The viewer's own day (design §6.4): what the overview and the overdue mark are judged against, sent as `today=YYYY-MM-DD`.
+ * It is the day of the clock where the person is (their profile's zone, else the browser's), and it turns at their midnight,
+ * not at the server's, so a project's health changes for them when their day does.
+ */
+import { useEffect, useState } from 'react';
+import type { Formatters } from '../../i18n/format';
+import { useI18n } from '../../i18n/i18n-provider';
+import type { Clock } from '../../lib/clock';
+import { systemClock } from '../../system-clock';
+
+/** The day after a `YYYY-MM-DD` day, by the calendar. */
+const nextDay = (day: string): string => {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
+};
+
+/** The viewer's day now, and how long until it turns: to the first instant of the next day where they are. */
+export const localToday = (
+  format: Pick<Formatters, 'isoDay' | 'dayStart'>,
+  clock: Clock = systemClock,
+): { readonly day: string; readonly turnsInMs: number } => {
+  const now = clock.now();
+  const day = format.isoDay(now);
+  return { day, turnsInMs: Date.parse(format.dayStart(nextDay(day))) - now.getTime() };
+};
+
+/** The viewer's day, drawn again when it turns at their midnight. */
+export const useToday = (clock: Clock = systemClock): string => {
+  const { format } = useI18n();
+  const [today, setToday] = useState(() => localToday(format, clock));
+  useEffect(() => {
+    // A day may already have turned since the first draw, or the zone changed: read it again, then wait for the next.
+    const current = localToday(format, clock);
+    if (current.day !== today.day) {
+      setToday(current);
+      return;
+    }
+    const timer = setTimeout(
+      (): void => {
+        setToday(localToday(format, clock));
+      },
+      Math.max(current.turnsInMs, 0) + 1,
+    );
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [format, clock, today.day]);
+  return today.day;
+};

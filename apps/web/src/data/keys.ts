@@ -181,6 +181,13 @@ export const keys = {
   reminders: (workspaceId: string) => ['reminders', workspaceId] as const,
   /** A workspace's work items, every page of every list (D-364). */
   workItems: (workspaceId: string) => ['work-items', workspaceId] as const,
+  /**
+   * The projects' overview against the viewer's day, and the archived projects: in the items' family, so a change to any
+   * item reads a project's health and the sidebar's counts again.
+   */
+  projectOverview: (workspaceId: string, today: string) =>
+    ['work-items', workspaceId, 'overview', today] as const,
+  archivedProjects: (workspaceId: string) => ['work-items', workspaceId, 'archived'] as const,
   /** A channel's files, every page (D-129). */
   files: (channelId: string) => ['files', channelId] as const,
   /** A channel's pins: the list, and the ids that mark them (D-130). */

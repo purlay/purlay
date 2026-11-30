@@ -89,6 +89,12 @@ export interface ModuleManifest {
   readonly waiting: 'bar' | 'plain';
   readonly routes: Readonly<Record<string, ModuleRoutePath>>;
   readonly rail: readonly ModuleLink[];
+  /**
+   * The module's own sidebar (design §6.10), drawn between the workspace's band and the account row while a screen of the
+   * module is open, and on a core screen where the workspace has no chat. A chunk of its own, as a settings page is (D-305);
+   * a module without one leaves the column to chat's lists.
+   */
+  readonly sidebar?: { readonly load: () => Promise<{ readonly default: React.ComponentType }> };
   /** The places the palette lists; its id is `view:<route>`. */
   readonly palette: readonly ModuleLink[];
   readonly shortcuts: readonly ModuleShortcut[];

@@ -1,0 +1,328 @@
+/**
+ * Projects' sidebar and its Overview as a person meets them, through the real frame (design §6.10): whose column is drawn on
+ * which screen, the places and counts, the projects by name in the person's language with their health in words, the folded
+ * archived ones, and each list's own loading, empty and failed states, which never take the screen with them.
+ */
+import { describe, expect, test } from 'bun:test';
+import { act, within } from '@testing-library/react';
+import type { MeResponse, Project, ProjectOverview } from '@purlay/types';
+import { Outlet } from '../../app/outlet';
+import type { Api } from '../../data/api';
+import { ApiError } from '../../data/errors';
+import { expectNoAxeViolations } from '../../testing/axe';
+import { installDom } from '../../testing/dom';
+import { IDS, aSession, aSignedInApi } from '../../testing/fixtures';
+import { renderApp } from '../../testing/render';
+import { person } from '../../testing/user';
+
+installDom();
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 5; turn++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+};
+
+const id = (n: number): string =>
+  `0199155c-${(0x7100 + n).toString(16).padStart(4, '0')}-7b7f-8c11-2a4d3f9e1b70`;
+
+type Row = ProjectOverview['rows'][number];
+const aRow = (n: number, name: string, health: Row['health']): Row => ({
+  projectId: id(n),
+  name,
+  leadId: null,
+  health,
+  reason: null,
+  stage: null,
+  date: null,
+  daysOver: null,
+  openItems: 0,
+  overdueItems: 0,
+});
+
+const OVERVIEW: ProjectOverview = {
+  rows: [
+    aRow(1, 'Zeytin hasadı', 'on_track'),
+    aRow(2, 'ışık bakımı', 'late'),
+    aRow(3, 'İzmir ofisi', 'at_risk'),
+    aRow(4, 'Iğdır deposu', 'done'),
+    aRow(5, 'Çağrı merkezi', 'on_track'),
+  ],
+  noProjectCount: 7,
+  myOpenCount: 4,
+};
+
+const anArchived = (n: number, name: string): Project => ({
+  id: id(50 + n),
+  name,
+  description: '',
+  leadId: null,
+  startsOn: null,
+  dueOn: null,
+  archivedAt: '2026-11-01T08:00:00.000Z',
+  templateName: 'Simple list',
+  createdBy: IDS.alice,
+  createdAt: '2026-09-09T08:00:00.000Z',
+  updatedAt: '2026-11-01T08:00:00.000Z',
+});
+
+const serving = (modules: MeResponse['modules'], api: Partial<Api> = {}): Api =>
+  aSignedInApi({
+    me: () => Promise.resolve({ ...aSession(), modules: [...modules] }),
+    projectOverview: () => Promise.resolve(OVERVIEW),
+    workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+    ...api,
+  });
+
+const visit = async (
+  path: string,
+  api: Api = serving(['chat', 'projects']),
+  locale?: 'tr',
+): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  const view = await renderApp(<Outlet />, {
+    path,
+    api,
+    ...(locale === undefined ? {} : { locale }),
+  });
+  await settle();
+  return view;
+};
+
+const sidebarOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
+  view.getByRole('navigation', { name: /^(Projects|Projeler)$/ });
+
+const projectNames = (view: Awaited<ReturnType<typeof renderApp>>): string[] =>
+  within(within(sidebarOf(view)).getByRole('region', { name: /^(Projects|Projeler)$/ }))
+    .getAllByRole('listitem')
+    .map((row) => row.textContent.trim());
+
+describe('whose sidebar the column draws', () => {
+  test('on a screen of projects, projects’ own, and no channel list', async () => {
+    const view = await visit('/w/acme/projects');
+    const sidebar = sidebarOf(view);
+    expect(
+      within(sidebar).getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(within(sidebar).getByRole('link', { name: 'No project, 7 items' })).toBeDefined();
+    expect(view.queryByRole('navigation', { name: 'Channels' })).toBeNull();
+    // The workspace's band and the account row are still the shell's.
+    expect(view.getAllByRole('button', { name: /Switch workspace/ })).toHaveLength(1);
+    await expectNoAxeViolations(sidebar);
+  });
+
+  test('on a channel, chat’s lists, and projects asks nothing', async () => {
+    let asked = 0;
+    const view = await visit(
+      `/w/acme/c/${IDS.api}`,
+      serving(['chat', 'projects'], {
+        projectOverview: () => {
+          asked += 1;
+          return Promise.resolve(OVERVIEW);
+        },
+      }),
+    );
+    expect(view.getAllByRole('navigation', { name: 'Channels' }).length).toBeGreaterThan(0);
+    expect(view.queryByRole('navigation', { name: 'Projects' })).toBeNull();
+    expect(asked).toBe(0);
+  });
+
+  test('on a settings page, the settings’ own column, as before', async () => {
+    const view = await visit('/w/acme/settings');
+    expect(await view.findByRole('heading', { level: 1, name: 'Profile' })).toBeDefined();
+    expect(view.queryByRole('navigation', { name: 'Projects' })).toBeNull();
+  });
+});
+
+describe('projects’ sidebar', () => {
+  test('lists the projects in use by name, as the person’s language sorts them, each health said in words', async () => {
+    const english = await visit('/w/acme/projects');
+    // English reads I and İ as one letter and ı as another, after it.
+    expect(projectNames(english)).toEqual([
+      'Çağrı merkezi',
+      'Iğdır deposu',
+      'İzmir ofisi',
+      'ışık bakımı',
+      'Zeytin hasadı',
+    ]);
+    const marks = within(sidebarOf(english))
+      .getAllByRole('img')
+      .map((mark) => mark.getAttribute('aria-label'));
+    expect(marks).toEqual(['On track', 'Done', 'At risk', 'Late', 'On track']);
+    english.unmount();
+
+    // Turkish reads I and ı as one letter, and İ and i as the next one.
+    const turkish = await visit('/w/acme/projects', serving(['chat', 'projects']), 'tr');
+    expect(projectNames(turkish)).toEqual([
+      'Çağrı merkezi',
+      'Iğdır deposu',
+      'ışık bakımı',
+      'İzmir ofisi',
+      'Zeytin hasadı',
+    ]);
+    expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Genel bakış' })).toBeDefined();
+    expect(within(sidebarOf(turkish)).getByRole('link', { name: 'Projesiz, 7 iş' })).toBeDefined();
+  });
+
+  test('with no project in use, says so, and the No project count still stands', async () => {
+    const view = await visit(
+      '/w/acme/projects/none',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+      }),
+    );
+    expect(within(sidebarOf(view)).getByText('No projects yet')).toBeDefined();
+    expect(
+      within(sidebarOf(view)).getByRole('link', { name: 'No project, 0 items' }),
+    ).toBeDefined();
+  });
+
+  test('while the projects load, the places are there and the list waits quietly', async () => {
+    const view = await visit(
+      '/w/acme/projects/none',
+      serving(['chat', 'projects'], { projectOverview: () => new Promise(() => undefined) }),
+    );
+    const sidebar = sidebarOf(view);
+    expect(within(sidebar).getByRole('link', { name: 'Overview' })).toBeDefined();
+    // No count is guessed while it is not known.
+    expect(within(sidebar).getByRole('link', { name: 'No project' })).toBeDefined();
+    expect(within(sidebar).getByRole('status')).toBeDefined();
+  });
+
+  test('a list that cannot load says so with Retry where it stands, and the screen beside it stays', async () => {
+    let fail = true;
+    const view = await visit(
+      '/w/acme/projects/none',
+      serving(['chat', 'projects'], {
+        projectOverview: () =>
+          fail
+            ? Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down'))
+            : Promise.resolve(OVERVIEW),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+      }),
+    );
+    const sidebar = sidebarOf(view);
+    expect(within(sidebar).getByRole('alert').textContent).toContain(
+      'The projects could not be loaded.',
+    );
+    expect(view.getByRole('heading', { level: 1, name: 'No project' })).toBeDefined();
+    fail = false;
+    await person().click(within(sidebar).getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(projectNames(view)).toHaveLength(5);
+  });
+
+  test('the archived projects are folded, asked for only when opened, by name', async () => {
+    let asked = 0;
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projects: (_workspace, query) => {
+          asked += 1;
+          expect(query).toEqual({ archived: true });
+          return Promise.resolve({
+            data: [anArchived(1, 'Yaz kampanyası'), anArchived(2, 'Bahar kataloğu')],
+            nextCursor: null,
+          });
+        },
+      }),
+    );
+    const toggle = within(sidebarOf(view)).getByRole('button', { name: 'Archived' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(asked).toBe(0);
+    await person().click(toggle);
+    await settle();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(asked).toBe(1);
+    const archived = view.container.querySelector('#projects-sidebar-archived');
+    expect(
+      [...(archived?.querySelectorAll('li') ?? [])].map((row) => row.textContent.trim()),
+    ).toEqual(['Bahar kataloğu', 'Yaz kampanyası']);
+  });
+
+  test('with no archived project, the open section says so', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+      }),
+    );
+    await person().click(within(sidebarOf(view)).getByRole('button', { name: 'Archived' }));
+    await settle();
+    expect(within(sidebarOf(view)).getByText('No archived projects')).toBeDefined();
+  });
+});
+
+describe('the Overview', () => {
+  test('with no project in use: the empty state, and the line to the items with no project', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 7, myOpenCount: 0 }),
+      }),
+    );
+    const main = view.getByRole('main');
+    expect(within(main).getByRole('heading', { level: 1, name: 'Overview' })).toBeDefined();
+    expect(within(main).getByRole('heading', { name: 'No projects yet' })).toBeDefined();
+    const line = within(main).getByRole('link', { name: '7 items have no project' });
+    await person().click(line);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none');
+  });
+
+  test('with no items anywhere, no line to nothing', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+      }),
+    );
+    expect(within(view.getByRole('main')).queryByRole('link', { name: /no project/ })).toBeNull();
+  });
+
+  test('with projects in use: how many stand in each health, in the overview’s order, words and not colour alone', async () => {
+    const view = await visit('/w/acme/projects');
+    const main = view.getByRole('main');
+    const counts = within(within(main).getByRole('region', { name: 'How the projects are going' }))
+      .getAllByRole('listitem')
+      .map((row) => row.textContent.trim());
+    expect(counts).toEqual(['Late1', 'At risk1', 'On track2', 'Done1']);
+    expect(within(main).getByText('5 projects')).toBeDefined();
+    await expectNoAxeViolations(main);
+  });
+
+  test('that cannot load says so and can be asked again', async () => {
+    let fail = true;
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: () =>
+          fail
+            ? Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down'))
+            : Promise.resolve(OVERVIEW),
+      }),
+    );
+    const main = view.getByRole('main');
+    expect(within(main).getByText('The overview could not be loaded')).toBeDefined();
+    fail = false;
+    await person().click(within(main).getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(within(main).getByText('5 projects')).toBeDefined();
+  });
+
+  test('asks the overview once for the screen and the sidebar together, with the viewer’s own day', async () => {
+    const days: string[] = [];
+    await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projectOverview: (_workspace, today) => {
+          days.push(today);
+          return Promise.resolve(OVERVIEW);
+        },
+      }),
+    );
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});

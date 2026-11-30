@@ -3,7 +3,7 @@
  * answers are real shapes, so the schema check of `http.ts` is exercised too: an endpoint wired to the wrong schema fails here.
  */
 import { describe, expect, test } from 'bun:test';
-import type { WorkItem } from '@purlay/types';
+import type { Project, ProjectOverview, WorkItem } from '@purlay/types';
 import { ApiError } from '../errors';
 import { createHttp } from '../http';
 import { createProjectsApi } from './projects';
@@ -84,6 +84,57 @@ describe('the projects endpoints', () => {
     expect(remove.calls).toEqual([
       { method: 'DELETE', url: `/api/workspaces/${ID}/work-items/${ITEM}`, body: undefined },
     ]);
+  });
+
+  test('the overview is read with the viewer’s own day, and the archived projects a page at a time', async () => {
+    const overview: ProjectOverview = {
+      rows: [
+        {
+          projectId: ITEM,
+          name: 'Ofis taşıma',
+          leadId: null,
+          health: 'late',
+          reason: { code: 'project_overdue', date: '2026-11-25' },
+          stage: null,
+          date: '2026-11-25',
+          daysOver: 5,
+          openItems: 3,
+          overdueItems: 0,
+        },
+      ],
+      noProjectCount: 7,
+      myOpenCount: 4,
+    };
+    const read = harness(overview);
+    expect(await read.api.projectOverview(ID, '2026-11-30')).toEqual(overview);
+    expect(read.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${ID}/project-overview?today=2026-11-30`,
+        body: undefined,
+      },
+    ]);
+    const project: Project = {
+      id: ITEM,
+      name: 'Eski iş',
+      description: '',
+      leadId: null,
+      startsOn: null,
+      dueOn: null,
+      archivedAt: '2026-11-01T08:00:00.000Z',
+      templateName: 'Simple list',
+      createdBy: ID,
+      createdAt: '2026-09-09T08:00:00.000Z',
+      updatedAt: '2026-11-01T08:00:00.000Z',
+    };
+    const archived = harness({ data: [project], nextCursor: null });
+    expect(await archived.api.projects(ID, { archived: true, before: ITEM })).toEqual({
+      data: [project],
+      nextCursor: null,
+    });
+    expect(archived.calls[0]?.url).toBe(
+      `/api/workspaces/${ID}/projects?archived=true&before=${ITEM}`,
+    );
   });
 
   test('an answer that is not the contract’s is refused, and a refusal of the server is an ApiError with its code', async () => {

@@ -6,7 +6,7 @@
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, type AuditAction } from '@purlay/types';
 import { chat } from '../features/chat/manifest';
 import { projects } from '../features/projects/manifest';
-import type { ModuleNotice } from './manifest';
+import type { ModuleManifest, ModuleNotice } from './manifest';
 
 export const MODULES = [chat, projects] as const;
 
@@ -25,6 +25,27 @@ export type ModuleRoutes = Intersection<ModuleManifestOf['routes']>;
 /** The manifests of the modules a server runs, in the registry's order. */
 export const running = (modules: readonly string[]): readonly ModuleManifestOf[] =>
   MODULES.filter((module) => modules.includes(module.id));
+
+/** A module that draws a sidebar of its own. */
+type WithSidebar = ModuleManifest & { readonly sidebar: NonNullable<ModuleManifest['sidebar']> };
+
+const withSidebar = (module: ModuleManifest | undefined): WithSidebar | null =>
+  module?.sidebar === undefined ? null : (module as WithSidebar);
+
+/**
+ * Whose sidebar the column draws (design §6.10), given the module whose screen is open (`null` for a core screen): that
+ * module's, when it has one; on a core screen chat's lists where the workspace has chat, else the sidebar of the module of
+ * the first door. `null` leaves the column as it has always been: chat's lists, each drawn only where chat runs.
+ */
+export const sidebarModule = (
+  owner: string | null,
+  modules: readonly string[],
+): WithSidebar | null => {
+  const run: readonly ModuleManifest[] = running(modules);
+  if (owner !== null) return withSidebar(run.find((module) => module.id === owner));
+  if (run.some((module) => module.id === 'chat')) return null;
+  return withSidebar(run.find((module) => module.rail.some((entry) => entry.door === true)));
+};
 
 /** What the modules a server runs say of the notices they write to the core's inbox, by kind (D-286). */
 export const noticesOf = (modules: readonly string[]): Readonly<Record<string, ModuleNotice>> =>

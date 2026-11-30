@@ -87,6 +87,8 @@ const visit = async (
       path: options.path ?? '/w/acme/projects/none',
       api: aSignedInApi({
         me: () => Promise.resolve(session(modules, options.role ?? 'owner')),
+        // The sidebar's overview: no project in use.
+        projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
         ...api,
       }),
       ...(options.locale === undefined ? {} : { locale: options.locale }),
@@ -146,7 +148,11 @@ describe('the No project screen', () => {
     expect(rows[0]?.textContent).toContain('Assigned to Bob');
     expect(rows[0]?.textContent).toContain('Done');
     expect(rows[1]?.textContent).toContain('Assigned to a former member');
-    expect(view.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBe('page');
+    // Projects' door marks the product; the sidebar's No project is the page.
+    expect(view.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBe('true');
+    expect(view.getByRole('link', { name: /^No project/ }).getAttribute('aria-current')).toBe(
+      'page',
+    );
     await expectNoAxeViolations(view.container);
     view.unmount();
   });

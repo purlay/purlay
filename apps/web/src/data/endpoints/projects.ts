@@ -1,8 +1,11 @@
-// The projects module’s client (D-364): its work items, every issue among them.
+// The projects module’s client (D-364): its work items, every issue among them, its projects and their overview.
 import {
+  ProjectOverview,
+  ProjectPage,
   WorkItem,
   WorkItemPage,
   type CreateWorkItemRequest,
+  type ProjectQuery,
   type UpdateWorkItemRequest,
   type WorkItemQuery,
 } from '@purlay/types';
@@ -23,6 +26,18 @@ export interface ProjectsApi {
     input: UpdateWorkItemRequest,
   ) => Promise<WorkItem>;
   readonly deleteWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
+  /** Every project in use with its health against `today`, the viewer's own day, and the sidebar's two counts. */
+  readonly projectOverview: (
+    workspaceId: string,
+    today: string,
+    signal?: AbortSignal,
+  ) => Promise<ProjectOverview>;
+  /** The workspace's projects, newest first, a page from `query.before`; `archived` lists only the archived. */
+  readonly projects: (
+    workspaceId: string,
+    query?: Pick<ProjectQuery, 'archived' | 'before'>,
+    signal?: AbortSignal,
+  ) => Promise<ProjectPage>;
 }
 
 export const createProjectsApi = (http: Http): ProjectsApi => ({
@@ -49,4 +64,26 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
     ),
   deleteWorkItem: (workspaceId, itemId) =>
     http.send('DELETE', `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`, options()),
+  projectOverview: (workspaceId, today, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/project-overview`,
+      ProjectOverview,
+      options({ query: { today } }, signal),
+    ),
+  projects: (workspaceId, query = {}, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/projects`,
+      ProjectPage,
+      options(
+        {
+          query: {
+            ...(query.archived === undefined ? {} : { archived: String(query.archived) }),
+            before: query.before,
+          },
+        },
+        signal,
+      ),
+    ),
 });

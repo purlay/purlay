@@ -15,7 +15,7 @@ import { renderApp } from '../testing/render';
 import { ShortcutList } from '../features/shortcuts/shortcuts-dialog';
 import type { ModuleSettingsPage, ModuleShortcut } from './manifest';
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
-import { MODULES, auditActionsOf, noticesOf, running } from './registry';
+import { MODULES, auditActionsOf, noticesOf, running, sidebarModule } from './registry';
 
 installDom();
 
@@ -162,6 +162,20 @@ describe('the modules a server runs', () => {
       'chat',
       'projects',
     ]);
+  });
+});
+
+describe('whose sidebar the column draws (design §6.10)', () => {
+  test('a module’s screen draws its own where it has one; chat has none, so its lists stay', () => {
+    expect(sidebarModule('projects', ['chat', 'projects'])?.id).toBe('projects');
+    expect(sidebarModule('chat', ['chat', 'projects'])).toBeNull();
+  });
+
+  test('a core screen draws chat’s lists where chat runs, else the sidebar of the first door’s module', () => {
+    expect(sidebarModule(null, ['chat', 'projects'])).toBeNull();
+    expect(sidebarModule(null, ['chat'])).toBeNull();
+    expect(sidebarModule(null, ['projects'])?.id).toBe('projects');
+    expect(sidebarModule(null, [])).toBeNull();
   });
 });
 

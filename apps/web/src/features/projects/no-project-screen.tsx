@@ -58,6 +58,7 @@ import { useWorkspaceRole } from '../settings/role';
 import { NavToggle } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { IssuesRedirect } from './issues-redirect';
+import { OverviewScreen } from './overview-screen';
 import type { ProjectsScreens } from './manifest';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
 import {
@@ -747,6 +748,7 @@ export const NoProjectScreen = (): React.JSX.Element => {
 
 /** What the manifest's `load` reads: the screen of each of the module's routes. */
 export const screens: ProjectsScreens = {
+  projectsOverview: OverviewScreen,
   projectsNone: NoProjectScreen,
   issuesRedirect: IssuesRedirect,
 };

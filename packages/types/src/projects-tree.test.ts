@@ -118,6 +118,22 @@ describe('the sorts, each stable by when an item was made', () => {
     expect(ordered('created', [d, c, b, a])).toEqual(['a', 'b', 'c', 'd']);
   });
 
+  test('items made in one millisecond, as a template’s stages are, keep the order they were numbered in', () => {
+    // A UUIDv7 is random after its millisecond: these ids sort Trial, Plan, Handover, Approval, Prepare.
+    const made = (number: number, title: string, random: string): SnapshotItem =>
+      item(number, { title, id: `01a22e6e-9b81-7${random}` });
+    const stages = [
+      made(1, 'Plan', '22c-9616-4cba5747d672'),
+      made(2, 'Prepare', 'e4d-9721-bb51a56489c6'),
+      made(3, 'Trial', '08f-a756-3c734e4dfcc5'),
+      made(4, 'Approval', 'c32-8441-ffdd8e223ba4'),
+      made(5, 'Handover', '730-aea8-664da023c922'),
+    ];
+    const order = ['Plan', 'Prepare', 'Trial', 'Approval', 'Handover'];
+    expect(ordered('created', stages.toReversed())).toEqual(order);
+    expect(ordered('due', stages.toReversed())).toEqual(order);
+  });
+
   test('by title in Turkish: dotted and dotless letters where a Turkish reader looks for them', () => {
     const titles = ['ışık', 'İş', 'Iğdır', 'iş', 'Zaman', 'çay'].map((title, at) =>
       item(20 + at, { title }),

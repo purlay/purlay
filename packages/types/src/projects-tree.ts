@@ -2,7 +2,7 @@
  * A project's items as its views draw them (D-366, design §6.17, §6.25): the tree, the rows a tree shows with some branches
  * open, groups across levels, the sorts, and the open overdue items under a parent. Pure functions over the project's
  * snapshot (`ProjectSnapshot`), so the browser derives every view from the one answer it holds, and a test reads each rule
- * case by case. Every sort is stable: items that compare equal keep the order they were made in (by id).
+ * case by case. Every sort is stable: items that compare equal keep the order they were numbered in.
  */
 import type { SnapshotItem } from './projects';
 
@@ -39,7 +39,7 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export const remainingOf = (item: SnapshotItem): number | null =>
   item.state === 'done' ? 0 : (item.remainingMinutes ?? item.estimateMinutes);
 
-/** The comparison a sort uses, ties broken by id. */
+/** The comparison a sort uses, ties broken by the order the items were numbered in. */
 export const compareBy = (
   sort: TreeSort,
   compareTitles: CompareTitles,
@@ -54,8 +54,9 @@ export const compareBy = (
           : sort === 'remaining'
             ? byNullable(remainingOf, (a, b) => a - b)
             : (): number => 0;
-  // Ids are made in time order, so "created" is the id's own order, and every sort's last word.
-  return (a, b) => primary(a, b) || byText(a.id, b.id);
+  // "Created" is the order the project numbered its items in, and every sort's last word: an id is made in time order only to
+  // the millisecond (UUIDv7 is random after it), and a template makes its stages within one. The id settles what is left.
+  return (a, b) => primary(a, b) || a.number - b.number || byText(a.id, b.id);
 };
 
 /** The items under each parent, and those at the top, each list in the sort's order. */

@@ -3116,8 +3116,27 @@ person makes, so a view can say who changed an item. It is `NULL` for an item la
 `users` as `created_by` does: an erased account is anonymised and its row stays, so the item goes on naming it. An image older
 than `0010` writes no `updated_by`; an item it changes keeps naming its earlier changer until the next write by a newer one.
 
+**Keys, priority, comments counted, a status's look** (`projects/0011`–`0014`, design §6.26). A project has a `key`
+(`IZM`: capitals and digits, a letter first, two to ten), unique in its workspace, archived projects included; an item in a
+project has a `number` there, so it reads `IZM-14`, and an item in no project has none (`work_items_number_in_project`).
+`last_item_number` is the last number the project gave: a make or a move into the project raises it under the project's row
+locked for no key update, taken before any item (`lock-order.ts`), in the write's own transaction, so a refused write gives
+none back and no number is given twice, a deleted item's included. `0011` gave every project made before it the key its name
+makes (`projectKeyFrom`: accents off, the dotless ı an i, the first letters of up to three words that start with a Latin
+letter, else three letters of the one, else `PRJ`), the later of two alike the next free with a number from 2, and numbered
+every project's items in the order they were made, a project at a time under its row, each committed. `priority` is `none`
+until a person sets another (`work_item_priority`, lowest first). `comment_count` is the item's comments a person wrote,
+written by every comment made or deleted under the item's row the write holds, so the snapshot's hash of its rows' columns
+sees a comment (`0013` backfilled it in batches by item); it is no change of the item, whose `updated_at` stays. A status's
+`tone` and `glyph` are what the views draw (`0014` gave each existing status the look its place gives: the first open
+neutral and dashed, the last of three open or more violet at three quarters, any other open blue at half, done green with a
+check). The four ship in the release that brings projects, as `0006`–`0010` do: an image older than `0011` cannot make an item
+in a project (it writes no number), and one older than `0013` would leave a comment uncounted.
+
 ```sql
 CREATE TYPE work_item_state AS ENUM ('open', 'done');
+-- projects/0012: lowest first, so a sort by priority is the type's own
+CREATE TYPE work_item_priority AS ENUM ('none', 'low', 'medium', 'high', 'urgent');
 
 CREATE TABLE work_items (
     id           UUID PRIMARY KEY,                       -- UUIDv7 made by the application: the page's cursor
@@ -3144,6 +3163,12 @@ CREATE TABLE work_items (
     remaining_minutes INTEGER,
     -- projects/0010: who last changed it; NULL for nobody known (an item changed before it, or by the server itself)
     updated_by        UUID,
+    -- projects/0011: its number in its project, NULL in none; the backfill numbered each project's items by id
+    number            INTEGER,
+    -- projects/0012: a constant default, recorded once and not written into each row
+    priority          work_item_priority NOT NULL DEFAULT 'none',
+    -- projects/0013: the comments a person wrote on it, finishing reasons not counted; backfilled in batches
+    comment_count     INTEGER NOT NULL DEFAULT 0,
     -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
     CONSTRAINT work_items_project_shape
         CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
@@ -3171,7 +3196,11 @@ CREATE TABLE work_items (
         DEFERRABLE INITIALLY DEFERRED,
     -- projects/0010: added NOT VALID, then validated, outside a transaction
     CONSTRAINT work_items_updated_by_fkey
-        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+    -- projects/0011 and 0013: added NOT VALID after their backfills, then validated
+    CONSTRAINT work_items_number_in_project
+        CHECK ((project_id IS NULL) = (number IS NULL) AND (number IS NULL OR number > 0)),
+    CONSTRAINT work_items_comment_count_range CHECK (comment_count >= 0)
 );
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
@@ -3197,6 +3226,8 @@ CREATE INDEX idx_work_items_project_status_due        ON work_items (project_id,
     WHERE project_id IS NOT NULL;
 -- projects/0010, built CONCURRENTLY: the key's own, as `created_by` has
 CREATE INDEX idx_work_items_updated_by ON work_items (updated_by) WHERE updated_by IS NOT NULL;
+-- projects/0011, built CONCURRENTLY: one number in a project, which also finds an item by its key
+CREATE UNIQUE INDEX idx_work_items_project_number ON work_items (project_id, number) WHERE number IS NOT NULL;
 
 CREATE TABLE projects (
     id            UUID PRIMARY KEY,                      -- UUIDv7 made by the application: the page's cursor
@@ -3211,13 +3242,21 @@ CREATE TABLE projects (
     created_by    UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT projects_dates_in_order CHECK (starts_on IS NULL OR due_on IS NULL OR due_on >= starts_on)
+    -- projects/0011: its key, backfilled from its name, then NOT NULL; the last number it gave an item
+    key              TEXT NOT NULL,
+    last_item_number INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT projects_dates_in_order CHECK (starts_on IS NULL OR due_on IS NULL OR due_on >= starts_on),
+    -- projects/0011: added NOT VALID after the backfill, then validated
+    CONSTRAINT projects_key_shape CHECK (key ~ '^[A-Z][A-Z0-9]{1,9}$'),
+    CONSTRAINT projects_last_item_number_range CHECK (last_item_number >= 0)
 );
 CREATE INDEX idx_projects_workspace  ON projects (workspace_id, id DESC);
 CREATE INDEX idx_projects_lead       ON projects (lead_id) WHERE lead_id IS NOT NULL;
 CREATE INDEX idx_projects_created_by ON projects (created_by) WHERE created_by IS NOT NULL;
 -- projects/0004: the find reads a project's name as it reads an item's title
 CREATE INDEX idx_projects_search_name ON projects USING gin (workspace_id, purlay_fold(name) gin_trgm_ops);
+-- projects/0011, built CONCURRENTLY: one key in a workspace
+CREATE UNIQUE INDEX idx_projects_workspace_key ON projects (workspace_id, key);
 
 CREATE TABLE project_types (
     id           UUID PRIMARY KEY,
@@ -3241,6 +3280,13 @@ CREATE TABLE project_statuses (
     name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
     position     SMALLINT NOT NULL,
     category     work_item_state NOT NULL,
+    -- projects/0014: its look, each existing status given its place's; the defaults are the first open's
+    tone         TEXT NOT NULL DEFAULT 'neutral',
+    glyph        TEXT NOT NULL DEFAULT 'dashed',
+    CONSTRAINT project_statuses_tone_known
+        CHECK (tone IN ('neutral', 'blue', 'violet', 'green', 'amber', 'red')),
+    CONSTRAINT project_statuses_glyph_known
+        CHECK (glyph IN ('dashed', 'half', 'three_quarters', 'check')),
     UNIQUE (project_id, id),
     UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED
 );
@@ -4863,6 +4909,10 @@ projects/0007_projects_depth_indexes.sql  work_items: the unique (project_id, id
 projects/0008_projects_depth_key.sql      work_items: the deferred key from (project_id, parent_id, parent_depth) to the parent's depth, NOT VALID then validated  (D-366)
 projects/0009_projects_comments.sql       work_item_comments and work_item_followers, each keyed to its item by (workspace_id, id); the kind of a comment, a finishing reason among them  (D-366)
 projects/0010_projects_updated_by.sql     work_items: updated_by, who last changed an item, no backfill; its key to users NOT VALID then validated, its index CONCURRENTLY; outside a transaction  (D-366)
+projects/0011_projects_item_keys.sql      projects: key and last_item_number; work_items: number; keys made from names and items numbered by id, a project at a time; checks NOT VALID then validated; unique indexes CONCURRENTLY; outside a transaction  (design §6.26)
+projects/0012_projects_priority.sql       work_items: priority, the type work_item_priority, a constant default and no rewrite; outside a transaction  (design §6.26)
+projects/0013_projects_comment_count.sql  work_items: comment_count, backfilled in batches by item, its check NOT VALID then validated; outside a transaction  (design §6.26)
+projects/0014_projects_status_looks.sql   project_statuses: tone and glyph, each status given the look its place gives  (design §6.26)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

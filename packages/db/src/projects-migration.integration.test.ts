@@ -363,9 +363,8 @@ describe("integration: an item's place in a project", () => {
       [FIRST, '1'],
       [SECOND, '2'],
     ] as const) {
-      await sql`insert into projects (id, workspace_id, name) values (${project}, ${WORKSPACE}, ${`Proje ${digit}`})`.execute(
-        db,
-      );
+      await sql`insert into projects (id, workspace_id, name, key)
+          values (${project}, ${WORKSPACE}, ${`Proje ${digit}`}, ${`P${digit}`})`.execute(db);
       await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains) values
           (${`00000000-0000-7000-8000-00000000d${digit}01`}, ${WORKSPACE}, ${project}, 'Görev', 0, 'task', false),
           (${`00000000-0000-7000-8000-00000000d${digit}02`}, ${WORKSPACE}, ${project}, 'Aşama', 1, 'stage', true)`.execute(
@@ -380,6 +379,8 @@ describe("integration: an item's place in a project", () => {
     return db;
   };
 
+  /** The numbers items in a project are given here: one count for both projects, so never one twice in either. */
+  let given = 0;
   /** Inserts an item of the first project's workspace; each part of its place may be left out. A child is at depth 2. */
   const anItem = (
     db: Kysely<unknown>,
@@ -391,12 +392,11 @@ describe("integration: an item's place in a project", () => {
       readonly parent?: string;
     },
   ): Promise<unknown> =>
-    sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth)
+    sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth, number)
         values (${place.id ?? crypto.randomUUID()}, ${WORKSPACE}, 'İş', ${place.project ?? null},
                 ${place.type ?? null}, ${place.status ?? null}, ${place.parent ?? null},
-                ${place.parent === undefined ? 1 : 2}, ${place.parent === undefined ? null : 1})`.execute(
-      db,
-    );
+                ${place.parent === undefined ? 1 : 2}, ${place.parent === undefined ? null : 1},
+                ${place.project === undefined ? null : (given += 1)})`.execute(db);
 
   /** The SQLSTATE a statement failed with, or `none`. */
   const refusal = async (attempt: Promise<unknown>): Promise<string> => {
@@ -594,6 +594,8 @@ describe('integration: three levels, a start, an estimate and a finish (D-366)',
   const STAGE = '00000000-0000-7000-8000-00000000f001';
   const CHILD = '00000000-0000-7000-8000-00000000f002';
   const LOOSE_DONE = '00000000-0000-7000-8000-00000000f003';
+  /** Numbers for items made after the upgrade: the two made before it are 1 and 2. */
+  let given = 2;
 
   /** The projects set as the first milestone left it: its files up to `0005`, under the set's own id. */
   const firstMilestone = (): MigrationSet => {
@@ -739,10 +741,10 @@ describe('integration: three levels, a start, an estimate and a finish (D-366)',
           parentDepth: number,
           executor: Kysely<unknown> = db,
         ): Promise<unknown> =>
-          sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth)
-              values (${id}, ${WORKSPACE}, 'Alt iş', ${PROJECT}, ${TASK_TYPE}, ${OPEN}, ${parent}, ${depth}, ${parentDepth})`.execute(
-            executor,
-          );
+          sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth,
+                                      number)
+              values (${id}, ${WORKSPACE}, 'Alt iş', ${PROJECT}, ${TASK_TYPE}, ${OPEN}, ${parent}, ${depth}, ${parentDepth},
+                      ${(given += 1)})`.execute(executor);
         expect(await refusal(insert(grandchild, CHILD, 3, 2))).toBe('none');
         // Depth four: the range check, at once.
         expect(
@@ -769,8 +771,8 @@ describe('integration: three levels, a start, an estimate and a finish (D-366)',
         ).toBe(CHECK_VIOLATION_CODE);
         // A whole branch moved in one transaction, its depths rewritten together: checked when whole, at the commit.
         const otherStage = '00000000-0000-7000-8000-00000000f008';
-        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id)
-            values (${otherStage}, ${WORKSPACE}, 'Teslim', ${PROJECT}, ${STAGE_TYPE}, ${OPEN})`.execute(
+        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number)
+            values (${otherStage}, ${WORKSPACE}, 'Teslim', ${PROJECT}, ${STAGE_TYPE}, ${OPEN}, ${(given += 1)})`.execute(
           db,
         );
         expect(
@@ -919,5 +921,426 @@ describe('integration: who last changed an item (D-366, design §6.25)', () => {
   );
 });
 
+describe('integration: keys, a project’s and an item’s (design §6.26)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b201';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b202';
+  const TASK_TYPE = '00000000-0000-7000-8000-00000000d201';
+  const OPEN = '00000000-0000-7000-8000-00000000e201';
+  const LOOSE = '00000000-0000-7000-8000-00000000f2ff';
+  /**
+   * Names that bring every rule of `projectKeyFrom` to the database (Turkish letters, one word, no Latin word, repeats), each with
+   * the key it makes there (`packages/types/src/projects-keys.test.ts` holds the function to the same names) and, for a repeat,
+   * the next free one. This package does not read the contract's, so the keys are written out.
+   */
+  const NAMES = [
+    'İzmir şube açılışı',
+    'izmir',
+    'Iğdır',
+    'ışık testi',
+    'Öğrenci Üye Şenliği 2027',
+    'X',
+    '2026 bütçesi',
+    '東京オフィス',
+    '🚀 🚀',
+    'Crème brûlée — Paris',
+    'Straße',
+    'Москва Ömer',
+    'İzmir Şube Açılışı',
+    'izmir',
+    'Q4 planning',
+  ];
+  const projectId = (at: number): string =>
+    `00000000-0000-7000-8000-${(0xc200 + at).toString(16).padStart(12, '0')}`;
+  const itemId = (at: number): string =>
+    `00000000-0000-7000-8000-${(0xf200 + at).toString(16).padStart(12, '0')}`;
+
+  /** The projects set as the first round of the screens left it: its files up to `0010`, under the set's own id. */
+  const atUpdatedBy = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0010-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00(0[1-9]|10)_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /**
+   * A database at `0010`: every name a project of one workspace, made in that order; the first name once more in another; the
+   * first project holding three items, made out of the order of their titles, and an item in no project.
+   */
+  const beforeKeys = async (): Promise<Kysely<unknown>> => {
+    const db = await scratch();
+    await migrated(db, [...setsNamedBy('chat'), atUpdatedBy()]);
+    await sql`insert into workspaces (id, name, slug) values
+        (${WORKSPACE}, 'Acme', 'acme'), (${OTHER_WORKSPACE}, 'Başka', 'baska')`.execute(db);
+    for (const [at, name] of NAMES.entries())
+      await sql`insert into projects (id, workspace_id, name) values (${projectId(at)}, ${WORKSPACE}, ${name})`.execute(
+        db,
+      );
+    await sql`insert into projects (id, workspace_id, name)
+        values (${projectId(NAMES.length)}, ${OTHER_WORKSPACE}, ${NAMES[0] ?? ''})`.execute(db);
+    await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+        values (${TASK_TYPE}, ${WORKSPACE}, ${projectId(0)}, 'Görev', 0, 'task')`.execute(db);
+    await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+        values (${OPEN}, ${WORKSPACE}, ${projectId(0)}, 'Yapılacak', 0, 'open')`.execute(db);
+    for (const [at, title] of ['Üçüncü', 'Birinci', 'İkinci'].entries())
+      await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id)
+          values (${itemId(at)}, ${WORKSPACE}, ${title}, ${projectId(0)}, ${TASK_TYPE}, ${OPEN})`.execute(
+        db,
+      );
+    await sql`insert into work_items (id, workspace_id, title) values (${LOOSE}, ${WORKSPACE}, 'Serbest')`.execute(
+      db,
+    );
+    return db;
+  };
+
+  const keys = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{
+        key: string;
+      }>`select key from projects where workspace_id = ${WORKSPACE} order by id`.execute(db)
+    ).rows.map((row) => row.key);
+
+  const numbers = async (
+    db: Kysely<unknown>,
+  ): Promise<readonly { id: string; number: number | null }[]> =>
+    (
+      await sql<{
+        id: string;
+        number: number | null;
+      }>`select id, number from work_items order by id`.execute(db)
+    ).rows;
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  test(
+    'an upgraded project takes the key its name makes, the later of two alike the next free; items count up in the order they were made',
+    async () => {
+      const db = await beforeKeys();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        const expected = [
+          'ISA',
+          'IZM',
+          'IGD',
+          'IT',
+          'OUS',
+          'PRJ',
+          'BUT',
+          'PRJ2',
+          'PRJ3',
+          'CBP',
+          'STR',
+          'OME',
+          'ISA2',
+          'IZM2',
+          'QP',
+        ];
+        expect(await keys(db)).toEqual(expected);
+        // Another workspace's project holds the key this one's first does.
+        const other = await sql<{
+          key: string;
+        }>`select key from projects where workspace_id = ${OTHER_WORKSPACE}`.execute(db);
+        expect(other.rows.map((row) => row.key)).toEqual(['ISA']);
+        expect(await numbers(db)).toEqual([
+          { id: itemId(0), number: 1 },
+          { id: itemId(1), number: 2 },
+          { id: itemId(2), number: 3 },
+          { id: LOOSE, number: null },
+        ]);
+        const counters = await sql<{
+          last_item_number: number;
+        }>`select last_item_number from projects where id in (${projectId(0)}, ${projectId(1)}) order by id`.execute(
+          db,
+        );
+        expect(counters.rows.map((row) => row.last_item_number)).toEqual([3, 0]);
+        // The function that made the keys is the migration's own, gone with it.
+        const helper =
+          await sql`select 1 from pg_proc where proname = 'purlay_project_key_from'`.execute(db);
+        expect(helper.rows).toEqual([]);
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await keys(db)).toEqual(expected);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'an item of a project has a number, one in its project; a project has a key, one in its workspace and of capitals and digits',
+    async () => {
+      const db = await beforeKeys();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        const insert = (
+          number: number | null,
+          project: string | null = projectId(0),
+        ): Promise<unknown> =>
+          sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number)
+              values (${crypto.randomUUID()}, ${WORKSPACE}, 'Yeni', ${project}, ${project === null ? null : TASK_TYPE},
+                      ${project === null ? null : OPEN}, ${number})`.execute(db);
+        expect(await refusal(insert(null))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(insert(0))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(insert(3))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(insert(7, null))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(insert(4))).toBe('none');
+        const rename = (key: string): Promise<unknown> =>
+          sql`update projects set key = ${key} where id = ${projectId(1)}`.execute(db);
+        expect(await refusal(rename('ISA'))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(rename('izm'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(rename('İZM'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(rename('A'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(rename('ABCDEFGHIJK'))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(rename('IZMIR2026'))).toBe('none');
+        expect(
+          await refusal(
+            sql`insert into projects (id, workspace_id, name) values (${crypto.randomUUID()}, ${WORKSPACE}, 'Anahtarsız')`.execute(
+              db,
+            ),
+          ),
+        ).toBe(NOT_NULL_VIOLATION_CODE);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'between every statement of the upgrade a title is written and an item is made as the service makes one, and each succeeds with a number of its own',
+    async () => {
+      const db = await beforeKeys();
+      const writer = open(lastScratch());
+      try {
+        const file = readFileSync(
+          join(import.meta.dir, '../migrations/projects/0011_projects_item_keys.sql'),
+          'utf8',
+        );
+        const said: string[] = [];
+        let made = 0;
+        for (const [index, statement] of splitStatements(file).entries()) {
+          await sql.raw(statement).execute(db);
+          said.push(
+            await refusal(
+              sql`update work_items set title = ${`Birinci · ${String(index)}`} where id = ${itemId(1)}`.execute(
+                writer,
+              ),
+            ),
+          );
+          const numbered = await sql`select 1 from information_schema.columns
+              where table_name = 'work_items' and column_name = 'number'`.execute(writer);
+          if (numbered.rows.length === 0) continue;
+          // The service's make: the project's counter taken under its row, the item given the next.
+          said.push(
+            await refusal(
+              sql`with given as (
+                    update projects set last_item_number = last_item_number + 1 where id = ${projectId(0)}
+                    returning last_item_number)
+                  insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number)
+                  select ${crypto.randomUUID()}, ${WORKSPACE}, ${`Yeni ${String(index)}`}, ${projectId(0)}, ${TASK_TYPE},
+                         ${OPEN}, last_item_number from given`.execute(writer),
+            ),
+          );
+          made += 1;
+        }
+        expect(made).toBeGreaterThan(5);
+        expect(said.filter((outcome) => outcome !== 'none')).toEqual([]);
+        const inProject = (await numbers(db)).filter((row) => row.id !== LOOSE);
+        expect(inProject).toHaveLength(3 + made);
+        expect(new Set(inProject.map((row) => row.number)).size).toBe(3 + made);
+        const counter = await sql<{
+          last_item_number: number;
+        }>`select last_item_number from projects where id = ${projectId(0)}`.execute(db);
+        expect(counter.rows[0]?.last_item_number).toBe(3 + made);
+      } finally {
+        await writer.destroy();
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
+describe('integration: an item’s priority and comments counted, a status’s look (design §6.26)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b301';
+  const PROJECT = '00000000-0000-7000-8000-00000000c301';
+  const TASK_TYPE = '00000000-0000-7000-8000-00000000d301';
+  const TALKED = '00000000-0000-7000-8000-00000000f301';
+  const QUIET = '00000000-0000-7000-8000-00000000f302';
+  /** Three open statuses and two done ones, put in out of their order. */
+  const STATUSES = [
+    ['00000000-0000-7000-8000-00000000e301', 'Bitti', 3, 'done'],
+    ['00000000-0000-7000-8000-00000000e302', 'Yapılacak', 0, 'open'],
+    ['00000000-0000-7000-8000-00000000e303', 'İncelemede', 2, 'open'],
+    ['00000000-0000-7000-8000-00000000e304', 'Sürüyor', 1, 'open'],
+    ['00000000-0000-7000-8000-00000000e305', 'Gerekmiyor', 4, 'done'],
+  ] as const;
+
+  /** The projects set as keys left it: its files up to `0011`, under the set's own id. */
+  const atKeys = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0011-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00(0[1-9]|1[01])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** A database at `0011`: a project with five statuses, an item with two comments and a finishing reason, one with none. */
+  const beforeLooks = async (): Promise<Kysely<unknown>> => {
+    const db = await scratch();
+    await migrated(db, [...setsNamedBy('chat'), atKeys()]);
+    await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme')`.execute(
+      db,
+    );
+    await sql`insert into projects (id, workspace_id, name, key, last_item_number)
+        values (${PROJECT}, ${WORKSPACE}, 'Proje', 'PRJ', 2)`.execute(db);
+    await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+        values (${TASK_TYPE}, ${WORKSPACE}, ${PROJECT}, 'Görev', 0, 'task')`.execute(db);
+    for (const [id, name, position, category] of STATUSES)
+      await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+          values (${id}, ${WORKSPACE}, ${PROJECT}, ${name}, ${position}, ${category})`.execute(db);
+    for (const [at, id] of [TALKED, QUIET].entries())
+      await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number)
+          values (${id}, ${WORKSPACE}, 'İş', ${PROJECT}, ${TASK_TYPE}, ${STATUSES[1][0]}, ${at + 1})`.execute(
+        db,
+      );
+    await sql`insert into work_item_comments (id, workspace_id, item_id, kind, body) values
+        (${crypto.randomUUID()}, ${WORKSPACE}, ${TALKED}, 'comment', 'Bir'),
+        (${crypto.randomUUID()}, ${WORKSPACE}, ${TALKED}, 'comment', 'İki'),
+        (${crypto.randomUUID()}, ${WORKSPACE}, ${TALKED}, 'override_reason', 'Gerekçe')`.execute(
+      db,
+    );
+    return db;
+  };
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  const items = async (
+    db: Kysely<unknown>,
+  ): Promise<readonly { id: string; priority: string; comment_count: number }[]> =>
+    (
+      await sql<{
+        id: string;
+        priority: string;
+        comment_count: number;
+      }>`select id, priority, comment_count from work_items order by id`.execute(db)
+    ).rows;
+
+  const looks = async (db: Kysely<unknown>): Promise<readonly (readonly string[])[]> =>
+    (
+      await sql<{
+        name: string;
+        tone: string;
+        glyph: string;
+      }>`select name, tone, glyph from project_statuses order by position`.execute(db)
+    ).rows.map((row) => [row.name, row.tone, row.glyph]);
+
+  test(
+    'an upgraded item has no priority and counts the comments people wrote; each status takes the look its place gives',
+    async () => {
+      const db = await beforeLooks();
+      try {
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await items(db)).toEqual([
+          { id: TALKED, priority: 'none', comment_count: 2 },
+          { id: QUIET, priority: 'none', comment_count: 0 },
+        ]);
+        expect(await looks(db)).toEqual([
+          ['Yapılacak', 'neutral', 'dashed'],
+          ['Sürüyor', 'blue', 'half'],
+          ['İncelemede', 'violet', 'three_quarters'],
+          ['Bitti', 'green', 'check'],
+          ['Gerekmiyor', 'green', 'check'],
+        ]);
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect((await items(db)).map((row) => row.comment_count)).toEqual([2, 0]);
+        const update = (set: string): Promise<unknown> =>
+          sql.raw(`update work_items set ${set} where id = '${QUIET}'`).execute(db);
+        expect(await refusal(update(`priority = 'urgent'`))).toBe('none');
+        expect(await refusal(update(`priority = 'critical'`))).toBe(INVALID_TEXT_CODE);
+        expect(await refusal(update('comment_count = -1'))).toBe(CHECK_VIOLATION_CODE);
+        const restyle = (set: string): Promise<unknown> =>
+          sql.raw(`update project_statuses set ${set} where id = '${STATUSES[0][0]}'`).execute(db);
+        expect(await refusal(restyle(`tone = 'amber', glyph = 'half'`))).toBe('none');
+        expect(await refusal(restyle(`tone = 'pink'`))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(restyle(`glyph = 'star'`))).toBe(CHECK_VIOLATION_CODE);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+
+  test(
+    'an item’s title and a comment are written between every statement of the priority’s and the count’s upgrades, and each succeeds',
+    async () => {
+      const db = await beforeLooks();
+      const writer = open(lastScratch());
+      try {
+        const said: string[] = [];
+        for (const name of ['0012_projects_priority', '0013_projects_comment_count']) {
+          const file = readFileSync(
+            join(import.meta.dir, `../migrations/projects/${name}.sql`),
+            'utf8',
+          );
+          for (const [index, statement] of splitStatements(file).entries()) {
+            await sql.raw(statement).execute(db);
+            said.push(
+              await refusal(
+                sql`update work_items set title = ${`İş · ${name} ${String(index)}`} where id = ${QUIET}`.execute(
+                  writer,
+                ),
+              ),
+            );
+            said.push(
+              await refusal(
+                sql`insert into work_item_comments (id, workspace_id, item_id, body)
+                    values (${crypto.randomUUID()}, ${WORKSPACE}, ${QUIET}, ${`Yorum ${String(index)}`})`.execute(
+                  writer,
+                ),
+              ),
+            );
+          }
+        }
+        expect(said.length).toBeGreaterThan(6);
+        expect(said.filter((outcome) => outcome !== 'none')).toEqual([]);
+      } finally {
+        await writer.destroy();
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
+const UNIQUE_VIOLATION_CODE = '23505';
+const NOT_NULL_VIOLATION_CODE = '23502';
+const INVALID_TEXT_CODE = '22P02';

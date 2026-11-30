@@ -108,6 +108,8 @@ test.describe('a server with projects alone', () => {
     await row.click();
     await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/none$`));
     await expect(main.getByText(title)).toBeVisible();
+    // The List view in its theme and width: colour contrast is the browser's to judge, not the unit test's.
+    await expectNoAxe();
 
     // The palette's find, from the core: a section of projects' own.
     await page.keyboard.press('ControlOrMeta+k');

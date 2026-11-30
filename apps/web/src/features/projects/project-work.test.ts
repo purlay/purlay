@@ -1,0 +1,119 @@
+/**
+ * The rules a project's screen reads before it asks (design §6.11): which places an item may move to — never under itself or its
+ * own branch, a done item, or so deep that its branch passes three levels, and a container nowhere but the top — and the words
+ * a refused change is said in, a stage's and a task's told apart by the item's type.
+ */
+import { describe, expect, test } from 'bun:test';
+import type { ProjectDetail, SnapshotItem } from '@purlay/types';
+import { ApiError } from '../../data/errors';
+import { allowedParents, branchHeight, branchOf, refusalWords } from './project-work';
+
+const STAGE = 'type-stage';
+const TASK = 'type-task';
+
+const project = {
+  types: [
+    { id: STAGE, name: 'Aşama', position: 0, glyph: 'stage', contains: true },
+    { id: TASK, name: 'Görev', position: 1, glyph: 'task', contains: false },
+  ],
+  statuses: [],
+} as unknown as ProjectDetail;
+
+const item = (
+  id: string,
+  parentId: string | null,
+  depth: number,
+  over: Partial<SnapshotItem> = {},
+): SnapshotItem => ({
+  id,
+  parentId,
+  depth,
+  typeId: depth === 1 && id.startsWith('stage') ? STAGE : TASK,
+  title: id,
+  state: 'open',
+  statusId: 'open',
+  assigneeId: null,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: '2026-11-30T09:00:00.000Z',
+  updatedBy: null,
+  ...over,
+});
+
+// stage-a › task-1 › sub-1; stage-b (done) ; stage-c › task-2 ; loose (a task at the top)
+const items: readonly SnapshotItem[] = [
+  item('stage-a', null, 1),
+  item('task-1', 'stage-a', 2),
+  item('sub-1', 'task-1', 3),
+  item('stage-b', null, 1, { state: 'done' }),
+  item('stage-c', null, 1),
+  item('task-2', 'stage-c', 2),
+  item('loose', null, 1),
+];
+
+const ids = (list: readonly SnapshotItem[]): string[] => list.map((each) => each.id).sort();
+
+describe('where an item may go', () => {
+  test('a branch’s height and its items, whatever order they were made in', () => {
+    expect(branchHeight(items, 'stage-a')).toBe(3);
+    expect(branchHeight(items, 'task-1')).toBe(2);
+    expect(branchHeight(items, 'sub-1')).toBe(1);
+    expect([...branchOf([...items].reverse(), 'stage-a')].sort()).toEqual([
+      'stage-a',
+      'sub-1',
+      'task-1',
+    ]);
+  });
+
+  test('a task with a sub-task goes under a top item only: deeper would make a fourth level; never under its own branch or a done item', () => {
+    expect(ids(allowedParents(project, items, item('task-1', 'stage-a', 2)))).toEqual([
+      'loose',
+      'stage-a',
+      'stage-c',
+    ]);
+  });
+
+  test('a sub-task may go under any open item of the first two levels', () => {
+    expect(ids(allowedParents(project, items, item('sub-1', 'task-1', 3)))).toEqual([
+      'loose',
+      'stage-a',
+      'stage-c',
+      'task-1',
+      'task-2',
+    ]);
+  });
+
+  test('a container goes under nothing', () => {
+    expect(allowedParents(project, items, item('stage-c', null, 1))).toEqual([]);
+  });
+});
+
+describe('a refusal in words', () => {
+  const t = (key: string, values?: Record<string, unknown>): string =>
+    values === undefined ? key : `${key} ${JSON.stringify(values)}`;
+  const describe_ = (): string => 'described';
+  const say = (failure: unknown, of: SnapshotItem): string =>
+    refusalWords(t as never, describe_, failure, project, items, of);
+
+  test('open work under a stage and under a task are said differently', () => {
+    const open = new ApiError(409, 'STAGE_HAS_OPEN_ITEMS', 'open');
+    expect(say(open, item('stage-a', null, 1))).toBe('projects.work.refused.openItems');
+    expect(say(open, item('task-1', 'stage-a', 2))).toBe('projects.work.refused.openSubItems');
+  });
+
+  test('a stage closed by somebody who is not its lead names who may; the depth names the branch’s height', () => {
+    expect(say(new ApiError(403, 'FORBIDDEN', 'no'), item('stage-a', null, 1))).toBe(
+      'projects.work.refused.gatekeeper',
+    );
+    expect(say(new ApiError(403, 'FORBIDDEN', 'no'), item('task-1', 'stage-a', 2))).toBe(
+      'described',
+    );
+    expect(say(new ApiError(409, 'DEPTH_LIMIT', 'deep'), item('task-1', 'stage-a', 2))).toBe(
+      'projects.work.refused.depth {"height":2}',
+    );
+    expect(say(new Error('offline'), item('task-1', 'stage-a', 2))).toBe('described');
+  });
+});

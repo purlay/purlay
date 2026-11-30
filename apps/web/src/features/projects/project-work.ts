@@ -1,0 +1,91 @@
+/**
+ * What a project's screen, its views and its item panel share (D-366, design §6.11, §6.25): the words a refused change is said
+ * in, and which places an item may move to. Rules only; nothing here draws.
+ */
+import { WORK_ITEM_DEPTH_MAX, type ProjectDetail, type SnapshotItem } from '@purlay/types';
+import { isApiError } from '../../data/errors';
+import type { Translate } from '../../i18n/types';
+
+/** Whether an item is a container — a stage, an epic, a milestone: a gate only the lead or an admin closes. */
+const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
+  project.types.find((type) => type.id === item.typeId)?.contains === true;
+
+/** The levels of an item's branch, itself included: 1 for an item that holds none. */
+export const branchHeight = (items: readonly SnapshotItem[], itemId: string): number => {
+  const below = new Map<string, string[]>();
+  for (const item of items) {
+    if (item.parentId === null) continue;
+    below.set(item.parentId, [...(below.get(item.parentId) ?? []), item.id]);
+  }
+  const height = (id: string): number =>
+    1 + Math.max(0, ...(below.get(id) ?? []).map((child) => height(child)));
+  return height(itemId);
+};
+
+/** The item and every item under it. */
+export const branchOf = (items: readonly SnapshotItem[], itemId: string): Set<string> => {
+  const branch = new Set([itemId]);
+  // Items come in the order they were made, a parent before its children only by chance: walk until nothing joins.
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const item of items) {
+      if (item.parentId !== null && branch.has(item.parentId) && !branch.has(item.id)) {
+        branch.add(item.id);
+        grew = true;
+      }
+    }
+  }
+  return branch;
+};
+
+/**
+ * Where an item may be put, by the rules the server holds (design §6.11): not under itself or its own branch, not under a done
+ * item, a container nowhere but the top, nothing under a container but what is no container, and no deeper than three levels
+ * with its whole branch. The top of the project is offered as `null` where allowed.
+ */
+export const allowedParents = (
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+  item: SnapshotItem,
+): SnapshotItem[] => {
+  if (isContainer(project, item)) return [];
+  const branch = branchOf(items, item.id);
+  const height = branchHeight(items, item.id);
+  return items.filter(
+    (candidate) =>
+      !branch.has(candidate.id) &&
+      candidate.state === 'open' &&
+      candidate.depth + height <= WORK_ITEM_DEPTH_MAX,
+  );
+};
+
+/**
+ * Why the server refused a change to `item`, in the words of design §6.11 for the refusals a project's rules make, else the
+ * failure as any is described. The web keeps no `details` of an error, so a stage and a task are told apart by the item's type
+ * and the height of a branch is read from the snapshot.
+ */
+export const refusalWords = (
+  t: Translate,
+  describe: (failure: unknown) => string,
+  failure: unknown,
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+  item: SnapshotItem,
+): string => {
+  if (!isApiError(failure)) return describe(failure);
+  const container = isContainer(project, item);
+  switch (failure.code) {
+    case 'STAGE_HAS_OPEN_ITEMS':
+      return t(
+        container ? 'projects.work.refused.openItems' : 'projects.work.refused.openSubItems',
+      );
+    case 'CONTAINER_DONE':
+      return t('projects.work.refused.parentDone');
+    case 'DEPTH_LIMIT':
+      return t('projects.work.refused.depth', { height: branchHeight(items, item.id) });
+    case 'FORBIDDEN':
+      return container ? t('projects.work.refused.gatekeeper') : describe(failure);
+    default:
+      return describe(failure);
+  }
+};

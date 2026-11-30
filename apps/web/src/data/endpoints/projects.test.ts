@@ -104,6 +104,8 @@ describe('the projects endpoints', () => {
           health: 'late',
           reason: { code: 'project_overdue', date: '2026-11-25' },
           stage: null,
+          stageDueOn: null,
+          dueOn: null,
           date: '2026-11-25',
           daysOver: 5,
           openItems: 3,

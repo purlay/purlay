@@ -295,6 +295,8 @@ const expectedRow = (
     health: health.health,
     reason: health.reason,
     stage: health.currentStage?.title ?? null,
+    stageDueOn: health.currentStage?.dueOn ?? null,
+    dueOn: from.facts.dueOn,
     date: health.date,
     daysOver: health.daysOver,
     openItems: health.openItems,
@@ -389,6 +391,8 @@ describe('integration: the overview', () => {
         health: 'late',
         reason: { code: 'stage_overdue', stage: 'Trial', date: '2026-09-01' },
         stage: 'Trial',
+        stageDueOn: '2026-09-01',
+        dueOn: null,
         date: '2026-09-01',
         daysOver: 8,
         openItems: 3,
@@ -443,6 +447,38 @@ describe('integration: the overview', () => {
         'Empty',
         'Closed out',
       ]);
+    });
+  });
+
+  test('a project’s own due date is its row’s, apart from the date of the stage that set its health, as the database holds both', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const contracts = await aProject(db, w, 'Supplier contracts', { dueOn: '2027-01-14' });
+      await anItem(db, w, contracts, { title: 'Legal approval', stage: true, dueOn: '2026-09-11' });
+      const answer = await call(overviewPath(w), person(w, 'ada'));
+      expect(Value.Check(ProjectOverview, answer.body)).toBe(true);
+      const row = (answer.body as ProjectOverview).rows[0];
+      const stored = await db
+        .selectFrom('projects')
+        .select(sql<string>`due_on::text`.as('dueOn'))
+        .where('id', '=', contracts.projectId)
+        .executeTakeFirstOrThrow();
+      const stage = await db
+        .selectFrom('work_items')
+        .select(sql<string>`due_on::text`.as('dueOn'))
+        .where('project_id', '=', contracts.projectId)
+        .where('title', '=', 'Legal approval')
+        .executeTakeFirstOrThrow();
+      expect(row).toMatchObject({
+        health: 'at_risk',
+        stage: 'Legal approval',
+        dueOn: stored.dueOn,
+        stageDueOn: stage.dueOn,
+        date: stage.dueOn,
+      });
+      expect(row?.dueOn).toBe('2027-01-14');
+      expect(row?.stageDueOn).toBe('2026-09-11');
     });
   });
 

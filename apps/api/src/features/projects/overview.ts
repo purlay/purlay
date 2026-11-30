@@ -206,6 +206,8 @@ export const overviewOf = async (
       health: health.health,
       reason: health.reason,
       stage: health.currentStage?.title ?? null,
+      stageDueOn: health.currentStage?.dueOn ?? null,
+      dueOn: facts.dueOn,
       date: health.date,
       daysOver: health.daysOver,
       openItems: health.openItems,

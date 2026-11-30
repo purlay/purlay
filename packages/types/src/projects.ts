@@ -404,7 +404,8 @@ export const OverviewReason = /* @__PURE__ */ Type.Union([
 /**
  * One project of the overview, against the viewer's today. `date` is the one that set the health (the earliest missed date
  * when late, else the current stage's, else the project's); `daysOver` is today less it, positive when late, `null` without
- * a date and when done. `stage` is the current stage's title: the open container due first.
+ * a date and when done. `stage` is the current stage's title: the open container due first, `stageDueOn` its date; `dueOn` is
+ * the project's own due date, which the table's Due column shows.
  */
 export const OverviewRow = /* @__PURE__ */ Type.Object({
   projectId: Uuid,
@@ -413,6 +414,10 @@ export const OverviewRow = /* @__PURE__ */ Type.Object({
   health: OverviewHealth,
   reason: /* @__PURE__ */ Type.Union([OverviewReason, /* @__PURE__ */ Type.Null()]),
   stage: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
+  /** The current stage's own due date, `null` without a current stage or a date on it. */
+  stageDueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  /** The project's own due date, as set on it; `null` when it has none. Never the date that set the health. */
+  dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   date: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   daysOver: /* @__PURE__ */ Type.Union([
     /* @__PURE__ */ Type.Integer(),

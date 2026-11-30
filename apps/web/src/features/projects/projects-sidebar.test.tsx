@@ -36,6 +36,8 @@ const aRow = (n: number, name: string, health: Row['health']): Row => ({
   health,
   reason: null,
   stage: null,
+  stageDueOn: null,
+  dueOn: null,
   date: null,
   daysOver: null,
   openItems: 0,

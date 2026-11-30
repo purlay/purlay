@@ -340,6 +340,8 @@ describe('the overview on the wire', () => {
         health: health.health,
         reason: health.reason,
         stage: health.currentStage?.title ?? null,
+        stageDueOn: health.currentStage?.dueOn ?? null,
+        dueOn: '2026-12-01',
         date: health.date,
         daysOver: health.daysOver,
         openItems: health.openItems,

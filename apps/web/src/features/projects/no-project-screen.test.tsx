@@ -1039,6 +1039,8 @@ describe('an item a link opens', () => {
             health: 'on_track',
             reason: null,
             stage: null,
+            stageDueOn: null,
+            dueOn: null,
             date: null,
             daysOver: null,
             openItems: 3,

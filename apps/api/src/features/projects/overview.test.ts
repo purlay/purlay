@@ -8,6 +8,8 @@ const aRow = (row: Partial<OverviewRow> & Pick<OverviewRow, 'name' | 'health'>):
   leadId: null,
   reason: null,
   stage: null,
+  stageDueOn: null,
+  dueOn: null,
   date: null,
   daysOver: null,
   openItems: 1,

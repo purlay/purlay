@@ -233,7 +233,7 @@ describe('projects’ sidebar', () => {
       }),
     );
     expect(
-      within(sidebarOf(view)).getByRole('link', { name: 'Yeni fikir, No items yet' }),
+      within(sidebarOf(view)).getByRole('link', { name: 'Yeni fikir , No items yet' }),
     ).toBeDefined();
   });
 

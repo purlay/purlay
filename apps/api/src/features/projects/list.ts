@@ -2,7 +2,13 @@
  * The keyset lists of work items (D-364): a workspace's items newest first, or in due order for My work and the calendar, each
  * filter narrowing the last; and one item by its id. A project's own views read its snapshot instead (D-366, design §6.25).
  */
-import { isIsoDate, type WorkItem, type WorkItemPage, type WorkItemQuery } from '@purlay/types';
+import {
+  isIsoDate,
+  parseItemKey,
+  type WorkItem,
+  type WorkItemPage,
+  type WorkItemQuery,
+} from '@purlay/types';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
@@ -45,12 +51,24 @@ export const workItemPage = async (
     .select(ITEM_COLUMNS)
     .where('workspace_id', '=', context.workspaceId)
     .limit(limit + 1);
+  const named = query.key === undefined ? null : parseItemKey(query.key);
+  // An item's key names its project as `project` does, so an archived project's item is found by it, as by its id.
+  if (named !== null)
+    statement = statement
+      .where('number', '=', named.number)
+      .where('project_id', '=', (where) =>
+        where
+          .selectFrom('projects')
+          .select('projects.id')
+          .where('projects.workspace_id', '=', context.workspaceId)
+          .where('projects.key', '=', named.projectKey),
+      );
   if (query.project === 'none') statement = statement.where('project_id', 'is', null);
   else if (query.project !== undefined)
     statement = statement.where('project_id', '=', query.project);
   // An archived project's items drop out of every list that does not name it, as they drop out of every count (design §6.4).
   // In the query and not after it, so a page is as long as it says.
-  else
+  else if (named === null)
     statement = statement.where((where) =>
       where.not(
         where.exists(
@@ -64,6 +82,7 @@ export const workItemPage = async (
     );
   if (query.state !== undefined) statement = statement.where('state', '=', query.state);
   if (query.status !== undefined) statement = statement.where('status_id', '=', query.status);
+  if (query.priority !== undefined) statement = statement.where('priority', '=', query.priority);
   if (query.assignee !== undefined)
     statement = statement.where(
       'assignee_id',

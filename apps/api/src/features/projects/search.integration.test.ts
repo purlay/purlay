@@ -50,6 +50,7 @@ const aProject = async (
       id,
       workspace_id: workspaceId,
       name,
+      key: `K${id.slice(-9).toUpperCase()}`,
       description: more.description ?? '',
       archived_at: more.archived === true ? NOW : null,
     })
@@ -264,6 +265,7 @@ describe('integration: projects’ search sources', () => {
           title: 'Hukuk onayı',
           body: '',
           project_id: project,
+          number: 14,
           type_id: typeId,
           status_id: statusId,
         })
@@ -277,10 +279,44 @@ describe('integration: projects’ search sources', () => {
         limit: 10,
       });
       expect(hits.every((hit) => Value.Check(FindHit, hit))).toBe(true);
-      expect(hits.map((hit) => [hit.id, hit.within])).toEqual([
-        [loose, undefined],
-        [staged, 'Tedarikçi sözleşmeleri'],
+      const { key } = await db
+        .selectFrom('projects')
+        .select('key')
+        .where('id', '=', project)
+        .executeTakeFirstOrThrow();
+      expect(hits.map((hit) => [hit.id, hit.within, hit.key])).toEqual([
+        [loose, undefined, undefined],
+        [staged, 'Tedarikçi sözleşmeleri', `${key}-14`],
       ]);
+      // Its key finds it, typed in any case, first among the items, though no title or body holds the words.
+      for (const typed of [`${key}-14`, ` ${key.toLowerCase()}-14 `]) {
+        const byKey = await workItemsSearchSource.search({
+          database: db,
+          context,
+          query: typed,
+          limit: 10,
+        });
+        expect(byKey.map((hit) => [hit.id, hit.key])).toEqual([[staged, `${key}-14`]]);
+      }
+      // A number the project never gave, and the key of another workspace's project, find nothing.
+      expect(
+        await workItemsSearchSource.search({
+          database: db,
+          context,
+          query: `${key}-15`,
+          limit: 10,
+        }),
+      ).toEqual([]);
+      const other = await aWorkspace(db);
+      const otherContext = await requireWorkspaceMembership(db, other.userId, other.workspaceId);
+      expect(
+        await workItemsSearchSource.search({
+          database: db,
+          context: otherContext,
+          query: `${key}-14`,
+          limit: 10,
+        }),
+      ).toEqual([]);
     });
   });
 

@@ -3,7 +3,7 @@
  * (`Place`), and the refusals every file of the item's writes and reads shares.
  */
 import { Value } from '@sinclair/typebox/value';
-import { Uuid, type WorkItem, type WorkItemState } from '@purlay/types';
+import { Uuid, type WorkItem, type WorkItemPriority, type WorkItemState } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { dayOf } from './dates';
 
@@ -27,6 +27,7 @@ export const ITEM_COLUMNS = [
   'title',
   'body',
   'state',
+  'priority',
   'assignee_id',
   'created_by',
   'created_at',
@@ -36,12 +37,14 @@ export const ITEM_COLUMNS = [
   'type_id',
   'status_id',
   'parent_id',
+  'number',
   'depth',
   'starts_on',
   'due_on',
   'estimate_minutes',
   'remaining_minutes',
   'completed_at',
+  'comment_count',
 ] as const;
 
 /** Where an item is: a project and its type, status and parent there, or none of them, its depth, and the state. */
@@ -68,8 +71,10 @@ export const placeColumns = (place: Place): Place & { readonly parent_depth: num
 
 export interface ItemRow extends Place {
   readonly id: string;
+  readonly number: number | null;
   readonly title: string;
   readonly body: string;
+  readonly priority: WorkItemPriority;
   readonly assignee_id: string | null;
   readonly created_by: string | null;
   readonly created_at: Date;
@@ -80,6 +85,7 @@ export interface ItemRow extends Place {
   readonly estimate_minutes: number | null;
   readonly remaining_minutes: number | null;
   readonly completed_at: Date | null;
+  readonly comment_count: number;
 }
 
 export const toWorkItem = (row: ItemRow): WorkItem => ({
@@ -87,6 +93,7 @@ export const toWorkItem = (row: ItemRow): WorkItem => ({
   title: row.title,
   body: row.body,
   state: row.state,
+  priority: row.priority,
   assigneeId: row.assignee_id,
   createdBy: row.created_by,
   createdAt: row.created_at.toISOString(),
@@ -96,10 +103,12 @@ export const toWorkItem = (row: ItemRow): WorkItem => ({
   typeId: row.type_id,
   statusId: row.status_id,
   parentId: row.parent_id,
+  number: row.number,
   depth: row.depth,
   startsOn: dayOf(row.starts_on),
   dueOn: dayOf(row.due_on),
   estimateMinutes: row.estimate_minutes,
   remainingMinutes: row.remaining_minutes,
   completedAt: row.completed_at?.toISOString() ?? null,
+  commentCount: row.comment_count,
 });

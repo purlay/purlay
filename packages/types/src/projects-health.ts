@@ -40,13 +40,32 @@ export interface ProjectFacts {
   readonly openTaskDueDates: readonly DatedCount[];
   /** Open containers. */
   readonly openStages: readonly StageFacts[];
+  /**
+   * The open non-container item with a date due first (ties: made first), or none: when its date is past it is the overdue item
+   * the words name (design §6.26). Whichever day it is, so the facts do not depend on the viewer's today.
+   */
+  readonly firstOpenTask: { readonly title: string; readonly dueOn: string } | null;
+  /** The latest moment any of its items reached done, or none: when every item is done, when the project was finished. */
+  readonly lastCompletedAt: string | null;
 }
 
 /** The rule that set the health, with the values its words need. */
 export type HealthReason =
-  | { readonly code: 'stage_overdue'; readonly stage: string; readonly date: string }
+  | {
+      readonly code: 'stage_overdue';
+      readonly stage: string;
+      readonly date: string;
+      /** Its open items, at both levels below it. */
+      readonly open: number;
+    }
   | { readonly code: 'project_overdue'; readonly date: string }
-  | { readonly code: 'items_overdue'; readonly count: number }
+  | {
+      readonly code: 'items_overdue';
+      readonly count: number;
+      /** The earliest date of those missed, and the title of the item due then (ties: made first); `null` when not known. */
+      readonly date: string;
+      readonly title: string | null;
+    }
   | {
       readonly code: 'stage_due_soon';
       readonly stage: string;
@@ -67,6 +86,8 @@ export interface ProjectHealth {
   readonly openItems: number;
   /** Open non-container items due before today. */
   readonly overdueItems: number;
+  /** When a project that is done was finished, its last item's finish (design §6.26); `null` for any other. */
+  readonly finishedAt: string | null;
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -108,7 +129,7 @@ const currentStageOf = (stages: readonly StageFacts[]): StageFacts | null => {
 };
 
 /** The earliest missed date and what missed it: a stage before the project when they missed the same day. */
-type MissReason = Extract<HealthReason, { readonly date: string }>;
+type MissReason = Extract<HealthReason, { readonly code: 'stage_overdue' | 'project_overdue' }>;
 
 const earliestMiss = (facts: ProjectFacts, today: string): MissReason | null => {
   const missedStages = facts.openStages
@@ -118,7 +139,12 @@ const earliestMiss = (facts: ProjectFacts, today: string): MissReason | null => 
   const firstStage = missedStages[0];
   const projectMissed = facts.dueOn !== null && facts.dueOn < today ? facts.dueOn : null;
   if (firstStage !== undefined && (projectMissed === null || firstStage.dueOn <= projectMissed)) {
-    return { code: 'stage_overdue', stage: firstStage.title, date: firstStage.dueOn };
+    return {
+      code: 'stage_overdue',
+      stage: firstStage.title,
+      date: firstStage.dueOn,
+      open: firstStage.openChildren,
+    };
   }
   return projectMissed === null ? null : { code: 'project_overdue', date: projectMissed };
 };
@@ -133,7 +159,7 @@ export const projectHealth = (facts: ProjectFacts, today: string): ProjectHealth
   const overdueItems = facts.openTaskDueDates
     .filter((dated) => dated.dueOn < today)
     .reduce((sum, dated) => sum + dated.count, 0);
-  const shared = { currentStage, openItems: facts.openItems, overdueItems };
+  const shared = { currentStage, openItems: facts.openItems, overdueItems, finishedAt: null };
   const settledDate = currentStage?.dueOn ?? facts.dueOn;
   const withDate = (
     health: Health,
@@ -154,6 +180,7 @@ export const projectHealth = (facts: ProjectFacts, today: string): ProjectHealth
       date: facts.dueOn,
       daysOver: null,
       ...shared,
+      finishedAt: facts.lastCompletedAt,
     };
   }
   const miss = earliestMiss(facts, today);
@@ -161,7 +188,18 @@ export const projectHealth = (facts: ProjectFacts, today: string): ProjectHealth
     return withDate('late', miss, miss.date);
   }
   if (overdueItems > 0) {
-    return withDate('at_risk', { code: 'items_overdue', count: overdueItems }, settledDate);
+    // The earliest missed date, from the counts; the open item due first is due then, so its title is the one named.
+    const date = facts.openTaskDueDates
+      .map((dated) => dated.dueOn)
+      .reduce((earliest, dueOn) => (dueOn < earliest ? dueOn : earliest));
+    const first = facts.firstOpenTask;
+    const reason: HealthReason = {
+      code: 'items_overdue',
+      count: overdueItems,
+      date,
+      title: first !== null && first.dueOn === date ? first.title : null,
+    };
+    return withDate('at_risk', reason, settledDate);
   }
   if (currentStage?.dueOn != null) {
     if (inWindow(currentStage.dueOn, today)) {

@@ -173,6 +173,9 @@ describe('integration: a project’s snapshot', () => {
       );
       expect(snapshot.items.find((item) => item.id === sub.id)).toEqual({
         id: sub.id,
+        number: sub.number ?? 0,
+        priority: 'none',
+        commentCount: 0,
         parentId: task.id,
         depth: 3,
         typeId: sub.typeId ?? '',
@@ -292,9 +295,9 @@ describe('integration: a project’s snapshot', () => {
           async (): Promise<void> => {
             await db.deleteFrom('work_items').where('id', '=', sub.id).execute();
             await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id,
-                        depth, parent_depth, created_at, updated_at)
+                        depth, parent_depth, created_at, updated_at, number)
                       select ${crypto.randomUUID()}, workspace_id, 'Yerine', project_id, type_id, status_id, id,
-                        depth + 1, depth, ${before.updated_at}, ${before.updated_at}
+                        depth + 1, depth, ${before.updated_at}, ${before.updated_at}, 9999
                       from work_items where id = ${task.id}`.execute(db);
           },
         ],

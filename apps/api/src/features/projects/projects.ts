@@ -16,6 +16,9 @@ import {
   PROJECTS_PER_WORKSPACE_MAX,
   Uuid,
   messageId as newId,
+  projectKeyFrom,
+  statusLooks,
+  uniqueProjectKey,
   type CreateProjectRequest,
   type Project,
   type ProjectDetail,
@@ -69,6 +72,7 @@ const forbidden = (message: string): AppError => new AppError({ code: 'FORBIDDEN
 const PROJECT_COLUMNS = [
   'id',
   'name',
+  'key',
   'description',
   'lead_id',
   'starts_on',
@@ -83,6 +87,7 @@ const PROJECT_COLUMNS = [
 interface ProjectRow {
   readonly id: string;
   readonly name: string;
+  readonly key: string;
   readonly description: string;
   readonly lead_id: string | null;
   readonly starts_on: Date | null;
@@ -97,6 +102,7 @@ interface ProjectRow {
 const toProject = (row: ProjectRow): Project => ({
   id: row.id,
   name: row.name,
+  key: row.key,
   description: row.description,
   leadId: row.lead_id,
   startsOn: dayOf(row.starts_on),
@@ -123,15 +129,48 @@ const statusesOf = async (
 ): Promise<ProjectDetail['statuses']> =>
   await executor
     .selectFrom('project_statuses')
-    .select(['id', 'name', 'position', 'category'])
+    .select(['id', 'name', 'position', 'category', 'tone', 'glyph'])
     .where('project_id', '=', projectId)
     .orderBy('position')
+    .$narrowType<{
+      tone: ProjectDetail['statuses'][number]['tone'];
+      glyph: ProjectDetail['statuses'][number]['glyph'];
+    }>()
     .execute();
+
+/** The project's items counted, and when it was finished if every one is done (design §6.26): one aggregate of its items. */
+const itemCountsOf = async (
+  executor: ProjectsDb,
+  projectId: string,
+): Promise<ProjectDetail['itemCounts']> => {
+  const counted = await executor
+    .selectFrom('work_items')
+    .select((builder) => [
+      builder.fn.countAll<string>().as('total'),
+      builder.fn.countAll<string>().filterWhere('state', '=', 'open').as('open'),
+      builder.fn.max('completed_at').as('lastCompletedAt'),
+    ])
+    .where('project_id', '=', projectId)
+    .executeTakeFirstOrThrow();
+  const total = Number(counted.total);
+  const open = Number(counted.open);
+  return {
+    total,
+    open,
+    done: total - open,
+    // The rule the overview's health follows (`projectHealth`): finished once it has items and none is open.
+    finishedAt:
+      total > 0 && open === 0 && counted.lastCompletedAt !== null
+        ? new Date(counted.lastCompletedAt).toISOString()
+        : null,
+  };
+};
 
 const detailOf = async (executor: ProjectsDb, row: ProjectRow): Promise<ProjectDetail> => ({
   ...toProject(row),
   types: await typesOf(executor, row.id),
   statuses: await statusesOf(executor, row.id),
+  itemCounts: await itemCountsOf(executor, row.id),
 });
 
 /** What the trail says of a project: who, what, which one, and for a change from what to what — never its name. */
@@ -149,6 +188,8 @@ const audit = (
   metadata,
 });
 
+const LEAD_NOT_LEADABLE = 'Choose a current member of this workspace.';
+
 /** A lead is someone the project's items could be given to: a current member, or a guest let into projects. */
 const requireLeadable = async (
   transaction: ProjectsTx,
@@ -156,7 +197,7 @@ const requireLeadable = async (
   leadId: string,
 ): Promise<void> => {
   if (!(await isAssignable(transaction, context.workspaceId, leadId)))
-    throw invalid('leadId', 'Choose a current member of this workspace.');
+    throw invalid('leadId', LEAD_NOT_LEADABLE);
 };
 
 /** A due date before the start is refused here, by name, rather than by the table's check as a 500. */
@@ -189,6 +230,25 @@ const requireRoom = async (transaction: ProjectsTx, context: WorkspaceContext): 
   }
 };
 
+/**
+ * The keys the workspace's other projects hold, archived ones too, read under the workspace's row locked (`lockWorkspace`), so two
+ * makes or renames at one moment cannot both take one; the unique index is the backstop (design §6.26).
+ */
+const keysHeld = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  except: string | null = null,
+): Promise<ReadonlySet<string>> => {
+  let held = transaction
+    .selectFrom('projects')
+    .select('key')
+    .where('workspace_id', '=', context.workspaceId);
+  if (except !== null) held = held.where('id', '<>', except);
+  return new Set((await held.execute()).map((row) => row.key));
+};
+
+const KEY_TAKEN = 'Another project of this workspace has this key: choose another.';
+
 /** The language the person reads Purlay in: a shipped template's names are copied in it, and the overview sorts names by it. */
 export const languageOf = async (executor: ProjectsDb, userId: string): Promise<PushLocale> => {
   const person = await executor
@@ -214,6 +274,10 @@ export const createProject = async (
   const leadId = input.leadId ?? null;
   if (leadId !== null) await requireLeadable(transaction, context, leadId);
   await requireRoom(transaction, context);
+  const name = input.name.trim();
+  const taken = await keysHeld(transaction, context);
+  if (input.key !== undefined && taken.has(input.key)) throw invalid('key', KEY_TAKEN);
+  const key = input.key ?? uniqueProjectKey(projectKeyFrom(name), taken);
   const language = await languageOf(transaction, context.userId);
   const now = clock.now();
   const { types, statuses, items } = rowsFromTemplate(template.definition, startsOn, language, () =>
@@ -226,7 +290,10 @@ export const createProject = async (
     .values({
       id: newId(now),
       workspace_id: context.workspaceId,
-      name: input.name.trim(),
+      name,
+      key,
+      // Its ready-made items are numbered 1 to n, in the template's order.
+      last_item_number: items.length,
       lead_id: leadId,
       starts_on: startsOn,
       due_on: dueOn,
@@ -250,9 +317,10 @@ export const createProject = async (
     await transaction
       .insertInto('work_items')
       .values(
-        items.map((item) => ({
+        items.map((item, at) => ({
           id: item.id,
           ...owned,
+          number: at + 1,
           title: item.title,
           body: item.body,
           state: 'open' as const,
@@ -344,6 +412,15 @@ export const updateProject = async (
   projectId: string,
   input: UpdateProjectRequest,
 ): Promise<ProjectDetail> => {
+  // In the one order (`lock-order.ts`): whether the lead may lead, under the person's lock, as a make asks it of an assignee
+  // before the workspace's row; the workspace's row, under which keys are compared; then the project's row. The lead was asked
+  // for after the project's row, and a make that holds the person's lock and asks for the project's row to number its item
+  // would have waited on it in a circle.
+  const leadable =
+    input.leadId === undefined || input.leadId === null
+      ? true
+      : await isAssignable(transaction, context.workspaceId, input.leadId);
+  if (input.key !== undefined) await lockWorkspace(transaction, context);
   const before = await lockedProject(transaction, context, projectId);
   const leadChanges = input.leadId !== undefined && input.leadId !== before.lead_id;
   if (leadChanges) {
@@ -353,9 +430,11 @@ export const updateProject = async (
     ) {
       throw forbidden('Only the project’s lead, or an owner or an admin, can change its lead.');
     }
-    if (input.leadId !== null && input.leadId !== undefined)
-      await requireLeadable(transaction, context, input.leadId);
+    if (!leadable) throw invalid('leadId', LEAD_NOT_LEADABLE);
   }
+  const keyChanges = input.key !== undefined && input.key !== before.key;
+  if (keyChanges && (await keysHeld(transaction, context, before.id)).has(input.key ?? ''))
+    throw invalid('key', KEY_TAKEN);
   requireDatesInOrder(
     input.startsOn === undefined ? dayOf(before.starts_on) : input.startsOn,
     input.dueOn === undefined ? dayOf(before.due_on) : input.dueOn,
@@ -366,6 +445,7 @@ export const updateProject = async (
   // Only what differs from what the project holds: archived again keeps when it was first put away.
   const changes = {
     ...(name === undefined || name === before.name ? {} : { name }),
+    ...(keyChanges ? { key: input.key } : {}),
     ...(input.description === undefined || input.description === before.description
       ? {}
       : { description: input.description }),
@@ -559,7 +639,17 @@ export const replaceProjectStatuses = async (
   const project = await lockedProject(transaction, context, projectId);
   const used = await usedIn(transaction, 'project_statuses', 'status_id', project.id);
   const current = await statusesOf(transaction, project.id);
-  const plan = planned(STATUS_RULES, current, input.statuses.map(trimmedName), used);
+  // A status kept without a look keeps its own; a new one without takes its place's (design §6.26).
+  const looks = statusLooks(input.statuses);
+  const wanted = input.statuses.map((status, at) => {
+    const held = current.find((row) => row.id === status.id);
+    return trimmedName({
+      ...status,
+      tone: status.tone ?? held?.tone ?? looks[at]?.tone ?? 'neutral',
+      glyph: status.glyph ?? held?.glyph ?? looks[at]?.glyph ?? 'dashed',
+    });
+  });
+  const plan = planned(STATUS_RULES, current, wanted, used);
   // A save of what is already there is answered with the project as it is: its time of change stays.
   if (changesNothing(current, plan)) return await detailOf(transaction, project);
   const now = clock.now();

@@ -51,19 +51,23 @@ interface Shape extends Destination {
  * The project of this workspace an item is placed in, with its types and statuses, under a key-share lock: a change of the
  * project's types or statuses (`projects.ts`, `usedIn`) locks its rows for update, so it either sees this item or waits for it,
  * and the category read here is the one the item is written with. A project of another workspace is as absent as one that is not.
+ * A make holds the project's row for no key update instead, which it numbers its item under (`nextItemNumber`): taken here,
+ * before its types, as a change of the shape takes the project before them, and before any item (`lock-order.ts`).
  */
 const requireShape = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   projectId: string,
+  numbering = false,
 ): Promise<Shape> => {
-  const project = await transaction
+  const found = transaction
     .selectFrom('projects')
     .select('archived_at')
     .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .forKeyShare()
-    .executeTakeFirst();
+    .where('workspace_id', '=', context.workspaceId);
+  const project = await (
+    numbering ? found.forNoKeyUpdate() : found.forKeyShare()
+  ).executeTakeFirst();
   if (project === undefined) throw invalid('projectId', 'Choose a project of this workspace.');
   const types = await transaction
     .selectFrom('project_types')
@@ -175,7 +179,7 @@ export const placeOfNew = async (
     }
     return { ...NO_PROJECT, state: 'open' };
   }
-  const shape = await requireShape(transaction, context, input.projectId);
+  const shape = await requireShape(transaction, context, input.projectId, true);
   requireNotArchived(shape);
   await requireProjectRoom(transaction, context, shape.projectId);
   const type =
@@ -204,6 +208,21 @@ export const placeOfNew = async (
   await requireOpenParent(transaction, null, place);
   return place;
 };
+
+/**
+ * The next number of the project (design §6.26): its count of numbers given, raised by one under its row, which a make or a move
+ * into it holds for no key update from before any item (`requireShape`, `lockProjectForNumbers`). Taken in the write's own
+ * transaction, so a refused write gives none back and leaves no gap; never given twice, a deleted item's included.
+ */
+export const nextItemNumber = async (transaction: ProjectsTx, projectId: string): Promise<number> =>
+  (
+    await transaction
+      .updateTable('projects')
+      .set((builder) => ({ last_item_number: builder('last_item_number', '+', 1) }))
+      .where('id', '=', projectId)
+      .returning('last_item_number')
+      .executeTakeFirstOrThrow()
+  ).last_item_number;
 
 /** What the move rule reads of an item: whether its type holds others, and whether it holds any now. */
 const movingOf = async (

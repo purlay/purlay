@@ -26,6 +26,9 @@ const item = (
   over: Partial<SnapshotItem> = {},
 ): SnapshotItem => ({
   id,
+  number: 1,
+  priority: 'none',
+  commentCount: 0,
   parentId,
   depth,
   typeId: depth === 1 && id.startsWith('stage') ? STAGE : TASK,

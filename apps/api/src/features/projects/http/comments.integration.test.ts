@@ -13,6 +13,7 @@ import {
   MENTIONS_PER_COMMENT_MAX,
   WORK_ITEM_COMMENT_MAX,
   type ProjectDetail,
+  type ProjectSnapshot,
   type UserRole,
   type WorkItem,
   type WorkItemComment,
@@ -395,6 +396,54 @@ describe('integration: an item’s comments', () => {
           .where('item_id', '=', world.item.id)
           .execute(),
       ).toEqual([]);
+    });
+  });
+
+  test('an item counts the comments people write on it, made and deleted, not its finishing reasons; a comment is no change of the item (design §6.26)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const [ada, bob, cem] = [who(world, 'ada'), who(world, 'bob'), who(world, 'cem')];
+      const counted = async (): Promise<unknown> =>
+        (await world.call('GET', `${world.items}/${world.item.id}`, ada)).body;
+      const first = (await world.call('POST', world.comments, bob, { body: 'Bir' })).body as {
+        id: string;
+      };
+      await world.call('POST', world.comments, cem, { body: 'İki 🚀' });
+      expect(await counted()).toMatchObject({
+        commentCount: 2,
+        // Neither moved the item's time or author of change.
+        updatedAt: world.item.updatedAt,
+        updatedBy: world.item.updatedBy,
+      });
+      // A finishing reason is not counted; an edit is no new comment; a delete is one fewer.
+      await db
+        .insertInto('work_item_comments')
+        .values({
+          id: crypto.randomUUID(),
+          workspace_id: world.workspaceId,
+          item_id: world.item.id,
+          kind: 'override_reason',
+          author_id: ada.userId,
+          body: 'Onay beklenmeden bitirildi',
+        })
+        .execute();
+      const comment = `/api/workspaces/${world.workspaceId}/work-item-comments/${first.id}`;
+      await world.call('PATCH', comment, bob, { body: 'Bir, düzeltildi' });
+      expect(await counted()).toMatchObject({ commentCount: 2 });
+      expect((await world.call('DELETE', comment, bob)).status).toBe(204);
+      expect(await counted()).toMatchObject({ commentCount: 1 });
+      // The snapshot carries it, and a comment answers it `200` where nothing else changed.
+      const project = world.item.projectId ?? '';
+      const snapshot = `/api/workspaces/${world.workspaceId}/projects/${project}/items`;
+      const before = await world.call('GET', snapshot, ada);
+      expect(
+        (before.body as ProjectSnapshot).items.find((item) => item.id === world.item.id),
+      ).toMatchObject({ commentCount: 1 });
+      await world.call('POST', world.comments, ada, { body: 'Üç' });
+      const after = await world.call('GET', snapshot, ada);
+      expect(
+        (after.body as ProjectSnapshot).items.find((item) => item.id === world.item.id),
+      ).toMatchObject({ commentCount: 2 });
     });
   });
 

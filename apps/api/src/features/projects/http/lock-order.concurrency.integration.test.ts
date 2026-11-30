@@ -551,3 +551,167 @@ describe('integration: three levels, written, moved and deleted at once (D-366, 
     expect(await brokenDepths(people.workspaceId)).toBe(0);
   }, 120_000);
 });
+
+/** How many items are made into one project at once, each in its own transaction. */
+const MAKES_AT_ONCE = 20;
+const NUMBER_ROUNDS = 30;
+
+/** A row held for update by a third transaction for `ms`: whoever reaches it waits there, between two of its own rows. */
+const holdRow = async (
+  table: 'work_items' | 'project_types',
+  where: { readonly column: 'id' | 'project_id'; readonly value: string },
+  ms: number,
+): Promise<string> =>
+  await settled('held', async (transaction) => {
+    await transaction
+      .selectFrom(table)
+      .select('id')
+      .where(where.column, '=', where.value)
+      .forUpdate()
+      .execute();
+    await pause(ms);
+  });
+
+describe('integration: items numbered under their project’s row (design §6.26)', () => {
+  test(`${String(MAKES_AT_ONCE)} items made into one project at once take ${String(MAKES_AT_ONCE)} numbers, one each, none skipped`, async () => {
+    const people = await somePeople();
+    const branch = await aBranch(people);
+    const outcomes = await Promise.all(
+      Array.from(
+        { length: MAKES_AT_ONCE },
+        async (_, at) =>
+          await asOwner(people, 'made', async (transaction, context) => {
+            await createWorkItem(
+              transaction,
+              nextClock(),
+              context,
+              permissions,
+              { title: `Aynı anda ${String(at)}`, projectId: branch.projectId },
+              noInbox,
+            );
+          }),
+      ),
+    );
+    expect(outcomes.filter((outcome) => outcome !== 'made')).toEqual([]);
+    const numbers = await cloned.db
+      .selectFrom('work_items')
+      .select('number')
+      .where('project_id', '=', branch.projectId)
+      .orderBy('number')
+      .execute();
+    // The branch's four, then one each.
+    expect(numbers.map((row) => row.number)).toEqual(
+      Array.from({ length: 4 + MAKES_AT_ONCE }, (_, at) => at + 1),
+    );
+    const project = await cloned.db
+      .selectFrom('projects')
+      .select('last_item_number')
+      .where('id', '=', branch.projectId)
+      .executeTakeFirstOrThrow();
+    expect(project.last_item_number).toBe(4 + MAKES_AT_ONCE);
+  }, 60_000);
+
+  test(`an item made under a parent while the project’s types change: in ${String(NUMBER_ROUNDS)} races with the window held open, neither meets a deadlock`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < NUMBER_ROUNDS; round += 1) {
+      const branch = await aBranch(people);
+      const rename = async (): Promise<string> =>
+        await asOwner(people, 'renamed', async (transaction, context) => {
+          const shape = await cloned.db
+            .selectFrom('project_types')
+            .select(['id', 'name', 'glyph', 'contains'])
+            .where('project_id', '=', branch.projectId)
+            .orderBy('position')
+            .$narrowType<{ glyph: 'task' | 'stage' }>()
+            .execute();
+          await replaceProjectTypes(transaction, clock, context, branch.projectId, {
+            types: shape.map((type) => ({ ...type, name: `${type.name} ${String(round)}` })),
+          });
+        });
+      // The make holds the project and its types, then waits at the parent the holder keeps; the change of the types arrives.
+      const [, made, renamed] = await Promise.all([
+        holdRow('work_items', { column: 'id', value: branch.taskId }, BRANCH_HOLD_MS * 2),
+        pause(BRANCH_HOLD_MS / 4).then(
+          async () =>
+            await asOwner(people, 'made', async (transaction, context) => {
+              await createWorkItem(
+                transaction,
+                nextClock(),
+                context,
+                permissions,
+                { title: 'Alt iş', projectId: branch.projectId, parentId: branch.taskId },
+                noInbox,
+              );
+            }),
+        ),
+        pause(BRANCH_HOLD_MS).then(rename),
+      ]);
+      expect({ round, made, renamed }).toEqual({ round, made: 'made', renamed: 'renamed' });
+    }
+  }, 120_000);
+
+  test(`an item moved into a project its leaver led while the departure sweep runs: in ${String(NUMBER_ROUNDS)} races with the window held open, neither meets a deadlock`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < NUMBER_ROUNDS; round += 1) {
+      const branch = await aBranch(people);
+      // The leaver leads the project and holds an item in no project: the sweep takes the project, then the item.
+      await cloned.db
+        .updateTable('projects')
+        .set({ lead_id: people.leaverId })
+        .where('id', '=', branch.projectId)
+        .execute();
+      const loose = await asOwner(people, 'made', async (transaction, context) => {
+        await createWorkItem(
+          transaction,
+          nextClock(),
+          context,
+          permissions,
+          { title: 'Gezgin' },
+          noInbox,
+        );
+      }).then(
+        async () =>
+          (
+            await cloned.db
+              .updateTable('work_items')
+              .set({ assignee_id: people.leaverId })
+              .where('workspace_id', '=', people.workspaceId)
+              .where('project_id', 'is', null)
+              .where('assignee_id', 'is', null)
+              .returning('id')
+              .executeTakeFirstOrThrow()
+          ).id,
+      );
+      const move = async (): Promise<string> =>
+        await asOwner(people, 'moved', async (transaction, context) => {
+          await updateWorkItem(
+            transaction,
+            clock,
+            context,
+            permissions,
+            loose,
+            { projectId: branch.projectId },
+            noInbox,
+            () => Promise.resolve(),
+          );
+        });
+      // The move holds its item and waits at the project's types the holder keeps; the sweep takes the project meanwhile.
+      const [, moved, swept] = await Promise.all([
+        holdRow(
+          'project_types',
+          { column: 'project_id', value: branch.projectId },
+          BRANCH_HOLD_MS * 2,
+        ),
+        pause(BRANCH_HOLD_MS / 4).then(move),
+        pause(BRANCH_HOLD_MS).then(() => memberLeftSweep(people, {} as Round)),
+      ]);
+      expect({ round, moved, swept }).toEqual({ round, moved: 'moved', swept: 'swept' });
+      const item = await cloned.db
+        .selectFrom('work_items')
+        .select(['project_id', 'number', 'assignee_id'])
+        .where('id', '=', loose)
+        .executeTakeFirstOrThrow();
+      expect(item).toEqual({ project_id: branch.projectId, number: 5, assignee_id: null });
+    }
+  }, 120_000);
+});

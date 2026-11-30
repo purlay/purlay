@@ -21,6 +21,9 @@ const id = (n: number): string => `0199155c-${(0x9000 + n).toString(16)}-7b7f-8c
 
 const row = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   id: id(n),
+  number: n,
+  priority: 'none',
+  commentCount: 0,
   parentId: null,
   depth: 1,
   typeId: id(100),

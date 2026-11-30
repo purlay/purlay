@@ -43,6 +43,8 @@ export type UserRole = "admin" | "member" | "owner";
 
 export type WorkItemCommentKind = "comment" | "override_reason";
 
+export type WorkItemPriority = "high" | "low" | "medium" | "none" | "urgent";
+
 export type WorkItemState = "done" | "open";
 
 export interface Accounts {
@@ -648,6 +650,8 @@ export interface Projects {
   description: Generated<string>;
   due_on: Timestamp | null;
   id: string;
+  key: string;
+  last_item_number: Generated<number>;
   lead_id: string | null;
   name: string;
   starts_on: Timestamp | null;
@@ -658,10 +662,12 @@ export interface Projects {
 
 export interface ProjectStatuses {
   category: WorkItemState;
+  glyph: Generated<string>;
   id: string;
   name: string;
   position: number;
   project_id: string;
+  tone: Generated<string>;
   workspace_id: string;
 }
 
@@ -1056,6 +1062,7 @@ export interface WorkItemFollowers {
 export interface WorkItems {
   assignee_id: string | null;
   body: Generated<string>;
+  comment_count: Generated<number>;
   completed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
@@ -1063,8 +1070,10 @@ export interface WorkItems {
   due_on: Timestamp | null;
   estimate_minutes: number | null;
   id: string;
+  number: number | null;
   parent_depth: number | null;
   parent_id: string | null;
+  priority: Generated<WorkItemPriority>;
   project_id: string | null;
   remaining_minutes: number | null;
   starts_on: Timestamp | null;

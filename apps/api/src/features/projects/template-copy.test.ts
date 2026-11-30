@@ -42,8 +42,15 @@ describe('a template copied into a project', () => {
     expect(rowsFromTemplate(simpleList(), null, 'tr', counting())).toEqual({
       types: [{ id: 'id-1', name: 'Görev', position: 0, glyph: 'task', contains: false }],
       statuses: [
-        { id: 'id-2', name: 'Yapılacak', position: 0, category: 'open' },
-        { id: 'id-3', name: 'Bitti', position: 1, category: 'done' },
+        {
+          id: 'id-2',
+          name: 'Yapılacak',
+          position: 0,
+          category: 'open',
+          tone: 'neutral',
+          glyph: 'dashed',
+        },
+        { id: 'id-3', name: 'Bitti', position: 1, category: 'done', tone: 'green', glyph: 'check' },
       ],
       items: [],
     });

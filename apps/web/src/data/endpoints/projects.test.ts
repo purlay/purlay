@@ -24,6 +24,9 @@ const item: WorkItem = {
   typeId: null,
   statusId: null,
   parentId: null,
+  number: null,
+  priority: 'none',
+  commentCount: 0,
   depth: 1,
   startsOn: null,
   dueOn: null,
@@ -125,6 +128,9 @@ describe('the projects endpoints', () => {
           daysOver: 5,
           openItems: 3,
           overdueItems: 0,
+          totalItems: 4,
+          doneItems: 1,
+          finishedAt: null,
         },
       ],
       noProjectCount: 7,
@@ -142,6 +148,7 @@ describe('the projects endpoints', () => {
     const project: Project = {
       id: ITEM,
       name: 'Eski iş',
+      key: 'EI',
       description: '',
       leadId: null,
       startsOn: null,
@@ -168,6 +175,9 @@ describe('the projects endpoints', () => {
       items: [
         {
           id: ID,
+          number: 1,
+          priority: 'high',
+          commentCount: 3,
           parentId: null,
           depth: 1,
           typeId: ID,
@@ -243,6 +253,7 @@ describe('the projects endpoints', () => {
     const detail = {
       id: ID,
       name: 'Kurulum',
+      key: 'KUR',
       description: '',
       leadId: null,
       startsOn: null,
@@ -254,6 +265,7 @@ describe('the projects endpoints', () => {
       updatedAt: '2026-09-09T08:00:00.000Z',
       types: [],
       statuses: [],
+      itemCounts: { total: 0, open: 0, done: 0, finishedAt: null },
     };
     const comment = {
       id: ITEM,

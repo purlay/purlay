@@ -43,6 +43,9 @@ const aRow = (n: number, name: string, health: Row['health']): Row => ({
   daysOver: null,
   openItems: 0,
   overdueItems: 0,
+  totalItems: 0,
+  doneItems: 0,
+  finishedAt: null,
 });
 
 const OVERVIEW: ProjectOverview = {
@@ -60,6 +63,7 @@ const OVERVIEW: ProjectOverview = {
 const anArchived = (n: number, name: string): Project => ({
   id: id(50 + n),
   name,
+  key: `A${String(n)}`,
   description: '',
   leadId: null,
   startsOn: null,

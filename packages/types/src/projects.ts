@@ -6,6 +6,7 @@ import { Type, type Static } from '@sinclair/typebox';
 import { defineFact, type FactDeclaration } from './fact-declaration';
 import { PAGE_LIMIT } from './api';
 import { FromClient, Timestamp, Uuid } from './models';
+import { PROJECT_KEY_PATTERN, WORK_ITEM_KEY_PATTERN } from './projects-keys';
 
 /**
  * The limits of projects (D-364), one constant each and the one home of each number. Counts, not bytes, for D-254 §5's
@@ -70,6 +71,17 @@ export const WorkItemState = /* @__PURE__ */ Type.Union([
 ]);
 export type WorkItemState = Static<typeof WorkItemState>;
 
+/**
+ * How much an item matters beside the others (design §6.26), lowest first: the order the database's type holds them in. Four
+ * steps and none, the set a person picks from without thinking, and the four the design draws: urgent a red mark, high, medium
+ * and low three, two and one bars. `none` is every item's until a person sets another, so a list is not made of guesses.
+ */
+export const WORK_ITEM_PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
+export const WorkItemPriority = /* @__PURE__ */ Type.Union(
+  WORK_ITEM_PRIORITIES.map((priority) => /* @__PURE__ */ Type.Literal(priority)),
+);
+export type WorkItemPriority = Static<typeof WorkItemPriority>;
+
 /** A calendar day, `YYYY-MM-DD`: a project's and an item's dates are days, the same in every time zone. */
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 
@@ -87,6 +99,7 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
   title: /* @__PURE__ */ Type.String(),
   body: /* @__PURE__ */ Type.String(),
   state: WorkItemState,
+  priority: WorkItemPriority,
   assigneeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   createdBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   createdAt: Timestamp,
@@ -101,6 +114,14 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
   statusId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   /** The item it sits under, an item of the same project. */
   parentId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  /**
+   * Its number in its project, which with the project's `key` is the item's key (`IZM-14`, design §6.26): counted up in the
+   * project and never given twice. `null` in no project; an item moved into one is given that project's next.
+   */
+  number: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Integer({ minimum: 1 }),
+    /* @__PURE__ */ Type.Null(),
+  ]),
   /** 1 with no parent, its parent's plus one otherwise, at most `WORK_ITEM_DEPTH_MAX`. */
   depth: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: WORK_ITEM_DEPTH_MAX }),
   startsOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
@@ -117,6 +138,8 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
   ]),
   /** When it reached done; `null` while it is open. Items done before three levels carry an approximate one. */
   completedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
+  /** How many comments people wrote on it, its finishing reasons not counted (design §6.26). A comment is no change of it. */
+  commentCount: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
 });
 export type WorkItem = Static<typeof WorkItem>;
 
@@ -147,11 +170,14 @@ const WorkItemDueCursor = /* @__PURE__ */ Type.String({ pattern: WORK_ITEM_DUE_C
  */
 export const SnapshotItem = /* @__PURE__ */ Type.Object({
   id: Uuid,
+  /** As `WorkItem`'s: its number in the project, the project's `key` before it. */
+  number: /* @__PURE__ */ Type.Integer({ minimum: 1 }),
   parentId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   depth: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: WORK_ITEM_DEPTH_MAX }),
   typeId: Uuid,
   title: /* @__PURE__ */ Type.String(),
   state: WorkItemState,
+  priority: WorkItemPriority,
   statusId: Uuid,
   assigneeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   startsOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
@@ -168,6 +194,8 @@ export const SnapshotItem = /* @__PURE__ */ Type.Object({
   updatedAt: Timestamp,
   /** As `WorkItem`'s: who made its last change, or `null` for nobody known. */
   updatedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  /** As `WorkItem`'s: its comments, its finishing reasons not counted. */
+  commentCount: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
 });
 export type SnapshotItem = Static<typeof SnapshotItem>;
 
@@ -204,11 +232,16 @@ export const WorkItemQuery = /* @__PURE__ */ FromClient({
   ),
   state: /* @__PURE__ */ Type.Optional(WorkItemState),
   status: /* @__PURE__ */ Type.Optional(Uuid),
+  priority: /* @__PURE__ */ Type.Optional(WorkItemPriority),
   /** `me`: the caller's own. */
   assignee: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.Literal('me'), Uuid]),
   ),
   parent: /* @__PURE__ */ Type.Optional(Uuid),
+  /** An item's key (`IZM-14`): the one item it names in the workspace, archived project or not, or none (design §6.26). */
+  key: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.String({ pattern: WORK_ITEM_KEY_PATTERN }),
+  ),
   due_from: /* @__PURE__ */ Type.Optional(Day),
   due_to: /* @__PURE__ */ Type.Optional(Day),
   order: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Literal('due')),
@@ -242,12 +275,13 @@ const ItemBody = /* @__PURE__ */ Type.String({
 
 /**
  * `POST /api/workspaces/:workspaceId/work-items` — a new item; the body defaults to empty, the assignee to nobody, the due day to
- * none. In no project it is open. In a project its type defaults to the project's first that holds no others, its status to the
+ * none, the priority to `none`. In no project it is open. In a project its type defaults to the project's first that holds no others, its status to the
  * first open one, and its state is its status's category; a type, a status or a parent is only given with the project.
  */
 export const CreateWorkItemRequest = /* @__PURE__ */ FromClient({
   title: ItemTitle,
   body: /* @__PURE__ */ Type.Optional(ItemBody),
+  priority: /* @__PURE__ */ Type.Optional(WorkItemPriority),
   assigneeId: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   ),
@@ -271,6 +305,7 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
     title: /* @__PURE__ */ Type.Optional(ItemTitle),
     body: /* @__PURE__ */ Type.Optional(ItemBody),
     state: /* @__PURE__ */ Type.Optional(WorkItemState),
+    priority: /* @__PURE__ */ Type.Optional(WorkItemPriority),
     /** A status id of the item's project, named as the list's filter names it. */
     status: /* @__PURE__ */ Type.Optional(Uuid),
     assigneeId: /* @__PURE__ */ Type.Optional(
@@ -375,6 +410,8 @@ const ProjectName = /* @__PURE__ */ Type.String({
   maxLength: PROJECT_NAME_MAX,
   format: 'name',
 });
+/** Capitals and digits, a letter first, two to ten (`projects-keys.ts`); another project of the workspace's is `400` on `key`. */
+const ProjectKey = /* @__PURE__ */ Type.String({ pattern: PROJECT_KEY_PATTERN });
 const ProjectDescription = /* @__PURE__ */ Type.String({
   maxLength: PROJECT_DESCRIPTION_MAX,
   format: 'plain-text',
@@ -395,18 +432,64 @@ export const ProjectType = /* @__PURE__ */ Type.Object({
 });
 export type ProjectType = Static<typeof ProjectType>;
 
-/** A status of a project's items. Its `category` is what every derived rule reads; its name is what a person sees. */
+/**
+ * What a status looks like (design §6.26): a tone of a small fixed palette, the pill's and the column heading's colour, and a
+ * glyph, how far along the item is: a dashed ring not started, a half under way, three quarters nearly there, a check
+ * finished. A project's own, as the status's name is; the database holds a status to both lists (`projects/0014`).
+ */
+export const STATUS_TONES = ['neutral', 'blue', 'violet', 'green', 'amber', 'red'] as const;
+export const StatusTone = /* @__PURE__ */ Type.Union(
+  STATUS_TONES.map((tone) => /* @__PURE__ */ Type.Literal(tone)),
+);
+export type StatusTone = Static<typeof StatusTone>;
+export const STATUS_GLYPHS = ['dashed', 'half', 'three_quarters', 'check'] as const;
+export const StatusGlyph = /* @__PURE__ */ Type.Union(
+  STATUS_GLYPHS.map((glyph) => /* @__PURE__ */ Type.Literal(glyph)),
+);
+export type StatusGlyph = Static<typeof StatusGlyph>;
+
+/** A status's tone and glyph. */
+export interface StatusLook {
+  readonly tone: StatusTone;
+  readonly glyph: StatusGlyph;
+}
+
+/**
+ * The look a status takes when none is given (a template's that names none, a new status of a PUT, every status made before
+ * looks, `projects/0014`), by its place among the statuses of its category, in order: a done status is green with a check;
+ * the first open is neutral with a dashed ring; the last open, of three or more, is violet at three quarters; any other open
+ * is blue at half. One look per status given, in the order given.
+ */
+export const statusLooks = (
+  statuses: readonly { readonly category: WorkItemState }[],
+): StatusLook[] => {
+  const opens = statuses.filter((status) => status.category === 'open').length;
+  let place = 0;
+  return statuses.map((status): StatusLook => {
+    if (status.category === 'done') return { tone: 'green', glyph: 'check' };
+    place += 1;
+    if (place === 1) return { tone: 'neutral', glyph: 'dashed' };
+    if (place === opens && opens >= 3) return { tone: 'violet', glyph: 'three_quarters' };
+    return { tone: 'blue', glyph: 'half' };
+  });
+};
+
+/** A status of a project's items. Its `category` is what every derived rule reads; its name and look are what a person sees. */
 export const ProjectStatus = /* @__PURE__ */ Type.Object({
   id: Uuid,
   name: /* @__PURE__ */ Type.String(),
   position: /* @__PURE__ */ Type.Integer(),
   category: WorkItemState,
+  tone: StatusTone,
+  glyph: StatusGlyph,
 });
 export type ProjectStatus = Static<typeof ProjectStatus>;
 
 const projectFields = {
   id: Uuid,
   name: /* @__PURE__ */ Type.String(),
+  /** Its key (`IZM`, design §6.26), one in its workspace: an item's key is it and the item's `number`. */
+  key: /* @__PURE__ */ Type.String(),
   description: /* @__PURE__ */ Type.String(),
   /** Who signs its gates off; `null` for nobody. */
   leadId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
@@ -428,11 +511,24 @@ const projectFields = {
 export const Project = /* @__PURE__ */ Type.Object(projectFields);
 export type Project = Static<typeof Project>;
 
-/** A project with its types and statuses, each in its order: what one project's routes answer. */
+/**
+ * A project's items counted (design §6.26): every one, containers included, the open and the done; and when a project whose
+ * every item is done was finished, its last item's finish, `null` while one is open or it has none.
+ */
+export const ProjectItemCounts = /* @__PURE__ */ Type.Object({
+  total: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+  open: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+  done: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+  finishedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
+});
+export type ProjectItemCounts = Static<typeof ProjectItemCounts>;
+
+/** A project with its types and statuses, each in its order, and its items counted: what one project's routes answer. */
 export const ProjectDetail = /* @__PURE__ */ Type.Object({
   ...projectFields,
   types: /* @__PURE__ */ Type.Array(ProjectType),
   statuses: /* @__PURE__ */ Type.Array(ProjectStatus),
+  itemCounts: ProjectItemCounts,
 });
 export type ProjectDetail = Static<typeof ProjectDetail>;
 
@@ -459,11 +555,13 @@ export type ProjectQuery = Static<typeof ProjectQuery>;
 
 /**
  * `POST /api/workspaces/:workspaceId/projects` — a project, its types and statuses copied from the template named: a
- * shipped one by its key (`simple-list`). The lead defaults to nobody; the dates to none.
+ * shipped one by its key (`simple-list`). The lead defaults to nobody; the dates to none; the key to the one its name makes
+ * (`projectKeyFrom`), with the smallest number from 2 when another project of the workspace holds that.
  */
 export const CreateProjectRequest = /* @__PURE__ */ FromClient({
   templateId: /* @__PURE__ */ Type.String({ minLength: 1, maxLength: 64 }),
   name: ProjectName,
+  key: /* @__PURE__ */ Type.Optional(ProjectKey),
   leadId: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   ),
@@ -480,6 +578,8 @@ export type CreateProjectRequest = Static<typeof CreateProjectRequest>;
 export const UpdateProjectRequest = /* @__PURE__ */ FromClient(
   {
     name: /* @__PURE__ */ Type.Optional(ProjectName),
+    /** Its items' keys change with it: a key written down before names nothing after (design §6.26). */
+    key: /* @__PURE__ */ Type.Optional(ProjectKey),
     description: /* @__PURE__ */ Type.Optional(ProjectDescription),
     leadId: /* @__PURE__ */ Type.Optional(
       /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
@@ -513,13 +613,18 @@ export const PutProjectTypesRequest = /* @__PURE__ */ FromClient({
 });
 export type PutProjectTypesRequest = Static<typeof PutProjectTypesRequest>;
 
-/** `PUT /api/workspaces/:workspaceId/projects/:projectId/statuses` — the whole list in its order, as the types'. */
+/**
+ * `PUT /api/workspaces/:workspaceId/projects/:projectId/statuses` — the whole list in its order, as the types'. A status kept
+ * without a `tone` or a `glyph` keeps the one it has; a new one without takes the one `statusLooks` gives its place.
+ */
 export const PutProjectStatusesRequest = /* @__PURE__ */ FromClient({
   statuses: /* @__PURE__ */ Type.Array(
     /* @__PURE__ */ FromClient({
       id: /* @__PURE__ */ Type.Optional(Uuid),
       name: ShapeName,
       category: WorkItemState,
+      tone: /* @__PURE__ */ Type.Optional(StatusTone),
+      glyph: /* @__PURE__ */ Type.Optional(StatusGlyph),
     }),
     { minItems: 1 },
   ),
@@ -544,11 +649,16 @@ export const OverviewReason = /* @__PURE__ */ Type.Union([
     code: /* @__PURE__ */ Type.Literal('stage_overdue'),
     stage: /* @__PURE__ */ Type.String(),
     date: Day,
+    /** Its open items, at both levels below it (design §6.26). */
+    open: /* @__PURE__ */ Type.Integer(),
   }),
   /* @__PURE__ */ Type.Object({ code: /* @__PURE__ */ Type.Literal('project_overdue'), date: Day }),
   /* @__PURE__ */ Type.Object({
     code: /* @__PURE__ */ Type.Literal('items_overdue'),
     count: /* @__PURE__ */ Type.Integer(),
+    /** The earliest date of those missed, and the title of the item due then; `null` when not known (design §6.26). */
+    date: Day,
+    title: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
   }),
   /* @__PURE__ */ Type.Object({
     code: /* @__PURE__ */ Type.Literal('stage_due_soon'),
@@ -588,6 +698,11 @@ export const OverviewRow = /* @__PURE__ */ Type.Object({
   ]),
   openItems: /* @__PURE__ */ Type.Integer(),
   overdueItems: /* @__PURE__ */ Type.Integer(),
+  /** Every item, containers included, and the done ones: an empty project is one with none (design §6.26). */
+  totalItems: /* @__PURE__ */ Type.Integer(),
+  doneItems: /* @__PURE__ */ Type.Integer(),
+  /** When a project that is done was finished, its last item's finish; `null` for any other (design §6.26). */
+  finishedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
 });
 export type OverviewRow = Static<typeof OverviewRow>;
 
@@ -628,7 +743,14 @@ export const TemplateDefinition = /* @__PURE__ */ Type.Object({
     }),
   ),
   statuses: /* @__PURE__ */ Type.Array(
-    /* @__PURE__ */ Type.Object({ key: TemplateKey, name: ShapeName, category: WorkItemState }),
+    /* @__PURE__ */ Type.Object({
+      key: TemplateKey,
+      name: ShapeName,
+      category: WorkItemState,
+      // Without, the look `statusLooks` gives its place (design §6.26).
+      tone: /* @__PURE__ */ Type.Optional(StatusTone),
+      glyph: /* @__PURE__ */ Type.Optional(StatusGlyph),
+    }),
   ),
   items: /* @__PURE__ */ Type.Array(
     /* @__PURE__ */ Type.Object({

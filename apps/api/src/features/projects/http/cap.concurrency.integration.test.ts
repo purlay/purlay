@@ -183,10 +183,13 @@ describe('integration: making work items at the cap, together', () => {
     const [toDo] = project.statuses;
     if (task === undefined || toDo === undefined) throw new Error('no shape');
     await sql`
-      insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id)
+      insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id, number)
       select ('0199155e-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
-             ${workspace.id}, 'filler', ${user.userId}, ${project.id}, ${task.id}, ${toDo.id}
+             ${workspace.id}, 'filler', ${user.userId}, ${project.id}, ${task.id}, ${toDo.id}, n
       from generate_series(1, ${WORK_ITEMS_PER_PROJECT_MAX - 1}) as n`.execute(cloned.db);
+    await sql`update projects set last_item_number = ${WORK_ITEMS_PER_PROJECT_MAX - 1} where id = ${project.id}`.execute(
+      cloned.db,
+    );
 
     const move = async (itemId: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {
@@ -227,8 +230,8 @@ describe('integration: making work items at the cap, together', () => {
       .values({ workspace_id: workspace.id, user_id: user.userId, role: 'owner' })
       .execute();
     await sql`
-      insert into projects (id, workspace_id, name, created_by)
-      select uuidv7(), ${workspace.id}, 'Proje ' || n, ${user.userId}
+      insert into projects (id, workspace_id, name, key, created_by)
+      select uuidv7(), ${workspace.id}, 'Proje ' || n, 'P' || n, ${user.userId}
       from generate_series(1, ${PROJECTS_PER_WORKSPACE_MAX - 1}) as n`.execute(cloned.db);
     const make = async (name: string): Promise<string> =>
       await atomicallyOn(cloned.db)(async (transaction) => {

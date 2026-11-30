@@ -970,12 +970,14 @@ export const AUDIT_ACTIONS = [
   /**
    * A work item made, given another status or state (`from`, `to`: states; `fromStatus`, `toStatus`: status ids, empty for none,
    * where it is or was in a project), given to somebody or taken back, moved to another project or parent (`fromProject`,
-   * `toProject`, `fromParent`, `toParent`: ids, empty for none), or deleted: by id, never by its words (D-364).
+   * `toProject`, `fromParent`, `toParent`: ids, empty for none), given another priority (`from`, `to`: priorities, design
+   * §6.26), or deleted: by id, never by its words (D-364).
    */
   'work_item.created',
   'work_item.status_changed',
   'work_item.assigned',
   'work_item.moved',
+  'work_item.priority_changed',
   'work_item.deleted',
   /** A comment of an item deleted by somebody other than its author: by id, never by its words (D-366, design §6.21). */
   'comment.deleted',
@@ -1094,6 +1096,7 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'work_item.status_changed',
   'work_item.assigned',
   'work_item.moved',
+  'work_item.priority_changed',
   'work_item.deleted',
   'comment.deleted',
   'project.created',

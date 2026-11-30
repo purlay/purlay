@@ -1502,6 +1502,7 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
         id: anId(),
         workspace_id: world.workspaceId,
         name: 'a project',
+        key: 'PRJ',
         lead_id: world.adaId,
         created_by: world.adaId,
       })

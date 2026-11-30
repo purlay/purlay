@@ -688,10 +688,10 @@ const aProjectAtTheCap = async (scene: Scene): Promise<string> => {
   const db = scene.clone.db;
   const projectId = crypto.randomUUID();
   const [stageType, taskType, open, done] = [1, 2, 3, 4].map(() => crypto.randomUUID());
-  await sql`insert into projects (id, workspace_id, name, created_by)
-            values (${projectId}, ${scene.workspaceId}, 'At the cap', ${scene.sender.id})`.execute(
-    db,
-  );
+  // Its items numbered 1 to 5 000 below, its key one no other project of the scene's holds.
+  await sql`insert into projects (id, workspace_id, name, key, last_item_number, created_by)
+            values (${projectId}, ${scene.workspaceId}, 'At the cap', ${`C${projectId.slice(-9).toUpperCase()}`}, 5000,
+                    ${scene.sender.id})`.execute(db);
   await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains) values
             (${stageType}, ${scene.workspaceId}, ${projectId}, 'Stage', 0, 'stage', true),
             (${taskType}, ${scene.workspaceId}, ${projectId}, 'Task', 1, 'task', false)`.execute(
@@ -711,14 +711,14 @@ const aProjectAtTheCap = async (scene: Scene): Promise<string> => {
       from generate_series(1, 8) s, generate_series(1, 48) t, generate_series(1, 12) u
     )
     insert into work_items (id, workspace_id, title, state, created_by, project_id, type_id, status_id, parent_id,
-                            depth, parent_depth, due_on, completed_at)
+                            depth, parent_depth, due_on, completed_at, number)
     select (${prefix} || lpad(to_hex(n), 12, '0'))::uuid, ${scene.workspaceId}, 'Item ' || n,
            (case when depth = 3 and n % 5 = 0 then 'done' else 'open' end)::work_item_state, ${scene.sender.id},
            ${projectId}, case when depth = 1 then ${stageType}::uuid else ${taskType}::uuid end,
            case when depth = 3 and n % 5 = 0 then ${done}::uuid else ${open}::uuid end,
            case when parent is null then null else (${prefix} || lpad(to_hex(parent), 12, '0'))::uuid end,
            depth, case when depth = 1 then null else depth - 1 end, date '2026-12-01' + n % 120,
-           case when depth = 3 and n % 5 = 0 then now() end
+           case when depth = 3 and n % 5 = 0 then now() end, n
     from rows`.execute(db);
   return projectId;
 };

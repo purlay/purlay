@@ -106,6 +106,7 @@ const fill = async (
       id: project,
       ...inWorkspace,
       name: 'Runbooks',
+      key: 'RUN',
       lead_id: member(room, other).userId,
       created_by: author.userId,
     })
@@ -145,6 +146,7 @@ const fill = async (
       assignee_id: member(room, other).userId,
       created_by: author.userId,
       project_id: project,
+      number: 1,
       type_id: type,
       status_id: status,
     })
@@ -845,6 +847,8 @@ describe('integration: the shape of an export', () => {
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 // D-312 adds public outgoing-hook configuration, with URL and signing credentials omitted.
 // D-366 adds `work_items.updated_by`, who last changed an item, named among the export's people as its maker is.
+// Design §6.26 adds a project's key and last number given, an item's number, priority and count of comments, and a status's tone
+// and glyph: the team's own words of its work, exported whole as the rest.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -1084,6 +1088,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         columns: [
           'assignee_id',
           'body',
+          'comment_count',
           'completed_at',
           'created_at',
           'created_by',
@@ -1091,8 +1096,10 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'due_on',
           'estimate_minutes',
           'id',
+          'number',
           'parent_depth',
           'parent_id',
+          'priority',
           'project_id',
           'remaining_minutes',
           'starts_on',
@@ -1114,6 +1121,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'description',
           'due_on',
           'id',
+          'key',
+          'last_item_number',
           'lead_id',
           'name',
           'starts_on',
@@ -1128,7 +1137,16 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       },
       project_statuses: {
         rows: 1,
-        columns: ['category', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+        columns: [
+          'category',
+          'glyph',
+          'id',
+          'name',
+          'position',
+          'project_id',
+          'tone',
+          'workspace_id',
+        ],
       },
       project_templates: {
         rows: 1,
@@ -1446,6 +1464,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         columns: [
           'assignee_id',
           'body',
+          'comment_count',
           'completed_at',
           'created_at',
           'created_by',
@@ -1453,8 +1472,10 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'due_on',
           'estimate_minutes',
           'id',
+          'number',
           'parent_depth',
           'parent_id',
+          'priority',
           'project_id',
           'remaining_minutes',
           'starts_on',
@@ -1476,6 +1497,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'description',
           'due_on',
           'id',
+          'key',
+          'last_item_number',
           'lead_id',
           'name',
           'starts_on',
@@ -1490,7 +1513,16 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       },
       project_statuses: {
         rows: 1,
-        columns: ['category', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+        columns: [
+          'category',
+          'glyph',
+          'id',
+          'name',
+          'position',
+          'project_id',
+          'tone',
+          'workspace_id',
+        ],
       },
       project_templates: {
         rows: 1,

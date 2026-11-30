@@ -345,20 +345,23 @@ const seed = async (database: DatabasePool, state: DatabaseState): Promise<World
             .returning('id')
             .executeTakeFirstOrThrow()
         ).id;
-      const ledBy = async (lead: Person, name: string): Promise<string> =>
-        (
+      const ledBy = async (lead: Person, name: string): Promise<string> => {
+        const id = anId();
+        return (
           await tx
             .insertInto('projects')
             .values({
-              id: anId(),
+              id,
               workspace_id: workspaceId,
               name,
+              key: `K${id.slice(-9).toUpperCase()}`,
               lead_id: lead.userId,
               created_by: lead.userId,
             })
             .returning('id')
             .executeTakeFirstOrThrow()
         ).id;
+      };
       projects = {
         bobsOnAda: await make(bob, ada, 'bob made, ada has it'),
         adas: await make(ada, bob, 'ada made, bob has it'),

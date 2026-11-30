@@ -20,11 +20,13 @@ import type { ProjectsTx } from './schema';
 /** The columns a snapshot sends, in one list, which the validator hashes too: a column added here is in both. */
 const SNAPSHOT_COLUMNS = [
   'id',
+  'number',
   'parent_id',
   'depth',
   'type_id',
   'title',
   'state',
+  'priority',
   'status_id',
   'assignee_id',
   'starts_on',
@@ -34,6 +36,7 @@ const SNAPSHOT_COLUMNS = [
   'completed_at',
   'updated_at',
   'updated_by',
+  'comment_count',
 ] as const;
 
 const projectNotFound = (): AppError =>
@@ -109,12 +112,15 @@ export const projectSnapshot = async (
     .execute();
   const items = rows.map((row): SnapshotItem => ({
     id: row.id,
+    // An item in a project has a number (`work_items_number_in_project`).
+    number: row.number ?? 0,
     parentId: row.parent_id,
     depth: row.depth,
     // An item in a project has a type and a status (`work_items_project_shape`).
     typeId: row.type_id ?? '',
     title: row.title,
     state: row.state,
+    priority: row.priority,
     statusId: row.status_id ?? '',
     assigneeId: row.assignee_id,
     startsOn: dayOf(row.starts_on),
@@ -124,6 +130,7 @@ export const projectSnapshot = async (
     completedAt: row.completed_at?.toISOString() ?? null,
     updatedAt: row.updated_at.toISOString(),
     updatedBy: row.updated_by,
+    commentCount: row.comment_count,
   }));
   return { unchanged: false, validator, snapshot: { projectId, items } };
 };

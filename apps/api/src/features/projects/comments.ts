@@ -171,6 +171,7 @@ export const createComment = async (
     })
     .returning(COMMENT_COLUMNS)
     .executeTakeFirstOrThrow();
+  await countComments(transaction, item.id, 1);
   // Told who follows before those mentioned join them: a mention is told once, as a mention.
   const followers = (await followersToTell(transaction, context, item.id)).filter(
     (id) => !mentioned.includes(id),
@@ -193,6 +194,22 @@ export const createComment = async (
     })),
   ]);
   return { comment: toComment(row), told };
+};
+
+/**
+ * The item's count of comments moved by one (design §6.26), under the item's row the write holds (`lockItemForFollowers`). Not a
+ * change of the item: its time and author of change stay, as they do for the comment itself.
+ */
+const countComments = async (
+  transaction: ProjectsTx,
+  itemId: string,
+  by: 1 | -1,
+): Promise<void> => {
+  await transaction
+    .updateTable('work_items')
+    .set((builder) => ({ comment_count: builder('comment_count', '+', by) }))
+    .where('id', '=', itemId)
+    .execute();
 };
 
 /** A comment of this workspace, its row and its item's held; a comment of another, or none, is not found. */
@@ -283,6 +300,7 @@ export const deleteComment = async (
   if (!own && !permissions.holds(context.role, PROJECTS_DELETE_ANY))
     throw forbidden('Only the one who wrote a comment, or an owner or an admin, can delete it.');
   await transaction.deleteFrom('work_item_comments').where('id', '=', row.id).execute();
+  await countComments(transaction, row.item_id, -1);
   // Somebody else's words taken away are on the trail, by id; one's own are not (design §6.21).
   if (!own) {
     await recordAudit(transaction, clock, {

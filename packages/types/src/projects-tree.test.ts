@@ -15,6 +15,9 @@ const turkish = new Intl.Collator('tr').compare;
 /** An item of the snapshot; ids sort in the order the test makes them. */
 const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   id: `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+  number: n,
+  priority: 'none',
+  commentCount: 0,
   parentId: null,
   depth: 1,
   typeId: 'type-task',

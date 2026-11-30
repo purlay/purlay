@@ -3,8 +3,10 @@
  * each other in a circle (PostgreSQL would end one as a deadlock's victim, and nothing on a request retries it: a 500). Restated
  * for three levels (D-366, design §6.11):
  *
- * 1. the workspace's row (a make, a move, a project's delete, a parent change: `lockWorkspace`);
- * 2. projects, by id (a project's delete takes its own; the departure sweep and the erasure hook take those the person led);
+ * 0. a person's assignment lock (`isAssignable`), for whoever a write gives an item or a project to;
+ * 1. the workspace's row (a make, a move, a project's delete, a parent change, a project's new key: `lockWorkspace`);
+ * 2. projects, by id (a project's delete and change take their own; a make and a move into a project take it to number the
+ *    item, design §6.26; the departure sweep and the erasure hook take those the person led);
  * 3. work items, deepest first: those at level 3, then 2, then 1, each level by id (the items of a project's delete, a branch on
  *    its delete or its move, everything assigned to a person who left or was erased, every item of a deleted workspace's purge).
  *    "Those that hold no others before the stages" was this rule for two levels;
@@ -78,6 +80,25 @@ export const lockItems = async (
   return await (
     strength === 'update' ? items.forUpdate('work_items') : items.forNoKeyUpdate('work_items')
   ).execute();
+};
+
+/**
+ * The project a change moves an item into, locked for no key update before any item, since the move numbers the item under it
+ * (`nextItemNumber`). Taken for any project the change names: whether it is another than the item's own is known only once the
+ * item is read, under its lock. One not of this workspace locks nothing; the move's own read refuses it.
+ */
+export const lockProjectForNumbers = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+): Promise<void> => {
+  await transaction
+    .selectFrom('projects')
+    .select('id')
+    .where('id', '=', projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
 };
 
 /** Locks, for no key update and by id, the projects a person leads: in this workspace, or in every one. */

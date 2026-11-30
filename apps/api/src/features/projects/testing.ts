@@ -20,7 +20,13 @@ export const seedLifecycle = async (
   const inWorkspace = { workspace_id: workspaceId };
   await transaction
     .insertInto('projects')
-    .values({ id: projectId, ...inWorkspace, name: 'seeded for the lifecycle' })
+    .values({
+      id: projectId,
+      ...inWorkspace,
+      name: 'seeded for the lifecycle',
+      key: 'SEED',
+      last_item_number: 1,
+    })
     .execute();
   await transaction
     .insertInto('project_types')
@@ -52,6 +58,7 @@ export const seedLifecycle = async (
       ...inWorkspace,
       title: 'seeded for the lifecycle',
       project_id: projectId,
+      number: 1,
       type_id: typeId,
       status_id: statusId,
     })

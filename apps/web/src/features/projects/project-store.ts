@@ -27,10 +27,13 @@ export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSna
 
 /** An item's answer as its row of the snapshot; none for an item in no project, which no snapshot holds. */
 export const snapshotItemOf = (item: WorkItem): SnapshotItem | null =>
-  item.projectId === null || item.typeId === null || item.statusId === null
+  item.projectId === null || item.typeId === null || item.statusId === null || item.number === null
     ? null
     : {
         id: item.id,
+        number: item.number,
+        priority: item.priority,
+        commentCount: item.commentCount,
         parentId: item.parentId,
         depth: item.depth,
         typeId: item.typeId,

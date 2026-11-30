@@ -112,6 +112,7 @@ const aProject = async (workspace: Workspace, leadId: string | null): Promise<st
       id: messageId(at),
       workspace_id: workspace.id,
       name: 'Launch',
+      key: `K${messageId(at).slice(-9).toUpperCase()}`,
       lead_id: leadId,
       created_at: at,
       updated_at: at,

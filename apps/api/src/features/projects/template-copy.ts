@@ -5,7 +5,14 @@
  * Pure: the ids come from `newId`, and nothing is read or written. A copy is the project's from then on; changing the
  * template later reaches no project made from it.
  */
-import type { PushLocale, WorkItemGlyph, WorkItemState } from '@purlay/types';
+import {
+  statusLooks,
+  type PushLocale,
+  type StatusGlyph,
+  type StatusTone,
+  type WorkItemGlyph,
+  type WorkItemState,
+} from '@purlay/types';
 
 /** Words as a template holds them: a saved template's are the words its project had; a shipped one's are per language. */
 export type TemplateWords = string | Readonly<Record<PushLocale, string>>;
@@ -22,6 +29,8 @@ export interface CopiedDefinition {
     readonly key: string;
     readonly name: TemplateWords;
     readonly category: WorkItemState;
+    readonly tone?: StatusTone;
+    readonly glyph?: StatusGlyph;
   }[];
   readonly items: readonly {
     readonly key: string;
@@ -48,6 +57,8 @@ export interface CopiedRows {
     readonly name: string;
     readonly position: number;
     readonly category: WorkItemState;
+    readonly tone: StatusTone;
+    readonly glyph: StatusGlyph;
   }[];
   readonly items: readonly {
     readonly id: string;
@@ -93,11 +104,15 @@ export const rowsFromTemplate = (
     glyph: type.glyph,
     contains: type.contains,
   }));
+  // A status the template gives no look takes the one its place gives (design §6.26).
+  const looks = statusLooks(definition.statuses);
   const statuses = definition.statuses.map((status, position) => ({
     id: newId(),
     name: wordsIn(status.name, language),
     position,
     category: status.category,
+    tone: status.tone ?? looks[position]?.tone ?? 'neutral',
+    glyph: status.glyph ?? looks[position]?.glyph ?? 'dashed',
   }));
   const typeIds = new Map(definition.types.map((type, at) => [type.key, types[at]?.id ?? '']));
   const itemIds = new Map(definition.items.map((item) => [item.key, newId()]));

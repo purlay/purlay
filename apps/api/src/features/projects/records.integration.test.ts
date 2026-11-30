@@ -79,7 +79,10 @@ const resolved = async (
 const aProject = async (db: Executor, workspaceId: string, name: string): Promise<ModuleRef> => {
   tick += 1;
   const id = messageId(new Date(NOW.getTime() + tick * 1_000));
-  await db.insertInto('projects').values({ id, workspace_id: workspaceId, name }).execute();
+  await db
+    .insertInto('projects')
+    .values({ id, workspace_id: workspaceId, name, key: `K${id.slice(-9).toUpperCase()}` })
+    .execute();
   return { module: 'projects', type: 'project', id };
 };
 

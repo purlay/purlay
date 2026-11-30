@@ -15,6 +15,7 @@ import {
   type ChangedWorkItem,
   type InboxPage,
   type ProjectDetail,
+  type ProjectSnapshot,
   type ServerFrame,
   type Topic,
   WorkItem,
@@ -2000,9 +2001,9 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       const full = await aShapedProject(call, w, ada, 'Full');
       const roomy = await aShapedProject(call, w, ada, 'Roomy');
       await sql`
-        insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id)
+        insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id, number)
         select ('0199155d-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
-               ${w.id}, 'filler', ${ada.userId}, ${full.id}, ${typeNamed(full, 'Task')}, ${statusNamed(full, 'To do')}
+               ${w.id}, 'filler', ${ada.userId}, ${full.id}, ${typeNamed(full, 'Task')}, ${statusNamed(full, 'To do')}, n
         from generate_series(1, ${WORK_ITEMS_PER_PROJECT_MAX}) as n`.execute(db);
       const refused = await call('POST', w.path, ada, {
         title: 'one too many',
@@ -2193,6 +2194,157 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         .executeTakeFirstOrThrow();
       expect(row.due).toBe('2027-01-01');
       expect((await call('PATCH', path, ada, { dueOn: null })).body).toMatchObject({ dueOn: null });
+    });
+  });
+
+  test('a priority is none unless given, set and changed by any member, on the trail from what to what; the same again changes nothing; the list narrows by it (design §6.26)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const [ada, bob] = [person(w, 'ada'), person(w, 'bob')];
+      const project = await aShapedProject(call, w, ada);
+      const plain = await make(call, w, ada, { title: 'Sıradan', projectId: project.id });
+      expect(plain.priority).toBe('none');
+      const urgent = await make(call, w, ada, {
+        title: 'Acil',
+        projectId: project.id,
+        priority: 'urgent',
+      });
+      expect(urgent.priority).toBe('urgent');
+      const loose = await make(call, w, ada, { title: 'Serbest', priority: 'low' });
+      expect(loose.priority).toBe('low');
+      const path = `${w.path}/${plain.id}`;
+      const raised = await call('PATCH', path, bob, { priority: 'high' });
+      expect(raised.body).toMatchObject({ priority: 'high', updatedBy: bob.userId });
+      const changed = raised.body as WorkItem;
+      // The same priority again is no change: its time and author of change stay, and the trail has nothing more.
+      const again = await call('PATCH', path, ada, { priority: 'high' });
+      expect(again.body).toMatchObject({ updatedAt: changed.updatedAt, updatedBy: bob.userId });
+      expect((await call('PATCH', path, ada, { priority: 'critical' })).status).toBe(400);
+      const trail = await db
+        .selectFrom('audit_log')
+        .select(['action', 'actor_user_id', 'target_id', 'metadata'])
+        .where('workspace_id', '=', w.id)
+        .where('action', '=', 'work_item.priority_changed')
+        .execute();
+      expect(trail).toEqual([
+        {
+          action: 'work_item.priority_changed',
+          actor_user_id: bob.userId,
+          target_id: plain.id,
+          metadata: { from: 'none', to: 'high' },
+        },
+      ]);
+      const narrowed = await call('GET', `${w.path}?priority=urgent`, ada);
+      expect((narrowed.body as WorkItemPage).data.map((item) => item.id)).toEqual([urgent.id]);
+      const snapshot = await call(
+        'GET',
+        `/api/workspaces/${w.id}/projects/${project.id}/items`,
+        ada,
+      );
+      expect(
+        (snapshot.body as ProjectSnapshot).items.map((item) => [item.id, item.priority]).toSorted(),
+      ).toEqual(
+        [
+          [plain.id, 'high'],
+          [urgent.id, 'urgent'],
+        ].toSorted(),
+      );
+    });
+  });
+
+  test('an item is numbered in its project, counting up and never giving a number twice; moved in it takes the next, moved out none (design §6.26)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const first = await aShapedProject(call, w, ada, 'İzmir şube');
+      const second = await aShapedProject(call, w, ada, 'Ankara şube');
+      const one = await make(call, w, ada, { title: 'Bir', projectId: first.id });
+      const two = await make(call, w, ada, { title: 'İki', projectId: first.id });
+      expect([one.number, two.number]).toEqual([1, 2]);
+      const loose = await make(call, w, ada, { title: 'Serbest' });
+      expect(loose.number).toBeNull();
+      // A deleted item's number is not given again.
+      expect((await call('DELETE', `${w.path}/${two.id}`, ada)).status).toBe(204);
+      const three = await make(call, w, ada, { title: 'Üç', projectId: first.id });
+      expect(three.number).toBe(3);
+      // Moved in, the destination's next; moved within it, its own; moved out, none; back in, the next again.
+      const moved = await call('PATCH', `${w.path}/${loose.id}`, ada, { projectId: first.id });
+      expect(moved.body).toMatchObject({ projectId: first.id, number: 4 });
+      const across = await call('PATCH', `${w.path}/${one.id}`, ada, { projectId: second.id });
+      expect(across.body).toMatchObject({ projectId: second.id, number: 1 });
+      const stays = await call('PATCH', `${w.path}/${one.id}`, ada, {
+        projectId: second.id,
+        title: 'Bir, yeniden',
+      });
+      expect(stays.body).toMatchObject({ number: 1 });
+      const out = await call('PATCH', `${w.path}/${three.id}`, ada, { projectId: null });
+      expect(out.body).toMatchObject({ projectId: null, number: null });
+      const back = await call('PATCH', `${w.path}/${three.id}`, ada, { projectId: first.id });
+      expect(back.body).toMatchObject({ number: 5 });
+      // A refused make gives no number back to the count: the next made is the one after the last given.
+      const refused = await call('POST', w.path, ada, {
+        title: 'Yanlış',
+        projectId: first.id,
+        statusId: crypto.randomUUID(),
+      });
+      expect(refused.status).toBe(400);
+      expect((await make(call, w, ada, { title: 'Altı', projectId: first.id })).number).toBe(6);
+      const counters = await db
+        .selectFrom('projects')
+        .select(['id', 'last_item_number'])
+        .where('id', 'in', [first.id, second.id])
+        .execute();
+      expect(new Map(counters.map((row) => [row.id, row.last_item_number]))).toEqual(
+        new Map([
+          [first.id, 6],
+          [second.id, 1],
+        ]),
+      );
+    });
+  });
+
+  test('an item is found by its key, its project’s key and its number, archived or not; a key that names none finds nothing (design §6.26)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const other = await aWorkspace(db, { bob: 'owner' });
+      const [ada, bob] = [person(w, 'ada'), person(other, 'bob')];
+      const projects = `/api/workspaces/${w.id}/projects`;
+      const project = (
+        await call('POST', projects, ada, { templateId: 'simple-list', name: 'Şube', key: 'IZM' })
+      ).body as ProjectDetail;
+      await make(call, w, ada, { title: 'Bir', projectId: project.id });
+      const second = await make(call, w, ada, { title: 'İki', projectId: project.id });
+      const found = await call('GET', `${w.path}?key=IZM-2`, ada);
+      expect(found.status).toBe(200);
+      expect((found.body as WorkItemPage).data.map((item) => item.id)).toEqual([second.id]);
+      // Typed in lower case it is refused by the contract, as the key it names is in capitals.
+      expect((await call('GET', `${w.path}?key=izm-2`, ada)).status).toBe(400);
+      expect((await call('GET', `${w.path}?key=IZM-02`, ada)).status).toBe(400);
+      expect(((await call('GET', `${w.path}?key=IZM-9`, ada)).body as WorkItemPage).data).toEqual(
+        [],
+      );
+      // Archived, the project's items are still named by their keys.
+      await call('PATCH', `${projects}/${project.id}`, ada, { archived: true });
+      expect(
+        ((await call('GET', `${w.path}?key=IZM-2`, ada)).body as WorkItemPage).data.map(
+          (item) => item.id,
+        ),
+      ).toEqual([second.id]);
+      // Another workspace's IZM is its own.
+      await call('POST', `/api/workspaces/${other.id}/projects`, bob, {
+        templateId: 'simple-list',
+        name: 'Başka',
+        key: 'IZM',
+      });
+      expect(
+        (
+          (await call('GET', `/api/workspaces/${other.id}/work-items?key=IZM-2`, bob))
+            .body as WorkItemPage
+        ).data,
+      ).toEqual([]);
     });
   });
 

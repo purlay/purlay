@@ -71,12 +71,16 @@ export const aProjectWorld = async (
       .execute();
   }
   const people = into?.people ?? [ownerId];
+  const madeId = crypto.randomUUID();
   const project = await executor
     .insertInto('projects')
     .values({
-      id: crypto.randomUUID(),
+      id: madeId,
       workspace_id: workspaceId,
       name: 'Büyük proje — İş akışı',
+      // One a second project of the workspace does not hold; its items are numbered 1 to n below, in the order they were made.
+      key: `V${madeId.slice(-9).toUpperCase()}`,
+      last_item_number: itemsOf(shape),
       lead_id: ownerId,
       created_by: ownerId,
       template_name: 'Staged delivery',
@@ -183,7 +187,8 @@ export const aProjectWorld = async (
       union all select parent, depth, parent_depth, n, done, due_offset, title from sub_rows
     )
     insert into work_items (id, workspace_id, title, state, created_by, assignee_id, project_id, type_id, status_id,
-                            parent_id, depth, parent_depth, due_on, completed_at, created_at, updated_at, updated_by)
+                            parent_id, depth, parent_depth, due_on, completed_at, created_at, updated_at, updated_by,
+                            number)
     select ${id('n')}, ${workspaceId}, title,
            (case when done then 'done' else 'open' end)::work_item_state,
            ${ownerId}, case when n % 2 = 0 then (${people}::uuid[])[1 + (n / 2) % ${people.length}] end, ${projectId},
@@ -194,7 +199,7 @@ export const aProjectWorld = async (
            case when done then timestamptz '2026-11-20T09:00:00Z' end,
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
-           (${people}::uuid[])[1 + n % ${people.length}]
+           (${people}::uuid[])[1 + n % ${people.length}], n
     from rows`.execute(executor);
   return {
     workspaceId,

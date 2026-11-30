@@ -27,6 +27,7 @@ import {
   type CreateWorkItemRequest,
   type UpdateWorkItemRequest,
   type WorkItem,
+  type WorkItemPriority,
 } from '@purlay/types';
 import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
@@ -48,8 +49,8 @@ import {
   type ItemRow,
   type Place,
 } from './item-row';
-import { lockItems, lockWorkspace, type LockedItem } from './lock-order';
-import { placeAfter, placeOfNew } from './place';
+import { lockItems, lockProjectForNumbers, lockWorkspace, type LockedItem } from './lock-order';
+import { nextItemNumber, placeAfter, placeOfNew } from './place';
 import { followAutomatically, followersToTell } from './followers';
 import type { ProjectsTx } from './schema';
 
@@ -141,6 +142,7 @@ const audit = (
     | 'work_item.status_changed'
     | 'work_item.assigned'
     | 'work_item.moved'
+    | 'work_item.priority_changed'
     | 'work_item.deleted',
   itemId: string,
   metadata: Readonly<Record<string, string>> = {},
@@ -219,14 +221,18 @@ export const createWorkItem = async (
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
   await requireRoom(transaction, context);
   const place = await placeOfNew(transaction, context, permissions, input);
+  const number =
+    place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
   const now = clock.now();
   const row = await transaction
     .insertInto('work_items')
     .values({
       id: newId(now),
       workspace_id: context.workspaceId,
+      number,
       title,
       body: input.body ?? '',
+      priority: input.priority ?? 'none',
       assignee_id: assigneeId,
       created_by: context.userId,
       created_at: now,
@@ -302,10 +308,11 @@ const recordStatusChange = async (
   });
 };
 
-/** The words, the assignee and the due day a change gives, as the row stores them. */
+/** The words, the priority, the assignee and the due day a change gives, as the row stores them. */
 interface Changes {
   readonly title?: string;
   readonly body?: string;
+  readonly priority?: WorkItemPriority;
   readonly assignee_id?: string | null;
   readonly due_on?: string | null;
 }
@@ -314,6 +321,7 @@ interface Changes {
 const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolean =>
   (changes.title === undefined || changes.title === before.title) &&
   (changes.body === undefined || changes.body === before.body) &&
+  (changes.priority === undefined || changes.priority === before.priority) &&
   (changes.assignee_id === undefined || changes.assignee_id === before.assignee_id) &&
   (changes.due_on === undefined || changes.due_on === dayOf(before.due_on)) &&
   place.project_id === before.project_id &&
@@ -360,6 +368,7 @@ export const updateWorkItem = async (
   const changes: Changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),
+    ...(input.priority === undefined ? {} : { priority: input.priority }),
     ...(input.assigneeId === undefined ? {} : { assignee_id: input.assigneeId }),
     ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
   };
@@ -372,6 +381,9 @@ export const updateWorkItem = async (
   // write of an item under it, which holds its own row and asks for its parent's, is before the move or after it.
   if (input.projectId !== undefined || input.parentId !== undefined)
     await lockWorkspace(transaction, context);
+  // A project named is locked before any item: a move into it numbers the item under its row (design §6.26).
+  if (input.projectId !== undefined && input.projectId !== null)
+    await lockProjectForNumbers(transaction, context, input.projectId);
   const branch =
     input.parentId === undefined
       ? []
@@ -397,11 +409,19 @@ export const updateWorkItem = async (
   if (changesNothing(before, changes, place))
     return { item: toWorkItem(before), told: [], previousUpdatedBy: before.updated_by };
   const now = clock.now();
+  // Moved into another project, it is that project's next; moved out of every one, it has none (design §6.26).
+  const number =
+    place.project_id === before.project_id
+      ? before.number
+      : place.project_id === null
+        ? null
+        : await nextItemNumber(transaction, place.project_id);
   const row = await transaction
     .updateTable('work_items')
     .set({
       ...changes,
       ...placeColumns(place),
+      number,
       // The moment it reached done, kept while it stays done whatever its status, and cleared when it reopens (design §6.13).
       ...(place.state === before.state
         ? {}
@@ -429,6 +449,16 @@ export const updateWorkItem = async (
   }
   if (statusChanged(before, row)) {
     await recordStatusChange(transaction, clock, context, publishFact, before, row);
+  }
+  if (row.priority !== before.priority) {
+    await recordAudit(
+      transaction,
+      clock,
+      audit(context, 'work_item.priority_changed', row.id, {
+        from: before.priority,
+        to: row.priority,
+      }),
+    );
   }
   if (row.assignee_id !== before.assignee_id) {
     await recordAudit(

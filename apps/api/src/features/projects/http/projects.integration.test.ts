@@ -131,6 +131,12 @@ const anItemIn = async (
 ): Promise<string> => {
   const id = messageId(nextClock().now());
   const status = project.statuses.find((candidate) => candidate.id === statusId);
+  const { last_item_number: number } = await db
+    .updateTable('projects')
+    .set((builder) => ({ last_item_number: builder('last_item_number', '+', 1) }))
+    .where('id', '=', project.id)
+    .returning('last_item_number')
+    .executeTakeFirstOrThrow();
   await db
     .insertInto('work_items')
     .values({
@@ -138,6 +144,7 @@ const anItemIn = async (
       workspace_id: workspace.id,
       title: 'An item',
       project_id: project.id,
+      number,
       type_id: project.types[0]?.id ?? '',
       status_id: statusId,
       state: status?.category ?? 'open',
@@ -202,8 +209,22 @@ describe('integration: making a project', () => {
         },
       ]);
       expect(project.statuses).toEqual([
-        { id: expect.any(String) as string, name: 'To do', position: 0, category: 'open' },
-        { id: expect.any(String) as string, name: 'Done', position: 1, category: 'done' },
+        {
+          id: expect.any(String) as string,
+          name: 'To do',
+          position: 0,
+          category: 'open',
+          tone: 'neutral',
+          glyph: 'dashed',
+        },
+        {
+          id: expect.any(String) as string,
+          name: 'Done',
+          position: 1,
+          category: 'done',
+          tone: 'green',
+          glyph: 'check',
+        },
       ]);
       // The row says the same days, read by the database itself rather than through a driver's idea of midnight.
       const row = await db
@@ -393,6 +414,213 @@ describe('integration: making a project', () => {
   });
 });
 
+describe('integration: a project’s key (design §6.26)', () => {
+  test('made from its name unless given, the next free one when another project holds it, archived ones too; a key given is checked', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const other = await aWorkspace(db, { bob: 'owner' });
+      const [ada, bob] = [person(w, 'ada'), person(other, 'bob')];
+      const first = await aProject(call, w, ada, { name: 'İzmir şube açılışı' });
+      expect(first.key).toBe('ISA');
+      await call('PATCH', `${w.path}/${first.id}`, ada, { archived: true });
+      expect((await aProject(call, w, ada, { name: 'ışık su ağı' })).key).toBe('ISA2');
+      expect((await aProject(call, w, ada, { name: 'Website' })).key).toBe('WEB');
+      expect((await aProject(call, w, ada, { name: '東京' })).key).toBe('PRJ');
+      expect((await aProject(call, w, ada, { name: 'Ofis', key: 'OFIS26' })).key).toBe('OFIS26');
+      // Another workspace has its own keys.
+      expect((await aProject(call, other, bob, { name: 'İzmir şube açılışı' })).key).toBe('ISA');
+      for (const [key, says] of [
+        ['ISA', 'taken'],
+        ['WEB', 'taken'],
+        ['isa', 'shape'],
+        ['İZM', 'shape'],
+        ['A', 'shape'],
+        ['ABCDEFGHIJK', 'shape'],
+        ['1AB', 'shape'],
+      ] as const) {
+        const refused = await call('POST', w.path, ada, {
+          templateId: 'simple-list',
+          name: 'Yeni',
+          key,
+        });
+        expect({
+          key,
+          status: refused.status,
+          code: code(refused),
+          fields: fields(refused),
+          says,
+        }).toEqual({
+          key,
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          fields: ['key'],
+          says,
+        });
+      }
+      const held = await db
+        .selectFrom('projects')
+        .select('key')
+        .where('workspace_id', '=', w.id)
+        .execute();
+      expect(held.map((row) => row.key).toSorted()).toEqual([
+        'ISA',
+        'ISA2',
+        'OFIS26',
+        'PRJ',
+        'WEB',
+      ]);
+    });
+  });
+
+  test('changed by any member to one no other project holds; the same key again changes nothing; the items keep their numbers', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', cleo: 'member' });
+      const [ada, cleo] = [person(w, 'ada'), person(w, 'cleo')];
+      const project = await aProject(call, w, ada, { name: 'Launch' });
+      const neighbour = await aProject(call, w, ada, { name: 'Website' });
+      const item = await anItemIn(db, w, project, project.statuses[0]?.id ?? '');
+      const renamed = await call('PATCH', `${w.path}/${project.id}`, cleo, { key: 'LNC' });
+      expect(renamed.status).toBe(200);
+      expect(renamed.body).toMatchObject({ key: 'LNC' });
+      const before = renamed.body as ProjectDetail;
+      const same = await call('PATCH', `${w.path}/${project.id}`, cleo, { key: 'LNC' });
+      expect((same.body as ProjectDetail).updatedAt).toBe(before.updatedAt);
+      const taken = await call('PATCH', `${w.path}/${project.id}`, cleo, { key: neighbour.key });
+      expect({ status: taken.status, fields: fields(taken) }).toEqual({
+        status: 400,
+        fields: ['key'],
+      });
+      const row = await db
+        .selectFrom('work_items')
+        .select('number')
+        .where('id', '=', item)
+        .executeTakeFirstOrThrow();
+      expect(row.number).toBe(1);
+    });
+  });
+
+  test('the ready-made items of a template are numbered 1 to n in its order, and the next item made is n + 1', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const staged = await aProject(call, w, ada, {
+        templateId: 'staged-delivery',
+        name: 'Aşamalı',
+        startsOn: '2026-12-01',
+      });
+      const items = await db
+        .selectFrom('work_items')
+        .select(['title', 'number'])
+        .where('project_id', '=', staged.id)
+        .orderBy('number')
+        .execute();
+      expect(items.map((item) => item.number)).toEqual([1, 2, 3, 4, 5]);
+      expect(items.map((item) => item.title)).toEqual([
+        'Plan',
+        'Prepare',
+        'Trial',
+        'Approval',
+        'Handover',
+      ]);
+      const made = await call('POST', `/api/workspaces/${w.id}/work-items`, ada, {
+        title: 'Bir iş daha',
+        projectId: staged.id,
+      });
+      expect(made.body).toMatchObject({ number: 6 });
+    });
+  });
+});
+
+describe('integration: what a status looks like, and a project’s items counted (design §6.26)', () => {
+  test('a template’s statuses come in its tones and glyphs; a PUT keeps a kept status’s look unless it gives another, and gives a new one its place’s', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const team = await aProject(call, w, ada, { templateId: 'software-team', name: 'Ekip' });
+      expect(team.statuses.map(({ name, tone, glyph }) => [name, tone, glyph])).toEqual([
+        ['Backlog', 'neutral', 'dashed'],
+        ['To do', 'neutral', 'dashed'],
+        ['In progress', 'blue', 'half'],
+        ['In review', 'violet', 'three_quarters'],
+        ['Done', 'green', 'check'],
+        ["Won't do", 'neutral', 'check'],
+      ]);
+      const simple = await aProject(call, w, ada);
+      const [toDo, done] = simple.statuses;
+      if (toDo === undefined || done === undefined) throw new Error('no statuses');
+      const path = `${w.path}/${simple.id}/statuses`;
+      const put = await call('PUT', path, ada, {
+        statuses: [
+          { id: toDo.id, name: toDo.name, category: 'open' },
+          { name: 'Sürüyor', category: 'open' },
+          { name: 'Bekliyor', category: 'open', tone: 'amber', glyph: 'half' },
+          { id: done.id, name: done.name, category: 'done', tone: 'red' },
+        ],
+      });
+      expect(put.status).toBe(200);
+      const after = put.body as ProjectDetail;
+      expect(after.statuses.map(({ name, tone, glyph }) => [name, tone, glyph])).toEqual([
+        ['To do', 'neutral', 'dashed'],
+        ['Sürüyor', 'blue', 'half'],
+        ['Bekliyor', 'amber', 'half'],
+        ['Done', 'red', 'check'],
+      ]);
+      // The same list again, looks left out, changes nothing: its time of change stays.
+      const again = await call('PUT', path, ada, {
+        statuses: after.statuses.map(({ id, name, category }) => ({ id, name, category })),
+      });
+      expect((again.body as ProjectDetail).updatedAt).toBe(after.updatedAt);
+      expect((again.body as ProjectDetail).statuses).toEqual(after.statuses);
+      const refused = await call('PUT', path, ada, {
+        statuses: [
+          { name: 'Yapılacak', category: 'open', tone: 'pink' },
+          { name: 'Bitti', category: 'done' },
+        ],
+      });
+      expect(refused.status).toBe(400);
+    });
+  });
+
+  test('a project answers its items counted, and once every one is done, when its last was finished', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aProject(call, w, ada);
+      expect(project.itemCounts).toEqual({ total: 0, open: 0, done: 0, finishedAt: null });
+      const [toDo, done] = project.statuses;
+      if (toDo === undefined || done === undefined) throw new Error('no statuses');
+      const items = `/api/workspaces/${w.id}/work-items`;
+      const first = (await call('POST', items, ada, { title: 'Bir', projectId: project.id }))
+        .body as { id: string };
+      const second = (await call('POST', items, ada, { title: 'İki', projectId: project.id }))
+        .body as { id: string };
+      await call('PATCH', `${items}/${first.id}`, ada, { state: 'done' });
+      const half = (await call('GET', `${w.path}/${project.id}`, ada)).body as ProjectDetail;
+      expect(half.itemCounts).toEqual({ total: 2, open: 1, done: 1, finishedAt: null });
+      const last = (await call('PATCH', `${items}/${second.id}`, ada, { state: 'done' })).body as {
+        completedAt: string;
+      };
+      const finished = (await call('GET', `${w.path}/${project.id}`, ada)).body as ProjectDetail;
+      expect(Value.Check(ProjectDetail, finished)).toBe(true);
+      expect(finished.itemCounts).toEqual({
+        total: 2,
+        open: 0,
+        done: 2,
+        finishedAt: last.completedAt,
+      });
+      // Reopened, it is not finished any more.
+      await call('PATCH', `${items}/${first.id}`, ada, { state: 'open' });
+      const reopened = (await call('GET', `${w.path}/${project.id}`, ada)).body as ProjectDetail;
+      expect(reopened.itemCounts).toMatchObject({ open: 1, finishedAt: null });
+    });
+  });
+});
+
 describe('integration: how many projects a workspace may hold', () => {
   test('the 501st is refused PROJECTS_LIMIT, an archived one counts, one deleted makes room, another workspace is its own count', async () => {
     await withRollback(async (db) => {
@@ -401,8 +629,8 @@ describe('integration: how many projects a workspace may hold', () => {
       const other = await aWorkspace(db, { bob: 'owner' });
       const ada = person(w, 'ada');
       await sql`
-        insert into projects (id, workspace_id, name, archived_at)
-        select ('0199155c-6200-7b7f-8c11-' || lpad(to_hex(n), 12, '0'))::uuid, ${w.id}, 'filler',
+        insert into projects (id, workspace_id, name, key, archived_at)
+        select ('0199155c-6200-7b7f-8c11-' || lpad(to_hex(n), 12, '0'))::uuid, ${w.id}, 'filler', 'F' || n,
                case when n = 1 then now() end
         from generate_series(1, ${PROJECTS_PER_WORKSPACE_MAX}) as n`.execute(db);
       const refused = await call('POST', w.path, ada, { templateId: 'simple-list', name: 'More' });

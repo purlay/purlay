@@ -56,15 +56,25 @@ interface Tally {
   openItems: number;
   readonly openTaskDueDates: DatedCount[];
   readonly openStages: StageFacts[];
+  firstOpenTask: ProjectFacts['firstOpenTask'];
+  lastCompletedAt: string | null;
 }
 
-const emptyTally = (): Tally => ({ items: 0, openItems: 0, openTaskDueDates: [], openStages: [] });
+const emptyTally = (): Tally => ({
+  items: 0,
+  openItems: 0,
+  openTaskDueDates: [],
+  openStages: [],
+  firstOpenTask: null,
+  lastCompletedAt: null,
+});
 
 /**
- * What `projectHealth` reads of every project in use, from three statements over the workspace's items and never one
- * per project: the items counted by `(project_id, state, due_on)` and whether their type holds others, the open
- * containers, and the open items under each item at the top of a branch, at both levels below it. An archived project's items
- * are in none.
+ * What `projectHealth` reads of every project in use, from four statements over the workspace's items and never one
+ * per project: the items counted by `(project_id, state, due_on)` and whether their type holds others, with the latest finish
+ * of each group; the open containers; the open items under each item at the top of a branch, at both levels below it; and the
+ * open dated item that holds no others due first in each project, whose title the words of an overdue project name (design
+ * §6.26). An archived project's items are in none.
  */
 const tallies = async (
   executor: ProjectsDb,
@@ -80,6 +90,7 @@ const tallies = async (
       'work_items.due_on',
       'project_types.contains',
       builder.fn.countAll<string>().as('count'),
+      builder.fn.max('work_items.completed_at').as('lastCompletedAt'),
     ])
     .where('work_items.workspace_id', '=', workspaceId)
     .where('projects.archived_at', 'is', null)
@@ -122,6 +133,22 @@ const tallies = async (
     .groupBy((builder) => builder.fn.coalesce('parent.parent_id', 'item.parent_id'))
     .execute();
   const openUnderTop = new Map(openUnder.map((row) => [row.topId, Number(row.count)]));
+  const firstDue = await executor
+    .selectFrom('work_items')
+    .innerJoin('projects', 'projects.id', 'work_items.project_id')
+    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
+    .distinctOn('work_items.project_id')
+    .select(['work_items.project_id as projectId', 'work_items.title', 'work_items.due_on'])
+    .where('work_items.workspace_id', '=', workspaceId)
+    .where('work_items.state', '=', 'open')
+    .where('work_items.due_on', 'is not', null)
+    .where('project_types.contains', '=', false)
+    .where('projects.archived_at', 'is', null)
+    .orderBy('work_items.project_id')
+    .orderBy('work_items.due_on')
+    .orderBy('work_items.id')
+    .$narrowType<{ projectId: string }>()
+    .execute();
 
   const byProject = new Map<string, Tally>();
   const tallyOf = (projectId: string): Tally => {
@@ -135,10 +162,18 @@ const tallies = async (
     const tally = tallyOf(group.projectId);
     const count = Number(group.count);
     tally.items += count;
+    const finished =
+      group.lastCompletedAt === null ? null : new Date(group.lastCompletedAt).toISOString();
+    if (finished !== null && (tally.lastCompletedAt === null || finished > tally.lastCompletedAt))
+      tally.lastCompletedAt = finished;
     if (group.state !== 'open') continue;
     tally.openItems += count;
     const dueOn = dayOf(group.due_on);
     if (!group.contains && dueOn !== null) tally.openTaskDueDates.push({ dueOn, count });
+  }
+  for (const task of firstDue) {
+    const dueOn = dayOf(task.due_on);
+    if (dueOn !== null) tallyOf(task.projectId).firstOpenTask = { title: task.title, dueOn };
   }
   for (const stage of stages) {
     tallyOf(stage.projectId).openStages.push({
@@ -222,6 +257,9 @@ export const overviewOf = async (
       daysOver: health.daysOver,
       openItems: health.openItems,
       overdueItems: health.overdueItems,
+      totalItems: facts.items,
+      doneItems: facts.items - facts.openItems,
+      finishedAt: health.finishedAt,
     };
   });
   return {

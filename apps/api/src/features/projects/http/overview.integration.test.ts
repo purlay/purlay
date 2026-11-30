@@ -127,6 +127,7 @@ const aProject = async (
       id: projectId,
       workspace_id: workspace.id,
       name,
+      key: `K${projectId.slice(-9).toUpperCase()}`,
       lead_id: more.leadId ?? null,
       due_on: more.dueOn ?? null,
       archived_at: more.archived === true ? now : null,
@@ -177,6 +178,12 @@ const anItem = async (
 ): Promise<string> => {
   const now = nextClock().now();
   const id = messageId(now);
+  const { last_item_number: number } = await db
+    .updateTable('projects')
+    .set((builder) => ({ last_item_number: builder('last_item_number', '+', 1) }))
+    .where('id', '=', shape.projectId)
+    .returning('last_item_number')
+    .executeTakeFirstOrThrow();
   await db
     .insertInto('work_items')
     .values({
@@ -184,6 +191,7 @@ const anItem = async (
       workspace_id: workspace.id,
       title: spec.title ?? 'An item',
       project_id: shape.projectId,
+      number,
       type_id: spec.stage === true ? shape.stageType : shape.taskType,
       status_id: spec.done === true ? shape.done : shape.open,
       state: spec.done === true ? 'done' : 'open',
@@ -193,6 +201,7 @@ const anItem = async (
       parent_depth: spec.parentId === undefined ? null : (spec.level ?? 2) - 1,
       assignee_id: spec.assigneeId ?? null,
       created_at: now,
+      completed_at: spec.done === true ? now : null,
     })
     .execute();
   return id;
@@ -245,6 +254,7 @@ const factsFromTheRows = async (
       'work_items.title',
       'work_items.state',
       'work_items.created_at',
+      'work_items.completed_at',
       'project_types.contains',
       sql<string | null>`to_char(work_items.due_on, 'YYYY-MM-DD')`.as('due'),
     ])
@@ -275,6 +285,13 @@ const factsFromTheRows = async (
             own.find((parent) => parent.id === item.parent_id)?.parent_id === stage.id,
         ).length,
       }));
+    const firstOpen = open
+      .filter((item) => !item.contains && item.due !== null)
+      .sort((a, b) => (a.due ?? '').localeCompare(b.due ?? '') || a.id.localeCompare(b.id))[0];
+    const finishes = own
+      .map((item) => item.completed_at?.toISOString() ?? null)
+      .filter((finish) => finish !== null)
+      .sort();
     facts.set(project.id, {
       row: { name: project.name, leadId: project.lead_id },
       facts: {
@@ -283,6 +300,9 @@ const factsFromTheRows = async (
         openItems: open.length,
         openTaskDueDates,
         openStages,
+        firstOpenTask:
+          firstOpen?.due == null ? null : { title: firstOpen.title, dueOn: firstOpen.due },
+        lastCompletedAt: finishes[finishes.length - 1] ?? null,
       },
     });
   }
@@ -309,6 +329,9 @@ const expectedRow = (
     daysOver: health.daysOver,
     openItems: health.openItems,
     overdueItems: health.overdueItems,
+    totalItems: from.facts.items,
+    doneItems: from.facts.items - from.facts.openItems,
+    finishedAt: health.finishedAt,
   };
 };
 
@@ -349,8 +372,8 @@ const aPortfolio = async (db: Executor, w: Workspace): Promise<Portfolio> => {
   });
   await anItem(db, w, riskByItems, { parentId: prepare, dueOn: '2026-09-08' });
   await anItem(db, w, riskByItems, { parentId: prepare, dueOn: '2026-09-08' });
-  await anItem(db, w, riskByItems, { dueOn: '2026-09-02' });
   await anItem(db, w, riskByItems, { dueOn: '2026-09-02', done: true });
+  await anItem(db, w, riskByItems, { title: 'Depo B sayım listesi', dueOn: '2026-09-02' });
 
   const stageSoon = await aProject(db, w, 'Milestone three');
   const milestone = await anItem(db, w, stageSoon, {
@@ -404,7 +427,7 @@ describe('integration: the overview', () => {
         name: 'Customer A rollout',
         leadId: person(w, 'ada').userId,
         health: 'late',
-        reason: { code: 'stage_overdue', stage: 'Trial', date: '2026-09-01' },
+        reason: { code: 'stage_overdue', stage: 'Trial', date: '2026-09-01', open: 1 },
         stage: 'Trial',
         stageDueOn: '2026-09-01',
         dueOn: null,
@@ -412,6 +435,9 @@ describe('integration: the overview', () => {
         daysOver: 8,
         openItems: 3,
         overdueItems: 0,
+        totalItems: 3,
+        doneItems: 0,
+        finishedAt: null,
       });
       expect(rowOf(p.lateByDate.projectId)).toMatchObject({
         health: 'late',
@@ -421,7 +447,13 @@ describe('integration: the overview', () => {
       });
       expect(rowOf(p.riskByItems.projectId)).toMatchObject({
         health: 'at_risk',
-        reason: { code: 'items_overdue', count: 3 },
+        // The overdue item due first is named, with its date; the done one due that day is not.
+        reason: {
+          code: 'items_overdue',
+          count: 3,
+          title: 'Depo B sayım listesi',
+          date: '2026-09-02',
+        },
         stage: 'Prepare',
         date: '2026-12-20',
         openItems: 4,
@@ -440,16 +472,30 @@ describe('integration: the overview', () => {
         reason: null,
         overdueItems: 0,
       });
+      // Finished when its last item was: the later of its two.
+      const finishes = await db
+        .selectFrom('work_items')
+        .select('completed_at')
+        .where('project_id', '=', p.done.projectId)
+        .orderBy('completed_at', 'desc')
+        .execute();
       expect(rowOf(p.done.projectId)).toMatchObject({
         health: 'done',
         reason: { code: 'all_done' },
         daysOver: null,
         openItems: 0,
+        totalItems: 2,
+        doneItems: 2,
+        finishedAt: finishes[0]?.completed_at?.toISOString(),
       });
+      // An empty project is told from a finished one by its count.
       expect(rowOf(p.empty.projectId)).toMatchObject({
         health: 'on_track',
         openItems: 0,
         date: null,
+        totalItems: 0,
+        doneItems: 0,
+        finishedAt: null,
       });
 
       expect(overview.rows.map((row) => row.name)).toEqual([
@@ -623,8 +669,8 @@ describe('integration: the overview', () => {
       // Each project with a type of each kind, an open status, and three open items: a stage and two dated tasks.
       await sql`
         with made as (
-          insert into projects (id, workspace_id, name, due_on)
-          select gen_random_uuid(), ${w.id}, 'Project ' || n, date '2026-09-01' + n
+          insert into projects (id, workspace_id, name, key, last_item_number, due_on)
+          select gen_random_uuid(), ${w.id}, 'Project ' || n, 'P' || n, 3, date '2026-09-01' + n
           from generate_series(1, ${PROJECTS_PER_WORKSPACE_MAX}) as n
           returning id, workspace_id
         ), types as (
@@ -637,9 +683,9 @@ describe('integration: the overview', () => {
           select gen_random_uuid(), workspace_id, id, 'To do', 0, 'open' from made
           returning id, project_id
         )
-        insert into work_items (id, workspace_id, title, project_id, type_id, status_id, state, due_on)
+        insert into work_items (id, workspace_id, title, project_id, type_id, status_id, state, due_on, number)
         select gen_random_uuid(), ${w.id}, 'Item ' || copy, types.project_id, types.id, statuses.id, 'open',
-               date '2026-09-05' + copy
+               date '2026-09-05' + copy, copy + case when types.contains then 2 else 0 end
         from types join statuses using (project_id), generate_series(1, 2) as copy
         where not types.contains or copy = 1`.execute(db);
 
@@ -671,9 +717,9 @@ describe('integration: the overview', () => {
       };
       const forFive = await statementsFor(small.id, person(small, 'sam').userId);
       expect(await statementsFor(w.id, ada.userId)).toBe(forFive);
-      // The projects, the items counted, the open stages, the open work under each branch's top, the reader’s language and
-      // the sidebar’s counts.
-      expect(forFive).toBe(6);
+      // The projects, the items counted, the open stages, the open work under each branch's top, the open item due first in
+      // each project, the reader’s language and the sidebar’s counts.
+      expect(forFive).toBe(7);
     });
   });
 });

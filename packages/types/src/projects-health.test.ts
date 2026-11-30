@@ -17,6 +17,8 @@ const facts = (given: Partial<ProjectFacts> = {}): ProjectFacts => ({
   openItems: 0,
   openTaskDueDates: [],
   openStages: [],
+  firstOpenTask: null,
+  lastCompletedAt: null,
   ...given,
 });
 
@@ -33,7 +35,12 @@ describe('late', () => {
     const trial = stage({ title: 'Trial', dueOn: '2026-11-21', openChildren: 2 });
     const health = projectHealth(facts({ items: 3, openItems: 3, openStages: [trial] }), TODAY);
     expect(health.health).toBe('late');
-    expect(health.reason).toEqual({ code: 'stage_overdue', stage: 'Trial', date: '2026-11-21' });
+    expect(health.reason).toEqual({
+      code: 'stage_overdue',
+      stage: 'Trial',
+      date: '2026-11-21',
+      open: 2,
+    });
     expect(health.date).toBe('2026-11-21');
     expect(health.daysOver).toBe(8);
   });
@@ -62,7 +69,12 @@ describe('late', () => {
       TODAY,
     );
     expect(health.health).toBe('late');
-    expect(health.reason).toEqual({ code: 'stage_overdue', stage: 'Trial', date: '2026-11-21' });
+    expect(health.reason).toEqual({
+      code: 'stage_overdue',
+      stage: 'Trial',
+      date: '2026-11-21',
+      open: 2,
+    });
     expect(health.overdueItems).toBe(2);
   });
 
@@ -72,7 +84,12 @@ describe('late', () => {
       facts({ dueOn: '2026-11-25', items: 1, openItems: 1, openStages: [plan] }),
       TODAY,
     );
-    expect(health.reason).toEqual({ code: 'stage_overdue', stage: 'Plan', date: '2026-11-20' });
+    expect(health.reason).toEqual({
+      code: 'stage_overdue',
+      stage: 'Plan',
+      date: '2026-11-20',
+      open: 0,
+    });
     expect(health.daysOver).toBe(9);
   });
 
@@ -80,12 +97,18 @@ describe('late', () => {
     const plan = stage({ title: 'Plan', dueOn: '2026-11-10' });
     const prepare = stage({ title: 'Prepare', dueOn: '2026-11-20' });
     const both = projectHealth(facts({ openStages: [prepare, plan] }), TODAY);
-    expect(both.reason).toEqual({ code: 'stage_overdue', stage: 'Plan', date: '2026-11-10' });
+    expect(both.reason).toEqual({
+      code: 'stage_overdue',
+      stage: 'Plan',
+      date: '2026-11-10',
+      open: 0,
+    });
     const sameDay = projectHealth(facts({ dueOn: '2026-11-20', openStages: [prepare] }), TODAY);
     expect(sameDay.reason).toEqual({
       code: 'stage_overdue',
       stage: 'Prepare',
       date: '2026-11-20',
+      open: 0,
     });
   });
 });
@@ -99,11 +122,18 @@ describe('at risk', () => {
         openItems: 4,
         openTaskDueDates: [{ dueOn: '2026-11-20', count: 3 }],
         openStages: [prepare],
+        firstOpenTask: { title: 'Depo B sayım listesi', dueOn: '2026-11-20' },
       }),
       TODAY,
     );
     expect(health.health).toBe('at_risk');
-    expect(health.reason).toEqual({ code: 'items_overdue', count: 3 });
+    // The words name the item due first of those missed, and how many more there are.
+    expect(health.reason).toEqual({
+      code: 'items_overdue',
+      count: 3,
+      title: 'Depo B sayım listesi',
+      date: '2026-11-20',
+    });
     expect(health.date).toBe('2026-12-20');
     expect(health.daysOver).toBe(-21);
     expect(health.overdueItems).toBe(3);
@@ -159,19 +189,62 @@ describe('at risk', () => {
         openItems: 2,
         openTaskDueDates: [{ dueOn: '2026-11-28', count: 1 }],
         openStages: [stage({ title: 'Trial', dueOn: '2026-12-01', openChildren: 1 })],
+        firstOpenTask: { title: 'Kurulum', dueOn: '2026-11-28' },
       }),
       TODAY,
     );
-    expect(health.reason).toEqual({ code: 'items_overdue', count: 1 });
+    expect(health.reason).toEqual({
+      code: 'items_overdue',
+      count: 1,
+      title: 'Kurulum',
+      date: '2026-11-28',
+    });
+  });
+
+  test('overdue items with no first item known are still at risk, dated by the counts, their title not known', () => {
+    const health = projectHealth(
+      facts({
+        items: 2,
+        openItems: 2,
+        openTaskDueDates: [
+          { dueOn: '2026-12-05', count: 1 },
+          { dueOn: '2026-11-21', count: 2 },
+        ],
+      }),
+      TODAY,
+    );
+    expect(health.reason).toEqual({
+      code: 'items_overdue',
+      count: 2,
+      title: null,
+      date: '2026-11-21',
+    });
   });
 });
 
 describe('done and on track', () => {
-  test('every item done is done, even past the project’s date', () => {
-    const health = projectHealth(facts({ dueOn: '2026-11-01', items: 4, openItems: 0 }), TODAY);
+  test('every item done is done, even past the project’s date, finished when its last item was', () => {
+    const health = projectHealth(
+      facts({
+        dueOn: '2026-11-01',
+        items: 4,
+        openItems: 0,
+        lastCompletedAt: '2026-11-24T16:05:00.000Z',
+      }),
+      TODAY,
+    );
     expect(health.health).toBe('done');
     expect(health.reason).toEqual({ code: 'all_done' });
     expect(health.daysOver).toBeNull();
+    expect(health.finishedAt).toBe('2026-11-24T16:05:00.000Z');
+  });
+
+  test('a project with an open item is not finished, whenever its other items were', () => {
+    const health = projectHealth(
+      facts({ items: 4, openItems: 1, lastCompletedAt: '2026-11-24T16:05:00.000Z' }),
+      TODAY,
+    );
+    expect(health.finishedAt).toBeNull();
   });
 
   test('a project with nothing in it and no dates is on track, with no date', () => {
@@ -184,6 +257,7 @@ describe('done and on track', () => {
       daysOver: null,
       openItems: 0,
       overdueItems: 0,
+      finishedAt: null,
     });
   });
 

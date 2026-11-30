@@ -33,6 +33,10 @@ import {
   WorkItem,
   WorkItemPage,
   WorkItemQuery,
+  STATUS_GLYPHS,
+  STATUS_TONES,
+  WORK_ITEM_PRIORITIES,
+  statusLooks,
 } from './projects';
 import { projectHealth, type ProjectFacts } from './projects-health';
 
@@ -106,12 +110,15 @@ describe('a work item on the wire', () => {
       typeId: null,
       statusId: null,
       parentId: null,
+      number: null,
+      priority: 'none',
       depth: 1,
       startsOn: null,
       dueOn: null,
       estimateMinutes: null,
       remainingMinutes: null,
       completedAt: null,
+      commentCount: 0,
     };
     expect(Value.Check(WorkItem, item)).toBe(true);
     const withStatus: Record<string, unknown> = { ...item, status: 'open' };
@@ -134,14 +141,19 @@ describe('a work item on the wire', () => {
       typeId: ID,
       statusId: ID,
       parentId: ID,
+      number: 14,
+      priority: 'urgent',
       depth: 3,
       startsOn: '2028-02-01',
       dueOn: '2028-02-29',
       estimateMinutes: 90,
       remainingMinutes: 30,
       completedAt: null,
+      commentCount: 4,
     };
     expect(Value.Check(WorkItem, placed)).toBe(true);
+    expect(Value.Check(WorkItem, { ...placed, number: 0 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, commentCount: -1 })).toBe(false);
     expect(Value.Check(WorkItem, { ...placed, dueOn: '2026-02-30' })).toBe(false);
     // Three levels at most, and no fraction of a minute.
     expect(Value.Check(WorkItem, { ...placed, depth: 4 })).toBe(false);
@@ -333,6 +345,89 @@ describe('a project on the wire', () => {
   });
 });
 
+describe('what the approved screens add to an item and a project (design §6.26)', () => {
+  test('a priority is one of five, none the lowest, and only those are taken, made, changed or asked for', () => {
+    expect(WORK_ITEM_PRIORITIES).toEqual(['none', 'low', 'medium', 'high', 'urgent']);
+    for (const priority of WORK_ITEM_PRIORITIES) {
+      expect(Value.Check(CreateWorkItemRequest, { title: 'İş', priority })).toBe(true);
+      expect(Value.Check(UpdateWorkItemRequest, { priority })).toBe(true);
+      expect(Value.Check(WorkItemQuery, { priority })).toBe(true);
+    }
+    for (const wrong of ['critical', 'Urgent', '', 3]) {
+      expect(Value.Check(UpdateWorkItemRequest, { priority: wrong })).toBe(false);
+      expect(Value.Check(WorkItemQuery, { priority: wrong })).toBe(false);
+    }
+  });
+
+  test('the priorities are the ones the database lets an item hold, in its order', () => {
+    const migration = readFileSync(
+      'packages/db/migrations/projects/0012_projects_priority.sql',
+      'utf8',
+    );
+    const known = /ENUM \(([^)]*)\)/.exec(migration)?.[1] ?? '';
+    expect([...known.matchAll(/'([a-z]+)'/g)].map((match) => match[1])).toEqual([
+      ...WORK_ITEM_PRIORITIES,
+    ]);
+  });
+
+  test('a key given on a make or a change is capitals and digits, a letter first, two to ten; an item is asked for by its key', () => {
+    const made = { templateId: 'simple-list', name: 'İzmir şube' };
+    for (const key of ['IZM', 'A1', 'ABCDEFGHIJ'])
+      expect(Value.Check(CreateProjectRequest, { ...made, key })).toBe(true);
+    for (const key of ['izm', 'İZM', 'A', 'ABCDEFGHIJK', '1AB', 'IZ M', 'IZM-1'])
+      expect(Value.Check(UpdateProjectRequest, { key })).toBe(false);
+    expect(Value.Check(WorkItemQuery, { key: 'IZM-14' })).toBe(true);
+    for (const key of ['IZM-0', 'IZM-014', 'izm-14', 'IZM', 'IZM-1234567890'])
+      expect(Value.Check(WorkItemQuery, { key })).toBe(false);
+  });
+
+  test('a status looks by its place among its category’s: the first open not started, the last of three nearly there, done finished', () => {
+    const open = { category: 'open' } as const;
+    const done = { category: 'done' } as const;
+    expect(statusLooks([open, done])).toEqual([
+      { tone: 'neutral', glyph: 'dashed' },
+      { tone: 'green', glyph: 'check' },
+    ]);
+    expect(statusLooks([open, open, done])).toEqual([
+      { tone: 'neutral', glyph: 'dashed' },
+      { tone: 'blue', glyph: 'half' },
+      { tone: 'green', glyph: 'check' },
+    ]);
+    expect(statusLooks([open, open, open, done, open, done])).toEqual([
+      { tone: 'neutral', glyph: 'dashed' },
+      { tone: 'blue', glyph: 'half' },
+      { tone: 'blue', glyph: 'half' },
+      { tone: 'green', glyph: 'check' },
+      { tone: 'violet', glyph: 'three_quarters' },
+      { tone: 'green', glyph: 'check' },
+    ]);
+    expect(statusLooks([])).toEqual([]);
+  });
+
+  test('the tones and glyphs a status may have are the ones the database lets it hold', () => {
+    const migration = readFileSync(
+      'packages/db/migrations/projects/0014_projects_status_looks.sql',
+      'utf8',
+    );
+    const listed = (column: string): (string | undefined)[] => {
+      const known = new RegExp(`CHECK \\(${column} IN \\(([^)]*)\\)\\)`).exec(migration)?.[1] ?? '';
+      return [...known.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+    };
+    expect(listed('tone')).toEqual([...STATUS_TONES]);
+    expect(listed('glyph')).toEqual([...STATUS_GLYPHS]);
+    expect(
+      Value.Check(PutProjectStatusesRequest, {
+        statuses: [{ name: 'Bekliyor', category: 'open', tone: 'amber', glyph: 'half' }],
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(PutProjectStatusesRequest, {
+        statuses: [{ name: 'Bekliyor', category: 'open', tone: 'pink' }],
+      }),
+    ).toBe(false);
+  });
+});
+
 describe('what is wrong with a template, each problem by its name (D-366)', () => {
   const shape = (
     items: TemplateShape['items'],
@@ -471,6 +566,8 @@ describe('the overview on the wire', () => {
       openItems: 0,
       openTaskDueDates: [],
       openStages: [],
+      firstOpenTask: null,
+      lastCompletedAt: null,
     };
     const stage = {
       id: 's',
@@ -511,6 +608,9 @@ describe('the overview on the wire', () => {
         daysOver: health.daysOver,
         openItems: health.openItems,
         overdueItems: health.overdueItems,
+        totalItems: 3,
+        doneItems: 0,
+        finishedAt: health.finishedAt,
       };
       expect(Value.Check(OverviewRow, row)).toBe(true);
     }

@@ -176,6 +176,9 @@ export const optimisticChanges = ({
 /** A row for an item the snapshot no longer held when its change was refused: its id, and nothing to draw. */
 const emptyRow = (itemId: string): SnapshotItem => ({
   id: itemId,
+  number: 1,
+  priority: 'none',
+  commentCount: 0,
   parentId: null,
   depth: 1,
   typeId: '',

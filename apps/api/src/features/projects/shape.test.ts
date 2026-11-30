@@ -2,9 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { STATUSES_PER_PROJECT_MAX, TYPES_PER_PROJECT_MAX } from '@purlay/types';
 import { STATUS_RULES, TYPE_RULES, shapeChange } from './shape';
 
-const TODO = { id: 'status-todo', name: 'To do', category: 'open' } as const;
-const DOING = { id: 'status-doing', name: 'Doing', category: 'open' } as const;
-const DONE = { id: 'status-done', name: 'Done', category: 'done' } as const;
+const LOOK = { tone: 'neutral', glyph: 'dashed' } as const;
+const TODO = { id: 'status-todo', name: 'To do', category: 'open', ...LOOK } as const;
+const DOING = { id: 'status-doing', name: 'Doing', category: 'open', ...LOOK } as const;
+const DONE = { id: 'status-done', name: 'Done', category: 'done', ...LOOK } as const;
 const STATUSES = [TODO, DOING, DONE];
 
 const TASK = { id: 'type-task', name: 'Task', glyph: 'task', contains: false } as const;
@@ -26,7 +27,7 @@ describe('a change of a project’s statuses', () => {
   });
 
   test('a row without an id is new, and one left out is removed when nothing uses it', () => {
-    const waiting = { name: 'Waiting', category: 'open' } as const;
+    const waiting = { name: 'Waiting', category: 'open', ...LOOK } as const;
     expect(shapeChange(STATUS_RULES, STATUSES, [TODO, waiting, DONE], NOTHING_USED)).toEqual({
       removed: [DOING.id],
       rows: [
@@ -83,6 +84,7 @@ describe('a change of a project’s statuses', () => {
     const many = Array.from({ length: STATUSES_PER_PROJECT_MAX + 1 }, (_, at) => ({
       name: `Status ${String(at)}`,
       category: at === 0 ? ('done' as const) : ('open' as const),
+      ...LOOK,
     }));
     expect(STATUSES_PER_PROJECT_MAX).toBe(12);
     expect(shapeChange(STATUS_RULES, STATUSES, many, NOTHING_USED)).toMatchObject({

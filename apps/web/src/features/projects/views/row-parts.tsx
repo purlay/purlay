@@ -2,13 +2,21 @@
  * What a project's views draw alike (D-366): a type's glyph, the status pill whose menu moves an item between statuses, the
  * assignee's face, and a row's height read from its token, since a window's arithmetic needs it in pixels.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { Icon, type GlyphName } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { Avatar } from '../../../ui/avatar';
 import { cn } from '../../../ui/cn';
-import { Menu, MenuRadioGroup, MenuRadioItem } from '../../../ui/menu';
+import { Face } from '../parts/face';
+import {
+  DOT_TEXT,
+  StatusGlyph,
+  hueOfTone,
+  pillLook,
+  type Hue,
+  type StatusShape,
+} from '../parts/pill';
+import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
 import type { ProjectWork } from './project-views';
 
@@ -27,7 +35,23 @@ export const glyphOf = (work: ProjectWork, item: SnapshotItem): GlyphName => {
   return `item-${glyph}` as const;
 };
 
-/** The status pill of a row, its menu the keyboard's and the pointer's way to move the item between statuses. */
+/** A status's look: its tone as a pill's hue, its glyph's shape. */
+export const lookOf = (
+  work: ProjectWork,
+  statusId: string,
+): { readonly hue: Hue; readonly shape: StatusShape; readonly name: string } => {
+  const status = work.project.statuses.find((each) => each.id === statusId);
+  return {
+    hue: hueOfTone(status?.tone ?? 'neutral'),
+    shape: status?.glyph ?? 'dashed',
+    name: status?.name ?? '',
+  };
+};
+
+/**
+ * The status pill of a row or a card (approved design): its tone and shape with its name; its menu the keyboard's and the
+ * pointer's way to move the item between statuses, each status its number key.
+ */
 export const StatusMenu = ({
   work,
   item,
@@ -41,56 +65,69 @@ export const StatusMenu = ({
   readonly onBeforeChange?: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const status = work.project.statuses.find((each) => each.id === item.statusId);
-  const done = item.state === 'done';
+  const [open, setOpen] = useState(false);
+  const look = lookOf(work, item.statusId);
+  const choose = (statusId: string): void => {
+    const chosen = work.project.statuses.find((each) => each.id === statusId);
+    if (chosen === undefined || chosen.id === item.statusId) return;
+    onBeforeChange?.();
+    work.change(item, { statusId, state: chosen.category }, { status: statusId });
+  };
   return (
-    <Menu
-      align="end"
+    <WorkMenu
+      align="start"
+      open={open}
+      onOpenChange={setOpen}
+      label={t('projects.work.status')}
+      onKeyDown={(event) => {
+        // A status's number chooses it, as the menu shows beside each.
+        const status = /^[1-9]$/.test(event.key)
+          ? work.project.statuses[Number(event.key) - 1]
+          : undefined;
+        if (status === undefined) return;
+        event.preventDefault();
+        setOpen(false);
+        choose(status.id);
+      }}
       trigger={
         <button
           type="button"
           tabIndex={tabIndex}
-          aria-label={t('projects.work.statusOf', {
-            title: item.title,
-            status: status?.name ?? '',
-          })}
+          aria-haspopup="menu"
+          aria-label={t('projects.work.statusOf', { title: item.title, status: look.name })}
           onClick={(event) => {
             event.stopPropagation();
           }}
-          className={cn(
-            'inline-flex h-badge max-w-full items-center gap-1 rounded-pill px-2 text-caption font-medium transition-colors duration-feedback ease-standard hover:brightness-110',
-            done ? 'bg-success-subtle text-success-text' : 'bg-table-head text-ink-muted',
-          )}
+          className={cn(pillLook(look.hue, 'md'), 'max-w-full hover:shadow-pill-hover')}
         >
-          <Icon name={done ? 'task-done' : 'task-open'} size="sm" />
-          <span className="truncate">{status?.name}</span>
+          <StatusGlyph shape={look.shape} />
+          <span className="truncate">{look.name}</span>
         </button>
       }
     >
-      <MenuRadioGroup
-        value={item.statusId}
-        onValueChange={(statusId) => {
-          const chosen = work.project.statuses.find((each) => each.id === statusId);
-          if (chosen === undefined || chosen.id === item.statusId) return;
-          onBeforeChange?.();
-          work.change(item, { statusId, state: chosen.category }, { status: statusId });
-        }}
-      >
-        {work.project.statuses.map((each) => (
-          <MenuRadioItem
-            key={each.id}
-            value={each.id}
-            glyph={each.category === 'done' ? 'task-done' : 'task-open'}
-          >
-            {each.name}
-          </MenuRadioItem>
-        ))}
-      </MenuRadioGroup>
-    </Menu>
+      <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
+      {work.project.statuses.map((each, at) => (
+        <WorkMenuChoice
+          key={each.id}
+          checked={each.id === item.statusId}
+          shortcut={String(at + 1)}
+          mark={
+            <span className={DOT_TEXT[hueOfTone(each.tone)]}>
+              <StatusGlyph shape={each.glyph} size="sm" />
+            </span>
+          }
+          onSelect={() => {
+            choose(each.id);
+          }}
+        >
+          {each.name}
+        </WorkMenuChoice>
+      ))}
+    </WorkMenu>
   );
 };
 
-/** The assignee's face, and their name where the row has room. */
+/** The assignee's face, and their name where the row has room (dropped below 1360px, as the design does). */
 export const Assignee = ({
   work,
   item,
@@ -104,11 +141,20 @@ export const Assignee = ({
   if (item.assigneeId === null) return null;
   const person = work.members.find((member) => member.user.id === item.assigneeId)?.user;
   if (person === undefined)
-    return <span className="truncate text-ink-muted">{t('projects.work.former')}</span>;
+    return <span className="truncate text-ink-tertiary">{t('projects.work.former')}</span>;
   return (
-    <span className="flex min-w-0 items-center gap-2" title={person.displayName}>
-      <Avatar size="sm" name={person.displayName} username={person.username} />
-      {named && <span className="truncate">{person.displayName}</span>}
+    <span className="flex min-w-0 items-center gap-2 text-ink">
+      <Face
+        name={person.displayName}
+        username={person.username}
+        size="sm"
+        label={person.displayName}
+      />
+      {named && (
+        <span aria-hidden="true" className="truncate max-desk:hidden">
+          {person.displayName}
+        </span>
+      )}
     </span>
   );
 };

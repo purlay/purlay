@@ -34,6 +34,8 @@ interface WorkMenuProps {
   readonly onOpenChange?: (open: boolean) => void;
   readonly open?: boolean;
   readonly modal?: boolean;
+  /** A key inside the open menu: a status menu's number keys. */
+  readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }
 
 export const WorkMenu = ({
@@ -45,6 +47,7 @@ export const WorkMenu = ({
   onOpenChange,
   open,
   modal,
+  onKeyDown,
 }: WorkMenuProps): React.JSX.Element => (
   <RadixMenu.Root
     {...(onOpenChange === undefined ? {} : { onOpenChange })}
@@ -60,6 +63,7 @@ export const WorkMenu = ({
         sideOffset={4}
         collisionPadding={8}
         {...(label === undefined ? {} : { 'aria-label': label })}
+        {...(onKeyDown === undefined ? {} : { onKeyDown })}
       >
         {children}
       </RadixMenu.Content>

@@ -2,8 +2,11 @@
  * A workspace's work items (D-364; issues', D-254, until projects hold them). Every query is scoped to the caller's
  * `WorkspaceContext`, so an item of another workspace is as absent as one that never was (D-21).
  *
- * - **Any member** makes an item and changes any of them: title, body, state or status, assignee, due day, parent,
- *   project. The last write wins; there is no version to conflict on, because nothing here is long enough to lose.
+ * - **Any member** makes an item and changes any of them: title, body, state or status, assignee, start, due day, estimate,
+ *   parent, project. The last write wins, unless the change names the `updatedAt` it was made against: then a change since
+ *   refuses it (`409 WORK_ITEM_CHANGED`), so one person's edit is never laid over another's unseen (design §6.25).
+ * - **A guest sees and changes nothing** (design §6.7): a guest let into projects reads every project, item and comment, and
+ *   every write is `403`, checked before anything is read.
  * - **An item in a project** has a type, a status and maybe a parent, all of that project; its state is its status's category.
  *   It moves between projects by category and position (`move.ts`, design §6.1), and a project holds at most
  *   `WORK_ITEMS_PER_PROJECT_MAX`, counted under the workspace's row lock as the workspace's own count is.
@@ -45,6 +48,7 @@ import {
   itemNotFound,
   placeColumns,
   requireItemId,
+  requireWriter,
   toWorkItem,
   type ItemRow,
   type Place,
@@ -216,6 +220,7 @@ export const createWorkItem = async (
   input: CreateWorkItemRequest,
   inbox: NotificationSink,
 ): Promise<WorkItemWrite> => {
+  requireWriter(context);
   const title = titleOf(input.title);
   const assigneeId = input.assigneeId ?? null;
   if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
@@ -315,7 +320,22 @@ interface Changes {
   readonly priority?: WorkItemPriority;
   readonly assignee_id?: string | null;
   readonly due_on?: string | null;
+  readonly starts_on?: string | null;
+  readonly estimate_minutes?: number | null;
 }
+
+/**
+ * A start after the due day is refused here by the field the change gave, rather than by the table's check as a 500: the start
+ * when it gave one, else the due day.
+ */
+const requireDatesInOrder = (before: ItemRow, changes: Changes): void => {
+  const startsOn = changes.starts_on === undefined ? dayOf(before.starts_on) : changes.starts_on;
+  const dueOn = changes.due_on === undefined ? dayOf(before.due_on) : changes.due_on;
+  if (startsOn === null || dueOn === null || startsOn <= dueOn) return;
+  if (changes.starts_on !== undefined)
+    throw invalid('startsOn', 'The start is on or before the due date.');
+  throw invalid('dueOn', 'The due date is on or after the start.');
+};
 
 /** Whether a change leaves the item as it was: every field it gives already holds that value, and it stays where it is. */
 const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolean =>
@@ -324,6 +344,9 @@ const changesNothing = (before: ItemRow, changes: Changes, place: Place): boolea
   (changes.priority === undefined || changes.priority === before.priority) &&
   (changes.assignee_id === undefined || changes.assignee_id === before.assignee_id) &&
   (changes.due_on === undefined || changes.due_on === dayOf(before.due_on)) &&
+  (changes.starts_on === undefined || changes.starts_on === dayOf(before.starts_on)) &&
+  (changes.estimate_minutes === undefined ||
+    changes.estimate_minutes === before.estimate_minutes) &&
   place.project_id === before.project_id &&
   place.type_id === before.type_id &&
   place.status_id === before.status_id &&
@@ -363,6 +386,7 @@ export const updateWorkItem = async (
   publishFact: FactPublisher,
 ): Promise<WorkItemChange> => {
   requireItemId(itemId);
+  requireWriter(context);
   if (input.state !== undefined && input.status !== undefined)
     throw invalid('status', 'Give a status or a state, not both.');
   const changes: Changes = {
@@ -371,6 +395,8 @@ export const updateWorkItem = async (
     ...(input.priority === undefined ? {} : { priority: input.priority }),
     ...(input.assigneeId === undefined ? {} : { assignee_id: input.assigneeId }),
     ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
+    ...(input.startsOn === undefined ? {} : { starts_on: input.startsOn }),
+    ...(input.estimateMinutes === undefined ? {} : { estimate_minutes: input.estimateMinutes }),
   };
   if (input.assigneeId !== undefined && input.assigneeId !== null) {
     await requireAssignable(transaction, context, input.assigneeId);
@@ -399,6 +425,15 @@ export const updateWorkItem = async (
     .forUpdate()
     .executeTakeFirst();
   if (before === undefined) throw itemNotFound();
+  if (
+    input.expectedUpdatedAt !== undefined &&
+    Date.parse(input.expectedUpdatedAt) !== before.updated_at.getTime()
+  )
+    throw new AppError({
+      code: 'WORK_ITEM_CHANGED',
+      message: 'Somebody changed this item since you read it: read it again.',
+    });
+  requireDatesInOrder(before, changes);
   const place = await placeAfter(transaction, context, before, input, branch);
   await passContainerGate(transaction, context, permissions, before, place);
   if (changes.assignee_id !== undefined && changes.assignee_id !== before.assignee_id) {
@@ -516,6 +551,7 @@ export const deleteWorkItem = async (
   itemId: string,
 ): Promise<void> => {
   requireItemId(itemId);
+  requireWriter(context);
   // An item's branch is deleted with it, and an item's write locks the item and then its parent (`requireOpenParent`): so the
   // whole branch is locked here first, deepest first (`lock-order.ts`), and no write two levels down, sweep or project's delete
   // waits for this in a circle (D-366, design §6.11).

@@ -44,6 +44,7 @@ export type FailureKey =
   | 'failure.stageHasOpenItems'
   | 'failure.containerDone'
   | 'failure.depthLimit'
+  | 'failure.workItemChanged'
   | 'failure.commentsLimit'
   | 'failure.followersLimit'
   | 'failure.savedLimit'
@@ -189,6 +190,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.containerDone';
     case 'DEPTH_LIMIT':
       return 'failure.depthLimit';
+    case 'WORK_ITEM_CHANGED':
+      return 'failure.workItemChanged';
     case 'COMMENTS_LIMIT':
       return 'failure.commentsLimit';
     case 'FOLLOWERS_LIMIT':

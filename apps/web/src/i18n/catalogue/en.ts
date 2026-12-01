@@ -3382,6 +3382,7 @@ export const en = {
     'Some items in this stage are still open. Finish them, or mark them not needed, first.',
   'failure.containerDone': 'This stage is done. Reopen the stage first.',
   'failure.depthLimit': 'Items nest three levels at most: put it under an item higher up.',
+  'failure.workItemChanged': 'Someone changed this item while you were editing. Its current version is shown.',
   'failure.commentsLimit':
     'This item holds as many comments as it may. Talk it over in a conversation instead.',
   'failure.followersLimit': 'This item has as many followers as it may.',

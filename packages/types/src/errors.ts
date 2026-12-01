@@ -146,6 +146,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('CONTAINER_DONE'),
   /** A make or a move that would put an item deeper than three levels (D-366): the height of the branch is said. */
   Type.Literal('DEPTH_LIMIT'),
+  /** A change of an item made against an older reading of it (`expectedUpdatedAt`): somebody changed it since (design §6.25). */
+  Type.Literal('WORK_ITEM_CHANGED'),
   /** A comment of an item that is not there, or not in this workspace (D-366). */
   Type.Literal('COMMENT_NOT_FOUND'),
   /** An item already holds as many comments as it may (D-366). */
@@ -412,6 +414,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   STAGE_HAS_OPEN_ITEMS: 409,
   CONTAINER_DONE: 409,
   DEPTH_LIMIT: 409,
+  WORK_ITEM_CHANGED: 409,
   COMMENT_NOT_FOUND: 404,
   COMMENTS_LIMIT: 409,
   FOLLOWERS_LIMIT: 409,

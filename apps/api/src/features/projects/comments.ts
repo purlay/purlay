@@ -32,7 +32,7 @@ import {
   lockItemForFollowers,
   whoReachTheItem,
 } from './followers';
-import { invalid, itemNotFound, requireItemId } from './item-row';
+import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
 import type { ProjectsTx } from './schema';
 import { PROJECTS_DELETE_ANY } from './work-items';
 
@@ -143,6 +143,7 @@ export const createComment = async (
   body: string,
   inbox: NotificationSink,
 ): Promise<CommentWrite> => {
+  requireWriter(context);
   const item = await lockItemForFollowers(transaction, context, itemId);
   const mentioned = await requireMentions(transaction, context, body);
   const held = await transaction
@@ -249,6 +250,7 @@ export const updateComment = async (
   body: string,
   inbox: NotificationSink,
 ): Promise<CommentWrite> => {
+  requireWriter(context);
   const row = await lockedComment(transaction, context, commentId);
   if (row.kind === 'override_reason') throw forbidden(REASON_STAYS);
   if (row.author_id !== context.userId)
@@ -294,6 +296,7 @@ export const deleteComment = async (
   permissions: PermissionTable,
   commentId: string,
 ): Promise<void> => {
+  requireWriter(context);
   const row = await lockedComment(transaction, context, commentId);
   if (row.kind === 'override_reason') throw forbidden(REASON_STAYS);
   const own = row.author_id === context.userId;

@@ -3,7 +3,8 @@
  * deleted, and their types and statuses replaced whole. Every query is scoped to the caller's `WorkspaceContext`, so a
  * project of another workspace is as absent as one that never was (D-21).
  *
- * - **Any member** makes a project and changes its words, dates, archive mark, types and statuses; the last write wins.
+ * - **Any member** makes a project and changes its words, dates, archive mark, types and statuses; the last write wins. A
+ *   guest let into projects reads them and changes none (design §6.7, `requireWriter`).
  * - **Its lead** is changed by the current lead, or by whoever holds `projects.close-any-stage`: otherwise any member could
  *   make themselves lead and pass a gate. Whoever makes a project names its lead, or nobody.
  * - **It is deleted** by the one who made it, its lead, or whoever holds `projects.delete-any`, with its items, types and
@@ -48,6 +49,7 @@ import {
   type Wanted,
 } from './shape';
 import { shippedTemplate } from './shipped-templates';
+import { requireWriter } from './item-row';
 import { rowsFromTemplate, wordsIn } from './template-copy';
 import { PROJECTS_DELETE_ANY, isAssignable, requireRoom as requireItemsRoom } from './work-items';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
@@ -265,6 +267,7 @@ export const createProject = async (
   context: WorkspaceContext,
   input: CreateProjectRequest,
 ): Promise<ProjectDetail> => {
+  requireWriter(context);
   const template = shippedTemplate(input.templateId);
   if (template === undefined)
     throw new AppError({ code: 'TEMPLATE_NOT_FOUND', message: 'Template not found.' });
@@ -412,6 +415,7 @@ export const updateProject = async (
   projectId: string,
   input: UpdateProjectRequest,
 ): Promise<ProjectDetail> => {
+  requireWriter(context);
   // In the one order (`lock-order.ts`): whether the lead may lead, under the person's lock, as a make asks it of an assignee
   // before the workspace's row; the workspace's row, under which keys are compared; then the project's row. The lead was asked
   // for after the project's row, and a make that holds the person's lock and asks for the project's row to number its item
@@ -510,6 +514,7 @@ export const deleteProject = async (
   permissions: PermissionTable,
   projectId: string,
 ): Promise<void> => {
+  requireWriter(context);
   // Its items go with it, and an item's write takes the item before it asks for the project or a stage (`work-items.ts`). So the
   // delete takes every row it will remove before it removes the project: the workspace's, which a make and a move take first;
   // the project's, for no key update, which no item's write waits on, before its items; then the items, those that hold no
@@ -602,6 +607,7 @@ export const replaceProjectTypes = async (
   projectId: string,
   input: PutProjectTypesRequest,
 ): Promise<ProjectDetail> => {
+  requireWriter(context);
   const project = await lockedProject(transaction, context, projectId);
   const used = await usedIn(transaction, 'project_types', 'type_id', project.id);
   const current = await typesOf(transaction, project.id);
@@ -636,6 +642,7 @@ export const replaceProjectStatuses = async (
   projectId: string,
   input: PutProjectStatusesRequest,
 ): Promise<ProjectDetail> => {
+  requireWriter(context);
   const project = await lockedProject(transaction, context, projectId);
   const used = await usedIn(transaction, 'project_statuses', 'status_id', project.id);
   const current = await statusesOf(transaction, project.id);

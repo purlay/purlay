@@ -320,6 +320,21 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
     dueOn: /* @__PURE__ */ Type.Optional(
       /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
     ),
+    /** On or before the due day, the one given or the one it has. */
+    startsOn: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+    ),
+    estimateMinutes: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Union([
+        /* @__PURE__ */ Type.Integer({ minimum: 0, maximum: ESTIMATE_MAX_MINUTES }),
+        /* @__PURE__ */ Type.Null(),
+      ]),
+    ),
+    /**
+     * The item's `updatedAt` as the caller read it: when it was changed since, the change is `409 WORK_ITEM_CHANGED` and lands
+     * nowhere, and the caller reads the item again (design §6.25). Without it the last write wins.
+     */
+    expectedUpdatedAt: /* @__PURE__ */ Type.Optional(Timestamp),
   },
   { minProperties: 1 },
 );

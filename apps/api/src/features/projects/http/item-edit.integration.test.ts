@@ -1,0 +1,272 @@
+/**
+ * An item's start and estimate set by a change, a change made against an item somebody else changed meanwhile refused rather
+ * than laid over theirs (design §6.25), and a guest let into projects reading them and changing nothing (§6.7: a guest sees).
+ *
+ * @needs-modules projects
+ */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  ESTIMATE_MAX_MINUTES,
+  type ProjectDetail,
+  type UserRole,
+  type WorkItem,
+  type WorkItemComment,
+} from '@purlay/types';
+import { composition } from '../../../composition';
+import { fixedClock } from '../../../platform/clock';
+import { NOW, testDependencies } from '../../../testing/doubles';
+import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { aUniqueSlug } from '../../../testing/users';
+import { createApp } from '../../../ingress/http/app';
+
+afterAll(async () => {
+  await closeIntegrationDatabase();
+});
+
+const ORIGIN = 'https://purlay.test';
+let tick = 0;
+const nextClock = (): ReturnType<typeof fixedClock> =>
+  fixedClock(new Date(NOW.getTime() + (tick += 5)));
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+const caller =
+  (db: Executor) =>
+  async (method: string, path: string, who: SignedInUser, body?: unknown): Promise<Answer> => {
+    const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+    const headers: Record<string, string> = { cookie: who.cookie };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const response = await app.handle(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+    const text = await response.text();
+    return { status: response.status, body: text === '' ? null : (JSON.parse(text) as unknown) };
+  };
+
+const errorOf = (answer: Answer): { code?: string; details?: { fields?: object } } =>
+  (answer.body as { error?: { code?: string; details?: { fields?: object } } }).error ?? {};
+
+interface Workspace {
+  readonly id: string;
+  readonly items: string;
+  readonly projects: string;
+  readonly people: Readonly<Record<string, SignedInUser>>;
+}
+
+const aWorkspace = async (
+  db: Executor,
+  roles: Readonly<Record<string, UserRole>>,
+): Promise<Workspace> => {
+  const workspace = await db
+    .insertInto('workspaces')
+    .values({ name: 'Projects', slug: aUniqueSlug('ie') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const people: Record<string, SignedInUser> = {};
+  for (const [name, role] of Object.entries(roles)) {
+    const person = await aSignedInUser(db, nextClock(), name);
+    people[name] = person;
+    await db
+      .insertInto('workspace_members')
+      .values({ workspace_id: workspace.id, user_id: person.userId, role })
+      .execute();
+  }
+  return {
+    id: workspace.id,
+    items: `/api/workspaces/${workspace.id}/work-items`,
+    projects: `/api/workspaces/${workspace.id}/projects`,
+    people,
+  };
+};
+
+const person = (workspace: Workspace, name: string): SignedInUser => {
+  const found = workspace.people[name];
+  if (found === undefined) throw new Error(`no ${name}`);
+  return found;
+};
+
+/** Makes the person a guest whose live access names the modules given. */
+const asGuest = async (
+  db: Executor,
+  workspace: Workspace,
+  name: string,
+  modules: readonly string[],
+): Promise<void> => {
+  await db
+    .updateTable('workspace_members')
+    .set({ access_kind: 'guest', guest_since: new Date(0), guest_modules: [...modules] })
+    .where('workspace_id', '=', workspace.id)
+    .where('user_id', '=', person(workspace, name).userId)
+    .execute();
+};
+
+describe('integration: an item’s start and estimate', () => {
+  test('are set and cleared by a change, held to their bounds, and a start after the due day is refused by name', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const made = (await call('POST', w.items, ada, { title: 'Kurulum', dueOn: '2026-12-20' }))
+        .body as WorkItem;
+      const path = `${w.items}/${made.id}`;
+
+      const set = await call('PATCH', path, ada, { startsOn: '2026-12-10', estimateMinutes: 90 });
+      expect(set.status).toBe(200);
+      expect(set.body).toMatchObject({ startsOn: '2026-12-10', estimateMinutes: 90 });
+      const stored = await db
+        .selectFrom('work_items')
+        .select(['estimate_minutes'])
+        .where('id', '=', made.id)
+        .executeTakeFirstOrThrow();
+      expect(stored.estimate_minutes).toBe(90);
+
+      const atMost = await call('PATCH', path, ada, { estimateMinutes: ESTIMATE_MAX_MINUTES });
+      expect(atMost.status).toBe(200);
+      for (const estimateMinutes of [ESTIMATE_MAX_MINUTES + 1, -1, 1.5]) {
+        const refused = await call('PATCH', path, ada, { estimateMinutes });
+        expect({ estimateMinutes, status: refused.status }).toEqual({
+          estimateMinutes,
+          status: 400,
+        });
+      }
+
+      const late = await call('PATCH', path, ada, { startsOn: '2026-12-21' });
+      expect(late.status).toBe(400);
+      expect(errorOf(late).details?.fields).toHaveProperty('startsOn');
+      const early = await call('PATCH', path, ada, { dueOn: '2026-12-09' });
+      expect(early.status).toBe(400);
+      expect(errorOf(early).details?.fields).toHaveProperty('dueOn');
+
+      const cleared = await call('PATCH', path, ada, { startsOn: null, estimateMinutes: null });
+      expect(cleared.body).toMatchObject({ startsOn: null, estimateMinutes: null });
+    });
+  });
+});
+
+describe('integration: a change made against an older reading', () => {
+  test('is refused with WORK_ITEM_CHANGED and changes nothing; against the item as it is now, it lands', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const ada = person(w, 'ada');
+      const bob = person(w, 'bob');
+      const read = (await call('POST', w.items, ada, { title: 'Davetiye' })).body as WorkItem;
+      const path = `${w.items}/${read.id}`;
+      const theirs = (await call('PATCH', path, bob, { title: 'Davetiye — Bob' })).body as WorkItem;
+
+      const stale = await call('PATCH', path, ada, {
+        title: 'Davetiye — Ada',
+        expectedUpdatedAt: read.updatedAt,
+      });
+      expect(stale.status).toBe(409);
+      expect(errorOf(stale).code).toBe('WORK_ITEM_CHANGED');
+      const now = (await call('GET', path, ada)).body as WorkItem;
+      expect(now).toMatchObject({ title: 'Davetiye — Bob', updatedBy: bob.userId });
+
+      const fresh = await call('PATCH', path, ada, {
+        title: 'Davetiye — Ada',
+        expectedUpdatedAt: theirs.updatedAt,
+      });
+      expect(fresh.status).toBe(200);
+      expect(fresh.body).toMatchObject({ title: 'Davetiye — Ada', previousUpdatedBy: bob.userId });
+    });
+  });
+});
+
+describe('integration: a guest let into projects (design §6.7)', () => {
+  test('reads projects, items and comments, and every change of an item, a comment or a project is a 403', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', umit: 'member' });
+      const ada = person(w, 'ada');
+      const umit = person(w, 'umit');
+      await asGuest(db, w, 'umit', ['chat', 'projects']);
+      const project = (
+        await call('POST', w.projects, ada, { templateId: 'simple-list', name: 'İzmir' })
+      ).body as ProjectDetail;
+      const item = (await call('POST', w.items, ada, { title: 'Salon', projectId: project.id }))
+        .body as WorkItem;
+      const comment = (
+        await call('POST', `${w.items}/${item.id}/comments`, ada, { body: 'Merhaba' })
+      ).body as WorkItemComment;
+      const [type] = project.types;
+      const [status] = project.statuses;
+      if (type === undefined || status === undefined) throw new Error('no shape');
+
+      for (const path of [
+        w.projects,
+        `${w.projects}/${project.id}`,
+        `${w.projects}/${project.id}/items`,
+        w.items,
+        `${w.items}/${item.id}`,
+        `${w.items}/${item.id}/comments`,
+        `/api/workspaces/${w.id}/project-overview?today=${NOW.toISOString().slice(0, 10)}`,
+      ]) {
+        expect({ path, status: (await call('GET', path, umit)).status }).toEqual({
+          path,
+          status: 200,
+        });
+      }
+
+      const refusals: readonly [string, string, unknown?][] = [
+        ['POST', w.items, { title: 'Benimki', projectId: project.id }],
+        ['PATCH', `${w.items}/${item.id}`, { priority: 'high' }],
+        ['PATCH', `${w.items}/${item.id}`, { dueOn: '2026-12-24' }],
+        ['DELETE', `${w.items}/${item.id}`],
+        ['POST', `${w.items}/${item.id}/comments`, { body: 'Ben de' }],
+        ['PATCH', `/api/workspaces/${w.id}/work-item-comments/${comment.id}`, { body: 'x' }],
+        ['DELETE', `/api/workspaces/${w.id}/work-item-comments/${comment.id}`],
+        ['POST', w.projects, { templateId: 'simple-list', name: 'Benim' }],
+        ['PATCH', `${w.projects}/${project.id}`, { name: 'Değişti' }],
+        ['DELETE', `${w.projects}/${project.id}`],
+        [
+          'PUT',
+          `${w.projects}/${project.id}/types`,
+          { types: [{ id: type.id, name: 'İş', glyph: type.glyph, contains: false }] },
+        ],
+        [
+          'PUT',
+          `${w.projects}/${project.id}/statuses`,
+          { statuses: [{ id: status.id, name: 'Açık', category: 'open' }] },
+        ],
+      ];
+      for (const [method, path, body] of refusals) {
+        const answer = await call(method, path, umit, body);
+        expect({ method, path, status: answer.status, code: errorOf(answer).code }).toEqual({
+          method,
+          path,
+          status: 403,
+          code: 'FORBIDDEN',
+        });
+      }
+
+      const stored = await db
+        .selectFrom('work_items')
+        .select(['priority', 'due_on', 'title'])
+        .where('project_id', '=', project.id)
+        .execute();
+      expect(stored).toHaveLength(1);
+      expect(stored[0]).toMatchObject({ priority: 'none', due_on: null, title: 'Salon' });
+      const projectNow = (await call('GET', `${w.projects}/${project.id}`, ada))
+        .body as ProjectDetail;
+      expect(projectNow.name).toBe('İzmir');
+      const comments = await db
+        .selectFrom('work_item_comments')
+        .select('body')
+        .where('item_id', '=', item.id)
+        .execute();
+      expect(comments.map((row) => row.body)).toEqual(['Merhaba']);
+
+      // Following an item is the guest's own subscription, not a change of it.
+      expect((await call('PUT', `${w.items}/${item.id}/follow`, umit)).status).toBe(200);
+    });
+  });
+});

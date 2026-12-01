@@ -337,6 +337,7 @@ const uploadRefusal = (
     case 'STAGE_HAS_OPEN_ITEMS':
     case 'CONTAINER_DONE':
     case 'DEPTH_LIMIT':
+    case 'WORK_ITEM_CHANGED':
     case 'COMMENT_NOT_FOUND':
     case 'COMMENTS_LIMIT':
     case 'FOLLOWERS_LIMIT':

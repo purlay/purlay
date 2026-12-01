@@ -5,6 +5,7 @@
 import { Value } from '@sinclair/typebox/value';
 import { Uuid, type WorkItem, type WorkItemPriority, type WorkItemState } from '@purlay/types';
 import { AppError } from '../../platform/errors';
+import { requireFullMembership, type WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 
 export const itemNotFound = (): AppError =>
@@ -13,6 +14,14 @@ export const itemNotFound = (): AppError =>
 /** An id that is no UUID is no work item, and is not sent to the database to be refused there as a 500. */
 export const requireItemId = (itemId: string): void => {
   if (!Value.Check(Uuid, itemId)) throw itemNotFound();
+};
+
+/**
+ * A guest sees projects and changes nothing in them (design §6.7: "see" for a guest whose access names projects; "create and
+ * edit" for any member): every write of an item, a comment or a project asks this first.
+ */
+export const requireWriter = (context: Pick<WorkspaceContext, 'guest'>): void => {
+  requireFullMembership(context, 'A guest sees projects and changes nothing in them.');
 };
 
 export const invalid = (field: string, says: string): AppError =>

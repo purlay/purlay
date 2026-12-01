@@ -16,10 +16,7 @@ const NO_MATCH = -1;
  * marks are folded, then a later word of the name or the username starting with it, then a name or username only holding it;
  * `NO_MATCH` otherwise.
  */
-const personMatchRank = (
-  person: Pick<User, 'displayName' | 'username'>,
-  typed: string,
-): number => {
+const personMatchRank = (person: Pick<User, 'displayName' | 'username'>, typed: string): number => {
   const exact = typed.toLocaleLowerCase('tr');
   const folded = foldName(typed);
   const name = person.displayName;

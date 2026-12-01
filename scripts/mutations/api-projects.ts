@@ -438,11 +438,14 @@ export const API_PROJECTS: readonly Mutation[] = [
   },
   {
     id: 'projects-gate-lets-any-member-make-a-stage-done',
-    why: 'a member who does not lead the project makes a stage that is already done: a gate passed without its sign-off (design §6.7)',
+    why: 'a member who does not lead the project makes a stage, open or already done: a gate passed without its sign-off, and a plan reshaped by somebody who does not lead it (design §6.7, decision 4)',
     file: 'apps/api/src/features/projects/place.ts',
-    find: "  if (type.contains && status.category === 'done')\n",
-    replace: "  if (type.contains && status.category === 'done' && false)\n",
-    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+    find: '  if (type.contains)\n    await requireGatekeeper(\n',
+    replace: '  if (type.contains && false)\n    await requireGatekeeper(\n',
+    tests: [
+      'apps/api/src/features/projects/http/work-items.integration.test.ts',
+      'apps/api/src/features/projects/http/item-edit.integration.test.ts',
+    ],
   },
   {
     id: 'projects-gate-skips-level-two',

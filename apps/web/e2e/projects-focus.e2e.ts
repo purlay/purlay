@@ -5,7 +5,9 @@
  *   button pressed with the mouse draws none (a row or a menu item draws it inward: `projects-surfaces.e2e.ts`);
  * - a place to type draws no outline at all: its border turns the focus colour and an inset of one more pixel thickens it,
  *   a shadow with no blur and no spread outward;
- * - both hold 3:1 against the ground they are drawn on.
+ * - both hold 3:1 against the ground they are drawn on;
+ * - a filled button (the primary) keeps one pixel of the page between it and its outline, and the toolbar's buttons, its
+ *   primary too, are the toolbar's height; a target drawn smaller than 24 takes a press of at least 24 (polish v5.2).
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -164,5 +166,64 @@ test.describe('projects focus', () => {
       await page.keyboard.press('Escape');
       await page.locator('body').click({ position: { x: 1, y: 1 } });
     }
+  });
+
+  test('a secondary’s outline sits on it and a filled primary keeps a pixel of the page; the toolbar is one height; a small target takes a full press', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const name = uniqueName('Odak hizası');
+    const made = await makeProject(
+      api('dogancan'),
+      { id: tenant.workspaceId, slug: tenant.slug },
+      name,
+      { leadId: tenant.userIds.dogancan },
+    );
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    await projectReady(page, name);
+    // A staged project holds its stages, so its toolbar offers every control and its one New item.
+    const main = page.getByRole('main');
+    const search = main.getByRole('searchbox').first();
+    const filter = main.getByRole('button', { name: /^Filter/ });
+    const newItem = main.getByRole('button', { name: 'New item' });
+    await expect(filter).toBeVisible();
+    await expect(newItem).toHaveCount(1);
+
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+      for (const [button, offset, what] of [
+        [filter, '0px', 'Filter, a secondary'],
+        [newItem, '1px', 'New item, the primary'],
+      ] as const) {
+        await search.focus();
+        await button.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        const drawn = await drawnByFocused(page);
+        expect(drawn?.outlineStyle, say(`${what}: its outline`)).toBe('solid');
+        expect(drawn?.outlineOffset, say(`${what}: its gap`)).toBe(offset);
+        expect((await button.boundingBox())?.height, say(`${what}: the toolbar’s height`)).toBe(32);
+      }
+    }
+
+    // The crumb's link is 20 tall as words; its press reaches 4 above and below it.
+    const crumb = main.getByRole('navigation').getByRole('link').first();
+    const reach = await crumb.evaluate((link) => {
+      const after = getComputedStyle(link, '::after');
+      return {
+        height: link.getBoundingClientRect().height,
+        top: Number.parseFloat(after.top),
+        bottom: Number.parseFloat(after.bottom),
+        position: after.position,
+      };
+    });
+    expect(reach.position).toBe('absolute');
+    expect(reach.height - reach.top - reach.bottom).toBeGreaterThanOrEqual(24);
   });
 });

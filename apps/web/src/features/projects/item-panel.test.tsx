@@ -805,6 +805,21 @@ describe('what More does', () => {
     await clearToasts();
   });
 
+  test('a move the server refuses is never said as made: no Moved, no Undo, only the refusal (G0 M3)', async () => {
+    const { view } = await draw({
+      items: [STAGE, ROW],
+      update: () => Promise.reject(new ApiError(409, 'CONTAINER_DONE', 'done')),
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Kira ve tadilat' }));
+    await settle();
+    expect(view.queryByText(/^Moved IZM-14/)).toBeNull();
+    expect(view.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(panelOf(view).textContent).toContain('What it is under is done. Reopen that first.');
+    await clearToasts();
+  });
+
   test('moves a task back to the top of the project, and says so', async () => {
     const { view, asked } = await draw({ items: PLACE, openId: TASK.id, update: settles(TASK) });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));

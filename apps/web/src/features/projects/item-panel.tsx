@@ -915,14 +915,20 @@ const ItemPanel = ({
    * field, the toast offers Use mine, which sends the person's value again against the item as it now is. A change that
    * touched none of their fields is sent again at once.
    */
-  const change = (item: SnapshotItem, shown: Shown, request: UpdateWorkItemRequest): void => {
+  const change = (
+    item: SnapshotItem,
+    shown: Shown,
+    request: UpdateWorkItemRequest,
+    accepted?: () => void,
+  ): void => {
     setRefusal(null);
     void changes.change(item.id, shown, request, true).then((outcome: ChangeOutcome) => {
+      if (outcome.kind === 'settled') accepted?.();
       if (outcome.kind === 'refused') {
         setRefusal(refusalWords(t, describe, outcome.failure, work.project, work.items, item));
       } else if (outcome.kind === 'conflict') {
         const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
-        if (both.length === 0) change(outcome.current, shown, request);
+        if (both.length === 0) change(outcome.current, shown, request, accepted);
         if (theirs.length > 0)
           said(outcome.current, theirs, both.length === 0 ? null : { shown, request });
       }
@@ -1354,22 +1360,24 @@ const ItemPanel = ({
   };
   /** A move under another item (or to the top, `null`), said with Undo, which puts it back where it was. */
   const moveUnder = (item: SnapshotItem, parent: SnapshotItem | null): void => {
-    change(item, { parentId: parent?.id ?? null }, { parentId: parent?.id ?? null });
     const key = itemKeyOf(work.project.key, item.number);
     const was = item.parentId;
-    show({
-      glyph: 'check',
-      message:
-        parent === null
-          ? t('projects.work.movedTop', { key })
-          : t('projects.work.movedUnder', {
-              key,
-              parent: `${itemKeyOf(work.project.key, parent.number)} ${parent.title}`,
-            }),
-      actionLabel: t('projects.board.undo'),
-      onAction: (): void => {
-        change({ ...item, parentId: parent?.id ?? null }, { parentId: was }, { parentId: was });
-      },
+    // Said moved, with its Undo, once the server has taken it: a refused move is said only as the refusal (G0 M3).
+    change(item, { parentId: parent?.id ?? null }, { parentId: parent?.id ?? null }, () => {
+      show({
+        glyph: 'check',
+        message:
+          parent === null
+            ? t('projects.work.movedTop', { key })
+            : t('projects.work.movedUnder', {
+                key,
+                parent: `${itemKeyOf(work.project.key, parent.number)} ${parent.title}`,
+              }),
+        actionLabel: t('projects.board.undo'),
+        onAction: (): void => {
+          change({ ...item, parentId: parent?.id ?? null }, { parentId: was }, { parentId: was });
+        },
+      });
     });
   };
   const link = (): void => {

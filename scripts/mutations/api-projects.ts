@@ -424,8 +424,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-finished-while-an-item-is-open',
     why: 'a project with an item reopened still answers when it was finished, so a project at work reads as done (design §6.26)',
     file: 'apps/api/src/features/projects/projects.ts',
-    find: '      total > 0 && open === 0 && counted.lastCompletedAt !== null',
-    replace: '      total > 0 && counted.lastCompletedAt !== null',
+    find: '      Number(counted.all) > 0 && Number(counted.allOpen) === 0 && counted.lastCompletedAt !== null',
+    replace: '      Number(counted.all) > 0 && counted.lastCompletedAt !== null',
     tests: ['apps/api/src/features/projects/http/projects.integration.test.ts'],
   },
   {

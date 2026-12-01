@@ -59,14 +59,6 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/budget-web.test.ts'],
   },
   {
-    id: 'budget-web-stops-reporting-a-modules-chunks',
-    why: 'a module’s lazy chunks drop out of the size report, so a chunk can grow without anyone seeing the number (D-370)',
-    file: 'scripts/budget-web.ts',
-    find: '      if (own.some((only) => sources.some(({ source }) => source.includes(`/src/${only}`)))) {',
-    replace: '      if (own.length < 0) {',
-    tests: ['scripts/budget-web.test.ts'],
-  },
-  {
     id: 'budget-web-lets-a-module-screen-into-the-shell',
     why: 'a module’s screen is bundled into the entry and every server downloads it, whether it runs the module or not (D-250, D-254)',
     file: 'scripts/budget-web.ts',
@@ -80,6 +72,14 @@ export const SCRIPTS: readonly Mutation[] = [
     file: 'scripts/budget-web.ts',
     find: '    if (found.length > 0) {',
     replace: '    if (found.length > 1000) {',
+    tests: ['scripts/budget-web.test.ts'],
+  },
+  {
+    id: 'budget-web-stops-reporting-a-modules-chunks',
+    why: 'a module’s lazy chunks drop out of the size report, so a chunk can grow without anyone seeing the number (D-370)',
+    file: 'scripts/budget-web.ts',
+    find: '      if (own.some((only) => sources.some(({ source }) => source.includes(`/src/${only}`)))) {',
+    replace: '      if (own.length < 0) {',
     tests: ['scripts/budget-web.test.ts'],
   },
   {

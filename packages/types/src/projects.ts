@@ -4,7 +4,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { defineFact, type FactDeclaration } from './fact-declaration';
-import { PAGE_LIMIT } from './api';
+import { PAGE_LIMIT, PushLocale } from './api';
 import { FromClient, Timestamp, Uuid } from './models';
 import { PROJECT_KEY_PATTERN, WORK_ITEM_KEY_PATTERN } from './projects-keys';
 
@@ -586,6 +586,11 @@ export const CreateProjectRequest = /* @__PURE__ */ FromClient({
   dueOn: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   ),
+  /**
+   * The language the template's words are copied in: the one the person's screen shows, which the browser holds. Without it,
+   * the language stored for the person, else English. Stored as plain words, the project's from then on.
+   */
+  locale: /* @__PURE__ */ Type.Optional(PushLocale),
 });
 export type CreateProjectRequest = Static<typeof CreateProjectRequest>;
 

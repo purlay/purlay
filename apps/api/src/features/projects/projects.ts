@@ -281,7 +281,7 @@ export const createProject = async (
   const taken = await keysHeld(transaction, context);
   if (input.key !== undefined && taken.has(input.key)) throw invalid('key', KEY_TAKEN);
   const key = input.key ?? uniqueProjectKey(projectKeyFrom(name), taken);
-  const language = await languageOf(transaction, context.userId);
+  const language = input.locale ?? (await languageOf(transaction, context.userId));
   const now = clock.now();
   const { types, statuses, items } = rowsFromTemplate(template.definition, startsOn, language, () =>
     newId(now),

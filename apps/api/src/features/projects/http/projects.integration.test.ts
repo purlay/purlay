@@ -266,6 +266,93 @@ describe('integration: making a project', () => {
     });
   });
 
+  test('the language the request names wins over the stored one, each template whole in it, never two languages at once', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      // Stored English, as an account that never chose: the screen in Turkish names Turkish.
+      await db.updateTable('users').set({ locale: 'en' }).where('id', '=', ada.userId).execute();
+      type Words = readonly [string, readonly string[], readonly string[], readonly string[]];
+      const words: Readonly<Record<'tr' | 'en', Readonly<Record<string, Words>>>> = {
+        tr: {
+          'simple-list': ['Basit liste', ['Görev'], ['Yapılacak', 'Bitti'], []],
+          'software-team': [
+            'Yazılım ekibi',
+            ['Epik', 'Kilometre taşı', 'Görev', 'Hata'],
+            ['Bekleme listesi', 'Yapılacak', 'Sürüyor', 'İncelemede', 'Bitti', 'Yapılmayacak'],
+            [],
+          ],
+          'staged-delivery': [
+            'Aşamalı teslim',
+            ['Aşama', 'Görev', 'Belge'],
+            ['Başlamadı', 'Sürüyor', 'Bekliyor', 'Bitti', 'Gerekmiyor'],
+            ['Planlama', 'Hazırlık', 'Deneme', 'Onay', 'Teslim'],
+          ],
+        },
+        en: {
+          'simple-list': ['Simple list', ['Task'], ['To do', 'Done'], []],
+          'software-team': [
+            'Software team',
+            ['Epic', 'Milestone', 'Task', 'Bug'],
+            ['Backlog', 'To do', 'In progress', 'In review', 'Done', "Won't do"],
+            [],
+          ],
+          'staged-delivery': [
+            'Staged delivery',
+            ['Stage', 'Task', 'Document'],
+            ['Not started', 'In progress', 'Waiting', 'Done', 'Not needed'],
+            ['Plan', 'Prepare', 'Trial', 'Approval', 'Handover'],
+          ],
+        },
+      };
+      for (const locale of ['tr', 'en'] as const) {
+        for (const [templateId, [template, types, statuses, stages]] of Object.entries(
+          words[locale],
+        )) {
+          const made = await call('POST', w.path, ada, {
+            templateId,
+            name: `${templateId} ${locale}`,
+            locale,
+          });
+          expect(made.status).toBe(201);
+          const project = made.body as ProjectDetail;
+          const items = await db
+            .selectFrom('work_items')
+            .select('title')
+            .where('project_id', '=', project.id)
+            .orderBy('number')
+            .execute();
+          expect({
+            locale,
+            template: project.templateName,
+            types: project.types.map((type) => type.name),
+            statuses: project.statuses.map((status) => status.name),
+            stages: items.map((item) => item.title),
+          }).toEqual({
+            locale,
+            template,
+            types: [...types],
+            statuses: [...statuses],
+            stages: [...stages],
+          });
+        }
+      }
+      // With none named, the stored language decides, as before.
+      await db.updateTable('users').set({ locale: 'tr' }).where('id', '=', ada.userId).execute();
+      const stored = (
+        await call('POST', w.path, ada, { templateId: 'simple-list', name: 'Kayıtlı' })
+      ).body as ProjectDetail;
+      expect(stored.statuses.map((status) => status.name)).toEqual(['Yapılacak', 'Bitti']);
+      const refused = await call('POST', w.path, ada, {
+        templateId: 'simple-list',
+        name: 'Almanca',
+        locale: 'de',
+      });
+      expect(refused.status).toBe(400);
+    });
+  });
+
   test('Staged delivery makes five stages at the top, each a gate starting where the one before is due; Software team its four types', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

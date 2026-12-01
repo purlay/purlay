@@ -756,6 +756,13 @@ export const ProjectOverview = /* @__PURE__ */ Type.Object({
   myOpenCount: /* @__PURE__ */ Type.Integer(),
   /** The rows' leads who are current members, by name, as `ProjectDetail.people` tells them; absent from an older server. */
   people: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(User)),
+  /**
+   * Every key the workspace's projects hold, archived ones too, in order: a new project's dialog suggests a key none holds
+   * (`uniqueProjectKey`), as the server would make it. Absent from an older server.
+   */
+  takenKeys: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.String()),
+  ),
 });
 export type ProjectOverview = Static<typeof ProjectOverview>;
 

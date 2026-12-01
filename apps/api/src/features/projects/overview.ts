@@ -278,12 +278,14 @@ export const overviewOf = async (
   context: WorkspaceContext,
   today: string,
 ): Promise<ProjectOverview> => {
-  const projects = await executor
+  // Every project, archived ones too, in one statement: those in use are the rows, and every one's key is held, so a new
+  // project's dialog never offers a key the server would replace (G0 minor 6).
+  const every = await executor
     .selectFrom('projects')
-    .select(['id', 'name', 'lead_id', 'due_on'])
+    .select(['id', 'name', 'lead_id', 'due_on', 'key', 'archived_at'])
     .where('workspace_id', '=', context.workspaceId)
-    .where('archived_at', 'is', null)
     .execute();
+  const projects = every.filter((project) => project.archived_at === null);
   const byProject = await tallies(executor, context.workspaceId);
   const rows = projects.map((project): OverviewRow => {
     const facts: ProjectFacts = {
@@ -314,5 +316,6 @@ export const overviewOf = async (
     rows: orderOverview(rows, await languageOf(executor, context.userId)),
     ...(await sidebarCounts(executor, context)),
     people: await leadsOf(executor, context, projects),
+    takenKeys: every.map((project) => project.key).toSorted(),
   };
 };

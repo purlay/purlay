@@ -621,6 +621,15 @@ describe('integration: the overview', () => {
       expect(
         ((await call(overviewPath(w), person(w, 'ada'))).body as ProjectOverview).myOpenCount,
       ).toBe(1);
+      // Its key is still held, so a new project's dialog never offers it (G0 minor 6).
+      const keys = await db
+        .selectFrom('projects')
+        .select('key')
+        .where('workspace_id', '=', w.id)
+        .orderBy('key')
+        .execute();
+      expect(overview.takenKeys).toEqual(keys.map((row) => row.key));
+      expect(overview.takenKeys).toHaveLength(2);
     });
   });
 
@@ -700,12 +709,12 @@ describe('integration: the overview', () => {
       await aLooseItem(db, w, { done: true });
       expect(await call(overviewPath(w), person(w, 'ada'))).toEqual({
         status: 200,
-        body: { rows: [], noProjectCount: 3, myOpenCount: 0, people: [] },
+        body: { rows: [], noProjectCount: 3, myOpenCount: 0, people: [], takenKeys: [] },
       });
       const bare = await aWorkspace(db, { bea: 'owner' });
       expect(await call(overviewPath(bare), person(bare, 'bea'))).toEqual({
         status: 200,
-        body: { rows: [], noProjectCount: 0, myOpenCount: 0, people: [] },
+        body: { rows: [], noProjectCount: 0, myOpenCount: 0, people: [], takenKeys: [] },
       });
     });
   });
@@ -723,6 +732,7 @@ describe('integration: the overview', () => {
         noProjectCount: 0,
         myOpenCount: 0,
         people: [],
+        takenKeys: [],
       });
       expect(refusal(await call(overviewPath(w), person(other, 'olga')))).toEqual({
         status: 404,

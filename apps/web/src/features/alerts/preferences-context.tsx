@@ -60,9 +60,21 @@ export const AlertPreferencesProvider = ({
       return;
     }
     let live = true;
+    let asked = false;
+    // Made after the press's own frame, not inside it: making an audio context is a long task (measured about 120 ms on a
+    // slowed CPU), and the press must be answered and painted first. The page has its user's activation by then, which is what
+    // a browser asks before it lets the sound start; presses in a row ask once.
     const unlock = (): void => {
-      void chime?.unlock().then((ready) => {
-        if (live) setAudio(ready ? 'ready' : 'locked');
+      if (asked) return;
+      asked = true;
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          asked = false;
+          if (!live) return;
+          void chime?.unlock().then((ready) => {
+            if (live) setAudio(ready ? 'ready' : 'locked');
+          });
+        }, 0);
       });
     };
     window.addEventListener('pointerdown', unlock, { capture: true });

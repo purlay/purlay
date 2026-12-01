@@ -3,7 +3,8 @@
  * own branch, a done item, or so deep that its branch passes three levels, and a container nowhere but the top — and the words
  * a refused change is said in, a stage's and a task's told apart by the item's type.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, renderHook } from '@testing-library/react';
 import type { ProjectDetail, SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import {
@@ -13,7 +14,13 @@ import {
   itemsShown,
   refusalLines,
   refusalWords,
+  stageType,
+  typesToAdd,
+  useExpanded,
 } from './project-work';
+import { installDom } from '../../testing/dom';
+
+installDom();
 
 const STAGE = 'type-stage';
 const TASK = 'type-task';
@@ -214,5 +221,89 @@ describe('what the search and the filter leave', () => {
     ];
     expect(shown({ only: 'mine' }, list)).toEqual(['stage-a', 'task-1']);
     expect(shown({ only: 'overdue' }, list)).toEqual(['stage-a', 'task-2']);
+  });
+});
+
+describe('what a person may add, and the stage Add stage makes', () => {
+  test('one who may edit adds any type, a container only when they may close one; one who may not adds nothing', () => {
+    expect(typesToAdd(project, { edit: true, containers: true }).map((type) => type.id)).toEqual([
+      STAGE,
+      TASK,
+    ]);
+    expect(typesToAdd(project, { edit: true, containers: false }).map((type) => type.id)).toEqual([
+      TASK,
+    ]);
+    expect(typesToAdd(project, { edit: false, containers: false })).toEqual([]);
+  });
+
+  test('Add stage makes the stage, else the first container the project has, else nothing', () => {
+    expect(stageType(project)?.id).toBe(STAGE);
+    const epics = {
+      ...project,
+      types: [
+        { id: 'type-epic', name: 'Epic', position: 0, glyph: 'epic', contains: true },
+        { id: TASK, name: 'Task', position: 1, glyph: 'task', contains: false },
+      ],
+    } as unknown as ProjectDetail;
+    expect(stageType(epics)?.id).toBe('type-epic');
+    const flat = { ...project, types: [project.types[1]] } as unknown as ProjectDetail;
+    expect(stageType(flat)).toBeUndefined();
+  });
+});
+
+describe('the branches a person left open', () => {
+  const KEY = 'purlay.projects.expanded.p-1';
+  afterEach(() => {
+    localStorage.removeItem(KEY);
+  });
+
+  test('start as the screen says for a project never opened here, are kept on this device, and come back next time', () => {
+    const first = renderHook(() => useExpanded('p-1', () => ['stage-1']));
+    expect([...first.result.current.expanded]).toEqual(['stage-1']);
+    act(() => {
+      first.result.current.toggle('task-1', true);
+    });
+    act(() => {
+      first.result.current.toggle('stage-1', false);
+    });
+    expect([...first.result.current.expanded]).toEqual(['task-1']);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toEqual(['task-1']);
+    // Opening what is open changes nothing.
+    const before = first.result.current.expanded;
+    act(() => {
+      first.result.current.toggle('task-1', true);
+    });
+    expect(first.result.current.expanded).toBe(before);
+    first.unmount();
+    const again = renderHook(() => useExpanded('p-1', () => ['stage-1']));
+    expect([...again.result.current.expanded]).toEqual(['task-1']);
+  });
+
+  test('a kept value that is not a list of ids, or a store that refuses, falls back to the screen’s first state', () => {
+    localStorage.setItem(KEY, '{"not":"a list"}');
+    expect([
+      ...renderHook(() => useExpanded('p-1', () => ['stage-1'])).result.current.expanded,
+    ]).toEqual(['stage-1']);
+    localStorage.setItem(KEY, '["task-2", 7]');
+    expect([...renderHook(() => useExpanded('p-1', () => [])).result.current.expanded]).toEqual([
+      'task-2',
+    ]);
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: (): never => {
+        throw new Error('blocked');
+      },
+    });
+    try {
+      const refused = renderHook(() => useExpanded('p-1', () => ['stage-1']));
+      expect([...refused.result.current.expanded]).toEqual(['stage-1']);
+      act(() => {
+        refused.result.current.toggle('task-1', true);
+      });
+      expect([...refused.result.current.expanded]).toEqual(['stage-1', 'task-1']);
+    } finally {
+      if (original !== undefined) Object.defineProperty(globalThis, 'localStorage', original);
+    }
   });
 });

@@ -5,18 +5,18 @@
 import type { User } from '@purlay/types';
 
 /** A name as a search compares it: no case, no marks, Turkish dotless and dotted i alike. */
-export const foldName = (name: string): string =>
+const foldName = (name: string): string =>
   name.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
 
 /** No match. */
-export const NO_MATCH = -1;
+const NO_MATCH = -1;
 
 /**
  * How well a person matches what was typed, best first (0): a name starting with it as typed, then one starting with it once
  * marks are folded, then a later word of the name or the username starting with it, then a name or username only holding it;
  * `NO_MATCH` otherwise.
  */
-export const personMatchRank = (
+const personMatchRank = (
   person: Pick<User, 'displayName' | 'username'>,
   typed: string,
 ): number => {

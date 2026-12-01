@@ -4,7 +4,9 @@ Date: 2026-11-29, amended 2026-11-30 · Status: decisions 1–9 were taken with 
 D-364; decisions 10–16 were taken with the owner on 2026-11-30 (tasks and projects are built together: three levels, blocking
 dependencies, time and estimates, views) and are proposed as a second record amending D-364 (§13). Every other choice is
 marked **Call:**. Where a 2026-11-30 decision changes an earlier sentence, the sentence is rewritten and the new rule lives in
-§6.11–§6.25.
+§6.11–§6.25. **Amended 2026-12-01:** the owner approved the screens as built and required the approved design's interface **and
+functions** whole ("extras are allowed, nothing may be missing"), and took seven decisions (§3, rows 17–23); what they add is
+§6.27–§6.35, and each earlier sentence they change says so where it stands.
 
 ## 1. Intent and why
 
@@ -49,10 +51,11 @@ Custom fields of any kind (a later item, §6.22); an automation or rule engine, 
 `PRD.md` §6); transition rules between statuses; automatic scheduling or levelling of resources; timesheet approval, billing
 rates and invoices; any AI feature (`PRD.md` §6); a connector to another business system; **a public API with tokens and
 outgoing webhooks for Projects** (a follow-up, §9); files attached to items (a separate decision: `AttachmentOwner` has no
-design, §4.4); private projects; guests invited into a project; human-readable item keys; manual ordering by drag; roadmap
+design, §4.4); private projects; guests invited into a project; roadmap
 and idea views (later views or types inside Projects, never new products, decision 9); live updates over the socket (§4.2).
 Why each of the larger ones stays out is §6.22. Gantt (the Timeline view), dependencies, time tracking and a per-person
-workload view were non-goals of the first draft and are goals since decision 10.
+workload view were non-goals of the first draft and are goals since decision 10. Human-readable item keys (§6.26, built
+2026-11-30) and a manual order kept per item and changed by drag (decision 18, §6.28) were non-goals of the first draft too.
 
 ### Anti-goals (a failure even if it works)
 
@@ -82,6 +85,13 @@ workload view were non-goals of the first draft and are goals since decision 10.
 | 14 | (2026-11-30) **Health stays derived by one pure function**, with blocked work and remaining estimate among its inputs (§6.15). | Decision 5 still holds: nobody sets a health. |
 | 15 | (2026-11-30) **Views are a pluggable registry**: List, Board, Timeline (per project, then the portfolio on the Overview), Calendar; saved views; grouping and sorting; My work and a workload per person (§6.17). | One spatial model (decision 8) with as many ways of seeing as the work needs. |
 | 16 | (2026-11-30) **No rule engine, no workflow scripting, no custom-field builder** in this plan (§6.22). Chat stays its own product on the rail; the chat link (§6.9) is a milestone of its own. | The weight the teams left behind (§1). |
+| 17 | (2026-12-01) **Who sees another person's time entries is a permission of the workspace's role management**, adjustable per role, not a fixed rule. Default: **team-transparent**, as the approved design draws it — a member sees the entries on the items of the projects they can open; per-person reports and exports are a separate permission, the lead's (in their project) and admins'. Time is for planning, not surveillance (§6.30). | The approved panel shows colleagues' entries; a team that wants less can say so without a release. |
+| 18 | (2026-12-01) **"Manual order" is a real order**: a rank stored per item, changed by dragging rows (and by a menu and the keyboard), safe under concurrency within the one lock order (§6.28). | The design's default sort is Manual order; a label over creation order would be a lie. |
+| 19 | (2026-12-01) **The left menu is the owner's reference drawing**: the workspace mark, Chat, Projects, a rule, Inbox with its count, Search, Mentions, Saved; the sidebar Overview, My work with its count, No project with its count, Projects with health marks, the open project's pages beneath it (List, Board, Timeline "Soon", Calendar "Soon"), Archived (§6.34). | One spatial model, drawn once. |
+| 20 | (2026-12-01) **No byte budgets.** The web's sizes are reported, never a gate (D-370); **performance is the gate**: every milestone measures frame time, interaction and load times (D-369's lines) and fixes what is slow. | What a person feels is time, not bytes. |
+| 21 | (2026-12-01) **Guests are read-only on items** (§6.7's Call of the same day stands; time included, §6.30). | Least privilege for people outside the team. |
+| 22 | (2026-12-01) **A project key's old values are not kept for now**; an alias table may come later if needed (§6.26). | YAGNI until a renamed key's old links are missed. |
+| 23 | (2026-12-01) **Every new string is translated into Turkish** in the task that adds it, and every new term is a glossary row in English and Turkish (§6.10's words). | Turkish is a first language of the product, not a later pass. |
 
 ## 4. Constraints, and what the code says today (verified)
 
@@ -175,7 +185,9 @@ done once, against a boundary paid on every request forever.
   only with no children (amended 2026-11-30: any parent, not only a container; §6.11). Types are project-local (decision 3),
   so the mapping is by category and position, never by name. Its links and logged time go with it (§6.12, §6.13).
 - **Call:** no manual ordering and no item keys in the first cut. Items sort by due date then creation; statuses and types by
-  their position. A drag on the board changes status, never rank.
+  their position. A drag on the board changes status, never rank. **Amended:** item keys came with the approved screens
+  (§6.26, 2026-11-30); a manual order stored per item came with decision 18 (§6.28, 2026-12-01). A drag on the board still
+  changes status, never rank.
 
 ### 6.2 Data (the module's own set, `packages/db/migrations/projects/`)
 
@@ -421,7 +433,8 @@ Added by decisions 11–15 (each declared in the manifest where it is first aske
 | Finish a blocked item while a blocker is open ("Finish anyway") | the lead of the item's project, or `projects.override-block` (admin and owner); with no lead, only the latter | **Call:** an override is a judgement over somebody else's work; it needs a reason, posted as a comment, and is audited (§6.12) |
 | Log, edit and delete one's own time | any member, on any item they can see | §6.13 |
 | Log, edit or delete another person's time | the lead of the item's project, or `projects.manage-time` (admin and owner) | **Call:** a lead corrects the plan's numbers; nobody else writes in a colleague's name |
-| See another person's time entries, one by one | the lead of the item's project, or `projects.manage-time` | totals per item are every member's (§6.13) |
+| See another person's time entries, one by one | **amended 2026-12-01 (decision 17):** whoever holds `projects.read-time-entries` — by default every member (team-transparent), adjustable per role — and the lead of the item's project always | totals per item are every member's; §6.30 |
+| See per-person totals across items, a person's days, and export them | `projects.report-time` — by default admins and owners; the lead of a project for that project | **Call (2026-12-01):** a report about a person is a different act from reading an item's entries; §6.30 |
 | Edit or delete a comment | its author; delete also `projects.delete-any`; an override's reason never alone | as items; §6.12 |
 | Delete an item whose branch holds another person's time | the project's lead, or `projects.delete-any` | **Call (after review):** a creator does not erase a colleague's record (§6.13) |
 | Share a saved view with a project, or delete a shared one | its owner; deleting also the project's lead or an admin | §6.17 |
@@ -510,7 +523,8 @@ always and, where chat runs, **Discuss in chat** beside them.
   workspace has the module (`useModules`). **Call:** the web manifest's `ModuleLink` gains `door: true` for at most one entry
   per module (held by `registry.test.tsx`); the rail draws doors first. Chat's door is relabelled *Chat* / *Sohbet* (a new key,
   the old `sidebar.channels` stays for the sidebar's heading). A workspace with one product still shows its door, so the shape
-  does not change when a second is granted.
+  does not change when a second is granted. **Amended 2026-12-01 (decision 19):** the places under the hairline are Inbox with
+  its count, Search, Mentions and Saved; chat's other places are rows of chat's sidebar (§6.34).
 - **Sidebar.** **Call:** the web manifest gains an optional `sidebar` with a `load` (as settings pages have, D-305). The shell
   draws the sidebar of the module that owns the current route. For a core route (Updates, the not-found screen; settings keep
   their own column) it draws chat's present sidebar where the workspace has chat, else the sidebar of the module of the first
@@ -587,6 +601,19 @@ The first draft's three tabs follow; decisions 11–15 add the tree, the Timelin
 | Progress | Progress | İlerleme | Of a parent, a stage, a project |
 | Comment, Follow | Comment, Follow | Yorum, Takip et | |
 | Timeline, Workload, Saved view | Timeline, Workload, Saved view | Zaman çizelgesi, İş yükü, Kayıtlı görünüm | |
+| Manual order (2026-12-01) | Manual order | Elle sıralama | The sort a person sets by dragging rows (§6.28) |
+| Blocked (state of an item) | Blocked | Engelli | The chip on a row, a card, a sub-item |
+| Log time, Time entry | Log time, Time entry | Süre gir, Süre kaydı | *Kaydedilen süre* in sentences |
+| Logged / estimate | Logged / est. | Harcanan / tahmin | The List's column head |
+| Mentions | Mentions | Bahsedilenler | The rail's place (§6.34) |
+| Activity (of an item) | Activity | Etkinlik | Comments and events together (§6.32) |
+| Conversation (of a project) | Conversation | Sohbet kanalı | "Open conversation / Sohbeti aç" |
+| Blank, Event (templates) | Blank, Event | Boş, Etkinlik | Template names; *Etkinlik* also names an item's activity, told apart by place |
+| Waiting on a late item, Short of time | Waiting on a late item, Short of time | Geciken bir işi bekliyor, Süre yetmiyor | Health reasons (§6.31) |
+| Request ID | Request ID | İstek kimliği | Beside Retry in an error state |
+
+The Turkish words of the rows added on 2026-12-01 are proposals the glossary task confirms (decision 23); a collision is
+settled there, not in a component.
 
 `Issues / Sorunlar` leaves the glossary with the module.
 
@@ -794,13 +821,16 @@ from dates.
   changed meanwhile, the write is answered from the row as it now is. A stop and the item's delete thus take the item first,
   as every other writer does, and cannot wait on each other in a circle.
 
-**Who sees what — time is for planning, not surveillance.**
+**Who sees what — time is for planning, not surveillance.** **Amended 2026-12-01 (decision 17):** the third row was "the lead of
+the item's project and `projects.manage-time`"; it is now a permission adjustable per role, team-transparent by default, and
+per-person reports are a separate permission. The rules in full are §6.30.
 
 | What | Who sees it |
 |---|---|
 | An item's estimate, remaining, total logged, rollups | every member, as the item |
 | One's own entries, with notes, and one's own timer | the person |
-| Another person's entries, one by one, with notes; per-person totals on an item | the lead of the item's project and `projects.manage-time` |
+| Another person's entries on an item, one by one, with notes | `projects.read-time-entries` (by default every member) and the lead of the item's project (§6.30) |
+| Per-person totals across items, a person's days, and their export | `projects.report-time` (by default admins and owners) and a project's lead for that project (§6.30) |
 | Whether somebody's timer is running | **nobody else** |
 | Workload (§6.17) | every member; it reads assignments and remaining (which uses an item's total logged, as every member sees it), never anyone's entries or logged time per person |
 | The workspace export | its existing audience (owner and admins), every entry; the personal export holds the person's own |
@@ -1246,8 +1276,9 @@ any optimistic change, Escape cancelling the drag.
 builds the motion and windowing primitives may propose one — the candidates are a small animation library for springs and
 layout moves, and a list virtualiser — only with its gzipped size measured in the projects chunk, a frame-time comparison
 against the own primitive on the 5 000-item project, and the no-dependency alternative written beside it (CSS transitions,
-the Web Animations API and `linear()` springs; the own windowing primitive). **The budget is hard:** the motion and windowing
-primitives together at most 6 KB gzipped in the module's chunks, whichever is chosen.
+the Web Animations API and `linear()` springs; the own windowing primitive). **Amended 2026-12-01 (decision 20, D-370):** first
+written "the budget is hard: the motion and windowing primitives together at most 6 KB gzipped"; there is no byte budget now,
+the size is reported, and the choice is judged by its measured frame time and load time.
 
 **Light is the reference** (amended 2026-12-01, D-368; first written "dark first … checked in all three"). The approved design
 of 2026-11-30 (`docs/specs/2026-11-30-projects-approved-design.md`) is drawn in light and dark, with light as the reference the
@@ -1258,7 +1289,8 @@ computes its pairs, but no Projects screen is photographed or audited in it, so 
 
 **Web budgets.** The shell stays under its bound (projects' client and primitives load with the module, plan Task 3.1); each
 view is its own lazy chunk with its own bound in `scripts/budget-web.ts` from the task that adds it, so a view cannot grow
-unseen until release.
+unseen until release. **Amended 2026-12-01 (decision 20, D-370):** sizes are reported per chunk, never a gate; what holds a view
+is §6.23's frame, interaction and load lines (D-369), measured in every milestone, and anything slow is fixed in it.
 
 ### 6.26 What the approved screens add to the data (2026-11-30)
 
@@ -1277,7 +1309,8 @@ addition below is additive, in files numbered after `0010` (`0011`–`0014`); th
   item's included; an item moved into a project takes that project's next; one in no project has none. The number is taken
   under the project's row locked for no key update, which a make and a move into the project take before any item (level 2
   of `lock-order.ts`), in the write's own transaction, so a refused write leaves no gap. A changed key changes every item's
-  key with it; a key written down before names nothing after (old keys are not kept). The snapshot carries each item's
+  key with it; a key written down before names nothing after (old keys are not kept; **the owner, 2026-12-01, decision 22:**
+  an alias table of old keys may come later if needed, not in this plan). The snapshot carries each item's
   `number`, the project its `key`; the find finds an item by its key (any case) first and says each item hit's key; the list
   takes `?key=IZM-14`, archived project or not, which an address can resolve.
 - **Priority.** `none`, `low`, `medium`, `high`, `urgent`, lowest first in the database's type: the four the design draws
@@ -1304,6 +1337,265 @@ addition below is additive, in files numbered after `0010` (`0011`–`0014`); th
   (`null` only when the facts cannot say it), beside how many are overdue; `stage_overdue` says how many items are open in the
   late stage, at both levels below it. The facts carry the open dated item due first in each project, whatever day it is,
   so `projectHealth` stays pure and the overview reads it in one more statement (seven, whatever the number of projects).
+
+### 6.27 The approved design, whole (the owner, 2026-12-01)
+
+The owner approved the built screens' look and required the approved design's interface **and its functions** in full: an
+extra in the product is allowed, nothing the design draws or does may be missing. An element-by-element reading of the design
+against the product (2026-12-01) found 131 elements: 78 present and faithful, 13 deviating, 40 missing in whole or part (20 in
+the web only, 1 in the server only, 19 in both). Everything missing is placed in the plan's milestones G1–G6; what the design
+does not draw (the Timeline and Calendar it marks "Soon", saved views, the critical path, the meeting view, workload, the
+portfolio timeline) keeps its place after them. Sections §6.28–§6.35 are the contracts the missing functions need.
+
+- **Call:** an element the prototype draws without a handler (an inert button) is still a requirement; its function is the one
+  its label and §5/§7 of the design's own specification say, and where neither says, the Call below names it and the owner
+  confirms (§12).
+- **Call:** every screen a milestone touches is compared with the design side by side and **measured** (sizes, gaps, type,
+  colours, states), light first and then dark; midnight is not drawn for Projects and not audited in it (D-368).
+- **Call: UI work is never one round.** After each milestone's build and its quality audit, an independent polish audit (not the
+  builder) reads the running product in light and then dark for clearer buttons (primary and secondary weight, hit areas,
+  hover, pressed, focus, disabled), spacing rhythm and alignment (grid, baselines, columns), type hierarchy, and a crisper
+  finish (no washed-out low-contrast grey, firmer selected and active states, sharper icons and borders, density). Its findings
+  are measured; fixes are designed first as a new numbered version in the design archive (an earlier version is never
+  overwritten), approved by the owner, applied and measured again. The owner found the approved look liked but soft on
+  2026-12-01, so the first such round runs on the current build before any new function (the plan's G0).
+- **Call:** a deviation that only adds (the product's composer with a type chooser, a Group by Assignee that works, Sort by
+  Start and Title, Move to project) stays; a deviation that replaces what the design does is changed to the design or brought
+  to the owner (§12).
+
+### 6.28 Manual order (decision 18)
+
+**The order.** An item in a project has a **rank** among its **siblings** — the items of the same project with the same parent
+(no parent for depth 1). The tree shows each sibling set by rank; a flat or grouped list under *Manual order* reads the tree's
+order (a parent's place, then its children's). Ties are broken by id, which is UUIDv7, so equal ranks fall back to creation
+order. Items with no project have no rank and no manual order (their lists page by keyset, §6.6).
+
+**Data** (`projects/0015`, `0016`, §6.35): `work_items.rank TEXT COLLATE "C"`, a fractional key of base-62 digits compared byte
+by byte; `CHECK ((project_id IS NULL) = (rank IS NULL))` and `CHECK (rank ~ '^[0-9A-Za-z]{1,48}$')`, both added `NOT VALID` and
+validated after the backfill; the backfill gives each sibling set evenly spaced keys in creation order, batched and idempotent
+(`WHERE rank IS NULL AND project_id IS NOT NULL`); an index `(project_id, parent_id, rank, id)` made `CONCURRENTLY`.
+- **Call: a fractional key, not an integer with gaps.** A move writes one row, the moved one; an integer order renumbers its
+  neighbours, which is a write per sibling under the lock. The key is computed by one pure function in
+  `packages/types/src/projects-rank.ts` (`rankBetween(before, after)`, `rankAfter(last)`), tested case by case and used by the
+  web for the optimistic row. A key grows only when two keys are adjacent; at `RANK_LENGTH_MAX = 48` characters the sibling set
+  is given evenly spaced keys again, in the same transaction and under the same lock.
+
+**Writes.**
+- A make places the item **last** among its siblings (after the largest key, read without a stronger lock); two makes at once
+  may draw the same key, and the tie falls to the id, which is the order they were made in.
+- A move to another parent or another project places it last there; a template's items are ranked in the template's order.
+- **A reorder** is a field of the existing change: `PATCH work-items/:itemId { after: <siblingId> | null }` (`null`: first),
+  which may come with `parentId` (a row dragged under another parent is a move and a place in one write, refused by the rules
+  of §6.11 as any move). `after` that is not a sibling under the target parent, or no longer exists, is `400 VALIDATION_FAILED`
+  on `after`; the web reads the snapshot again and puts the row back.
+- **Lock order.** A reorder of a depth-1 item takes the project's row `FOR NO KEY UPDATE` (level 2, before any item, as a make
+  does for its number), then the item. A reorder at depth 2 or 3 takes the item `FOR UPDATE` and then its parent `FOR NO KEY
+  UPDATE` — deepest first, as level 3 requires — in place of the key share every child's write takes. Under that head lock it
+  reads the neighbours' keys, so two reorders in one sibling set serialise and never draw the same key. `FOR NO KEY UPDATE`
+  does not wait on a sibling's key share, so a reorder does not stop people writing the parent's other children; a stage's
+  close (`FOR UPDATE` on the stage) and a reorder of its children serialise, in the same direction. A branch move keeps §6.11's
+  order (workspace row, the branch deepest first, the new parent) and ranks under the new parent while it holds it.
+- **Call:** a reorder is the item's place, not its content: `updated_at`, `updatedBy`, the trail, the item's history (§6.32)
+  and notices are untouched. The snapshot carries `rank` and its validator hashes it (§6.20), so a reorder is seen on the next
+  read on focus.
+
+**Web.** *Manual order* is the List's default sort (`sort` absent; an old address's `sort=created` is still read). A row is
+dragged by pointer events (the reason of §6.25 for the Timeline: the move is inside one list and animated), with a placeholder
+line, FLIP for the rows that make way, and the settle on the spring; Escape cancels. Dragging is offered only under *Manual
+order* grouped by stage (the tree); otherwise the grip is not drawn and the sort menu says "Sort by Manual order to drag".
+**No action is drag-only** (§6.10): the item menu has **Move up** and **Move down**, and Alt+↑ / Alt+↓ (Option on macOS) move the
+focused row among its siblings. **The Board** draws a column's cards in the List's chosen order (Manual by default); a card's
+drop changes its status only (§6.25, the owner's native drag), never its rank.
+
+### 6.29 Dependencies, as the approved screens draw them
+
+§6.12 stands whole; this is what the screens add to it.
+
+- **On the item.** The panel's Dependencies: *Blocked by* (status glyph, key, title, due) or "Nothing blocks this item.";
+  *Blocks*, an item of another project named with its project; "This item blocks nothing."; *Related*; **Add link** (kind, then
+  an item found by key or title across projects with the find, §6.8); remove. An item of another project opens there, and a toast
+  says where it went with the way back.
+- **Blocked**, the chip (lock and "Blocked", the danger hue) on a row, a card and a sub-item line, with a tooltip naming the
+  first open blocker by key and title and "and *n* more". **Call: derived in the browser** from the snapshot by one pure function
+  in `packages/types` (`blockedIds(items, links)`), the same the server's tests use, so finishing a blocker unblocks at once,
+  optimistically. The snapshot (§6.20) therefore carries, from G2, the project's links that have an end in it
+  (`{ id, kind, sourceId, targetId }`) and the items of other projects at their far ends (`{ id, key, title, state, dueOn,
+  projectId, projectName, archived }`); its validator hashes both, read in the same database snapshot as the rows.
+- **Refused finish.** The status moves back, and the person reads it **both** as an error toast ("*key* can't be done yet. It
+  moved back to *status*." / "Blocked by *key* *title*.") and in place (the List's line under the row, the panel's banner "Finish
+  it first, or remove the link."). **Call:** both, since the design draws the toast and the List's line already says more.
+  The lead (or `projects.override-block`) is offered **Finish anyway** with a reason, as §6.12.
+- **Filter → Blocked** with its count, beside Assigned to me and Overdue.
+- **Who.** Any member who sees both items adds or removes a link; a guest none (decision 21). An override as §6.7.
+- **Deleted and archived blockers**, cycles, cross-project links and the override's audited comment kind are §6.12 as written.
+- **Lock order, restated with links.** (1) the workspace's row — a make, a move, a project's delete, a link's write, a parent
+  change; (2) projects by id — a make's number, a depth-1 reorder; (3) items, deepest first, each depth by id — a link's write
+  takes its two items `FOR KEY SHARE` in this order after the workspace row; (4) rows that hang off an item — links, time
+  entries, timers, comments, followers, events — after the items, by the statement that writes them. The blocker check of a
+  finish takes no lock on the blockers (§6.12).
+
+### 6.30 Time, as a permission (decision 17)
+
+**The permissions** (manifest declarations, D-265; asked through `permissions.holds`):
+
+| Permission | Default | What it allows |
+|---|---|---|
+| `projects.read-time-entries` | **member** (team-transparent) | another person's entries on an item, one by one, with notes |
+| `projects.report-time` | admin | a person's days across items (`time-entries?user=<id>`), per-person totals, and their export |
+| `projects.manage-time` | admin | logging, editing or deleting time in another person's name (§6.13, unchanged) |
+
+- **The situation rule.** The lead of a project holds all three for that project's items, whatever the role's setting: a lead
+  plans with the numbers of their project. A guest holds none (decision 21) and sees an item's totals only; a guest logs no
+  time and starts no timer.
+- **Call: adjustable per workspace and role, in the role management that exists.** A manifest permission may be declared
+  `adjustable`, with its default lowest role. A workspace's owner or admin sets the lowest role that holds it — member, admin
+  or owner — on Settings → Access → Roles, a row per adjustable permission in the module's words; the setting is a row of a
+  core table `workspace_permission_settings (workspace_id, permission, minimum_role, updated_by, updated_at)` (main set, the
+  number after `0138`), read by the permission table with the workspace (`holds(role, name, workspace)`), audited as
+  `workspace.permission_changed`, and erased, exported and purged with the workspace. This amends D-265 (a permission's lowest
+  role was fixed in code) and is its own decision. **Delegating** an adjustable permission to a custom access role (D-311's
+  closed list of capabilities) is not built until the owner asks for it (§12): the lowest role and the lead's rule answer the
+  cases named so far.
+- **Call: "the projects they belong to".** No project has members yet (every member opens every project, §6.7; private projects
+  are open question 2), so a member who holds `projects.read-time-entries` sees the entries on every item they can open. When
+  private projects come, the same permission reads "in the projects one is in".
+- **The panel's Time** (as drawn): a timer box `00:00:00` "Your timer" with **Start timer**; running, the box in the accent's
+  soft fill, a pulsing dot (the one ambient loop, 1.6 s, stopped under reduced motion), "Running, logs to today" and **Stop and
+  log**; then Logged / Estimate / Remaining, the entries (day, face, note, duration) and **Log time**. A viewer without the
+  permission sees their own entries and one line "*n* h logged by others". Remaining is derived until a person sets it, which
+  the field says.
+- **Stops, as drawn:** under 30 seconds nothing is logged ("Timer stopped. Under 30 seconds, so nothing was logged."); from 30
+  seconds the nearest minute, at least one ("Logged *n* m on *key* for today", with **Edit**, which opens the entry). Over
+  `TIMER_MAX_HOURS` the stop asks for the minutes (§6.13). A timer crossing midnight logs on the day it started.
+- **Rollups and rounding** are §6.14: the project's head reads "*n* % by estimate" (and "*m* without estimate") from `rollup()`
+  over the snapshot, which carries `loggedMinutes` from G3; with no estimate below, "by items done". The head, the stage
+  headings and a parent row read the one function, so they never disagree. The List's column **Logged / est.** shows a leaf's
+  own numbers and a parent's rollup; "—" when there are neither. Minutes are summed and shown rounded to the minute.
+- **Reports.** The design draws no report screen. **Call:** in this plan `projects.report-time` guards the routes §6.20 already
+  lists for a person's days and per-person totals; a report screen or file waits for the owner (§12).
+- Unchanged: whether somebody's timer runs is nobody else's to see; no notice or ranking about time; no activity timeline of a
+  person (§6.13).
+
+### 6.31 Health says why, as drawn
+
+§6.15 stands; the screens add only words and places. An *At risk* row by `blocked_by_late` reads **"Waiting on a late item"** on
+its pill and, in Why, "*item* waits on *blocker* (*its project*), *n* days late"; by `short_of_time` **"Short of time"** and "Stage
+“*name*” needs *n* h of work and has *m* h of working time left" (the assumption said, §6.15). An *On track* row with a chain
+says it in the muted ink, "Waiting on *blocker* (*its project*), due *day*". The sidebar's mark and the project's head read the
+health without the chain (§6.15's first depth). **Call:** the overview's volume timing of §6.23 (500 projects, 50 000 items,
+blocked chains) runs in the milestone that writes the rules, before the screen shows them.
+
+### 6.32 My work, and an item's history
+
+**My work** is §6.17's, built in two steps: first from what the data has (the person's open items by the viewer's date in
+*Overdue*, *Today*, *This week*, *Later*, *No date*, from `work-items?assignee=me&state=open&order=due`, and the sidebar's count
+from the overview's `myOpenCount`); then, once dependencies and time exist, each row's Blocked chip, remaining and timer, and
+the person's items done in the last 14 days.
+
+**An item's history.** The panel's Activity shows events between the comments ("*name* moved this to *status* · *day*").
+**Call: a table of its own**, `work_item_events`, not a kind of comment and not a read of the audit trail. The comment count
+(`projects/0013`), the thousand-comment limit, the export and a comment's edit and delete rules all read
+`work_item_comments`, and each would need an exception; the audit trail is the workspace's, read by `audit.read` only, with its
+own filters.
+
+```sql
+CREATE TYPE work_item_event_kind AS ENUM ('status_changed', 'assigned', 'due_changed', 'priority_changed', 'moved');
+CREATE TABLE work_item_events (
+    id UUID PRIMARY KEY, workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    item_id UUID NOT NULL, actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    kind work_item_event_kind NOT NULL,
+    detail JSONB NOT NULL CHECK (octet_length(detail::text) <= 1024),  -- from/to ids, and a status's name at the time
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (workspace_id, item_id) REFERENCES work_items (workspace_id, id) ON DELETE CASCADE
+);  -- (item_id, created_at, id); (workspace_id)
+```
+
+- Written in the change's own transaction, by the code that writes its trail entry, so the two cannot disagree. Not written for
+  a make (the "created" line reads the item), a comment, a reorder, a template's ready-made items or time. A bulk change is
+  one event per item, as it is one change per item.
+- **Call:** a status event keeps the status's name at the time beside its id, so a status removed later still reads.
+- Read through `GET work-items/:itemId/activity?before=` (comments and events interleaved by `(created_at, id)`, keyset, fifty a
+  page); the comments route stays. No limit per item: rows are small and read by keyset; purged, exported (workspace export;
+  the personal export holds the person's own) and kept under an erased actor's anonymised account like comments. Items have no
+  events from before the upgrade, and the panel does not pretend otherwise.
+
+### 6.33 The conversation link, and templates
+
+**The conversation link** is §6.9 items 1, 2 and 6, brought before the rest of the chat link: chat names `projects` as an
+optional partner, keeps `record_conversations`, and answers its routes in both worlds of degradation. The project's head shows
+"# *channel*" where chat runs and the project has one; the project menu has **Open conversation** (chat's channel route, by
+name, never importing chat) or, with none set, **Set conversation…**. **Call:** any member who belongs to the channel sets or
+clears it, a guest never; a private channel the viewer is not in reads "a private channel", not its name, and opens nothing.
+The item's thread, **Create item…** from a message and status lines stay in the later chat milestone.
+
+**Templates, version 3.** A definition gains `dates: 'from_start' | 'spread' | 'before_due'` (one mode per template; versions
+1 and 2 read as `from_start`):
+- `from_start`: offsets in days from the project's start, as version 2.
+- `spread`: offsets are places on the template's own span (`spanDays`); the project's start-to-due maps onto it in proportion,
+  rounded to whole days; without a due date it is `from_start`. *Staged delivery* becomes `spread`, so its sentence "Stage
+  dates are spread between start and due" is true.
+- `before_due`: offsets are days **before** the project's due date (0 is the day itself); the dialog needs a due date and says
+  so; a date that would fall before the start is set on the start, and the dialog's preview says which. `templateDefinitionProblems`
+  accepts a negative offset only here.
+- **Shipped, added:** *Blank* — one type Task, four statuses To do, In progress, In review (open), Done (done), nothing else;
+  *Event* — "Stages counted back from the event day", `before_due`, four stages Venue, Invitations, Programme, Event day
+  (Mekân, Davetler, Program, Etkinlik günü) at 56, 28 and 7 days before and on the day (**Call**, the days are mine). The dialog
+  shows four cards (two by two at ≤ 1180 px).
+- **Save as template** (§6.2's Call): the project's types, statuses, three levels of items, estimates and links inside the
+  project; dates as `spread` when the project has a start and a due date, else `from_start`; links to other projects left out
+  and said. Only `projects.manage-templates` (admins) saves; the menu item is not drawn for others.
+- **After Create** the design returns to the Overview with "Created *name*" / "*n* stages from *start* to the due date" and
+  **Open**; the product today opens the project (§12).
+
+### 6.34 What the screens do with the data they have
+
+- **One item menu** for a row, a card and the panel: Open (↵), Assign to me (I), Change due date (D), Start timer (T, from G3),
+  Copy link, Add sub-item, Move to stage…, Move up / Move down (§6.28), Add link (from G2), Delete. **Call:** one component,
+  so a later entry is added once.
+- **Single-letter keys** I, D, T and C act on the focused row or card or the open panel (C anywhere in Projects), never while a
+  field has focus, never on a key chat binds (one key layer for the module, checked against `global-keys`), and are shown in
+  the menus, the tooltips and the shortcuts sheet. C makes an item: inside a project, the add line of the current stage;
+  elsewhere a small New item dialog with a project picker (or *No project*). The sidebar's head has the same **New item**
+  button, tooltip "New item  C".
+- **Sorts:** Manual order (default, §6.28), Due date, Priority (urgent first, none last, ties in manual order); Start, Title and
+  Created stay as extras.
+- **More filters…**: status, assignee, priority, type, due (before, between, none) and, from G2, blocked; all from the
+  snapshot, kept in the address, counted on the Filter button.
+- **The bulk bar** adds **Due date** (one date for the chosen items) and **Move** (to a stage or under an item); each is one
+  change per item, the refused ones listed with their reason, the rest kept, and one Undo puts the moved back.
+- **Toasts as drawn:** a status changed from the List's pill or the panel says "Moved *key* to *status*" with **Undo**, as the
+  Board does; Follow and Unfollow say what they do ("You'll be told about comments and when this item finishes" / "You won't be
+  told about this item any more"); Close on a closed stage says "*stage* is already closed".
+- **The request id.** An error state and an error toast for a failed request show "Request ID *id*", the first nine characters
+  of the `x-request-id` the API already answers, which the web's error keeps; selecting it copies the whole id.
+- **An error keeps the frame**: a project that fails to load keeps the head's place and the view switch, the error and Retry in
+  the view.
+- **The Board's column menu** ("…" in each column's head): **Call** (the design gives it no items): Add item here, and Collapse
+  column (kept on this device); the owner confirms (§12).
+- **The left menu** (decision 19): the rail as built on 2026-12-01 — the workspace's mark, Chat, Projects, a rule, Inbox with its
+  count, Search (tooltip "Search  ⌘K", Ctrl K elsewhere), Mentions (the inbox on its mentions), Saved, the person's face; chat's
+  Open questions, Shared, and Drafts and sent are rows at the top of chat's sidebar. The sidebar: the workspace's name with its
+  menu and **New item**, Overview, **My work** with its count, No project with its count, Projects with health marks and `+`,
+  the open project's List, Board, Timeline "Soon" and Calendar "Soon" beneath it, Archived with its count.
+
+### 6.35 Data added on 2026-12-01, in order
+
+| File | What | Milestone |
+|---|---|---|
+| `projects/0015_projects_item_rank.sql` | `work_items.rank`, its backfill and its two checks (§6.28) | G1 |
+| `projects/0016_projects_item_rank_index.sql` | `-- purlay: no-transaction`: `(project_id, parent_id, rank, id)` `CONCURRENTLY` | G1 |
+| `projects/0017_projects_links.sql` | `work_item_link_kind`, `work_item_links` and indexes (§6.18) | G2 |
+| `projects/0018_projects_time.sql` | `logged_minutes` and its check, `time_entry_source`, `time_entries`, `work_item_timers` (§6.18) | G3 |
+| main set, the number after `0138` | `workspace_permission_settings` (§6.30) | G3 |
+| `projects/0019_projects_item_events.sql` | `work_item_event_kind`, `work_item_events` (§6.32) | G4 |
+| `chat/0023_record_conversations.sql` | as §6.9 and the plan's chat migration | G6 |
+| `projects/0020_projects_workload_index.sql` | `-- purlay: no-transaction`: §6.18's workload index | G7 |
+| `projects/0021_projects_saved_views.sql` | `saved_views` (§6.18) | G7 |
+
+Each is additive, carries its data hooks in the task that writes it, and is rehearsed with a backup, a restore and a compare; the
+numbers are taken one at a time and rechecked at each rebase. **The snapshot's contract grows three times** — `rank` (G1),
+links and the far items (G2), `loggedMinutes` (G3) — each a field added, never a meaning changed, each hashed into the
+validator, and each followed by the performance gate run again (§6.23).
 
 ## 7. Migration of existing issues
 
@@ -1532,6 +1824,25 @@ bound raised by a dated decision if moving the client is not enough). They are k
 13. **Should a blocker in an archived project keep blocking?** Default: yes, shown as such (§6.12).
 14. **Comments in Projects as well as threads in chat** where both run (§6.9, §6.16)? Default: yes, not mirrored.
 
+The owner decided seven more on 2026-12-01 (§3, rows 17–23). These remain open from them, most important first; each has a
+default the plan builds if unanswered:
+
+15. **How is the time permission adjusted?** Default (§6.30): per workspace, the lowest role that holds each of the two
+    permissions, and the lead always for their project. Alternatives: also delegate it to a custom access role (D-311), or
+    adjust it per project.
+16. **"The projects they belong to"** has no data while every member opens every project. Default: team-transparent means
+    every member, on every item they can open; narrowed only when private projects exist.
+17. **Do the views the design marks "Soon" and the planning extras (Timeline, Calendar, saved views, critical path, meeting
+    view, workload, portfolio timeline) ship in this release?** Default: they follow G1–G6 as their own milestone, before the
+    chat milestone and the release, as the plan orders them; the owner may move them after the release.
+18. **The Board's column menu**: Add item here and Collapse column (§6.34)?
+19. **After New project's Create**: back on the Overview with "Created … Open", as drawn (default), or open the project, as
+    today?
+20. **A per-person time report screen or file** for `projects.report-time`? Default: not in this plan (§6.30).
+21. **Words the product already says differently**: Software team's six statuses against the design's four, Staged delivery's
+    stage names, New item's composer on the List and the Board. Default: keep the product's (they add, §6.27).
+22. **Event's stage days** (56, 28 and 7 days before, and the day): confirm or give others.
+
 ## 13. Proposed decision record (number allocated by the builder)
 
 > **D-NNN. Purlay Projects replaces Issues: projects, typed work items, copied templates, gates and a derived overview — builds on
@@ -1607,6 +1918,28 @@ The record above was written as D-364. Decisions 10–16 are proposed as a secon
 > **Cost of reversing.** Every migration is additive; before release, reverting commits. After, the columns and tables stay inert
 > under an older image (`MODULES.md` §5); removing the features is a data migration of their rows.
 
+That record was written as D-366. The owner's decisions of 2026-12-01 (§3, rows 17–23) are proposed as a third record, numbered
+when it is written, which amends D-366 (its point 3, who reads another person's entries) and D-265 (a module permission's lowest
+role becomes adjustable per workspace, §6.30), and gives each a note pointing back:
+
+> **D-NNN. The approved Projects design is built whole: time entries readable by permission, a stored manual order, and
+> performance rather than bytes as the gate — amends D-366 and D-265.**
+>
+> **Decision.** (1) Reading another person's time entries is `projects.read-time-entries`, held by every member by default and
+> adjustable per workspace to a higher role; per-person reports are `projects.report-time`, admins' by default; a project's lead
+> holds both in their project; guests neither. (2) Items carry a rank among their siblings, changed by drag, menu or keyboard,
+> written under the sibling set's head row in the one lock order. (3) The left menu is the owner's reference drawing. (4) Web
+> sizes are reported, not limited (D-370); every milestone measures and fixes frame, interaction and load times (D-369).
+> (5) Guests change nothing in Projects. (6) Old project keys are not kept. (7) Every string is translated into Turkish in the
+> task that adds it.
+>
+> **Rejected.** A fixed rule for time visibility (a team cannot ask for less without a release); "Manual order" as creation
+> order relabelled; an integer order with gaps (a write per sibling); item history as a kind of comment or a read of the audit
+> trail (§6.32).
+>
+> **Cost of reversing.** The rank and the events are additive columns and tables; the permission setting is a core table whose
+> rows can be dropped, returning every workspace to the declared default.
+
 ## 14. Order of work, and what is left to the builder
 
 Each step ships alone. **Work item zero**, separate and with its own decision: make chat a grant module (§8.2); it gates only
@@ -1627,6 +1960,12 @@ work inside a project (three levels, the item, comments, List and Board); depend
 time, rollups, My work); planning (stages in the screen, Timeline, Calendar, saved views, templates); the portfolio (health
 widened, the meeting view, workload, the portfolio timeline); the chat link (step 5); release readiness. The plan holds the
 tasks.
+
+**Amended 2026-12-01.** Work inside a project (M3) is built and its look approved. The order from here is the plan's: a polish
+round on the current build (G0); then the approved design whole — what the data already allows (G1), dependencies (G2), time
+(G3), My work and an item's history (G4), health that says why (G5), the conversation link and templates (G6); then the
+planning views beyond the design (G7), the rest of the chat link and Projects-only settings (G8), release readiness (G9). Each
+milestone ends with a polish round (§6.27) and a performance pass.
 
 **Left to the builder:** wire field names and TypeBox shapes; the item glyph list; index names; the core rewrite's batch
 size; how a consumer's posted message reaches open sockets (*builder to verify*); each screen's layout within the tokens;

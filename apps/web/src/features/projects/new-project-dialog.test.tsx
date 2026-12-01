@@ -98,19 +98,26 @@ describe('the New project dialog', () => {
     expect(create.hasAttribute('disabled')).toBe(true);
   });
 
-  test('sends the template, the name, the key and the lead', async () => {
+  test('sends the template, the name and the lead; the key only when the person wrote it', async () => {
     const asked: CreateProjectRequest[] = [];
     const view = await open(asked);
     const dialog = within(dialogOf(view));
     await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    // The key the dialog suggests is shown, not sent: the server makes one no other project holds.
+    expect(dialog.getByLabelText<HTMLInputElement>('Key').value).toBe(
+      projectKeyFrom('Ofis taşıma'),
+    );
     await person().click(dialog.getByRole('button', { name: 'Create project' }));
     await settle();
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toMatchObject({
-      templateId: 'staged-delivery',
-      name: 'Ofis taşıma',
-      key: projectKeyFrom('Ofis taşıma'),
-    });
+    expect(asked[0]).toMatchObject({ templateId: 'staged-delivery', name: 'Ofis taşıma' });
+    expect(asked[0] !== undefined && 'key' in asked[0]).toBe(false);
+    const key = dialog.getByLabelText('Key');
+    await person().clear(key);
+    await person().type(key, 'OFT');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[1]).toMatchObject({ name: 'Ofis taşıma', key: 'OFT' });
   });
 
   test('opens with today as the start and a due date four months on, both the person’s to change', async () => {
@@ -143,10 +150,13 @@ describe('the New project dialog', () => {
       const view = await open([], taken, locale);
       const dialog = within(view.getByRole('dialog'));
       await person().type(dialog.getAllByRole('textbox')[0] ?? document.body, 'İzmir şubesi');
+      const typed = dialog.getByDisplayValue(projectKeyFrom('İzmir şubesi'));
+      await person().clear(typed);
+      await person().type(typed, 'IZM');
       await person().click(dialog.getByRole('button', { name: create }));
       await settle();
       const said = dialog.getByText(words);
-      const key = dialog.getByDisplayValue(projectKeyFrom('İzmir şubesi'));
+      const key = dialog.getByDisplayValue('IZM');
       expect(key.getAttribute('aria-invalid')).toBe('true');
       expect(key.getAttribute('aria-describedby')).toBe(said.id);
       view.unmount();

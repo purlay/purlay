@@ -288,7 +288,9 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
       .createProject(workspace.id, {
         templateId: template,
         name: name.trim(),
-        ...(key === '' ? {} : { key }),
+        // Only a key the person wrote is sent: the one suggested from the name is left to the server, which makes one no
+        // other project of the workspace holds.
+        ...(ownKey === null || ownKey === '' ? {} : { key: ownKey }),
         leadId: lead === '' ? null : lead,
         startsOn: start === '' ? null : start,
         dueOn: due === '' ? null : due,

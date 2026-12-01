@@ -153,8 +153,9 @@ const Prop = ({
 );
 
 /** A property's value that opens its choices: the design's quiet button, its fill only under the pointer. */
+// On a phone each takes a finger's 40, over the row's own height (polish v5.2).
 const propButtonClasses =
-  '-ml-2 inline-flex min-h-7 items-center gap-2 rounded-segment px-2 py-0-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover data-[state=open]:bg-table-hover';
+  'max-phone:relative max-phone:after:absolute max-phone:after:-inset-1-5 -ml-2 inline-flex min-h-7 items-center gap-2 rounded-segment px-2 py-0-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover data-[state=open]:bg-table-hover';
 
 /** The amber note beside a field another person changed. */
 const ChangedChip = ({
@@ -1096,7 +1097,10 @@ const ItemPanel = ({
                       title: row.title,
                       status: look.name,
                     })}
-                    className={cn(pillLook(look.hue, 'md'), 'hover:shadow-pill-hover')}
+                    className={cn(
+                      pillLook(look.hue, 'md'),
+                      'hover:shadow-pill-hover max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-2-5',
+                    )}
                   >
                     <StatusGlyph shape={look.shape} />
                     {look.name}
@@ -1428,7 +1432,7 @@ const ItemPanel = ({
                 onClick={() => {
                   work.open(stage.id);
                 }}
-                className="min-w-0 truncate hover:text-ink max-phone:hidden"
+                className="-my-1 min-w-0 truncate py-1 hover:text-ink max-phone:hidden"
               >
                 {stage.title}
               </button>
@@ -1442,7 +1446,7 @@ const ItemPanel = ({
                 onClick={() => {
                   work.open(parent.id);
                 }}
-                className="shrink-0 tabular-nums hover:text-ink max-phone:hidden"
+                className="relative shrink-0 tabular-nums after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:hidden"
               >
                 {itemKeyOf(work.project.key, parent.number)}
               </button>

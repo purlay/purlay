@@ -145,7 +145,7 @@ export const ProjectHead = ({
           to="projectsOverview"
           params={{ slug: workspace.slug }}
           // 20 tall as words; the press it takes is 28 (polish v5.2: no target under 24).
-          className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink"
+          className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:after:-inset-y-1-5"
         >
           {t('projects.title')}
         </Link>
@@ -485,7 +485,7 @@ export const ViewRow = ({
             <DensitySwitch className="max-phone:hidden" />
           </>
         ) : !toolbar.editable ? null : (
-          <span className="inline-flex items-center gap-1-5 text-meta text-ink-tertiary max-phone:hidden">
+          <span className="inline-flex items-center gap-1-5 text-meta-loose text-ink-tertiary max-phone:hidden">
             <WorkGlyph name="grip" size="sm" />
             {t('projects.toolbar.dragHint')}
           </span>

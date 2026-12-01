@@ -727,7 +727,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                       onClick={() => {
                         addStage?.();
                       }}
-                      className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider pl-2 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
+                      className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider max-phone:min-h-touch pl-2 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
                     >
                       <WorkGlyph name="flag" />
                       {addStageLabel}
@@ -768,7 +768,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         onClick={() => {
                           setAddingTo(line.stage.id);
                         }}
-                        className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
+                        className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider max-phone:min-h-touch pl-11 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
                       >
                         <WorkGlyph name="plus" />
                         {t('projects.list.addTo', { stage: line.stage.title })}
@@ -812,7 +812,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                       onClick={() => {
                         open(line, !line.expanded);
                       }}
-                      className="inline-flex items-center gap-2 rounded-pill"
+                      className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-1-5"
                     >
                       <WorkGlyph
                         name="chevron"

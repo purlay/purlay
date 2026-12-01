@@ -383,7 +383,7 @@ const GroupToggle = ({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="inline-flex items-center gap-2 rounded-pill"
+      className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-1-5"
     >
       <WorkGlyph
         name="chevron"

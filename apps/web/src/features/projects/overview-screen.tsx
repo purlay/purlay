@@ -48,7 +48,7 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
       <Link
         to="projectsNone"
         params={{ slug: workspace.slug }}
-        className="inline-flex items-center gap-2 rounded-sm font-medium text-accent-text hover:underline"
+        className="relative inline-flex items-center gap-2 rounded-sm font-medium text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline"
       >
         <WorkGlyph name="tray" size="sm" />
         {t('projects.overview.noProject', { count })}
@@ -191,7 +191,7 @@ export const OverviewScreen = (): React.JSX.Element => {
             <button
               type="button"
               onClick={showArchived}
-              className="rounded-sm font-medium text-accent-text hover:underline"
+              className="relative rounded-sm font-medium text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:-inset-y-1-5"
             >
               {t('projects.overview.showArchived')}
             </button>

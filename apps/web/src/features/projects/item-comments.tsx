@@ -366,7 +366,7 @@ const Composer = ({
             setCaret(caretAt);
             placeCaret.current = caretAt;
           }}
-          className="inline-flex items-center gap-1-5 rounded-sm hover:text-ink"
+          className="relative inline-flex items-center gap-1-5 rounded-sm after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:after:-inset-y-1-5"
         >
           <WorkGlyph name="mentions" size="sm" />
           {t('projects.comments.mention')}

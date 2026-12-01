@@ -14,7 +14,7 @@ import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import BoardView from './board-view';
-import type { ProjectWork } from './project-views';
+import type { ChangeEnd, ProjectWork } from './project-views';
 
 installDom();
 
@@ -119,12 +119,16 @@ const draw = async (
   view: Awaited<ReturnType<typeof renderApp>>;
   changes: UpdateWorkItemRequest[];
   opened: string[];
+  /** How each change ends, as the server will say: called by the test. */
+  ends: ((end: ChangeEnd) => void)[];
 }> => {
   const changes: UpdateWorkItemRequest[] = [];
+  const ends: ((end: ChangeEnd) => void)[] = [];
   const opened: string[] = [];
   const work: ProjectWork = {
     project: PROJECT,
     items: ITEMS,
+    allItems: ITEMS,
     members: [
       { user: ALICE, role: 'member', joinedAt: '2026-01-01T00:00:00.000Z' },
     ] as unknown as ProjectWork['members'],
@@ -136,8 +140,9 @@ const draw = async (
     open: (itemId) => {
       opened.push(itemId);
     },
-    change: (_item, _shown, request) => {
+    change: (_item, _shown, request, then) => {
       changes.push(request);
+      ends.push(then ?? ((): void => undefined));
     },
     notes: new Map(),
     movingBack: new Set(),
@@ -156,7 +161,7 @@ const draw = async (
     { api: aSignedInApi() },
   );
   await settle();
-  return { view, changes, opened };
+  return { view, changes, opened, ends };
 };
 
 const columns = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement[] => [
@@ -234,7 +239,39 @@ describe('the board', () => {
     ]);
     await person().click(view.getByRole('menuitemradio', { name: /^In progress/ }));
     expect(changes).toEqual([{ status: DOING }]);
+  });
+
+  test('a move is said moved, with Undo, only once the server took it; Undo puts it back', async () => {
+    const { view, changes, ends } = await draw();
+    act(() => {
+      card(view, 'IZM-19').focus();
+    });
+    await person().keyboard('2');
+    expect(changes).toEqual([{ status: DOING }]);
+    // Sent, not answered yet: nothing says it moved.
+    expect(view.queryByText('Moved IZM-19 to In progress')).toBeNull();
+    act(() => {
+      ends[0]?.('accepted');
+    });
+    await settle();
     expect(view.getByText('Moved IZM-19 to In progress')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Undo' }));
+    expect(changes).toEqual([{ status: DOING }, { status: TODO }]);
+  });
+
+  test('a task with open sub-items dropped on Done: no success is said, only the refusal', async () => {
+    const { view, changes, ends } = await draw();
+    act(() => {
+      card(view, 'IZM-14').focus();
+    });
+    await person().keyboard('3');
+    expect(changes).toEqual([{ status: DONE }]);
+    act(() => {
+      ends[0]?.('refused');
+    });
+    await settle();
+    expect(view.queryByText(/^Moved IZM-14/)).toBeNull();
+    expect(view.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   test('a refused move says why, once, as the card goes back', async () => {

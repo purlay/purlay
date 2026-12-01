@@ -48,7 +48,9 @@ import { WorkButton } from './parts/work-button';
 import { ProjectHead, ViewRow } from './project-head';
 import { useProjectSnapshot } from './project-store';
 import {
+  isWork,
   itemsShown,
+  overdueWork,
   refusalLines,
   stageType,
   typesToAdd,
@@ -422,18 +424,16 @@ const ProjectScreen = ({
             me: user.id,
             today,
             keyOf: (item) => itemKeyOf(shape.key, item.number),
+            isWork: (item) => isWork(shape, item),
           }),
     [allItems, shape, query, only, user.id, today],
   );
   const overdueCount = useMemo(
-    () =>
-      (allItems ?? []).filter(
-        (item) => item.state === 'open' && item.dueOn !== null && item.dueOn < today,
-      ).length,
-    [allItems, today],
+    () => (shape === undefined ? 0 : overdueWork(shape, allItems ?? [], today)),
+    [shape, allItems, today],
   );
   const change: ItemChange = useCallback(
-    (item, shown, request: UpdateWorkItemRequest) => {
+    (item, shown, request: UpdateWorkItemRequest, then) => {
       if (shape === undefined) return;
       note(item.id, null);
       const fieldWords = (fields: readonly string[]): string =>
@@ -441,7 +441,9 @@ const ProjectScreen = ({
           ...new Set(fields.map((field) => t(FIELD_WORDS[field] ?? 'projects.work.field.title'))),
         ].join(', ');
       void changes.change(item.id, shown, request, true).then((outcome) => {
+        if (outcome.kind === 'settled') then?.('accepted');
         if (outcome.kind === 'refused') {
+          then?.('refused');
           const { words, more } = refusalLines(
             t,
             describe,
@@ -455,7 +457,9 @@ const ProjectScreen = ({
           // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again;
           // one that did is left as theirs, and said beside the row.
           const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
-          if (both.length === 0) change(outcome.current, shown, request);
+          // Sent again, its end is the second send's; kept as theirs, it was not taken.
+          if (both.length === 0) change(outcome.current, shown, request, then);
+          else then?.('refused');
           if (theirs.length > 0) {
             const by = members?.find(
               (member) => member.user.id === outcome.current.updatedBy,
@@ -522,6 +526,7 @@ const ProjectScreen = ({
         : {
             project: shape,
             items,
+            allItems: allItems ?? items,
             members: people ?? [],
             today,
             grouping,
@@ -556,6 +561,7 @@ const ProjectScreen = ({
     [
       shape,
       items,
+      allItems,
       people,
       today,
       grouping,

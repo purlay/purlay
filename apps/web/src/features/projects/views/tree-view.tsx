@@ -54,7 +54,14 @@ import {
   WorkMenuLabel,
   WorkMenuSeparator,
 } from '../parts/work-menu';
-import { isContainer, stageType, useExpanded } from '../project-work';
+import {
+  isContainer,
+  isWork,
+  stageProgress,
+  stageType,
+  useExpanded,
+  type StageProgress,
+} from '../project-work';
 import { useProjectsApi } from '../projects-api';
 import { titleProblem } from '../work-item-text';
 import type { Note, ProjectViewProps, ProjectWork } from './project-views';
@@ -95,13 +102,15 @@ const linesOf = (
   compare: (a: string, b: string) => number,
   words: { readonly nobody: string; readonly noStage: string },
   adding: boolean,
+  me: string,
 ): Line[] => {
   if (work.grouping === null) {
     const rows = flattenTree(tree, expanded, work.today);
     const lines: Line[] = [];
     let stage: SnapshotItem | null = null;
     const closeStage = (): void => {
-      if (stage !== null && adding && expanded.has(stage.id)) {
+      // A closed stage takes nothing new: its add line is drawn only while it is open (G0 M1).
+      if (stage !== null && adding && stage.state === 'open' && expanded.has(stage.id)) {
         lines.push({ kind: 'add', key: `add:${stage.id}`, stage });
       }
       stage = null;
@@ -139,13 +148,23 @@ const linesOf = (
     return lines;
   }
   const grouping = work.grouping;
+  // The people as a person looks for them: themself first, then everyone by name in the screen's language; nobody last.
+  const people = work.members
+    .map((member) => member.user)
+    .toSorted((a, b) =>
+      a.id === me ? -1 : b.id === me ? 1 : compare(a.displayName, b.displayName),
+    );
   const order =
     grouping === 'status'
       ? work.project.statuses.map((status) => status.id)
       : grouping === 'assignee'
-        ? work.members.map((member) => member.user.id)
+        ? people.map((person) => person.id)
         : tree.roots.map((root) => root.id);
-  const groups = groupItems(work.items, grouping, {
+  // Grouped across levels, a group holds work only: a stage is never a row, nor counted, under a status or a person (G0 M2).
+  // (Grouped by stage, a stage heads its group and is no row there either; its items are found under it through the stages.)
+  const workItems =
+    grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
+  const groups = groupItems(workItems, grouping, {
     sort: work.sort,
     compareTitles: compare,
     order,
@@ -182,11 +201,8 @@ const linesOf = (
   ]);
 };
 
-/** A stage's numbers: every item below it, how many are done, its share done. */
-const stageCount = (
-  tree: ItemTree,
-  stageId: string,
-): { readonly total: number; readonly done: number; readonly share: number } => {
+/** A stage's numbers from the tree the List draws: every item below it, how many are done, its share done. */
+const stageCount = (tree: ItemTree, stageId: string): StageProgress => {
   let total = 0;
   let done = 0;
   const walk = (id: string): void => {
@@ -198,6 +214,19 @@ const stageCount = (
   };
   walk(stageId);
   return { total, done, share: total === 0 ? 0 : Math.round((done / total) * 100) };
+};
+
+/**
+ * The tree with its stages in the plan's order whatever the sort (G0 minor 2): Sort orders the items in each stage and the loose
+ * ones at the top, never the stages themselves, which keep the order the project numbered them in, each in a place a stage held.
+ */
+const inPlanOrder = (tree: ItemTree, isStage: (item: SnapshotItem) => boolean): ItemTree => {
+  const stages = tree.roots.filter(isStage);
+  const planned = stages.toSorted((a, b) => a.number - b.number);
+  if (planned.every((stage, at) => stage === stages[at])) return tree;
+  let next = 0;
+  const roots = tree.roots.map((root) => (isStage(root) ? (planned[next++] ?? root) : root));
+  return { ...tree, roots };
 };
 
 /** The columns' widths, as the design narrows them at 1360 and drops Priority at 1180. */
@@ -239,8 +268,17 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         ? updateTree(was, work.items, work.sort, collator.compare)
         : buildTree(work.items, work.sort, collator.compare);
     built.current = { items: work.items, sort: work.sort, compare: collator.compare, tree: next };
-    return next;
-  }, [work.items, work.sort, collator]);
+    return inPlanOrder(next, (item) => isContainer(work.project, item));
+  }, [work.items, work.sort, collator, work.project]);
+  // A stage's numbers count every item of the project, so a search or a filter never makes a stage read as one with nothing
+  // done (G0 minor 3); with nothing filtered the tree holds them all and is counted as it is drawn.
+  const filteredProgress = useMemo(
+    () =>
+      work.allItems === undefined || work.items === work.allItems
+        ? null
+        : stageProgress(work.project, work.allItems),
+    [work.items, work.allItems, work.project],
+  );
   const { expanded, toggle } = useExpanded(work.project.id, () =>
     work.items.length > OPEN_AT_FIRST_UP_TO
       ? []
@@ -255,8 +293,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         collator.compare,
         { nobody: t('projects.items.nobody'), noStage: t('projects.work.group.noStage') },
         work.rights.edit,
+        user.id,
       ),
-    [work, tree, expanded, collator, t],
+    [work, tree, expanded, collator, t, user.id],
   );
   // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
   const sizes = useMemo(
@@ -357,6 +396,48 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       window.location.origin,
     ).href;
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
+  // A stage reopened starts again at the first open status, as a new item does.
+  const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
+  const [closing, setClosing] = useState<{
+    readonly stage: SnapshotItem;
+    readonly open: number;
+  } | null>(null);
+  /**
+   * A stage closed or reopened (G0 M1): shown at once, said with its Undo once the server takes it — the gate is the lead's or
+   * an admin's, so a refusal is said under the heading instead, and nothing claims it changed.
+   */
+  const setStage = (stage: SnapshotItem, to: 'done' | 'open'): void => {
+    const status = to === 'done' ? doneStatus : reopenStatus;
+    const back = to === 'done' ? reopenStatus : doneStatus;
+    if (status === undefined) return;
+    work.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
+      if (end !== 'accepted') return;
+      show({
+        glyph: to === 'done' ? 'check' : 'refresh',
+        message: t(to === 'done' ? 'projects.list.stageClosed' : 'projects.list.stageReopened', {
+          stage: stage.title,
+        }),
+        ...(back === undefined
+          ? {}
+          : {
+              actionLabel: t('projects.board.undo'),
+              onAction: (): void => {
+                const now = (latest.current.work.allItems ?? latest.current.work.items).find(
+                  (each) => each.id === stage.id,
+                );
+                latest.current.work.change(
+                  now ?? { ...stage, statusId: status.id, state: to },
+                  { statusId: back.id, state: back.category },
+                  { status: back.id },
+                );
+              },
+            }),
+      });
+    });
+  };
+  const reopen = (stage: SnapshotItem): void => {
+    setStage(stage, 'open');
+  };
   const container = stageType(work.project);
   const addStageLabel =
     container === undefined
@@ -603,7 +684,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             }
             if (line.kind === 'stage') {
               const { item } = line;
-              const count = stageCount(tree, item.id);
+              const count = filteredProgress?.get(item.id) ?? stageCount(tree, item.id);
               const done = item.state === 'done';
               const late = !done && item.dueOn !== null && item.dueOn < work.today;
               const hue: Hue = done ? 'green' : late ? 'red' : 'neutral';
@@ -646,8 +727,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                       <span className={cn(pillLook(hue, 'group'), 'gap-1-75')}>
                         <WorkGlyph name={done ? 'check' : 'flag'} size="xs" />
                         <span className="truncate">{item.title}</span>
+                        {/* The same count as the progress beside it: every task and sub-task in the stage (G0 minor 4). */}
                         <span className="font-medium tabular-nums">
-                          {format.number(tree.children.get(item.id)?.length ?? 0)}
+                          {format.number(count.total)}
                         </span>
                       </span>
                     </button>
@@ -685,36 +767,49 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                     </span>
                     {!work.rights.edit ? null : (
                       <span className="ml-auto flex gap-0-5 pr-2 pb-hair opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:hidden">
-                        {done || doneStatus === undefined || !work.rights.containers ? null : (
+                        {!work.rights.containers ? null : done ? (
+                          reopenStatus === undefined ? null : (
+                            <WorkButton
+                              tier="ghost"
+                              small
+                              glyph="refresh"
+                              tabIndex={attributes.tabIndex}
+                              onClick={() => {
+                                reopen(item);
+                              }}
+                            >
+                              {t('projects.list.reopenStage')}
+                            </WorkButton>
+                          )
+                        ) : doneStatus === undefined ? null : (
                           <WorkButton
                             tier="ghost"
                             small
                             glyph="check"
                             tabIndex={attributes.tabIndex}
                             onClick={() => {
-                              work.change(
-                                item,
-                                { statusId: doneStatus.id, state: 'done' },
-                                { status: doneStatus.id },
-                              );
+                              setClosing({ stage: item, open: count.total - count.done });
                             }}
                           >
                             {t('projects.list.closeStage')}
                           </WorkButton>
                         )}
-                        <WorkIconButton
-                          glyph="plus"
-                          tabIndex={attributes.tabIndex}
-                          label={t('projects.list.addTip')}
-                          onClick={() => {
-                            // An empty stage has nothing to open, but its add line is drawn only while it is open.
-                            if (!line.expanded) {
-                              measure();
-                              toggle(item.id, true);
-                            }
-                            setAddingTo(item.id);
-                          }}
-                        />
+                        {/* A closed stage takes nothing new until it is reopened (G0 M1). */}
+                        {done ? null : (
+                          <WorkIconButton
+                            glyph="plus"
+                            tabIndex={attributes.tabIndex}
+                            label={t('projects.list.addTip')}
+                            onClick={() => {
+                              // An empty stage has nothing to open, but its add line is drawn only while it is open.
+                              if (!line.expanded) {
+                                measure();
+                                toggle(item.id, true);
+                              }
+                              setAddingTo(item.id);
+                            }}
+                          />
+                        )}
                       </span>
                     )}
                   </div>
@@ -781,6 +876,24 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           }}
         />
       )}
+      <ConfirmDialog
+        open={closing !== null}
+        onOpenChange={(open) => {
+          if (!open) setClosing(null);
+        }}
+        title={t('projects.list.closeStageTitle', { stage: closing?.stage.title ?? '' })}
+        description={
+          closing === null || closing.open === 0
+            ? t('projects.list.closeStageBody')
+            : t('projects.list.closeStageOpen', { count: closing.open })
+        }
+        confirmLabel={t('projects.list.closeStage')}
+        confirmGlyph="confirm"
+        onConfirm={() => {
+          if (closing !== null) setStage(closing.stage, 'done');
+          setClosing(null);
+        }}
+      />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

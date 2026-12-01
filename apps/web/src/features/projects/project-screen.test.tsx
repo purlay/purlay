@@ -624,14 +624,15 @@ describe('a stage that cannot close', () => {
     await person().click(
       within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
     );
+    await person().click(await world.view.findByRole('button', { name: 'Close stage' }));
     await settle();
     const alerts = within(world.main()).getAllByRole('alert');
     const alert =
       alerts.find((each) => each.textContent.includes('can’t close')) ?? must(alerts[0]);
     expect(alert.textContent).toContain('Stage can’t close: 2 items open.');
-    expect(alert.textContent).toContain(
-      'Finish them or mark them not needed, then close the stage.',
-    );
+    // This project has one way to be done: nothing says to mark items not needed.
+    expect(alert.textContent).toContain('Finish them, then close the stage.');
+    expect(alert.textContent).not.toContain('not needed');
     await person().click(within(alert).getByRole('button', { name: 'Close' }));
     await settle();
     expect(
@@ -653,9 +654,118 @@ describe('a stage that cannot close', () => {
     await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
     await settle();
     expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain(
-      'Finish its sub-items first.',
+      'IZM-4 can’t be done yet: 1 sub-item is open.',
     );
     fireEvent.animationEnd(must(rowOf(world, 'Tadilat firması seçimi').firstElementChild));
+    await leave(world);
+  });
+});
+
+describe('a closed stage, and closing one (G0 M1)', () => {
+  const closed = ITEMS.map((each) =>
+    each.id === id(2) ? { ...each, state: 'done' as const, statusId: DONE } : each,
+  );
+
+  test('a closed stage offers Reopen and no way to add to it; Reopen is said with Undo once the server takes it', async () => {
+    const world = await open({ items: closed });
+    const stage = within(stageOf(world, 'Hazırlık'));
+    expect(stage.queryByRole('button', { name: 'Add item' })).toBeNull();
+    expect(stage.queryByRole('button', { name: 'Close stage' })).toBeNull();
+    expect(within(world.main()).queryByRole('button', { name: 'Add item to Hazırlık' })).toBeNull();
+    await person().click(stage.getByRole('button', { name: 'Reopen stage' }));
+    await settle();
+    expect(world.updated).toEqual([
+      { itemId: id(2), request: { status: TODO, expectedUpdatedAt: WHEN } },
+    ]);
+    expect(world.view.getByText('Reopened Hazırlık')).toBeDefined();
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.updated.at(-1)?.request.status).toBe(DONE);
+    await leave(world);
+  });
+
+  test('closing asks first, naming how many items are still open; the close is said with Undo only when it is taken', async () => {
+    const world = await open();
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = await world.view.findByRole('dialog');
+    expect(dialog.textContent).toContain('Close “Plan”?');
+    expect(dialog.textContent).toContain('2 items in it are still open.');
+    expect(world.updated).toEqual([]);
+    await person().click(within(dialog).getByRole('button', { name: 'Close stage' }));
+    await settle();
+    expect(world.updated.map((each) => each.request.status)).toEqual([DONE]);
+    expect(world.view.getByText('Closed Plan')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a member who does not lead closes and reopens nothing', async () => {
+    const world = await open({ items: closed, role: 'member' });
+    expect(
+      within(stageOf(world, 'Hazırlık')).queryByRole('button', { name: 'Reopen stage' }),
+    ).toBeNull();
+    expect(
+      within(stageOf(world, 'Plan')).queryByRole('button', { name: 'Close stage' }),
+    ).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('what counts is work, never a stage (G0 M2)', () => {
+  test('grouped by status, the stages are no rows and no part of a count', async () => {
+    const world = await open({ path: '?group=status' });
+    const rows = [...world.main().querySelectorAll('[data-item-row]')].map(
+      (row) => row.textContent,
+    );
+    expect(rows.some((row) => row.includes('Plan') || row.includes('Hazırlık'))).toBe(false);
+    expect(rows).toHaveLength(4);
+    const headings = [
+      ...world.main().querySelectorAll('[role="row"][aria-level="1"]:not([data-item-row])'),
+    ].map((row) => row.textContent);
+    // To do: Açılış daveti and Raf montajı — not the two stages besides.
+    expect(headings).toEqual(['To do2', 'In progress1', 'Done1']);
+    await leave(world);
+  });
+
+  test('the Overdue filter counts the late tasks only, as the Overview does, and a stage keeps its whole progress', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
+    // Tadilat firması seçimi and Raf montajı: not the late stage Hazırlık besides.
+    expect((await world.view.findByRole('menuitemradio', { name: /Overdue/ })).textContent).toBe(
+      'Overdue2',
+    );
+    await person().click(world.view.getByRole('menuitemradio', { name: /Overdue/ }));
+    await settle();
+    expect(
+      [...world.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent),
+    ).toEqual([
+      expect.stringContaining('Tadilat firması seçimi') as unknown as string,
+      expect.stringContaining('Raf montajı') as unknown as string,
+    ]);
+    // Filtered to one task, Plan still says what it holds: 1 of 3 done, 3 in all.
+    expect(stageOf(world, 'Plan').textContent).toContain('1/3 done');
+    expect(stageOf(world, 'Plan').textContent).toContain('Plan3');
+    await leave(world);
+  });
+
+  test('Sort by title orders the items, never the stages: they keep the plan’s order', async () => {
+    const world = await open({ path: '?sort=title' });
+    expect(
+      [...world.main().querySelectorAll('[data-stage-row]')].map((row) => row.textContent),
+    ).toEqual([
+      expect.stringContaining('Plan') as unknown as string,
+      expect.stringContaining('Hazırlık') as unknown as string,
+    ]);
+    await leave(world);
+  });
+
+  test('grouped by assignee, the viewer comes first, then everyone by name, and nobody last', async () => {
+    const world = await open({ path: '?group=assignee' });
+    const headings = [
+      ...world.main().querySelectorAll('[role="row"][aria-level="1"]:not([data-item-row])'),
+    ].map((row) => row.textContent);
+    expect(headings).toEqual(['Dogancan1', 'Ayşe Yılmaz1', 'Nobody2']);
     await leave(world);
   });
 });
@@ -1167,10 +1277,13 @@ describe('the Board, further', () => {
     });
     await person().keyboard('3');
     await settle();
-    // Said in a toast, as it starts back (and to a screen reader).
-    expect((await world.view.findAllByText('Finish its sub-items first.')).length).toBeGreaterThan(
-      0,
-    );
+    // Said in a toast, as it starts back (and to a screen reader), naming the item and what is open under it.
+    expect(
+      (await world.view.findAllByText('IZM-4 can’t be done yet: 1 sub-item is open.')).length,
+    ).toBeGreaterThan(0);
+    // A refused move is never first said as made (G0 M3): no success, no Undo.
+    expect(world.view.queryByText(/^Moved IZM-4/)).toBeNull();
+    expect(world.view.queryByRole('button', { name: 'Undo' })).toBeNull();
     fireEvent.animationEnd(
       within(world.main()).getByRole('listitem', { name: 'IZM-4 Tadilat firması seçimi' }),
     );

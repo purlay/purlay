@@ -2277,6 +2277,15 @@ export const tr = {
   'projects.list.stageDue': 'Son tarih {date}',
   'projects.list.stageLate': { other: '{count} gün gecikti' },
   'projects.list.closeStage': 'Aşamayı kapat',
+  'projects.list.reopenStage': 'Aşamayı yeniden aç',
+  'projects.list.closeStageTitle': '“{stage}” kapatılsın mı?',
+  'projects.list.closeStageBody':
+    'İçindeki her şey bitti. Kapalı bir aşamaya, yeniden açılana kadar iş eklenemez.',
+  'projects.list.closeStageOpen': {
+    other: 'İçinde {count} iş hâlâ açık. Bir aşama ancak içindeki her şey bitince kapanır.',
+  },
+  'projects.list.stageClosed': '{stage} kapatıldı',
+  'projects.list.stageReopened': '{stage} yeniden açıldı',
   'projects.list.addTo': '“{stage}” aşamasına iş ekle',
   'projects.list.addTip': 'İş ekle',
   'projects.list.newTitle': 'İşin adı, sonra Enter',
@@ -2296,7 +2305,11 @@ export const tr = {
   'projects.list.emptyTitle': '{name} projesinde henüz iş yok',
   'projects.list.emptyBody':
     'İlk işi ya da işleri altında toplayacak bir aşamayı ekleyin. Bir şeyin son tarihi olunca gidişat görünür.',
-  'projects.work.refused.openSubItems': 'Önce alt işlerini bitirin.',
+  'projects.work.refused.openSubItems': {
+    other: '{key} henüz bitemez: {count} alt işi açık.',
+  },
+  'projects.work.refused.archived': 'Bu proje arşivde. Değiştirmek için önce geri getirin.',
+  'projects.work.refused.stageOpenFinish': 'Önce onları bitirin, sonra aşamayı kapatın.',
   'projects.work.refused.parentDone': 'Bağlı olduğu iş bitmiş. Önce onu yeniden açın.',
   'projects.work.refused.depth':
     'İşler en çok üç düzey iç içe olabilir; bu dal {height} düzey derinliğinde.',

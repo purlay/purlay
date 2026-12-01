@@ -14,13 +14,20 @@ import type {
 } from '@purlay/types';
 import type { ItemView } from './item-views';
 
-/** A change a view asks for: what the row shows at once, and what is sent. */
+/** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
+export type ChangeEnd = 'accepted' | 'refused';
+
+/**
+ * A change a view asks for: what the row shows at once, and what is sent; `then` hears how it ended, so what says a change
+ * was made (a toast with Undo) waits for the server to take it, and a refusal is never first told as a success.
+ */
 export type ItemChange = (
   item: SnapshotItem,
   shown: Partial<
     Pick<SnapshotItem, 'title' | 'statusId' | 'state' | 'assigneeId' | 'dueOn' | 'parentId'>
   >,
   request: UpdateWorkItemRequest,
+  then?: (end: ChangeEnd) => void,
 ) => void;
 
 /** A note beside an item: its words, a second line under them where there is one, and whether it is a refusal. */
@@ -34,6 +41,11 @@ export interface Note {
 export interface ProjectWork {
   readonly project: ProjectDetail;
   readonly items: readonly SnapshotItem[];
+  /**
+   * Every item of the project, whatever the search or the filter leaves in `items`: what a stage's progress is counted over,
+   * so a filtered stage never reads as one with nothing done. Absent, or the same list as `items`, while nothing is filtered.
+   */
+  readonly allItems?: readonly SnapshotItem[];
   readonly members: readonly WorkspaceMember[];
   /** What the viewer may change here: a guest and an archived project see the views without their edit controls. */
   readonly rights: WorkRights;

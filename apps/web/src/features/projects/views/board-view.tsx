@@ -423,6 +423,9 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const [settling, setSettling] = useState<string | null>(null);
   const press = useRef<{ itemId: string; x: number; y: number; box: DOMRect } | null>(null);
   const dragged = useRef(false);
+  // The items as they are now, for an Undo pressed after later changes: it puts back the card as it is then.
+  const latestItems = useRef(work.items);
+  latestItems.current = work.items;
   // The box a card left from, played to where it lands once it is drawn there.
   const from = useRef<{ readonly itemId: string; readonly box: DOMRect } | null>(null);
   useLayoutEffect(() => {
@@ -463,24 +466,27 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const was = statuses.find((status) => status.id === item.statusId);
     remember(item.id, box);
     setSettling(item.id);
-    work.change(item, { statusId: to.id, state: to.category }, { status: to.id });
     const key = itemKeyOf(work.project.key, item.number);
-    show({
-      glyph: 'check',
-      message: t('projects.board.movedTo', { key, status: to.name }),
-      ...(was === undefined
-        ? {}
-        : {
-            actionLabel: t('projects.board.undo'),
-            onAction: (): void => {
-              const now = work.items.find((each) => each.id === item.id) ?? item;
-              work.change(
-                { ...now, statusId: to.id, state: to.category },
-                { statusId: was.id, state: was.category },
-                { status: was.id },
-              );
-            },
-          }),
+    // Said moved, with its Undo, once the server has taken it: a refused move is told only as the refusal (G0 M3).
+    work.change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
+      if (end !== 'accepted') return;
+      show({
+        glyph: 'check',
+        message: t('projects.board.movedTo', { key, status: to.name }),
+        ...(was === undefined
+          ? {}
+          : {
+              actionLabel: t('projects.board.undo'),
+              onAction: (): void => {
+                const now = latestItems.current.find((each) => each.id === item.id) ?? item;
+                work.change(
+                  { ...now, statusId: to.id, state: to.category },
+                  { statusId: was.id, state: was.category },
+                  { status: was.id },
+                );
+              },
+            }),
+      });
     });
   };
 

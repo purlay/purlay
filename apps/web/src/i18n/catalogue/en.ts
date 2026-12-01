@@ -2313,6 +2313,16 @@ export const en = {
   'projects.list.stageDue': 'Due {date}',
   'projects.list.stageLate': { one: '{count} day late', other: '{count} days late' },
   'projects.list.closeStage': 'Close stage',
+  'projects.list.reopenStage': 'Reopen stage',
+  'projects.list.closeStageTitle': 'Close “{stage}”?',
+  'projects.list.closeStageBody':
+    'Everything in it is done. Nothing can be added to a closed stage until it is reopened.',
+  'projects.list.closeStageOpen': {
+    one: '{count} item in it is still open. A stage closes only when everything in it is done.',
+    other: '{count} items in it are still open. A stage closes only when everything in it is done.',
+  },
+  'projects.list.stageClosed': 'Closed {stage}',
+  'projects.list.stageReopened': 'Reopened {stage}',
   'projects.list.addTo': 'Add item to {stage}',
   'projects.list.addTip': 'Add item',
   'projects.list.newTitle': 'Item title, then Enter',
@@ -2332,7 +2342,12 @@ export const en = {
   'projects.list.emptyTitle': '{name} has no items yet',
   'projects.list.emptyBody':
     'Add the first item, or a stage to group items under. Health shows once something has a due date.',
-  'projects.work.refused.openSubItems': 'Finish its sub-items first.',
+  'projects.work.refused.openSubItems': {
+    one: '{key} can’t be done yet: {count} sub-item is open.',
+    other: '{key} can’t be done yet: {count} sub-items are open.',
+  },
+  'projects.work.refused.archived': 'This project is archived. Restore it to change it.',
+  'projects.work.refused.stageOpenFinish': 'Finish them, then close the stage.',
   'projects.work.refused.parentDone': 'What it is under is done. Reopen that first.',
   'projects.work.refused.depth':
     'Items nest three levels at most, and this branch is {height} levels deep.',

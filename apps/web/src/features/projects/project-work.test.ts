@@ -11,9 +11,12 @@ import {
   allowedParents,
   branchHeight,
   branchOf,
+  isWork,
   itemsShown,
+  overdueWork,
   refusalLines,
   refusalWords,
+  stageProgress,
   stageType,
   typesToAdd,
   useExpanded,
@@ -26,6 +29,7 @@ const STAGE = 'type-stage';
 const TASK = 'type-task';
 
 const project = {
+  key: 'IZM',
   types: [
     { id: STAGE, name: 'Aşama', position: 0, glyph: 'stage', contains: true },
     { id: TASK, name: 'Görev', position: 1, glyph: 'task', contains: false },
@@ -133,9 +137,42 @@ describe('a refusal in words', () => {
   test('open work under a stage and under a task are said differently', () => {
     const open = refusedWith(4);
     expect(say(open, item('stage-a', null, 1))).toBe(
-      'projects.work.refused.stageOpen {"type":"Aşama","count":4} projects.work.refused.stageOpenMore',
+      'projects.work.refused.stageOpen {"type":"Aşama","count":4} projects.work.refused.stageOpenFinish',
     );
-    expect(say(open, item('task-1', 'stage-a', 2))).toBe('projects.work.refused.openSubItems');
+    expect(say(open, item('task-1', 'stage-a', 2))).toBe(
+      'projects.work.refused.openSubItems {"key":"IZM-1","count":4}',
+    );
+  });
+
+  test('a stage’s second line offers “not needed” only where the project has a second way to be done', () => {
+    const withNotNeeded = {
+      ...project,
+      statuses: [
+        { id: 'open', name: 'Yapılacak', position: 0, category: 'open' },
+        { id: 'done', name: 'Bitti', position: 1, category: 'done' },
+        { id: 'skip', name: 'Gerekmiyor', position: 2, category: 'done' },
+      ],
+    } as unknown as ProjectDetail;
+    expect(
+      refusalLines(t, describe_, refusedWith(4), withNotNeeded, items, item('stage-a', null, 1))
+        .more,
+    ).toBe('projects.work.refused.stageOpenMore');
+    const doneOnce = {
+      ...project,
+      statuses: [
+        { id: 'open', name: 'Yapılacak', position: 0, category: 'open' },
+        { id: 'done', name: 'Bitti', position: 1, category: 'done' },
+      ],
+    } as unknown as ProjectDetail;
+    expect(
+      refusalLines(t, describe_, refusedWith(4), doneOnce, items, item('stage-a', null, 1)).more,
+    ).toBe('projects.work.refused.stageOpenFinish');
+  });
+
+  test('an archived project’s refusal says so, whatever was changed', () => {
+    const archived = new ApiError(409, 'PROJECT_ARCHIVED', 'archived');
+    expect(say(archived, item('task-1', 'stage-a', 2))).toBe('projects.work.refused.archived');
+    expect(say(archived, item('stage-a', null, 1))).toBe('projects.work.refused.archived');
   });
 
   test('a stage’s refusal is a title with how many items the server counted open, then what to do', () => {
@@ -143,7 +180,7 @@ describe('a refusal in words', () => {
       refusalLines(t, describe_, refusedWith(4), project, items, item('stage-a', null, 1)),
     ).toEqual({
       words: 'projects.work.refused.stageOpen {"type":"Aşama","count":4}',
-      more: 'projects.work.refused.stageOpenMore',
+      more: 'projects.work.refused.stageOpenFinish',
     });
     // An answer without the count (an older server): the open items under it, as this screen has them.
     expect(
@@ -151,7 +188,15 @@ describe('a refusal in words', () => {
     ).toBe('projects.work.refused.stageOpen {"type":"Aşama","count":2}');
     expect(
       refusalLines(t, describe_, refusedWith(2), project, items, item('task-1', 'stage-a', 2)),
-    ).toEqual({ words: 'projects.work.refused.openSubItems', more: null });
+    ).toEqual({
+      words: 'projects.work.refused.openSubItems {"key":"IZM-1","count":2}',
+      more: null,
+    });
+    // Without the server's count: the open items under the task, as this screen has them.
+    expect(
+      refusalLines(t, describe_, refusedWith(null), project, items, item('task-1', 'stage-a', 2))
+        .words,
+    ).toBe('projects.work.refused.openSubItems {"key":"IZM-1","count":1}');
   });
 
   test('a stage closed by somebody who is not its lead names who may; the depth names the branch’s height', () => {
@@ -180,6 +225,7 @@ describe('what the search and the filter leave', () => {
       me: 'me',
       today: '2026-12-01',
       keyOf: keyed,
+      isWork: (each) => isWork(project, each),
       ...over,
     }).map((each) => each.id);
 
@@ -221,6 +267,46 @@ describe('what the search and the filter leave', () => {
     ];
     expect(shown({ only: 'mine' }, list)).toEqual(['stage-a', 'task-1']);
     expect(shown({ only: 'overdue' }, list)).toEqual(['stage-a', 'task-2']);
+  });
+
+  test('a stage is never what a filter finds: an overdue stage with no overdue task in it is not shown', () => {
+    const list = [
+      item('stage-a', null, 1, { dueOn: '2026-11-20' }),
+      item('task-1', 'stage-a', 2),
+      item('stage-b', null, 1, { assigneeId: 'me' }),
+    ];
+    expect(shown({ only: 'overdue' }, list)).toEqual([]);
+    expect(shown({ only: 'mine' }, list)).toEqual([]);
+  });
+});
+
+describe('what counts as work (tasks and sub-tasks, never a container)', () => {
+  // İzmir's shape: a late stage, two late tasks in it, a late one done, a late sub-task, and one loose task on time.
+  const izmir = [
+    item('stage-a', null, 1, { dueOn: '2026-11-20' }),
+    item('task-1', 'stage-a', 2, { dueOn: '2026-11-25' }),
+    item('task-2', 'stage-a', 2, { dueOn: '2026-11-26', state: 'done' }),
+    item('sub-1', 'task-1', 3, { dueOn: '2026-11-28' }),
+    item('stage-b', null, 1, { state: 'done' }),
+    item('loose', null, 1, { dueOn: '2026-12-10' }),
+  ];
+
+  test('a container is not work; a task and a sub-task are', () => {
+    expect(isWork(project, item('stage-a', null, 1))).toBe(false);
+    expect(isWork(project, item('task-1', 'stage-a', 2))).toBe(true);
+    expect(isWork(project, item('sub-1', 'task-1', 3))).toBe(true);
+  });
+
+  test('the Overdue filter counts what the overview counts: open tasks and sub-tasks past their date, never the stage', () => {
+    // The overview's rule (`overview.ts`): open, due before today, not a container — two here.
+    expect(overdueWork(project, izmir, '2026-12-01')).toBe(2);
+  });
+
+  test('a stage’s progress counts every task and sub-task under it, whatever the List shows', () => {
+    const progress = stageProgress(project, izmir);
+    expect(progress.get('stage-a')).toEqual({ total: 3, done: 1, share: 33 });
+    expect(progress.get('stage-b')).toEqual({ total: 0, done: 0, share: 0 });
+    expect(progress.has('loose')).toBe(false);
   });
 });
 

@@ -5,7 +5,12 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { WORK_ITEM_DEPTH_MAX, type ProjectDetail, type SnapshotItem } from '@purlay/types';
+import {
+  WORK_ITEM_DEPTH_MAX,
+  itemKeyOf,
+  type ProjectDetail,
+  type SnapshotItem,
+} from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
@@ -60,6 +65,61 @@ export const stageType = (project: ProjectDetail): ProjectDetail['types'][number
 /** Whether an item is a container — a stage, an epic, a milestone: a gate only the lead or an admin closes. */
 export const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
   project.types.find((type) => type.id === item.typeId)?.contains === true;
+
+/**
+ * Whether an item counts as work: a task or a sub-task, never a container (a stage, an epic), which only groups them. The one
+ * rule every count of the screen reads — the List's groups, the filter's numbers, a stage's progress — as the server's counts
+ * read it (`overview.ts`), so the Overdue filter and the Overview say the same number.
+ */
+export const isWork = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
+  !isContainer(project, item);
+
+/** Whether an item is work that is open and past its due date, as the viewer's day has it. */
+const isOverdue = (item: SnapshotItem, today: string): boolean =>
+  item.state === 'open' && item.dueOn !== null && item.dueOn < today;
+
+/** How many items are overdue work: the Overdue filter's number, and the Overview's. */
+export const overdueWork = (
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+  today: string,
+): number => items.filter((item) => isWork(project, item) && isOverdue(item, today)).length;
+
+/** A stage's progress: the tasks and sub-tasks under it, how many are done, the share done in whole percent. */
+export interface StageProgress {
+  readonly total: number;
+  readonly done: number;
+  readonly share: number;
+}
+
+/**
+ * Every container's progress, over all of the project's items: what a stage's heading says whatever the search or the filter
+ * leaves of it, so a filtered stage never reads as one with nothing done.
+ */
+export const stageProgress = (
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+): ReadonlyMap<string, StageProgress> => {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const tally = new Map<string, { total: number; done: number }>();
+  for (const item of items) if (!isWork(project, item)) tally.set(item.id, { total: 0, done: 0 });
+  for (const item of items) {
+    if (!isWork(project, item)) continue;
+    let at = item.parentId === null ? undefined : byId.get(item.parentId);
+    while (at !== undefined && isWork(project, at))
+      at = at.parentId === null ? undefined : byId.get(at.parentId);
+    const counted = at === undefined ? undefined : tally.get(at.id);
+    if (counted === undefined) continue;
+    counted.total += 1;
+    if (item.state === 'done') counted.done += 1;
+  }
+  return new Map(
+    [...tally].map(([id, { total, done }]) => [
+      id,
+      { total, done, share: total === 0 ? 0 : Math.round((done / total) * 100) },
+    ]),
+  );
+};
 
 /** The levels of an item's branch, itself included: 1 for an item that holds none. */
 export const branchHeight = (items: readonly SnapshotItem[], itemId: string): number => {
@@ -137,14 +197,29 @@ export const refusalLines = (
   });
   if (!isApiError(failure)) return only(describe(failure));
   const container = isContainer(project, item);
+  // A refusal of an archived project's change says so, before anything else it could have been refused for.
+  if (failure.code === PROJECT_ARCHIVED) return only(t('projects.work.refused.archived'));
   if (failure.code === 'STAGE_HAS_OPEN_ITEMS') {
-    if (!container) return only(t('projects.work.refused.openSubItems'));
+    const count = failure.openItems ?? openUnder(items, item.id);
+    if (!container)
+      return only(
+        t('projects.work.refused.openSubItems', {
+          key: itemKeyOf(project.key, item.number),
+          count,
+        }),
+      );
+    // "Mark them not needed" only where the project has a second way to be done (a Not needed status).
+    const waysDone = project.statuses.filter((status) => status.category === 'done').length;
     return {
       words: t('projects.work.refused.stageOpen', {
         type: project.types.find((type) => type.id === item.typeId)?.name ?? '',
-        count: failure.openItems ?? openUnder(items, item.id),
+        count,
       }),
-      more: t('projects.work.refused.stageOpenMore'),
+      more: t(
+        waysDone > 1
+          ? 'projects.work.refused.stageOpenMore'
+          : 'projects.work.refused.stageOpenFinish',
+      ),
     };
   }
   if (failure.code === 'CONTAINER_DONE') return only(t('projects.work.refused.parentDone'));
@@ -166,6 +241,9 @@ export const refusalWords = (
   const { words, more } = refusalLines(t, describe, failure, project, items, item);
   return more === null ? words : `${words} ${more}`;
 };
+
+/** The code an archived project's every change is refused with, before it is read (`docs/API.md`). */
+const PROJECT_ARCHIVED = 'PROJECT_ARCHIVED';
 
 const EXPANDED_KEY = 'purlay.projects.expanded.';
 
@@ -234,6 +312,8 @@ export const itemsShown = (
     readonly me: string;
     readonly today: string;
     readonly keyOf: (item: SnapshotItem) => string;
+    /** Whether an item is work (`isWork`): a container is never what a filter finds, only kept above what it found. */
+    readonly isWork: (item: SnapshotItem) => boolean;
   },
 ): readonly SnapshotItem[] => {
   // Folded as Turkish lowers case, then ı as i and every mark taken off (ç, ş, ğ, ö, ü): a key (IZM-14) and a name (İzmir,
@@ -247,12 +327,9 @@ export const itemsShown = (
   const words = fold(asked.query.trim());
   if (words === '' && asked.only === null) return items;
   const passes = (item: SnapshotItem): boolean => {
+    if (asked.only !== null && !asked.isWork(item)) return false;
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
-    if (
-      asked.only === 'overdue' &&
-      !(item.state === 'open' && item.dueOn !== null && item.dueOn < asked.today)
-    )
-      return false;
+    if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;
     return fold(`${item.title} ${asked.keyOf(item)}`).includes(words);
   };

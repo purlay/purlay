@@ -37,6 +37,7 @@ const open = async (
   refusal: Error | ProjectDetail = new Error('stop here'),
   locale: 'en' | 'tr' = 'en',
   guest = false,
+  takenKeys: readonly string[] = [],
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const session = aSession();
   const api: Api = aSignedInApi({
@@ -58,7 +59,8 @@ const open = async (
             }
           : {}),
       }),
-    projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+    projectOverview: () =>
+      Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0, takenKeys: [...takenKeys] }),
     projects: () => Promise.resolve({ data: [], nextCursor: null }),
     createProject: (_workspace, input) => {
       asked.push(input);
@@ -159,6 +161,23 @@ describe('the New project dialog', () => {
     await person().click(dialog.getByRole('button', { name: 'Create project' }));
     await settle();
     expect(asked[1]).toMatchObject({ name: 'Ofis taşıma', key: 'OFT' });
+  });
+
+  test('suggests a key no project holds, archived ones too, as the server would make it; a taken one typed is said at once', async () => {
+    const base = projectKeyFrom('Ofis taşıma');
+    const view = await open([], new Error('stop here'), 'en', false, [base, `${base}2`]);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    expect(dialog.getByLabelText<HTMLInputElement>('Key').value).toBe(`${base}3`);
+    const key = dialog.getByLabelText('Key');
+    await person().clear(key);
+    await person().type(key, base);
+    expect(
+      dialog.getByText('Another project of this workspace has this key: choose another.'),
+    ).toBeDefined();
+    expect(dialog.getByRole('button', { name: 'Create project' }).hasAttribute('disabled')).toBe(
+      true,
+    );
   });
 
   test('opens with today as the start and a due date four months on, both the person’s to change', async () => {

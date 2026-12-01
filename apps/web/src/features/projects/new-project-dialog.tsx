@@ -5,12 +5,13 @@
  *
  * A chunk of its own: only the address `projects/new` asks for it (the sidebar's `+`, the palette).
  */
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   PROJECT_KEY_PATTERN,
   PROJECT_NAME_MAX,
   projectKeyFrom,
+  uniqueProjectKey,
   type WorkspaceMember,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
@@ -30,6 +31,7 @@ import { WorkDialog } from './parts/work-dialog';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
+import { useProjectOverview } from './overview-query';
 import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { useToday } from './today';
 import { characters, titleProblem } from './work-item-text';
@@ -265,14 +267,19 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ field: FieldName | null; words: string } | null>(null);
-  const key = ownKey ?? (name.trim() === '' ? '' : projectKeyFrom(name));
+  // The keys the workspace's projects hold, archived ones too: the suggestion is the one the server would make (G0 minor 6).
+  const takenKeys = useProjectOverview().data?.takenKeys;
+  const taken = useMemo(() => new Set(takenKeys ?? []), [takenKeys]);
+  const key = ownKey ?? (name.trim() === '' ? '' : uniqueProjectKey(projectKeyFrom(name), taken));
   const nameSaid = nameReason(t, name, tried) ?? (refused?.field === 'name' ? refused.words : null);
   const keySaid =
     key !== '' && !KEY.test(key)
       ? t('projects.newProject.keyInvalid')
-      : refused?.field === 'key'
-        ? refused.words
-        : null;
+      : ownKey !== null && taken.has(ownKey)
+        ? t('projects.newProject.keyTaken')
+        : refused?.field === 'key'
+          ? refused.words
+          : null;
   const datesSaid =
     start !== '' && due !== '' && due < start ? t('projects.newProject.dueBeforeStart') : null;
   const ready = nameReason(t, name, true) === null && keySaid === null && datesSaid === null;

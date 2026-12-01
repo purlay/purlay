@@ -196,8 +196,12 @@ test.describe('work inside a project', () => {
     const reason = page
       .getByRole('main')
       .getByRole('alert')
-      .filter({ hasText: 'Finish its items, or mark them not needed, first.' });
+      // The design's refusal: a bold title with the count the server found open (the task and its sub-task), then what to do.
+      .filter({ hasText: 'Stage can’t close: 2 items open.' });
     await expect(reason).toBeVisible();
+    await expect(reason).toContainText(
+      'Finish them or mark them not needed, then close the stage.',
+    );
     // Under the stage it speaks of, above that stage's first row.
     const [stageBox, reasonBox, rowBox] = await Promise.all([
       stage.boundingBox(),

@@ -359,6 +359,40 @@ describe('projects, a module of its own', () => {
     expect(here()).toBe(`/w/acme/projects/p/${IZMIR}`);
   });
 
+  test('a project the find also answers is offered once', async () => {
+    const { input, options } = await mount(
+      apiWith({
+        ...withProjects(),
+        find: () =>
+          Promise.resolve({
+            groups: [
+              {
+                source: 'projects',
+                hits: [
+                  {
+                    id: OFFICE,
+                    title: 'Ofis taşıma',
+                    excerpt: null,
+                    at: '2026-11-19T08:00:00.000Z',
+                    target: { type: 'project', projectId: OFFICE },
+                  },
+                ],
+                more: false,
+              },
+            ],
+            skipped: [],
+            partial: false,
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'ofis');
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await settle();
+    expect(options().filter((text) => text.startsWith('Ofis taşıma'))).toHaveLength(1);
+  });
+
   test('New item is offered on a project’s screen and opens its add row there; elsewhere it is not', async () => {
     const elsewhere = await mount(withProjects(), '/w/acme');
     expect(elsewhere.options()).not.toContain('New item');

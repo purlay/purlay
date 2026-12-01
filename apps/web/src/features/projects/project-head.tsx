@@ -170,7 +170,7 @@ export const ProjectHead = ({
                     style={{ width: `${String(progress)}%` }}
                   />
                 </span>
-                <span className="tabular-nums">{`${format.number(progress)}%`}</span>
+                <span className="tabular-nums">{format.percent(progress)}</span>
                 <span className={cn(metaLabel, 'max-phone:hidden')}>
                   {t('projects.head.byCount')}
                 </span>

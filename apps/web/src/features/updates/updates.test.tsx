@@ -108,9 +108,9 @@ describe('the Updates section', () => {
     both.unmount();
   });
 
-  test('lights the rail’s dot while an update waits, and not in Deep Work, which holds the badges back', async () => {
+  test('counts on the rail’s Inbox an update that waits, and not in Deep Work, which holds the badges back', async () => {
     const waiting = await visit({ inbox: () => Promise.resolve(page([entry(1)])) });
-    expect(inboxButton(waiting).textContent).toContain('unread');
+    expect(inboxButton(waiting).textContent.trim()).toBe('Inbox1');
     waiting.unmount();
 
     const none = await visit({ inbox: () => Promise.resolve(page([])) });
@@ -132,7 +132,7 @@ describe('the Updates section', () => {
     held.unmount();
   });
 
-  test('says an assignment in the person’s words, naming the item, and opening it reads it, opens that item and takes the dot away', async () => {
+  test('says an assignment in the person’s words, naming the item, and opening it reads it, opens that item and takes the count away', async () => {
     const reads: MarkInboxReadRequest[] = [];
     let read = false;
     const view = await visit({
@@ -146,7 +146,7 @@ describe('the Updates section', () => {
         return Promise.resolve();
       },
     });
-    expect(inboxButton(view).textContent).toContain('unread');
+    expect(inboxButton(view).textContent.trim()).toBe('Inbox1');
     const panel = await openUpdates(view);
     const row = await within(panel).findByRole('button', {
       name: /Alice assigned you “Renew the domain”/,

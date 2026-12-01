@@ -205,16 +205,18 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
   // way to find a channel, but the way to find what somebody said (`PRD.md` §4.6) — its operators
   // read as the search field reads them (D-224).
   const matched = useMemo(() => rank(items, query), [items, query]);
+  const offered = useMemo(() => new Set(matched.map((entry) => entry.item.id)), [matched]);
   const shown = useMemo((): readonly Shown[] => {
     const words = query.trim();
     const withFound = [
       ...matched,
-      ...foundItems(found.groups, { t, slug: workspace.slug, navigate, words: query.trim() }).map(
-        (item) => ({
+      ...foundItems(found.groups, { t, slug: workspace.slug, navigate, words: query.trim() })
+        // A project a module already offers by its name is not offered a second time by the find.
+        .filter((item) => !offered.has(item.id.replace(/^find:projects:/, 'project:')))
+        .map((item) => ({
           item,
           positions: [],
-        }),
-      ),
+        })),
     ];
     if (words === '' || !chat) return withFound;
     const searching: PaletteItem = {
@@ -237,7 +239,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
       },
     };
     return [...withFound, { item: searching, positions: [] }];
-  }, [matched, query, t, navigate, workspace, operators, chat, found.groups]);
+  }, [matched, offered, query, t, navigate, workspace, operators, chat, found.groups]);
   const current = shown[selected];
   const optionId = (index: number): string => `${base}-option-${String(index)}`;
 

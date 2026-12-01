@@ -330,6 +330,7 @@ describe("where each module's code is", () => {
       'features/projects/overview-query.ts',
       'features/projects/overview-screen.tsx',
       'features/projects/overview-table.tsx',
+      'features/projects/palette-source.tsx',
       'features/projects/parts/board-card.tsx',
       'features/projects/parts/density-switch.tsx',
       'features/projects/parts/density.ts',

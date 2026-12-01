@@ -2159,6 +2159,10 @@ export const tr = {
   'projects.items.notice.statusChanged':
     '{name} takip ettiğiniz bir işi bitirdi ya da yeniden açtı',
   'projects.items.notice.statusChangedTitled': '{name} “{title}” işini bitirdi ya da yeniden açtı',
+  'projects.items.notice.finished': '{name} takip ettiğiniz bir işi bitirdi',
+  'projects.items.notice.finishedTitled': '{name} “{title}” işini bitirdi',
+  'projects.items.notice.reopened': '{name} takip ettiğiniz bir işi yeniden açtı',
+  'projects.items.notice.reopenedTitled': '{name} “{title}” işini yeniden açtı',
   'projects.items.assignedFormer': 'Eski bir üyeye atandı',
   'projects.items.save': 'Kaydet',
   'projects.items.deleteTitle': 'Bu iş silinsin mi?',
@@ -3201,6 +3205,7 @@ export const tr = {
     'Çalışma alanının diğer bölümlerinin size bildirdikleri burada listelenir.',
   'inbox.updates.unknown': '{name} için bir güncelleme var',
   'inbox.category.empty.mentions': 'Sizden bahsedilmedi',
+  'inbox.mentions.updates': 'Güncellemelerdeki bahsetmeler',
   'inbox.category.empty.direct': 'Doğrudan mesaj yok',
   'inbox.category.empty.threads': 'Thread’lerinizde yeni bir şey yok',
   'inbox.category.empty.body': 'Size söylenen diğer her şey Tümü altında.',

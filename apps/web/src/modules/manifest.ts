@@ -86,6 +86,18 @@ export interface ModuleNotice {
   readonly words: NamedKey;
   readonly titled?: TitledKey;
   readonly path: (subjectId: string) => string;
+  /** The person was named in it: the inbox's Mentions lists it beside the conversations' mentions (G0 M5, D-372). */
+  readonly mention?: true;
+  /**
+   * Sentences by one of the notice's `params`, where one kind says several things (a finish or a reopen, D-372): the value's
+   * own words, else `words` and `titled` (an older server sends no such value).
+   */
+  readonly byParam?: {
+    readonly param: string;
+    readonly values: Readonly<
+      Record<string, { readonly words: NamedKey; readonly titled?: TitledKey }>
+    >;
+  };
 }
 
 export interface ModuleManifest {

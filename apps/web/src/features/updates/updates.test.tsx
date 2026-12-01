@@ -353,3 +353,67 @@ describe('Updates in the core (design §8.1)', () => {
     expect(await view.findByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
   });
 });
+
+describe('the inbox’s Mentions (G0 M5)', () => {
+  test('lists a project comment’s mention beside the conversations’, asked of the server by its kind, and opens the item', async () => {
+    const asked: (string | undefined)[] = [];
+    const view = await visit(
+      {
+        notifications: () => Promise.resolve({ data: [], nextCursor: null }),
+        inbox: (_workspace, at = {}) => {
+          asked.push(at.kinds);
+          return Promise.resolve(
+            page(at.kinds === undefined ? [] : [entry(1, { kind: 'work_item_mentioned' })]),
+          );
+        },
+        readInbox: () => Promise.resolve(),
+      },
+      '/w/acme/inbox?category=mentions',
+    );
+    expect(asked).toContain('work_item_mentioned');
+    const main = view.getByRole('main');
+    const row = within(main).getByRole('button', {
+      name: /Alice mentioned you on “Renew the domain”/,
+    });
+    expect(within(main).queryByText('No mentions')).toBeNull();
+    await person().click(row);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain(`item=${id(101)}`);
+  });
+
+  test('says No mentions when neither the conversations nor the modules hold one', async () => {
+    const view = await visit(
+      {
+        notifications: () => Promise.resolve({ data: [], nextCursor: null }),
+        inbox: () => Promise.resolve(page([])),
+      },
+      '/w/acme/inbox?category=mentions',
+    );
+    expect(within(view.getByRole('main')).getByText('No mentions')).toBeDefined();
+  });
+});
+
+describe('a notice that says one of two things', () => {
+  test('a finish and a reopen are each said as what happened; an older server’s, without the state, as either', async () => {
+    const view = await visit({
+      inbox: () =>
+        Promise.resolve(
+          page([
+            entry(1, {
+              kind: 'work_item_status_changed',
+              params: { title: 'Davetiye', state: 'done' },
+            }),
+            entry(2, {
+              kind: 'work_item_status_changed',
+              params: { title: 'Kira', state: 'open' },
+            }),
+            entry(3, { kind: 'work_item_status_changed', params: { title: 'Afiş' } }),
+          ]),
+        ),
+    });
+    const main = await openUpdates(view);
+    expect(within(main).getByText('Alice finished “Davetiye”')).toBeDefined();
+    expect(within(main).getByText('Alice reopened “Kira”')).toBeDefined();
+    expect(within(main).getByText('Alice finished or reopened “Afiş”')).toBeDefined();
+  });
+});

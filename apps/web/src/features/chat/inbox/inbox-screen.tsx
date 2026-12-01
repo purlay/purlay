@@ -34,7 +34,7 @@ import {
 } from '../../../ui/list-column';
 import { useWorkspace } from '../../shell/workspace';
 import { useSession } from '../../session/session';
-import { noticesOf } from '../../../modules/registry';
+import { mentionKindsOf, noticesOf } from '../../../modules/registry';
 import { LazyUpdates, LazyUpdatesReadAll } from '../../updates/updates-lazy';
 import {
   categoriesOffered,
@@ -87,6 +87,8 @@ export const InboxScreen = (): React.JSX.Element => {
   const { user: me, modules } = useSession();
   // Updates are the modules' own notices, a list apart from the conversations' (D-286): offered where a module writes some.
   const updates = Object.keys(noticesOf(modules)).length > 0;
+  // The modules' notices that name the person (a project comment's @): Mentions lists them beside the conversations' (D-372).
+  const mentionKinds = mentionKindsOf(modules).join(',');
   const reads = useInboxReads();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   // The address is the category's source of truth (D-208): the panel's See all lands on it, a
@@ -126,6 +128,7 @@ export const InboxScreen = (): React.JSX.Element => {
   const newest = all[0];
   const anyUnread = all.some((n) => n.readAt === null);
 
+  const moduleMentions = category === 'mentions' && filter === 'all' && mentionKinds !== '';
   let body: React.JSX.Element;
   if (category === 'updates') {
     body = <LazyUpdates />;
@@ -152,6 +155,8 @@ export const InboxScreen = (): React.JSX.Element => {
         body={t('inbox.conversationsEmpty.body')}
       />
     );
+  } else if (all.length === 0 && moduleMentions) {
+    body = <LazyUpdates kinds={mentionKinds} empty="mentions" />;
   } else if (all.length === 0) {
     body =
       filter === 'unread' ? (
@@ -210,6 +215,7 @@ export const InboxScreen = (): React.JSX.Element => {
             </Button>
           </div>
         )}
+        {moduleMentions && <LazyUpdates kinds={mentionKinds} empty="nothing" />}
       </div>
     );
   }

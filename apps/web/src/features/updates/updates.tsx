@@ -66,14 +66,21 @@ const paintRead = (
   );
 };
 
-/** The caller's updates in the workspace, newest first, a page at a time. */
-const useUpdates = (): UseInfiniteQueryResult<InfiniteData<InboxPage>> => {
+/** The caller's updates in the workspace, newest first, a page at a time; only these kinds when named (a server query). */
+const useUpdates = (kinds?: string): UseInfiniteQueryResult<InfiniteData<InboxPage>> => {
   const api = useApi();
   const { workspace } = useWorkspace();
   return useInfiniteQuery({
-    queryKey: [...keys.inbox(workspace.id), 'list', 'page'],
+    queryKey: [...keys.inbox(workspace.id), 'list', 'page', kinds ?? 'all'],
     queryFn: ({ pageParam, signal }) =>
-      api.inbox(workspace.id, pageParam === undefined ? {} : { before: pageParam }, signal),
+      api.inbox(
+        workspace.id,
+        {
+          ...(pageParam === undefined ? {} : { before: pageParam }),
+          ...(kinds === undefined ? {} : { kinds }),
+        },
+        signal,
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -138,7 +145,14 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   const members = useMembers(workspace.id).data;
   const actor = members?.find((member) => member.user.id === entry.actorId)?.user;
   const name = actor?.displayName ?? t('user.erased');
-  const notice = noticesOf(modules)[entry.kind];
+  const declared = noticesOf(modules)[entry.kind];
+  // One kind may say several things by a param (a finish or a reopen): that value's words, else the kind's.
+  const by = declared?.byParam;
+  const value = by === undefined ? undefined : entry.params[by.param];
+  const notice =
+    declared === undefined
+      ? undefined
+      : { ...declared, ...(typeof value === 'string' ? by?.values[value] : undefined) };
   const unread = entry.readAt === null;
   const title = entry.params['title'];
   const sentence =
@@ -183,10 +197,20 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   );
 };
 
+interface UpdatesProps {
+  /**
+   * Only these kinds (a CSV), as the inbox's Mentions lists the notices that name the person beside the conversations'
+   * mentions (D-372); every kind when absent.
+   */
+  readonly kinds?: string;
+  /** What an empty list draws: the Updates' own empty state, Mentions' one, or nothing while the conversations' show some. */
+  readonly empty?: 'updates' | 'mentions' | 'nothing';
+}
+
 /** The updates, in the states every list has: loading, failed, empty, and the rows with the next page behind a button. */
-export const Updates = (): React.JSX.Element => {
+export const Updates = ({ kinds, empty = 'updates' }: UpdatesProps): React.JSX.Element | null => {
   const { t } = useI18n();
-  const query = useUpdates();
+  const query = useUpdates(kinds);
   const rows = (query.data?.pages ?? []).flatMap((page) => page.data);
   if (query.isPending) {
     return <ListSkeleton label={t('state.inbox.loading')} />;
@@ -205,7 +229,15 @@ export const Updates = (): React.JSX.Element => {
     );
   }
   if (rows.length === 0) {
-    return (
+    if (empty === 'nothing') return null;
+    return empty === 'mentions' ? (
+      <GlyphEmptyState
+        glyph="mention"
+        tone="success"
+        title={t('inbox.category.empty.mentions')}
+        body={t('inbox.category.empty.body')}
+      />
+    ) : (
       <GlyphEmptyState
         glyph="notifications"
         tone="success"
@@ -216,7 +248,9 @@ export const Updates = (): React.JSX.Element => {
   }
   return (
     <>
-      <ListCard label={t('inbox.category.updates')}>
+      <ListCard
+        label={t(kinds === undefined ? 'inbox.category.updates' : 'inbox.mentions.updates')}
+      >
         {rows.map((entry) => (
           <UpdateRow key={entry.id} entry={entry} />
         ))}

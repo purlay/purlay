@@ -9,11 +9,11 @@ import { ListSkeleton } from '../../ui/list-column';
 const Updates = lazy(async () => ({ default: (await import('./updates')).Updates }));
 const ReadAll = lazy(async () => ({ default: (await import('./updates')).UpdatesReadAll }));
 
-export const LazyUpdates = (): React.JSX.Element => {
+export const LazyUpdates = (props: React.ComponentProps<typeof Updates>): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <Suspense fallback={<ListSkeleton label={t('state.inbox.loading')} />}>
-      <Updates />
+      <Updates {...props} />
     </Suspense>
   );
 };

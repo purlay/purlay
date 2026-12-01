@@ -55,6 +55,13 @@ export const noticesOf = (modules: readonly string[]): Readonly<Record<string, M
     Record<string, ModuleNotice>
   >;
 
+/** The kinds of notice that name the person, of the modules a server runs: what the inbox's Mentions asks Updates for. */
+export const mentionKindsOf = (modules: readonly string[]): readonly string[] =>
+  Object.entries(noticesOf(modules))
+    .filter(([, notice]) => notice.mention === true)
+    .map(([kind]) => kind)
+    .sort();
+
 /** A place a manifest puts on the rail, its route as the literal the manifest spells, so the rail's links are checked against the route table. */
 export type RailEntry = ModuleManifestOf['rail'][number];
 

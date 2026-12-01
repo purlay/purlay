@@ -58,6 +58,7 @@ export const projects = defineModule({
       words: 'projects.items.notice.mentioned',
       titled: 'projects.items.notice.mentionedTitled',
       path: itemPath,
+      mention: true,
     },
     work_item_commented: {
       words: 'projects.items.notice.commented',
@@ -68,6 +69,20 @@ export const projects = defineModule({
       words: 'projects.items.notice.statusChanged',
       titled: 'projects.items.notice.statusChangedTitled',
       path: itemPath,
+      // The server says which happened (`params.state`, D-372); an older one does not, and is said as either.
+      byParam: {
+        param: 'state',
+        values: {
+          done: {
+            words: 'projects.items.notice.finished',
+            titled: 'projects.items.notice.finishedTitled',
+          },
+          open: {
+            words: 'projects.items.notice.reopened',
+            titled: 'projects.items.notice.reopenedTitled',
+          },
+        },
+      },
     },
   },
 });

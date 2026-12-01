@@ -1109,6 +1109,55 @@ describe('the module’s other addresses and the opened item’s ends', () => {
     view.unmount();
   });
 
+  test('an item’s own address sends one in a project to that project with it open; one gone says so with the way back; a failure can be asked again', async () => {
+    const PROJECT = '0199155c-9000-7b7f-8c11-2a4d3f9e1b72';
+    const placed = anItem(5, { projectId: PROJECT });
+    const inProject = await visit(
+      { workItem: () => Promise.resolve(placed) },
+      { path: `/w/acme/projects/i/${placed.id}` },
+    );
+    await settle();
+    expect(inProject.world.history.stack).toEqual([
+      `/w/acme/projects/p/${PROJECT}?item=${placed.id}`,
+    ]);
+    inProject.unmount();
+
+    const gone = await visit(
+      { workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')) },
+      { path: `/w/acme/projects/i/${placed.id}` },
+    );
+    await settle();
+    expect(gone.getByText(/This item is no longer available\./).getAttribute('role')).toBe(
+      'status',
+    );
+    await person().click(gone.getByRole('link', { name: 'Back to the overview' }));
+    await settle();
+    expect(gone.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    gone.unmount();
+
+    let asked = 0;
+    const failed = await visit(
+      {
+        workItem: () => {
+          asked += 1;
+          return asked === 1
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
+            : Promise.resolve(placed);
+        },
+      },
+      { path: `/w/acme/projects/i/${placed.id}` },
+    );
+    await settle();
+    expect(failed.getByText('The item could not be loaded')).toBeDefined();
+    await person().click(failed.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(asked).toBe(2);
+    expect(failed.world.history.stack.at(-1)).toBe(
+      `/w/acme/projects/p/${PROJECT}?item=${placed.id}`,
+    );
+    failed.unmount();
+  });
+
   test('the only item of the list, opened, is drawn once, above an empty list rather than an invitation', async () => {
     const only = anItem(1);
     const view = await visit(

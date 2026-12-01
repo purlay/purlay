@@ -1093,3 +1093,133 @@ describe('an item a link opens', () => {
     view.unmount();
   });
 });
+
+describe('the module’s other addresses and the opened item’s ends', () => {
+  test('an item’s own address goes on to where it lives: one with no project to No project with it open, the address replaced', async () => {
+    const loose = anItem(4);
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([anItem(1), loose])),
+        workItem: () => Promise.resolve(loose),
+      },
+      { path: `/w/acme/projects/i/${loose.id}` },
+    );
+    await settle();
+    expect(view.world.history.stack).toEqual([`/w/acme/projects/none?item=${loose.id}`]);
+    view.unmount();
+  });
+
+  test('the only item of the list, opened, is drawn once, above an empty list rather than an invitation', async () => {
+    const only = anItem(1);
+    const view = await visit(
+      {
+        workItems: () => Promise.resolve(page([only])),
+        workItem: () => Promise.resolve(only),
+      },
+      { path: `/w/acme/projects/none?item=${only.id}` },
+    );
+    await settle();
+    expect(view.getAllByText('Item 1')).toHaveLength(1);
+    expect(view.queryByText(/Add the first/)).toBeNull();
+    view.unmount();
+  });
+
+  test('choosing the view the list is on keeps its address', async () => {
+    const view = await visit(
+      { workItems: () => Promise.resolve(page([anItem(1)])) },
+      { path: '/w/acme/projects/none?state=open' },
+    );
+    await person().click(view.getByRole('tab', { name: 'List' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none?state=open');
+    view.unmount();
+  });
+
+  test('New project’s address opens its dialog over the Overview, and closing it leaves the Overview, the address replaced', async () => {
+    const view = await visit(
+      {},
+      {
+        path: '/w/acme/projects/new',
+      },
+    );
+    await settle();
+    const dialog = view.getByRole('dialog');
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(dialog.isConnected).toBe(false);
+    expect(view.world.history.stack).toEqual(['/w/acme/projects']);
+    view.unmount();
+  });
+
+  test('on the Overview, an item of a project no longer in use says so; one that failed to load is asked for again', async () => {
+    const PROJECT = '0199155c-9000-7b7f-8c11-2a4d3f9e1b71';
+    const far = anItem(7, { projectId: PROJECT, title: 'Eski iş' });
+    const view = await visit(
+      { workItem: () => Promise.resolve(far) },
+      { path: `/w/acme/projects?item=${far.id}` },
+    );
+    await settle();
+    expect(view.getByRole('region', { name: /Opened item/ }).textContent).toContain(
+      'In a project that is no longer in use',
+    );
+    view.unmount();
+
+    const inUse = await visit(
+      {
+        workItem: () => Promise.resolve(far),
+        projectOverview: () =>
+          Promise.resolve({
+            rows: [
+              {
+                projectId: PROJECT,
+                name: 'Gebze deposu',
+                leadId: null,
+                health: 'on_track',
+                reason: null,
+                stage: null,
+                stageDueOn: null,
+                dueOn: null,
+                date: null,
+                daysOver: null,
+                openItems: 1,
+                overdueItems: 0,
+                totalItems: 1,
+                doneItems: 0,
+                containerItems: 0,
+                finishedAt: null,
+              },
+            ],
+            noProjectCount: 0,
+            myOpenCount: 0,
+          }),
+      },
+      { path: `/w/acme/projects?item=${far.id}` },
+    );
+    await settle();
+    expect(inUse.getByRole('region', { name: /Opened item/ }).textContent).toContain(
+      'Project: Gebze deposu',
+    );
+    inUse.unmount();
+
+    let asked = 0;
+    const retried = await visit(
+      {
+        workItem: () => {
+          asked += 1;
+          return asked === 1
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
+            : Promise.resolve(far);
+        },
+      },
+      { path: `/w/acme/projects?item=${far.id}` },
+    );
+    await settle();
+    const section = retried.getByRole('region', { name: /Opened item/ });
+    expect(section.textContent).toContain('The item could not be loaded');
+    await person().click(within(section).getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(asked).toBe(2);
+    expect(retried.getByRole('region', { name: /Opened item/ }).textContent).toContain('Eski iş');
+    retried.unmount();
+  });
+});

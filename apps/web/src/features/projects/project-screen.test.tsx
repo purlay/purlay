@@ -1,0 +1,1197 @@
+/**
+ * A project's screen as a person meets it, through the real frame over an API the test writes (approved design, 2026-11-30):
+ * its head and views' bar, the List as a tree of stages walked by the keyboard, New item with its type and Add stage for the
+ * lead or an admin, a stage's refusal with the server's count, the Board and its keys, the search, filter, grouping and sort
+ * kept in the address, the bulk bar, the project's menu, a guest's read-only screen, and the states it loads and fails in.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import type {
+  ChangedWorkItem,
+  CreateWorkItemRequest,
+  MeResponse,
+  ProjectDetail,
+  ProjectOverview,
+  SnapshotItem,
+  UpdateProjectRequest,
+  UpdateWorkItemRequest,
+  WorkItem,
+  WorkspaceMember,
+} from '@purlay/types';
+import { Outlet } from '../../app/outlet';
+import type { Api } from '../../data/api';
+import { ApiError } from '../../data/errors';
+import { installDom } from '../../testing/dom';
+import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
+import { renderApp } from '../../testing/render';
+import { person } from '../../testing/user';
+
+installDom();
+
+// The List and the Board draw their rows in windows: jsdom lays nothing out, so every viewport is given a tall height here.
+let height: PropertyDescriptor | undefined;
+beforeAll(() => {
+  height = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
+  Object.defineProperty(Element.prototype, 'clientHeight', { configurable: true, get: () => 2000 });
+});
+afterAll(() => {
+  if (height !== undefined) Object.defineProperty(Element.prototype, 'clientHeight', height);
+});
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 10; turn += 1)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+};
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+/** What a test needs to be there: thrown when it is not, so a missing element fails the test where it is looked for. */
+const must = <T,>(value: T | null | undefined): T => {
+  if (value === null || value === undefined) throw new Error('expected a value');
+  return value;
+};
+
+/** Leaves the screen: its toasts taken away while they are drawn (the store outlives the screen), then the screen. */
+const leave = async (world: { readonly view: { readonly unmount: () => void } }): Promise<void> => {
+  await clearToasts();
+  world.view.unmount();
+};
+
+/** The Projects toasts live in one store for the whole run: each said here is taken away, so the next test starts with none. */
+const clearToasts = async (): Promise<void> => {
+  for (const toast of document.querySelectorAll('[aria-live="polite"] > div'))
+    fireEvent.keyDown(toast, { key: 'Escape' });
+  await settle();
+};
+
+const id = (n: number): string => `0199155c-${(0xa000 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
+const STAGE = id(901);
+const TASK = id(902);
+const TODO = id(800);
+const DOING = id(801);
+const DONE = id(802);
+const PROJECT_ID = id(700);
+const AYSE = { ...aUser('ayse', IDS.alice), displayName: 'Ayşe Yılmaz' };
+
+const PROJECT: ProjectDetail = {
+  id: PROJECT_ID,
+  name: 'Yeni şube açılışı — İzmir',
+  key: 'IZM',
+  description: '',
+  leadId: IDS.alice,
+  startsOn: '2026-11-01',
+  dueOn: '2026-12-26',
+  archivedAt: null,
+  templateName: 'Staged delivery',
+  createdBy: IDS.me,
+  createdAt: '2026-11-01T09:00:00.000Z',
+  updatedAt: '2026-11-01T09:00:00.000Z',
+  types: [
+    { id: STAGE, name: 'Stage', position: 0, glyph: 'stage', contains: true },
+    { id: TASK, name: 'Task', position: 1, glyph: 'task', contains: false },
+  ],
+  statuses: [
+    { id: TODO, name: 'To do', position: 0, category: 'open', tone: 'neutral', glyph: 'dashed' },
+    { id: DOING, name: 'In progress', position: 1, category: 'open', tone: 'blue', glyph: 'half' },
+    { id: DONE, name: 'Done', position: 2, category: 'done', tone: 'green', glyph: 'check' },
+  ],
+  itemCounts: { total: 5, open: 4, done: 1, finishedAt: null },
+};
+
+const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
+  id: id(n),
+  number: n,
+  priority: 'none',
+  commentCount: 0,
+  parentId: null,
+  depth: 1,
+  typeId: TASK,
+  title: `Item ${String(n)}`,
+  state: 'open',
+  statusId: TODO,
+  assigneeId: null,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: WHEN,
+  updatedBy: null,
+  ...over,
+});
+
+// Plan › Kira sözleşmesi (done), Tadilat firması seçimi › Açılış daveti; Hazırlık › Raf montajı (late).
+const ITEMS: readonly SnapshotItem[] = [
+  item(1, { typeId: STAGE, title: 'Plan', dueOn: '2026-12-10' }),
+  item(2, { typeId: STAGE, title: 'Hazırlık', dueOn: '2026-11-20' }),
+  item(3, {
+    parentId: id(1),
+    depth: 2,
+    title: 'Kira sözleşmesi',
+    state: 'done',
+    statusId: DONE,
+    assigneeId: IDS.alice,
+    priority: 'high',
+  }),
+  item(4, {
+    parentId: id(1),
+    depth: 2,
+    title: 'Tadilat firması seçimi',
+    statusId: DOING,
+    assigneeId: IDS.me,
+    dueOn: '2026-11-25',
+    commentCount: 2,
+  }),
+  item(5, { parentId: id(4), depth: 3, title: 'Açılış daveti' }),
+  item(6, { parentId: id(2), depth: 2, title: 'Raf montajı', dueOn: '2026-11-20' }),
+];
+
+const MEMBERS: readonly WorkspaceMember[] = [
+  { user: AYSE, role: 'member', joinedAt: WHEN, profile: NO_PROFILE },
+  {
+    user: { ...aUser('dogancan', IDS.me), displayName: 'Dogancan' },
+    role: 'owner',
+    joinedAt: WHEN,
+    profile: NO_PROFILE,
+  },
+];
+
+const ROW: ProjectOverview['rows'][number] = {
+  projectId: PROJECT_ID,
+  name: PROJECT.name,
+  leadId: IDS.alice,
+  health: 'late',
+  reason: { code: 'stage_overdue', stage: 'Hazırlık', date: '2026-11-20', open: 1 },
+  stage: 'Hazırlık',
+  stageDueOn: '2026-11-20',
+  dueOn: '2026-12-26',
+  date: '2026-11-20',
+  daysOver: 10,
+  openItems: 3,
+  overdueItems: 1,
+  totalItems: 4,
+  doneItems: 1,
+  containerItems: 2,
+  finishedAt: null,
+};
+
+interface World {
+  readonly view: Awaited<ReturnType<typeof renderApp>>;
+  readonly main: () => HTMLElement;
+  readonly here: () => string;
+  readonly created: CreateWorkItemRequest[];
+  readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
+  readonly projectChanges: UpdateProjectRequest[];
+  readonly deleted: string[];
+}
+
+const recordOf = (row: SnapshotItem): WorkItem => ({
+  ...row,
+  body: '',
+  createdBy: IDS.me,
+  createdAt: WHEN,
+  projectId: PROJECT_ID,
+});
+
+const open = async ({
+  path = '',
+  project = PROJECT,
+  items = ITEMS,
+  guest = false,
+  role = 'owner',
+  over = {},
+}: {
+  readonly path?: string;
+  readonly project?: ProjectDetail;
+  readonly items?: readonly SnapshotItem[];
+  readonly guest?: boolean;
+  readonly role?: 'owner' | 'member';
+  readonly over?: Partial<Api>;
+} = {}): Promise<World> => {
+  await clearToasts();
+  const created: CreateWorkItemRequest[] = [];
+  const updated: World['updated'] = [];
+  const projectChanges: UpdateProjectRequest[] = [];
+  const deleted: string[] = [];
+  const session = aSession();
+  const me: MeResponse = {
+    ...session,
+    modules: ['chat', 'projects'],
+    memberships: session.memberships.map((membership) => ({
+      ...membership,
+      role: guest ? 'member' : role,
+      ...(guest ? { access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null } } : {}),
+    })),
+  };
+  let snapshot = items;
+  const view = await renderApp(<Outlet />, {
+    path: `/w/acme/projects/p/${PROJECT_ID}${path}`,
+    api: aSignedInApi({
+      me: () => Promise.resolve(me),
+      members: () => Promise.resolve([...MEMBERS]),
+      project: () => Promise.resolve(project),
+      projectSnapshot: () => Promise.resolve({ projectId: PROJECT_ID, items: [...snapshot] }),
+      projectOverview: () =>
+        Promise.resolve({
+          rows: [{ ...ROW, name: project.name }],
+          noProjectCount: 0,
+          myOpenCount: 1,
+        }),
+      projects: () => Promise.resolve({ data: [], nextCursor: null }),
+      createWorkItem: (_workspace, input) => {
+        created.push(input);
+        const made = item(40 + created.length, {
+          title: input.title,
+          typeId: input.typeId ?? TASK,
+          parentId: input.parentId ?? null,
+          depth: input.parentId === undefined ? 1 : 2,
+        });
+        snapshot = [...snapshot, made];
+        return Promise.resolve(recordOf(made));
+      },
+      updateWorkItem: (_workspace, itemId, request) => {
+        updated.push({ itemId, request });
+        const was = snapshot.find((each) => each.id === itemId) ?? item(99);
+        const status = project.statuses.find((each) => each.id === request.status);
+        const now: SnapshotItem = {
+          ...was,
+          ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
+          ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
+          ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
+          updatedAt: '2026-12-01T09:00:00.000Z',
+        };
+        snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
+        return Promise.resolve({ ...recordOf(now), previousUpdatedBy: null } as ChangedWorkItem);
+      },
+      deleteWorkItem: (_workspace, itemId) => {
+        deleted.push(itemId);
+        snapshot = snapshot.filter((each) => each.id !== itemId);
+        return Promise.resolve();
+      },
+      updateProject: (_workspace, _project, request) => {
+        projectChanges.push(request);
+        return Promise.resolve(project);
+      },
+      deleteProject: () => Promise.resolve(),
+      workItem: (_workspace, itemId) =>
+        Promise.resolve(recordOf(snapshot.find((each) => each.id === itemId) ?? item(99))),
+      itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+      itemFollow: () => Promise.resolve({ following: false }),
+      ...over,
+    }),
+  });
+  await settle();
+  const main = (): HTMLElement => view.getByRole('main');
+  return {
+    view,
+    main,
+    here: () => view.world.history.stack.at(-1) ?? '',
+    created,
+    updated,
+    projectChanges,
+    deleted,
+  };
+};
+
+/** The List's row of an item, by its title. */
+const rowOf = (world: World, title: string): HTMLElement => {
+  const found = [...world.main().querySelectorAll<HTMLElement>('[data-item-row]')].find((row) =>
+    row.textContent.includes(title),
+  );
+  if (found === undefined) throw new Error(`no row ${title}`);
+  return found;
+};
+
+const stageOf = (world: World, title: string): HTMLElement => {
+  const found = [...world.main().querySelectorAll<HTMLElement>('[data-stage-row]')].find((row) =>
+    row.textContent.includes(title),
+  );
+  if (found === undefined) throw new Error(`no stage ${title}`);
+  return found;
+};
+
+describe('the head', () => {
+  test('names the project, its health, lead, due date, current stage and progress, and the tab says its name', async () => {
+    const world = await open();
+    const main = within(world.main());
+    expect(main.getByRole('heading', { level: 1, name: PROJECT.name })).toBeDefined();
+    expect(world.main().textContent).toContain('Ayşe Yılmaz');
+    expect(world.main().textContent).toContain('Hazırlık');
+    expect(main.getByRole('progressbar', { name: 'Progress' }).getAttribute('aria-valuenow')).toBe(
+      '20',
+    );
+    expect(document.title).toContain(PROJECT.name);
+    await leave(world);
+  });
+});
+
+describe('the List', () => {
+  test('draws the stages as headings with their items beneath, a stage’s progress and lateness, and each row’s cells', async () => {
+    const world = await open();
+    expect(
+      [...world.main().querySelectorAll('[data-stage-row]')].map((row) => row.textContent),
+    ).toEqual([
+      expect.stringContaining('Plan') as unknown as string,
+      expect.stringContaining('Hazırlık') as unknown as string,
+    ]);
+    expect(stageOf(world, 'Plan').textContent).toContain('1/3 done');
+    expect(stageOf(world, 'Hazırlık').textContent).toContain('late');
+    const busy = rowOf(world, 'Tadilat firması seçimi');
+    expect(busy.textContent).toContain('IZM-4');
+    expect(
+      within(busy).getByRole('button', { name: /^Status of Tadilat firması seçimi: In progress/ }),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('is walked by the keyboard: ↓ to the next row, ← and → close and open a branch, Enter opens the item and Escape closes it', async () => {
+    const world = await open();
+    const parent = rowOf(world, 'Tadilat firması seçimi');
+    act(() => {
+      parent.focus();
+    });
+    // A branch below the top starts closed: → opens it.
+    expect(world.main().textContent).not.toContain('Açılış daveti');
+    await person().keyboard('{ArrowRight}');
+    await settle();
+    expect(world.main().textContent).toContain('Açılış daveti');
+    await person().keyboard('{ArrowLeft}');
+    await settle();
+    expect(world.main().textContent).not.toContain('Açılış daveti');
+    await person().keyboard('{ArrowRight}');
+    await settle();
+    expect(world.main().textContent).toContain('Açılış daveti');
+    await person().keyboard('{ArrowRight}');
+    await settle();
+    expect(document.activeElement?.textContent).toContain('Açılış daveti');
+    await person().keyboard('{ArrowLeft}');
+    await settle();
+    expect(document.activeElement?.textContent).toContain('Tadilat firması seçimi');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.here()).toContain(`item=${id(4)}`);
+    await leave(world);
+  });
+
+  test('a stage’s chevron folds it and unfolds it, and Enter on its heading opens it in the panel', async () => {
+    const world = await open();
+    const plan = stageOf(world, 'Plan');
+    await person().click(within(plan).getByRole('button', { name: /^Plan/ }));
+    await settle();
+    expect(world.main().textContent).not.toContain('Kira sözleşmesi');
+    await person().click(within(stageOf(world, 'Plan')).getByRole('button', { name: /^Plan/ }));
+    await settle();
+    expect(world.main().textContent).toContain('Kira sözleşmesi');
+    act(() => {
+      stageOf(world, 'Plan').focus();
+    });
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.here()).toContain(`item=${id(1)}`);
+    await leave(world);
+  });
+
+  test('a stage’s add line makes an item under it, and Escape gives the keyboard back to the line', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Add item to Plan' }));
+    await settle();
+    const field = within(world.main()).getByPlaceholderText('Item title, then Enter');
+    await person().type(field, 'Ölçü kâğıdı{Enter}');
+    await settle();
+    expect(world.created).toEqual([
+      { title: 'Ölçü kâğıdı', projectId: PROJECT_ID, parentId: id(1) },
+    ]);
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(within(world.main()).queryByPlaceholderText('Item title, then Enter')).toBeNull();
+    // The heading's own Add opens the same line.
+    await person().click(
+      within(stageOf(world, 'Hazırlık')).getByRole('button', { name: 'Add item' }),
+    );
+    await settle();
+    expect(within(world.main()).getByPlaceholderText('Item title, then Enter')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a row’s status menu moves it, by a click or its number key', async () => {
+    const world = await open();
+    const row = rowOf(world, 'Raf montajı');
+    await person().click(within(row).getByRole('button', { name: /^Status of Raf montajı/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(6), request: { status: DOING } }]);
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of Raf montajı/ }),
+    );
+    await person().keyboard('3');
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { status: DONE } });
+    await leave(world);
+  });
+
+  test('a row’s quick actions open it, copy its link and assign it to me; More deletes it after asking', async () => {
+    const world = await open();
+    const row = rowOf(world, 'Kira sözleşmesi');
+    const quick = within(within(row).getByRole('group', { name: 'Quick actions' }));
+    await person().click(quick.getByRole('button', { name: 'Open' }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(3)}`);
+    await person().click(
+      within(
+        within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
+      ).getByRole('button', { name: 'Copy link' }),
+    );
+    await person().click(
+      within(
+        within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
+      ).getByRole('button', { name: 'More' }),
+    );
+    await person().click(await world.view.findByRole('menuitem', { name: 'Assign to me' }));
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: IDS.me } });
+    await person().click(
+      within(
+        within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
+      ).getByRole('button', { name: 'More' }),
+    );
+    await person().click(await world.view.findByRole('menuitem', { name: 'Copy link' }));
+    await person().click(
+      within(
+        within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
+      ).getByRole('button', { name: 'More' }),
+    );
+    await settle();
+    await person().click(await world.view.findByRole('menuitem', { name: /^Open/ }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    await leave(world);
+  });
+
+  test('chosen rows share a bar that changes their status and assignee, or deletes them after asking', async () => {
+    const world = await open();
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('checkbox', { name: 'Select Raf montajı' }),
+    );
+    act(() => {
+      rowOf(world, 'Kira sözleşmesi').focus();
+    });
+    await person().keyboard(' ');
+    await settle();
+    const bar = within(world.view.getByRole('toolbar', { name: 'Selected items' }));
+    expect(bar.getAllByText('2 selected').length).toBeGreaterThan(0);
+    await person().click(bar.getByRole('button', { name: 'Status' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
+    await settle();
+    expect(world.updated.map((each) => each.request)).toMatchObject([
+      { status: DOING },
+      { status: DOING },
+    ]);
+    await person().click(bar.getByRole('button', { name: 'Assignee' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Ayşe Yılmaz/ }));
+    await settle();
+    expect(world.updated.at(-1)?.request).toMatchObject({ assigneeId: IDS.alice });
+    await person().click(bar.getByRole('button', { name: 'Delete' }));
+    await person().click(await world.view.findByRole('button', { name: /^Delete$/ }));
+    await settle();
+    expect(world.deleted.toSorted()).toEqual([id(3), id(6)].toSorted());
+    await leave(world);
+  });
+
+  test('Clear selection lets the chosen rows go', async () => {
+    const world = await open();
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('checkbox', { name: 'Select Raf montajı' }),
+    );
+    await person().click(world.view.getByRole('button', { name: 'Clear selection' }));
+    await settle();
+    expect(world.view.queryByRole('toolbar', { name: 'Selected items' })).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('New item and Add stage', () => {
+  test('New item opens the add row with a type: an owner may make a stage there, and what is chosen is what is sent', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'New item' }));
+    await settle();
+    const type = within(world.main()).getByRole('button', { name: 'Type of the new item: Task' });
+    await person().click(type);
+    const choices = (await world.view.findAllByRole('menuitemradio')).map(
+      (each) => each.textContent,
+    );
+    expect(choices).toEqual(['Stage', 'Task']);
+    await person().click(world.view.getByRole('menuitemradio', { name: 'Stage' }));
+    await settle();
+    const field = within(world.main()).getByPlaceholderText('Add an item and press Enter');
+    await person().type(field, 'Teslim{Enter}');
+    await settle();
+    expect(world.created).toEqual([{ title: 'Teslim', projectId: PROJECT_ID, typeId: STAGE }]);
+    await person().type(field, '{Escape}');
+    await settle();
+    expect(within(world.main()).queryByPlaceholderText('Add an item and press Enter')).toBeNull();
+    await leave(world);
+  });
+
+  test('a member who does not lead the project makes tasks only, with no choice of type and no Add stage', async () => {
+    const world = await open({ role: 'member' });
+    await person().click(within(world.main()).getByRole('button', { name: 'New item' }));
+    await settle();
+    expect(
+      within(world.main()).queryByRole('button', { name: /^Type of the new item/ }),
+    ).toBeNull();
+    await person().type(
+      within(world.main()).getByPlaceholderText('Add an item and press Enter'),
+      'Boya{Enter}',
+    );
+    await settle();
+    expect(world.created).toEqual([{ title: 'Boya', projectId: PROJECT_ID, typeId: TASK }]);
+    expect(within(world.main()).queryByRole('button', { name: 'Add stage' })).toBeNull();
+    // Nor is a stage closed by a member: the server would refuse it.
+    expect(
+      within(stageOf(world, 'Plan')).queryByRole('button', { name: 'Close stage' }),
+    ).toBeNull();
+    await leave(world);
+  });
+
+  test('the List’s Add stage, after the last stage, opens the add row for a stage', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Add stage' }));
+    await settle();
+    expect(
+      within(world.main()).getByRole('button', { name: 'Type of the new item: Stage' }),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('a project with no items says so and offers New item and Add stage; a refused make says why', async () => {
+    const world = await open({
+      items: [],
+      over: { createWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) },
+    });
+    const main = within(world.main());
+    expect(main.getByText(`${PROJECT.name} has no items yet`)).toBeDefined();
+    expect(main.getByText(/or a stage to group items under/)).toBeDefined();
+    await person().click(must(main.getAllByRole('button', { name: 'Add stage' })[0]));
+    await settle();
+    await person().type(main.getByPlaceholderText('Add an item and press Enter'), 'Plan{Enter}');
+    await settle();
+    expect(world.view.getByRole('alert').textContent).toContain('The item was not added.');
+    await leave(world);
+  });
+
+  test('a project with no container type speaks of items alone, and New item makes a task', async () => {
+    const plain = { ...PROJECT, types: [must(PROJECT.types[1])] };
+    const world = await open({ project: plain, items: [] });
+    expect(within(world.main()).getByText(/^Add the first item\. Health/)).toBeDefined();
+    expect(within(world.main()).queryByRole('button', { name: 'Add stage' })).toBeNull();
+    await leave(world);
+  });
+
+  test('the palette’s New item lands with ?new=item: the add row opens and the address forgets it', async () => {
+    const world = await open({ path: '?new=item' });
+    expect(within(world.main()).getByPlaceholderText('Add an item and press Enter')).toBeDefined();
+    expect(world.here()).not.toContain('new=item');
+    await leave(world);
+  });
+});
+
+describe('a stage that cannot close', () => {
+  test('says so under the stage: a bold line with the server’s count of open items, what to do, and a way to dismiss it', async () => {
+    const world = await open({
+      over: {
+        updateWorkItem: () =>
+          Promise.reject(
+            new ApiError(
+              409,
+              'STAGE_HAS_OPEN_ITEMS',
+              'open',
+              {},
+              undefined,
+              [],
+              null,
+              null,
+              null,
+              null,
+              2,
+            ),
+          ),
+      },
+    });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    await settle();
+    const alerts = within(world.main()).getAllByRole('alert');
+    const alert =
+      alerts.find((each) => each.textContent.includes('can’t close')) ?? must(alerts[0]);
+    expect(alert.textContent).toContain('Stage can’t close: 2 items open.');
+    expect(alert.textContent).toContain(
+      'Finish them or mark them not needed, then close the stage.',
+    );
+    await person().click(within(alert).getByRole('button', { name: 'Close' }));
+    await settle();
+    expect(
+      within(world.main())
+        .queryAllByRole('alert')
+        .filter((each) => each.textContent.includes('can’t close')),
+    ).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('a task’s refused status is said beside its row and moves back', async () => {
+    const world = await open({
+      over: {
+        updateWorkItem: () => Promise.reject(new ApiError(409, 'STAGE_HAS_OPEN_ITEMS', 'open')),
+      },
+    });
+    const row = rowOf(world, 'Tadilat firması seçimi');
+    await person().click(within(row).getByRole('button', { name: /^Status of Tadilat/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain(
+      'Finish its sub-items first.',
+    );
+    fireEvent.animationEnd(must(rowOf(world, 'Tadilat firması seçimi').firstElementChild));
+    await leave(world);
+  });
+});
+
+describe('a guest', () => {
+  test('sees the project, its List and its Board, with nothing that would change them', async () => {
+    const world = await open({ guest: true });
+    const main = within(world.main());
+    expect(main.queryByRole('button', { name: 'New item' })).toBeNull();
+    expect(main.queryByRole('button', { name: 'Project actions' })).toBeNull();
+    expect(main.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(main.queryByRole('button', { name: /^Status of/ })).toBeNull();
+    expect(main.queryByRole('button', { name: /^Add item to/ })).toBeNull();
+    expect(main.queryByRole('button', { name: 'Add stage' })).toBeNull();
+    act(() => {
+      rowOf(world, 'Kira sözleşmesi').focus();
+    });
+    await person().keyboard(' ');
+    await settle();
+    expect(world.view.queryByRole('toolbar', { name: 'Selected items' })).toBeNull();
+    await person().click(
+      within(
+        within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
+      ).getByRole('button', { name: 'More' }),
+    );
+    expect(world.view.queryByRole('menuitem', { name: 'Assign to me' })).toBeNull();
+    expect(world.view.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    await person().keyboard('{Escape}');
+    await leave(world);
+
+    const board = await open({ guest: true, path: '?view=board' });
+    expect(within(board.main()).queryByRole('button', { name: 'Add item' })).toBeNull();
+    expect(board.main().textContent).not.toContain('Drag a card');
+    const card = within(board.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' });
+    act(() => {
+      card.focus();
+    });
+    await person().keyboard('2');
+    await settle();
+    expect(board.updated).toEqual([]);
+    await leave(board);
+  });
+});
+
+describe('the toolbar', () => {
+  test('the search keeps the items whose title or key has the words, marks folded away, with the stages above them', async () => {
+    const world = await open();
+    await person().type(
+      within(world.main()).getByRole('searchbox', { name: 'Search items' }),
+      'RAF MONTAJI',
+    );
+    await settle();
+    const rows = [...world.main().querySelectorAll('[data-item-row]')].map(
+      (row) => row.textContent,
+    );
+    expect(rows).toEqual([expect.stringContaining('Raf montajı') as unknown as string]);
+    expect(stageOf(world, 'Hazırlık')).toBeDefined();
+    const search = within(world.main()).getByRole('searchbox', { name: 'Search items' });
+    await person().clear(search);
+    await person().type(search, 'nothing like it');
+    await settle();
+    expect(world.main().textContent).toContain('No items match “nothing like it”.');
+    await person().click(within(world.main()).getByRole('button', { name: 'Clear search' }));
+    await settle();
+    expect(rowOf(world, 'Kira sözleşmesi')).toBeDefined();
+    await leave(world);
+  });
+
+  test('Filter keeps mine or the overdue ones in the address, and Show everything lets them go', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Assigned to me/ }));
+    await settle();
+    expect(world.here()).toContain('only=mine');
+    expect(
+      [...world.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('Tadilat firması seçimi') as unknown as string]);
+    await person().click(within(world.main()).getByRole('button', { name: /^Filter/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Overdue/ }));
+    await settle();
+    expect(world.here()).toContain('only=overdue');
+    await person().click(within(world.main()).getByRole('button', { name: /^Filter/ }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Show everything' }));
+    await settle();
+    expect(world.here()).not.toContain('only=');
+    await leave(world);
+  });
+
+  test('Group by status and by assignee draws a heading for each, kept in the address; Sort by due date too', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: /^Group/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Status' }));
+    await settle();
+    expect(world.here()).toContain('group=status');
+    expect(world.main().textContent).toContain('In progress');
+    await person().click(within(world.main()).getByRole('button', { name: /^Group/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Assignee' }));
+    await settle();
+    expect(world.here()).toContain('group=assignee');
+    expect(world.main().textContent).toContain('Nobody');
+    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
+    expect(
+      (await world.view.findAllByRole('menuitemradio')).map((each) => each.textContent),
+    ).toEqual(['Created', 'Due', 'Start', 'Title']);
+    await person().click(world.view.getByRole('menuitemradio', { name: 'Due' }));
+    await settle();
+    expect(world.here()).toContain('sort=due');
+    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Created' }));
+    await settle();
+    expect(world.here()).not.toContain('sort=');
+    await leave(world);
+  });
+});
+
+describe('the Board', () => {
+  test('is reached by its tab and kept in the address; its cards walk by the arrows, open by Enter and move by a number', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('tab', { name: 'Board' }));
+    await settle();
+    expect(world.here()).toContain('view=board');
+    const card = within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' });
+    act(() => {
+      card.focus();
+    });
+    await person().keyboard('{ArrowDown}');
+    await person().keyboard('{ArrowUp}');
+    await person().keyboard('{ArrowRight}');
+    await person().keyboard('{ArrowLeft}');
+    await settle();
+    act(() => {
+      within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' }).focus();
+    });
+    await person().keyboard('2');
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(6), request: { status: DOING } }]);
+    // Said with its Undo, as the design's toast is.
+    const toast = await world.view.findByText('Moved IZM-6 to In progress');
+    await person().click(
+      within(toast.closest('div') as HTMLElement).getByRole('button', { name: 'Undo' }),
+    );
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { status: TODO } });
+    act(() => {
+      within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' }).focus();
+    });
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    await person().click(within(world.main()).getByRole('tab', { name: 'List' }));
+    await settle();
+    expect(world.here()).not.toContain('view=board');
+    await leave(world);
+  });
+
+  test('a card’s menu moves it, and a column adds an item in its status', async () => {
+    const world = await open({ path: '?view=board' });
+    await person().click(within(world.main()).getByRole('button', { name: 'More for IZM-6' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(6), request: { status: DONE } }]);
+    await person().click(
+      within(world.main()).getByRole('button', { name: 'Add an item to To do' }),
+    );
+    await settle();
+    await person().type(
+      within(world.main()).getByRole('textbox', { name: 'New item title' }),
+      'Etiket{Enter}',
+    );
+    await settle();
+    expect(world.created).toEqual([{ title: 'Etiket', projectId: PROJECT_ID, statusId: TODO }]);
+    await person().keyboard('{Escape}');
+    await leave(world);
+  });
+
+  test('a card dragged by the pointer to another column moves there', async () => {
+    const world = await open({ path: '?view=board' });
+    const card = within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' });
+    const columns = [...world.main().querySelectorAll<HTMLElement>('[data-board-column]')];
+    const doing = columns.find((column) => column.dataset['boardColumn'] === DOING);
+    const body = doing?.querySelector<HTMLElement>('section > div:last-child') ?? doing;
+    if (body === undefined) throw new Error('no column');
+    body.getBoundingClientRect = (): DOMRect => new DOMRect(300, 100, 280, 600);
+    fireEvent.pointerDown(card, { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
+    await act(async () => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 320, clientY: 200 }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 330, clientY: 210 }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      window.dispatchEvent(new MouseEvent('pointerup', { clientX: 330, clientY: 210 }));
+      await Promise.resolve();
+    });
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(6), request: { status: DOING } }]);
+    await leave(world);
+  });
+});
+
+describe('the project’s menu', () => {
+  test('archives the project, opens Edit project, and deletes it after asking, going back to the Overview', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Archive' }));
+    await settle();
+    expect(world.projectChanges).toEqual([{ archived: true }]);
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Edit project' }));
+    await settle();
+    expect(await world.view.findByRole('dialog', { name: /Edit project/ })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await settle();
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete project' }));
+    const ask = await world.view.findByRole('dialog', { name: 'Delete this project?' });
+    await person().click(within(ask).getByRole('button', { name: 'Delete project' }));
+    await settle();
+    expect(world.here()).toBe('/w/acme/projects');
+    await leave(world);
+  });
+
+  test('a refused archive and a refused delete are said', async () => {
+    const world = await open({
+      over: {
+        updateProject: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')),
+        deleteProject: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')),
+      },
+    });
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Archive' }));
+    await settle();
+    expect(await world.view.findByText(/^The project was not changed\./)).toBeDefined();
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete project' }));
+    const ask = await world.view.findByRole('dialog', { name: 'Delete this project?' });
+    await person().click(within(ask).getByRole('button', { name: 'Delete project' }));
+    await settle();
+    expect(await world.view.findByText(/^The project was not deleted\./)).toBeDefined();
+    await leave(world);
+  });
+
+  test('an archived project says so, offers to bring it back, and adds nothing', async () => {
+    const world = await open({ project: { ...PROJECT, archivedAt: WHEN } });
+    expect(within(world.main()).queryByRole('button', { name: 'New item' })).toBeNull();
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(
+      await world.view.findByRole('menuitem', { name: 'Bring back from the archive' }),
+    );
+    await settle();
+    expect(world.projectChanges).toEqual([{ archived: false }]);
+    await leave(world);
+  });
+
+  test('Share copies the project’s address', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Share' }));
+    await settle();
+    expect(world.main()).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('waiting and failing', () => {
+  test('items that fail to load keep the head and the views’ bar, the failure in the view’s place, and Retry asks again', async () => {
+    let asked = 0;
+    const world = await open({
+      over: {
+        projectSnapshot: () => {
+          asked += 1;
+          return Promise.reject(new ApiError(500, 'INTERNAL', 'down'));
+        },
+      },
+    });
+    const main = within(world.main());
+    expect(main.getByRole('heading', { level: 1, name: PROJECT.name })).toBeDefined();
+    expect(main.getByRole('tab', { name: 'List' })).toBeDefined();
+    expect(main.getByText('The project could not be loaded')).toBeDefined();
+    const before = asked;
+    await person().click(main.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(asked).toBeGreaterThan(before);
+    await leave(world);
+  });
+
+  test('a project that fails to load says so with Retry; one that is gone says it is not available', async () => {
+    const failing = await open({
+      over: { project: () => Promise.reject(new ApiError(500, 'INTERNAL', 'down')) },
+    });
+    expect(within(failing.main()).getByText('The project could not be loaded')).toBeDefined();
+    await person().click(within(failing.main()).getByRole('button', { name: 'Retry' }));
+    await leave(failing);
+    const gone = await open({
+      over: { project: () => Promise.reject(new ApiError(404, 'PROJECT_NOT_FOUND', 'gone')) },
+    });
+    expect(
+      within(gone.main()).getByRole('heading', { name: 'This project is not available' }),
+    ).toBeDefined();
+    await leave(gone);
+  });
+
+  test('while the project comes, the screen is its skeleton', async () => {
+    const world = await open({ over: { project: () => new Promise(() => undefined) } });
+    expect(world.main().querySelector('[data-screen="project"]')).not.toBeNull();
+    expect(within(world.main()).queryByRole('heading', { level: 1 })).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('somebody else’s write', () => {
+  test('landing between is said beside the row, with their name', async () => {
+    const world = await open({
+      over: {
+        updateWorkItem: (_workspace, itemId, request) =>
+          Promise.resolve({
+            ...recordOf(ITEMS.find((each) => each.id === itemId) ?? item(99)),
+            statusId: request.status ?? TODO,
+            title: 'Raf montajı ve etiket',
+            previousUpdatedBy: IDS.alice,
+          } as ChangedWorkItem),
+      },
+    });
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of/ }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
+    await settle();
+    expect(rowOf(world, 'Raf montajı').textContent).toContain(
+      'Changed by Ayşe Yılmaz meanwhile: title',
+    );
+    await leave(world);
+  });
+
+  test('by somebody unknown is said as changed elsewhere', async () => {
+    const world = await open({
+      over: {
+        updateWorkItem: (_workspace, itemId) =>
+          Promise.resolve({
+            ...recordOf(ITEMS.find((each) => each.id === itemId) ?? item(99)),
+            title: 'Raf montajı ve etiket',
+            previousUpdatedBy: id(555),
+          } as ChangedWorkItem),
+      },
+    });
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of/ }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
+    await settle();
+    expect(rowOf(world, 'Raf montajı').textContent).toContain('Changed elsewhere meanwhile: title');
+    await leave(world);
+  });
+
+  test('a change refused as stale is sent again over theirs when it touched none of their fields, and theirs is said', async () => {
+    let tries = 0;
+    const theirs = {
+      ...must(ITEMS[5]),
+      title: 'Raf montajı ve etiket',
+      updatedBy: IDS.alice,
+      updatedAt: '2026-12-01T08:00:00.000Z',
+    };
+    const world = await open({
+      over: {
+        updateWorkItem: (_workspace, itemId, request) => {
+          tries += 1;
+          if (tries === 1) return Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'stale'));
+          return Promise.resolve({
+            ...recordOf(theirs),
+            statusId: request.status ?? TODO,
+            previousUpdatedBy: null,
+          } as ChangedWorkItem);
+        },
+        workItem: () => Promise.resolve(recordOf(theirs)),
+      },
+    });
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of/ }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
+    await settle();
+    expect(tries).toBe(2);
+    expect(world.main().textContent).toContain(
+      'Ayşe Yılmaz changed the title while you were editing.',
+    );
+    await leave(world);
+  });
+});
+
+describe('the item panel over the List', () => {
+  test('closing the panel gives the keyboard back to the row', async () => {
+    const world = await open({ path: `?item=${id(6)}` });
+    const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');
+    expect(panel).not.toBeNull();
+    await person().click(within(panel ?? document.body).getByRole('button', { name: 'Close' }));
+    // It slides away, and is gone when its slide ends.
+    if (panel !== null) fireEvent.animationEnd(panel);
+    await waitFor(() => {
+      expect(world.here()).not.toContain('item=');
+    });
+    // The view focuses the row a frame or two after it is asked.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toContain('Raf montajı');
+    });
+    await leave(world);
+  });
+});
+
+describe('the people it names', () => {
+  test('somebody the members list leaves out is read by the name the project tells', async () => {
+    const zeynep = { ...aUser('zeynep', id(600)), displayName: 'Zeynep Kaya' };
+    const world = await open({
+      project: { ...PROJECT, people: [zeynep] },
+      items: ITEMS.map((each) => (each.id === id(6) ? { ...each, assigneeId: zeynep.id } : each)),
+    });
+    expect(rowOf(world, 'Raf montajı').textContent).toContain('Zeynep Kaya');
+    await leave(world);
+  });
+});
+
+describe('a project whose container is not a stage', () => {
+  test('offers Add and the container’s name, and New item from its empty state opens the add row', async () => {
+    const epics = {
+      ...PROJECT,
+      types: [
+        { id: STAGE, name: 'Epic', position: 0, glyph: 'epic' as const, contains: true },
+        must(PROJECT.types[1]),
+      ],
+    };
+    const world = await open({ project: epics, items: [] });
+    const main = within(world.main());
+    expect(main.getByRole('button', { name: 'Add Epic' })).toBeDefined();
+    await person().click(must(main.getAllByRole('button', { name: 'New item' }).at(-1)));
+    await settle();
+    expect(main.getByRole('button', { name: 'Type of the new item: Task' })).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('the Board, further', () => {
+  test('a card’s menu opens it and copies its link; a click opens it, a drag let go where it began does not move it', async () => {
+    const world = await open({ path: '?view=board' });
+    await person().click(within(world.main()).getByRole('button', { name: 'More for IZM-6' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Copy link' }));
+    await settle();
+    await person().click(within(world.main()).getByRole('button', { name: 'More for IZM-6' }));
+    await person().click(await world.view.findByRole('menuitem', { name: /^Open/ }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    const card = within(world.main()).getByRole('listitem', {
+      name: 'IZM-4 Tadilat firması seçimi',
+    });
+    await person().click(card);
+    await settle();
+    expect(world.here()).toContain(`item=${id(4)}`);
+    // Pressed and dragged, then let go off every column: it settles back, nothing is sent.
+    fireEvent.pointerDown(card, { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
+    await act(async () => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 5000, clientY: 5000 }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      window.dispatchEvent(new MouseEvent('pointerup', { clientX: 5000, clientY: 5000 }));
+      await Promise.resolve();
+    });
+    await settle();
+    fireEvent.click(card);
+    fireEvent.animationEnd(card);
+    // A drag Escape lets go of.
+    fireEvent.pointerDown(card, { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
+    await act(async () => {
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 60, clientY: 60 }));
+      await Promise.resolve();
+    });
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+
+  test('a column’s Add item that is refused says why, and Escape closes it', async () => {
+    const world = await open({
+      path: '?view=board',
+      over: { createWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) },
+    });
+    const adds = within(world.main()).getAllByRole('button', { name: 'Add item' });
+    await person().click(must(adds[0]));
+    await settle();
+    const field = within(world.main()).getByRole('textbox', { name: 'New item title' });
+    await person().type(field, 'Etiket{Enter}');
+    await settle();
+    expect(await world.view.findByText(/^The item couldn’t be added\./)).toBeDefined();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    await settle();
+    expect(within(world.main()).queryByRole('textbox', { name: 'New item title' })).toBeNull();
+    await leave(world);
+  });
+
+  test('a refused move is said and the card moves back', async () => {
+    const world = await open({
+      path: '?view=board',
+      over: {
+        updateWorkItem: () => Promise.reject(new ApiError(409, 'STAGE_HAS_OPEN_ITEMS', 'open')),
+      },
+    });
+    act(() => {
+      within(world.main()).getByRole('listitem', { name: 'IZM-4 Tadilat firması seçimi' }).focus();
+    });
+    await person().keyboard('3');
+    await settle();
+    // Said in a toast, as it starts back (and to a screen reader).
+    expect((await world.view.findAllByText('Finish its sub-items first.')).length).toBeGreaterThan(
+      0,
+    );
+    fireEvent.animationEnd(
+      within(world.main()).getByRole('listitem', { name: 'IZM-4 Tadilat firması seçimi' }),
+    );
+    await settle();
+    await leave(world);
+  });
+
+  test('a long column is drawn in a window, and its cards are walked and opened there too', async () => {
+    const many = [
+      ...ITEMS,
+      ...Array.from({ length: 210 }, (_, at) =>
+        item(100 + at, { parentId: id(2), depth: 2, title: `Koli ${String(at + 1)}` }),
+      ),
+    ];
+    const world = await open({ path: `?view=board&item=${id(150)}`, items: many });
+    expect(world.main().querySelector('[role="grid"], [role="treegrid"]')).not.toBeNull();
+    const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');
+    await person().click(within(panel ?? document.body).getByRole('button', { name: 'Close' }));
+    if (panel !== null) fireEvent.animationEnd(panel);
+    await settle();
+    expect(world.here()).not.toContain('item=');
+    await leave(world);
+  });
+});

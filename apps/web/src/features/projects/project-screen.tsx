@@ -489,39 +489,6 @@ const ProjectScreen = ({
     [changes, client, describe, allItems, members, note, shape, t, workspace.id],
   );
 
-  // A move under another item (the panel's Move under) is said in a toast with its Undo, as the design says every move.
-  const { show } = useWorkToast();
-  const changeOrMove: ItemChange = useCallback(
-    (item, shown, request) => {
-      change(item, shown, request);
-      if (shape === undefined || request.parentId === undefined) return;
-      const parent =
-        request.parentId === null
-          ? undefined
-          : (allItems ?? []).find((each) => each.id === request.parentId);
-      const key = itemKeyOf(shape.key, item.number);
-      const was = item.parentId;
-      show({
-        glyph: 'check',
-        message:
-          parent === undefined
-            ? t('projects.work.movedTop', { key })
-            : t('projects.work.movedUnder', {
-                key,
-                parent: `${itemKeyOf(shape.key, parent.number)} ${parent.title}`,
-              }),
-        actionLabel: t('projects.board.undo'),
-        onAction: (): void => {
-          change(
-            { ...item, parentId: request.parentId ?? null },
-            { parentId: was },
-            { parentId: was },
-          );
-        },
-      });
-    },
-    [change, shape, allItems, show, t],
-  );
   const rights = useWorkRights(shape);
   // The people the project names, as members: a guest's members list holds only the people of their conversations, and
   // the project's answer names the rest (its leads and assignees), so they are read by name and not as former members.
@@ -563,7 +530,7 @@ const ProjectScreen = ({
             open: (itemId): void => {
               go({ [ITEM_PARAM]: itemId });
             },
-            change: changeOrMove,
+            change,
             rights,
             ...(containerType === undefined
               ? {}
@@ -595,7 +562,7 @@ const ProjectScreen = ({
       sort,
       openId,
       go,
-      changeOrMove,
+      change,
       rights,
       containerType,
       notes,

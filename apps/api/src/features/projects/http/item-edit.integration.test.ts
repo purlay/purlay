@@ -346,3 +346,61 @@ describe('integration: the people a project names', () => {
     });
   });
 });
+
+describe('integration: who makes a container (decision 4)', () => {
+  test('the project’s lead, an owner or an admin makes a stage; another member is refused with 403 and nothing is made', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', ali: 'admin', bob: 'member', cem: 'member' });
+      const [ada, ali, bob, cem] = ['ada', 'ali', 'bob', 'cem'].map((name) => person(w, name)) as [
+        SignedInUser,
+        SignedInUser,
+        SignedInUser,
+        SignedInUser,
+      ];
+      const project = (
+        await call('POST', w.projects, ada, {
+          templateId: 'staged-delivery',
+          name: 'Kurulum',
+          leadId: bob.userId,
+        })
+      ).body as ProjectDetail;
+      const stageType = project.types.find((type) => type.contains)?.id;
+      const taskType = project.types.find((type) => !type.contains)?.id;
+      if (stageType === undefined || taskType === undefined) throw new Error('no shape');
+      const stageBy = async (who: SignedInUser): Promise<Answer> =>
+        await call('POST', w.items, who, {
+          title: 'Ek aşama',
+          projectId: project.id,
+          typeId: stageType,
+        });
+
+      const refused = await stageBy(cem);
+      expect({ status: refused.status, code: errorOf(refused).code }).toEqual({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      for (const who of [bob, ada, ali]) expect((await stageBy(who)).status).toBe(201);
+      // A task is any member's to make.
+      expect(
+        (
+          await call('POST', w.items, cem, {
+            title: 'Görev',
+            projectId: project.id,
+            typeId: taskType,
+          })
+        ).status,
+      ).toBe(201);
+      const stages = await db
+        .selectFrom('work_items')
+        .select('created_by')
+        .where('project_id', '=', project.id)
+        .where('type_id', '=', stageType)
+        .where('title', '=', 'Ek aşama')
+        .execute();
+      expect(stages.map((row) => row.created_by).sort()).toEqual(
+        [bob.userId, ada.userId, ali.userId].sort(),
+      );
+    });
+  });
+});

@@ -2513,7 +2513,8 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         const project = await aShapedProject(call, w, ada);
         const projectPath = `/api/workspaces/${w.id}/projects/${project.id}`;
         expect((await call('PATCH', projectPath, ada, { leadId: lea.userId })).status).toBe(200);
-        const stage = await make(call, w, bob, {
+        // Made by the lead: a stage is the lead's, an admin's or the owner's to make (decision 4).
+        const stage = await make(call, w, lea, {
           title: 'Stage',
           projectId: project.id,
           typeId: typeNamed(project, 'Stage'),
@@ -2650,7 +2651,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       });
     });
 
-    test('a stage made done is a gate passed: only the project’s lead, an admin or the owner makes one; an open one, or a done task, is anybody’s', async () => {
+    test('a stage made done is a gate passed: only the project’s lead, an admin or the owner makes one, an open one too; a done task is anybody’s', async () => {
       await withRollback(async (db) => {
         const call = caller(db);
         const w = await aWorkspace(db, {
@@ -2689,15 +2690,14 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         for (const who of [lea, dee, ada]) {
           expect((await call('POST', w.path, who, doneStage('Done'))).status).toBe(201);
         }
-        expect(
-          (
-            await call('POST', w.path, bob, {
-              title: 'Open stage',
-              projectId: project.id,
-              typeId: typeNamed(project, 'Stage'),
-            })
-          ).status,
-        ).toBe(201);
+        // An open stage is the lead's too (decision 4): another member is refused it.
+        const openStage = {
+          title: 'Open stage',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        };
+        expect((await call('POST', w.path, bob, openStage)).status).toBe(403);
+        expect((await call('POST', w.path, lea, openStage)).status).toBe(201);
         expect(
           (
             await call('POST', w.path, bob, {

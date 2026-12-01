@@ -12,7 +12,12 @@ import {
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { MAKE_DONE_REFUSAL, requireGatekeeper, requireOpenParent } from './gate';
+import {
+  MAKE_CONTAINER_REFUSAL,
+  MAKE_DONE_REFUSAL,
+  requireGatekeeper,
+  requireOpenParent,
+} from './gate';
 import { invalid, type ItemRow, type Place } from './item-row';
 import { lockWorkspace } from './lock-order';
 import { heightOf, isInBranch, moveTarget, type BranchItem, type Destination } from './move';
@@ -191,8 +196,14 @@ export const placeOfNew = async (
     input.statusId === undefined
       ? firstStatusOf(shape, 'open')
       : statusOf(shape, input.statusId, 'statusId');
-  if (type.contains && status.category === 'done')
-    await requireGatekeeper(transaction, context, permissions, shape.projectId, MAKE_DONE_REFUSAL);
+  if (type.contains)
+    await requireGatekeeper(
+      transaction,
+      context,
+      permissions,
+      shape.projectId,
+      status.category === 'done' ? MAKE_DONE_REFUSAL : MAKE_CONTAINER_REFUSAL,
+    );
   const depth =
     input.parentId === undefined
       ? 1

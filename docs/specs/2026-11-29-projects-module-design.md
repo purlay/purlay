@@ -406,6 +406,7 @@ All routes sit under `/api/workspaces/:workspaceId/`, are in the manifest's `rou
 | See every project and item | every member; a guest whose access names `projects` | the guard (`membershipReachesModule`) |
 | Create a project, edit any project's fields (but its lead), types and statuses; create and edit items | any member | D-254 §2 |
 | Change a project's lead | the current lead, or an admin or owner (`projects.close-any-stage`) | **Call:** otherwise any member could make themselves lead and pass a gate; at creation the creator names the lead |
+| Make a container (a stage, an epic, a milestone) | the project's lead, or whoever holds `projects.close-any-stage` (admin and owner); with no lead, only the latter | **Call (decision 4, 2026-12-01):** a container shapes the plan its gates are passed on; there is no change of an item's type, so making one is the only door |
 | Close or reopen a container (pass a gate) | the project's lead, or whoever holds `projects.close-any-stage` (admin and owner); with no lead, only the latter | **Call:** a gate is a sign-off, so it is restricted; reopening is symmetrical |
 | Delete an item | its creator, or `projects.delete-any` (admin) | D-254 §2, renamed from `issues.delete-any` |
 | Delete a project | its creator or lead, or `projects.delete-any` | |

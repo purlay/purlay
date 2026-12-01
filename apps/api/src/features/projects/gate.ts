@@ -56,6 +56,9 @@ export const PROJECTS_CLOSE_ANY_STAGE = 'projects.close-any-stage';
 const CLOSE_REFUSAL = 'Only the project’s lead, or an owner or an admin, can close or reopen this.';
 export const MAKE_DONE_REFUSAL =
   'Only the project’s lead, or an owner or an admin, can make this done.';
+/** Decision 4: a container shapes the project's plan, so making one is the gatekeeper's, as passing it is. */
+export const MAKE_CONTAINER_REFUSAL =
+  'Only the project’s lead, or an owner or an admin, can add a stage, an epic or a milestone.';
 const MOVE_REFUSAL =
   'Only the lead of the project it leaves and of the one it enters, or an owner or an admin, can move this.';
 

@@ -52,12 +52,12 @@ export const CORE_IMPORTS_OF_MODULES = [
     to: 'features/chat/search/use-operators.ts',
     reason: 'the palette reads the search operators typed into it, the way the search screen does',
   },
-  ...['inbox/inbox-link', 'sidebar/open-questions-link'].map((file) => ({
+  {
     from: 'features/shell/rail.tsx',
-    to: `features/chat/${file}.tsx`,
+    to: 'features/chat/inbox/inbox-link.tsx',
     reason:
-      'a rail entry that is more than a link (the inbox\u2019s dot and panel, the open-questions count) draws itself, by route, in the shell\u2019s first frame (`MODULES.md` \u00a76)',
-  })),
+      'a rail entry that is more than a link (the inbox\u2019s count) draws itself, by route, in the shell\u2019s first frame (`MODULES.md` \u00a76)',
+  },
   ...['composer/uploads', 'saved/save-toggle'].map((file) => ({
     from: 'features/shell/shell.tsx',
     to: `features/chat/${file}.tsx`,

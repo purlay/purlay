@@ -109,8 +109,8 @@ describe('the shell across a change between the core’s routes and a module’s
       api: aSignedInApi(),
     });
     const sidebar = await findByRole('complementary', { name: 'Workspace' });
-    await person().click(await findByRole('link', { name: 'Open questions' }));
-    expect(await findByRole('heading', { level: 1, name: /Open questions/ })).toBeDefined();
+    await person().click(await findByRole('link', { name: 'Saved' }));
+    expect(await findByRole('heading', { level: 1, name: /Saved/ })).toBeDefined();
     // The same element, not an equal one: a shell built again would have closed a menu opened on it.
     expect(getByRole('complementary', { name: 'Workspace' }) === sidebar).toBe(true);
   });

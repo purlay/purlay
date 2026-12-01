@@ -404,3 +404,53 @@ describe('integration: who makes a container (decision 4)', () => {
     });
   });
 });
+
+describe('integration: a comment edited to name somebody new', () => {
+  test('tells only the person newly mentioned, once, and makes them follow the item', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member', cem: 'member' });
+      const [ada, bob, cem] = ['ada', 'bob', 'cem'].map((name) => person(w, name)) as [
+        SignedInUser,
+        SignedInUser,
+        SignedInUser,
+      ];
+      const item = (await call('POST', w.items, ada, { title: 'Salon' })).body as WorkItem;
+      const comment = (
+        await call('POST', `${w.items}/${item.id}/comments`, ada, {
+          body: `<@${bob.userId}> bakar mısınız?`,
+        })
+      ).body as WorkItemComment;
+      const mentionsOf = async (userId: string): Promise<number> =>
+        (
+          await db
+            .selectFrom('inbox_entries')
+            .select('id')
+            .where('subject_id', '=', item.id)
+            .where('user_id', '=', userId)
+            .where('kind', '=', 'work_item_mentioned')
+            .execute()
+        ).length;
+      expect([await mentionsOf(bob.userId), await mentionsOf(cem.userId)]).toEqual([1, 0]);
+
+      const edited = await call(
+        'PATCH',
+        `/api/workspaces/${w.id}/work-item-comments/${comment.id}`,
+        ada,
+        {
+          body: `<@${bob.userId}> ve <@${cem.userId}> bakar mısınız?`,
+        },
+      );
+      expect(edited.status).toBe(200);
+      // Bob was told already; Cem is told now, once.
+      expect([await mentionsOf(bob.userId), await mentionsOf(cem.userId)]).toEqual([1, 1]);
+      const follows = await db
+        .selectFrom('work_item_followers')
+        .select('user_id')
+        .where('item_id', '=', item.id)
+        .where('user_id', '=', cem.userId)
+        .execute();
+      expect(follows).toHaveLength(1);
+    });
+  });
+});

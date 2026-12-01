@@ -313,6 +313,7 @@ describe("where each module's code is", () => {
     expect(sources['projects']).toEqual([
       'features/projects/conflict.ts',
       'features/projects/edit-project-dialog.tsx',
+      'features/projects/estimate.ts',
       'features/projects/follow-button.tsx',
       'features/projects/health-words.ts',
       'features/projects/health.tsx',

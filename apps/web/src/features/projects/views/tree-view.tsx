@@ -24,6 +24,7 @@ import {
   type ItemTree,
   type SnapshotItem,
   type TreeRow,
+  updateTree,
 } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
@@ -56,7 +57,7 @@ import {
 import { isContainer, stageType, useExpanded } from '../project-work';
 import { useProjectsApi } from '../projects-api';
 import { titleProblem } from '../work-item-text';
-import type { ProjectViewProps, ProjectWork } from './project-views';
+import type { Note, ProjectViewProps, ProjectWork } from './project-views';
 import { Assignee, StatusMenu, lookOf, tokenPixels } from './row-parts';
 
 /** At most this many items, a project never opened here starts with its top level open. */
@@ -223,10 +224,23 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const density = useDensity();
   const phone = usePhone();
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
-  const tree = useMemo(
-    () => buildTree(work.items, work.sort, collator.compare),
-    [work.items, work.sort, collator],
-  );
+  // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
+  // change at 5 000 items sorts nothing again. Kept beside the items it was built from, for the next change to compare with.
+  const built = useRef<{
+    readonly items: readonly SnapshotItem[];
+    readonly sort: typeof work.sort;
+    readonly compare: Intl.Collator['compare'];
+    readonly tree: ItemTree;
+  } | null>(null);
+  const tree = useMemo(() => {
+    const was = built.current;
+    const next =
+      was !== null && was.sort === work.sort && was.compare === collator.compare
+        ? updateTree(was, work.items, work.sort, collator.compare)
+        : buildTree(work.items, work.sort, collator.compare);
+    built.current = { items: work.items, sort: work.sort, compare: collator.compare, tree: next };
+    return next;
+  }, [work.items, work.sort, collator]);
   const { expanded, toggle } = useExpanded(work.project.id, () =>
     work.items.length > OPEN_AT_FIRST_UP_TO
       ? []
@@ -285,10 +299,10 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
 
   // Selection: the chosen items, by id, kept only while they are still shown.
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const shownIds = useMemo(() => new Set(work.items.map((item) => item.id)), [work.items]);
+  // Read through the tree's map of the shown items, so a change of one item does not set apart five thousand ids again.
   const selected = useMemo(
-    () => new Set([...chosen].filter((id) => shownIds.has(id))),
-    [chosen, shownIds],
+    () => new Set([...chosen].filter((id) => tree.byId.has(id))),
+    [chosen, tree],
   );
   const choose = (id: string): void => {
     setChosen((was) => {
@@ -351,13 +365,30 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         ? t('projects.work.addStage')
         : t('projects.work.addContainer', { type: container.name });
 
-  // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data.
-  const latest = useRef({ choose, open, measure, copy, linkOf, t });
-  latest.current = { choose, open, measure, copy, linkOf, t };
+  // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data
+  // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
+  // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
+  const latest = useRef({ choose, open, measure, copy, linkOf, t, work });
+  latest.current = { choose, open, measure, copy, linkOf, t, work };
+  const rowWork = useMemo(
+    (): ProjectWork => ({
+      ...latest.current.work,
+      change: (item, shown, request): void => {
+        latest.current.work.change(item, shown, request);
+      },
+      open: (itemId): void => {
+        latest.current.work.open(itemId);
+      },
+      movedBack: (itemId): void => {
+        latest.current.work.movedBack(itemId);
+      },
+    }),
+    // What a row reads of the work, and nothing else, draws the rows again.
+    [work.project, work.members, work.today, work.rights],
+  );
   const rowContext = useMemo(
     (): RowContext => ({
-      work,
-      tree,
+      work: rowWork,
       reduced,
       me: user.id,
       inner: inner,
@@ -376,13 +407,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           latest.current.t('projects.head.linkCopied'),
         );
       },
-      keyOf: (item) => itemKeyOf(work.project.key, item.number),
+      keyOf: (item) => itemKeyOf(rowWork.project.key, item.number),
       askDelete: (id): void => {
         setChosen(new Set([id]));
         setDeleting(true);
       },
     }),
-    [work, tree, reduced, user.id],
+    [rowWork, reduced, user.id],
   );
 
   const [deleting, setDeleting] = useState(false);
@@ -724,6 +755,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
               >
                 <RowBody
                   line={line}
+                  under={tree.children.get(item.id) ?? NO_ITEMS}
+                  noted={work.notes.get(item.id)}
+                  movingBack={work.movingBack.has(item.id)}
                   opened={opened}
                   isChosen={isChosen}
                   anySelected={selected.size > 0}
@@ -774,8 +808,8 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
 
 /** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
 interface RowContext {
+  /** The work as every row reads it alike: its shape, people, day and rights; its changes are the screen's latest. */
   readonly work: ProjectWork;
-  readonly tree: ItemTree;
   readonly reduced: boolean;
   readonly me: string;
   readonly inner: { readonly current: Map<string, HTMLElement> };
@@ -787,34 +821,61 @@ interface RowContext {
   readonly askDelete: (id: string) => void;
 }
 
-/**
- * A row's cells (memoised): drawn again when its line, its choice, its opening or the shared context changes, never because
- * the list scrolled (D-366 performance gate: the window re-renders its rows on every scroll).
- */
-const RowBody = memo(function RowBody({
-  line,
-  opened,
-  isChosen,
-  anySelected,
-  stop,
-  ctx,
-}: {
+const NO_ITEMS: readonly SnapshotItem[] = [];
+
+interface RowBodyProps {
   readonly line: Line & { kind: 'item' };
+  /** The items directly under it, as the tree holds them: the same list until one of them changes. */
+  readonly under: readonly SnapshotItem[];
+  readonly noted: Note | undefined;
+  readonly movingBack: boolean;
   readonly opened: boolean;
   readonly isChosen: boolean;
   readonly anySelected: boolean;
   readonly stop: 0 | -1;
   readonly ctx: RowContext;
-}): React.JSX.Element {
+}
+
+/** The same row, whatever new line object a change of another item made for it. */
+const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
+  a.line.item === b.line.item &&
+  a.line.level === b.line.level &&
+  a.line.depth === b.line.depth &&
+  a.line.last === b.line.last &&
+  a.line.hasChildren === b.line.hasChildren &&
+  a.line.expanded === b.line.expanded &&
+  a.line.overdueBelow === b.line.overdueBelow &&
+  a.under === b.under &&
+  a.noted === b.noted &&
+  a.movingBack === b.movingBack &&
+  a.opened === b.opened &&
+  a.isChosen === b.isChosen &&
+  a.anySelected === b.anySelected &&
+  a.stop === b.stop &&
+  a.ctx === b.ctx;
+
+/**
+ * A row's cells (memoised): drawn again when its own item, line, note, choice or opening changes, or what every row shares,
+ * never because the list scrolled or another item changed (D-366 performance gate: a status change at 5 000 items).
+ */
+const RowBody = memo(function RowBody({
+  line,
+  under: children,
+  noted,
+  movingBack,
+  opened,
+  isChosen,
+  anySelected,
+  stop,
+  ctx,
+}: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
-  const { work, tree, reduced, inner, choose, open, measure, keyOf } = ctx;
+  const { work, reduced, inner, choose, open, measure, keyOf } = ctx;
   const { item } = line;
   const due = item.dueOn;
   const overdue = item.state === 'open' && due !== null && due < work.today;
-  const noted = work.notes.get(item.id);
   const done = item.state === 'done';
   const key = keyOf(item);
-  const children = tree.children.get(item.id) ?? [];
   const childrenDone = children.filter((child) => child.state === 'done').length;
   return (
     <div
@@ -823,7 +884,7 @@ const RowBody = memo(function RowBody({
         else inner.current.set(item.id, element);
       }}
       onAnimationEnd={() => {
-        if (work.movingBack.has(item.id)) work.movedBack(item.id);
+        if (movingBack) work.movedBack(item.id);
       }}
       className={cn(
         'relative flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard max-phone:items-start max-phone:py-2-5',
@@ -832,7 +893,7 @@ const RowBody = memo(function RowBody({
           : isChosen
             ? 'bg-table-selected hover:bg-table-selected-hover'
             : 'hover:bg-table-hover',
-        work.movingBack.has(item.id) && movementClass('move-back', reduced),
+        movingBack && movementClass('move-back', reduced),
       )}
     >
       <div role="gridcell" className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}>
@@ -1081,7 +1142,14 @@ const RowBody = memo(function RowBody({
         role="gridcell"
         className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-0')}
       >
-        <StatusMenu work={work} item={item} tabIndex={stop} onBeforeChange={measure} />
+        <StatusMenu
+          work={work}
+          item={item}
+          tabIndex={stop}
+          // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
+          // happen forces the page's layout in the change's own task (D-366's budget).
+          {...(work.grouping === 'status' ? { onBeforeChange: measure } : {})}
+        />
       </div>
       <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
         <Assignee work={work} item={item} named />
@@ -1114,7 +1182,7 @@ const RowBody = memo(function RowBody({
       </div>
     </div>
   );
-});
+}, sameRow);
 
 /** Whether the window is a phone's (≤720px), where a row is two lines: its title, then its due date and face. */
 const usePhone = (): boolean => {

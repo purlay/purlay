@@ -79,6 +79,10 @@ export const StatusMenu = ({
       align="start"
       open={open}
       onOpenChange={setOpen}
+      // Not modal: a modal menu locks the page's scroll and pointer on the body, and lifting that as it closes restyles the
+      // whole page in the same task as the change it carries (measured at 5 000 items, D-366's budget). The menu still
+      // closes on Escape and on a press outside, and gives focus back to its pill.
+      modal={false}
       label={t('projects.work.status')}
       onKeyDown={(event) => {
         // A status's number chooses it, as the menu shows beside each.

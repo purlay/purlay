@@ -93,6 +93,109 @@ export const buildTree = (
   return { byId, roots, children };
 };
 
+/** How many changed items an overlay holds before it is folded into a map of its own. */
+const OVERLAY_MAX = 64;
+
+/**
+ * The items by id after a change: the map they were in, with the changed ones laid over it, read as one map, so a change of
+ * one item does not copy five thousand entries. Folded into a plain map once it holds many changes.
+ */
+class OverlayMap implements ReadonlyMap<string, SnapshotItem> {
+  readonly #base: ReadonlyMap<string, SnapshotItem>;
+  readonly #over: ReadonlyMap<string, SnapshotItem>;
+  constructor(base: ReadonlyMap<string, SnapshotItem>, over: ReadonlyMap<string, SnapshotItem>) {
+    this.#base = base;
+    this.#over = over;
+  }
+  static over(
+    base: ReadonlyMap<string, SnapshotItem>,
+    changed: readonly SnapshotItem[],
+  ): ReadonlyMap<string, SnapshotItem> {
+    const root = base instanceof OverlayMap ? base.#base : base;
+    const over = new Map(base instanceof OverlayMap ? base.#over : []);
+    for (const item of changed) over.set(item.id, item);
+    if (over.size <= OVERLAY_MAX) return new OverlayMap(root, over);
+    const folded = new Map(root);
+    for (const [id, item] of over) folded.set(id, item);
+    return folded;
+  }
+  get size(): number {
+    return this.#base.size;
+  }
+  get(id: string): SnapshotItem | undefined {
+    return this.#over.get(id) ?? this.#base.get(id);
+  }
+  has(id: string): boolean {
+    return this.#base.has(id);
+  }
+  *entries(): MapIterator<[string, SnapshotItem]> {
+    for (const [id, item] of this.#base) yield [id, this.#over.get(id) ?? item];
+  }
+  *keys(): MapIterator<string> {
+    yield* this.#base.keys();
+  }
+  *values(): MapIterator<SnapshotItem> {
+    for (const [, item] of this.entries()) yield item;
+  }
+  [Symbol.iterator](): MapIterator<[string, SnapshotItem]> {
+    return this.entries();
+  }
+  forEach(
+    each: (value: SnapshotItem, key: string, map: ReadonlyMap<string, SnapshotItem>) => void,
+  ): void {
+    for (const [id, item] of this.entries()) each(item, id, this);
+  }
+}
+
+/** Whether a change of an item can move it in the tree under a sort: its parent, or what the sort reads. */
+const placedAlike = (a: SnapshotItem, b: SnapshotItem, sort: TreeSort): boolean => {
+  if (a.parentId !== b.parentId || a.number !== b.number) return false;
+  if (sort === 'due') return a.dueOn === b.dueOn;
+  if (sort === 'start') return a.startsOn === b.startsOn;
+  if (sort === 'title') return a.title === b.title;
+  if (sort === 'remaining') return remainingOf(a) === remainingOf(b);
+  return true;
+};
+
+/**
+ * The tree after a change, built again only where it must be (D-366's budget: a status change at 5 000 items): when the items
+ * are the same ones, in the same order, and none changed its parent or what the sort reads — a status, an assignee, a due day
+ * under another sort — every list keeps its order, and only the lists holding a changed item are copied with it in its place.
+ * Anything else (an item added, removed or moved, a key the sort reads) is the tree built anew.
+ */
+export const updateTree = (
+  previous: { readonly items: readonly SnapshotItem[]; readonly tree: ItemTree },
+  items: readonly SnapshotItem[],
+  sort: TreeSort,
+  compareTitles: CompareTitles,
+): ItemTree => {
+  if (items === previous.items) return previous.tree;
+  if (items.length !== previous.items.length) return buildTree(items, sort, compareTitles);
+  const replaced: SnapshotItem[] = [];
+  for (const [at, item] of items.entries()) {
+    const was = previous.items[at];
+    if (was === item) continue;
+    if (was?.id !== item.id || !placedAlike(was, item, sort))
+      return buildTree(items, sort, compareTitles);
+    replaced.push(item);
+  }
+  if (replaced.length === 0) return previous.tree;
+  const byId = OverlayMap.over(previous.tree.byId, replaced);
+  const children = new Map(previous.tree.children);
+  let roots = previous.tree.roots;
+  const swapIn = (list: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] =>
+    list.map((each) => (each.id === item.id ? item : each));
+  for (const item of replaced) {
+    const siblings = item.parentId === null ? undefined : children.get(item.parentId);
+    if (item.parentId !== null && siblings !== undefined) {
+      children.set(item.parentId, swapIn(siblings, item));
+    } else {
+      roots = swapIn(roots, item);
+    }
+  }
+  return { byId, roots, children };
+};
+
 /** The open items under a parent, at both levels below it, whose due day is before `today` (the viewer's own). */
 export const overdueBelow = (tree: ItemTree, parentId: string, today: string): number => {
   let overdue = 0;
@@ -123,6 +226,19 @@ export const flattenTree = (
   today: string,
 ): TreeRow[] => {
   const rows: TreeRow[] = [];
+  // Each branch's overdue count once, from its children's: the whole tree in one pass, not each parent walking its branch again.
+  const below = new Map<string, number>();
+  const overdueUnder = (id: string): number => {
+    const known = below.get(id);
+    if (known !== undefined) return known;
+    let count = 0;
+    for (const child of tree.children.get(id) ?? []) {
+      if (child.state === 'open' && child.dueOn !== null && child.dueOn < today) count += 1;
+      count += overdueUnder(child.id);
+    }
+    below.set(id, count);
+    return count;
+  };
   const visit = (item: SnapshotItem, level: number): void => {
     const children = tree.children.get(item.id) ?? [];
     const open = expanded.has(item.id);
@@ -131,7 +247,7 @@ export const flattenTree = (
       level,
       hasChildren: children.length > 0,
       expanded: open && children.length > 0,
-      overdueBelow: children.length === 0 ? 0 : overdueBelow(tree, item.id, today),
+      overdueBelow: children.length === 0 ? 0 : overdueUnder(item.id),
     });
     if (!open) return;
     for (const child of children) visit(child, level + 1);

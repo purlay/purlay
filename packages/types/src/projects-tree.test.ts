@@ -7,6 +7,7 @@ import {
   groupItems,
   overdueBelow,
   remainingOf,
+  updateTree,
   type TreeSort,
 } from './projects-tree';
 
@@ -222,5 +223,95 @@ describe('groups across the levels', () => {
       [id(1), ['İş 1', 'ışık testi', 'İş 2']],
       [null, ['Iğdır kurulumu', 'Alt iş']],
     ]);
+  });
+});
+
+/** A tree as plain data: its items by id in order, its roots and every list of children. */
+const plain = (tree: ReturnType<typeof buildTree>): unknown => ({
+  byId: [...tree.byId],
+  size: tree.byId.size,
+  roots: tree.roots,
+  children: [...tree.children],
+});
+
+describe('a tree drawn again after a change', () => {
+  // A stage › two tasks › a sub-task; a second stage › one task.
+  const before = [
+    item(1),
+    item(2, { parentId: id(1), depth: 2, dueOn: '2026-12-05' }),
+    item(3, { parentId: id(1), depth: 2, dueOn: '2026-12-01' }),
+    item(4, { parentId: id(2), depth: 3 }),
+    item(5),
+    item(6, { parentId: id(5), depth: 2 }),
+  ];
+  const changed = (n: number, over: Partial<SnapshotItem>): SnapshotItem[] =>
+    before.map((each) => (each.id === id(n) ? { ...each, ...over } : each));
+
+  test('a change that moves nothing keeps the order: only the changed item’s place is new, every other list is the one it was', () => {
+    const was = buildTree(before, 'due', turkish);
+    const next = changed(3, { statusId: 'status-done', state: 'done', assigneeId: 'someone' });
+    const tree = updateTree({ items: before, tree: was }, next, 'due', turkish);
+    expect(plain(tree)).toEqual(plain(buildTree(next, 'due', turkish)));
+    expect(tree.roots).toBe(was.roots);
+    expect(tree.children.get(id(5))).toBe(was.children.get(id(5)));
+    expect(tree.children.get(id(2))).toBe(was.children.get(id(2)));
+    expect(tree.children.get(id(1))).not.toBe(was.children.get(id(1)));
+    expect(tree.byId.get(id(3))?.state).toBe('done');
+  });
+
+  test('a change of what the sort reads, of the parent, or of which items there are is a tree built anew', () => {
+    const was = buildTree(before, 'due', turkish);
+    for (const next of [
+      changed(3, { dueOn: '2026-12-09' }),
+      changed(4, { parentId: id(3) }),
+      before.slice(0, -1),
+      [...before, item(7, { parentId: id(5), depth: 2 })],
+      before.toReversed(),
+    ]) {
+      expect(updateTree({ items: before, tree: was }, next, 'due', turkish)).toEqual(
+        buildTree(next, 'due', turkish),
+      );
+    }
+    // By title, a renamed item may move; by remaining, a finished one does.
+    const byTitle = buildTree(before, 'title', turkish);
+    const renamed = changed(2, { title: 'Aaa' });
+    expect(updateTree({ items: before, tree: byTitle }, renamed, 'title', turkish)).toEqual(
+      buildTree(renamed, 'title', turkish),
+    );
+    const byRemaining = buildTree(before, 'remaining', turkish);
+    const finished = changed(2, { state: 'done' });
+    expect(
+      updateTree({ items: before, tree: byRemaining }, finished, 'remaining', turkish),
+    ).toEqual(buildTree(finished, 'remaining', turkish));
+  });
+
+  test('change after change reads as the tree built anew, however many changes have been laid over it', () => {
+    // A hundred items, each changed in turn: past 64 changes the overlay is folded into a map of its own.
+    let items: readonly SnapshotItem[] = Array.from({ length: 100 }, (_, at) =>
+      at < 10 ? item(at + 1) : item(at + 1, { parentId: id((at % 10) + 1), depth: 2 }),
+    );
+    let tree = buildTree(items, 'created', turkish);
+    for (let turn = 0; turn < 150; turn += 1) {
+      const n = (turn % 100) + 1;
+      const next = items.map((each) =>
+        each.id === id(n) ? { ...each, statusId: `status-${String(turn)}` } : each,
+      );
+      tree = updateTree({ items, tree }, next, 'created', turkish);
+      items = next;
+    }
+    const built = buildTree(items, 'created', turkish);
+    expect(plain(tree)).toEqual(plain(built));
+    expect([...tree.byId.keys()]).toEqual([...built.byId.keys()]);
+    expect([...tree.byId.values()]).toEqual([...built.byId.values()]);
+    const seen: string[] = [];
+    tree.byId.forEach((value, key) => seen.push(`${key}:${value.statusId}`));
+    expect(seen).toEqual([...built.byId].map(([key, value]) => `${key}:${value.statusId}`));
+    expect(tree.byId.has(id(1))).toBe(true);
+    expect(tree.byId.has('nobody')).toBe(false);
+  });
+
+  test('nothing changed is the same tree', () => {
+    const was = buildTree(before, 'created', turkish);
+    expect(updateTree({ items: before, tree: was }, before, 'created', turkish)).toBe(was);
   });
 });

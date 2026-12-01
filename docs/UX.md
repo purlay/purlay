@@ -37,29 +37,35 @@ for no benefit at this size; what the person arranges about the sidebar is what 
 
 ```
  ┌────┬──────────────────┬────────────────────────────────────────────────┬─────────┐
- │    │                  │ # api  Backend API…     (Feed)(Questions 3) ⍟ │         │
- │ ▢  │ AE Acme Eng…   ⌄ │────────────────────────────────────────────────│ members │
- │    │ ⌕ Search… ⌘K     │ Today ──────────────────────────────           │ (opt.)  │
- │    │ Channels         │ (SC) Sarah Chen  09:14                         │         │
- │ ✉• │  # api           │      Here's the updated session hook…          │  200px  │
- │ ?3 │  # deploys    2  │      ┌ ts · 14 lines ──────────── Copy ┐       │         │
- │ ⌕  │ People           │      └─────────────────────────────────┘       │         │
- │    │  (SC) Sarah Chen │ ┌──────────────────────────────────────┐       │         │
- │    │ (DÖ) you       ⚙ │ └────────────────────────────────── ➤ ┘       │         │
+ │ ▢  │ AE Acme Eng…   ⌄ │ # api  Backend API…     (Feed)(Questions 3) ⍟ │         │
+ │ ▤  │ ⌕ Search… ⌘K     │────────────────────────────────────────────────│ members │
+ │ ── │ ? Open questions3│ Today ──────────────────────────────           │ (opt.)  │
+ │ ✉3 │ ⇪ Shared         │ (SC) Sarah Chen  09:14                         │         │
+ │ ⌕  │ ✎ Drafts         │      Here's the updated session hook…          │  200px  │
+ │ @  │ Channels         │      ┌ ts · 14 lines ──────────── Copy ┐       │         │
+ │ ★  │  # api           │      └─────────────────────────────────┘       │         │
+ │    │  # deploys    2  │ ┌──────────────────────────────────────┐       │         │
+ │(DÖ)│ People           │ └────────────────────────────────── ➤ ┘       │         │
  └────┴──────────────────┴────────────────────────────────────────────────┴─────────┘
 ```
 
-- **Rail (72px)** — not the workspace, which heads the sidebar beside it (D-206); channels, the
-  inbox (a dot while anything needs you — the same fact as the mention badges, D-106, so in Deep Work
-  it is not drawn, as they are not, D-15), open
-  questions (a neutral count: they are the team's, not a summons), search, and **saved** — the
-  messages you kept to come back to, in three tabs, In progress, Archived and Completed — chosen
-  above the list as the inbox's All and Unread are (D-158) — each moved or let go from its row
-  (D-128), and a fourth, **Reminders**, with its count, where the server reminds (D-315) — and **drafts and sent** (D-215): what the person started and has not sent, on this device,
-  each opening its composer, deleted with Undo, what they sent, newest first, and what is **scheduled** to be sent
-  later (D-316). A tab carries a count only when it lists what is *waiting for a moment* — Reminders and Scheduled — and not for what is kept or done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. Every entry is a route
-  or a menu that exists without the rail; it adds no destination. At its foot the person's face opens the account
-  menu, which holds **Settings** (D-146) with its shortcut, the theme and signing out; the rail has no gear of its own. Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
+- **Rail (72px)** — not the workspace, which heads the sidebar beside it (D-206). As the approved Projects design draws it
+  (`docs/specs/2026-11-30-projects-approved-design.md`; the owner, 2026-12-01), and the same whichever product is open: the
+  product doors, **Chat** and **Projects** (each where the server runs it); a hairline; then four places. The **inbox**,
+  with how many wait — the channels' unread mentions added up, the same fact as their badges (D-106), and the updates a
+  module wrote (D-286) waiting unread, 99+ past that; in Deep Work it draws no count, as the badges draw none (D-15).
+  **Search**. **Mentions**, the inbox on its mentions (`?category=mentions`), current only there. And **saved** — the
+  messages you kept to come back to, in three tabs, In progress, Archived and Completed — chosen above the list as the
+  inbox's All and Unread are (D-158) — each moved or let go from its row (D-128), and a fourth, **Reminders**, with its
+  count, where the server reminds (D-315). Chat's other pages are rows at the top of chat's sidebar, in the shape of All
+  unreads beside them, so none is lost: **Open questions** (a neutral count: they are the team's, not a summons),
+  **Shared**, and **Drafts and sent** (D-215): what the person started and has not sent, on this device, each opening its
+  composer, deleted with Undo, what they sent, newest first, and what is **scheduled** to be sent later (D-316). A tab
+  carries a count only when it lists what is *waiting for a moment* — Reminders and Scheduled — and not for what is kept or
+  done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. Every
+  entry is a route or a menu that exists without the rail; it adds no destination. At its foot the person's face opens the
+  account menu, which holds **Settings** (D-146) with its shortcut, the theme and signing out; the rail has no gear of its
+  own. Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
 - **Sidebar (264px)** — a band as tall as the header, ending on the same line (D-317), holds the workspace's row (D-209): one line, a control tall, of its mark, its name and a chevron, your role and how many
   are in it heading the menu it opens (D-347) — the one door to the **workspace menu** (the workspaces to switch to, as
   radios with their marks, the current one checked, **Create workspace…**, **Copy workspace link**, **Mark all

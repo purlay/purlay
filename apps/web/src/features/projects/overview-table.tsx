@@ -24,7 +24,7 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { HEALTHS, HEALTH_WORD, type Health } from './health';
-import { dueWords, reasonIsQuiet, reasonWords, shortDay } from './health-words';
+import { dueWords, noWorkWord, reasonIsQuiet, reasonWords, shortDay } from './health-words';
 import { useDensity } from './parts/density';
 import { Face } from './parts/face';
 import { HEALTH_HUE, HealthPill } from './parts/health-pill';
@@ -278,6 +278,15 @@ const COLUMNS = [
   { key: 'why', label: 'projects.overview.column.why', className: '' },
 ] as const;
 
+/**
+ * The table's groups: the four healths, and the projects with no work yet apart from them, after On track. A project with
+ * nothing to do is not on track, though the health function calls it so: it is neither counted under On track nor filtered
+ * by it (G0 minor 13), and its own pill already says "No items yet".
+ */
+type Group = Health | 'empty';
+const GROUPS: readonly Group[] = ['late', 'at_risk', 'on_track', 'empty', 'done'];
+const groupOf = (row: OverviewRow): Group => (noWorkWord(row) === null ? row.health : 'empty');
+
 /** The four health counts as the table's filters, All before them, as tabs over the table: the chosen one underlined. */
 const HealthFilter = ({
   rows,
@@ -334,7 +343,11 @@ const HealthFilter = ({
     >
       {choice(null, t('projects.overview.filter.all'), rows.length)}
       {HEALTHS.map((health) =>
-        choice(health, t(HEALTH_WORD[health]), rows.filter((row) => row.health === health).length),
+        choice(
+          health,
+          t(HEALTH_WORD[health]),
+          rows.filter((row) => groupOf(row) === health).length,
+        ),
       )}
     </div>
   );
@@ -354,7 +367,7 @@ const GroupToggle = ({
   open,
   onToggle,
 }: {
-  readonly health: Health;
+  readonly health: Group;
   readonly count: number;
   readonly open: boolean;
   readonly onToggle: () => void;
@@ -373,9 +386,9 @@ const GroupToggle = ({
         turned={!open}
         className="text-ink-tertiary transition-transform duration-opening ease-standard"
       />
-      <Pill hue={HEALTH_HUE[health]} size="group">
+      <Pill hue={health === 'empty' ? 'neutral' : HEALTH_HUE[health]} size="group">
         <HealthGlyph health={health} size="sm" />
-        {t(HEALTH_WORD[health])}
+        {t(health === 'empty' ? 'projects.overview.group.noWork' : HEALTH_WORD[health])}
         <span className="font-medium tabular-nums">{format.number(count)}</span>
       </Pill>
     </button>
@@ -407,20 +420,20 @@ const OverviewTable = ({
   const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
   const doneOpen = doneAsked ?? opened?.health === 'done';
   // Every other group opens and closes from its heading too; each starts open.
-  const [closed, setClosed] = useState<ReadonlySet<Health>>(new Set());
-  const isOpen = (health: Health): boolean =>
+  const [closed, setClosed] = useState<ReadonlySet<Group>>(new Set());
+  const isOpen = (health: Group): boolean =>
     health === 'done' ? doneOpen || chosen !== null : !closed.has(health);
   const [focusedId, setFocusedId] = useState<string | null>(opened?.projectId ?? null);
 
-  const groups = HEALTHS.filter((health) => chosen === null || chosen === health)
-    .map((health) => ({ health, rows: rows.filter((row) => row.health === health) }))
+  const groups = GROUPS.filter((health) => chosen === null || chosen === health)
+    .map((health) => ({ health, rows: rows.filter((row) => groupOf(row) === health) }))
     .filter((group) => group.rows.length > 0);
-  const folded = (health: Health): boolean => !isOpen(health);
+  const folded = (health: Group): boolean => !isOpen(health);
   const shown = groups.flatMap((group) => (folded(group.health) ? [] : group.rows));
   const tabStopId = shown.some((row) => row.projectId === focusedId)
     ? focusedId
     : (shown[0]?.projectId ?? null);
-  const toggle = (health: Health): void => {
+  const toggle = (health: Group): void => {
     if (health === 'done') {
       setDoneAsked(!doneOpen);
       return;
@@ -445,7 +458,7 @@ const OverviewTable = ({
     if (health === null) params.delete(HEALTH_PARAM);
     else params.set(HEALTH_PARAM, health);
     // A project the find opened that the chosen health leaves out is let go with its mark, not kept out of sight.
-    if (health !== null && opened !== undefined && opened.health !== health) {
+    if (health !== null && opened !== undefined && groupOf(opened) !== health) {
       params.delete(PROJECT_PARAM);
     }
     const query = params.toString();

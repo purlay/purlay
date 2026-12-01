@@ -292,7 +292,7 @@ describe('the table', () => {
     const headers = within(table)
       .getAllByRole('rowheader')
       .map((cell) => cell.textContent.trim());
-    expect(headers).toEqual(['Late2', 'At risk2', 'On track2', 'Done1']);
+    expect(headers).toEqual(['Late2', 'At risk2', 'On track1', 'No work yet1', 'Done1']);
     // A finished project says when, and how its finish met its due date.
     const done = within(table).getByRole('button', { name: /Done/ });
     expect(done.getAttribute('aria-expanded')).toBe('false');
@@ -385,6 +385,15 @@ describe('the health counts are the table’s filters', () => {
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
     expect(namesOf(view)).toHaveLength(6);
+  });
+
+  test('a project with no work yet is not counted or filtered as On track: it is a group of its own after it', async () => {
+    const view = await visit();
+    expect(filter(view, /^All/).textContent).toContain('7');
+    expect(filter(view, /^On track/).textContent).toContain('1');
+    await person().click(filter(view, /^On track/));
+    await settle();
+    expect(namesOf(view)).toEqual(['Anket']);
   });
 
   test('a health with no project says so in place of an empty table', async () => {
@@ -484,7 +493,8 @@ describe('a filter and a project the find opened', () => {
     await person().click(filter(kept, /^On track/));
     await settle();
     expect(kept.world.history.stack.at(-1)).toBe('/w/acme/projects?health=on_track');
-    expect(namesOf(kept)).toEqual(['Anket', 'Boş proje']);
+    // A project with no work yet is not on track: it is a group of its own, under All only.
+    expect(namesOf(kept)).toEqual(['Anket']);
   });
 
   test('an address naming a health and a project outside it is filtered: the mark never overrides the filter', async () => {

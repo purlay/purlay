@@ -2122,6 +2122,7 @@ export const en = {
   'projects.health.onTrack': 'On track',
   'projects.health.done': 'Done',
   'projects.health.empty': 'No items yet',
+  'projects.overview.group.noWork': 'No work yet',
   'projects.health.noTasks': 'No tasks yet',
   'projects.sidebar.archived': 'Archived',
   'projects.sidebar.archivedEmpty': 'No archived projects',

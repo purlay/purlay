@@ -2087,6 +2087,7 @@ export const tr = {
   'projects.health.onTrack': 'Yolunda',
   'projects.health.done': 'Bitti',
   'projects.health.empty': 'Henüz iş yok',
+  'projects.overview.group.noWork': 'Henüz iş yok',
   'projects.health.noTasks': 'Henüz görev yok',
   'projects.sidebar.archived': 'Arşivlenenler',
   'projects.sidebar.archivedEmpty': 'Arşivlenmiş proje yok',

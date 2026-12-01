@@ -1058,6 +1058,17 @@ const ItemPanel = ({
                 label={t('projects.panel.status')}
                 open={statusOpen}
                 onOpenChange={setStatusOpen}
+                // On the menu itself, so a number key reaches it however it was opened: a click focuses the menu, not
+                // a choice.
+                onKeyDown={(event) => {
+                  const at = Number(event.key) - 1;
+                  const chosen = statuses[at];
+                  if (Number.isInteger(at) && chosen !== undefined) {
+                    event.preventDefault();
+                    choose(chosen.id);
+                    setStatusOpen(false);
+                  }
+                }}
                 trigger={
                   <button
                     type="button"
@@ -1072,17 +1083,7 @@ const ItemPanel = ({
                   </button>
                 }
               >
-                <div
-                  onKeyDown={(event) => {
-                    const at = Number(event.key) - 1;
-                    const chosen = statuses[at];
-                    if (Number.isInteger(at) && chosen !== undefined) {
-                      event.preventDefault();
-                      choose(chosen.id);
-                      setStatusOpen(false);
-                    }
-                  }}
-                >
+                <>
                   <WorkMenuLabel>{t('projects.panel.status')}</WorkMenuLabel>
                   {statuses.map((each, at) => {
                     const shape = statusLook(work, each.id);
@@ -1104,7 +1105,7 @@ const ItemPanel = ({
                       </WorkMenuChoice>
                     );
                   })}
-                </div>
+                </>
               </WorkMenu>
             ) : (
               <span className={pillLook(look.hue, 'md')}>

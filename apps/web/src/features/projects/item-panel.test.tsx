@@ -670,9 +670,8 @@ describe('its properties', () => {
         refuse ? Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) : settles(ROW)(request),
     });
     const panel = within(panelOf(view));
-    // Opened from the keyboard, its choices answer their number keys.
-    panel.getByRole('button', { name: /^Status of/ }).focus();
-    await person().keyboard('{Enter}');
+    // Opened by a click, its choices answer their number keys.
+    await person().click(panel.getByRole('button', { name: /^Status of/ }));
     await person().keyboard('2');
     await settle();
     await person().click(panel.getByRole('button', { name: /^Status of/ }));

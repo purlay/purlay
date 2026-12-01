@@ -642,6 +642,40 @@ describe('the workspace-wide find (D-285)', () => {
     expect(project.here()).toBe(`/w/acme/projects/p/${PROJECT}`);
   });
 
+  test('a message it found opens in its channel, at that message', async () => {
+    const MESSAGE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b83';
+    const { view, input, here } = await mount(
+      apiWith({
+        me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+        find: () =>
+          Promise.resolve({
+            groups: [
+              {
+                source: 'messages',
+                hits: [
+                  {
+                    id: MESSAGE,
+                    title: 'Kurulum işleri bitti mi?',
+                    excerpt: null,
+                    at: '2026-11-21T08:00:00.000Z',
+                    target: { type: 'message', channelId: IDS.api, messageId: MESSAGE },
+                  },
+                ],
+                more: false,
+              },
+            ],
+            skipped: [],
+            partial: false,
+          }),
+      }),
+      '/w/acme',
+    );
+    await person().type(input(), 'kurulum');
+    await person().click(await view.findByRole('option', { name: /Kurulum işleri bitti mi/ }));
+    await settle();
+    expect(here()).toBe(`/w/acme/c/${IDS.api}?message=${MESSAGE}`);
+  });
+
   test('beside chat, the palette says it finds things too, not only channels, people and views', async () => {
     const both = await mount(
       apiWith({ me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }) }),

@@ -67,8 +67,9 @@ export const uniqueProjectKey = (base: string, taken: ReadonlySet<string>): stri
   }
 };
 
+/** An item's key (`IZM-14`); none for an item drawn in no project, whose project has no key. */
 export const itemKeyOf = (projectKey: string, itemNumber: number): string =>
-  `${projectKey}-${String(itemNumber)}`;
+  projectKey === '' ? '' : `${projectKey}-${String(itemNumber)}`;
 
 /** An item's key read from what a person typed: its edges trimmed and `a`–`z` raised; `null` for anything else. */
 export const parseItemKey = (

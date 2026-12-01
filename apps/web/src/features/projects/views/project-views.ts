@@ -5,6 +5,7 @@
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
 import type { TreeGrouping, TreeSort } from '@purlay/types';
+import type { OptimisticChanges } from '../optimistic-change';
 import type { Only, WorkRights } from '../project-work';
 import type {
   ProjectDetail,
@@ -71,6 +72,11 @@ export interface ProjectWork {
   readonly dismissNote: (itemId: string) => void;
   /** Where the view puts focus on an item's row or card when the panel closes; set by the view while it is drawn. */
   readonly focusItem: { current: ((itemId: string) => void) | null };
+  /**
+   * The items in no project, drawn as a project (`no-project.ts`): nothing sits under another, and the panel sends its changes
+   * through `changes`, which speak to the server as it takes them for those items. Absent for a project.
+   */
+  readonly noProject?: { readonly changes: OptimisticChanges };
 }
 
 export interface ProjectViewProps {

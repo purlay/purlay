@@ -1197,11 +1197,11 @@ const RowBody = memo(function RowBody({
               size={line.depth === 1 ? 'md' : 'sm'}
               className="text-ink-tertiary"
             />
-            {
+            {key === '' ? null : (
               <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
                 {key}
               </span>
-            }
+            )}
             <span
               className={cn(
                 'min-w-0 truncate max-phone:flex-1 max-phone:whitespace-normal',

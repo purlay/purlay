@@ -612,6 +612,8 @@ const SubItems = ({
   const done = children.filter((child) => child.state === 'done').length;
   const canAdd =
     canEdit &&
+    // Nothing sits under an item in no project (the server's rule): no sub-item is offered there.
+    work.noProject === undefined &&
     item.depth < WORK_ITEM_DEPTH_MAX &&
     item.state === 'open' &&
     work.project.archivedAt === null;
@@ -851,7 +853,8 @@ const ItemPanel = ({
     queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),
   });
   const overview = useProjectOverview();
-  const changes = useOptimisticChanges(work.project.id, () => undefined);
+  const projectChanges = useOptimisticChanges(work.project.id, () => undefined);
+  const changes = work.noProject?.changes ?? projectChanges;
   // Everyone the panel may name: the members, and the people the project's answer tells, whom a guest's members list lacks.
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? [],
@@ -904,8 +907,11 @@ const ItemPanel = ({
     else setLeaving(true);
   };
   const parents = useMemo(
-    () => (row === undefined ? [] : allowedParents(work.project, work.items, row)),
-    [row, work.project, work.items],
+    () =>
+      row === undefined || work.noProject !== undefined
+        ? []
+        : allowedParents(work.project, work.items, row),
+    [row, work.project, work.items, work.noProject],
   );
 
   /**

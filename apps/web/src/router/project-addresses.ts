@@ -1,6 +1,6 @@
 /**
  * The addresses that open one thing of the projects module before it has a screen of its own: `?item=` on the items with no
- * project shows that item above the list wherever it stands, and `?project=` on the Overview shows that project first. Spelled
+ * project opens that item in the panel (an item in a project, in its project's), and `?project=` on the Overview shows that project first. Spelled
  * and read here, with nothing imported, so a module's manifest (its notices' places) can name them without a cycle through the
  * routes, which read the manifests.
  */
@@ -16,9 +16,17 @@ export const itemPath = (itemId: string): string =>
 
 export const itemHref = (slug: string, itemId: string): string => `/w/${slug}/${itemPath(itemId)}`;
 
+/**
+ * The project the items in no project are drawn as (`features/projects/no-project.ts`): never a server's id. Its item's link
+ * is the place for those items, not a project's.
+ */
+export const NO_PROJECT_ID = '00000000-0000-4000-8000-000000000000';
+
 /** A project's screen with one of its items open in the panel. */
 export const projectItemHref = (slug: string, projectId: string, itemId: string): string =>
-  `/w/${slug}/projects/p/${encodeURIComponent(projectId)}?${ITEM_PARAM}=${encodeURIComponent(itemId)}`;
+  projectId === NO_PROJECT_ID
+    ? itemHref(slug, itemId)
+    : `/w/${slug}/projects/p/${encodeURIComponent(projectId)}?${ITEM_PARAM}=${encodeURIComponent(itemId)}`;
 
 /** A project's own screen (D-366). */
 export const projectHref = (slug: string, projectId: string): string =>

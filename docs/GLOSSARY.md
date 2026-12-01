@@ -41,7 +41,8 @@ their platform does. The word is the same.
 | Project, template | Project, Template | Proje, Şablon | *Şablon olarak kaydet* |
 | Stage | Stage | Aşama | The Overview's word for a container; a template may name its type otherwise |
 | Overview, My work | Overview, My work | Genel bakış, İşlerim | Sidebar entries |
-| Lead, due date | Lead, Due | Sorumlu, Son tarih | |
+| Lead (of a project), due date | Lead, Due | Sorumlu, Son tarih | *Sorumlu* is only the project's lead; *Proje sorumlusu* where it stands alone. Never *Bitiş* for a due date |
+| Assignee (of an item) | Assignee | Atanan kişi | Who an item is given to. Never *Sorumlu*, which is the project's lead |
 | Status (of an item) | Status | Durum | Set by a person |
 | Key (of a project, an item) | Key | Anahtar | `IZM`, `IZM-14`: capitals and digits, the same in both languages (design §6.26) |
 | Priority | Priority: Urgent, High, Medium, Low, None | Öncelik: Acil, Yüksek, Orta, Düşük, Yok | Set by a person; *None* is every item's until then (design §6.26) |

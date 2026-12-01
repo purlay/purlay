@@ -58,8 +58,8 @@ for no benefit at this size; what the person arranges about the sidebar is what 
   (D-128), and a fourth, **Reminders**, with its count, where the server reminds (D-315) — and **drafts and sent** (D-215): what the person started and has not sent, on this device,
   each opening its composer, deleted with Undo, what they sent, newest first, and what is **scheduled** to be sent
   later (D-316). A tab carries a count only when it lists what is *waiting for a moment* — Reminders and Scheduled — and not for what is kept or done (Drafts, Sent, Saved's In progress, Archived and Completed): a count there would be a number to keep at zero. Every entry is a route
-  or a menu that exists without the rail; it adds no destination. At its foot a gear opens
-  **Settings** (D-146). Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
+  or a menu that exists without the rail; it adds no destination. At its foot the person's face opens the account
+  menu, which holds **Settings** (D-146) with its shortcut, the theme and signing out; the rail has no gear of its own. Its first place sits in the same top band as the sidebar's workspace row and the screen's header (D-317).
 - **Sidebar (264px)** — a band as tall as the header, ending on the same line (D-317), holds the workspace's row (D-209): one line, a control tall, of its mark, its name and a chevron, your role and how many
   are in it heading the menu it opens (D-347) — the one door to the **workspace menu** (the workspaces to switch to, as
   radios with their marks, the current one checked, **Create workspace…**, **Copy workspace link**, **Mark all
@@ -407,8 +407,8 @@ server lets make one (`WORKSPACE_CREATORS`, D-155) — opens the form `/` shows 
 they were. **A new workspace starts with `#general`** (D-174), its maker in it, and that is where the
 form leaves them — from `/` or from the menu — never on the welcome step, which is an invited person's.
 
-**Settings** (D-146). A page, `/w/<slug>/settings/<section>`, opened from the rail's gear, the
-account menu, the workspace menu's **Workspace settings** and the palette. The sidebar's place holds
+**Settings** (D-146). A page, `/w/<slug>/settings/<section>`, opened from the account menu (the person's face
+at the rail's foot), the workspace menu's **Workspace settings** and the palette. The sidebar's place holds
 its navigation: **Back to <workspace>**, then **Account** — Profile, Preferences, Notifications,
 Keyboard shortcuts, Sessions & account, About — and, for an owner or an admin, **Workspace** — General,
 Members, Invitations, Integrations, Audit log, Data & retention. The current page is marked as the

@@ -122,6 +122,37 @@ describe('whose sidebar the column draws', () => {
     await expectNoAxeViolations(sidebar);
   });
 
+  test('offers New project to a member, and not to a guest, who sees projects and changes nothing in them', async () => {
+    const member = await visit('/w/acme/projects');
+    expect(
+      within(sidebarOf(member)).getByRole('link', { name: 'New project' }).getAttribute('href'),
+    ).toBe('/w/acme/projects/new');
+    member.unmount();
+    const session = aSession();
+    const guest = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        me: () =>
+          Promise.resolve({
+            ...session,
+            modules: ['chat', 'projects'],
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              role: 'member' as const,
+              access: {
+                kind: 'guest' as const,
+                historySince: '2026-11-01T08:00:00.000Z',
+                expiresAt: null,
+              },
+            })),
+          }),
+      }),
+    );
+    const sidebar = sidebarOf(guest);
+    expect(within(sidebar).getByRole('link', { name: 'Overview' })).toBeDefined();
+    expect(within(sidebar).queryByRole('link', { name: 'New project' })).toBeNull();
+  });
+
   test('on a channel, chat’s lists, and projects asks nothing', async () => {
     let asked = 0;
     const view = await visit(

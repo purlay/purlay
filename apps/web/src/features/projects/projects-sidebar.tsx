@@ -32,6 +32,7 @@ import {
   useProjectOverview,
 } from './overview-query';
 import { HealthGlyph, type HealthShape } from './parts/pill';
+import { useCanEditProjects } from './projects-api';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 
@@ -273,6 +274,7 @@ export const healthShapeOf = (row: {
 const ProjectsSidebar = (): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
+  const canEdit = useCanEditProjects();
   const overview = useProjectOverview();
   const failure = useOverviewFailure();
   const [archivedAsked, setArchivedOpen] = useState<boolean | null>(null);
@@ -345,16 +347,19 @@ const ProjectsSidebar = (): React.JSX.Element => {
       <section aria-labelledby="projects-sidebar-projects" className="mt-5 flex shrink-0 flex-col">
         <div className={cn(headClasses, 'mb-0-5')}>
           <h2 id="projects-sidebar-projects">{t('projects.title')}</h2>
-          <Tooltip look="slip" side="bottom" content={t('projects.newProject.title')}>
-            <Link
-              to="projectsNew"
-              params={{ slug: workspace.slug }}
-              aria-label={t('projects.newProject.title')}
-              className="press-icon ml-auto inline-grid size-6 place-items-center rounded-md text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink max-narrow:size-touch"
-            >
-              <WorkGlyph name="plus" size="sm" />
-            </Link>
-          </Tooltip>
+          {/* A guest sees projects and makes none (design §6.7): nothing is offered that would be refused. */}
+          {canEdit ? (
+            <Tooltip look="slip" side="bottom" content={t('projects.newProject.title')}>
+              <Link
+                to="projectsNew"
+                params={{ slug: workspace.slug }}
+                aria-label={t('projects.newProject.title')}
+                className="press-icon ml-auto inline-grid size-6 place-items-center rounded-md text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink max-narrow:size-touch"
+              >
+                <WorkGlyph name="plus" size="sm" />
+              </Link>
+            </Tooltip>
+          ) : null}
         </div>
         {projects}
       </section>

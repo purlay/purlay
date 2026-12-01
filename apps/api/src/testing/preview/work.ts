@@ -62,6 +62,8 @@ export const seedWork: PreviewSeeder = async (context) => {
   const staged = (await context.expectOk(VIEWER, 'POST', projects, {
     templateId: 'staged-delivery',
     name: 'Müşteri kurulumu',
+    // The workspace is Turkish: the template's stages, statuses and types are made in Turkish.
+    locale: 'tr',
     leadId: owner.userId,
     startsOn: start,
     dueOn: dayFrom(start, 98),
@@ -112,6 +114,7 @@ export const seedWork: PreviewSeeder = async (context) => {
   const software = (await context.expectOk(VIEWER, 'POST', projects, {
     templateId: 'software-team',
     name: 'Mobil uygulama',
+    locale: 'tr',
     leadId: owner.userId,
     dueOn: dayFrom(start, 45),
   })) as ProjectDetail;
@@ -173,6 +176,18 @@ export const seedWork: PreviewSeeder = async (context) => {
       .set({ name, key, starts_on: start })
       .where('id', '=', world.projectId)
       .execute();
+    // The worlds' few English words, said in Turkish as the rest of this workspace's projects are.
+    for (const [table, english, turkish] of [
+      ['project_types', 'Task', 'Görev'],
+      ['project_statuses', 'In progress', 'Sürüyor'],
+    ] as const) {
+      await context.database
+        .updateTable(table)
+        .set({ name: turkish })
+        .where('project_id', '=', world.projectId)
+        .where('name', '=', english)
+        .execute();
+    }
     // The worlds are dated from a fixed day; here every date counts from the seed's, as the rest of the preview's do.
     await sql`update work_items set due_on = due_on + (${start}::date - ${VOLUME_DAY_ZERO}::date)
               where project_id = ${world.projectId} and due_on is not null`.execute(

@@ -36,10 +36,28 @@ const open = async (
   asked: CreateProjectRequest[] = [],
   refusal: Error | ProjectDetail = new Error('stop here'),
   locale: 'en' | 'tr' = 'en',
+  guest = false,
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  const session = aSession();
   const api: Api = aSignedInApi({
     me: (): Promise<MeResponse> =>
-      Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+      Promise.resolve({
+        ...session,
+        modules: ['chat', 'projects'],
+        ...(guest
+          ? {
+              memberships: session.memberships.map((membership) => ({
+                ...membership,
+                role: 'member' as const,
+                access: {
+                  kind: 'guest' as const,
+                  historySince: '2026-11-01T08:00:00.000Z',
+                  expiresAt: null,
+                },
+              })),
+            }
+          : {}),
+      }),
     projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
     projects: () => Promise.resolve({ data: [], nextCursor: null }),
     createProject: (_workspace, input) => {
@@ -56,6 +74,23 @@ const dialogOf = (view: Awaited<ReturnType<typeof open>>): HTMLElement =>
   view.getByRole('dialog', { name: 'New project' });
 
 describe('the New project dialog', () => {
+  test('a guest, who only reads projects, is offered no New project and told why at its address', async () => {
+    const view = await open([], new Error('stop here'), 'en', true);
+    const dialog = within(dialogOf(view));
+    expect(
+      dialog.getByText(
+        'Guests can see projects but can’t create them. Ask a member of the workspace to create one.',
+      ),
+    ).toBeDefined();
+    expect(dialog.queryByRole('button', { name: 'Create project' })).toBeNull();
+    expect(dialog.queryByRole('textbox')).toBeNull();
+    await person().click(dialog.getByRole('button', { name: 'Back to projects' }));
+    await settle();
+    expect(view.queryByRole('dialog', { name: 'New project' })).toBeNull();
+    // The Overview it closes to offers no New project either.
+    expect(view.queryByRole('link', { name: 'New project' })).toBeNull();
+  });
+
   test('offers the templates as cards, the staged one chosen, and says what each makes', async () => {
     const view = await open();
     const dialog = within(dialogOf(view));

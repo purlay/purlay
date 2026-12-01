@@ -10,6 +10,7 @@ import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectOverview } from './overview-query';
+import { useCanEditProjects } from './projects-api';
 
 /** The address of a project's screen with its add row opened, keeping the view it was in. */
 const withNewItem = (pathname: string, search: string): string => {
@@ -27,7 +28,9 @@ const ProjectsPaletteSource = ({
   const { workspace } = useWorkspace();
   const { match, pathname, search, navigate } = useRoute();
   const rows = useProjectOverview().data?.rows;
-  const onProject = match.name === 'project';
+  // A guest only reads projects (design §6.7): New item is not offered to them.
+  const canEdit = useCanEditProjects();
+  const onProject = match.name === 'project' && canEdit;
   const items = useMemo((): readonly PaletteItem[] => {
     const section = { id: 'projects', label: t('projects.title') };
     const projects = (rows ?? []).map((row): PaletteItem => ({

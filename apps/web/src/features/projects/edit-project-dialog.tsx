@@ -10,7 +10,6 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ProjectDetail, WorkItemGlyph, WorkItemState } from '@purlay/types';
 import { isApiError } from '../../data/errors';
-import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -26,7 +25,7 @@ import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/
 import { WorkDialog } from './parts/work-dialog';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
-import { useProjectsApi } from './projects-api';
+import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 
 interface ShapeRow {
   /** The kept entry's id; none for one added here. */
@@ -224,7 +223,7 @@ const EditProjectDialog = ({
   const role = useWorkspaceRole();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const members = useMembers(workspace.id).data ?? [];
   const leadId = useId();
   const descriptionId = useId();

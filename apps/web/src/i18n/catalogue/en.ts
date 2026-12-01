@@ -2169,6 +2169,11 @@ export const en = {
   'projects.picker.lead': 'Lead',
   'projects.picker.guest': 'Guest',
   'projects.picker.former': 'Former member',
+  'projects.failure.guest': 'Guests can see projects but not change them.',
+  'projects.failure.forbidden': 'You don’t have permission to do this here.',
+  'projects.newProject.guest':
+    'Guests can see projects but can’t create them. Ask a member of the workspace to create one.',
+  'projects.newProject.guestBack': 'Back to projects',
   'projects.items.notice.assigned': '{name} assigned an item to you',
   'projects.items.notice.assignedTitled': '{name} assigned you “{title}”',
   'projects.items.notice.mentioned': '{name} mentioned you on an item',

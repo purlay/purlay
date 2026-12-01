@@ -14,7 +14,6 @@
  */
 import { useMemo, useState } from 'react';
 import type { HealthReason } from '@purlay/types';
-import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
 import type { RouteName } from '../../router/routes';
@@ -32,7 +31,7 @@ import {
   useProjectOverview,
 } from './overview-query';
 import { HealthGlyph, type HealthShape } from './parts/pill';
-import { useCanEditProjects } from './projects-api';
+import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 
@@ -210,7 +209,7 @@ const ProjectRow = ({
 /** The archived projects, asked for only when the section is opened, a page at a time. */
 const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React.JSX.Element => {
   const { t } = useI18n();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const archived = useArchivedProjects(true);
   const names = useMemo(
     () =>

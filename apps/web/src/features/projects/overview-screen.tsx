@@ -12,6 +12,7 @@ import { Link, useRoute } from '../../router/router-provider';
 import { useNav } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { useCanDelete } from './item-change';
+import { useCanEditProjects } from './projects-api';
 import {
   ARCHIVED_TOGGLE_ID,
   useArchivedProjects,
@@ -64,6 +65,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   const openedItem = itemInSearch(search);
   const members = useMembers(workspace.id).data ?? [];
   const canDelete = useCanDelete();
+  const canEdit = useCanEditProjects();
   const heading = useRef<HTMLHeadingElement>(null);
   // The project of the item opened here, once the item is read: its row is marked, beside the item.
   const [itemProject, setItemProject] = useState<{ item: string; project: string } | null>(null);
@@ -213,14 +215,17 @@ export const OverviewScreen = (): React.JSX.Element => {
         actions={
           <>
             <DensitySwitch className="max-phone:hidden" />
-            <Link
-              to="projectsNew"
-              params={{ slug: workspace.slug }}
-              className={workButtonLinkClasses}
-            >
-              <WorkGlyph name="plus" />
-              <span>{t('projects.newProject.title')}</span>
-            </Link>
+            {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
+            {canEdit && (
+              <Link
+                to="projectsNew"
+                params={{ slug: workspace.slug }}
+                className={workButtonLinkClasses}
+              >
+                <WorkGlyph name="plus" />
+                <span>{t('projects.newProject.title')}</span>
+              </Link>
+            )}
           </>
         }
       >

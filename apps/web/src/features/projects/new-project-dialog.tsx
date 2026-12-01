@@ -14,7 +14,6 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
-import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -31,7 +30,7 @@ import { WorkDialog } from './parts/work-dialog';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
-import { useProjectsApi } from './projects-api';
+import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { useToday } from './today';
 import { characters, titleProblem } from './work-item-text';
 
@@ -237,7 +236,7 @@ export const LeadPicker = ({
   );
 };
 
-const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
+const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
@@ -245,7 +244,7 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
   const api = useProjectsApi();
   const client = useQueryClient();
   const { navigate } = useRoute();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const members = useMembers(workspace.id).data ?? [];
   const nameId = useId();
   const keyId = useId();
@@ -470,6 +469,23 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
           {t('projects.newProject.create')}
         </button>
       </form>
+    </WorkDialog>
+  );
+};
+
+/** A guest only reads projects (design §6.7): the address alone opens the dialog, and it says so in place of a form. */
+const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
+  const { t } = useI18n();
+  if (useCanEditProjects()) return <NewProjectForm onClose={onClose} />;
+  return (
+    <WorkDialog
+      onClose={onClose}
+      title={t('projects.newProject.title')}
+      description={t('projects.newProject.guest')}
+      closeLabel={t('common.close')}
+      footer={<WorkButton onClick={onClose}>{t('projects.newProject.guestBack')}</WorkButton>}
+    >
+      {null}
     </WorkDialog>
   );
 };

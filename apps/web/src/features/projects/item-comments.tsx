@@ -16,7 +16,6 @@ import {
   type WorkItemComment,
   type WorkspaceMember,
 } from '@purlay/types';
-import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
@@ -31,7 +30,7 @@ import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
-import { useCanEditProjects, useProjectsApi } from './projects-api';
+import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { characters } from './work-item-text';
 import { peopleMatching } from './person-match';
 import { Face } from './parts/face';
@@ -398,11 +397,13 @@ const CommentRow = ({
   members,
   people,
   arrival,
+  canEdit,
 }: {
   readonly comment: WorkItemComment;
   readonly members: readonly WorkspaceMember[];
   readonly people: readonly User[];
   readonly arrival: ReturnType<ReturnType<typeof useArrivals>>;
+  readonly canEdit: boolean;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const { workspace } = useWorkspace();
@@ -411,12 +412,11 @@ const CommentRow = ({
   const api = useProjectsApi();
   const client = useQueryClient();
   const { show } = useWorkToast();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const author = people.find((person) => person.id === comment.authorId);
   // A guest writes nothing in projects: no comment of theirs to change, none of others' to delete.
-  const canEdit = useCanEditProjects();
   const mine = canEdit && comment.authorId === user.id;
   const mayDelete = canEdit && (mine || role === 'owner' || role === 'admin');
   const time = format.time(comment.createdAt, systemClock.now());
@@ -558,8 +558,11 @@ const ItemComments = ({
   members,
   people,
   created,
+  archived,
 }: {
   readonly itemId: string;
+  /** Whether the item's project is archived: its comments are read, and none is written, changed or deleted (D-371). */
+  readonly archived: boolean;
   /** Whom a comment may mention: the workspace's members. */
   readonly members: readonly WorkspaceMember[];
   /** Everyone a comment may name: the members and the people the project tells (a guest's members list lacks some). */
@@ -572,8 +575,9 @@ const ItemComments = ({
   const api = useProjectsApi();
   const client = useQueryClient();
   const { show } = useWorkToast();
-  const describe = useDescribeFailure();
-  const canEdit = useCanEditProjects();
+  const describe = useDescribeWorkFailure();
+  // A guest only reads; in an archived project nobody writes (the server refuses both).
+  const canEdit = useCanEditProjects() && !archived;
   const key = [...keys.workItems(workspace.id), 'comments', itemId] as const;
   const pages = useInfiniteQuery({
     queryKey: key,
@@ -621,6 +625,7 @@ const ItemComments = ({
               members={members}
               people={people}
               arrival={arrival(comment.id)}
+              canEdit={canEdit}
             />
           ))}
         </ul>

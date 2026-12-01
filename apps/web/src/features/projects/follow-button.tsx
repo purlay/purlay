@@ -4,14 +4,13 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { keys } from '../../data/keys';
-import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { workButtonClasses } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { useWorkToast } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
-import { useProjectsApi } from './projects-api';
+import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 
 export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX.Element => {
   const { t } = useI18n();
@@ -19,7 +18,7 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
   const api = useProjectsApi();
   const client = useQueryClient();
   const { show } = useWorkToast();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const key = [...keys.workItems(workspace.id), 'follow', itemId] as const;
   const follow = useQuery({
     queryKey: key,

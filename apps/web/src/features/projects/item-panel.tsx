@@ -26,7 +26,7 @@ import {
   type WorkItemPriority,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
-import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
+import { codeOf, failureKey } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
@@ -61,7 +61,12 @@ import {
 import { shortDay, daysFrom } from './health-words';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
 import { allowedParents, branchOf, refusalWords } from './project-work';
-import { knownPeople, useCanEditProjects, useProjectsApi } from './projects-api';
+import {
+  knownPeople,
+  useCanEditProjects,
+  useDescribeWorkFailure,
+  useProjectsApi,
+} from './projects-api';
 import { PersonPicker } from './parts/person-picker';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import type { ProjectWork } from './views/project-views';
@@ -442,7 +447,7 @@ const Description = ({
   const api = useProjectsApi();
   const client = useQueryClient();
   const { show } = useWorkToast();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const id = useId();
   const [body, setBody] = useState(item.body);
   const [busy, setBusy] = useState(false);
@@ -597,7 +602,7 @@ const SubItems = ({
   const api = useProjectsApi();
   const client = useQueryClient();
   const { show } = useWorkToast();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const id = useId();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -823,7 +828,7 @@ const ItemPanel = ({
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
-  const describe = useDescribeFailure();
+  const describe = useDescribeWorkFailure();
   const reduced = useReducedMotion();
   // A guest, or anyone in an archived project, sees the item without what would change it (the server refuses a guest).
   const canEdit = useCanEditProjects() && work.project.archivedAt === null;
@@ -1272,6 +1277,7 @@ const ItemPanel = ({
           <Suspense fallback={<Skeleton />}>
             <ItemComments
               itemId={row.id}
+              archived={work.project.archivedAt !== null}
               members={work.members}
               people={people}
               created={
@@ -1440,7 +1446,8 @@ const ItemPanel = ({
           )}
         </div>
         <span className="flex-1" />
-        {row !== undefined && <FollowButton itemId={row.id} />}
+        {/* Following is a read (a guest follows too), but nothing of an archived project is followed (D-371). */}
+        {row !== undefined && work.project.archivedAt === null && <FollowButton itemId={row.id} />}
         <WorkIconButton glyph="link" label={t('projects.panel.copyLink')} onClick={link} />
         {row !== undefined && (
           <WorkMenu

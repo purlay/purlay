@@ -6,7 +6,9 @@
  * A project is made in the language the person reads Purlay in: the client names it (`locale`), since the person's choice
  * lives in this browser (`i18n/locale.ts`) and the server would otherwise copy a template's words in its own guess.
  */
+import { useCallback } from 'react';
 import type { User, WorkspaceMember } from '@purlay/types';
+import { codeOf, useDescribeFailure } from '../../data/failure';
 import { createProjectsApi, type ProjectsApi } from '../../data/endpoints/projects';
 import { useApiSource } from '../../data/api-provider';
 import type { Http } from '../../data/http';
@@ -54,6 +56,24 @@ export const useProjectsApi = (): ProjectsApi => {
  * be refused.
  */
 export const useCanEditProjects = (): boolean => useWorkspace().access.kind !== 'guest';
+
+/**
+ * The sentence for a failure in the Projects screens. A `403` here is a refusal of the person's right, never a thing hidden
+ * from them (what is out of reach answers `404`), so it says why — a guest only reads projects — and is never the shared
+ * "no longer available"; everything else is said as anywhere else.
+ */
+export const useDescribeWorkFailure = (): ((error: unknown) => string) => {
+  const describe = useDescribeFailure();
+  const { t } = useI18n();
+  const guest = !useCanEditProjects();
+  return useCallback(
+    (error: unknown): string =>
+      codeOf(error) === 'FORBIDDEN'
+        ? t(guest ? 'projects.failure.guest' : 'projects.failure.forbidden')
+        : describe(error),
+    [describe, t, guest],
+  );
+};
 
 /**
  * The people a screen names, by id: the workspace's members as the person's members list has them, and those a project's

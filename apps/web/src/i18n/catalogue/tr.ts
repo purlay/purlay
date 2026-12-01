@@ -2142,6 +2142,11 @@ export const tr = {
   'projects.picker.lead': 'Proje sorumlusu',
   'projects.picker.guest': 'Misafir',
   'projects.picker.former': 'Eski üye',
+  'projects.failure.guest': 'Misafirler projeleri görebilir ama değiştiremez.',
+  'projects.failure.forbidden': 'Burada bunu yapma yetkiniz yok.',
+  'projects.newProject.guest':
+    'Misafirler projeleri görebilir ama oluşturamaz. Çalışma alanının bir üyesinden oluşturmasını isteyin.',
+  'projects.newProject.guestBack': 'Projelere dön',
   'projects.items.notice.assigned': '{name} size bir iş atadı',
   'projects.items.notice.assignedTitled': '{name} size bir iş atadı: “{title}”',
   'projects.items.notice.mentioned': '{name} bir işte sizden bahsetti',

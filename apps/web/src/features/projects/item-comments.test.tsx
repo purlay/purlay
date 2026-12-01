@@ -70,6 +70,7 @@ describe('the comment composer', () => {
             members={MEMBERS}
             people={MEMBERS.map((each) => each.user)}
             created={null}
+            archived={false}
           />
           <WorkToaster />
         </WorkspaceScopeProvider>
@@ -162,6 +163,7 @@ const aComment = (n: number, over: Partial<WorkItemComment> = {}): WorkItemComme
 const drawComments = async (
   over: Partial<Api> = {},
   created: { readonly by: string | null; readonly at: string } | null = null,
+  archived = false,
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const view = await renderApp(
     <SessionGate>
@@ -171,6 +173,7 @@ const drawComments = async (
           members={MEMBERS}
           people={MEMBERS.map((each) => each.user)}
           created={created}
+          archived={archived}
         />
         <WorkToaster />
       </WorkspaceScopeProvider>
@@ -298,6 +301,32 @@ describe('the comments', () => {
     await settle();
     expect(view.getByText(/^The comment was not saved\./)).toBeDefined();
     await clearToasts();
+  });
+
+  test('a refusal of the person’s right says so, never that the comment is gone', async () => {
+    const view = await drawComments({
+      itemComments: () => Promise.resolve(page([aComment(1, { authorId: DOGANCAN.id })])),
+      deleteComment: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')),
+    });
+    await person().click(view.getByRole('button', { name: /^Delete the comment of/ }));
+    const ask = within(view.getByRole('dialog', { name: 'Delete this comment?' }));
+    await person().click(ask.getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(view.getByText(/You don’t have permission to do this here\./)).toBeDefined();
+    expect(view.queryByText(/no longer available/)).toBeNull();
+    await clearToasts();
+  });
+
+  test('in an archived project they are read, and none is written, changed or deleted', async () => {
+    const view = await drawComments(
+      { itemComments: () => Promise.resolve(page([aComment(1, { authorId: DOGANCAN.id })])) },
+      null,
+      true,
+    );
+    expect(view.getAllByRole('listitem').length).toBeGreaterThan(0);
+    expect(view.queryByRole('button', { name: /^Delete the comment of/ })).toBeNull();
+    expect(view.queryByRole('button', { name: /^Edit the comment of/ })).toBeNull();
+    expect(view.queryByRole('combobox', { name: /comment/i })).toBeNull();
   });
 });
 

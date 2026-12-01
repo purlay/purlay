@@ -66,6 +66,9 @@ import type { ProjectWork } from './views/project-views';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
+/** How many times a save goes again against a write that did not touch what it saves, before it says it failed. */
+const STALE_RETRIES = 3;
+
 /** How long the toast saying somebody else's change stays: long enough to read it and reach Use mine. */
 const CONFLICT_TOAST_MS = 7000;
 
@@ -444,45 +447,62 @@ const Description = ({
   const tooLong = bodyProblem(body) === 'tooLong';
   const reread = (): Promise<void> =>
     client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'one', item.id] });
-  const save = (text: string, against: string | undefined): void => {
+  const save = async (text: string, against: string): Promise<void> => {
     setBusy(true);
-    api
-      .updateWorkItem(workspace.id, item.id, {
-        body: text,
-        ...(against === undefined ? {} : { expectedUpdatedAt: against }),
-      })
-      .then(async (answer) => {
-        // The row's time follows, so the panel's next change is not taken for somebody else's.
-        const answered = snapshotItemOf(answer);
-        if (answered !== null && answer.projectId !== null)
-          patchSnapshot(client, workspace.id, answer.projectId, answered);
-        await reread();
-      })
-      .catch(async (failure: unknown) => {
-        if (!isApiError(failure) || failure.code !== 'WORK_ITEM_CHANGED') {
-          show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
+    try {
+      let expected = against;
+      // A write between that left the description alone (the person's own change of a field, or another's) is no
+      // conflict for it: the save goes again against the item as it is, a few times at most.
+      for (let attempt = 0; attempt < STALE_RETRIES; attempt += 1) {
+        try {
+          const answer = await api.updateWorkItem(workspace.id, item.id, {
+            body: text,
+            expectedUpdatedAt: expected,
+          });
+          // The row's time follows, so the panel's next change is not taken for somebody else's.
+          const answered = snapshotItemOf(answer);
+          if (answered !== null && answer.projectId !== null)
+            patchSnapshot(client, workspace.id, answer.projectId, answered);
+          await reread();
+          return;
+        } catch (failure) {
+          if (!isApiError(failure) || failure.code !== 'WORK_ITEM_CHANGED') {
+            show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
+            return;
+          }
+          const current = await api.workItem(workspace.id, item.id).catch(() => null);
+          if (current === null) {
+            show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
+            await reread();
+            return;
+          }
+          if (current.body === item.body) {
+            expected = current.updatedAt;
+            continue;
+          }
+          // Somebody else changed the description itself: theirs is shown, and Use mine saves the person's text again.
+          await reread();
+          const by = people.find((person) => person.id === current.updatedBy);
+          const name = by?.displayName ?? t('projects.comments.former');
+          show({
+            message: t('projects.panel.conflict', {
+              name,
+              fields: t('projects.work.field.description'),
+            }),
+            ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
+            durationMs: CONFLICT_TOAST_MS,
+            actionLabel: t('projects.panel.useMine'),
+            onAction: (): void => {
+              void save(text, current.updatedAt);
+            },
+          });
           return;
         }
-        const current = await api.workItem(workspace.id, item.id).catch(() => null);
-        await reread();
-        const by = people.find((person) => person.id === current?.updatedBy);
-        const name = by?.displayName ?? t('projects.comments.former');
-        show({
-          message: t('projects.panel.conflict', {
-            name,
-            fields: t('projects.work.field.description'),
-          }),
-          ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
-          durationMs: CONFLICT_TOAST_MS,
-          actionLabel: t('projects.panel.useMine'),
-          onAction: (): void => {
-            save(text, current?.updatedAt);
-          },
-        });
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+      }
+      show({ message: t('projects.items.updateFailed') });
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <section aria-labelledby={id} className="mt-7">
@@ -530,7 +550,7 @@ const Description = ({
             disabled={tooLong || busy}
             aria-busy={busy || undefined}
             onClick={() => {
-              save(body, item.updatedAt);
+              void save(body, item.updatedAt);
             }}
           >
             {t('projects.panel.description.save')}

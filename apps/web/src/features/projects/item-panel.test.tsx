@@ -5,7 +5,8 @@
  * estimate typed as "1h 30m"; the add line gives focus back to Add sub-item; a guest sees the item but nothing to change it.
  */
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type {
   ChangedWorkItem,
@@ -115,15 +116,24 @@ const MEMBERS: readonly WorkspaceMember[] = [
 const Harness = ({
   onClose,
   guest,
+  items,
+  openId,
+  onScreen,
 }: {
   readonly onClose: () => void;
   readonly guest: boolean;
+  readonly items: readonly SnapshotItem[];
+  readonly openId: string;
+  /** The rows the view draws, which take focus when asked; one folded away is not among them. */
+  readonly onScreen: readonly string[];
 }): React.JSX.Element => {
   const { workspace } = useWorkspace();
+  // Closed, the panel goes, as the screen takes it away.
+  const [open, setOpen] = useState(true);
   const snapshot = useQuery({
     queryKey: projectSnapshotKey(workspace.id, PROJECT.id),
-    queryFn: () => Promise.resolve({ projectId: PROJECT.id, items: [ROW] }),
-    initialData: { projectId: PROJECT.id, items: [ROW] },
+    queryFn: () => Promise.resolve({ projectId: PROJECT.id, items }),
+    initialData: { projectId: PROJECT.id, items },
     staleTime: Infinity,
   });
   const work: Omit<ProjectWork, 'rights'> = {
@@ -133,28 +143,60 @@ const Harness = ({
     today: '2026-11-30',
     grouping: null,
     sort: 'created',
-    openId: ROW.id,
+    openId,
     open: () => undefined,
     change: () => undefined,
     notes: new Map(),
     movingBack: new Set(),
     movedBack: () => undefined,
     dismissNote: () => undefined,
-    focusItem: { current: null },
+    focusItem: {
+      current: (itemId) => {
+        document.querySelector<HTMLElement>(`[data-row="${itemId}"]`)?.focus();
+      },
+    },
   };
   // What the screen says the viewer may change, beside the rest (the panel reads a guest from the session itself).
   const rights = { rights: { edit: !guest, containers: false } };
-  return <ItemPanel itemId={ROW.id} work={{ ...work, ...rights }} onClose={onClose} />;
+  return (
+    <>
+      <div data-screen="project">
+        {onScreen.map((id, at) => (
+          <div key={id} role="row" data-row={id} tabIndex={at === 0 ? 0 : -1}>
+            {items.find((each) => each.id === id)?.title}
+          </div>
+        ))}
+      </div>
+      {open && (
+        <ItemPanel
+          itemId={openId}
+          work={{ ...work, ...rights }}
+          onClose={() => {
+            setOpen(false);
+            onClose();
+          }}
+        />
+      )}
+    </>
+  );
 };
 
 const draw = async ({
   update = (): Promise<ChangedWorkItem> => Promise.reject(new Error('not asked')),
   current = recordOf(ROW),
   guest = false,
+  items = [ROW],
+  openId = ROW.id,
+  onScreen = [],
+  onClose = (): void => undefined,
 }: {
   readonly update?: (request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
   readonly current?: WorkItem;
   readonly guest?: boolean;
+  readonly items?: readonly SnapshotItem[];
+  readonly openId?: string;
+  readonly onScreen?: readonly string[];
+  readonly onClose?: () => void;
 } = {}): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   asked: UpdateWorkItemRequest[];
@@ -178,7 +220,13 @@ const draw = async ({
   const view = await renderApp(
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
-        <Harness onClose={() => undefined} guest={guest} />
+        <Harness
+          onClose={onClose}
+          guest={guest}
+          items={items}
+          openId={openId}
+          onScreen={onScreen}
+        />
         <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,
@@ -188,7 +236,8 @@ const draw = async ({
         // The first read is the panel's own; any later one is after a refusal, and finds the item as it is now.
         workItem: () => {
           reads += 1;
-          return Promise.resolve(reads === 1 ? recordOf(ROW) : current);
+          const opened = items.find((each) => each.id === openId) ?? ROW;
+          return Promise.resolve(reads === 1 ? recordOf(opened) : current);
         },
         updateWorkItem: (_workspace, _item, request) => {
           asked.push(request);
@@ -196,6 +245,7 @@ const draw = async ({
         },
         itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
         itemFollow: () => Promise.resolve({ following: false }),
+        deleteWorkItem: () => Promise.resolve(),
         projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
       }),
     },
@@ -294,6 +344,65 @@ describe('somebody else’s change', () => {
   });
 });
 
+describe('the description', () => {
+  test('a write between that left it alone is no conflict: it is saved again against the item as it is, unsaid', async () => {
+    // The person's own estimate moved the item's time; the description the panel read is still the one on the server.
+    const moved = recordOf({ ...ROW, estimateMinutes: 90 }, { updatedAt: THEIRS_AT });
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: moved,
+      update: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(answerOf(ROW, '2026-11-30T10:00:00.000Z'));
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toEqual([
+      { body: 'Üç teklif', expectedUpdatedAt: SEEN_AT },
+      { body: 'Üç teklif', expectedUpdatedAt: THEIRS_AT },
+    ]);
+    expect(view.queryByText(/while you were editing/)).toBeNull();
+  });
+
+  test('changed by somebody else, theirs is shown and named, and Use mine saves the person’s text again', async () => {
+    const theirs = recordOf(ROW, {
+      body: 'Ayşe’nin açıklaması',
+      updatedAt: THEIRS_AT,
+      updatedBy: AYSE.id,
+    });
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirs,
+      update: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(answerOf(ROW, '2026-11-30T10:00:00.000Z'));
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value).toBe(
+      'Ayşe’nin açıklaması',
+    );
+    expect(
+      view.getByText('Ayşe Yılmaz changed the description while you were editing. Showing theirs.'),
+    ).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(asked[1]).toEqual({ body: 'Üç teklif', expectedUpdatedAt: THEIRS_AT });
+    await clearToasts();
+  });
+});
+
 describe('the start and the estimate', () => {
   test('the estimate is typed as the design writes it and sent in minutes; what cannot be read is said', async () => {
     const { view, asked } = await draw({
@@ -348,6 +457,45 @@ describe('focus', () => {
     expect(document.activeElement?.tagName).toBe('INPUT');
     await person().keyboard('{Escape}');
     expectFocusOn(add);
+  });
+});
+
+describe('focus when the panel closes', () => {
+  const SUB = { ...ROW, id: id(15), number: 15, parentId: ROW.id, depth: 2, title: 'Üç teklif' };
+
+  test('Escape with the item’s row folded away gives focus to the nearest row above it that is drawn', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      items: [ROW, SUB],
+      openId: SUB.id,
+      onScreen: [ROW.id],
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().keyboard('{Escape}');
+    // The panel slides out, and closes when its slide ends.
+    fireEvent.animationEnd(panelOf(view));
+    expect(closed).toBe(1);
+    await waitFor(() => {
+      expectFocusOn(view.getByRole('row', { name: ROW.title }));
+    });
+  });
+
+  test('a deleted item gives focus to the row after it', async () => {
+    const NEXT = { ...ROW, id: id(16), number: 16, title: 'Elektrik projesi' };
+    const { view } = await draw({
+      items: [ROW, NEXT],
+      onScreen: [NEXT.id],
+    });
+    // Deleting answers 204 and the panel closes; the row after it takes the focus.
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Delete' }));
+    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    // Focus is given a frame after the panel closes: waited for, not guessed at.
+    await waitFor(() => {
+      expectFocusOn(view.getByRole('row', { name: NEXT.title }));
+    });
   });
 });
 

@@ -58,6 +58,7 @@ import {
 import {
   addContainerWords,
   isContainer,
+  isOverdue,
   isWork,
   stageProgress,
   stageType,
@@ -239,8 +240,7 @@ const patchedLines = (
   const changed: SnapshotItem[] = [];
   // The items whose lateness changed: only above those does a row's overdue count move, so a stage of thousands is not
   // counted again for a status change between two open statuses.
-  const late = (item: SnapshotItem): boolean =>
-    item.state === 'open' && item.dueOn !== null && item.dueOn < work.today;
+  const late = (item: SnapshotItem): boolean => isOverdue(item, work.today);
   const lateChanged = new Set<string>();
   for (let at = 0; at < items.length; at++) {
     const item = items[at];

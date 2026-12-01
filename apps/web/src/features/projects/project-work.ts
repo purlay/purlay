@@ -90,7 +90,7 @@ export const isWork = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'
   !isContainer(project, item);
 
 /** Whether an item is work that is open and past its due date, as the viewer's day has it. */
-const isOverdue = (item: SnapshotItem, today: string): boolean =>
+export const isOverdue = (item: SnapshotItem, today: string): boolean =>
   item.state === 'open' && item.dueOn !== null && item.dueOn < today;
 
 /** How many items are overdue work: the Overdue filter's number, and the Overview's. */
@@ -119,9 +119,8 @@ export const overdueCountOf = (
   items: readonly SnapshotItem[],
   today: string,
 ): OverdueCount => {
-  const containers = new Set(project.types.filter((type) => type.contains).map((type) => type.id));
   const weight = (item: SnapshotItem | undefined): number =>
-    item !== undefined && isOverdue(item, today) && !containers.has(item.typeId) ? 1 : 0;
+    item !== undefined && isOverdue(item, today) && isWork(project, item) ? 1 : 0;
   if (was !== null && was.items === items && was.project === project && was.today === today)
     return was;
   let count = 0;

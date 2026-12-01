@@ -10,7 +10,7 @@
  * drawn, the title does not count either.
  */
 import { nameOf } from '../../lib/author';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import type { Channel } from '@purlay/types';
 import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -99,11 +99,15 @@ export const TabTitle = (): null => {
   const serverAdmin = useIsServerAdmin();
   const capabilities = useWorkspaceCapabilities();
   const channelCapabilities = useWorkspaceChannelCapabilities();
-  const named = useSyncExternalStore(
-    subscribePlace,
-    () => screenPlace,
-    () => null,
-  );
+  const [named, setNamed] = useState(screenPlace);
+  useEffect(() => {
+    // What a screen said before this listened is read too, so no place is missed between the two.
+    const read = (): void => {
+      setNamed(screenPlace);
+    };
+    read();
+    return subscribePlace(read);
+  }, []);
 
   let place: string | null = null;
   // An address of a module that is not run here is the not-found page, and its tab says so, not the module's place.

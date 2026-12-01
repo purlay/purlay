@@ -1195,3 +1195,175 @@ describe('the Board, further', () => {
     await leave(world);
   });
 });
+
+describe('the List, further', () => {
+  test('a click on a row opens it; a folded branch says how many under it are late; its chevron unfolds it', async () => {
+    const late = ITEMS.map((each) => (each.id === id(5) ? { ...each, dueOn: '2026-11-01' } : each));
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    const world = await open({ items: late });
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('1 overdue');
+    await person().click(
+      within(rowOf(world, 'Tadilat firması seçimi')).getByRole('button', {
+        name: 'Show what is under Tadilat firması seçimi',
+      }),
+    );
+    await settle();
+    expect(rowOf(world, 'Açılış daveti')).toBeDefined();
+    await person().click(
+      must(rowOf(world, 'Kira sözleşmesi').querySelector('[role="gridcell"]:nth-child(2)')),
+    );
+    await settle();
+    expect(world.here()).toContain(`item=${id(3)}`);
+    await leave(world);
+  });
+
+  test('a row’s Delete asks first; a delete that fails says so', async () => {
+    const world = await open({
+      over: { deleteWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) },
+    });
+    const quick = within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' });
+    await person().click(within(quick).getByRole('button', { name: 'More' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete' }));
+    const ask = await world.view.findByRole('dialog', { name: 'Delete 1 item?' });
+    await person().click(within(ask).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(await world.view.findByText(/^Some items were not deleted\./)).toBeDefined();
+    await leave(world);
+  });
+
+  test('Enter on a stage’s add line and on Add stage opens them; Add on a folded stage unfolds it first; a refused add keeps the title', async () => {
+    const world = await open({
+      over: { createWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) },
+    });
+    const line = must(
+      within(world.main())
+        .getByRole('button', { name: 'Add item to Plan' })
+        .closest<HTMLElement>('[role="row"]'),
+    );
+    act(() => {
+      line.focus();
+    });
+    await person().keyboard('{Enter}');
+    await settle();
+    const field = within(world.main()).getByPlaceholderText('Item title, then Enter');
+    await person().type(field, 'Ölçü{Enter}');
+    await settle();
+    expect((field as HTMLInputElement).value).toBe('Ölçü');
+    await person().keyboard('{Escape}');
+    await settle();
+    const addStage = must(
+      within(world.main())
+        .getByRole('button', { name: 'Add stage' })
+        .closest<HTMLElement>('[role="row"]'),
+    );
+    act(() => {
+      addStage.focus();
+    });
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(
+      within(world.main()).getByRole('button', { name: 'Type of the new item: Stage' }),
+    ).toBeDefined();
+    await person().keyboard('{Escape}');
+    // Folded, its Add opens it to draw the line.
+    await person().click(
+      within(stageOf(world, 'Hazırlık')).getByRole('button', { name: /^Hazırlık/ }),
+    );
+    await settle();
+    await person().click(
+      within(stageOf(world, 'Hazırlık')).getByRole('button', { name: 'Add item' }),
+    );
+    await settle();
+    expect(rowOf(world, 'Raf montajı')).toBeDefined();
+    await leave(world);
+  });
+
+  test('grouped by assignee, an item nobody has is under Nobody, and the stages’ own grouping is offered back', async () => {
+    const world = await open({ path: '?group=assignee' });
+    expect(world.main().textContent).toContain('Nobody');
+    expect(world.main().textContent).toContain('Dogancan');
+    await person().click(within(world.main()).getByRole('button', { name: /^Group/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Stage' }));
+    await settle();
+    expect(world.here()).not.toContain('group=');
+    await leave(world);
+  });
+
+  test('a project of more than 300 items starts with its stages folded', async () => {
+    const many = [
+      ...ITEMS,
+      ...Array.from({ length: 310 }, (_, at) =>
+        item(400 + at, { parentId: id(2), depth: 2, title: `Koli ${String(at + 1)}` }),
+      ),
+    ];
+    // Never opened on this device: what an earlier test left open is forgotten.
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    const world = await open({ items: many });
+    expect(world.main().querySelectorAll('[data-item-row]')).toHaveLength(0);
+    await leave(world);
+  });
+});
+
+describe('the List’s other shapes', () => {
+  test('grouped by stage across levels, each stage heads its own items', async () => {
+    const world = await open({ path: '?group=stage' });
+    expect(world.here()).toContain('group=stage');
+    expect(world.main().textContent).toContain('Plan');
+    expect(world.main().textContent).toContain('Hazırlık');
+    await leave(world);
+  });
+
+  test('a project whose container is an epic offers Add Epic after its last one', async () => {
+    const epics = {
+      ...PROJECT,
+      types: [
+        { id: STAGE, name: 'Epic', position: 0, glyph: 'epic' as const, contains: true },
+        must(PROJECT.types[1]),
+      ],
+    };
+    const world = await open({ project: epics });
+    expect(
+      within(world.main()).getAllByRole('button', { name: 'Add Epic' }).length,
+    ).toBeGreaterThan(0);
+    await leave(world);
+  });
+
+  test('a window that narrows to a phone’s draws the rows as a phone’s', async () => {
+    const real = window.matchMedia.bind(window);
+    const told: (() => void)[] = [];
+    let narrow = false;
+    window.matchMedia = ((query: string): MediaQueryList => {
+      if (query !== '(max-width: 720px)') return real(query);
+      const list = {
+        media: query,
+        onchange: null,
+        get matches(): boolean {
+          return narrow;
+        },
+        addEventListener: (_type: string, listener: () => void): void => {
+          told.push(listener);
+        },
+        removeEventListener: (): void => undefined,
+        addListener: (listener: () => void): void => {
+          told.push(listener);
+        },
+        removeListener: (): void => undefined,
+        dispatchEvent: (): boolean => true,
+      };
+      return list as unknown as MediaQueryList;
+    });
+    try {
+      const world = await open();
+      narrow = true;
+      act(() => {
+        for (const listener of told) listener();
+      });
+      await settle();
+      // On a phone a row is two lines: its due date and face move under the title.
+      expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('Nov 25, overdue');
+      await leave(world);
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+});

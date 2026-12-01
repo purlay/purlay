@@ -175,7 +175,7 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
         </>
       ) : null}
       <div className="mt-auto flex flex-col items-center gap-1">
-        <AccountMenu look="face" />
+        <AccountMenu />
       </div>
     </nav>
   );

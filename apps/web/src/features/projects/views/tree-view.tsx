@@ -1096,7 +1096,7 @@ const RowBody = memo(function RowBody({
         )}
       >
         {due === null ? (
-          <span className="text-ink-faint">—</span>
+          <span className="text-ink-tertiary">—</span>
         ) : overdue ? (
           <span
             className="font-medium text-pill-red-ink"

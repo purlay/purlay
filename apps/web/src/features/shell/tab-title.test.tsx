@@ -120,6 +120,15 @@ describe('the title of the tab', () => {
     expect(document.title).toBe('Dogancan (you) · acme-eng · Purlay');
   });
 
+  test('a group conversation is named by its people', async () => {
+    const group = [
+      ...someChannels(),
+      aChannel(IDS.dm, null, { type: 'direct_message', peer: null, peers: [ALICE, ME] }),
+    ];
+    await visit(`/w/acme/c/${IDS.dm}`, group);
+    expect(document.title).toBe('Alice, Dogancan · acme-eng · Purlay');
+  });
+
   test('names the inbox, search and open questions, in the language of the page', async () => {
     await visit('/w/acme/inbox', someChannels());
     expect(document.title).toBe('Inbox · acme-eng · Purlay');

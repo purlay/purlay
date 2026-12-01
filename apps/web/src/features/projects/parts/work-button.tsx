@@ -1,8 +1,11 @@
 /**
- * The approved design's button hierarchy (spec §1.4.1), for the Projects screens: one primary per region (filled accent,
- * 36px), secondary (raised, a soft edge and shadow, 32px), ghost (no edge), destructive (filled only in a confirmation step)
- * and its quiet form; a small size (28px) of any tier; and the icon button, which always shows its name as a tip.
- * Chat keeps the shared `ui/button`; these are the Projects product's.
+ * The approved design's button hierarchy (spec §1.4.1, polish v5.2), for the Projects screens: one primary per region (filled
+ * accent), secondary (raised, an edge you can see and a crisp shadow), ghost (no edge), destructive (filled only in a
+ * confirmation step) and its quiet form; and the icon button, which always shows its name as a tip. Chat keeps the shared
+ * `ui/button`; these are the Projects product's.
+ *
+ * Heights are one choice per button, never two classes for the stylesheet's order to settle: a page's head primary is 36, a
+ * toolbar's (its primary too) and a field row's 32, a dialog's footer 36 for both its buttons, a small one 28.
  */
 import { forwardRef } from 'react';
 import { cn } from '../../../ui/cn';
@@ -10,55 +13,75 @@ import { Tooltip } from '../../../ui/tooltip';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 export type Tier = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet';
+export type ButtonHeight = 'small' | 'control' | 'primary';
 
-// The ring sits 2 outside, as the design's every button's (spec: "2 px ring, 2 px offset"), not inset over the hairline.
+// The keyboard's outline sits on the button (offset 0, `index.css`); a filled one keeps a pixel of the page between them, since a
+// blue line on a blue fill at 0 would only read as a bigger button (polish v5.2). A disabled primary stays a primary, in half tone.
+// On a phone every button is a finger's 40 (polish v5.2).
 const BASE =
-  'press focus-visible:outline-offset-focus inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg disabled:text-disabled-ink disabled:shadow-none';
+  'press max-phone:h-10 inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
 
 const TIER: Readonly<Record<Tier, string>> = {
   primary:
-    'h-primary rounded-primary border-transparent bg-primary px-4 font-semibold text-on-accent shadow-primary hover:bg-primary-hover active:bg-primary-press',
+    'border-transparent bg-primary font-semibold text-on-accent shadow-primary hover:bg-primary-hover focus-visible:outline-offset-filled active:bg-primary-press disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink',
   secondary:
-    'h-control rounded-md border-control-edge bg-table-surface px-3 text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press',
+    'border-control-edge bg-table-surface text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   ghost:
-    'h-control rounded-md border-transparent px-3 text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press',
+    'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   danger:
-    'h-control rounded-md border-transparent bg-danger-fill px-3 font-semibold text-on-accent hover:bg-danger-fill-hover',
-  quiet: 'h-control rounded-md border-transparent px-3 text-pill-red-ink hover:bg-pill-red-bg',
+    'border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover focus-visible:outline-offset-filled disabled:bg-disabled-bg disabled:text-disabled-ink',
+  quiet:
+    'border-transparent text-pill-red-ink hover:bg-pill-red-bg disabled:bg-disabled-bg disabled:text-disabled-ink',
 };
+
+const HEIGHT: Readonly<Record<ButtonHeight, string>> = {
+  small: 'h-small rounded-md px-2-5',
+  control: 'h-control rounded-md px-3',
+  // A secondary beside a primary in a dialog's footer: the primary's height, its own control corners.
+  primary: 'h-primary rounded-md px-4',
+};
+
+/** The primary's own corners at its own height; at a toolbar's height a little more room either side than a secondary's (14). */
+const PRIMARY_AT_PRIMARY = 'h-primary rounded-primary px-4';
+const PRIMARY_AT_CONTROL = 'h-control rounded-md px-3-5';
 
 /** A glyph's colour per tier: muted beside a secondary's words, the words' own colour elsewhere. */
 const GLYPH_TONE: Readonly<Record<Tier, string>> = {
-  primary: '',
+  primary: 'group-disabled:text-primary-disabled-ink',
   secondary: 'text-ink-secondary group-disabled:text-disabled-ink',
   ghost: '',
   danger: '',
   quiet: '',
 };
 
-export const workButtonClasses = (tier: Tier, small = false): string =>
-  cn(BASE, TIER[tier], small && 'h-small px-2-5 text-meta');
+/** The primary is a page head's 36 unless told otherwise; every other tier is 32. */
+const heightOf = (tier: Tier, height: ButtonHeight | undefined): string => {
+  const chosen = height ?? (tier === 'primary' ? 'primary' : 'control');
+  if (tier !== 'primary' || chosen === 'small') return HEIGHT[chosen];
+  return chosen === 'control' ? PRIMARY_AT_CONTROL : PRIMARY_AT_PRIMARY;
+};
+
+export const workButtonClasses = (tier: Tier, height?: ButtonHeight): string =>
+  cn(BASE, TIER[tier], heightOf(tier, height));
 
 export interface WorkButtonProps extends Omit<
   React.ComponentPropsWithoutRef<'button'>,
   'children'
 > {
   readonly tier?: Tier;
-  readonly small?: boolean;
+  /** The primary tier is a page head's 36 unless told otherwise; every other tier is 32. */
+  readonly height?: ButtonHeight;
   readonly glyph?: WorkGlyphName;
   readonly children: React.ReactNode;
 }
 
 export const WorkButton = forwardRef<HTMLButtonElement, WorkButtonProps>(
-  (
-    { tier = 'secondary', small = false, glyph, type = 'button', className, children, ...rest },
-    ref,
-  ) => (
+  ({ tier = 'secondary', height, glyph, type = 'button', className, children, ...rest }, ref) => (
     <button
       {...rest}
       ref={ref}
       type={type}
-      className={cn('group', workButtonClasses(tier, small), className)}
+      className={cn('group', workButtonClasses(tier, height), className)}
     >
       {glyph === undefined ? null : <WorkGlyph name={glyph} className={GLYPH_TONE[tier]} />}
       {children}
@@ -114,7 +137,8 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
         type={type}
         aria-label={label}
         className={cn(
-          'press-icon inline-grid shrink-0 place-items-center rounded-md text-ink-tertiary',
+          // A finger's 44 on a phone, whatever its size at a desk (polish v5.2).
+          'press-icon inline-grid shrink-0 place-items-center rounded-md text-ink-secondary max-phone:size-touch',
           ICON_SIZE[size],
           inNav
             ? 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink'

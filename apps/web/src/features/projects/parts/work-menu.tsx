@@ -10,7 +10,7 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 /** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`). */
 export const workMenuContentClasses =
-  'work-type z-popover min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+  'work-type work-surface z-popover min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
 /** A 32px row of the menu, for a picker's options. */
 export const workMenuItemClasses =

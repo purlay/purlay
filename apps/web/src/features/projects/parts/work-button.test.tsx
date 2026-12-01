@@ -1,0 +1,71 @@
+/**
+ * The Projects buttons' tiers and heights (polish v5.2): a button is one height, never two height classes for the stylesheet's
+ * order to settle (nothing merges classes here), a primary is a page head's 36 unless it sits in a toolbar, where it is the
+ * toolbar's 32, and a disabled primary stays a primary in half tone while every other tier greys out.
+ */
+import { describe, expect, test } from 'bun:test';
+import { render } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { WorkButton, workButtonClasses, type ButtonHeight, type Tier } from './work-button';
+
+installDom();
+
+const TIERS: readonly Tier[] = ['primary', 'secondary', 'ghost', 'danger', 'quiet'];
+const HEIGHTS: readonly (ButtonHeight | undefined)[] = [undefined, 'small', 'control', 'primary'];
+
+const named = (classes: string, pattern: RegExp): readonly string[] =>
+  classes.split(' ').filter((name) => pattern.test(name));
+
+describe('a Projects button', () => {
+  test('is one height, one corner and one padding, whatever its tier and height', () => {
+    for (const tier of TIERS) {
+      for (const height of HEIGHTS) {
+        const classes = workButtonClasses(tier, height);
+        const say = `${tier} at ${height ?? 'its own height'}`;
+        expect(named(classes, /^h-/), say).toHaveLength(1);
+        expect(named(classes, /^rounded-/), say).toHaveLength(1);
+        expect(named(classes, /^px-/), say).toHaveLength(1);
+      }
+    }
+  });
+
+  test('a primary is 36 in a page’s head and 32 in a toolbar, with a little more room either side than a secondary', () => {
+    expect(named(workButtonClasses('primary'), /^h-/)).toEqual(['h-primary']);
+    expect(named(workButtonClasses('primary', 'control'), /^(h|px)-/)).toEqual([
+      'h-control',
+      'px-3-5',
+    ]);
+    expect(named(workButtonClasses('secondary'), /^(h|px)-/)).toEqual(['h-control', 'px-3']);
+    // A dialog's Cancel beside its primary: the primary's height, a control's corners.
+    expect(named(workButtonClasses('secondary', 'primary'), /^(h|rounded)-/)).toEqual([
+      'h-primary',
+      'rounded-md',
+    ]);
+  });
+
+  test('a filled button keeps a pixel between it and the keyboard’s outline; the others let the outline sit on them', () => {
+    for (const tier of TIERS) {
+      const filled = tier === 'primary' || tier === 'danger';
+      expect(workButtonClasses(tier).includes('focus-visible:outline-offset-filled'), tier).toBe(
+        filled,
+      );
+    }
+  });
+
+  test('a disabled primary is the primary in half tone; every other tier greys out', () => {
+    const { getByRole } = render(
+      <WorkButton tier="primary" glyph="plus" disabled>
+        New item
+      </WorkButton>,
+    );
+    const button = getByRole('button', { name: 'New item' });
+    expect(button.className).toContain('disabled:bg-primary-disabled-bg');
+    expect(button.className).not.toContain('disabled:bg-disabled-bg');
+    expect(button.querySelector('svg')?.getAttribute('class')).toContain(
+      'group-disabled:text-primary-disabled-ink',
+    );
+    for (const tier of TIERS.filter((each) => each !== 'primary')) {
+      expect(workButtonClasses(tier), tier).toContain('disabled:bg-disabled-bg');
+    }
+  });
+});

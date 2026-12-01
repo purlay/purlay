@@ -144,7 +144,8 @@ export const ProjectHead = ({
         <Link
           to="projectsOverview"
           params={{ slug: workspace.slug }}
-          className="rounded-sm transition-colors duration-hover ease-standard hover:text-ink"
+          // 20 tall as words; the press it takes is 28 (polish v5.2: no target under 24).
+          className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink"
         >
           {t('projects.title')}
         </Link>
@@ -196,7 +197,7 @@ export const ProjectHead = ({
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label={t('projects.head.progress')}
-                  className="relative h-1-5 w-progress overflow-hidden rounded-bar bg-surface-well"
+                  className="relative h-1-5 w-progress overflow-hidden rounded-bar bg-progress-track"
                 >
                   <span
                     className="absolute inset-y-0 left-0 rounded-bar bg-accent transition-transform duration-layout ease-standard"
@@ -262,6 +263,11 @@ export interface Toolbar {
   readonly editable: boolean;
   /** Whether the project has stages (a container type): without, the List ungrouped is no grouping, not "Stage". */
   readonly staged: boolean;
+  /**
+   * Whether the project has no items at all: then there is nothing to filter, group, sort or space out, and its empty state
+   * holds the one New item, so the bar offers the search alone (polish v5.2: one primary per region).
+   */
+  readonly empty: boolean;
 }
 
 const VIEWS = [
@@ -320,7 +326,7 @@ export const ViewRow = ({
             onClick={() => {
               onView(each.id);
             }}
-            className={segmentLook(toolbar.view === each.id, 'control')}
+            className={cn(segmentLook(toolbar.view === each.id, 'control'), 'max-phone:h-9')}
           >
             <WorkGlyph
               name={each.glyph}
@@ -337,11 +343,11 @@ export const ViewRow = ({
               aria-selected={false}
               aria-disabled="true"
               className={cn(
-                'inline-flex h-small cursor-default items-center gap-1-5 rounded-segment px-3 text-control text-ink-faint',
+                'inline-flex h-small cursor-default items-center gap-1-5 rounded-segment px-3 text-control text-ink-tertiary',
                 'max-phone:hidden',
               )}
             >
-              <WorkGlyph name={each.glyph} />
+              <WorkGlyph name={each.glyph} className="text-ink-faint" />
               {t(each.label)}
             </button>
           </Tooltip>
@@ -362,64 +368,68 @@ export const ViewRow = ({
             onChange={(event) => {
               toolbar.onQuery(event.target.value);
             }}
-            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:w-full"
+            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-10 max-phone:w-full"
           />
         </label>
-        <WorkMenu
-          align="end"
-          label={t('projects.toolbar.filterLabel')}
-          trigger={
-            <WorkButton
-              glyph="filter"
-              className="max-phone:hidden"
-              aria-pressed={toolbar.only !== null}
-            >
-              {t('projects.toolbar.filter')}
-              {toolbar.only === null ? null : (
-                <span className="font-normal text-ink-tertiary">
-                  {t(
-                    toolbar.only === 'mine' ? 'projects.toolbar.mine' : 'projects.toolbar.overdue',
-                  )}
-                </span>
-              )}
-            </WorkButton>
-          }
-        >
-          <WorkMenuLabel>{t('projects.toolbar.filterLabel')}</WorkMenuLabel>
-          <WorkMenuChoice
-            checked={toolbar.only === 'mine'}
-            mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
-            onSelect={() => {
-              toolbar.onOnly(toolbar.only === 'mine' ? null : 'mine');
-            }}
-          >
-            {t('projects.toolbar.mine')}
-          </WorkMenuChoice>
-          <WorkMenuChoice
-            checked={toolbar.only === 'overdue'}
-            mark={<WorkGlyph name="calendar" className="text-ink-tertiary" />}
-            shortcut={format.number(toolbar.overdueCount)}
-            onSelect={() => {
-              toolbar.onOnly(toolbar.only === 'overdue' ? null : 'overdue');
-            }}
-          >
-            {t('projects.toolbar.overdue')}
-          </WorkMenuChoice>
-          {toolbar.only === null ? null : (
-            <>
-              <WorkMenuSeparator />
-              <WorkMenuItem
-                glyph="close"
-                onSelect={() => {
-                  toolbar.onOnly(null);
-                }}
+        {toolbar.empty ? null : (
+          <WorkMenu
+            align="end"
+            label={t('projects.toolbar.filterLabel')}
+            trigger={
+              <WorkButton
+                glyph="filter"
+                className="max-phone:hidden"
+                aria-pressed={toolbar.only !== null}
               >
-                {t('projects.toolbar.clearFilter')}
-              </WorkMenuItem>
-            </>
-          )}
-        </WorkMenu>
-        {list ? (
+                {t('projects.toolbar.filter')}
+                {toolbar.only === null ? null : (
+                  <span className="font-normal text-ink-tertiary">
+                    {t(
+                      toolbar.only === 'mine'
+                        ? 'projects.toolbar.mine'
+                        : 'projects.toolbar.overdue',
+                    )}
+                  </span>
+                )}
+              </WorkButton>
+            }
+          >
+            <WorkMenuLabel>{t('projects.toolbar.filterLabel')}</WorkMenuLabel>
+            <WorkMenuChoice
+              checked={toolbar.only === 'mine'}
+              mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
+              onSelect={() => {
+                toolbar.onOnly(toolbar.only === 'mine' ? null : 'mine');
+              }}
+            >
+              {t('projects.toolbar.mine')}
+            </WorkMenuChoice>
+            <WorkMenuChoice
+              checked={toolbar.only === 'overdue'}
+              mark={<WorkGlyph name="calendar" className="text-ink-tertiary" />}
+              shortcut={format.number(toolbar.overdueCount)}
+              onSelect={() => {
+                toolbar.onOnly(toolbar.only === 'overdue' ? null : 'overdue');
+              }}
+            >
+              {t('projects.toolbar.overdue')}
+            </WorkMenuChoice>
+            {toolbar.only === null ? null : (
+              <>
+                <WorkMenuSeparator />
+                <WorkMenuItem
+                  glyph="close"
+                  onSelect={() => {
+                    toolbar.onOnly(null);
+                  }}
+                >
+                  {t('projects.toolbar.clearFilter')}
+                </WorkMenuItem>
+              </>
+            )}
+          </WorkMenu>
+        )}
+        {toolbar.empty ? null : list ? (
           <>
             <WorkMenu
               align="end"
@@ -480,8 +490,9 @@ export const ViewRow = ({
             {t('projects.toolbar.dragHint')}
           </span>
         )}
-        {toolbar.onNewItem === undefined ? null : (
-          <WorkButton tier="primary" glyph="plus" onClick={toolbar.onNewItem}>
+        {toolbar.onNewItem === undefined || toolbar.empty ? null : (
+          // A toolbar's primary is the toolbar's height (32); only a page's head keeps the 36 (polish v5.2).
+          <WorkButton tier="primary" glyph="plus" height="control" onClick={toolbar.onNewItem}>
             {t('projects.toolbar.newItem')}
           </WorkButton>
         )}

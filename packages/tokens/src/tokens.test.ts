@@ -270,6 +270,14 @@ describe('the validator refuses', () => {
     expect(problemsOf(file).join('\n')).toContain('is not "x y blur spread colour"');
   });
 
+  test('a share of the words’ colour mixed with anything but transparent', () => {
+    const file = copy();
+    damage(file, 'shadow', 'shadow-pill-edge', {
+      value: 'inset 0 0 0 1px color-mix(in srgb, currentcolor 16%, #ff0000)',
+    });
+    expect(problemsOf(file).join('\n')).toContain('is not "x y blur spread colour"');
+  });
+
   test('an easing curve outside [0, 1] on the time axis', () => {
     const file = copy();
     damage(file, 'easing', 'easing-standard', { value: 'cubic-bezier(2, 0, 0, 1)' });

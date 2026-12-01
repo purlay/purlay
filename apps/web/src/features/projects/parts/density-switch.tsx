@@ -1,6 +1,6 @@
 /**
- * The rows' density as a two-way segmented control (approved design, 2026-11-30): its track the well, the chosen half raised
- * with a card's shadow; each half a glyph whose name is its tip.
+ * The rows' density as a two-way segmented control (approved design, 2026-11-30): its track the well, the chosen half a raised
+ * key with a crisp contact shadow and an edge (polish v5.2); each half a glyph whose name is its tip.
  */
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -19,7 +19,7 @@ export const segmentLook = (chosen: boolean, words: 'pill' | 'control' = 'pill')
   cn(
     'inline-flex h-small items-center gap-1-5 rounded-segment transition duration-hover ease-standard',
     words === 'pill' ? 'px-2-5 text-pill' : 'px-3 text-control',
-    chosen ? 'bg-table-surface text-ink shadow-card' : 'text-ink-secondary hover:text-ink',
+    chosen ? 'bg-table-surface text-ink shadow-work-segment' : 'text-ink-secondary hover:text-ink',
   );
 
 export const DensitySwitch = ({

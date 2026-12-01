@@ -318,9 +318,14 @@ const HealthFilter = ({
         <span
           className={cn(
             'font-medium tabular-nums',
-            pressed ? 'text-ink' : 'text-ink-tertiary',
-            value === 'late' && 'text-pill-red-ink',
-            value === 'at_risk' && 'text-pill-amber-ink',
+            // One colour each, never two for the stylesheet's order to settle: the chosen tab's count in the ink, as the design's.
+            pressed
+              ? 'text-ink'
+              : value === 'late'
+                ? 'text-pill-red-ink'
+                : value === 'at_risk'
+                  ? 'text-pill-amber-ink'
+                  : 'text-ink-tertiary',
           )}
         >
           {format.number(count)}
@@ -497,7 +502,7 @@ const OverviewTable = ({
                     key={column.key}
                     scope="col"
                     className={cn(
-                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-tertiary',
+                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-secondary',
                       column.className,
                     )}
                   >

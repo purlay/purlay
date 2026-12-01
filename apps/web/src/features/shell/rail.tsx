@@ -9,11 +9,12 @@
  */
 import { useEffect } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
-import { noticesOf, running, type RailEntry as Entry } from '../../modules/registry';
+import { noticesOf, running, sidebarModule, type RailEntry as Entry } from '../../modules/registry';
 import { useUpdatesUnread } from '../../data/queries';
 import { useDeepWork } from './deep-work';
-import { moduleOf, type RouteName } from '../../router/routes';
+import { isModuleMatch, moduleOf, type RouteName } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
+import { cn } from '../../ui/cn';
 import { Tooltip } from '../../ui/tooltip';
 import { InboxLink } from '../chat/inbox/inbox-link';
 import { RailItemContent, RailMark, railDoorClasses, railItemClasses } from './rail-item';
@@ -168,6 +169,12 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const modules = useModules();
+  const { match } = useRoute();
+  // Beside a module's own column (Projects'), the rail's edge is that column's, a step firmer than chat's (polish v5.2).
+  const own =
+    match.name !== 'settings' &&
+    match.name !== 'settingsHome' &&
+    sidebarModule(isModuleMatch(match) ? moduleOf(match.name) : null, modules) !== null;
   // The core's own place, Updates, where chat is not there to hold them (`UpdatesLink`).
   const core = !modules.includes('chat') && Object.keys(noticesOf(modules)).length > 0;
   const entries = running(modules).flatMap((module) =>
@@ -181,7 +188,10 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       className={
         overlay
           ? 'work-type flex h-full w-rail shrink-0 flex-col items-center gap-1 bg-nav-rail py-3'
-          : 'work-type flex w-rail shrink-0 flex-col items-center gap-1 border-r-hairline border-nav-border bg-nav-rail py-3'
+          : cn(
+              'work-type flex w-rail shrink-0 flex-col items-center gap-1 border-r-hairline bg-nav-rail py-3',
+              own ? 'border-work-nav-border' : 'border-nav-border',
+            )
       }
     >
       {/* The workspace's mark heads the rail (approved design, 2026-11-30): its first letter on the accent, a picture and not

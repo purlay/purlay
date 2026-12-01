@@ -187,7 +187,7 @@ const ShapeList = ({
       <div className="mt-2 flex justify-between gap-2">
         <WorkButton
           tier="ghost"
-          small
+          height="small"
           glyph="plus"
           onClick={() => {
             made.current += 1;
@@ -212,7 +212,7 @@ const ShapeList = ({
         </WorkButton>
         {changed && (
           <WorkButton
-            small
+            height="small"
             aria-busy={busy || undefined}
             disabled={busy}
             onClick={() => {
@@ -334,7 +334,9 @@ const EditProjectDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <WorkButton onClick={onClose}>{t('common.cancel')}</WorkButton>
+          <WorkButton height="primary" onClick={onClose}>
+            {t('common.cancel')}
+          </WorkButton>
           <WorkButton
             tier="primary"
             aria-busy={busy || undefined}

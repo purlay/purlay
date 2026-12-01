@@ -257,6 +257,23 @@
   --focus-ring: var(--work-focus);
 }
 
+/*
+ * The Projects screens' own surfaces (the page, the left menu's rows, the item panel, their dialogs, menus and toasts), never
+ * the shell they share with chat. In the light theme macOS's `antialiased` thins dark words on white; `auto` keeps their
+ * weight (polish v5.2). Light on dark stays thin, as the root sets it.
+ */
+@utility work-surface {
+  :root[data-theme='light'] & {
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+  }
+}
+
+/* Inside the dark toast the keyboard's line is the light blue that reads on it, in both themes (polish v5.2). */
+@utility work-inverse {
+  --focus-ring: var(--focus-on-inverse);
+}
+
 /* The approved design's glyph lines: a ring's 2px (on track), a check's 1.6px inside a filled disc. */
 @utility glyph-ring {
   stroke-width: var(--stroke-marker);

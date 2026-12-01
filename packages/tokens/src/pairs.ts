@@ -55,6 +55,8 @@ const SURFACES = ['surface-000', 'surface-050', 'surface-100', 'surface-200'] as
  * inks of the theme it is in, so each pair is computed in both themes like any other.
  */
 const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
+/** The projects product's left menu: its ground, a row under the pointer and its own current row (polish v5.2). */
+const WORK_NAV = ['nav-surface', 'nav-hover', 'work-nav-selected'] as const;
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
@@ -224,11 +226,29 @@ export const PAIRS: readonly Pair[] = [
   })),
   ...cross(
     ['check-edge'],
-    ['table-page', 'table-surface', 'table-hover'],
+    ['table-page', 'table-surface', 'table-hover', 'table-selected', 'table-selected-hover'],
     BOUNDARY,
-    'a checkbox, whose edge is its only cue',
+    'a checkbox, whose edge is its only cue, on every ground a row can have, a chosen row hovered too',
   ),
   ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
+  ...cross(
+    ['work-focus'],
+    WORK_NAV,
+    BOUNDARY,
+    'the keyboard focus ring in the projects product’s left menu, the current row too',
+  ),
+  ...cross(
+    ['focus-on-inverse'],
+    ['toast-bg'],
+    BOUNDARY,
+    'the keyboard focus line on a toast’s action, on the dark toast in both themes',
+  ),
+  ...cross(
+    ['nav-ink', 'nav-ink-muted', 'accent-text'],
+    ['work-nav-selected'],
+    TEXT,
+    'the current place in the projects product’s left menu: its name, its count and its glyph',
+  ),
   ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
   ...cross(
     ['ink', 'ink-muted', 'table-danger-text', 'table-warning-text', 'table-success-text'],
@@ -342,6 +362,15 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'nav-hover': 'a background; it is the `background` of the pairs above',
   'nav-selected': 'a background; it is the `background` of the pairs above',
   'nav-border': 'decorative: a divider inside navigation that carries no meaning',
+  'work-nav-border':
+    'decorative: the projects product’s divider inside navigation, a step firmer than chat’s, carrying no meaning',
+  'work-nav-selected': 'a background; it is the `background` of the pairs above',
+  'progress-track':
+    'decorative: a bar’s empty part; the percentage or the count is said in words beside it',
+  'primary-disabled-bg':
+    'a disabled control’s fill, the primary’s half tone; WCAG asks no contrast of an inactive control (1.4.3)',
+  'primary-disabled-ink':
+    'a disabled primary’s words; WCAG asks no contrast of an inactive control (1.4.3)',
   danger:
     'a fill; its legibility is `on-status` on it, and it never carries meaning without a label',
   warning:

@@ -44,7 +44,7 @@ const PlaceRow = ({
     >
       <Icon name={glyph} />
       <span className="min-w-0 flex-1 truncate">{t(label)}</span>
-      {count === undefined ? null : <span className="text-meta tabular-nums">{count}</span>}
+      {count === undefined ? null : <span className="text-nav-count tabular-nums">{count}</span>}
     </Link>
   );
 };

@@ -63,7 +63,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         ref={ref}
         {...rest}
         className={cn(
-          'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left shadow-card select-none transition duration-hover ease-standard hover:border-edge-strong hover:shadow-raised active:cursor-grabbing',
+          'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left shadow-work-card select-none transition duration-hover ease-standard hover:border-edge-strong hover:shadow-raised active:cursor-grabbing',
           compact ? 'p-2-5' : 'p-3',
           chosen
             ? 'border-accent'

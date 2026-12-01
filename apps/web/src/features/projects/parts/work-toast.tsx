@@ -66,7 +66,7 @@ const LEAVE_MS = 150;
 const stackClasses =
   'pointer-events-none fixed inset-x-4 bottom-6 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
 const toastClasses =
-  'work-type pointer-events-auto flex w-full items-start gap-2-5 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
+  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2-5 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
 /** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
 export const WorkToaster = (): React.JSX.Element => {
@@ -141,7 +141,8 @@ export const WorkToaster = (): React.JSX.Element => {
           {toast.action === null || out ? null : (
             <button
               type="button"
-              className="h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action hover:underline"
+              // 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24).
+              className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:-inset-y-1-5 hover:underline"
               onClick={() => {
                 toast.action?.run();
                 dismiss(toast.id);

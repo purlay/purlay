@@ -34,7 +34,9 @@
   --color-nav-surface: var(--nav-surface);
   --color-nav-hover: var(--nav-hover);
   --color-nav-selected: var(--nav-selected);
+  --color-work-nav-selected: var(--work-nav-selected);
   --color-nav-border: var(--nav-border);
+  --color-work-nav-border: var(--work-nav-border);
   --color-nav-ink: var(--nav-ink);
   --color-nav-ink-muted: var(--nav-ink-muted);
   --background-color-accent: var(--accent);
@@ -80,6 +82,7 @@
   --color-brand-google-yellow: var(--brand-google-yellow);
   --color-brand-google-red: var(--brand-google-red);
   --color-surface-well: var(--surface-well);
+  --color-progress-track: var(--progress-track);
   --color-field: var(--field);
   --color-table-selected-hover: var(--table-selected-hover);
   --color-ink-secondary: var(--ink-secondary);
@@ -100,9 +103,12 @@
   --color-button-press: var(--button-press);
   --color-accent-soft: var(--accent-soft);
   --color-work-focus: var(--work-focus);
+  --color-focus-on-inverse: var(--focus-on-inverse);
   --color-work-scrim: var(--work-scrim);
   --color-disabled-bg: var(--disabled-bg);
   --color-disabled-ink: var(--disabled-ink);
+  --color-primary-disabled-bg: var(--primary-disabled-bg);
+  --color-primary-disabled-ink: var(--primary-disabled-ink);
   --color-tint-hover: var(--tint-hover);
   --color-field-ring: var(--field-ring);
   --color-input-ring: var(--input-ring);
@@ -216,6 +222,7 @@
   --height-attachment-preview: var(--size-attachment-preview);
   --container-toast: var(--size-toast);
   --outline-offset-focus: var(--size-focus-offset);
+  --outline-offset-filled: var(--size-focus-offset-filled);
   --height-row: var(--size-row);
   --height-card-row: var(--size-card-row);
   --container-board-column: var(--size-board-column);
@@ -485,6 +492,14 @@
   letter-spacing: var(--text-meta-tracking);
 }
 
+@utility text-nav-count {
+  font-family: var(--text-nav-count-family);
+  font-size: var(--text-nav-count-size);
+  line-height: var(--text-nav-count-leading);
+  font-weight: var(--text-nav-count-weight);
+  letter-spacing: var(--text-nav-count-tracking);
+}
+
 @utility text-pill {
   font-family: var(--text-pill-family);
   font-size: var(--text-pill-size);
@@ -661,6 +676,14 @@
   box-shadow: var(--shadow-card);
 }
 
+@utility shadow-work-card {
+  box-shadow: var(--shadow-work-card);
+}
+
+@utility shadow-work-segment {
+  box-shadow: var(--shadow-work-segment);
+}
+
 @utility shadow-raised {
   box-shadow: var(--shadow-raised);
 }
@@ -679,6 +702,10 @@
 
 @utility shadow-primary {
   box-shadow: var(--shadow-primary);
+}
+
+@utility shadow-work-panel {
+  box-shadow: var(--shadow-work-panel);
 }
 
 @utility shadow-float-edge {
@@ -719,6 +746,10 @@
 
 @utility shadow-title-focus-inset {
   box-shadow: var(--shadow-title-focus-inset);
+}
+
+@utility shadow-pill-edge {
+  box-shadow: var(--shadow-pill-edge);
 }
 
 @utility shadow-pill-hover {
@@ -851,6 +882,10 @@
   stroke-width: var(--stroke-icon);
 }
 
-@utility icon-stroke-heavy {
-  stroke-width: var(--stroke-icon-heavy);
+@utility work-icon-stroke {
+  stroke-width: var(--stroke-work-icon);
+}
+
+@utility work-icon-stroke-sm {
+  stroke-width: var(--stroke-work-icon-sm);
 }

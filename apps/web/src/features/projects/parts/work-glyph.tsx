@@ -1,5 +1,5 @@
 /**
- * The Projects screens' line glyphs, as the approved design draws them (2026-11-30): one 24-unit box, a 1.5 stroke (1.75 at
+ * The Projects screens' line glyphs, as the approved design draws them (2026-11-30): one 24-unit box, a 1.75 stroke (2 at
  * the smallest size), round ends, the current colour. They load with the module; the rail's six are in the shell
  * (`components/drawn-glyphs`).
  */
@@ -165,12 +165,12 @@ const GLYPHS = {
 
 export type WorkGlyphName = keyof typeof GLYPHS;
 
-/** The design's sizes: 12 (`i-xs`, a heavier line), 14 (`i-sm`), 16 (`i`), 20 (`i-lg`). */
+/** The design's sizes: 12 (`i-xs`, a 2px line), 14 (`i-sm`), 16 (`i`), 20 (`i-lg`), all a 1.75 line, a step firmer than chat's (polish v5.2). */
 const SIZE = {
-  xs: 'size-icon-sm icon-stroke-heavy',
-  sm: 'size-3-5 icon-stroke',
-  md: 'size-icon-md icon-stroke',
-  lg: 'size-icon-lg icon-stroke',
+  xs: 'size-icon-sm work-icon-stroke-sm',
+  sm: 'size-3-5 work-icon-stroke',
+  md: 'size-icon-md work-icon-stroke',
+  lg: 'size-icon-lg work-icon-stroke',
   /** The art of an empty or failed state: 24px, a lighter line. */
   xl: 'size-6 glyph-light',
 } as const;

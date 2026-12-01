@@ -373,14 +373,14 @@ const Composer = ({
         </button>
         <span className="ml-auto flex items-center gap-2">
           {onCancel !== undefined && (
-            <WorkButton tier="ghost" small onClick={onCancel}>
+            <WorkButton tier="ghost" height="small" onClick={onCancel}>
               {t('common.cancel')}
             </WorkButton>
           )}
           <WorkButton
             type="submit"
             tier="primary"
-            small
+            height="small"
             aria-busy={busy || undefined}
             disabled={busy || problem !== null}
           >
@@ -606,7 +606,7 @@ const ItemComments = ({
             {`${t('projects.comments.error')}. ${describe(pages.error)}`}
           </p>
           <WorkButton
-            small
+            height="small"
             glyph="refresh"
             onClick={() => {
               void pages.refetch();
@@ -633,7 +633,7 @@ const ItemComments = ({
       {pages.hasNextPage && (
         <WorkButton
           tier="ghost"
-          small
+          height="small"
           className="mt-2 -ml-2-5"
           disabled={pages.isFetchingNextPage}
           onClick={() => {

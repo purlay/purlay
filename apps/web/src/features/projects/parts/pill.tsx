@@ -1,5 +1,6 @@
 /**
- * The approved design's marks of meaning (spec §1.5, §5): a pill is a tint with coloured words and no outline; a status is
+ * The approved design's marks of meaning (spec §1.5, §5): a pill is a tint with coloured words and a 1px inner edge of their
+ * colour (polish v5.2), so it reads as a shape, not a stain; a status is
  * also a glyph (dashed ring, half, three quarters, check) and a health a shape (filled, half, ring), so colour is never the
  * only cue; a priority is bars, or a red square with "!" when urgent.
  */
@@ -35,12 +36,12 @@ export const DOT_TEXT: Readonly<Record<Hue, string>> = {
 const PILL_SIZE = {
   md: 'h-pill gap-1-5 pr-2-25 pl-2 text-pill',
   sm: 'h-pill-sm gap-1 pr-1-75 pl-1-5 text-pill-small',
-  group: 'h-group-pill gap-1-5 pr-2-75 pl-2-25 text-group-pill',
+  group: 'h-group-pill gap-1-5 pr-3 pl-2-5 text-group-pill',
 } as const;
 
 export const pillLook = (hue: Hue, size: keyof typeof PILL_SIZE): string =>
   cn(
-    'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill transition duration-hover ease-standard',
+    'inline-flex shrink-0 items-center whitespace-nowrap rounded-pill shadow-pill-edge transition duration-hover ease-standard',
     PILL_HUE[hue],
     PILL_SIZE[size],
   );
@@ -271,7 +272,7 @@ export const PriorityMark = ({
             className={cn(
               'w-0-75 rounded-hair',
               height,
-              index < filled ? 'bg-ink-secondary' : 'bg-table-divider',
+              index < filled ? 'bg-ink-secondary' : 'bg-progress-track',
             )}
           />
         ))}

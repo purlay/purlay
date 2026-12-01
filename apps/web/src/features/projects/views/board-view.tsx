@@ -326,7 +326,7 @@ const Column = ({
           <StatusGlyph shape={look.shape} />
           {status.name}
         </span>
-        <span className="text-meta-loose font-medium text-ink-tertiary tabular-nums">
+        <span className="text-fine-loose font-medium text-ink-tertiary tabular-nums">
           {format.number(cards.length)}
         </span>
         {!work.rights.edit ? null : (
@@ -733,7 +733,8 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       role="region"
       aria-label={label}
       className={cn(
-        'relative flex min-h-board-min items-start gap-4 overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        // 12 between columns: at 1440 four columns of 240 and three gaps of 16 ran past the toolbar's right edge (polish v5.2).
+        'relative flex min-h-board-min items-start gap-3 overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
         drag !== null && 'cursor-grabbing select-none',
       )}
     >

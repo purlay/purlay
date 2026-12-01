@@ -602,7 +602,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         aria-hidden="true"
-        className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-tertiary max-phone:hidden"
+        className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden"
       >
         <div className={COL.check} />
         <div className="min-w-0 flex-1 pl-9">{t('projects.list.column.item')}</div>
@@ -658,7 +658,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   <div
                     role="gridcell"
                     className={cn(
-                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pt-6 pb-2-5 pl-2',
+                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pt-7 pb-2 pl-2',
                     )}
                   >
                     <span className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}>
@@ -668,7 +668,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         <StatusGlyph shape={lookOf(work, line.statusId).shape} />
                       )}
                       <span className="truncate">{line.title}</span>
-                      <span className="font-medium tabular-nums">{format.number(line.count)}</span>
+                      <span className="tabular-nums">{format.number(line.count)}</span>
                     </span>
                   </div>
                 </div>
@@ -802,7 +802,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   <div
                     role="gridcell"
                     className={cn(
-                      'flex h-full items-center gap-3 border-b-hairline border-table-divider pt-6 pb-2-5 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',
+                      'flex h-full items-center gap-3 border-b-hairline border-table-divider pt-7 pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',
                     )}
                   >
                     <button
@@ -824,15 +824,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         <WorkGlyph name={done ? 'check' : 'flag'} size="xs" />
                         <span className="truncate">{item.title}</span>
                         {/* The same count as the progress beside it: every task and sub-task in the stage (G0 minor 4). */}
-                        <span className="font-medium tabular-nums">
-                          {format.number(count.total)}
-                        </span>
+                        <span className="tabular-nums">{format.number(count.total)}</span>
                       </span>
                     </button>
-                    <span className="flex items-center gap-3 text-meta-loose text-ink-tertiary tabular-nums max-phone:basis-full">
+                    <span className="flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full">
                       <span
                         aria-hidden="true"
-                        className="relative h-1 w-progress-sm overflow-hidden rounded-bar bg-surface-well"
+                        className="relative h-1 w-progress-sm overflow-hidden rounded-bar bg-progress-track"
                       >
                         <span
                           className={cn(
@@ -867,7 +865,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                           reopenStatus === undefined ? null : (
                             <WorkButton
                               tier="ghost"
-                              small
+                              height="small"
                               glyph="refresh"
                               tabIndex={attributes.tabIndex}
                               onClick={() => {
@@ -880,7 +878,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         ) : doneStatus === undefined ? null : (
                           <WorkButton
                             tier="ghost"
-                            small
+                            height="small"
                             glyph="check"
                             tabIndex={attributes.tabIndex}
                             onClick={() => {
@@ -1136,9 +1134,10 @@ const RowBody = memo(function RowBody({
               choose(item.id);
             }}
             className={cn(
-              'inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard focus-visible:opacity-100',
+              // The box is 16; the press it takes is 26, over the row's own padding (polish v5.2: no target under 24).
+              'relative inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard after:absolute after:-inset-1-25 focus-visible:opacity-100',
               isChosen
-                ? 'border-accent bg-accent opacity-100'
+                ? 'border-accent bg-accent opacity-100 focus-visible:outline-offset-filled'
                 : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
               anySelected && 'opacity-100',
             )}
@@ -1186,7 +1185,7 @@ const RowBody = memo(function RowBody({
               event.stopPropagation();
               open(line, !line.expanded);
             }}
-            className="inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-tint-hover hover:text-ink"
+            className="relative inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard after:absolute after:-inset-1 hover:bg-tint-hover hover:text-ink"
           >
             <WorkGlyph
               name="chevron"

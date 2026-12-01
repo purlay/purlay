@@ -155,7 +155,9 @@ const PX = /^(\d+(?:\.\d+)?)px$/;
 const MS = /^(\d+)ms$/;
 const EM = /^-?\d*\.?\d+em$/;
 const LENGTH = '(?:0|-?\\d+(?:\\.\\d+)?px)';
-const SHADOW_LAYER = `(?:inset )?${LENGTH} ${LENGTH} ${LENGTH} ${LENGTH} (?:#[0-9a-f]{6,8}|currentcolor|rgba\\(\\d{1,3}, \\d{1,3}, \\d{1,3}, (?:0|1|0?\\.\\d{1,3})\\))`;
+/** A line in the colour of the words it surrounds, at a share of their strength: a pill's inner edge (Projects polish v5.2). */
+const CURRENT_SHARE = 'color-mix\\(in srgb, currentcolor \\d{1,2}%, transparent\\)';
+const SHADOW_LAYER = `(?:inset )?${LENGTH} ${LENGTH} ${LENGTH} ${LENGTH} (?:#[0-9a-f]{6,8}|currentcolor|${CURRENT_SHARE}|rgba\\(\\d{1,3}, \\d{1,3}, \\d{1,3}, (?:0|1|0?\\.\\d{1,3})\\))`;
 /** One layer, or several joined by ", ": a soft shadow is a contact line plus an ambient spread (D-362). */
 const SHADOW = new RegExp(`^${SHADOW_LAYER}(?:, ${SHADOW_LAYER})*$`);
 const BEZIER =

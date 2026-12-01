@@ -598,10 +598,24 @@ describe('New item and Add stage', () => {
     const world = await open({ project: plain, items: [] });
     expect(within(world.main()).getByText(/^Add the first item\. Health/)).toBeDefined();
     expect(within(world.main()).queryByRole('button', { name: 'Add stage' })).toBeNull();
+    await leave(world);
     // Without stages, the List ungrouped is grouped by nothing, not by stage (G0 minor 19).
-    expect(within(world.main()).getByRole('button', { name: /^Group/ }).textContent).toBe(
+    const holding = await open({ project: plain, items: [item(1)] });
+    expect(within(holding.main()).getByRole('button', { name: /^Group/ }).textContent).toBe(
       'GroupNone',
     );
+    await leave(holding);
+  });
+
+  test('a project with no items offers the search alone and one New item, its empty state’s (polish v5.2)', async () => {
+    const world = await open({ items: [] });
+    const main = within(world.main());
+    expect(main.getByRole('searchbox')).toBeDefined();
+    for (const name of [/^Filter/, /^Group/, /^Sort/]) {
+      expect(main.queryByRole('button', { name })).toBeNull();
+    }
+    expect(main.queryByRole('group', { name: 'Row density' })).toBeNull();
+    expect(main.getAllByRole('button', { name: 'New item' })).toHaveLength(1);
     await leave(world);
   });
 

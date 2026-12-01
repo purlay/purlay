@@ -35,10 +35,14 @@ import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 
-/** The approved design's navigation row (spec §5): 32px, 13px words, a 16px glyph in the muted navigation ink. */
+/**
+ * The approved design's navigation row (spec §5): 32px, 13px words, a 16px glyph in the muted navigation ink. Where you are
+ * reads at a glance (polish v5.2): a deeper fill than the pointer's, the words in semibold, the glyph in the accent.
+ */
 const rowClasses =
   'flex h-control w-full shrink-0 min-w-0 items-center gap-2-5 rounded-md pr-2 pl-2-5 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
-const hereClasses = 'bg-nav-selected hover:bg-nav-selected [&>svg]:text-accent-text';
+const hereClasses =
+  'bg-work-nav-selected font-semibold hover:bg-work-nav-selected [&>svg]:text-accent-text';
 const glyphClasses = 'text-nav-ink-muted';
 const headClasses =
   'flex h-7 items-center pr-1 pl-2-5 text-fine-loose font-semibold text-nav-ink-muted';
@@ -58,7 +62,7 @@ const ListFailure = ({
   return (
     <div role="alert" className="flex flex-col items-start gap-1 px-2-5 py-1">
       <p className="text-fine text-nav-ink-muted">{`${t(words)} ${reason}`}</p>
-      <WorkButton tier="ghost" small onClick={onRetry}>
+      <WorkButton tier="ghost" height="small" onClick={onRetry}>
         {t('common.retry')}
       </WorkButton>
     </div>
@@ -121,8 +125,9 @@ const SOON = [
   { glyph: 'calendar', label: 'projects.view.calendar', tip: 'projects.view.calendarSoon' },
 ] as const satisfies readonly { glyph: WorkGlyphName; label: PlainKey; tip: PlainKey }[];
 
+/** A view under its project: as tall as a row (32), its words in the regular weight unless it is where you are. */
 const subRowClasses =
-  'flex h-sub-row w-full min-w-0 items-center gap-2-5 rounded-md pr-2 pl-2-5 text-left text-control font-normal text-nav-ink transition-colors duration-hover ease-standard max-narrow:h-touch';
+  'flex h-row w-full min-w-0 items-center gap-2-5 rounded-md pr-2 pl-2-5 text-left text-control text-nav-ink transition-colors duration-hover ease-standard max-narrow:h-touch';
 
 /** A project as the sidebar lists it: a link with its health's shape and its name, the whole name for a screen reader. */
 const ProjectRow = ({
@@ -149,6 +154,8 @@ const ProjectRow = ({
         to="project"
         params={{ slug: workspace.slug, projectId }}
         {...(open ? { 'aria-expanded': true } : {})}
+        // Where you are is the view under it (List or Board), never the project's row as well: one current place for a reader.
+        aria-current={undefined}
         title={word === undefined ? name : `${name} — ${word}`}
         className={rowClasses}
       >
@@ -164,7 +171,7 @@ const ProjectRow = ({
         <ul className="relative flex flex-col pl-5-5">
           <span
             aria-hidden="true"
-            className="absolute inset-y-0-5 left-4-25 border-l-hairline border-nav-border"
+            className="absolute inset-y-0-5 left-4-25 border-l-hairline border-work-nav-border"
           />
           {VIEWS.map((each) => {
             const chosen = view === each.id;
@@ -175,7 +182,11 @@ const ProjectRow = ({
                   params={{ slug: workspace.slug, projectId }}
                   {...(each.id === 'list' ? {} : { search: `view=${each.id}` })}
                   aria-current={chosen ? 'page' : undefined}
-                  className={cn(subRowClasses, 'hover:bg-nav-hover', chosen && hereClasses)}
+                  className={cn(
+                    subRowClasses,
+                    'hover:bg-nav-hover',
+                    chosen ? hereClasses : 'font-normal',
+                  )}
                 >
                   <WorkGlyph name={each.glyph} className={glyphClasses} />
                   <span className="min-w-0 truncate">{t(each.label)}</span>
@@ -189,7 +200,7 @@ const ProjectRow = ({
                 <button
                   type="button"
                   aria-disabled="true"
-                  className={cn(subRowClasses, 'cursor-default text-nav-ink-muted')}
+                  className={cn(subRowClasses, 'cursor-default font-normal text-nav-ink-muted')}
                 >
                   <WorkGlyph name={each.glyph} className={glyphClasses} />
                   <span className="min-w-0 truncate">{t(each.label)}</span>
@@ -247,7 +258,7 @@ const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React
       {archived.hasNextPage && (
         <WorkButton
           tier="ghost"
-          small
+          height="small"
           className="self-start"
           disabled={archived.isFetchingNextPage}
           onClick={() => {
@@ -334,7 +345,7 @@ const ProjectsSidebar = (): React.JSX.Element => {
   return (
     <nav
       aria-label={t('projects.title')}
-      className="work-type flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-4"
+      className="work-type work-surface flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-4"
     >
       <Place route="projectsOverview" glyph="overview" label={t('projects.overview.title')} />
       <Place
@@ -353,7 +364,8 @@ const ProjectsSidebar = (): React.JSX.Element => {
                 to="projectsNew"
                 params={{ slug: workspace.slug }}
                 aria-label={t('projects.newProject.title')}
-                className="press-icon ml-auto inline-grid size-6 place-items-center rounded-md text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink max-narrow:size-touch"
+                // 24 drawn, 32 to press (polish v5.2: no target under 24); a finger's 44 below the narrow line.
+                className="press-icon relative ml-auto inline-grid size-6 place-items-center rounded-md text-nav-ink-muted after:absolute after:-inset-1 hover:bg-nav-hover hover:text-nav-ink max-narrow:size-touch"
               >
                 <WorkGlyph name="plus" size="sm" />
               </Link>

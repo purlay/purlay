@@ -1095,7 +1095,37 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
 - **Forced colours**: shadows are not drawn there, so a focused field takes a real 2px `Highlight` outline, inset.
 
 `apps/web/e2e/projects-focus.e2e.ts` holds it in light and dark: the outline on keyboard focus and none after a click,
-the field's border and its unblurred inset edge, and 3:1 for both.
+the field's border and its unblurred inset edge, 3:1 for both, a filled button's one-pixel gap
+and the toolbar's one height.
+
+A filled control — the primary, a destructive button, a checked checkbox — keeps one pixel of the page between it and the
+outline (`outline-offset-filled`, `size-focus-offset-filled`): a blue line on a blue fill at no gap would only read as a
+bigger button. Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
+
+**Projects' finish** (polish v5.2, approved by the owner 2026-12-01; the archive's `v5.2-20261201-2307.html` and
+`polish-spec-20261201-1945.md`), in the tokens and nowhere else:
+
+- **Lines in three tiers**, translucent ink a step firmer: a row's divider (`table-divider`), a surface's or a field's edge
+  (`table-border`, a step firmer under the pointer, `edge-strong`), and a secondary button's edge (`control-edge`). A
+  chosen row (`table-selected`) differs from the pointer's (`table-hover`) by hue and by step; the current place in the
+  left menu is `work-nav-selected` in semibold, and the Projects screens' navigation edges are `work-nav-border`. Chat keeps
+  `nav-selected` and `nav-border`: the rail and the sidebar's frame take the Projects edge only while a module's own column
+  is drawn beside them.
+- **Pills** are a richer tint with a 1px inner edge of their words' colour (`shadow-pill-edge`), a shape and not a stain.
+  A bar's empty part is `progress-track`.
+- **One type ladder**: 12 for captions (keys, counts, card lines), 13 for labels and column values, 14 for body and rows;
+  an item panel's section heading is 14/600. No half pixel outside a glyph's initials.
+- **Buttons are one height each**, chosen, never two classes for the stylesheet to settle: a page head's primary 36, a
+  toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
+  44. A disabled primary is the primary in half tone (`primary-disabled-bg`), not grey.
+- **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
+- **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
+  the dark theme a hairline of light along a raised surface's top edge.
+- **Targets**: nothing smaller than 24 takes a press smaller than 24 at a desk — a row's checkbox presses at 26, a chevron
+  at 28, a crumb at 28, a toast's action at 32 — by a pseudo-element, so nothing moves.
+- **Light words keep their weight**: in the light theme the Projects surfaces draw with the system's own smoothing
+  (`work-surface`); light on dark stays thin.
+- **An empty project** offers its search and its empty state's one New item, nothing to filter, group or sort.
 
 ---
 

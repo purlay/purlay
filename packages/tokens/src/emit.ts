@@ -62,6 +62,8 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-icon-md': '--size-icon-md',
   'size-icon-lg': '--size-icon-lg',
   'size-focus-offset': '--outline-offset-focus',
+  // A filled control's keyboard outline keeps a pixel of the page between it and the fill (Projects polish v5.2).
+  'size-focus-offset-filled': '--outline-offset-filled',
   'size-rail-item': '--size-rail-item',
   'size-row': '--height-row',
   'size-card-row': '--height-card-row',
@@ -136,8 +138,9 @@ const MORE_BREAKPOINTS = [
 
 /** The icon's line is an SVG presentation property with no theme namespace, so it is a utility rather than a theme key. */
 const ICON_STROKE = 'stroke-icon';
-/** The smallest glyph's line (12px), a step heavier so it does not thin out (approved Projects design). */
-const ICON_STROKE_HEAVY = 'stroke-icon-heavy';
+/** The Projects glyphs' line (14–20px), a step firmer than chat's, and their smallest (12px) a step firmer again (polish v5.2). */
+const WORK_ICON_STROKE = 'stroke-work-icon';
+const WORK_ICON_STROKE_SM = 'stroke-work-icon-sm';
 
 const STROKE_BINDING: Readonly<Record<string, string>> = {
   'stroke-hairline': '--border-width-hairline',
@@ -327,7 +330,14 @@ const emitThemeCss = (model: Model): string => {
   for (const [token, target] of bound(
     model.borderWidth,
     STROKE_BINDING,
-    [ICON_STROKE, ICON_STROKE_HEAVY, 'stroke-tick', 'stroke-check-mark', 'stroke-icon-light'],
+    [
+      ICON_STROKE,
+      WORK_ICON_STROKE,
+      WORK_ICON_STROKE_SM,
+      'stroke-tick',
+      'stroke-check-mark',
+      'stroke-icon-light',
+    ],
     'borderWidth',
   )) {
     map(target, token.name);
@@ -392,7 +402,8 @@ const emitThemeCss = (model: Model): string => {
   }
   utilities.push(
     `@utility icon-stroke {\n${declaration('stroke-width', `var(--${ICON_STROKE})`)}\n}`,
-    `@utility icon-stroke-heavy {\n${declaration('stroke-width', `var(--${ICON_STROKE_HEAVY})`)}\n}`,
+    `@utility work-icon-stroke {\n${declaration('stroke-width', `var(--${WORK_ICON_STROKE})`)}\n}`,
+    `@utility work-icon-stroke-sm {\n${declaration('stroke-width', `var(--${WORK_ICON_STROKE_SM})`)}\n}`,
   );
   return `/*\n * ${HEADER.split('\n').join('\n * ')}\n *\n * Tailwind's default theme is never imported, so nothing exists here that is not\n * a token. \`inline\` keeps utilities pointing at the custom properties, which\n * is what lets \`[data-theme]\` change them at runtime.\n */\n@theme inline {\n${lines.join('\n')}\n}\n\n/* One class per text style sets all five properties: the style is the unit.\n * icon-stroke is the one weight an icon has. */\n${utilities.join('\n\n')}\n`;
 };

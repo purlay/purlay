@@ -107,7 +107,7 @@ const focusLost = (): boolean =>
 
 /** A sub-menu's card, as the design's menu draws it. */
 const subContentClasses =
-  'work-type z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
+  'work-type work-surface z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 const subItemClasses =
   'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink outline-none data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
 
@@ -144,7 +144,7 @@ const Prop = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
   <div className="flex">
-    <dt className="flex h-8 w-props-label shrink-0 items-center gap-2 text-control font-normal text-ink-tertiary max-phone:w-props-label-narrow">
+    <dt className="flex h-8 w-props-label shrink-0 items-center gap-2 text-control font-normal text-ink-secondary max-phone:w-props-label-narrow">
       <WorkGlyph name={glyph} size="sm" />
       {label}
     </dt>
@@ -512,9 +512,9 @@ const Description = ({
     }
   };
   return (
-    <section aria-labelledby={id} className="mt-7">
-      <div className="mb-2 flex items-center gap-2">
-        <h3 id={id} className="m-0 text-control font-semibold text-ink">
+    <section aria-labelledby={id} className="mt-8">
+      <div className="mb-2-5 flex items-center gap-2">
+        <h3 id={id} className="m-0 text-row font-semibold text-ink">
           {t('projects.panel.description')}
         </h3>
       </div>
@@ -553,7 +553,7 @@ const Description = ({
         <div className="mt-2 flex justify-end">
           <WorkButton
             tier="primary"
-            small
+            height="small"
             disabled={tooLong || busy}
             aria-busy={busy || undefined}
             onClick={() => {
@@ -620,13 +620,13 @@ const SubItems = ({
   if (children.length === 0 && !canAdd) return null;
   const share = children.length === 0 ? 0 : Math.round((done / children.length) * 100);
   return (
-    <section aria-labelledby={id} className="mt-7">
-      <div className="mb-2 flex items-center gap-2">
-        <h3 id={id} className="m-0 text-control font-semibold text-ink">
+    <section aria-labelledby={id} className="mt-8">
+      <div className="mb-2-5 flex items-center gap-2">
+        <h3 id={id} className="m-0 text-row font-semibold text-ink">
           {t('projects.panel.children')}
         </h3>
         {children.length > 0 && (
-          <span className="text-meta-loose text-ink-tertiary tabular-nums">
+          <span className="text-fine-loose text-ink-tertiary tabular-nums">
             {t('projects.panel.subItemsDone', { done, count: children.length })}
           </span>
         )}
@@ -646,7 +646,7 @@ const SubItems = ({
         <>
           <div
             aria-hidden="true"
-            className="mb-2 h-1 w-full overflow-hidden rounded-bar bg-surface-well"
+            className="mb-2 h-1 w-full overflow-hidden rounded-bar bg-progress-track"
           >
             <i
               className="block h-full rounded-bar bg-accent"
@@ -667,7 +667,7 @@ const SubItems = ({
                     onClick={() => {
                       work.open(child.id);
                     }}
-                    className="flex min-h-10 w-full items-center gap-2-5 border-b-hairline border-table-divider px-1 text-left text-counter font-normal transition-colors duration-hover ease-standard hover:bg-table-hover"
+                    className="flex min-h-10 w-full items-center gap-2-5 border-b-hairline border-table-divider px-1 text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover"
                   >
                     <span className={DOT_TEXT[look.hue]}>
                       <StatusGlyph shape={look.shape} size="sm" />
@@ -1273,16 +1273,16 @@ const ItemPanel = ({
             readOnly={!canEdit}
           />
         ) : full.isError && !gone ? (
-          <p className="mt-7 text-meta text-pill-red-ink">{describe(full.error)}</p>
+          <p className="mt-8 text-meta text-pill-red-ink">{describe(full.error)}</p>
         ) : (
-          <div className="mt-7">
+          <div className="mt-8">
             <Skeleton />
           </div>
         )}
         <SubItems work={work} item={row} people={people} canEdit={canEdit} />
-        <section aria-labelledby={`activity-${row.id}`} className="mt-7">
-          <div className="mb-2 flex items-center gap-2">
-            <h3 id={`activity-${row.id}`} className="m-0 text-control font-semibold text-ink">
+        <section aria-labelledby={`activity-${row.id}`} className="mt-8">
+          <div className="mb-2-5 flex items-center gap-2">
+            <h3 id={`activity-${row.id}`} className="m-0 text-row font-semibold text-ink">
               {t('projects.panel.activity')}
             </h3>
           </div>
@@ -1408,11 +1408,11 @@ const ItemPanel = ({
         if (leaving && event.target === event.currentTarget) finish();
       }}
       className={cn(
-        'work-type absolute inset-y-0 right-0 z-overlay flex w-item-panel max-w-full flex-col border-table-divider bg-table-surface text-ink shadow-float max-phone:w-full phone:border-l-hairline',
+        'work-type absolute inset-y-0 right-0 z-overlay flex w-item-panel max-w-full flex-col border-table-border bg-table-surface text-ink shadow-work-panel work-surface max-phone:w-full phone:border-l-hairline',
         !reduced && (leaving ? 'animate-work-panel-out' : 'animate-work-panel-in'),
       )}
     >
-      <div className="flex h-13 shrink-0 items-center gap-1 border-b-hairline border-table-divider pr-3 pl-5">
+      <div className="flex h-13 shrink-0 items-center gap-1 border-b-hairline border-table-divider pr-3 pl-6">
         <div
           ref={heading}
           id={`panel-${itemId}`}

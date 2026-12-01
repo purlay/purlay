@@ -332,7 +332,9 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
       note={template === 'staged-delivery' ? t('projects.newProject.stagesNote') : null}
       footer={
         <>
-          <WorkButton onClick={onClose}>{t('common.cancel')}</WorkButton>
+          <WorkButton height="primary" onClick={onClose}>
+            {t('common.cancel')}
+          </WorkButton>
           <WorkButton
             tier="primary"
             disabled={!ready || busy}
@@ -490,7 +492,11 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
       title={t('projects.newProject.title')}
       description={t('projects.newProject.guest')}
       closeLabel={t('common.close')}
-      footer={<WorkButton onClick={onClose}>{t('projects.newProject.guestBack')}</WorkButton>}
+      footer={
+        <WorkButton height="primary" onClick={onClose}>
+          {t('projects.newProject.guestBack')}
+        </WorkButton>
+      }
     >
       {null}
     </WorkDialog>

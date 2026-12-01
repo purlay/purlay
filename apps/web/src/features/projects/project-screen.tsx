@@ -305,7 +305,7 @@ const NewItem = ({
           trigger={
             <WorkButton
               tier="ghost"
-              small
+              height="small"
               glyph={glyph}
               aria-label={`${t('projects.work.newItem.type')}: ${type?.name ?? ''}`}
             >
@@ -770,6 +770,7 @@ const WorkScreen = ({
             view: view.id === 'board' ? 'board' : 'list',
             editable: rights.edit,
             staged: stageType(shape) !== undefined,
+            empty: allItems?.length === 0,
             query,
             onQuery: setQuery,
             only,

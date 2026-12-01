@@ -24,7 +24,7 @@ export const WorkPage = forwardRef<
     readonly fill?: boolean;
   }
 >(({ title, children, overlays, className, fill = false }, scroller) => (
-  <div className="work-type relative flex min-h-0 min-w-0 flex-1 flex-col bg-table-page text-ink">
+  <div className="work-type work-surface relative flex min-h-0 min-w-0 flex-1 flex-col bg-table-page text-ink">
     <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-table-divider pr-4 pl-2 max-narrow:flex">
       <NavToggle />
       <span className="min-w-0 truncate text-empty-title">{title}</span>

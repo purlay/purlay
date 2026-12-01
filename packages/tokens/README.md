@@ -11,6 +11,10 @@ it and checked against it (`bun run tokens:check`). What this is, why, and what 
    colours that is not readable in both themes (`src/pairs.ts` says which pairs and how much).
 3. Commit the source and the generated files together.
 
+A token that **chat and Projects both read** is changed for both or neither. When only Projects should move, give
+Projects a token of its own (`work-nav-selected`, `work-nav-border`, `shadow-work-card`, `stroke-work-icon`) and leave
+chat's as it is (`docs/UX.md` §7, Projects' finish).
+
 A new **colour** needs a decision about contrast: add it to a pair in `pairs.ts`, or to `EXEMPT` with a
 reason. A new **size** needs a binding in `src/emit.ts` (which Tailwind utilities it creates is a design
 decision, not a guess from its name).

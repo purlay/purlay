@@ -40,7 +40,7 @@ export const WorkDialog = ({
       }}
     >
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="work-type fixed inset-0 z-palette grid place-items-center overflow-hidden bg-work-scrim p-6 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out narrow:left-84 max-phone:place-items-end max-phone:p-0">
+        <RadixDialog.Overlay className="work-type work-surface fixed inset-0 z-palette grid place-items-center overflow-hidden bg-work-scrim p-6 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out narrow:left-84 max-phone:place-items-end max-phone:p-0">
           <RadixDialog.Content
             className="relative flex max-h-full w-full max-w-dialog-wide flex-col overflow-y-auto rounded-3xl bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none"
             onOpenAutoFocus={(event) => {

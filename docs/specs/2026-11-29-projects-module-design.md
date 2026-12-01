@@ -425,6 +425,12 @@ Added by decisions 11–15 (each declared in the manifest where it is first aske
 | Delete an item whose branch holds another person's time | the project's lead, or `projects.delete-any` | **Call (after review):** a creator does not erase a colleague's record (§6.13) |
 | Share a saved view with a project, or delete a shared one | its owner; deleting also the project's lead or an admin | §6.17 |
 
+**Call (2026-12-01, owner):** a guest whose access names `projects` sees and changes nothing in this release: every make,
+change and delete of an item, a comment or a project is `403 FORBIDDEN` (`requireWriter`); following an item stays theirs,
+as it changes nothing of it. A guest may still be an item's assignee or a project's lead. The web asks `useCanEditProjects`
+and hides what would be refused. A guest's members list holds only the people of their conversations, so a project's answers
+name the members it names (`ProjectDetail.people`, `ProjectOverview.people`).
+
 **Call:** no private projects in the first cut (every member sees every project, as with issues today). Open question 2.
 
 Permissions are manifest declarations asked through `permissions.holds` (D-265); each is tested through its route, per role.

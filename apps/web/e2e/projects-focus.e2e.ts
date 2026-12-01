@@ -2,7 +2,7 @@
  * Projects' focus (owner, 2026-12-01; `UX.md` §7), as a browser computes it, in the light and the dark theme:
  *
  * - a button reached from the keyboard draws a crisp solid 2px outline sitting on it (no gap) and adds no shadow, and a
- *   button pressed with the mouse draws none (a row or a menu item draws it inward: `projects-surfaces.e2e.ts`);
+ *   button pressed with the mouse draws none (a menu item draws it inward, and none under the mouse);
  * - a place to type draws no outline at all: its border turns the focus colour and an inset of one more pixel thickens it,
  *   a shadow with no blur and no spread outward;
  * - both hold 3:1 against the ground they are drawn on;
@@ -225,5 +225,59 @@ test.describe('projects focus', () => {
     });
     expect(reach.position).toBe('absolute');
     expect(reach.height - reach.top - reach.bottom).toBeGreaterThanOrEqual(24);
+  });
+
+  test('a menu item reached by the keyboard draws the outline inside it, and one under the mouse draws none', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const name = uniqueName('Odak menüsü');
+    const made = await makeProject(
+      api('dogancan'),
+      { id: tenant.workspaceId, slug: tenant.slug },
+      name,
+      { leadId: tenant.userIds.dogancan },
+    );
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    await projectReady(page, name);
+    const actions = page.getByRole('main').getByRole('button', { name: 'Project actions' });
+    const menu = page.getByRole('menu');
+
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+
+      // From the keyboard: the hover tint alone barely shows on the card, so the item carries the outline, 2px inward.
+      await actions.focus();
+      await page.keyboard.press('Enter');
+      await expect(menu).toBeVisible();
+      await page.keyboard.press('ArrowDown');
+      const keyed = await drawnByFocused(page);
+      expect(keyed, say('an item took the keyboard’s focus')).not.toBeNull();
+      if (keyed === null) return;
+      expect(keyed.outlineStyle, say('the item’s outline')).toBe('solid');
+      expect(keyed.outlineWidth, say('the outline’s width')).toBe('2px');
+      expect(keyed.outlineOffset, say('the outline is drawn inside the item')).toBe('-2px');
+      expect(
+        ratio(keyed.outlineColor, keyed.ground),
+        say('the outline against the menu’s card'),
+      ).toBeGreaterThanOrEqual(NON_TEXT);
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+
+      // With the mouse: the item under it is focused too, and draws nothing.
+      await actions.click();
+      await expect(menu).toBeVisible();
+      await menu.getByRole('menuitem').last().hover();
+      const pointed = await drawnByFocused(page);
+      expect(pointed?.outlineStyle, say('no outline under the mouse')).toBe('none');
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
   });
 });

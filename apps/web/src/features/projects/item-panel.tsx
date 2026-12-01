@@ -109,7 +109,7 @@ const focusLost = (): boolean =>
 const subContentClasses =
   'work-type work-surface z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 const subItemClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink outline-none data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
+  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
 
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {

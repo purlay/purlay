@@ -12,9 +12,12 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 export const workMenuContentClasses =
   'work-type work-surface z-popover min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
-/** A 32px row of the menu, for a picker's options. */
+/**
+ * A 32px row of the menu, for a picker's options. No outline of its own: an item reached by the keyboard takes the shared one,
+ * 2px inside it (`index.css`, focus v5.1), since the hover tint alone barely shows on the card; after a pointer it draws none.
+ */
 export const workMenuItemClasses =
-  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal outline-none data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
+  'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
 
 /** A key at the end of an item, as the design draws its kbd: 18px, a well, 11px words. */
 const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (

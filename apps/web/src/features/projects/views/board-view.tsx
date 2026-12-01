@@ -503,12 +503,15 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   };
 
   // A card moved from the keyboard is drawn anew in its new column: the focus follows it there, so the keys carry on from it.
-  const following = useRef<string | null>(null);
+  // Held until a render draws it in that column: one drawn before the move reaches the board must not spend it.
+  const following = useRef<{ readonly itemId: string; readonly statusId: string } | null>(null);
   useLayoutEffect(() => {
-    const itemId = following.current;
-    if (itemId === null) return;
+    const moved = following.current;
+    if (moved === null) return;
+    const drawn = columns.get(moved.statusId)?.some((card) => card.id === moved.itemId) ?? false;
+    if (!drawn) return;
     following.current = null;
-    work.focusItem.current?.(itemId);
+    work.focusItem.current?.(moved.itemId);
   });
 
   // The roving tab stop: the focused card, or the first card of the board.
@@ -564,7 +567,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       const to = statuses[Number(event.key) - 1];
       if (to === undefined || to.id === item.statusId) return;
       event.preventDefault();
-      following.current = item.id;
+      following.current = { itemId: item.id, statusId: to.id };
       move(item, to);
     }
   };

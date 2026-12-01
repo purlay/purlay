@@ -14,6 +14,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { ChannelSections } from '../chat/sidebar/channel-list';
 import { UnreadsRow } from '../chat/unreads/unreads-row';
+import { ChatPlaceRows } from './chat-place-rows';
 import { FollowedRow } from './followed-row';
 import { ConversationList } from '../chat/sidebar/conversation-list';
 import { JumpField } from '../chat/sidebar/jump-field';
@@ -88,6 +89,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
                   name sits nearer its own rows than the rows above it. */}
               <div className="flex flex-col gap-3 pt-1 pb-3">
                 <div className="flex flex-col gap-1">
+                  <ChatPlaceRows />
                   <UnreadsRow />
                   <FollowedRow />
                 </div>

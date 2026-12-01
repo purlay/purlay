@@ -27,7 +27,7 @@ test.describe('the inbox’s Updates', () => {
     await page.goto(`/w/${workspace.slug}`);
     await shellReady(page);
 
-    // The dot says it, in words, before anything is opened.
+    // The inbox's count says it before anything is opened.
     const unread = async (): Promise<number> =>
       (
         await reader.api.get<InboxCount>(
@@ -39,7 +39,7 @@ test.describe('the inbox’s Updates', () => {
       page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: /^Inbox/ });
     if (!isNarrow(page)) {
       await openNav(page);
-      await expect(inbox()).toContainText('unread');
+      await expect(inbox()).toContainText('1');
     }
     await (await railLink(page, 'Inbox')).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
@@ -64,19 +64,19 @@ test.describe('the inbox’s Updates', () => {
     // Read on the server, not only on this screen.
     await expect.poll(unread).toBe(0);
     if (!isNarrow(page)) {
-      await expect(inbox()).not.toContainText('unread');
+      await expect(inbox()).not.toContainText('1');
     }
 
-    // A second assignment, to the open page: told live, the dot is back with no reload.
+    // A second assignment, to the open page: told live, the count is back with no reload.
     await owner.api.post(workItems, { title: 'Ship the second', assigneeId: reader.userId });
     await expect.poll(unread).toBe(1);
     if (!isNarrow(page)) {
-      await expect(inbox()).toContainText('unread');
+      await expect(inbox()).toContainText('1');
     } else {
       await openNav(page);
       await expect(
         page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: /^Inbox/ }),
-      ).toContainText('unread');
+      ).toContainText('1');
     }
   });
 });

@@ -34,6 +34,8 @@ interface ModuleLink {
   readonly route: string;
   readonly glyph: GlyphName;
   readonly label: PlainKey;
+  /** The query the place opens its route with (`category=mentions`): a view of a page, a place of its own on the rail. */
+  readonly search?: string;
   /**
    * The module's product door (design §6.10): drawn first on the rail, with its name under its glyph, and marked while any
    * screen of the module is open. At most one entry of a module's rail is its door.

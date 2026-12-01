@@ -1301,12 +1301,22 @@ describe('browsing channels', () => {
 });
 
 describe('the keyboard', () => {
-  test('Tab reaches the jump field, followed conversations, then the channels’ heading and buttons', async () => {
+  test('Tab reaches the jump field, chat’s pages off the rail, followed conversations, then the channels’ heading and buttons', async () => {
     const view = await open();
     act(() => {
       view.getByRole('button', { name: /^Jump to…/ }).focus();
     });
     expect(document.activeElement?.textContent).toMatch(/^Jump to…(⌘|Ctrl\+)K$/);
+    // Open questions, Shared and Drafts are rows at the top (owner, 2026-12-01): the rail holds the design's four places.
+    for (const [words, address] of [
+      ['Open questions', '/w/acme/questions'],
+      ['Shared', '/w/acme/shared'],
+      ['Drafts and sent', '/w/acme/drafts'],
+    ]) {
+      await person().tab();
+      expect(document.activeElement?.textContent.trim()).toBe(words);
+      expect(document.activeElement?.getAttribute('href')).toBe(address);
+    }
     await person().tab();
     expect(document.activeElement?.textContent.trim()).toBe('Followed conversations');
     expect(document.activeElement?.getAttribute('href')).toBe('/w/acme/followed');

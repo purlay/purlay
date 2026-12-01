@@ -41,6 +41,8 @@ const open = async (api: Api = aSignedInApi(), path = `/w/acme/c/${IDS.api}`): P
 };
 
 const places = (view: View): HTMLElement => view.getByRole('navigation', { name: 'Places' });
+const chatSidebar = (view: View): HTMLElement =>
+  view.getByRole('complementary', { name: 'Workspace' });
 
 const root = (n: number): Message =>
   aMessage(n, {
@@ -48,14 +50,14 @@ const root = (n: number): Message =>
   });
 
 describe('the rail', () => {
-  test('holds chat’s door, then its six places, each named, and the person at its foot (approved design) — not the workspace’s menu (D-206)', async () => {
+  test('holds chat’s door, then the design’s four places, each named, and the person at its foot (approved design) — not the workspace’s menu (D-206)', async () => {
     const view = await open();
     const rail = within(places(view));
     // The workspace is drawn once, at the head of the sidebar; the rail is the places.
     expect(rail.queryByRole('button', { name: /Switch workspace/ })).toBeNull();
     expect(
       rail.getAllByRole('link').map((link) => link.textContent.trim().replace(/\d+$/, '')),
-    ).toEqual(['Chat', 'Inbox', 'Open questions', 'Search', 'Shared', 'Saved', 'Drafts and sent']);
+    ).toEqual(['Chat', 'Inbox', 'Search', 'Mentions', 'Saved']);
     // The inbox is the link to its page on every width (D-208, amended): the one button on the rail is the person's menu.
     expect(rail.getAllByRole('button').map((button) => button.textContent)).toEqual([
       expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
@@ -93,10 +95,9 @@ describe('the rail', () => {
 
   test.each([
     ['/w/acme/inbox', 'Inbox'],
-    ['/w/acme/questions', 'Open questions'],
+    ['/w/acme/inbox?category=mentions', 'Mentions'],
     ['/w/acme/search', 'Search'],
     ['/w/acme/saved', 'Saved'],
-    ['/w/acme/drafts', 'Drafts and sent'],
   ])(
     'on %s, %s is the current page, inside chat’s door, and nothing else is',
     async (path, current) => {
@@ -145,6 +146,18 @@ describe('the rail', () => {
       );
       // The name is seen under the glyph, not only heard.
       expect(projects.textContent.trim()).toBe('Projects');
+    });
+
+    test('on a Projects screen the design’s same four places are under the hairline, Mentions opening the inbox on them', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      expect(linksOf(rail)).toEqual(['Chat', 'Projects', 'Inbox', 'Search', 'Mentions', 'Saved']);
+      expect(within(rail).getByRole('link', { name: 'Mentions' }).getAttribute('href')).toBe(
+        '/w/acme/inbox?category=mentions',
+      );
     });
 
     test('with projects alone, one door, no place of chat, and the core’s Updates under the hairline', async () => {
@@ -279,7 +292,7 @@ describe('the rail', () => {
 });
 
 describe('the inbox', () => {
-  test('carries a dot, said in words, while something needs you', async () => {
+  test('carries how many wait for you, as the design counts it', async () => {
     const [first, ...rest] = someChannels();
     if (first === undefined) throw new Error('no channels');
     const waiting = { lastReadMessageId: null, unreadCount: 2, unreadMentionCount: 2 };
@@ -288,8 +301,9 @@ describe('the inbox', () => {
         channels: () => Promise.resolve([{ ...first, state: waiting }, ...rest]),
       }),
     );
-    expect(within(places(view)).getByRole('link', { name: /Inbox/ }).textContent).toContain(
-      'unread',
+    // How many wait, as the design draws the inbox's count: the mentions the channels hold.
+    expect(within(places(view)).getByRole('link', { name: /Inbox/ }).textContent.trim()).toBe(
+      'Inbox2',
     );
   });
 
@@ -308,7 +322,7 @@ describe('the inbox', () => {
         channels: () => Promise.resolve([{ ...first, state: waiting }, ...rest]),
       }),
     );
-    // The same channels, out of Deep Work, carry the dot: the test above.
+    // The same channels, out of Deep Work, carry their count: the test above.
     expect(within(places(view)).getByRole('link', { name: /Inbox/ }).textContent.trim()).toBe(
       'Inbox',
     );
@@ -331,6 +345,7 @@ describe('the inbox', () => {
   });
 });
 
+// Open questions is a row at the top of chat's sidebar (owner, 2026-12-01): the rail holds the design's four places.
 describe('the open questions', () => {
   test('say how many there are', async () => {
     const view = await open(
@@ -338,7 +353,7 @@ describe('the open questions', () => {
         unresolved: () => Promise.resolve({ data: [root(1), root(2), root(3)], nextCursor: null }),
       }),
     );
-    const link = within(places(view)).getByRole('link', { name: /Open questions/ });
+    const link = within(chatSidebar(view)).getByRole('link', { name: /Open questions/ });
     expect(link.textContent).toContain('3');
     expect(link.getAttribute('href')).toBe('/w/acme/questions');
   });
@@ -346,14 +361,14 @@ describe('the open questions', () => {
   test('say nothing while they load or when there are none — never a wrong zero', async () => {
     const quiet = await open(aSignedInApi());
     expect(
-      within(places(quiet))
+      within(chatSidebar(quiet))
         .getByRole('link', { name: /Open questions/ })
         .textContent.trim(),
     ).toBe('Open questions');
     quiet.unmount();
     const waiting = await open(aSignedInApi({ unresolved: () => new Promise(() => undefined) }));
     expect(
-      within(places(waiting))
+      within(chatSidebar(waiting))
         .getByRole('link', { name: /Open questions/ })
         .textContent.trim(),
     ).toBe('Open questions');
@@ -366,7 +381,7 @@ describe('the open questions', () => {
       }),
     );
     expect(
-      within(places(view)).getByRole('link', { name: /Open questions/ }).textContent,
+      within(chatSidebar(view)).getByRole('link', { name: /Open questions/ }).textContent,
     ).toContain('99+');
   });
 
@@ -377,7 +392,7 @@ describe('the open questions', () => {
       }),
     );
     const link = (): HTMLElement =>
-      within(places(view)).getByRole('link', { name: /Open questions/ });
+      within(chatSidebar(view)).getByRole('link', { name: /Open questions/ });
     expect(link().textContent).toContain('2');
     await act(async () => {
       view.world.client.setQueryData(keys.unresolved(IDS.workspace), {
@@ -393,13 +408,13 @@ describe('the open questions', () => {
 });
 
 describe('the keyboard', () => {
-  test('Tab runs chat’s door, its six places and the person, then the sidebar from the workspace’s name', async () => {
+  test('Tab runs chat’s door, its four places and the person, then the sidebar from the workspace’s name', async () => {
     const view = await open();
     act(() => {
       within(places(view)).getByRole('link', { name: 'Chat' }).focus();
     });
     const names: string[] = [];
-    for (let step = 0; step < 10; step++) {
+    for (let step = 0; step < 8; step++) {
       await person().tab();
       const active = document.activeElement;
       names.push(
@@ -408,11 +423,9 @@ describe('the keyboard', () => {
     }
     expect(names).toEqual([
       'Inbox',
-      'Open questions',
       'Search',
-      'Shared',
+      'Mentions',
       'Saved',
-      'Drafts and sent',
       expect.stringMatching(/^Account: Dogancan @dogancan/) as unknown as string,
       // The name, then what the button does; the workspace's mark is the rail's picture, not part of it.
       expect.stringMatching(/^acme-eng.* Switch workspace$/) as unknown as string,

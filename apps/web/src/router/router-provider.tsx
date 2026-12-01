@@ -81,7 +81,11 @@ export const Link = <N extends RouteName>({
     <a
       {...rest}
       href={address}
-      aria-current={pathname === address ? 'page' : rest['aria-current']}
+      // The page's own address marks its link, unless the link says for itself whether it is current (the inbox's link is
+      // not while its Mentions view, at the same path, is open).
+      aria-current={
+        'aria-current' in rest ? rest['aria-current'] : pathname === address ? 'page' : undefined
+      }
       onClick={(event) => {
         onClick?.(event);
         if (handledByBrowser(event)) return;

@@ -15,7 +15,6 @@ import { moduleOf, type RouteName } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { Tooltip } from '../../ui/tooltip';
 import { InboxLink } from '../chat/inbox/inbox-link';
-import { OpenQuestionsLink } from '../chat/sidebar/open-questions-link';
 import { RailItemContent, RailMark, railDoorClasses, railItemClasses } from './rail-item';
 import { AccountMenu } from './account-menu';
 import { initialsOf } from '../../ui/avatar';
@@ -84,17 +83,28 @@ const UpdatesLink = (): React.JSX.Element => {
   );
 };
 
-/** A place that is a link and no more: the page it opens is the one it says it is on. */
+/**
+ * A place that is a link and no more: the page it opens is the one it says it is on. A place that is a view of a page (the
+ * inbox's mentions) is current only with its query.
+ */
+/** The query a place opens its route with, where it has one. */
+const searchOf = (entry: Entry): string | undefined =>
+  'search' in entry ? entry.search : undefined;
+
 const PlaceLink = ({ entry }: { readonly entry: Entry }): React.JSX.Element => {
   const { t } = useI18n();
+  const query = searchOf(entry);
   const { workspace } = useWorkspace();
-  const { match } = useRoute();
-  const current = match.name === entry.route;
+  const { match, search } = useRoute();
+  const current =
+    match.name === entry.route &&
+    (query === undefined || new URLSearchParams(search).toString() === query);
   return (
     <Tooltip look="slip" content={t(entry.label)} side="right">
       <Link
         to={entry.route}
         params={{ slug: workspace.slug }}
+        {...(query === undefined ? {} : { search: query })}
         {...(current ? { 'aria-current': 'page' as const } : {})}
         className={railItemClasses(current)}
       >
@@ -110,11 +120,10 @@ const PlaceLink = ({ entry }: { readonly entry: Entry }): React.JSX.Element => {
  */
 const OWN_ITEMS: Partial<Record<RouteName, () => React.JSX.Element>> = {
   inbox: InboxLink,
-  questions: OpenQuestionsLink,
 };
 
 const RailItem = ({ entry }: { readonly entry: Entry }): React.JSX.Element => {
-  const Own = OWN_ITEMS[entry.route];
+  const Own = searchOf(entry) === undefined ? OWN_ITEMS[entry.route] : undefined;
   return Own === undefined ? <PlaceLink entry={entry} /> : <Own />;
 };
 
@@ -160,7 +169,7 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
         <>
           <div role="separator" className="my-1-5 h-hair w-8 shrink-0 bg-nav-border" />
           {places.map(({ module, entry }) => (
-            <RailItem key={`${module}.${entry.route}`} entry={entry} />
+            <RailItem key={`${module}.${entry.route}.${searchOf(entry) ?? ''}`} entry={entry} />
           ))}
           {core && <UpdatesLink />}
         </>

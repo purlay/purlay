@@ -2408,6 +2408,12 @@ export const en = {
   'projects.panel.hours': '{hours}h',
   'projects.panel.hoursMinutes': '{hours}h {minutes}m',
   'projects.panel.minutes': '{minutes}m',
+  'projects.work.field.priority': 'priority',
+  'projects.work.field.description': 'description',
+  'projects.panel.estimate.unreadable': 'Write it in hours and minutes, like 6h or 1h 30m.',
+  'projects.panel.estimate.tooLong': 'An estimate can be at most 999 hours.',
+  'projects.panel.estimate.placeholder': '6h',
+  'projects.panel.startAfterDue': 'The start can’t be after the due date.',
   'projects.comments.mention': 'Mention',
   'projects.comments.title': 'Comments',
   'projects.comments.loading': 'Loading the comments',
@@ -2464,6 +2470,7 @@ export const en = {
   'projects.newProject.key': 'Key',
   'projects.newProject.keyPlaceholder': 'Made from the name',
   'projects.newProject.keyInvalid': 'A key is 2 to 10 capital letters or digits, a letter first.',
+  'projects.newProject.keyTaken': 'Another project of this workspace has this key: choose another.',
   'projects.newProject.you': '(you)',
   'projects.newProject.stagesNote': 'Stage dates count from the start: 2, 6, 10, 12 and 14 weeks.',
   'projects.template.creates.stages': {
@@ -3382,7 +3389,8 @@ export const en = {
     'Some items in this stage are still open. Finish them, or mark them not needed, first.',
   'failure.containerDone': 'This stage is done. Reopen the stage first.',
   'failure.depthLimit': 'Items nest three levels at most: put it under an item higher up.',
-  'failure.workItemChanged': 'Someone changed this item while you were editing. Its current version is shown.',
+  'failure.workItemChanged':
+    'Someone changed this item while you were editing. Its current version is shown.',
   'failure.commentsLimit':
     'This item holds as many comments as it may. Talk it over in a conversation instead.',
   'failure.followersLimit': 'This item has as many followers as it may.',

@@ -11,6 +11,7 @@ import type {
   ProjectSnapshot,
   SnapshotItem,
   UpdateWorkItemRequest,
+  WorkItem,
 } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { optimisticChanges, type ChangeOutcome } from './optimistic-change';
@@ -88,7 +89,9 @@ const aServer = (): {
   };
 };
 
-const aWorld = (): {
+const aWorld = (
+  read: (itemId: string) => Promise<WorkItem> = () => Promise.reject(new Error('not read')),
+): {
   client: QueryClient;
   server: ReturnType<typeof aServer>;
   movedBack: string[];
@@ -108,6 +111,7 @@ const aWorld = (): {
     workspaceId: WORKSPACE,
     projectId: PROJECT,
     send: server.send,
+    read,
     onMoveBack: (itemId) => movedBack.push(itemId),
   });
   const rowOf = (id: string): SnapshotItem | undefined =>
@@ -224,4 +228,84 @@ describe('a change shown at once', () => {
     await settled;
     expect(rowOf(ITEM)).toBeUndefined();
   });
+});
+
+describe('a change guarded against a write it did not see', () => {
+  const STALE = new ApiError(409, 'WORK_ITEM_CHANGED', 'changed');
+  const theirs = answerOf(row(ITEM, { title: 'Ayşe’s title', dueOn: '2026-11-20' }), {
+    updatedAt: '2026-11-30T09:30:00.000Z',
+    updatedBy: AYSE,
+  });
+
+  test('is sent with the updatedAt the person saw', async () => {
+    const { server, changes } = aWorld();
+    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    expect(server.asked).toEqual([
+      { itemId: ITEM, request: { title: 'Mine', expectedUpdatedAt: '2026-11-30T09:00:00.000Z' } },
+    ]);
+    server.answer(answerOf(row(ITEM, { title: 'Mine' })));
+    expect((await settled).kind).toBe('settled');
+  });
+
+  test('refused as stale, it reads the item and shows their values, not the person’s', async () => {
+    const reads: string[] = [];
+    const { server, changes, rowOf, movedBack } = aWorld((itemId) => {
+      reads.push(itemId);
+      return Promise.resolve(theirs);
+    });
+    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    expect(rowOf(ITEM)?.title).toBe('Mine');
+    server.refuse(STALE);
+    const outcome = await settled;
+    expect(reads).toEqual([ITEM]);
+    expect(outcome).toEqual({
+      kind: 'conflict',
+      shown: row(ITEM),
+      current: { ...row(ITEM), ...theirsRow(theirs) },
+    });
+    expect(rowOf(ITEM)).toMatchObject({
+      title: 'Ayşe’s title',
+      dueOn: '2026-11-20',
+      updatedAt: '2026-11-30T09:30:00.000Z',
+    });
+    expect(movedBack).toEqual([]);
+    // Use mine: the same change again, now against the item as it is.
+    void changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    expect(server.asked.at(-1)?.request).toEqual({
+      title: 'Mine',
+      expectedUpdatedAt: '2026-11-30T09:30:00.000Z',
+    });
+  });
+
+  test('a second quick change is sent against the first one’s answer, not the stale time', async () => {
+    const { server, changes } = aWorld();
+    const first = changes.change(ITEM, { title: 'Bir' }, { title: 'Bir' }, true);
+    const second = changes.change(ITEM, { dueOn: '2026-12-01' }, { dueOn: '2026-12-01' }, true);
+    server.answer(answerOf(row(ITEM, { title: 'Bir' }), { updatedAt: '2026-11-30T10:00:00.000Z' }));
+    await flush();
+    expect(server.asked[1]?.request).toEqual({
+      dueOn: '2026-12-01',
+      expectedUpdatedAt: '2026-11-30T10:00:00.000Z',
+    });
+    server.answer(answerOf(row(ITEM, { title: 'Bir', dueOn: '2026-12-01' })));
+    expect((await first).kind).toBe('settled');
+    expect((await second).kind).toBe('settled');
+  });
+
+  test('when the item cannot be read after the refusal, the change is refused and put back', async () => {
+    const { server, changes, rowOf } = aWorld();
+    const settled = changes.change(ITEM, { title: 'Mine' }, { title: 'Mine' }, true);
+    server.refuse(STALE);
+    const outcome = await settled;
+    expect(outcome.kind).toBe('refused');
+    expect(rowOf(ITEM)?.title).toBe('İş 1');
+  });
+});
+
+/** The snapshot fields of an item as the routes give it. */
+const theirsRow = (item: ChangedWorkItem): Partial<SnapshotItem> => ({
+  title: item.title,
+  dueOn: item.dueOn,
+  updatedAt: item.updatedAt,
+  updatedBy: item.updatedBy,
 });

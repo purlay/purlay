@@ -2374,6 +2374,13 @@ export const tr = {
   'projects.panel.hours': '{hours} sa',
   'projects.panel.hoursMinutes': '{hours} sa {minutes} dk',
   'projects.panel.minutes': '{minutes} dk',
+  'projects.work.field.priority': 'öncelik',
+  'projects.work.field.description': 'açıklama',
+  'projects.panel.estimate.unreadable':
+    'Saat ve dakika olarak yazın, örneğin 6 sa ya da 1 sa 30 dk.',
+  'projects.panel.estimate.tooLong': 'Tahmin en çok 999 saat olabilir.',
+  'projects.panel.estimate.placeholder': '6 sa',
+  'projects.panel.startAfterDue': 'Başlangıç, son tarihten sonra olamaz.',
   'projects.comments.mention': 'Bahset',
   'projects.comments.title': 'Yorumlar',
   'projects.comments.loading': 'Yorumlar yükleniyor',
@@ -2432,6 +2439,8 @@ export const tr = {
   'projects.newProject.key': 'Anahtar',
   'projects.newProject.keyPlaceholder': 'Addan yapılır',
   'projects.newProject.keyInvalid': 'Anahtar, harfle başlayan 2–10 büyük harf ya da rakamdır.',
+  'projects.newProject.keyTaken':
+    'Bu çalışma alanındaki başka bir projenin anahtarı bu: başka bir anahtar seçin.',
   'projects.newProject.you': '(siz)',
   'projects.newProject.stagesNote':
     'Aşama tarihleri başlangıçtan sayılır: 2., 6., 10., 12. ve 14. hafta.',
@@ -3323,7 +3332,8 @@ export const tr = {
   'failure.containerDone': 'Bu aşama bitti. Önce aşamayı yeniden açın.',
   'failure.depthLimit':
     'İşler en çok üç düzey iç içe olabilir: daha üst düzeydeki bir işin altına koyun.',
-  'failure.workItemChanged': 'Siz düzenlerken bu işi başka biri değiştirdi. Güncel hâli gösteriliyor.',
+  'failure.workItemChanged':
+    'Siz düzenlerken bu işi başka biri değiştirdi. Güncel hâli gösteriliyor.',
   'failure.commentsLimit': 'Bu işte olabilecek kadar yorum var. Bunun yerine bir sohbette konuşun.',
   'failure.followersLimit': 'Bu işi olabilecek kadar kişi takip ediyor.',
   'failure.generic': 'Bizim tarafta bir şey ters gitti. Birazdan tekrar deneyin.',

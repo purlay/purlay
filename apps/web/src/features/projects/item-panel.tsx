@@ -24,6 +24,7 @@ import {
   type WorkItem,
   type WorkItemPriority,
 } from '@purlay/types';
+import { isApiError } from '../../data/errors';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -37,9 +38,9 @@ import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useCopier } from '../content/content-ports';
-import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
-import { mineOf } from './conflict';
+import { conflictOf, type ConflictField } from './conflict';
+import { estimateParts, readEstimate } from './estimate';
 import { FollowButton } from './follow-button';
 import { useCanDelete } from './item-change';
 import { useOptimisticChanges, type ChangeOutcome } from './optimistic-change';
@@ -58,24 +59,40 @@ import {
 import { shortDay, daysFrom } from './health-words';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
 import { allowedParents, branchOf, refusalWords } from './project-work';
-import { useProjectsApi } from './projects-api';
+import { useCanEditProjects, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import type { ProjectWork } from './views/project-views';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
-/** The words for a field another person changed, as the answer names it. */
-const FIELD_WORDS: Readonly<Record<string, PlainKey>> = {
+/** How long the toast saying somebody else's change stays: long enough to read it and reach Use mine. */
+const CONFLICT_TOAST_MS = 7000;
+
+/** The words for a field another person changed. */
+const FIELD_WORDS: Readonly<Record<ConflictField, PlainKey>> = {
   title: 'projects.work.field.title',
-  state: 'projects.work.field.status',
   statusId: 'projects.work.field.status',
   assigneeId: 'projects.work.field.assignee',
   parentId: 'projects.work.field.place',
   startsOn: 'projects.work.field.start',
   dueOn: 'projects.work.field.due',
   estimateMinutes: 'projects.work.field.estimate',
-  remainingMinutes: 'projects.work.field.remaining',
+  priority: 'projects.work.field.priority',
 };
+
+/** Where focus goes when the item's own row is not on screen to take it: the view's tab stop, a row or a card. */
+const VIEW_TAB_STOP =
+  '[data-screen="project"] [role="row"][tabindex="0"], [data-screen="project"] [data-board-column] [tabindex="0"]';
+
+/** Focus fell to the page: nothing in it holds it. */
+const focusFell = (): boolean => {
+  const held = document.activeElement;
+  return held === null || held === document.body || !held.isConnected;
+};
+
+/** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
+const focusLost = (): boolean =>
+  focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
 
 /** A sub-menu's card, as the design's menu draws it. */
 const subContentClasses =
@@ -97,9 +114,8 @@ const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): Snapsh
 };
 
 /** Minutes as the design writes them: 6h, 1h 30m, 45m. */
-const timeWords = (t: ReturnType<typeof useI18n>['t'], minutes: number): string => {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
+const timeWords = (t: ReturnType<typeof useI18n>['t'], total: number): string => {
+  const { hours, minutes: rest } = estimateParts(total);
   if (hours === 0) return t('projects.panel.minutes', { minutes: rest });
   return rest === 0
     ? t('projects.panel.hours', { hours })
@@ -194,8 +210,227 @@ const TitleField = ({
   );
 };
 
-/** The description, as text: saved by its button, not on every key. */
-const Description = ({ item }: { readonly item: WorkItem }): React.JSX.Element => {
+/** The design's quiet value button that opens a field in its place, and gives focus back when the field closes. */
+const usePropEditor = (): {
+  readonly editing: boolean;
+  readonly open: () => void;
+  readonly close: () => void;
+  readonly button: React.RefObject<HTMLButtonElement | null>;
+} => {
+  const [editing, setEditing] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useEffect(() => {
+    if (editing || !returning.current) return;
+    returning.current = false;
+    // The field took focus away with it: the value it was opened from takes it back, unless the person went elsewhere.
+    if (focusFell()) button.current?.focus();
+  }, [editing]);
+  return {
+    editing,
+    open: (): void => {
+      setEditing(true);
+    },
+    close: (): void => {
+      returning.current = true;
+      setEditing(false);
+    },
+    button,
+  };
+};
+
+/** A day of the item, changed in place: a click opens the date field; Enter or leaving it saves, Escape puts it back. */
+const DayField = ({
+  label,
+  day,
+  readOnly,
+  late,
+  after,
+  onChange,
+}: {
+  readonly label: string;
+  readonly day: string | null;
+  readonly readOnly: boolean;
+  readonly late: boolean;
+  readonly after: React.ReactNode;
+  readonly onChange: (day: string | null) => void;
+}): React.JSX.Element => {
+  const { locale } = useI18n();
+  const editor = usePropEditor();
+  const words = day === null ? '—' : shortDay(locale, day);
+  if (readOnly)
+    return (
+      <span
+        className={cn('inline-flex items-center gap-2', late && 'font-medium text-pill-red-ink')}
+      >
+        <span className="tabular-nums">{words}</span>
+        {after}
+      </span>
+    );
+  if (editor.editing)
+    return (
+      <label className="-ml-2 inline-flex">
+        <VisuallyHidden>{label}</VisuallyHidden>
+        <input
+          type="date"
+          // The field is what a click on the date asked for: it takes focus when it appears.
+          autoFocus
+          defaultValue={day ?? ''}
+          onBlur={(event) => {
+            const next = event.currentTarget.value === '' ? null : event.currentTarget.value;
+            editor.close();
+            if (next !== day) onChange(next);
+          }}
+          onKeyDown={(event) => {
+            // Its key goes no further: the value button that takes the focus back must not read it as a press.
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              event.currentTarget.value = day ?? '';
+              event.currentTarget.blur();
+            }
+          }}
+          className="h-small rounded-md border-hairline border-accent bg-table-surface px-2 text-control font-normal text-ink shadow-input-focus outline-none"
+        />
+      </label>
+    );
+  return (
+    <button
+      ref={editor.button}
+      type="button"
+      aria-label={`${label}: ${words}`}
+      onClick={editor.open}
+      className={cn(propButtonClasses, late && 'font-medium text-pill-red-ink')}
+    >
+      <span className="tabular-nums">{words}</span>
+      {after}
+    </button>
+  );
+};
+
+/** The estimate, changed in place: typed as the design writes it ("6h", "1h 30m"), saved by Enter or leaving the field. */
+const EstimateField = ({
+  minutes,
+  readOnly,
+  after,
+  onChange,
+}: {
+  readonly minutes: number | null;
+  readonly readOnly: boolean;
+  readonly after: React.ReactNode;
+  readonly onChange: (minutes: number | null) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const id = useId();
+  const editor = usePropEditor();
+  const words = minutes === null ? '—' : timeWords(t, minutes);
+  const [typed, setTyped] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  // Set once the field is done with (saved or put back), so the blur its closing may fire saves nothing again.
+  const settled = useRef(false);
+  if (readOnly)
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span className="tabular-nums text-ink">{words}</span>
+        {after}
+      </span>
+    );
+  const save = (): boolean => {
+    const read = readEstimate(typed);
+    if (read === 'unreadable' || read === 'tooLong') {
+      setProblem(
+        t(
+          read === 'tooLong'
+            ? 'projects.panel.estimate.tooLong'
+            : 'projects.panel.estimate.unreadable',
+        ),
+      );
+      return false;
+    }
+    settled.current = true;
+    editor.close();
+    if (read !== minutes) onChange(read);
+    return true;
+  };
+  if (editor.editing)
+    return (
+      <span className="-ml-2 inline-flex flex-col gap-1">
+        <label className="inline-flex">
+          <VisuallyHidden>{t('projects.panel.estimate')}</VisuallyHidden>
+          <input
+            // The field is what a click on the estimate asked for: it takes focus when it appears.
+            autoFocus
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t('projects.panel.estimate.placeholder')}
+            aria-invalid={problem === null ? undefined : true}
+            aria-describedby={problem === null ? undefined : `${id}-problem`}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setProblem(null);
+            }}
+            onBlur={() => {
+              // What cannot be read stays in its field with the reason under it, never dropped unseen.
+              if (!settled.current) save();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                save();
+              } else if (event.key === 'Escape') {
+                event.stopPropagation();
+                settled.current = true;
+                setProblem(null);
+                editor.close();
+              }
+            }}
+            className="h-small w-28 rounded-md border-hairline border-accent bg-table-surface px-2 text-control font-normal text-ink tabular-nums shadow-input-focus outline-none placeholder:text-ink-tertiary"
+          />
+        </label>
+        {problem !== null && (
+          <span id={`${id}-problem`} role="alert" className="text-meta text-pill-red-ink">
+            {problem}
+          </span>
+        )}
+      </span>
+    );
+  return (
+    <button
+      ref={editor.button}
+      type="button"
+      aria-label={`${t('projects.panel.estimate')}: ${words}`}
+      onClick={() => {
+        setTyped(minutes === null ? '' : timeWords(t, minutes));
+        setProblem(null);
+        settled.current = false;
+        editor.open();
+      }}
+      className={propButtonClasses}
+    >
+      <span className="tabular-nums">{words}</span>
+      {after}
+    </button>
+  );
+};
+
+/**
+ * The description, as text: saved by its button, not on every key, against the item as it was read. Somebody else's write
+ * since refuses the save (nothing is lost): their description is shown, the toast says who changed it, and Use mine saves
+ * the person's text again.
+ */
+const Description = ({
+  item,
+  members,
+  readOnly,
+}: {
+  readonly item: WorkItem;
+  readonly members: ProjectWork['members'];
+  readonly readOnly: boolean;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
@@ -206,6 +441,48 @@ const Description = ({ item }: { readonly item: WorkItem }): React.JSX.Element =
   const [body, setBody] = useState(item.body);
   const [busy, setBusy] = useState(false);
   const tooLong = bodyProblem(body) === 'tooLong';
+  const reread = (): Promise<void> =>
+    client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'one', item.id] });
+  const save = (text: string, against: string | undefined): void => {
+    setBusy(true);
+    api
+      .updateWorkItem(workspace.id, item.id, {
+        body: text,
+        ...(against === undefined ? {} : { expectedUpdatedAt: against }),
+      })
+      .then(async (answer) => {
+        // The row's time follows, so the panel's next change is not taken for somebody else's.
+        const answered = snapshotItemOf(answer);
+        if (answered !== null && answer.projectId !== null)
+          patchSnapshot(client, workspace.id, answer.projectId, answered);
+        await reread();
+      })
+      .catch(async (failure: unknown) => {
+        if (!isApiError(failure) || failure.code !== 'WORK_ITEM_CHANGED') {
+          show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
+          return;
+        }
+        const current = await api.workItem(workspace.id, item.id).catch(() => null);
+        await reread();
+        const by = members.find((member) => member.user.id === current?.updatedBy)?.user;
+        const name = by?.displayName ?? t('projects.comments.former');
+        show({
+          message: t('projects.panel.conflict', {
+            name,
+            fields: t('projects.work.field.description'),
+          }),
+          ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
+          durationMs: CONFLICT_TOAST_MS,
+          actionLabel: t('projects.panel.useMine'),
+          onAction: (): void => {
+            save(text, current?.updatedAt);
+          },
+        });
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
   return (
     <section aria-labelledby={id} className="mt-7">
       <div className="mb-2 flex items-center gap-2">
@@ -213,26 +490,38 @@ const Description = ({ item }: { readonly item: WorkItem }): React.JSX.Element =
           {t('projects.panel.description')}
         </h3>
       </div>
-      <textarea
-        aria-labelledby={id}
-        value={body}
-        placeholder={t('projects.panel.description.placeholder')}
-        aria-invalid={tooLong ? true : undefined}
-        aria-describedby={tooLong ? `${id}-hint` : undefined}
-        onChange={(event) => {
-          setBody(event.target.value);
-        }}
-        className={cn(
-          '-mx-1-5 block field-sizing-content w-full resize-none rounded-md bg-transparent px-1-5 text-prose text-ink-secondary outline-none placeholder:text-ink-tertiary transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus',
-          tooLong && 'shadow-title-focus',
-        )}
-      />
+      {readOnly ? (
+        <p
+          aria-labelledby={id}
+          className={cn(
+            'm-0 text-prose break-words whitespace-pre-wrap',
+            item.body === '' ? 'text-ink-tertiary' : 'text-ink-secondary',
+          )}
+        >
+          {item.body === '' ? '—' : item.body}
+        </p>
+      ) : (
+        <textarea
+          aria-labelledby={id}
+          value={body}
+          placeholder={t('projects.panel.description.placeholder')}
+          aria-invalid={tooLong ? true : undefined}
+          aria-describedby={tooLong ? `${id}-hint` : undefined}
+          onChange={(event) => {
+            setBody(event.target.value);
+          }}
+          className={cn(
+            '-mx-1-5 block field-sizing-content w-full resize-none rounded-md bg-transparent px-1-5 text-prose text-ink-secondary outline-none placeholder:text-ink-tertiary transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus',
+            tooLong && 'shadow-title-focus',
+          )}
+        />
+      )}
       {tooLong && (
         <p id={`${id}-hint`} role="alert" className="mt-1-5 text-meta text-pill-red-ink">
           {t('projects.items.body.tooLong', { max: WORK_ITEM_BODY_MAX, count: characters(body) })}
         </p>
       )}
-      {body !== item.body && (
+      {!readOnly && body !== item.body && (
         <div className="mt-2 flex justify-end">
           <WorkButton
             tier="primary"
@@ -240,20 +529,7 @@ const Description = ({ item }: { readonly item: WorkItem }): React.JSX.Element =
             disabled={tooLong || busy}
             aria-busy={busy || undefined}
             onClick={() => {
-              setBusy(true);
-              api
-                .updateWorkItem(workspace.id, item.id, { body })
-                .then(async () => {
-                  await client.invalidateQueries({
-                    queryKey: [...keys.workItems(workspace.id), 'one', item.id],
-                  });
-                })
-                .catch((failure: unknown) => {
-                  show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
-                })
-                .finally(() => {
-                  setBusy(false);
-                });
+              save(body, item.updatedAt);
             }}
           >
             {t('projects.panel.description.save')}
@@ -285,9 +561,11 @@ const statusLook = (
 const SubItems = ({
   work,
   item,
+  canEdit,
 }: {
   readonly work: ProjectWork;
   readonly item: SnapshotItem;
+  readonly canEdit: boolean;
 }): React.JSX.Element | null => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -299,10 +577,14 @@ const SubItems = ({
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   const children = work.items.filter((each) => each.parentId === item.id);
   const done = children.filter((child) => child.state === 'done').length;
   const canAdd =
-    item.depth < WORK_ITEM_DEPTH_MAX && item.state === 'open' && work.project.archivedAt === null;
+    canEdit &&
+    item.depth < WORK_ITEM_DEPTH_MAX &&
+    item.state === 'open' &&
+    work.project.archivedAt === null;
   if (children.length === 0 && !canAdd) return null;
   const share = children.length === 0 ? 0 : Math.round((done / children.length) * 100);
   return (
@@ -318,6 +600,7 @@ const SubItems = ({
         )}
         {canAdd && (
           <WorkIconButton
+            ref={addButton}
             glyph="plus"
             label={t('projects.panel.addChild')}
             className="ml-auto"
@@ -445,6 +728,8 @@ const SubItems = ({
                   event.stopPropagation();
                   setAdding(false);
                   setTitle('');
+                  // The line goes with its focus: Add sub-item, which opened it, takes it back.
+                  addButton.current?.focus();
                 }
               }}
               className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
@@ -480,9 +765,25 @@ const SubMenu = ({
   </RadixMenu.Sub>
 );
 
+/** What a change made in the panel shows on the item's row before its answer. */
+type Shown = Partial<
+  Pick<
+    SnapshotItem,
+    | 'title'
+    | 'statusId'
+    | 'state'
+    | 'assigneeId'
+    | 'dueOn'
+    | 'startsOn'
+    | 'estimateMinutes'
+    | 'priority'
+    | 'parentId'
+  >
+>;
+
 interface Conflict {
   readonly itemId: string;
-  readonly fields: readonly string[];
+  readonly fields: readonly ConflictField[];
   readonly by: { readonly name: string; readonly username: string };
 }
 
@@ -497,18 +798,18 @@ const ItemPanel = ({
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
-  const { user } = useSession();
   const api = useProjectsApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const reduced = useReducedMotion();
+  // A guest, or anyone in an archived project, sees the item without what would change it (the server refuses a guest).
+  const canEdit = useCanEditProjects() && work.project.archivedAt === null;
   const canDelete = useCanDelete();
   const copy = useCopier();
   const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [editingDue, setEditingDue] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -528,8 +829,44 @@ const ItemPanel = ({
     setRefusal(null);
   }, [itemId]);
 
+  /**
+   * Closes the panel, then makes sure focus is somewhere: the screen gives it to the item's row; when that row is not on
+   * screen (its parent folded) or no longer exists, it goes to the first of `candidates` that is, then to the view's own tab
+   * stop.
+   */
+  const closeTo = (candidates: readonly string[]): void => {
+    onClose();
+    // A view draws, scrolls to and focuses a row a frame after it is asked: each candidate is given that frame to take it.
+    const frame = (): Promise<void> =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      });
+    void (async (): Promise<void> => {
+      await frame();
+      for (const candidate of candidates) {
+        if (!focusLost()) return;
+        work.focusItem.current?.(candidate);
+        await frame();
+      }
+      if (focusLost()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
+    })();
+  };
+  /** Its ancestors, nearest first: where focus goes when its own row is folded away. */
+  const upward = (): readonly string[] =>
+    row === undefined
+      ? []
+      : ancestorsOf(work.items, row)
+          .map((each) => each.id)
+          .reverse();
+  const finish = (): void => {
+    closeTo(upward());
+  };
   const close = (): void => {
-    if (reduced) onClose();
+    if (reduced) finish();
     else setLeaving(true);
   };
   const parents = useMemo(
@@ -538,61 +875,64 @@ const ItemPanel = ({
   );
 
   /**
-   * A change made here: shown at once, sent, and its answer read — a refusal said in the panel, another person's change of
-   * a field this panel showed older said beside the field with Use mine.
+   * A change made here: shown at once and sent against the item as this panel showed it. A refusal is said in the panel. A
+   * write somebody else made since is never overwritten unseen: the server refuses the change, the panel shows their values
+   * with "Changed by …" on each field they changed and a toast naming those fields; where the person had changed the same
+   * field, the toast offers Use mine, which sends the person's value again against the item as it now is. A change that
+   * touched none of their fields is sent again at once.
    */
-  const change = (
-    item: SnapshotItem,
-    shown: Parameters<ProjectWork['change']>[1],
-    request: UpdateWorkItemRequest,
-  ): void => {
+  const change = (item: SnapshotItem, shown: Shown, request: UpdateWorkItemRequest): void => {
     setRefusal(null);
-    void changes.change(item.id, shown, request).then((outcome: ChangeOutcome) => {
+    void changes.change(item.id, shown, request, true).then((outcome: ChangeOutcome) => {
       if (outcome.kind === 'refused') {
         setRefusal(refusalWords(t, describe, outcome.failure, work.project, work.items, item));
-      } else if (
-        outcome.changedElsewhere.length > 0 &&
-        outcome.changedBy !== null &&
-        outcome.changedBy !== user.id
-      ) {
-        const by = work.members.find((member) => member.user.id === outcome.changedBy)?.user;
-        if (by !== undefined) {
-          setConflict({
-            itemId: item.id,
-            fields: outcome.changedElsewhere,
-            by: { name: by.displayName, username: by.username },
-          });
-          const mine = mineOf(item, outcome.changedElsewhere);
-          const fields = [
-            ...new Set(
-              outcome.changedElsewhere.map((field) =>
-                t(FIELD_WORDS[field] ?? 'projects.work.field.title'),
-              ),
-            ),
-          ].join(', ');
-          show({
-            message: t('projects.panel.conflict', { name: by.displayName, fields }),
-            face: { name: by.displayName, username: by.username },
-            durationMs: 7000,
-            ...(mine === null
-              ? {}
-              : {
-                  actionLabel: t('projects.panel.useMine'),
-                  onAction: (): void => {
-                    setConflict(null);
-                    const current = work.items.find((each) => each.id === item.id) ?? item;
-                    change(current, mine.shown, mine.request);
-                  },
-                }),
-          });
-        }
+      } else if (outcome.kind === 'conflict') {
+        const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
+        if (both.length === 0) change(outcome.current, shown, request);
+        if (theirs.length > 0)
+          said(outcome.current, theirs, both.length === 0 ? null : { shown, request });
       }
       // A finish or a reopen can change the project's health: the overview, which the header and sidebar read, is asked again.
       void client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'overview'] });
     });
   };
 
-  const changedBy = (field: string): React.JSX.Element | null =>
+  /** Another person's write, said: who, on each field they changed, and Use mine when the person's change was refused. */
+  const said = (
+    current: SnapshotItem,
+    theirs: readonly ConflictField[],
+    mine: { readonly shown: Shown; readonly request: UpdateWorkItemRequest } | null,
+  ): void => {
+    const by = work.members.find((member) => member.user.id === current.updatedBy)?.user;
+    const name = by?.displayName ?? t('projects.comments.former');
+    setConflict({
+      itemId: current.id,
+      fields: theirs,
+      by: { name, username: by?.username ?? name },
+    });
+    show({
+      message: t('projects.panel.conflict', {
+        name,
+        fields: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+          theirs.map((field) => t(FIELD_WORDS[field])),
+        ),
+      }),
+      ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
+      durationMs: CONFLICT_TOAST_MS,
+      ...(mine === null
+        ? {}
+        : {
+            actionLabel: t('projects.panel.useMine'),
+            onAction: (): void => {
+              setConflict(null);
+              // Sent against the item as the snapshot now holds it, their write included.
+              change(current, mine.shown, mine.request);
+            },
+          }),
+    });
+  };
+
+  const changedBy = (field: ConflictField): React.JSX.Element | null =>
     conflict !== null && conflict.itemId === itemId && conflict.fields.includes(field) ? (
       <ChangedChip name={conflict.by.name} username={conflict.by.username} />
     ) : null;
@@ -650,14 +990,32 @@ const ItemPanel = ({
       change(row, { statusId, state: chosen.category }, { status: statusId });
     };
     const priority = row.priority;
+    const assigneeWords =
+      assignee === undefined ? (
+        <span className="text-ink-tertiary">
+          {row.assigneeId === null
+            ? t('projects.items.nobody')
+            : t('projects.items.assignedFormer')}
+        </span>
+      ) : (
+        <>
+          <Face name={assignee.displayName} username={assignee.username} size="sm" />
+          {assignee.displayName}
+        </>
+      );
     body = (
       <>
-        <TitleField
-          item={row}
-          onChange={(title) => {
-            change(row, { title }, { title });
-          }}
-        />
+        {canEdit ? (
+          <TitleField
+            item={row}
+            onChange={(title) => {
+              change(row, { title }, { title });
+            }}
+          />
+        ) : (
+          <p className="m-0 text-panel-title text-ink">{row.title}</p>
+        )}
+        {changedBy('title')}
         {refusal !== null && (
           <p
             role="alert"
@@ -669,199 +1027,205 @@ const ItemPanel = ({
         )}
         <dl className="mt-4 mb-0 flex flex-col gap-0-5 text-control">
           <Prop glyph="task" label={t('projects.panel.status')}>
-            <WorkMenu
-              label={t('projects.panel.status')}
-              open={statusOpen}
-              onOpenChange={setStatusOpen}
-              trigger={
-                <button
-                  type="button"
-                  aria-label={t('projects.work.statusOf', { title: row.title, status: look.name })}
-                  className={cn(pillLook(look.hue, 'md'), 'hover:shadow-pill-hover')}
-                >
-                  <StatusGlyph shape={look.shape} />
-                  {look.name}
-                </button>
-              }
-            >
-              <div
-                onKeyDown={(event) => {
-                  const at = Number(event.key) - 1;
-                  const chosen = statuses[at];
-                  if (Number.isInteger(at) && chosen !== undefined) {
-                    event.preventDefault();
-                    choose(chosen.id);
-                    setStatusOpen(false);
-                  }
-                }}
+            {canEdit ? (
+              <WorkMenu
+                label={t('projects.panel.status')}
+                open={statusOpen}
+                onOpenChange={setStatusOpen}
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={t('projects.work.statusOf', {
+                      title: row.title,
+                      status: look.name,
+                    })}
+                    className={cn(pillLook(look.hue, 'md'), 'hover:shadow-pill-hover')}
+                  >
+                    <StatusGlyph shape={look.shape} />
+                    {look.name}
+                  </button>
+                }
               >
-                <WorkMenuLabel>{t('projects.panel.status')}</WorkMenuLabel>
-                {statuses.map((each, at) => {
-                  const shape = statusLook(work, each.id);
-                  return (
-                    <WorkMenuChoice
-                      key={each.id}
-                      checked={each.id === row.statusId}
-                      {...(at < 9 ? { shortcut: String(at + 1) } : {})}
-                      mark={
-                        <span className={DOT_TEXT[shape.hue]}>
-                          <StatusGlyph shape={shape.shape} size="sm" />
-                        </span>
-                      }
-                      onSelect={() => {
-                        choose(each.id);
-                      }}
-                    >
-                      {each.name}
-                    </WorkMenuChoice>
-                  );
-                })}
-              </div>
-            </WorkMenu>
-            {changedBy('statusId') ?? changedBy('state')}
-          </Prop>
-          <Prop glyph="user" label={t('projects.panel.assignee')}>
-            <WorkMenu
-              label={t('projects.panel.assignee')}
-              trigger={
-                <button type="button" className={propButtonClasses}>
-                  {assignee === undefined ? (
-                    <span className="text-ink-tertiary">
-                      {row.assigneeId === null
-                        ? t('projects.items.nobody')
-                        : t('projects.items.assignedFormer')}
-                    </span>
-                  ) : (
-                    <>
-                      <Face name={assignee.displayName} username={assignee.username} size="sm" />
-                      {assignee.displayName}
-                    </>
-                  )}
-                </button>
-              }
-            >
-              <WorkMenuChoice
-                checked={row.assigneeId === null}
-                onSelect={() => {
-                  change(row, { assigneeId: null }, { assigneeId: null });
-                }}
-              >
-                {t('projects.items.nobody')}
-              </WorkMenuChoice>
-              {work.members.map((member) => (
-                <WorkMenuChoice
-                  key={member.user.id}
-                  checked={row.assigneeId === member.user.id}
-                  mark={
-                    <Face
-                      name={member.user.displayName}
-                      username={member.user.username}
-                      size="sm"
-                    />
-                  }
-                  onSelect={() => {
-                    change(row, { assigneeId: member.user.id }, { assigneeId: member.user.id });
+                <div
+                  onKeyDown={(event) => {
+                    const at = Number(event.key) - 1;
+                    const chosen = statuses[at];
+                    if (Number.isInteger(at) && chosen !== undefined) {
+                      event.preventDefault();
+                      choose(chosen.id);
+                      setStatusOpen(false);
+                    }
                   }}
                 >
-                  {member.user.displayName}
+                  <WorkMenuLabel>{t('projects.panel.status')}</WorkMenuLabel>
+                  {statuses.map((each, at) => {
+                    const shape = statusLook(work, each.id);
+                    return (
+                      <WorkMenuChoice
+                        key={each.id}
+                        checked={each.id === row.statusId}
+                        {...(at < 9 ? { shortcut: String(at + 1) } : {})}
+                        mark={
+                          <span className={DOT_TEXT[shape.hue]}>
+                            <StatusGlyph shape={shape.shape} size="sm" />
+                          </span>
+                        }
+                        onSelect={() => {
+                          choose(each.id);
+                        }}
+                      >
+                        {each.name}
+                      </WorkMenuChoice>
+                    );
+                  })}
+                </div>
+              </WorkMenu>
+            ) : (
+              <span className={pillLook(look.hue, 'md')}>
+                <StatusGlyph shape={look.shape} />
+                {look.name}
+              </span>
+            )}
+            {changedBy('statusId')}
+          </Prop>
+          <Prop glyph="user" label={t('projects.panel.assignee')}>
+            {canEdit ? (
+              <WorkMenu
+                label={t('projects.panel.assignee')}
+                trigger={
+                  <button type="button" className={propButtonClasses}>
+                    {assigneeWords}
+                  </button>
+                }
+              >
+                <WorkMenuChoice
+                  checked={row.assigneeId === null}
+                  onSelect={() => {
+                    change(row, { assigneeId: null }, { assigneeId: null });
+                  }}
+                >
+                  {t('projects.items.nobody')}
                 </WorkMenuChoice>
-              ))}
-            </WorkMenu>
+                {work.members.map((member) => (
+                  <WorkMenuChoice
+                    key={member.user.id}
+                    checked={row.assigneeId === member.user.id}
+                    mark={
+                      <Face
+                        name={member.user.displayName}
+                        username={member.user.username}
+                        size="sm"
+                      />
+                    }
+                    onSelect={() => {
+                      change(row, { assigneeId: member.user.id }, { assigneeId: member.user.id });
+                    }}
+                  >
+                    {member.user.displayName}
+                  </WorkMenuChoice>
+                ))}
+              </WorkMenu>
+            ) : (
+              <span className="inline-flex items-center gap-2">{assigneeWords}</span>
+            )}
             {changedBy('assigneeId')}
           </Prop>
           <Prop glyph="calendar" label={t('projects.panel.due')}>
-            {editingDue ? (
-              <label className="-ml-2 inline-flex">
-                <VisuallyHidden>{t('projects.panel.due')}</VisuallyHidden>
-                <input
-                  type="date"
-                  // The field is what a click on the date asked for: it takes focus when it appears.
-                  autoFocus
-                  defaultValue={row.dueOn ?? ''}
-                  onBlur={(event) => {
-                    setEditingDue(false);
-                    const dueOn =
-                      event.currentTarget.value === '' ? null : event.currentTarget.value;
-                    if (dueOn !== row.dueOn) change(row, { dueOn }, { dueOn });
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur();
-                    if (event.key === 'Escape') {
-                      event.stopPropagation();
-                      event.currentTarget.value = row.dueOn ?? '';
-                      setEditingDue(false);
-                    }
-                  }}
-                  className="h-small rounded-md border-hairline border-accent bg-table-surface px-2 text-control font-normal text-ink shadow-input-focus outline-none"
-                />
-              </label>
-            ) : (
-              <button
-                type="button"
-                aria-label={`${t('projects.panel.due')}: ${row.dueOn === null ? '—' : shortDay(locale, row.dueOn)}`}
-                onClick={() => {
-                  setEditingDue(true);
-                }}
-                className={cn(propButtonClasses, overdue > 0 && 'font-medium text-pill-red-ink')}
-              >
-                <span className="tabular-nums">
-                  {row.dueOn === null ? '—' : shortDay(locale, row.dueOn)}
-                </span>
-                {overdue > 0 && (
+            <DayField
+              label={t('projects.panel.due')}
+              day={row.dueOn}
+              readOnly={!canEdit}
+              late={overdue > 0}
+              after={
+                overdue > 0 ? (
                   <span className="font-normal text-ink-tertiary">
                     {t('projects.panel.overdueDays', { count: overdue })}
                   </span>
-                )}
-              </button>
-            )}
+                ) : null
+              }
+              onChange={(dueOn) => {
+                if (dueOn !== null && row.startsOn !== null && dueOn < row.startsOn) {
+                  setRefusal(t('projects.panel.startAfterDue'));
+                  return;
+                }
+                change(row, { dueOn }, { dueOn });
+              }}
+            />
             {changedBy('dueOn')}
           </Prop>
           <Prop glyph="calendar" label={t('projects.panel.start')}>
-            <span className="tabular-nums text-ink">
-              {row.startsOn === null ? '—' : shortDay(locale, row.startsOn)}
-            </span>
+            <DayField
+              label={t('projects.panel.start')}
+              day={row.startsOn}
+              readOnly={!canEdit}
+              late={false}
+              after={null}
+              onChange={(startsOn) => {
+                if (startsOn !== null && row.dueOn !== null && startsOn > row.dueOn) {
+                  setRefusal(t('projects.panel.startAfterDue'));
+                  return;
+                }
+                change(row, { startsOn }, { startsOn });
+              }}
+            />
             {changedBy('startsOn')}
           </Prop>
           <Prop glyph="clock" label={t('projects.panel.estimate')}>
-            <span className="tabular-nums text-ink">
-              {row.estimateMinutes === null ? '—' : timeWords(t, row.estimateMinutes)}
-            </span>
-            {childEstimates.length > 0 && (
-              <span className="text-ink-tertiary">
-                {t('projects.panel.subItemsAdd', {
-                  time: timeWords(
-                    t,
-                    childEstimates.reduce((sum, each) => sum + each, 0),
-                  ),
-                })}
-              </span>
-            )}
+            <EstimateField
+              minutes={row.estimateMinutes}
+              readOnly={!canEdit}
+              after={
+                childEstimates.length > 0 ? (
+                  <span className="text-ink-tertiary">
+                    {t('projects.panel.subItemsAdd', {
+                      time: timeWords(
+                        t,
+                        childEstimates.reduce((sum, each) => sum + each, 0),
+                      ),
+                    })}
+                  </span>
+                ) : null
+              }
+              onChange={(estimateMinutes) => {
+                change(row, { estimateMinutes }, { estimateMinutes });
+              }}
+            />
             {changedBy('estimateMinutes')}
           </Prop>
           <Prop glyph="signal" label={t('projects.panel.priority')}>
-            <WorkMenu
-              label={t('projects.panel.priority')}
-              trigger={
-                <button type="button" className={propButtonClasses}>
-                  <PriorityMark priority={priority} label={t(`projects.priority.${priority}`)} />
-                  {priority === 'none' && (
-                    <VisuallyHidden>{t('projects.priority.none')}</VisuallyHidden>
-                  )}
-                </button>
-              }
-            >
-              {[...WORK_ITEM_PRIORITIES].reverse().map((each: WorkItemPriority) => (
-                <WorkMenuChoice
-                  key={each}
-                  checked={priority === each}
-                  onSelect={() => {
-                    if (each !== priority) change(row, {}, { priority: each });
-                  }}
-                >
-                  {t(`projects.priority.${each}`)}
-                </WorkMenuChoice>
-              ))}
-            </WorkMenu>
+            {canEdit ? (
+              <WorkMenu
+                label={t('projects.panel.priority')}
+                trigger={
+                  <button type="button" className={propButtonClasses}>
+                    <PriorityMark priority={priority} label={t(`projects.priority.${priority}`)} />
+                    {priority === 'none' && (
+                      <VisuallyHidden>{t('projects.priority.none')}</VisuallyHidden>
+                    )}
+                  </button>
+                }
+              >
+                {[...WORK_ITEM_PRIORITIES].reverse().map((each: WorkItemPriority) => (
+                  <WorkMenuChoice
+                    key={each}
+                    checked={priority === each}
+                    onSelect={() => {
+                      if (each !== priority) change(row, { priority: each }, { priority: each });
+                    }}
+                  >
+                    {t(`projects.priority.${each}`)}
+                  </WorkMenuChoice>
+                ))}
+              </WorkMenu>
+            ) : (
+              <span className="inline-flex items-center">
+                <PriorityMark priority={priority} label={t(`projects.priority.${priority}`)} />
+                {priority === 'none' && (
+                  <VisuallyHidden>{t('projects.priority.none')}</VisuallyHidden>
+                )}
+              </span>
+            )}
+            {changedBy('priority')}
           </Prop>
           <Prop glyph="flag" label={t('projects.panel.stage')}>
             {stage === undefined ? (
@@ -874,7 +1238,12 @@ const ItemPanel = ({
           </Prop>
         </dl>
         {full.data !== undefined ? (
-          <Description key={full.data.updatedAt} item={full.data} />
+          <Description
+            key={full.data.updatedAt}
+            item={full.data}
+            members={work.members}
+            readOnly={!canEdit}
+          />
         ) : full.isError && !gone ? (
           <p className="mt-7 text-meta text-pill-red-ink">{describe(full.error)}</p>
         ) : (
@@ -882,7 +1251,7 @@ const ItemPanel = ({
             <Skeleton />
           </div>
         )}
-        <SubItems work={work} item={row} />
+        <SubItems work={work} item={row} canEdit={canEdit} />
         <section aria-labelledby={`activity-${row.id}`} className="mt-7">
           <div className="mb-2 flex items-center gap-2">
             <h3 id={`activity-${row.id}`} className="m-0 text-control font-semibold text-ink">
@@ -914,11 +1283,20 @@ const ItemPanel = ({
           confirmGlyph="delete"
           onConfirm={() => {
             const ids = [...branchOf(work.items, row.id)];
+            // Focus goes to the row that takes its place: the next of its siblings, else the one before, else its parent.
+            // In the order they were made, as the List draws them by default.
+            const siblings = work.items
+              .filter((each) => each.parentId === row.parentId)
+              .toSorted((a, b) => a.number - b.number);
+            const at = siblings.findIndex((each) => each.id === row.id);
+            const after = [siblings[at + 1], siblings[at - 1]].flatMap((each) =>
+              each === undefined ? [] : [each.id],
+            );
             void api
               .deleteWorkItem(workspace.id, row.id)
               .then(async () => {
                 for (const id of ids) removeFromSnapshot(client, workspace.id, work.project.id, id);
-                onClose();
+                closeTo([...after, ...upward()]);
                 await client.invalidateQueries({
                   queryKey: [...keys.workItems(workspace.id), 'overview'],
                 });
@@ -975,7 +1353,7 @@ const ItemPanel = ({
         close();
       }}
       onAnimationEnd={(event) => {
-        if (leaving && event.target === event.currentTarget) onClose();
+        if (leaving && event.target === event.currentTarget) finish();
       }}
       className={cn(
         'work-type absolute inset-y-0 right-0 z-overlay flex w-item-panel max-w-full flex-col border-table-divider bg-table-surface text-ink shadow-float max-phone:w-full phone:border-l-hairline',
@@ -1041,8 +1419,8 @@ const ItemPanel = ({
             <WorkMenuItem glyph="link" onSelect={link}>
               {t('projects.panel.copyLink')}
             </WorkMenuItem>
-            <WorkMenuSeparator />
-            {parents.length > 0 && (
+            {canEdit && <WorkMenuSeparator />}
+            {canEdit && parents.length > 0 && (
               <SubMenu glyph="sub" label={t('projects.panel.moveUnder')}>
                 <RadixMenu.Item
                   className={subItemClasses}
@@ -1071,7 +1449,7 @@ const ItemPanel = ({
                 ))}
               </SubMenu>
             )}
-            {!holds && others.length > 0 && (
+            {canEdit && !holds && others.length > 0 && (
               <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>
                 {others.map((each) => (
                   <RadixMenu.Item
@@ -1086,7 +1464,7 @@ const ItemPanel = ({
                 ))}
               </SubMenu>
             )}
-            {full.data !== undefined && canDelete(full.data) && (
+            {canEdit && full.data !== undefined && canDelete(full.data) && (
               <>
                 <WorkMenuSeparator />
                 <WorkMenuItem

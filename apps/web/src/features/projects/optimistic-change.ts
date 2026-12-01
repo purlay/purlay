@@ -10,8 +10,9 @@ import type {
   ProjectSnapshot,
   SnapshotItem,
   UpdateWorkItemRequest,
+  WorkItem,
 } from '@purlay/types';
-import { isUnconfirmedMutation } from '../../data/errors';
+import { isApiError, isUnconfirmedMutation } from '../../data/errors';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { useWorkspace } from '../shell/workspace';
 import {
@@ -33,6 +34,7 @@ const CHANGED_FIELDS = [
   'dueOn',
   'estimateMinutes',
   'remainingMinutes',
+  'priority',
 ] as const satisfies readonly (keyof SnapshotItem)[];
 
 type ChangedField = (typeof CHANGED_FIELDS)[number];
@@ -52,14 +54,24 @@ export type ChangeOutcome =
       readonly changedElsewhere: readonly ChangedField[];
       readonly changedBy: string | null;
     }
-  | { readonly kind: 'refused'; readonly failure: unknown; readonly restored: SnapshotItem };
+  | { readonly kind: 'refused'; readonly failure: unknown; readonly restored: SnapshotItem }
+  /**
+   * A guarded change the server refused as stale (`WORK_ITEM_CHANGED`: somebody wrote since the person's view, and nothing
+   * was written): the item read again, `current`, which its row now shows, and `shown`, the row the person changed.
+   */
+  | { readonly kind: 'conflict'; readonly shown: SnapshotItem; readonly current: SnapshotItem };
 
 export interface OptimisticChanges {
-  /** Shows `optimistic` on the item's row now, sends `request` after any change to the item still in flight, and settles. */
+  /**
+   * Shows `optimistic` on the item's row now, sends `request` after any change to the item still in flight, and settles.
+   * `guarded` sends it with the `updatedAt` the person saw, so a write they did not see refuses it instead of being
+   * overwritten (a `conflict` outcome).
+   */
   readonly change: (
     itemId: string,
     optimistic: OptimisticFields,
     request: UpdateWorkItemRequest,
+    guarded?: boolean,
   ) => Promise<ChangeOutcome>;
 }
 
@@ -80,16 +92,28 @@ export const optimisticChanges = ({
   workspaceId,
   projectId,
   send,
+  read,
   onMoveBack,
 }: {
   readonly client: QueryClient;
   readonly workspaceId: string;
   readonly projectId: string;
   readonly send: (itemId: string, request: UpdateWorkItemRequest) => Promise<ChangedWorkItem>;
+  /** The item as the server has it now: read after a guarded change was refused as stale. */
+  readonly read: (itemId: string) => Promise<WorkItem>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
   const queues = new Map<string, Promise<unknown>>();
   const inFlight = new Map<string, Pending[]>();
+  // Per item, the `updatedAt` each of this person's own guarded writes turned the one it was sent against into: a change
+  // queued behind another of theirs is sent against that answer, not refused as stale by their own write.
+  const ownWrites = new Map<string, Map<string, string>>();
+  const expectedAt = (itemId: string, seen: string): string => {
+    const writes = ownWrites.get(itemId);
+    let at = seen;
+    for (let next = writes?.get(at); next !== undefined; next = writes?.get(at)) at = next;
+    return at;
+  };
   const rowOf = (itemId: string): SnapshotItem | undefined =>
     client
       .getQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId))
@@ -106,8 +130,9 @@ export const optimisticChanges = ({
     else inFlight.set(itemId, left);
   };
 
-  const change: OptimisticChanges['change'] = (itemId, optimistic, request) => {
+  const change: OptimisticChanges['change'] = (itemId, optimistic, request, guarded = false) => {
     const before = rowOf(itemId);
+    const seen = guarded ? before?.updatedAt : undefined;
     const pending: Pending = { fields: optimistic };
     inFlight.set(itemId, [...(inFlight.get(itemId) ?? []), pending]);
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
@@ -115,9 +140,19 @@ export const optimisticChanges = ({
     if (before !== undefined)
       patchSnapshot(client, workspaceId, projectId, { ...before, ...optimistic });
     const run = async (): Promise<ChangeOutcome> => {
+      const against = seen === undefined ? undefined : expectedAt(itemId, seen);
       try {
-        const item = await send(itemId, request);
+        const item = await send(
+          itemId,
+          against === undefined ? request : { ...request, expectedUpdatedAt: against },
+        );
         settle(itemId, pending);
+        // A save that changed nothing keeps its time: it is no step to follow.
+        if (against !== undefined && against !== item.updatedAt) {
+          const writes = ownWrites.get(itemId) ?? new Map<string, string>();
+          writes.set(against, item.updatedAt);
+          ownWrites.set(itemId, writes);
+        }
         const answered = snapshotItemOf(item);
         if (answered === null || item.projectId !== projectId) {
           removeFromSnapshot(client, workspaceId, projectId, itemId);
@@ -135,6 +170,13 @@ export const optimisticChanges = ({
         return { kind: 'settled', item, changedElsewhere, changedBy };
       } catch (failure) {
         settle(itemId, pending);
+        if (before !== undefined && isApiError(failure) && failure.code === 'WORK_ITEM_CHANGED') {
+          const fresh = await read(itemId).then(snapshotItemOf, () => null);
+          if (fresh !== null) {
+            patchSnapshot(client, workspaceId, projectId, withPending(fresh, itemId));
+            return { kind: 'conflict', shown: before, current: fresh };
+          }
+        }
         const current = rowOf(itemId);
         // This change's fields taken off, every other change still in flight kept.
         const restored =
@@ -216,6 +258,7 @@ export const useOptimisticChanges = (
         workspaceId: workspace.id,
         projectId,
         send: (itemId, request) => api.updateWorkItem(workspace.id, itemId, request),
+        read: (itemId) => api.workItem(workspace.id, itemId),
         onMoveBack: (itemId) => {
           if (!reduced) moveBack.current(itemId);
         },

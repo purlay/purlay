@@ -628,6 +628,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-post-into-an-archived-project',
+    why: 'an item is made in an archived project, where nobody sees it arrive, or the refusal comes only after the body is read (design §6.4, D-371)',
+    file: 'apps/api/src/features/projects/http/handlers.ts',
+    find: "    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n    const input = validated(CreateWorkItemRequest",
+    replace: '    const input = validated(CreateWorkItemRequest',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
     id: 'projects-priority-change-not-audited',
     why: "an item is given another priority and the workspace's trail never says by whom (design §6.26)",
     file: 'apps/api/src/features/projects/work-items.ts',
@@ -789,14 +797,6 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/work-items.ts',
     find: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)\n    .where('workspace_id', '=', context.workspaceId)\n    .forUpdate()",
     replace: "    .select(ITEM_COLUMNS)\n    .where('id', '=', itemId)\n    .forUpdate()",
-    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
-  },
-  {
-    id: 'projects-post-into-an-archived-project',
-    why: 'an item is made in an archived project, where nobody sees it arrive, or the refusal comes only after the body is read (design §6.4, D-371)',
-    file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: "    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n    const input = validated(CreateWorkItemRequest",
-    replace: '    const input = validated(CreateWorkItemRequest',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

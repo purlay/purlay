@@ -469,7 +469,11 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const key = itemKeyOf(work.project.key, item.number);
     // Said moved, with its Undo, once the server has taken it: a refused move is told only as the refusal (G0 M3).
     work.change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
-      if (end !== 'accepted') return;
+      if (end !== 'accepted') {
+        // Refused: the card is back where it was, and a later render must not take the focus to it.
+        if (following.current?.itemId === item.id) following.current = null;
+        return;
+      }
       show({
         glyph: 'check',
         message: t('projects.board.movedTo', { key, status: to.name }),

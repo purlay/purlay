@@ -3832,6 +3832,13 @@ export const en = {
   'shortcuts.or': 'or',
 
   // ── The setup wizard (D-179 §4, UX §11) ─────────────────────────────────
+  'shortcuts.group.projects': 'Projects',
+  'shortcuts.projects.walk': 'Move between the List’s rows or the Board’s cards',
+  'shortcuts.projects.branch': 'Close or open a branch of the List, or go to its parent',
+  'shortcuts.projects.open': 'Open the item in the panel',
+  'shortcuts.projects.choose': 'Choose the row, for the bar at the foot',
+  'shortcuts.projects.status': 'Set the status by its number, in its menu or on a card',
+  'shortcuts.projects.close': 'Close the item’s panel',
   'setup.title': 'Set up Purlay',
   'setup.stepper.label': 'Setup steps',
   'setup.stepOf': 'Step {n} of {total}',

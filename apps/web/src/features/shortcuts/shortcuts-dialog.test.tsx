@@ -158,4 +158,23 @@ describe('the platform', () => {
     expect(queryByText(en['shortcuts.group.composer'])).toBeNull();
     expect(queryByText(en['shortcuts.group.messages'])).toBeNull();
   });
+
+  test('lists the keys of a project’s List, Board and panel where the server runs projects', async () => {
+    const { getByRole } = await renderApp(
+      <ShortcutsDialog open mac={false} modules={['projects']} onOpenChange={() => undefined} />,
+    );
+    const group = getByRole('region', { name: en['shortcuts.group.projects'] });
+    const rows = [...group.querySelectorAll('li')].map((row) => [
+      row.firstElementChild?.textContent,
+      capsIn(row),
+    ]);
+    expect(rows).toEqual([
+      [en['shortcuts.projects.walk'], ['↑', '↓']],
+      [en['shortcuts.projects.branch'], ['←', '→']],
+      [en['shortcuts.projects.open'], ['Enter']],
+      [en['shortcuts.projects.choose'], ['Space']],
+      [en['shortcuts.projects.status'], ['1…9']],
+      [en['shortcuts.projects.close'], ['Esc']],
+    ]);
+  });
 });

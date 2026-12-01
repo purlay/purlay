@@ -25,11 +25,14 @@ import { compareText } from '../../lib/collation';
  * `found` holds what the workspace-wide find answered, a section for each source, after what the client already holds;
  * `search` holds one row, searching the messages for what was typed: always last.
  */
-export type PaletteGroup = 'views' | 'channels' | 'people' | 'settings' | 'found' | 'search';
+export type PaletteGroup =
+  'views' | 'places' | 'channels' | 'people' | 'settings' | 'found' | 'search';
 
 /** The order the groups are shown in. */
 export const GROUPS = [
   'views',
+  // A module's own places, by name (a project), each module's a section of its own.
+  'places',
   'channels',
   'people',
   'settings',
@@ -95,7 +98,13 @@ export const rank = (items: readonly PaletteItem[], query: string): readonly Sho
         .map((item) => ({ item, positions: [] }));
     const all = (group: PaletteGroup): Shown[] =>
       items.filter((item) => item.group === group).map((item) => ({ item, positions: [] }));
-    return [...all('views'), ...recent('channels'), ...recent('people'), ...all('settings')];
+    return [
+      ...all('views'),
+      ...recent('places'),
+      ...recent('channels'),
+      ...recent('people'),
+      ...all('settings'),
+    ];
   }
 
   const scored: { shown: Shown; score: number }[] = [];

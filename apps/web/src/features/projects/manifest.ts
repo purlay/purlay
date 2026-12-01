@@ -4,7 +4,7 @@
  * places in the palette. Data only — the screens are behind `load`, the sidebar behind its own, and nothing else imports them.
  */
 import { PROJECTS_AUDIT_ACTIONS, PROJECTS_HISTORICAL_AUDIT_ACTIONS } from '@purlay/types';
-import { defineModule, type ModuleScreens } from '../../modules/manifest';
+import { defineModule, shortcut, type ModuleScreens } from '../../modules/manifest';
 import { itemPath } from '../../router/project-addresses';
 
 const routes = {
@@ -35,7 +35,17 @@ export const projects = defineModule({
     { route: 'projectsNew', glyph: 'add', label: 'projects.newProject.title' },
     { route: 'projectsNone', glyph: 'task-list', label: 'projects.none.title' },
   ],
-  shortcuts: [],
+  // Each project by its name and New item on a project's screen: rows from the module's own data, in a chunk of their own.
+  paletteSource: { load: () => import('./palette-source') },
+  // The keys a project's List, Board and item panel answer, in a group of their own (Task 3.17).
+  shortcuts: [
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.walk', () => [['↑'], ['↓']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.branch', () => [['←'], ['→']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.open', (k) => [[k.enter]]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.choose', () => [['Space']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.status', () => [['1…9']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.close', (k) => [[k.escape]]),
+  ],
   settings: [],
   auditActions: [...PROJECTS_AUDIT_ACTIONS, ...PROJECTS_HISTORICAL_AUDIT_ACTIONS],
   notices: {

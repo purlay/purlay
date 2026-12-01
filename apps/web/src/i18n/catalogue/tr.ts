@@ -3770,6 +3770,13 @@ export const tr = {
   'shortcuts.or': 'ya da',
 
   // ── Kurulum sihirbazı (D-179 §4, UX §11) ────────────────────────────────
+  'shortcuts.group.projects': 'Projeler',
+  'shortcuts.projects.walk': 'Listenin satırları ya da panonun kartları arasında gez',
+  'shortcuts.projects.branch': 'Listede bir dalı kapat ya da aç, ya da üstüne git',
+  'shortcuts.projects.open': 'İşi panelde aç',
+  'shortcuts.projects.choose': 'Alttaki çubuk için satırı seç',
+  'shortcuts.projects.status': 'Durumu numarasıyla seç: menüsünde ya da kartta',
+  'shortcuts.projects.close': 'İşin panelini kapat',
   'setup.title': 'Purlay kurulumu',
   'setup.stepper.label': 'Kurulum adımları',
   'setup.stepOf': 'Adım {n} / {total}',

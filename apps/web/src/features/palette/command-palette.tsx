@@ -24,7 +24,7 @@
  */
 import { useDescribeFailure } from '../../data/failure';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { Icon } from '../../components/icon';
 import { Avatar } from '../../ui/avatar';
@@ -36,8 +36,11 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { searchHref } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { useSearchOperators } from '../chat/search/use-operators';
-import { useRuns } from '../session/session';
+import { useModules, useRuns } from '../session/session';
+import { running, type ModuleManifestOf } from '../../modules/registry';
+import type { PaletteSource } from '../../modules/manifest';
 import { useWorkspace } from '../shell/workspace';
+import { RenderBoundary } from '../shell/failure-boundary';
 import { foundItems, useFind } from './find';
 import { GROUPS, rank, type PaletteGroup, type PaletteItem, type Shown } from './rank';
 import { usePaletteItems } from './use-palette-items';
@@ -83,6 +86,8 @@ const Emphasised = ({
 
 const GROUP_LABEL = {
   views: 'palette.group.views',
+  // Each module's places are a section headed by the module (`section`); this one is never drawn as one.
+  places: 'palette.group.views',
   channels: 'palette.group.channels',
   people: 'palette.group.people',
   settings: 'palette.group.settings',
@@ -91,7 +96,7 @@ const GROUP_LABEL = {
   search: 'palette.group.search',
 } as const satisfies Record<PaletteGroup, string>;
 
-/** The sections a group is drawn in: one for most groups, one for each source in the find's. */
+/** The sections a group is drawn in: one for most groups, one for each source in the find's and each module's places. */
 const sectionsOf = (
   group: PaletteGroup,
   entries: readonly Shown[],
@@ -101,7 +106,7 @@ const sectionsOf = (
   readonly heading: string;
   readonly entries: readonly Shown[];
 }[] => {
-  if (group !== 'found') return [{ id: group, heading, entries }];
+  if (group !== 'found' && group !== 'places') return [{ id: group, heading, entries }];
   const sections: { id: string; heading: string; entries: Shown[] }[] = [];
   for (const entry of entries) {
     const section = entry.item.section ?? { id: 'found', label: heading };
@@ -129,10 +134,58 @@ const quoted = (query: string): string => {
     .trimEnd()}…`;
 };
 
+// One component per module's source, made once: a new one on each draw would load and mount it again.
+const sources = new Map<string, React.LazyExoticComponent<PaletteSource>>();
+const sourceOf = (module: ModuleManifestOf): React.LazyExoticComponent<PaletteSource> | null => {
+  const source = 'paletteSource' in module ? module.paletteSource : undefined;
+  if (source === undefined) return null;
+  const known = sources.get(module.id);
+  if (known !== undefined) return known;
+  const made = lazy(source.load);
+  sources.set(module.id, made);
+  return made;
+};
+
+/**
+ * The rows the modules the server runs offer from their own data (a project by its name), each loaded from the module's
+ * chunk when the palette opens; nothing waits for them, and a module whose source fails to load offers its fixed places.
+ */
+const ModuleSources = ({
+  onItems,
+}: {
+  readonly onItems: React.Dispatch<
+    React.SetStateAction<Readonly<Record<string, readonly PaletteItem[]>>>
+  >;
+}): React.JSX.Element => {
+  const modules = useModules();
+  return (
+    <>
+      {running(modules).map((module) => {
+        const Source = sourceOf(module);
+        return Source === null ? null : (
+          <RenderBoundary key={module.id} fallback={null}>
+            <Suspense fallback={null}>
+              <Source
+                onItems={(items) => {
+                  onItems((was) =>
+                    was[module.id] === items ? was : { ...was, [module.id]: items },
+                  );
+                }}
+              />
+            </Suspense>
+          </RenderBoundary>
+        );
+      })}
+    </>
+  );
+};
+
 const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
-  const items = usePaletteItems();
+  const core = usePaletteItems();
+  const [sourced, setSourced] = useState<Readonly<Record<string, readonly PaletteItem[]>>>({});
+  const items = useMemo(() => [...core, ...Object.values(sourced).flat()], [core, sourced]);
   const base = useId();
   const listId = `${base}-list`;
   const [query, setQuery] = useState('');
@@ -261,6 +314,7 @@ const Body = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element 
   let index = -1;
   return (
     <>
+      <ModuleSources onItems={setSourced} />
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
         <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-lg border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:outline-offset-focus">

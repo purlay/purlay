@@ -9,6 +9,7 @@
  */
 import type { AuditAction } from '@purlay/types';
 import type { GlyphName } from '../components/icon';
+import type { PaletteItem } from '../features/palette/rank';
 import type { KeyLabels } from '../features/shortcuts/platform';
 import type { NamedKey, PlainKey, TitledKey } from '../i18n/types';
 
@@ -42,6 +43,11 @@ interface ModuleLink {
    */
   readonly door?: true;
 }
+
+/** A module's palette rows, handed up whenever they change (the palette's own `PaletteItem` rows). */
+export type PaletteSource = React.ComponentType<{
+  readonly onItems: (items: readonly PaletteItem[]) => void;
+}>;
 
 /** One row of the shortcuts reference, in the group it names, after the row it names (or last). */
 export interface ModuleShortcut {
@@ -101,6 +107,11 @@ export interface ModuleManifest {
   readonly sidebar?: { readonly load: () => Promise<{ readonly default: React.ComponentType }> };
   /** The places the palette lists; its id is `view:<route>`. */
   readonly palette: readonly ModuleLink[];
+  /**
+   * What the palette offers that only the module's data knows (a project by its name, New item on a project's screen): a
+   * component of its own chunk, loaded when the palette opens, that hands its rows up. The shell carries only the import.
+   */
+  readonly paletteSource?: { readonly load: () => Promise<{ readonly default: PaletteSource }> };
   readonly shortcuts: readonly ModuleShortcut[];
   readonly settings: readonly ModuleSettingsPage[];
   /**

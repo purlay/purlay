@@ -329,6 +329,48 @@ describe('projects, a module of its own', () => {
     const { options } = await mount(apiWith(), '/w/acme');
     expect(options().some((text) => text === 'Overview' || text === 'No project')).toBe(false);
   });
+
+  const IZMIR = '00000000-0000-4000-8000-0000000000a1';
+  const OFFICE = '00000000-0000-4000-8000-0000000000a2';
+  const withProjects = (): Api =>
+    apiWith({
+      me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+      projectOverview: () =>
+        Promise.resolve({
+          rows: [
+            { projectId: IZMIR, name: 'Yeni şube açılışı — İzmir' },
+            { projectId: OFFICE, name: 'Ofis taşıma' },
+          ] as unknown as Awaited<ReturnType<Api['projectOverview']>>['rows'],
+          noProjectCount: 0,
+          myOpenCount: 0,
+        }),
+    });
+
+  test('each project is offered by its name, under Projects, and opens on its own screen', async () => {
+    const { view, input, options, here } = await mount(withProjects(), '/w/acme');
+    expect(options()).toContain('Ofis taşıma');
+    expect(view.getByRole('group', { name: 'Projects' })).toBeDefined();
+    // Found by the words as they are typed, marks and all or none.
+    await person().type(input(), 'izmir');
+    await settle();
+    expect(options()[0]).toBe('Yeni şube açılışı — İzmir');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(here()).toBe(`/w/acme/projects/p/${IZMIR}`);
+  });
+
+  test('New item is offered on a project’s screen and opens its add row there; elsewhere it is not', async () => {
+    const elsewhere = await mount(withProjects(), '/w/acme');
+    expect(elsewhere.options()).not.toContain('New item');
+    elsewhere.view.unmount();
+    const on = await mount(withProjects(), `/w/acme/projects/p/${IZMIR}?view=board`);
+    await person().type(on.input(), 'new item');
+    await settle();
+    expect(on.selected()).toBe('New item');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(on.here()).toBe(`/w/acme/projects/p/${IZMIR}?view=board&new=item`);
+  });
 });
 
 describe('the workspace-wide find (D-285)', () => {

@@ -1371,14 +1371,23 @@ order (a parent's place, then its children's). Ties are broken by id, which is U
 order. Items with no project have no rank and no manual order (their lists page by keyset, §6.6).
 
 **Data** (`projects/0015`, `0016`, §6.35): `work_items.rank TEXT COLLATE "C"`, a fractional key of base-62 digits compared byte
-by byte; `CHECK ((project_id IS NULL) = (rank IS NULL))` and `CHECK (rank ~ '^[0-9A-Za-z]{1,48}$')`, both added `NOT VALID` and
-validated after the backfill; the backfill gives each sibling set evenly spaced keys in creation order, batched and idempotent
-(`WHERE rank IS NULL AND project_id IS NOT NULL`); an index `(project_id, parent_id, rank, id)` made `CONCURRENTLY`.
+by byte. In this order, as §6.18 warns (a `NOT VALID` check still applies to every later write of an old row): the nullable
+column; the backfill, giving each sibling set evenly spaced keys in creation order, batched and idempotent (`WHERE rank IS NULL
+AND project_id IS NOT NULL`), with the service already writing `rank` on every make and move; then `CHECK ((project_id IS NULL) =
+(rank IS NULL))` and `CHECK (rank ~ '^[0-9A-Za-z]{1,48}$')` added `NOT VALID` and validated; an index `(project_id, parent_id,
+rank, id)` made `CONCURRENTLY` in its own file.
 - **Call: a fractional key, not an integer with gaps.** A move writes one row, the moved one; an integer order renumbers its
   neighbours, which is a write per sibling under the lock. The key is computed by one pure function in
   `packages/types/src/projects-rank.ts` (`rankBetween(before, after)`, `rankAfter(last)`), tested case by case and used by the
   web for the optimistic row. A key grows only when two keys are adjacent; at `RANK_LENGTH_MAX = 48` characters the sibling set
-  is given evenly spaced keys again, in the same transaction and under the same lock.
+  is given evenly spaced keys again. **Call: the renumber is a transaction of its own shape**, never the reorder's: holding the
+  head and then writing siblings would wait on a sibling whose own reorder holds its row and waits on the head — a cycle. The
+  reorder that hits the bound rolls back and is run again as a renumber that takes the head the lock order allows first — the
+  project's row for depth 1 (level 2, before any item) — then **every sibling by id** `FOR NO KEY UPDATE`, then, at depth 2 or
+  3, the parent last (items deepest first), rewrites the set's keys and places the moved item. A plain reorder holds one sibling
+  and the head; a renumber that needs that sibling waits for it while not yet holding the head (depth 2 and 3), or holds the
+  project row the reorder waits on before taking any item (depth 1), so neither order closes a circle. Rare by construction: a
+  key reaches 48 characters only after some forty moves into the same gap.
 
 **Writes.**
 - A make places the item **last** among its siblings (after the largest key, read without a stronger lock); two makes at once
@@ -1427,6 +1436,9 @@ drop changes its status only (§6.25, the owner's native drag), never its rank.
   The lead (or `projects.override-block`) is offered **Finish anyway** with a reason, as §6.12.
 - **Filter → Blocked** with its count, beside Assigned to me and Overdue.
 - **Who.** Any member who sees both items adds or removes a link; a guest none (decision 21). An override as §6.7.
+- **Across projects, in lists.** The keyset lists (My work, No project) carry per row `blocked` and the first open blocker's
+  `{ id, key, title }` with the count, from one grouped read over the page's ids (§6.20's rule: never per row), so My work says by
+  what an item is blocked without the snapshot.
 - **Deleted and archived blockers**, cycles, cross-project links and the override's audited comment kind are §6.12 as written.
 - **Lock order, restated with links.** (1) the workspace's row — a make, a move, a project's delete, a link's write, a parent
   change; (2) projects by id — a make's number, a depth-1 reorder; (3) items, deepest first, each depth by id — a link's write
@@ -1473,6 +1485,10 @@ drop changes its status only (§6.25, the owner's native drag), never its rank.
   own numbers and a parent's rollup; "—" when there are neither. Minutes are summed and shown rounded to the minute.
 - **Reports.** The design draws no report screen. **Call:** in this plan `projects.report-time` guards the routes §6.20 already
   lists for a person's days and per-person totals; a report screen or file waits for the owner (§12).
+- **Where a running timer is seen and stopped** (the design draws it only in the panel). **Call:** on its item's row and panel,
+  on My work, and — an extra, so a timer on another project is never out of reach — one line at the foot of the Projects sidebar
+  ("*key* 00:12:40", Stop); the forgotten timer's question opens as a dialog the first time Projects is opened while it runs
+  past `TIMER_MAX_HOURS`. The owner confirms the sidebar line (§12).
 - Unchanged: whether somebody's timer runs is nobody else's to see; no notice or ranking about time; no activity timeline of a
   person (§6.13).
 
@@ -1524,8 +1540,12 @@ CREATE TABLE work_item_events (
 **The conversation link** is §6.9 items 1, 2 and 6, brought before the rest of the chat link: chat names `projects` as an
 optional partner, keeps `record_conversations`, and answers its routes in both worlds of degradation. The project's head shows
 "# *channel*" where chat runs and the project has one; the project menu has **Open conversation** (chat's channel route, by
-name, never importing chat) or, with none set, **Set conversation…**. **Call:** any member who belongs to the channel sets or
+name, never importing chat) or, with none set, **Set conversation…**. The head reads it from chat:
+`GET record-conversations?module=projects&recordType=project&recordId=` answers `{ channel: { id, name } }`, `{ hidden: true }`
+or `null`, and `404 ROUTE_NOT_FOUND` where chat does not run (§6.9 item 6); projects stores nothing of it. **Call:** any member who belongs to the channel sets or
 clears it, a guest never; a private channel the viewer is not in reads "a private channel", not its name, and opens nothing.
+That says a project has a conversation the viewer cannot open — never which — which is accepted: hiding it would make two members
+of one project read two different heads.
 The item's thread, **Create item…** from a message and status lines stay in the later chat milestone.
 
 **Templates, version 3.** A definition gains `dates: 'from_start' | 'spread' | 'before_due'` (one mode per template; versions
@@ -1831,7 +1851,7 @@ bound raised by a dated decision if moving the client is not enough). They are k
 
 8. **Who may finish a blocked item over an open blocker?** Default: the project's lead and admins, with a reason posted as a
    comment and audited (§6.12). The alternative is nobody: the link must be removed first, which is also audited.
-9. **Who sees another person's time entries?** Default: the project's lead and admins, one by one; every member sees totals
+9. **Who sees another person's time entries?** (Superseded on 2026-12-01 by decision 17 and §6.30.) Default: the project's lead and admins, one by one; every member sees totals
    per item; nobody sees a running timer (§6.13).
 10. **The working week behind `short_of_time` and Workload**: Monday to Friday, eight hours, the same for everybody, no
     holidays (§6.15)? A per-person capacity is a later column.
@@ -1859,6 +1879,8 @@ default the plan builds if unanswered:
 21. **Words the product already says differently**: Software team's six statuses against the design's four, Staged delivery's
     stage names, New item's composer on the List and the Board. Default: keep the product's (they add, §6.27).
 22. **Event's stage days** (56, 28 and 7 days before, and the day): confirm or give others.
+23. **A running timer's line at the foot of the Projects sidebar** (§6.30), an extra beside the panel, the row and My work?
+    Default: yes.
 
 ## 13. Proposed decision record (number allocated by the builder)
 

@@ -307,7 +307,7 @@ describe('its types and statuses', () => {
     if (first === undefined) throw new Error('no status');
     await person().clear(first);
     await person().type(first, 'Gözden geçirme');
-    await person().click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
+    await person().click(within(dialog).getByRole('button', { name: /^Save$/ }));
     await settle();
     expect(asked.statuses).toHaveLength(1);
     expect(asked.statuses[0]?.statuses[0]?.name).toBe('Gözden geçirme');
@@ -321,7 +321,7 @@ describe('its types and statuses', () => {
     });
     const statuses = within(dialog.querySelectorAll('section')[1] ?? dialog);
     await person().click(statuses.getByRole('button', { name: 'Add' }));
-    await person().click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
+    await person().click(within(dialog).getByRole('button', { name: /^Save$/ }));
     await settle();
     expect(asked.statuses).toHaveLength(1);
     expect(asked.project).toHaveLength(0);

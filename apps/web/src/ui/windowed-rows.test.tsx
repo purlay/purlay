@@ -10,6 +10,7 @@ import { expectFocusOn } from '../testing/focus';
 import {
   WINDOW_ALL_BELOW,
   WindowedRows,
+  layoutOf,
   offsetsOf,
   windowOf,
   windowOfOffsets,
@@ -110,6 +111,36 @@ describe('rows of more than one height', () => {
       start: 0,
       end: 2,
     });
+  });
+});
+
+describe('the layout after the rows change', () => {
+  interface Line {
+    readonly id: string;
+    readonly heading: boolean;
+    readonly status?: string;
+  }
+  const heightOf = (line: Line): number => (line.heading ? 56 : 44);
+  const lines: readonly Line[] = Array.from({ length: 5000 }, (_, at) => ({
+    id: String(at),
+    heading: at % 10 === 0,
+  }));
+  const first = layoutOf(null, lines, heightOf);
+
+  test('keeps the offsets while every changed row keeps its height (a status change)', () => {
+    expect(first.offsets).toEqual(offsetsOf(lines.map(heightOf)));
+    expect(layoutOf(first, lines, heightOf)).toBe(first);
+    const changed = lines.with(7, { id: '7', heading: false, status: 'done' });
+    const next = layoutOf(first, changed, heightOf);
+    expect(next.rows).toBe(changed);
+    expect(next.offsets).toBe(first.offsets);
+  });
+
+  test('lays out again when a row changes its height or the rows are others', () => {
+    const taller = lines.with(7, { id: '7', heading: true });
+    expect(layoutOf(first, taller, heightOf).offsets).toEqual(offsetsOf(taller.map(heightOf)));
+    const fewer = lines.slice(1);
+    expect(layoutOf(first, fewer, heightOf).offsets).toEqual(offsetsOf(fewer.map(heightOf)));
   });
 });
 

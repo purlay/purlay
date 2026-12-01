@@ -63,6 +63,36 @@ export const offsetsOf = (heights: readonly number[]): number[] => {
   return offsets;
 };
 
+/** Offsets with the rows they were laid out from, so the next rows can keep them. */
+export interface Layout<Row> {
+  readonly rows: readonly Row[];
+  readonly offsets: readonly number[];
+}
+
+/**
+ * The offsets after the rows changed (D-369): a List's status change gives a new rows array with one row a new object and
+ * every height as it was, so with the same number of rows only the new objects are measured, and while each keeps its
+ * height the last offsets are kept as they are; anything else is laid out whole.
+ */
+export const layoutOf = <Row,>(
+  was: Layout<Row> | null,
+  rows: readonly Row[],
+  heightOf: (row: Row) => number,
+): Layout<Row> => {
+  if (was !== null && was.rows === rows) return was;
+  if (was !== null && was.rows.length === rows.length) {
+    let same = true;
+    for (let at = 0; at < rows.length && same; at++) {
+      const before = was.rows[at];
+      const now = rows[at];
+      if (before === now || before === undefined || now === undefined) continue;
+      same = heightOf(before) === heightOf(now);
+    }
+    if (same) return { rows, offsets: was.offsets };
+  }
+  return { rows, offsets: offsetsOf(rows.map(heightOf)) };
+};
+
 /** The first row whose bottom is below `y`: a binary search over the offsets. */
 const rowAt = (offsets: readonly number[], count: number, y: number): number => {
   let low = 0;
@@ -206,10 +236,18 @@ export const WindowedRows = <Row,>({
 
   const count = rows.length;
   const current = Math.min(active, Math.max(0, count - 1));
-  const offsets = useMemo(
-    () => (heightOf === undefined ? null : offsetsOf(rows.map(heightOf))),
-    [rows, heightOf],
-  );
+  // Laid out again only where a row's height may have changed: a status change keeps every offset (D-369).
+  const laidOut = useRef<{
+    readonly heightOf: (row: Row) => number;
+    readonly layout: Layout<Row>;
+  } | null>(null);
+  const offsets = useMemo(() => {
+    if (heightOf === undefined) return null;
+    const was = laidOut.current?.heightOf === heightOf ? laidOut.current.layout : null;
+    const layout = layoutOf(was, rows, heightOf);
+    laidOut.current = { heightOf, layout };
+    return layout.offsets;
+  }, [rows, heightOf]);
   const topOf = useCallback(
     (index: number): number => (offsets === null ? index * rowHeight : (offsets[index] ?? 0)),
     [offsets, rowHeight],

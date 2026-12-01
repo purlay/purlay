@@ -144,7 +144,8 @@ test.describe('a server with projects alone', () => {
     test.setTimeout(60_000);
     const slug = world.workspace.slug;
     const projectsPath = `/api/workspaces/${world.workspace.id}/projects`;
-    // A project past its own date is late; one with no date and no items is on track.
+    // A project past its own date is late; one with no date and an open item is on track (one with no work at all is
+    // grouped apart, and counted under no health).
     const late = uniqueName('Geç kalan fuar');
     const calm = uniqueName('Sakin arşiv düzeni');
     await api('dogancan').post(projectsPath, {
@@ -152,7 +153,14 @@ test.describe('a server with projects alone', () => {
       name: late,
       dueOn: '2020-01-06',
     });
-    await api('dogancan').post(projectsPath, { templateId: 'simple-list', name: calm });
+    const calmProject = await api('dogancan').post<{ readonly id: string }>(projectsPath, {
+      templateId: 'simple-list',
+      name: calm,
+    });
+    await api('dogancan').post(`/api/workspaces/${world.workspace.id}/work-items`, {
+      title: uniqueName('Raf etiketleri'),
+      projectId: calmProject.id,
+    });
 
     await signIn();
     await page.goto(`/w/${slug}/projects`);
@@ -163,7 +171,10 @@ test.describe('a server with projects alone', () => {
     await page.keyboard.type(late.slice(0, 12));
     await expect(palette.getByRole('option', { name: new RegExp(`^${late}`) })).toBeVisible();
     await palette.getByRole('option', { name: new RegExp(`^${late}`) }).click();
-    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects\\?project=[0-9a-f-]{36}$`));
+    // The palette opens the project itself; the Overview is a step back.
+    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/p/[0-9a-f-]{36}$`));
+    await page.goto(`/w/${slug}/projects`);
+    await expect(main.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 
     const table = main.getByRole('table');
     const counter = (name: string): Locator =>
@@ -172,7 +183,7 @@ test.describe('a server with projects alone', () => {
         .getByRole('button', { name: new RegExp(`^${name}`) });
     const named = (name: string): Locator => table.locator('[data-project-row]', { hasText: name });
 
-    // On track leaves the late project out: the table shows on-track rows only, and the opened one is let go.
+    // On track leaves the late project out: the table shows on-track rows only.
     await counter('On track').click();
     await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects\\?health=on_track$`));
     await expect(counter('On track')).toHaveAttribute('aria-pressed', 'true');
@@ -199,16 +210,5 @@ test.describe('a server with projects alone', () => {
       await expect(named(late)).toHaveCount(0);
       await expect(named(calm)).toHaveCount(0);
     }
-
-    // Opened again and filtered by its own health, it stays marked among the rows.
-    await page.keyboard.press('ControlOrMeta+k');
-    await page.keyboard.type(late.slice(0, 12));
-    await palette.getByRole('option', { name: new RegExp(`^${late}`) }).click();
-    await counter('Late').click();
-    await expect(page).toHaveURL(new RegExp(`project=[0-9a-f-]{36}&health=late$`));
-    await expect(named(late)).toHaveAttribute('aria-current', 'true');
-    await page.reload();
-    await expect(named(late)).toHaveAttribute('aria-current', 'true');
-    await expect(counter('Late')).toHaveAttribute('aria-pressed', 'true');
   });
 });

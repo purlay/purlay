@@ -145,6 +145,27 @@ describe('integration: the core’s inbox over HTTP', () => {
     });
   });
 
+  test('kinds lists only the kinds named: the Mentions of projects are its mentions (D-372)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const ada = await aSignedInUser(db, clock, 'ada');
+      const workspaceId = await aWorkspace(db, [ada]);
+      await told(db, workspaceId, ada, { title: 'given' });
+      await db
+        .updateTable('inbox_entries')
+        .set({ kind: 'work_item_mentioned' })
+        .where('id', '=', await told(db, workspaceId, ada, { title: 'named' }))
+        .execute();
+      const answer = await call('GET', `${inbox(workspaceId)}?kinds=work_item_mentioned`, ada);
+      expect(answer.status).toBe(200);
+      expect(answer.body).toMatchObject({
+        data: [{ kind: 'work_item_mentioned', params: { title: 'named' } }],
+        unreadCount: 2,
+      });
+      expect((answer.body as { data: unknown[] }).data).toHaveLength(1);
+    });
+  });
+
   test('is a person’s own in each workspace they are in: a notice of one is not in the other’s list or count', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
@@ -198,6 +219,11 @@ describe('integration: the core’s inbox over HTTP', () => {
         'before=not-an-id',
         'unknown=1',
         'limit=1&limit=2',
+        'kinds=',
+        'kinds=Work_item',
+        'kinds=a,,b',
+        'kinds=a%0A',
+        `kinds=${Array.from({ length: 17 }, (_, n) => `k${String(n)}`).join(',')}`,
       ]) {
         const answer = await call('GET', `${inbox(workspaceId)}?${query}`, ada);
         expect({ query, status: answer.status, code: code(answer) }).toEqual({

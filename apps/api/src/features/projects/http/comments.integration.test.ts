@@ -253,6 +253,35 @@ describe('integration: an item’s comments', () => {
     });
   });
 
+  test('one comment tells each person once, by the strongest reason: a follower who is mentioned is told of the mention only; a later comment is a notice of its own', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const [ada, bob, cem] = ['ada', 'bob', 'cem'].map((name) => who(world, name));
+      if (ada === undefined || bob === undefined || cem === undefined) throw new Error('no people');
+      // Bob made the item and follows it; cem follows it too.
+      expect((await world.call('PUT', world.follow, cem)).status).toBe(200);
+      const said = await world.call('POST', world.comments, ada, {
+        body: `${mention(bob)} ve ${mention(cem)} bakar mısınız?`,
+      });
+      expect(said.status).toBe(201);
+      expect(await noticesOf(db, world.item.id)).toEqual(
+        [
+          { kind: 'work_item_mentioned', recipient: bob.userId },
+          { kind: 'work_item_mentioned', recipient: cem.userId },
+        ].toSorted((a, b) => (a.kind + a.recipient).localeCompare(b.kind + b.recipient)),
+      );
+      // A second comment that names nobody is one more notice each, as a comment: two comments, two lines.
+      expect((await world.call('POST', world.comments, ada, { body: 'Bir daha' })).status).toBe(
+        201,
+      );
+      const told = await noticesOf(db, world.item.id);
+      expect(told.filter((notice) => notice.recipient === bob.userId).map((n) => n.kind)).toEqual([
+        'work_item_commented',
+        'work_item_mentioned',
+      ]);
+    });
+  });
+
   test('a guest follower whose access no longer reaches projects is told nothing', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db, { gul: 'member' });
@@ -509,6 +538,17 @@ describe('integration: following an item', () => {
       expect(
         (await noticesOf(db, world.item.id)).filter((notice) => notice.recipient === cem.userId),
       ).toEqual([{ kind: 'work_item_status_changed', recipient: cem.userId }]);
+      // Each notice says which of the two happened, so its sentence is "finished" or "reopened", never "finished or reopened".
+      const params = await db
+        .selectFrom('inbox_entries')
+        .select(['user_id', 'params'])
+        .where('subject_id', '=', world.item.id)
+        .orderBy('id')
+        .execute();
+      expect(params.map((row) => [row.user_id, (row.params as { state?: string }).state])).toEqual([
+        [bob.userId, 'done'],
+        [cem.userId, 'open'],
+      ]);
     });
   });
 

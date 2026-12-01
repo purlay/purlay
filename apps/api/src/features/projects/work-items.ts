@@ -497,7 +497,8 @@ export const updateWorkItem = async (
             kind: 'work_item_status_changed',
             recipientId,
             subject: { type: 'work_item', id: row.id },
-            params: { title: row.title },
+            // Which of the two it was: a client says "finished" or "reopened", not both.
+            params: { title: row.title, state: row.state },
           })),
         );
   return {

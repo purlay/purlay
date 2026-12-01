@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../testing/dom';
+import { expectFocusOn } from '../testing/focus';
 import {
   WINDOW_ALL_BELOW,
   WindowedRows,
@@ -286,5 +287,82 @@ describe('the window of a long list', () => {
     fireEvent.keyDown(document.activeElement ?? grid, { key: 'ArrowLeft' });
     expect(document.activeElement?.textContent).toBe('Row 1');
     expect(grid.scrollTop).toBe(0);
+  });
+
+  test('↑ and the page keys walk by a row and by a screen, stop at the ends, and a key the list does not know is left alone', () => {
+    const view = aList(5000, 320);
+    const grid = view.getByRole('grid');
+    act(() => {
+      view.getByText('Row 1').focus();
+    });
+    const press = (key: string): void => {
+      fireEvent.keyDown(document.activeElement ?? grid, { key });
+    };
+    press('ArrowUp');
+    expect(document.activeElement?.textContent).toBe('Row 1');
+    press('PageDown');
+    // A screen of 320 px is ten rows of 32.
+    expect(document.activeElement?.textContent).toBe('Row 11');
+    press('ArrowUp');
+    expect(document.activeElement?.textContent).toBe('Row 10');
+    press('PageUp');
+    expect(document.activeElement?.textContent).toBe('Row 1');
+    press('PageUp');
+    expect(document.activeElement?.textContent).toBe('Row 1');
+    press('x');
+    expect(document.activeElement?.textContent).toBe('Row 1');
+  });
+
+  test('a key pressed in a control inside a row is the control’s, not the list’s', () => {
+    observeResizes();
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(5000)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        renderRow={(row, attributes) => (
+          <div {...attributes} role="row">
+            <button type="button">{`Open ${row}`}</button>
+          </div>
+        )}
+      />,
+    );
+    const button = view.getByRole('button', { name: 'Open Row 1' });
+    act(() => {
+      button.focus();
+    });
+    fireEvent.keyDown(button, { key: 'ArrowDown' });
+    expectFocusOn(button);
+  });
+
+  test('rows of their own heights are placed by their offsets, and the window follows them as the list scrolls', () => {
+    observeResizes();
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(5000)}
+        rowHeight={ROW}
+        // Every hundredth row is a heading twice as tall.
+        heightOf={(row) => (Number(row.split(' ')[1]) % 100 === 1 ? ROW * 2 : ROW)}
+        rowKey={(row) => row}
+        renderRow={(row, attributes) => (
+          <div {...attributes} role="row">
+            {row}
+          </div>
+        )}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    expect(view.getByText('Row 2').style.transform).toBe(`translateY(${String(ROW * 2)}px)`);
+    // Row 101 starts after 100 rows and one taller heading: 101 rows' worth.
+    grid.scrollTop = ROW * 101;
+    fireEvent.scroll(grid);
+    expect(view.getByText('Row 101').style.transform).toBe(`translateY(${String(ROW * 101)}px)`);
+    expect(view.getByText('Row 101').style.height).toBe(`${String(ROW * 2)}px`);
   });
 });

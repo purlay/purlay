@@ -95,4 +95,44 @@ describe('preloads when idle', () => {
       expect(ran).toEqual(['board', 'panel']);
     });
   });
+
+  test('where the browser says when it is idle, it waits for that, and a screen gone first cancels the wait', () => {
+    const asked: { run: () => void; timeout: number | undefined }[] = [];
+    const cancelled: number[] = [];
+    const held = window as unknown as {
+      requestIdleCallback?: (run: () => void, options?: { timeout?: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    held.requestIdleCallback = (run, options): number => {
+      asked.push({ run, timeout: options?.timeout });
+      return asked.length;
+    };
+    held.cancelIdleCallback = (handle): void => {
+      cancelled.push(handle);
+    };
+    try {
+      let ran = 0;
+      const preloads = [
+        (): Promise<void> => {
+          ran += 1;
+          return Promise.resolve();
+        },
+      ];
+      const Screen = (): null => {
+        usePreloadWhenIdle(preloads);
+        return null;
+      };
+      const first = render(<Screen />);
+      expect(asked).toHaveLength(1);
+      expect(asked[0]?.timeout).toBe(2_000);
+      expect(ran).toBe(0);
+      asked[0]?.run();
+      expect(ran).toBe(1);
+      first.unmount();
+      expect(cancelled).toEqual([1]);
+    } finally {
+      delete held.requestIdleCallback;
+      delete held.cancelIdleCallback;
+    }
+  });
 });

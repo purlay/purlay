@@ -3,24 +3,30 @@
  * arrows, Home and End moving between the tabs as a tablist's do, and the chosen view drawn in its panel, loaded the first
  * time it is chosen. What the list is waiting for, or that it is empty or failed, is drawn in the panel in place of the view.
  */
-import { isValidElement, lazy, Suspense, useId, useRef } from 'react';
+import { isValidElement, Suspense, useId, useRef } from 'react';
 import { Icon } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { ListSkeleton } from '../../../ui/list-column';
+import { preloadable, type Preloadable } from '../parts/preloadable';
 import type { ItemView, ItemViewProps } from './item-views';
 
-// One lazy component per view, made once: a new one on each draw would load and mount the view again.
+// One component per view, made once: a new one on each draw would load and mount the view again.
 const loaded = new Map<object, unknown>();
-export const componentOf = <Props extends object = ItemViewProps>(
-  view: ItemView<Props>,
-): React.LazyExoticComponent<React.ComponentType<Props>> => {
+const preloadableOf = <Props extends object>(view: ItemView<Props>): Preloadable<Props> => {
   const known = loaded.get(view);
-  if (known !== undefined) return known as React.LazyExoticComponent<React.ComponentType<Props>>;
-  const made = lazy(view.load);
+  if (known !== undefined) return known as Preloadable<Props>;
+  const made = preloadable(view.load);
   loaded.set(view, made);
   return made;
 };
+/** The view's component, loaded the first time it is drawn, or drawn at once if `preloadView` fetched it (D-369). */
+export const componentOf = <Props extends object = ItemViewProps>(
+  view: ItemView<Props>,
+): React.ComponentType<Props> => preloadableOf(view).Component;
+/** Fetches a view's chunk before it is chosen: a screen calls it when idle. */
+export const preloadView = <Props extends object>(view: ItemView<Props>): Promise<unknown> =>
+  preloadableOf(view).preload();
 
 interface ViewSwitchProps<Props extends object> {
   readonly views: readonly ItemView<Props>[];
@@ -62,7 +68,7 @@ export const ViewSwitch = <Props extends object = ItemViewProps>({
     onChoose(view);
     tabs.current[to]?.focus();
   };
-  const View = componentOf(current) as React.ComponentType<Props>;
+  const View = componentOf<Props>(current);
   return (
     <div className={cn('flex flex-col gap-3', fill && 'min-h-0 flex-1')}>
       <div className="flex flex-wrap items-center justify-between gap-3">

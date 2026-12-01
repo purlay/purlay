@@ -54,9 +54,16 @@ import {
   type ProjectWork,
 } from './views/project-views';
 import { VIEW_PARAM, viewIn } from './views/item-views';
-import { componentOf } from './views/view-tabs';
+import { componentOf, preloadView } from './views/view-tabs';
+import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 
-const ItemPanel = lazy(() => import('./item-panel'));
+const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
+  () => import('./item-panel'),
+);
+const NEXT_CHUNKS = [
+  preloadItemPanel,
+  ...PROJECT_VIEWS.map((view) => (): Promise<unknown> => preloadView(view)),
+];
 const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
 
 const ITEM_PARAM = 'item';
@@ -271,6 +278,7 @@ const ProjectScreen = ({
   const projectId = params.projectId;
   const project = useProject(projectId);
   const snapshot = useProjectSnapshot(projectId);
+  usePreloadWhenIdle(NEXT_CHUNKS);
   const members = useMembers(workspace.id).data;
   const view = viewIn<ProjectViewProps>(search, PROJECT_VIEWS);
   const grouping = view.id === 'list' ? groupingIn(search) : null;

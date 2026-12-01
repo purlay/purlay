@@ -129,6 +129,7 @@ const draw = async (
       { user: ALICE, role: 'member', joinedAt: '2026-01-01T00:00:00.000Z' },
     ] as unknown as ProjectWork['members'],
     today: '2026-11-30',
+    rights: { edit: true, containers: true },
     grouping: null,
     sort: 'created',
     openId: null,

@@ -2312,13 +2312,26 @@ export const en = {
   'projects.list.emptyTitle': '{name} has no items yet',
   'projects.list.emptyBody':
     'Add the first item, or a stage to group items under. Health shows once something has a due date.',
-  'projects.work.refused.openItems': 'Finish its items, or mark them not needed, first.',
   'projects.work.refused.openSubItems': 'Finish its sub-items first.',
   'projects.work.refused.parentDone': 'What it is under is done. Reopen that first.',
   'projects.work.refused.depth':
     'Items nest three levels at most, and this branch is {height} levels deep.',
   'projects.work.refused.gatekeeper':
     'Only the project’s lead or an admin closes or reopens a stage.',
+  'projects.work.refused.stageOpen': {
+    one: '{type} can’t close: {count} item open.',
+    other: '{type} can’t close: {count} items open.',
+  },
+  'projects.work.refused.stageOpenMore':
+    'Finish them or mark them not needed, then close the stage.',
+  'projects.work.newItem.type': 'Type of the new item',
+  'projects.work.addStage': 'Add stage',
+  'projects.work.addContainer': 'Add {type}',
+  'projects.list.emptyBodyItems': 'Add the first item. Health shows once something has a due date.',
+  'projects.list.emptyBodyRead':
+    'Nothing has been added yet. Items show here as the project’s members add them.',
+  'projects.work.movedUnder': 'Moved {key} under {parent}',
+  'projects.work.movedTop': 'Moved {key} to the top of the project',
   'projects.work.changedBy': 'Changed by {name} meanwhile: {fields}',
   'projects.work.changedElsewhere': 'Changed elsewhere meanwhile: {fields}',
   'projects.work.field.title': 'title',

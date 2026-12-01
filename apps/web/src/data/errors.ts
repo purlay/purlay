@@ -29,6 +29,8 @@ export class ApiError extends Error {
   readonly reason: string | null;
   /** `Retry-After` in seconds on a refusal that carried one (a `429`); else null. */
   readonly retryAfter: number | null;
+  /** How many items under a parent are open when its finish was refused (`STAGE_HAS_OPEN_ITEMS`, D-366); else null. */
+  readonly openItems: number | null;
 
   constructor(
     status: number,
@@ -41,6 +43,7 @@ export class ApiError extends Error {
     workspaceId: string | null = null,
     reason: string | null = null,
     retryAfter: number | null = null,
+    openItems: number | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -52,6 +55,7 @@ export class ApiError extends Error {
     this.workspaceId = workspaceId;
     this.reason = reason;
     this.retryAfter = retryAfter;
+    this.openItems = openItems;
   }
 }
 

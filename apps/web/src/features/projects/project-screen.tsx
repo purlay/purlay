@@ -30,17 +30,32 @@ import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
+import { useTabPlace } from '../shell/tab-title';
 import { useWorkspace } from '../shell/workspace';
+import { conflictOf } from './conflict';
 import { useOptimisticChanges } from './optimistic-change';
 import { WorkGlyph } from './parts/work-glyph';
-import { WorkMenuItem, WorkMenuSeparator } from './parts/work-menu';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSeparator,
+} from './parts/work-menu';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton } from './parts/work-button';
 import { ProjectHead, ViewRow } from './project-head';
 import { useProjectSnapshot } from './project-store';
-import { itemsShown, refusalWords, useProject } from './project-work';
-import { useProjectsApi } from './projects-api';
+import {
+  itemsShown,
+  refusalLines,
+  stageType,
+  typesToAdd,
+  useProject,
+  useWorkRights,
+} from './project-work';
+import { useCanEditProjects, useProjectsApi } from './projects-api';
 import { useToday } from './today';
 import { titleProblem } from './work-item-text';
 import {
@@ -50,6 +65,7 @@ import {
   onlyIn,
   sortIn,
   type ItemChange,
+  type Note,
   type ProjectViewProps,
   type ProjectWork,
 } from './views/project-views';
@@ -60,6 +76,7 @@ import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
   () => import('./item-panel'),
 );
+/** What a person opens next from a project: its other views and an item's panel, fetched once the screen is idle (D-369). */
 const NEXT_CHUNKS = [
   preloadItemPanel,
   ...PROJECT_VIEWS.map((view) => (): Promise<unknown> => preloadView(view)),
@@ -67,6 +84,8 @@ const NEXT_CHUNKS = [
 const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
 
 const ITEM_PARAM = 'item';
+/** `?new=item`: open the add row (the palette's New item). */
+const NEW_PARAM = 'new';
 
 /** How long a note stays beside a row: long enough to read twice, not so long that it is stale. */
 const NOTE_MS = 10_000;
@@ -82,6 +101,7 @@ const FIELD_WORDS: Readonly<Record<string, PlainKey>> = {
   dueOn: 'projects.work.field.due',
   estimateMinutes: 'projects.work.field.estimate',
   remainingMinutes: 'projects.work.field.remaining',
+  priority: 'projects.work.field.priority',
 };
 
 /** The project screen's address with what changed in it: the view, grouping, sort and open item. */
@@ -123,6 +143,7 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const [asking, setAsking] = useState(false);
+  const canEdit = useCanEditProjects();
   const archived = project.archivedAt !== null;
   const top = items.filter((item) => item.depth === 1).length;
   const below = items.length - top;
@@ -138,34 +159,37 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
         items={items}
         members={members}
         menu={
-          <>
-            <WorkMenuItem glyph="edit" onSelect={onEdit}>
-              {t('projects.work.edit')}
-            </WorkMenuItem>
-            <WorkMenuSeparator />
-            <WorkMenuItem
-              glyph="archive"
-              onSelect={() => {
-                void api
-                  .updateProject(workspace.id, project.id, { archived: !archived })
-                  .then(refresh)
-                  .catch((failure: unknown) => {
-                    show({ message: `${t('projects.work.archiveFailed')} ${describe(failure)}` });
-                  });
-              }}
-            >
-              {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
-            </WorkMenuItem>
-            <WorkMenuItem
-              glyph="trash"
-              danger
-              onSelect={() => {
-                setAsking(true);
-              }}
-            >
-              {t('projects.work.delete')}
-            </WorkMenuItem>
-          </>
+          // A guest sees the project and changes nothing in it: no menu to edit, archive or delete it.
+          !canEdit ? null : (
+            <>
+              <WorkMenuItem glyph="edit" onSelect={onEdit}>
+                {t('projects.work.edit')}
+              </WorkMenuItem>
+              <WorkMenuSeparator />
+              <WorkMenuItem
+                glyph="archive"
+                onSelect={() => {
+                  void api
+                    .updateProject(workspace.id, project.id, { archived: !archived })
+                    .then(refresh)
+                    .catch((failure: unknown) => {
+                      show({ message: `${t('projects.work.archiveFailed')} ${describe(failure)}` });
+                    });
+                }}
+              >
+                {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
+              </WorkMenuItem>
+              <WorkMenuItem
+                glyph="trash"
+                danger
+                onSelect={() => {
+                  setAsking(true);
+                }}
+              >
+                {t('projects.work.delete')}
+              </WorkMenuItem>
+            </>
+          )
         }
       />
       {archived && (
@@ -202,14 +226,22 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
 };
 
 /**
- * A new item at the project's top (approved design's add row, editing): a title and Enter, the row appearing when the server
- * has made it; Escape closes it.
+ * A new item at the project's top (approved design's add row, editing): a type, a title and Enter, the row appearing when the
+ * server has made it; Escape closes it. The type is chosen at its start where the person may make more than one (a task, a
+ * bug; a stage or an epic for the lead or an admin), and is what is sent.
  */
 const NewItem = ({
   projectId,
+  types,
+  typeId,
+  onType,
   onClose,
 }: {
   readonly projectId: string;
+  /** The types the person may make here, in the project's order. */
+  readonly types: ProjectDetail['types'];
+  readonly typeId: string;
+  readonly onType: (typeId: string) => void;
   readonly onClose: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -220,32 +252,74 @@ const NewItem = ({
   const describe = useDescribeFailure();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const type = types.find((each) => each.id === typeId);
+  const glyph = type?.contains === true ? 'flag' : 'task';
   return (
     <form
-      className="mt-4 flex h-row-comfortable items-center gap-2 rounded-md bg-table-surface pl-11 shadow-title-focus-inset"
+      className="mt-4 flex h-row-comfortable items-center gap-2 rounded-md bg-table-surface pl-3 shadow-title-focus-inset"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy || titleProblem(title) !== null) return;
         setBusy(true);
         api
-          .createWorkItem(workspace.id, { title: title.trim(), projectId })
+          .createWorkItem(workspace.id, { title: title.trim(), projectId, typeId })
           .then(async () => {
             setTitle('');
             await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
           })
           .catch((failure: unknown) => {
-            show({ message: `${t('projects.items.new.failed')} ${describe(failure)}` });
+            show({
+              tone: 'error',
+              message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+            });
           })
           .finally(() => {
             setBusy(false);
           });
       }}
     >
-      <WorkGlyph name="task" className="text-ink-tertiary" />
+      {types.length > 1 ? (
+        <WorkMenu
+          align="start"
+          label={t('projects.work.newItem.type')}
+          trigger={
+            <WorkButton
+              tier="ghost"
+              small
+              glyph={glyph}
+              aria-label={`${t('projects.work.newItem.type')}: ${type?.name ?? ''}`}
+            >
+              {type?.name}
+              <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
+            </WorkButton>
+          }
+        >
+          <WorkMenuLabel>{t('projects.work.newItem.type')}</WorkMenuLabel>
+          {types.map((each) => (
+            <WorkMenuChoice
+              key={each.id}
+              checked={each.id === typeId}
+              mark={
+                <WorkGlyph name={each.contains ? 'flag' : 'task'} className="text-ink-tertiary" />
+              }
+              onSelect={() => {
+                onType(each.id);
+                input.current?.focus();
+              }}
+            >
+              {each.name}
+            </WorkMenuChoice>
+          ))}
+        </WorkMenu>
+      ) : (
+        <WorkGlyph name={glyph} className="ml-5 text-ink-tertiary" />
+      )}
       <label className="min-w-0 flex-1">
         <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
         <input
-          // The add row opens to be typed in: the person asked for it with New item.
+          ref={input}
+          // The add row opens to be typed in: the person asked for it with New item or Add stage.
           autoFocus
           value={title}
           autoComplete="off"
@@ -286,11 +360,10 @@ const ProjectScreen = ({
   const openId = new URLSearchParams(search).get(ITEM_PARAM);
   const only = onlyIn(search);
   const [query, setQuery] = useState('');
-  const [adding, setAdding] = useState(false);
+  // The type the add row makes, while it is open: a task from New item, a stage from Add stage.
+  const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [notes, setNotes] = useState<ReadonlyMap<string, { words: string; refused: boolean }>>(
-    new Map(),
-  );
+  const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
   const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState('');
   const focusItem = useRef<((itemId: string) => void) | null>(null);
@@ -309,24 +382,27 @@ const ProjectScreen = ({
     [navigate, pathname, search],
   );
 
-  const note = useCallback((itemId: string, words: string | null, refused = false): void => {
-    const held = timers.current.get(itemId);
-    if (held !== undefined) clearTimeout(held);
-    setNotes((was) => {
-      const next = new Map(was);
-      if (words === null) next.delete(itemId);
-      else next.set(itemId, { words, refused });
-      return next;
-    });
-    if (words === null) return;
-    setSaid(words);
-    timers.current.set(
-      itemId,
-      setTimeout(() => {
-        note(itemId, null);
-      }, NOTE_MS),
-    );
-  }, []);
+  const note = useCallback(
+    (itemId: string, words: string | null, refused = false, more?: string): void => {
+      const held = timers.current.get(itemId);
+      if (held !== undefined) clearTimeout(held);
+      setNotes((was) => {
+        const next = new Map(was);
+        if (words === null) next.delete(itemId);
+        else next.set(itemId, { words, more, refused });
+        return next;
+      });
+      if (words === null) return;
+      setSaid(more === undefined ? words : `${words} ${more}`);
+      timers.current.set(
+        itemId,
+        setTimeout(() => {
+          note(itemId, null);
+        }, NOTE_MS),
+      );
+    },
+    [],
+  );
 
   const changes = useOptimisticChanges(projectId, (itemId) => {
     setMovingBack((was) => new Set(was).add(itemId));
@@ -360,21 +436,42 @@ const ProjectScreen = ({
     (item, shown, request: UpdateWorkItemRequest) => {
       if (shape === undefined) return;
       note(item.id, null);
-      void changes.change(item.id, shown, request).then((outcome) => {
+      const fieldWords = (fields: readonly string[]): string =>
+        [
+          ...new Set(fields.map((field) => t(FIELD_WORDS[field] ?? 'projects.work.field.title'))),
+        ].join(', ');
+      void changes.change(item.id, shown, request, true).then((outcome) => {
         if (outcome.kind === 'refused') {
-          note(
-            item.id,
-            refusalWords(t, describe, outcome.failure, shape, allItems ?? [], item),
-            true,
+          const { words, more } = refusalLines(
+            t,
+            describe,
+            outcome.failure,
+            shape,
+            allItems ?? [],
+            item,
           );
+          note(item.id, words, true, more ?? undefined);
+        } else if (outcome.kind === 'conflict') {
+          // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again;
+          // one that did is left as theirs, and said beside the row.
+          const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
+          if (both.length === 0) change(outcome.current, shown, request);
+          if (theirs.length > 0) {
+            const by = members?.find(
+              (member) => member.user.id === outcome.current.updatedBy,
+            )?.user;
+            note(
+              item.id,
+              by === undefined
+                ? t('projects.work.changedElsewhere', { fields: fieldWords(theirs) })
+                : t('projects.panel.conflict', {
+                    name: by.displayName,
+                    fields: fieldWords(theirs),
+                  }),
+            );
+          }
         } else if (outcome.changedElsewhere.length > 0) {
-          const fields = [
-            ...new Set(
-              outcome.changedElsewhere.map((field) =>
-                t(FIELD_WORDS[field] ?? 'projects.work.field.title'),
-              ),
-            ),
-          ].join(', ');
+          const fields = fieldWords(outcome.changedElsewhere);
           const by = members?.find((member) => member.user.id === outcome.changedBy)?.user;
           note(
             item.id,
@@ -392,6 +489,49 @@ const ProjectScreen = ({
     [changes, client, describe, allItems, members, note, shape, t, workspace.id],
   );
 
+  // A move under another item (the panel's Move under) is said in a toast with its Undo, as the design says every move.
+  const { show } = useWorkToast();
+  const changeOrMove: ItemChange = useCallback(
+    (item, shown, request) => {
+      change(item, shown, request);
+      if (shape === undefined || request.parentId === undefined) return;
+      const parent =
+        request.parentId === null
+          ? undefined
+          : (allItems ?? []).find((each) => each.id === request.parentId);
+      const key = itemKeyOf(shape.key, item.number);
+      const was = item.parentId;
+      show({
+        glyph: 'check',
+        message:
+          parent === undefined
+            ? t('projects.work.movedTop', { key })
+            : t('projects.work.movedUnder', {
+                key,
+                parent: `${itemKeyOf(shape.key, parent.number)} ${parent.title}`,
+              }),
+        actionLabel: t('projects.board.undo'),
+        onAction: (): void => {
+          change(
+            { ...item, parentId: request.parentId ?? null },
+            { parentId: was },
+            { parentId: was },
+          );
+        },
+      });
+    },
+    [change, shape, allItems, show, t],
+  );
+  const rights = useWorkRights(shape);
+  const addTypes = useMemo(
+    () => (shape === undefined ? [] : typesToAdd(shape, rights)),
+    [shape, rights],
+  );
+  // New item makes the first type that holds nothing (a task); Add stage, the project's stage or other container.
+  const taskType = addTypes.find((type) => !type.contains);
+  const containerType =
+    shape === undefined ? undefined : addTypes.find((type) => type.id === stageType(shape)?.id);
+
   const work: ProjectWork | null = useMemo(
     () =>
       shape === undefined || items === undefined
@@ -407,7 +547,15 @@ const ProjectScreen = ({
             open: (itemId): void => {
               go({ [ITEM_PARAM]: itemId });
             },
-            change,
+            change: changeOrMove,
+            rights,
+            ...(containerType === undefined
+              ? {}
+              : {
+                  addContainer: (): void => {
+                    setAdding(containerType.id);
+                  },
+                }),
             notes,
             movingBack,
             dismissNote: (itemId): void => {
@@ -422,8 +570,34 @@ const ProjectScreen = ({
             },
             focusItem,
           },
-    [shape, items, members, today, grouping, sort, openId, go, change, notes, movingBack, note],
+    [
+      shape,
+      items,
+      members,
+      today,
+      grouping,
+      sort,
+      openId,
+      go,
+      changeOrMove,
+      rights,
+      containerType,
+      notes,
+      movingBack,
+      note,
+    ],
   );
+
+  // The tab names the project (QC m3e minor 11), not only the workspace.
+  useTabPlace(shape?.name ?? null);
+  // The palette's New item lands here with `?new=item`: the add row opens, and the address forgets it (Back does not reopen it).
+  const asked = new URLSearchParams(search).get(NEW_PARAM) === 'item';
+  const firstType = taskType ?? addTypes[0];
+  useEffect(() => {
+    if (!asked || shape === undefined) return;
+    go({ [NEW_PARAM]: null }, true);
+    if (firstType !== undefined) setAdding(firstType.id);
+  }, [asked, shape, firstType, go]);
 
   const closePanel = useCallback((): void => {
     const was = openId;
@@ -431,43 +605,46 @@ const ProjectScreen = ({
     if (was !== null) focusItem.current?.(was);
   }, [go, openId]);
 
-  if (project.isError || snapshot.isError) {
-    const failure = project.error ?? snapshot.error;
-    if (failureKey(codeOf(failure)) === 'failure.gone') {
-      return (
-        <WorkPage title={t('projects.work.gone.title')}>
-          <div data-screen="project" className="flex flex-col items-start gap-3">
-            <h1 className={pageTitleClasses}>{t('projects.work.gone.title')}</h1>
-            <p className="text-row text-ink-secondary">{t('projects.work.gone.body')}</p>
-            <Link
-              to="projectsOverview"
-              params={{ slug: workspace.slug }}
-              className="text-control text-accent-text hover:underline"
-            >
-              {t('projects.work.backToOverview')}
-            </Link>
-          </div>
-        </WorkPage>
-      );
-    }
+  const failure = project.error ?? snapshot.error;
+  if (failure !== null && failureKey(codeOf(failure)) === 'failure.gone') {
+    return (
+      <WorkPage title={t('projects.work.gone.title')}>
+        <div data-screen="project" className="flex flex-col items-start gap-3">
+          <h1 className={pageTitleClasses}>{t('projects.work.gone.title')}</h1>
+          <p className="text-row text-ink-secondary">{t('projects.work.gone.body')}</p>
+          <Link
+            to="projectsOverview"
+            params={{ slug: workspace.slug }}
+            className="text-control text-accent-text hover:underline"
+          >
+            {t('projects.work.backToOverview')}
+          </Link>
+        </div>
+      </WorkPage>
+    );
+  }
+  const retry = (): void => {
+    void project.refetch();
+    void snapshot.refetch();
+  };
+  // Without the project there is no head to draw: the failure has the page. With it, the head and the views' bar stay and
+  // the failure takes the view's place, as the design's error keeps the view's frame.
+  if (project.isError) {
     return (
       <WorkPage title={t('projects.title')}>
         <div data-screen="project">
           <WorkError
             title={t('projects.work.error.title')}
-            body={describe(failure)}
+            body={describe(project.error)}
             retryLabel={t('common.retry')}
-            onRetry={() => {
-              void project.refetch();
-              void snapshot.refetch();
-            }}
+            onRetry={retry}
           />
         </div>
       </WorkPage>
     );
   }
 
-  if (shape === undefined || work === null || allItems === undefined) {
+  if (shape === undefined || (work === null && !snapshot.isError)) {
     return (
       <WorkPage title={shape?.name ?? t('projects.title')}>
         <div data-screen="project">
@@ -478,7 +655,18 @@ const ProjectScreen = ({
   }
 
   const View = componentOf<ProjectViewProps>(view);
-  const archived = shape.archivedAt !== null;
+  const addNew = taskType ?? addTypes[0];
+  const emptyBody = !rights.edit
+    ? 'projects.list.emptyBodyRead'
+    : containerType === undefined
+      ? 'projects.list.emptyBodyItems'
+      : 'projects.list.emptyBody';
+  const addContainerLabel =
+    containerType === undefined
+      ? null
+      : containerType.glyph === 'stage'
+        ? t('projects.work.addStage')
+        : t('projects.work.addContainer', { type: containerType.name });
 
   return (
     <WorkPage
@@ -486,7 +674,7 @@ const ProjectScreen = ({
       fill
       overlays={
         <>
-          {openId !== null && (
+          {openId !== null && work !== null && (
             <Suspense fallback={null}>
               <ItemPanel key={openId} itemId={openId} work={work} onClose={closePanel} />
             </Suspense>
@@ -507,7 +695,7 @@ const ProjectScreen = ({
       <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
         <ProjectHeader
           project={shape}
-          items={allItems}
+          items={allItems ?? []}
           members={members ?? []}
           onEdit={() => {
             setEditing(true);
@@ -519,6 +707,7 @@ const ProjectScreen = ({
           }}
           toolbar={{
             view: view.id === 'board' ? 'board' : 'list',
+            editable: rights.edit,
             query,
             onQuery: setQuery,
             only,
@@ -534,43 +723,66 @@ const ProjectScreen = ({
             onSort: (next) => {
               go({ sort: next === 'created' ? null : next }, true);
             },
-            ...(archived
+            ...(addNew === undefined
               ? {}
               : {
                   onNewItem: (): void => {
-                    setAdding(true);
+                    setAdding(addNew.id);
                   },
                 }),
           }}
         />
-        {adding && !archived && (
+        {adding !== null && rights.edit && (
           <NewItem
             projectId={projectId}
+            types={addTypes}
+            typeId={adding}
+            onType={setAdding}
             onClose={() => {
-              setAdding(false);
+              setAdding(null);
             }}
           />
         )}
         <div className="mt-4 flex min-h-0 flex-1 flex-col">
-          {allItems.length === 0 && !adding ? (
+          {snapshot.isError || work === null || allItems === undefined ? (
+            <WorkError
+              className="mt-6"
+              title={t('projects.work.error.title')}
+              body={describe(snapshot.error)}
+              retryLabel={t('common.retry')}
+              onRetry={retry}
+            />
+          ) : allItems.length === 0 && adding === null ? (
             <WorkState
               className="mt-6"
               glyph="projects"
               title={t('projects.list.emptyTitle', { name: shape.name })}
-              body={t('projects.list.emptyBody')}
-              {...(archived
+              body={t(emptyBody)}
+              {...(addNew === undefined
                 ? {}
                 : {
                     actions: (
-                      <WorkButton
-                        tier="primary"
-                        glyph="plus"
-                        onClick={() => {
-                          setAdding(true);
-                        }}
-                      >
-                        {t('projects.toolbar.newItem')}
-                      </WorkButton>
+                      <>
+                        <WorkButton
+                          tier="primary"
+                          glyph="plus"
+                          onClick={() => {
+                            setAdding(addNew.id);
+                          }}
+                        >
+                          {t('projects.toolbar.newItem')}
+                        </WorkButton>
+                        {containerType === undefined || addContainerLabel === null ? null : (
+                          <WorkButton
+                            glyph="flag"
+                            onClick={() => {
+                              setAdding(containerType.id);
+                            }}
+                          >
+                            {addContainerLabel}
+                          </WorkButton>
+                        )}
+                      </>
                     ),
                   })}
             />

@@ -9,8 +9,9 @@ import { WORK_ITEM_DEPTH_MAX, type ProjectDetail, type SnapshotItem } from '@pur
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
+import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
-import { useProjectsApi } from './projects-api';
+import { useCanEditProjects, useProjectsApi } from './projects-api';
 
 const projectKey = (workspaceId: string, projectId: string) =>
   [...keys.workItems(workspaceId), 'project', projectId] as const;
@@ -24,6 +25,37 @@ export const useProject = (projectId: string): UseQueryResult<ProjectDetail> => 
     queryFn: ({ signal }) => api.project(workspace.id, projectId, signal),
   });
 };
+
+/**
+ * What the viewer may do in a project, so a screen offers only what the server would take: change its items — add, edit, move,
+ * delete — a member may and a guest may not (decision 7: a guest whose access names projects sees them), and nobody in an
+ * archived project; add a container (a stage, an epic), the project's lead, an owner or an admin, as the dialog that names
+ * the lead allows them.
+ */
+export interface WorkRights {
+  readonly edit: boolean;
+  readonly containers: boolean;
+}
+
+export const useWorkRights = (
+  project: Pick<ProjectDetail, 'archivedAt' | 'leadId'> | undefined,
+): WorkRights => {
+  const { role } = useWorkspace();
+  const { user } = useSession();
+  const member = useCanEditProjects();
+  const edit = member && project?.archivedAt === null;
+  const leads = role === 'owner' || role === 'admin' || project?.leadId === user.id;
+  return useMemo(() => ({ edit, containers: edit && leads }), [edit, leads]);
+};
+
+/** The types a new item may take: no container at all for one who may not add one, and only at the project's top. */
+export const typesToAdd = (project: ProjectDetail, rights: WorkRights): ProjectDetail['types'] =>
+  rights.edit ? project.types.filter((type) => !type.contains || rights.containers) : [];
+
+/** The container type the design's Add stage makes: the stage, else the first container the project has. */
+export const stageType = (project: ProjectDetail): ProjectDetail['types'][number] | undefined =>
+  project.types.find((type) => type.contains && type.glyph === 'stage') ??
+  project.types.find((type) => type.contains);
 
 /** Whether an item is a container — a stage, an epic, a milestone: a gate only the lead or an admin closes. */
 export const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
@@ -78,11 +110,51 @@ export const allowedParents = (
   );
 };
 
+/** How many items under `itemId` are open, at every level below it: the server's count, as the snapshot has it. */
+const openUnder = (items: readonly SnapshotItem[], itemId: string): number => {
+  const branch = branchOf(items, itemId);
+  return items.filter((each) => each.id !== itemId && branch.has(each.id) && each.state === 'open')
+    .length;
+};
+
 /**
  * Why the server refused a change to `item`, in the words of design §6.11 for the refusals a project's rules make, else the
- * failure as any is described. The web keeps no `details` of an error, so a stage and a task are told apart by the item's type
+ * failure as any is described: a title, and for a container's close what to do then (the approved design's refusal, a bold
+ * line with the count the server sent and a second line under it). A stage and a task are told apart by the item's type,
  * and the height of a branch is read from the snapshot.
  */
+export const refusalLines = (
+  t: Translate,
+  describe: (failure: unknown) => string,
+  failure: unknown,
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+  item: SnapshotItem,
+): { readonly words: string; readonly more: string | null } => {
+  const only = (words: string): { readonly words: string; readonly more: null } => ({
+    words,
+    more: null,
+  });
+  if (!isApiError(failure)) return only(describe(failure));
+  const container = isContainer(project, item);
+  if (failure.code === 'STAGE_HAS_OPEN_ITEMS') {
+    if (!container) return only(t('projects.work.refused.openSubItems'));
+    return {
+      words: t('projects.work.refused.stageOpen', {
+        type: project.types.find((type) => type.id === item.typeId)?.name ?? '',
+        count: failure.openItems ?? openUnder(items, item.id),
+      }),
+      more: t('projects.work.refused.stageOpenMore'),
+    };
+  }
+  if (failure.code === 'CONTAINER_DONE') return only(t('projects.work.refused.parentDone'));
+  if (failure.code === 'DEPTH_LIMIT')
+    return only(t('projects.work.refused.depth', { height: branchHeight(items, item.id) }));
+  if (failure.code === 'FORBIDDEN' && container) return only(t('projects.work.refused.gatekeeper'));
+  return only(describe(failure));
+};
+
+/** The refusal in one sentence, for a place that says it on one line (the panel, a toast). */
 export const refusalWords = (
   t: Translate,
   describe: (failure: unknown) => string,
@@ -91,15 +163,8 @@ export const refusalWords = (
   items: readonly SnapshotItem[],
   item: SnapshotItem,
 ): string => {
-  if (!isApiError(failure)) return describe(failure);
-  const container = isContainer(project, item);
-  if (failure.code === 'STAGE_HAS_OPEN_ITEMS')
-    return t(container ? 'projects.work.refused.openItems' : 'projects.work.refused.openSubItems');
-  if (failure.code === 'CONTAINER_DONE') return t('projects.work.refused.parentDone');
-  if (failure.code === 'DEPTH_LIMIT')
-    return t('projects.work.refused.depth', { height: branchHeight(items, item.id) });
-  if (failure.code === 'FORBIDDEN' && container) return t('projects.work.refused.gatekeeper');
-  return describe(failure);
+  const { words, more } = refusalLines(t, describe, failure, project, items, item);
+  return more === null ? words : `${words} ${more}`;
 };
 
 const EXPANDED_KEY = 'purlay.projects.expanded.';
@@ -159,7 +224,7 @@ export type Only = 'mine' | 'overdue';
 
 /**
  * The items a search and a filter leave (approved design's toolbar), in their order: those whose title or key has the words,
- * folded as Turkish folds them, and that pass the filter, with every container above them so the tree still reads.
+ * folded as Turkish folds them and without marks, and that pass the filter, with every container above them so the tree still reads.
  */
 export const itemsShown = (
   items: readonly SnapshotItem[],
@@ -171,8 +236,14 @@ export const itemsShown = (
     readonly keyOf: (item: SnapshotItem) => string;
   },
 ): readonly SnapshotItem[] => {
-  // Folded as Turkish lowers case, then ı as i: a key (IZM-14) and a name (İzmir, Iğdır) are found however they are typed.
-  const fold = (text: string): string => text.toLocaleLowerCase('tr').replaceAll('ı', 'i');
+  // Folded as Turkish lowers case, then ı as i and every mark taken off (ç, ş, ğ, ö, ü): a key (IZM-14) and a name (İzmir,
+  // Açılış) are found however they are typed, ACILIS as açılış.
+  const fold = (text: string): string =>
+    text
+      .toLocaleLowerCase('tr')
+      .replaceAll('ı', 'i')
+      .normalize('NFD')
+      .replace(/\p{Mn}/gu, '');
   const words = fold(asked.query.trim());
   if (words === '' && asked.only === null) return items;
   const passes = (item: SnapshotItem): boolean => {

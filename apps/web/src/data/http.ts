@@ -165,6 +165,7 @@ const failureOf = (status: number, text: string, retryAfter: string | null = nul
     body.code === 'WORKSPACE_ACCESS_REQUIRED' ? (body.details?.workspaceId ?? null) : null,
     body.code === 'PASSWORD_REJECTED' ? body.details.reason : null,
     waitOf(retryAfter),
+    body.code === 'STAGE_HAS_OPEN_ITEMS' ? body.details.open : null,
   );
 };
 

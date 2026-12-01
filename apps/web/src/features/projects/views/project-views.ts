@@ -5,7 +5,7 @@
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
 import type { TreeGrouping, TreeSort } from '@purlay/types';
-import type { Only } from '../project-work';
+import type { Only, WorkRights } from '../project-work';
 import type {
   ProjectDetail,
   SnapshotItem,
@@ -23,11 +23,22 @@ export type ItemChange = (
   request: UpdateWorkItemRequest,
 ) => void;
 
+/** A note beside an item: its words, a second line under them where there is one, and whether it is a refusal. */
+export interface Note {
+  readonly words: string;
+  readonly more?: string | undefined;
+  readonly refused: boolean;
+}
+
 /** What every view of a project shares, from the screen. */
 export interface ProjectWork {
   readonly project: ProjectDetail;
   readonly items: readonly SnapshotItem[];
   readonly members: readonly WorkspaceMember[];
+  /** What the viewer may change here: a guest and an archived project see the views without their edit controls. */
+  readonly rights: WorkRights;
+  /** Opens the add row at the project's top for its stage (the design's Add stage); absent where the viewer may not add one. */
+  readonly addContainer?: () => void;
   /** The viewer's own day, which overdue is judged against. */
   readonly today: string;
   readonly grouping: TreeGrouping | null;
@@ -36,8 +47,11 @@ export interface ProjectWork {
   readonly openId: string | null;
   readonly open: (itemId: string) => void;
   readonly change: ItemChange;
-  /** What is said beside an item's row: why a change of it was refused, or that somebody changed it meanwhile. */
-  readonly notes: ReadonlyMap<string, { readonly words: string; readonly refused: boolean }>;
+  /**
+   * What is said beside an item's row: why a change of it was refused, or that somebody changed it meanwhile; a container's
+   * refusal has a second line, what to do then.
+   */
+  readonly notes: ReadonlyMap<string, Note>;
   /** Items whose refused change is moving back now: a view plays `move-back` on their row once. */
   readonly movingBack: ReadonlySet<string>;
   readonly movedBack: (itemId: string) => void;
@@ -72,7 +86,8 @@ export const PROJECT_VIEWS: readonly [ItemView<ProjectViewProps>, ...ItemView<Pr
   ];
 
 export const GROUPINGS: readonly TreeGrouping[] = ['status', 'assignee', 'stage'];
-export const SORTS: readonly TreeSort[] = ['created', 'due', 'start', 'title', 'remaining'];
+// What is left (`remaining`) is not offered: nothing in the product sets it yet, so it would sort by nothing (QC m3e M3).
+export const SORTS: readonly TreeSort[] = ['created', 'due', 'start', 'title'];
 
 /** The grouping an address names (`?group=`), none for anything else. */
 export const groupingIn = (search: string): TreeGrouping | null => {

@@ -288,6 +288,18 @@ describe('an upload', () => {
     expect(await done).toMatchObject({ code: 'STORAGE_QUOTA_EXCEEDED', remainingBytes: 1_048_576 });
   });
 
+  test('a parent whose finish was refused says how many items under it are open (D-366)', async () => {
+    const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
+    current().answer(409, {
+      error: {
+        code: 'STAGE_HAS_OPEN_ITEMS',
+        message: 'open',
+        details: { open: 4, container: true },
+      },
+    });
+    expect(await done).toMatchObject({ code: 'STAGE_HAS_OPEN_ITEMS', openItems: 4 });
+  });
+
   test('an answer outside the contract is MALFORMED; a dropped connection is NETWORK', async () => {
     const odd = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
     current().answer(201, { nope: true });

@@ -175,9 +175,9 @@ const CardMenu = ({
       >
         {t('rowMenu.copyLink')}
       </WorkMenuItem>
-      <WorkMenuSeparator />
-      <WorkMenuLabel>{t('projects.board.moveTo')}</WorkMenuLabel>
-      {work.project.statuses.map((status, index) => {
+      {!work.rights.edit ? null : <WorkMenuSeparator />}
+      {!work.rights.edit ? null : <WorkMenuLabel>{t('projects.board.moveTo')}</WorkMenuLabel>}
+      {(work.rights.edit ? work.project.statuses : []).map((status, index) => {
         const look = lookOf(work, status.id);
         return (
           <WorkMenuChoice
@@ -329,15 +329,17 @@ const Column = ({
         <span className="text-meta-loose font-medium text-ink-tertiary tabular-nums">
           {format.number(cards.length)}
         </span>
-        <WorkIconButton
-          glyph="plus"
-          size="sm"
-          className="ml-auto"
-          label={t('projects.board.addTo', { status: status.name })}
-          onClick={() => {
-            setAdding(true);
-          }}
-        />
+        {!work.rights.edit ? null : (
+          <WorkIconButton
+            glyph="plus"
+            size="sm"
+            className="ml-auto"
+            label={t('projects.board.addTo', { status: status.name })}
+            onClick={() => {
+              setAdding(true);
+            }}
+          />
+        )}
       </header>
       <div
         ref={body}
@@ -370,7 +372,7 @@ const Column = ({
             {over && drag.at >= cards.length ? placeholder : null}
           </div>
         )}
-        {adding ? (
+        {!work.rights.edit ? null : adding ? (
           <AddCard
             work={work}
             status={status}
@@ -439,7 +441,12 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       if (told.current.has(itemId)) continue;
       told.current.add(itemId);
       const note = work.notes.get(itemId);
-      if (note !== undefined) show({ message: note.words });
+      if (note !== undefined)
+        show({
+          tone: 'error',
+          message: note.words,
+          ...(note.more === undefined ? {} : { detail: note.more }),
+        });
       if (reduced) work.movedBack(itemId);
     }
     for (const itemId of told.current)
@@ -459,6 +466,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     work.change(item, { statusId: to.id, state: to.category }, { status: to.id });
     const key = itemKeyOf(work.project.key, item.number);
     show({
+      glyph: 'check',
       message: t('projects.board.movedTo', { key, status: to.name }),
       ...(was === undefined
         ? {}
@@ -546,7 +554,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       return;
     }
     // A number moves the card to that status, as its menu's keys say.
-    if (/^[1-9]$/.test(event.key)) {
+    if (work.rights.edit && /^[1-9]$/.test(event.key)) {
       const to = statuses[Number(event.key) - 1];
       if (to === undefined || to.id === item.statusId) return;
       event.preventDefault();
@@ -662,7 +670,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         onPointerDown={(event) => {
           // Touch scrolls the board; on touch the card's menu moves it. A press on a control inside is the control's, and so is
           // one in the card's menu, which is drawn elsewhere in the page but bubbles here.
-          if (event.button !== 0 || event.pointerType === 'touch') return;
+          if (event.button !== 0 || event.pointerType === 'touch' || !work.rights.edit) return;
           if (!event.currentTarget.contains(event.target as Node)) return;
           if (event.target instanceof Element && event.target.closest('button') !== null) return;
           dragged.current = false;
@@ -712,7 +720,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       role="region"
       aria-label={label}
       className={cn(
-        'relative mt-4 flex min-h-board-min items-start gap-4 overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        'relative flex min-h-board-min items-start gap-4 overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
         drag !== null && 'cursor-grabbing select-none',
       )}
     >

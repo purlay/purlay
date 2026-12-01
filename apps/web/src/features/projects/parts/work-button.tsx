@@ -11,8 +11,9 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 export type Tier = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet';
 
+// The ring sits 2 outside, as the design's every button's (spec: "2 px ring, 2 px offset"), not inset over the hairline.
 const BASE =
-  'press inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg disabled:text-disabled-ink disabled:shadow-none';
+  'press focus-visible:outline-offset-focus inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled-bg disabled:text-disabled-ink disabled:shadow-none';
 
 const TIER: Readonly<Record<Tier, string>> = {
   primary:

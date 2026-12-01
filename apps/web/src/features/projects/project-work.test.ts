@@ -6,7 +6,14 @@
 import { describe, expect, test } from 'bun:test';
 import type { ProjectDetail, SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
-import { allowedParents, branchHeight, branchOf, itemsShown, refusalWords } from './project-work';
+import {
+  allowedParents,
+  branchHeight,
+  branchOf,
+  itemsShown,
+  refusalLines,
+  refusalWords,
+} from './project-work';
 
 const STAGE = 'type-stage';
 const TASK = 'type-task';
@@ -101,10 +108,43 @@ describe('a refusal in words', () => {
   const say = (failure: unknown, of: SnapshotItem): string =>
     refusalWords(t, describe_, failure, project, items, of);
 
+  const refusedWith = (open: number | null): ApiError =>
+    new ApiError(
+      409,
+      'STAGE_HAS_OPEN_ITEMS',
+      'open',
+      {},
+      undefined,
+      [],
+      null,
+      null,
+      null,
+      null,
+      open,
+    );
+
   test('open work under a stage and under a task are said differently', () => {
-    const open = new ApiError(409, 'STAGE_HAS_OPEN_ITEMS', 'open');
-    expect(say(open, item('stage-a', null, 1))).toBe('projects.work.refused.openItems');
+    const open = refusedWith(4);
+    expect(say(open, item('stage-a', null, 1))).toBe(
+      'projects.work.refused.stageOpen {"type":"Aşama","count":4} projects.work.refused.stageOpenMore',
+    );
     expect(say(open, item('task-1', 'stage-a', 2))).toBe('projects.work.refused.openSubItems');
+  });
+
+  test('a stage’s refusal is a title with how many items the server counted open, then what to do', () => {
+    expect(
+      refusalLines(t, describe_, refusedWith(4), project, items, item('stage-a', null, 1)),
+    ).toEqual({
+      words: 'projects.work.refused.stageOpen {"type":"Aşama","count":4}',
+      more: 'projects.work.refused.stageOpenMore',
+    });
+    // An answer without the count (an older server): the open items under it, as this screen has them.
+    expect(
+      refusalLines(t, describe_, refusedWith(null), project, items, item('stage-a', null, 1)).words,
+    ).toBe('projects.work.refused.stageOpen {"type":"Aşama","count":2}');
+    expect(
+      refusalLines(t, describe_, refusedWith(2), project, items, item('task-1', 'stage-a', 2)),
+    ).toEqual({ words: 'projects.work.refused.openSubItems', more: null });
   });
 
   test('a stage closed by somebody who is not its lead names who may; the depth names the branch’s height', () => {
@@ -152,6 +192,17 @@ describe('what the search and the filter leave', () => {
     ];
     expect(shown({ query: 'izm-14' }, numbered)).toEqual(['stage-a', 'İzmir']);
     expect(shown({ query: 'izmir' }, numbered)).toEqual(['stage-a', 'İzmir']);
+  });
+
+  test('marks fold away, however the words are typed: ACILIS DAVET finds “Açılış daveti”', () => {
+    const titled = [
+      item('stage-a', null, 1, { title: 'Hazırlık' }),
+      item('davet', 'stage-a', 2, { title: 'Açılış daveti — Iğdır' }),
+      item('other', 'stage-a', 2, { title: 'Kira sözleşmesi' }),
+    ];
+    for (const query of ['ACILIS DAVET', 'açılış davet', 'Acilis', 'IĞDIR', 'igdir'])
+      expect(shown({ query }, titled)).toEqual(['stage-a', 'davet']);
+    expect(shown({ query: 'SOZLESME' }, titled)).toEqual(['stage-a', 'other']);
   });
 
   test('mine: the items assigned to me; overdue: the open ones past their date', () => {

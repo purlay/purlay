@@ -43,7 +43,7 @@ export const lookOf = (
 
 /**
  * The status pill of a row or a card (approved design): its tone and shape with its name; its menu the keyboard's and the
- * pointer's way to move the item between statuses, each status its number key.
+ * pointer's way to move the item between statuses, each status its number key; a plain pill for one who may not change it.
  */
 export const StatusMenu = ({
   work,
@@ -66,6 +66,14 @@ export const StatusMenu = ({
     onBeforeChange?.();
     work.change(item, { statusId, state: chosen.category }, { status: statusId });
   };
+  // One who may change nothing here sees the status as a pill, not a menu.
+  if (!work.rights.edit)
+    return (
+      <span className={cn(pillLook(look.hue, 'md'), 'max-w-full')}>
+        <StatusGlyph shape={look.shape} />
+        <span className="truncate">{look.name}</span>
+      </span>
+    );
   return (
     <WorkMenu
       align="start"

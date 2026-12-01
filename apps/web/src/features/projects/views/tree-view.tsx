@@ -53,7 +53,7 @@ import {
   WorkMenuLabel,
   WorkMenuSeparator,
 } from '../parts/work-menu';
-import { isContainer, useExpanded } from '../project-work';
+import { isContainer, stageType, useExpanded } from '../project-work';
 import { useProjectsApi } from '../projects-api';
 import { titleProblem } from '../work-item-text';
 import type { ProjectViewProps, ProjectWork } from './project-views';
@@ -70,20 +70,21 @@ type Line =
       readonly count: number;
       readonly hue: Hue;
       readonly statusId: string | null;
-      readonly first: boolean;
     }
-  | ({ readonly kind: 'stage'; readonly first: boolean } & TreeRow)
+  | ({ readonly kind: 'stage' } & TreeRow)
   | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow)
   | { readonly kind: 'add'; readonly key: string; readonly stage: SnapshotItem }
+  | { readonly kind: 'add-stage'; readonly key: string }
   | {
       readonly kind: 'refusal';
       readonly key: string;
       readonly stage: SnapshotItem;
       readonly words: string;
+      readonly more: string | undefined;
     };
 
 const keyOfLine = (line: Line): string =>
-  line.kind === 'group' || line.kind === 'add' || line.kind === 'refusal' ? line.key : line.item.id;
+  line.kind === 'item' || line.kind === 'stage' ? line.item.id : line.key;
 
 /** The rows the tree or the groups show, in order: a stage's heading, its items, its add line. */
 const linesOf = (
@@ -98,7 +99,6 @@ const linesOf = (
     const rows = flattenTree(tree, expanded, work.today);
     const lines: Line[] = [];
     let stage: SnapshotItem | null = null;
-    let firstStage = true;
     const closeStage = (): void => {
       if (stage !== null && adding && expanded.has(stage.id)) {
         lines.push({ kind: 'add', key: `add:${stage.id}`, stage });
@@ -109,8 +109,7 @@ const linesOf = (
       const container = row.level === 1 && isContainer(work.project, row.item);
       if (row.level === 1) closeStage();
       if (container) {
-        lines.push({ kind: 'stage', first: firstStage, ...row });
-        firstStage = false;
+        lines.push({ kind: 'stage', ...row });
         stage = row.item;
         const refused = work.notes.get(row.item.id);
         if (refused?.refused === true) {
@@ -119,6 +118,7 @@ const linesOf = (
             key: `refusal:${row.item.id}`,
             stage: row.item,
             words: refused.words,
+            more: refused.more,
           });
         }
         return;
@@ -133,6 +133,8 @@ const linesOf = (
       });
     });
     closeStage();
+    // The design's Add stage, after the last stage, for one who may add one.
+    if (work.addContainer !== undefined) lines.push({ kind: 'add-stage', key: 'add-stage' });
     return lines;
   }
   const grouping = work.grouping;
@@ -157,7 +159,7 @@ const linesOf = (
         : (work.members.find((member) => member.user.id === key)?.user.displayName ?? words.nobody);
     return key === null ? words.noStage : (tree.byId.get(key)?.title ?? words.noStage);
   };
-  return groups.flatMap((group, at): Line[] => [
+  return groups.flatMap((group): Line[] => [
     {
       kind: 'group',
       key: `group:${group.key ?? 'none'}`,
@@ -165,7 +167,6 @@ const linesOf = (
       count: group.items.length,
       hue: grouping === 'status' && group.key !== null ? lookOf(work, group.key).hue : 'neutral',
       statusId: grouping === 'status' ? group.key : null,
-      first: at === 0,
     },
     ...group.items.map((item, index): Line => ({
       kind: 'item',
@@ -231,7 +232,6 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       ? []
       : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
   );
-  const archived = work.project.archivedAt !== null;
   const lines = useMemo(
     () =>
       linesOf(
@@ -240,9 +240,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         expanded,
         collator.compare,
         { nobody: t('projects.items.nobody'), noStage: t('projects.work.group.noStage') },
-        !archived,
+        work.rights.edit,
       ),
-    [work, tree, expanded, collator, t, archived],
+    [work, tree, expanded, collator, t],
   );
   // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
   const sizes = useMemo(
@@ -250,8 +250,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       row: tokenPixels('--size-row-comfortable'),
       compact: tokenPixels('--size-row-compact'),
       phoneRow: tokenPixels('--size-row-overview'),
+      // Every heading has 24 above it, the first too: the design's `.tgroup:first-of-type` never matches, the head row being
+      // an earlier div of the same list (QC m3e minor 1).
       stage: tokenPixels('--size-stage-head'),
-      stageFirst: tokenPixels('--size-stage-head-first'),
       group:
         tokenPixels('--size-stage-head') -
         tokenPixels('--size-control') +
@@ -261,22 +262,22 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         tokenPixels('--size-control') +
         tokenPixels('--size-group-pill') -
         tokenPixels('--space-1'),
-      groupFirst:
-        tokenPixels('--size-stage-head-first') -
-        tokenPixels('--size-control') +
-        tokenPixels('--size-group-pill'),
       refusal: tokenPixels('--size-refusal'),
+      // One more line of the refusal's 18: its second sentence wraps once at a phone's width.
+      phoneRefusalMore: tokenPixels('--space-4-5'),
     }),
     [],
   );
   const rowHeight = phone ? sizes.phoneRow : density === 'compact' ? sizes.compact : sizes.row;
   const heightOf = useCallback(
     (line: Line): number => {
-      if (line.kind === 'stage') return line.first ? sizes.stageFirst : sizes.stage;
-      if (line.kind === 'group' && !phone) return line.first ? sizes.groupFirst : sizes.group;
-      if (line.kind === 'group') return line.first ? sizes.groupFirst : sizes.groupPhone;
-      if (line.kind === 'refusal') return sizes.refusal;
-      if (line.kind === 'add') return density === 'compact' ? sizes.compact : sizes.row;
+      if (line.kind === 'stage') return sizes.stage;
+      if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.group;
+      // A refusal is two lines; on a phone its second wraps once more.
+      if (line.kind === 'refusal')
+        return phone ? sizes.refusal + sizes.phoneRefusalMore : sizes.refusal;
+      if (line.kind === 'add' || line.kind === 'add-stage')
+        return density === 'compact' ? sizes.compact : sizes.row;
       return rowHeight;
     },
     [rowHeight, density, phone, sizes],
@@ -342,6 +343,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       window.location.origin,
     ).href;
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
+  const container = stageType(work.project);
+  const addStageLabel =
+    container === undefined
+      ? ''
+      : container.glyph === 'stage'
+        ? t('projects.work.addStage')
+        : t('projects.work.addContainer', { type: container.name });
 
   // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data.
   const latest = useRef({ choose, open, measure, copy, linkOf, t });
@@ -442,8 +450,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   <div
                     role="gridcell"
                     className={cn(
-                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2-5 pl-2',
-                      line.first ? 'pt-3' : 'pt-6',
+                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pt-6 pb-2-5 pl-2',
                     )}
                   >
                     <span className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}>
@@ -474,6 +481,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                       <WorkGlyph name="lock" className="mt-hair" />
                       <div className="min-w-0 flex-1">
                         <b className="font-semibold">{line.words}</b>
+                        {line.more === undefined ? null : (
+                          <div className="text-ink-secondary">{line.more}</div>
+                        )}
                       </div>
                       <WorkIconButton
                         glyph="close"
@@ -485,6 +495,35 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         }}
                       />
                     </div>
+                  </div>
+                </div>
+              );
+            }
+            if (line.kind === 'add-stage') {
+              const addStage = work.addContainer;
+              return (
+                <div
+                  {...attributes}
+                  role="row"
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                    event.preventDefault();
+                    addStage?.();
+                  }}
+                  className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
+                >
+                  <div role="gridcell" className="h-full">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        addStage?.();
+                      }}
+                      className="flex h-full w-full items-center gap-2 border-b-hairline border-table-divider pl-2 text-left text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-accent-text"
+                    >
+                      <WorkGlyph name="flag" />
+                      {addStageLabel}
+                    </button>
                   </div>
                 </div>
               );
@@ -555,8 +594,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   <div
                     role="gridcell"
                     className={cn(
-                      'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2-5 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5',
-                      line.first ? 'pt-3' : 'pt-6 max-phone:pt-5',
+                      'flex h-full items-center gap-3 border-b-hairline border-table-divider pt-6 pb-2-5 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',
                     )}
                   >
                     <button
@@ -602,7 +640,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         })}
                       </span>
                       {item.dueOn === null ? null : (
-                        <span className={phoneOff}>
+                        <span>
                           {t('projects.list.stageDue', { date: shortDay(locale, item.dueOn) })}
                         </span>
                       )}
@@ -614,9 +652,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         </span>
                       )}
                     </span>
-                    {archived ? null : (
+                    {!work.rights.edit ? null : (
                       <span className="ml-auto flex gap-0-5 pr-2 pb-hair opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:hidden">
-                        {done || doneStatus === undefined ? null : (
+                        {done || doneStatus === undefined || !work.rights.containers ? null : (
                           <WorkButton
                             tier="ghost"
                             small
@@ -674,7 +712,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     work.open(item.id);
-                  } else if (event.key === ' ') {
+                  } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
                     choose(item.id);
                   }
@@ -697,7 +735,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           }}
         />
       </div>
-      {selected.size > 0 && (
+      {selected.size > 0 && work.rights.edit && (
         <BulkBar
           work={work}
           selected={selected}
@@ -798,26 +836,29 @@ const RowBody = memo(function RowBody({
       )}
     >
       <div role="gridcell" className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}>
-        <button
-          type="button"
-          role="checkbox"
-          tabIndex={-1}
-          aria-checked={isChosen}
-          aria-label={t('projects.list.select', { title: item.title })}
-          onClick={(event) => {
-            event.stopPropagation();
-            choose(item.id);
-          }}
-          className={cn(
-            'inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard focus-visible:opacity-100',
-            isChosen
-              ? 'border-accent bg-accent opacity-100'
-              : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
-            anySelected && 'opacity-100',
-          )}
-        >
-          {isChosen && <WorkGlyph name="check" size="xs" />}
-        </button>
+        {/* The open row is its fill and accent bar alone (design): no checkbox, no quick actions over it. */}
+        {!work.rights.edit || (opened && !isChosen && !anySelected) ? null : (
+          <button
+            type="button"
+            role="checkbox"
+            tabIndex={-1}
+            aria-checked={isChosen}
+            aria-label={t('projects.list.select', { title: item.title })}
+            onClick={(event) => {
+              event.stopPropagation();
+              choose(item.id);
+            }}
+            className={cn(
+              'inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard focus-visible:opacity-100',
+              isChosen
+                ? 'border-accent bg-accent opacity-100'
+                : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
+              anySelected && 'opacity-100',
+            )}
+          >
+            {isChosen && <WorkGlyph name="check" size="xs" />}
+          </button>
+        )}
       </div>
       <div
         role="gridcell"
@@ -948,85 +989,93 @@ const RowBody = memo(function RowBody({
             <Assignee work={work} item={item} named={false} />
           </span>
         </span>
-        <div
-          role="group"
-          aria-label={t('projects.list.quick')}
-          className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-phone:hidden"
-        >
-          <WorkIconButton
-            glyph="arrow-right"
-            size="sm"
-            tabIndex={-1}
-            label={t('projects.list.open')}
-            shortcut="Enter"
-            onClick={(event) => {
-              event.stopPropagation();
-              work.open(item.id);
-            }}
-          />
-          <WorkIconButton
-            glyph="link"
-            size="sm"
-            tabIndex={-1}
-            label={t('projects.list.copyLink')}
-            onClick={(event) => {
-              event.stopPropagation();
-              ctx.copyLink(item);
-            }}
-          />
-          <WorkMenu
-            align="end"
-            label={t('projects.list.more')}
-            trigger={
-              <WorkIconButton
-                glyph="more"
-                size="sm"
-                tabIndex={-1}
-                label={t('projects.list.more')}
-                onClick={(event) => {
-                  event.stopPropagation();
-                }}
-              />
-            }
+        {opened ? null : (
+          <div
+            role="group"
+            aria-label={t('projects.list.quick')}
+            className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-phone:hidden"
           >
-            <WorkMenuItem
+            <WorkIconButton
               glyph="arrow-right"
-              shortcut="↵"
-              onSelect={() => {
+              size="sm"
+              tabIndex={-1}
+              label={t('projects.list.open')}
+              shortcut="Enter"
+              onClick={(event) => {
+                event.stopPropagation();
                 work.open(item.id);
               }}
-            >
-              {t('projects.list.open')}
-            </WorkMenuItem>
-            <WorkMenuItem
-              glyph="user"
-              disabled={item.assigneeId === ctx.me}
-              onSelect={() => {
-                work.change(item, { assigneeId: ctx.me }, { assigneeId: ctx.me });
-              }}
-            >
-              {t('projects.list.assignMe')}
-            </WorkMenuItem>
-            <WorkMenuItem
+            />
+            <WorkIconButton
               glyph="link"
-              onSelect={() => {
+              size="sm"
+              tabIndex={-1}
+              label={t('projects.list.copyLink')}
+              onClick={(event) => {
+                event.stopPropagation();
                 ctx.copyLink(item);
               }}
+            />
+            <WorkMenu
+              align="end"
+              label={t('projects.list.more')}
+              trigger={
+                <WorkIconButton
+                  glyph="more"
+                  size="sm"
+                  tabIndex={-1}
+                  label={t('projects.list.more')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                  }}
+                />
+              }
             >
-              {t('projects.list.copyLink')}
-            </WorkMenuItem>
-            <WorkMenuSeparator />
-            <WorkMenuItem
-              glyph="trash"
-              danger
-              onSelect={() => {
-                ctx.askDelete(item.id);
-              }}
-            >
-              {t('projects.list.delete')}
-            </WorkMenuItem>
-          </WorkMenu>
-        </div>
+              <WorkMenuItem
+                glyph="arrow-right"
+                shortcut="↵"
+                onSelect={() => {
+                  work.open(item.id);
+                }}
+              >
+                {t('projects.list.open')}
+              </WorkMenuItem>
+              {!work.rights.edit ? null : (
+                <WorkMenuItem
+                  glyph="user"
+                  disabled={item.assigneeId === ctx.me}
+                  onSelect={() => {
+                    work.change(item, { assigneeId: ctx.me }, { assigneeId: ctx.me });
+                  }}
+                >
+                  {t('projects.list.assignMe')}
+                </WorkMenuItem>
+              )}
+              <WorkMenuItem
+                glyph="link"
+                onSelect={() => {
+                  ctx.copyLink(item);
+                }}
+              >
+                {t('projects.list.copyLink')}
+              </WorkMenuItem>
+              {!work.rights.edit ? null : (
+                <>
+                  <WorkMenuSeparator />
+                  <WorkMenuItem
+                    glyph="trash"
+                    danger
+                    onSelect={() => {
+                      ctx.askDelete(item.id);
+                    }}
+                  >
+                    {t('projects.list.delete')}
+                  </WorkMenuItem>
+                </>
+              )}
+            </WorkMenu>
+          </div>
+        )}
       </div>
       <div
         role="gridcell"

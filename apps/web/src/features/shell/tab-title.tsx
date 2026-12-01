@@ -10,7 +10,7 @@
  * drawn, the title does not count either.
  */
 import { nameOf } from '../../lib/author';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { Channel } from '@purlay/types';
 import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -60,6 +60,30 @@ export const tabTitle = (
   return waiting > 0 ? t('app.tab.waiting', { count: waiting, title }) : title;
 };
 
+// The place a screen names itself by, when its address cannot (a project's name is data, not a route): one at a time.
+let screenPlace: string | null = null;
+const placeListeners = new Set<() => void>();
+const subscribePlace = (listener: () => void): (() => void) => {
+  placeListeners.add(listener);
+  return (): void => {
+    placeListeners.delete(listener);
+  };
+};
+const setScreenPlace = (place: string | null): void => {
+  screenPlace = place;
+  for (const listener of placeListeners) listener();
+};
+
+/** Says the screen's own name in the tab while it is drawn (a project's), in place of what its address would say. */
+export const useTabPlace = (place: string | null): void => {
+  useEffect(() => {
+    setScreenPlace(place);
+    return (): void => {
+      setScreenPlace(null);
+    };
+  }, [place]);
+};
+
 /** Sets the title while the shell is up; leaving it puts back what the page had. */
 export const TabTitle = (): null => {
   const { t } = useI18n();
@@ -75,11 +99,17 @@ export const TabTitle = (): null => {
   const serverAdmin = useIsServerAdmin();
   const capabilities = useWorkspaceCapabilities();
   const channelCapabilities = useWorkspaceChannelCapabilities();
+  const named = useSyncExternalStore(
+    subscribePlace,
+    () => screenPlace,
+    () => null,
+  );
 
   let place: string | null = null;
   // An address of a module that is not run here is the not-found page, and its tab says so, not the module's place.
   const owner = isModuleMatch(match) ? moduleOf(match.name) : null;
   if (owner !== null && !modules.includes(owner)) place = t('app.notFound.title');
+  else if (named !== null) place = named;
   else if (match.name === 'inbox') place = t('inbox.title');
   else if (match.name === 'search') place = t('search.title');
   else if (match.name === 'shared') place = t('shared.title');

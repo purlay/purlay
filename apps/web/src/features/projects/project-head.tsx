@@ -91,8 +91,8 @@ export const ProjectHead = ({
   readonly project: ProjectDetail;
   readonly items: readonly SnapshotItem[];
   readonly members: readonly WorkspaceMember[];
-  /** The project's own menu items (edit, archive, delete). */
-  readonly menu: React.ReactNode;
+  /** The project's own menu items (edit, archive, delete); none for a person who may change nothing. */
+  readonly menu: React.ReactNode | null;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
@@ -197,13 +197,15 @@ export const ProjectHead = ({
               {t('projects.head.share')}
             </WorkButton>
           </Tooltip>
-          <WorkMenu
-            align="end"
-            label={t('projects.work.menu')}
-            trigger={<WorkIconButton glyph="more" label={t('projects.work.menu')} />}
-          >
-            {menu}
-          </WorkMenu>
+          {menu === null ? null : (
+            <WorkMenu
+              align="end"
+              label={t('projects.work.menu')}
+              trigger={<WorkIconButton glyph="more" label={t('projects.work.menu')} />}
+            >
+              {menu}
+            </WorkMenu>
+          )}
         </div>
       </div>
     </>
@@ -221,8 +223,10 @@ export interface Toolbar {
   readonly onGrouping: (grouping: TreeGrouping | null) => void;
   readonly sort: TreeSort;
   readonly onSort: (sort: TreeSort) => void;
-  /** Absent where an item cannot be added (an archived project). */
+  /** Absent where an item cannot be added (an archived project, a guest). */
   readonly onNewItem?: () => void;
+  /** Whether the person may move items (the Board's drag hint is for them). */
+  readonly editable: boolean;
 }
 
 const VIEWS = [
@@ -447,7 +451,7 @@ export const ViewRow = ({
             </WorkMenu>
             <DensitySwitch className="max-phone:hidden" />
           </>
-        ) : (
+        ) : !toolbar.editable ? null : (
           <span className="inline-flex items-center gap-1-5 text-meta text-ink-tertiary max-phone:hidden">
             <WorkGlyph name="grip" size="sm" />
             {t('projects.toolbar.dragHint')}

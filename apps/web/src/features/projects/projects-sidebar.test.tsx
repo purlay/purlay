@@ -357,6 +357,64 @@ describe('projects’ sidebar', () => {
     ).toEqual(['Bahar kataloğu', 'Yaz kampanyası']);
   });
 
+  test('more archived than a page: Show more asks for the next page after the last, and the list holds both, by name', async () => {
+    const asked: unknown[] = [];
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projects: (_workspace, query) => {
+          asked.push(query);
+          return Promise.resolve(
+            query?.before === undefined
+              ? { data: [anArchived(1, 'Yaz kampanyası')], nextCursor: anArchived(1, '').id }
+              : { data: [anArchived(2, 'Bahar kataloğu')], nextCursor: null },
+          );
+        },
+      }),
+    );
+    await settle();
+    await person().click(within(sidebarOf(view)).getByRole('button', { name: /^Archived/ }));
+    await settle();
+    await person().click(within(sidebarOf(view)).getByRole('button', { name: 'Show more' }));
+    await settle();
+    expect(asked).toEqual([{ archived: true }, { archived: true, before: anArchived(1, '').id }]);
+    const archived = view.container.querySelector('#projects-sidebar-archived');
+    expect(
+      [...(archived?.querySelectorAll('li') ?? [])].map((row) => row.textContent.trim()),
+    ).toEqual(['Bahar kataloğu', 'Yaz kampanyası']);
+    expect(within(sidebarOf(view)).queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  test('archived projects that cannot load say so where they stand, and Retry asks again', async () => {
+    let down = true;
+    let asked = 0;
+    const view = await visit(
+      '/w/acme/projects',
+      serving(['chat', 'projects'], {
+        projects: () => {
+          asked += 1;
+          return down
+            ? Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'down'))
+            : Promise.resolve({ data: [anArchived(1, 'Yaz kampanyası')], nextCursor: null });
+        },
+      }),
+    );
+    await settle();
+    await person().click(within(sidebarOf(view)).getByRole('button', { name: /^Archived/ }));
+    await settle();
+    const archived = view.container.querySelector<HTMLElement>('#projects-sidebar-archived');
+    if (archived === null) throw new Error('no archived section');
+    expect(archived.textContent).toContain('The projects could not be loaded.');
+    const before = asked;
+    down = false;
+    await person().click(within(archived).getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(asked).toBe(before + 1);
+    expect([...archived.querySelectorAll('li')].map((row) => row.textContent.trim())).toEqual([
+      'Yaz kampanyası',
+    ]);
+  });
+
   test('with no archived project, the open section says so', async () => {
     const view = await visit(
       '/w/acme/projects',

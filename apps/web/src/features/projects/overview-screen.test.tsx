@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type { MeResponse, ProjectOverview } from '@purlay/types';
+import type { MeResponse, ProjectOverview, WorkItem } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -557,6 +557,67 @@ describe('a project the find opened', () => {
     const card = within(view.getByRole('main')).getByRole('region', { name: 'Opened project' });
     expect(card.textContent).toContain('This project is not in use');
     expect(rowsOf(view)).toHaveLength(6);
+  });
+});
+
+describe('an item a link opened on the Overview', () => {
+  const ITEM = '0199155c-7101-7b7f-8c11-2a4d3f9e1b70';
+  const anItem = (projectId: string | null): WorkItem => ({
+    id: ITEM,
+    title: 'Depo B sayım listesi',
+    body: '',
+    state: 'open',
+    assigneeId: null,
+    createdBy: IDS.alice,
+    createdAt: '2026-11-09T11:00:00.000Z',
+    updatedAt: '2026-11-09T11:00:00.000Z',
+    updatedBy: IDS.alice,
+    projectId,
+    typeId: null,
+    statusId: null,
+    parentId: null,
+    number: projectId === null ? null : 4,
+    priority: 'none',
+    commentCount: 0,
+    depth: 1,
+    startsOn: null,
+    dueOn: null,
+    estimateMinutes: null,
+    remainingMinutes: null,
+    completedAt: null,
+  });
+  const openedItem = (view: View): HTMLElement =>
+    within(view.getByRole('main')).getByRole('region', { name: /Opened item/ });
+
+  test('is shown above the table with the project it is in, whose row is marked; Close goes back to the Overview', async () => {
+    const view = await visit(
+      `/w/acme/projects?item=${ITEM}`,
+      serving({ workItem: () => Promise.resolve(anItem(id(3))) }),
+    );
+    await settle();
+    const section = openedItem(view);
+    expect(section.textContent).toContain('Depo B sayım listesi');
+    expect(section.textContent).toContain('Yıl sonu sayımı');
+    // Its project's row is marked as the one the find opened would be.
+    expect(openedRow(view).querySelector('[data-project-name]')?.textContent).toBe(
+      'Yıl sonu sayımı',
+    );
+    await person().click(within(section).getByRole('button', { name: 'Close' }));
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    expect(
+      within(view.getByRole('main')).queryByRole('region', { name: /Opened item/ }),
+    ).toBeNull();
+  });
+
+  test('with no project in use, a project the find opened is still said, above the empty state', async () => {
+    const view = await visit(
+      `/w/acme/projects?project=${id(77)}`,
+      serving({
+        projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [], people: [] }),
+      }),
+    );
+    const card = within(view.getByRole('main')).getByRole('region', { name: 'Opened project' });
+    expect(card.textContent).toContain('This project is not in use');
   });
 });
 

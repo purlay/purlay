@@ -192,6 +192,10 @@ test.describe('work inside a project', () => {
         response.request().method() === 'PATCH',
     );
     await stage.getByRole('button', { name: 'Close stage' }).click();
+    // Closing asks first, with how many items are open (G0 M1).
+    const asking = page.getByRole('dialog', { name: 'Close “Plan”?' });
+    await expect(asking).toContainText('2 items in it are still open.');
+    await asking.getByRole('button', { name: 'Close stage' }).click();
     expect((await refused).status()).toBe(409);
     const reason = page
       .getByRole('main')
@@ -241,7 +245,9 @@ test.describe('work inside a project', () => {
     const doneKey = ((await done.textContent()) ?? '').trim().slice(-1);
     expect(doneKey).toMatch(/^[1-9]$/);
     await page.keyboard.press(doneKey);
-    await expect(itemRow(page, 'Raf montajı')).toContainText('Finish its sub-items first.');
+    await expect(itemRow(page, 'Raf montajı')).toContainText(
+      /-\d+ can’t be done yet: 1 sub-item is open\./,
+    );
     await expect(status).toHaveAccessibleName('Status of Raf montajı: Not started');
     expect(await seen(page)).toEqual([
       'Status of Raf montajı: Not started',

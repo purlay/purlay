@@ -55,6 +55,7 @@ import {
   WorkMenuSeparator,
 } from '../parts/work-menu';
 import {
+  addContainerWords,
   isContainer,
   isWork,
   stageProgress,
@@ -439,12 +440,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     setStage(stage, 'open');
   };
   const container = stageType(work.project);
-  const addStageLabel =
-    container === undefined
-      ? ''
-      : container.glyph === 'stage'
-        ? t('projects.work.addStage')
-        : t('projects.work.addContainer', { type: container.name });
+  const addStageLabel = container === undefined ? '' : addContainerWords(t, locale, container);
 
   // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data
   // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
@@ -898,11 +894,27 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         open={deleting}
         onOpenChange={setDeleting}
         title={t('projects.list.deleteMany', { count: selected.size })}
-        description={t('projects.list.deleteManyBody')}
+        // Their sub-items are named only where one of them has any (G0 minor 9).
+        description={t(
+          [...selected].some((each) => (tree.children.get(each)?.length ?? 0) > 0)
+            ? 'projects.list.deleteManyBody'
+            : 'projects.list.deleteManyBodyPlain',
+        )}
         confirmLabel={t('projects.list.delete')}
         confirmGlyph="delete"
         onConfirm={() => {
           const ids = [...selected];
+          // Focus goes to the first row after the deleted ones that stays, else the last before them (G0 minor 9): never to the
+          // page's start.
+          const gone = (line: Line): boolean =>
+            (line.kind === 'item' || line.kind === 'stage') &&
+            (selected.has(line.item.id) ||
+              (line.item.parentId !== null && selected.has(line.item.parentId)));
+          const at = lines.findIndex(gone);
+          const stays = (line: Line | undefined): line is Line & { kind: 'item' | 'stage' } =>
+            line !== undefined && (line.kind === 'item' || line.kind === 'stage') && !gone(line);
+          const next =
+            lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
           void Promise.allSettled(ids.map((id) => api.deleteWorkItem(workspace.id, id))).then(
             async (results) => {
               const failed = results.find((result) => result.status === 'rejected');
@@ -911,6 +923,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
               }
               setChosen(new Set());
               await refresh();
+              if (next !== undefined) latest.current.work.focusItem.current?.(next.item.id);
             },
           );
         }}
@@ -1163,11 +1176,13 @@ const RowBody = memo(function RowBody({
             <Assignee work={work} item={item} named={false} />
           </span>
         </span>
-        {opened ? null : (
+        {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11). */}
+        {opened || noted?.refused === true ? null : (
           <div
             role="group"
             aria-label={t('projects.list.quick')}
-            className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-phone:hidden"
+            // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
+            className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
           >
             <WorkIconButton
               glyph="arrow-right"

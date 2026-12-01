@@ -62,6 +62,21 @@ export const stageType = (project: ProjectDetail): ProjectDetail['types'][number
   project.types.find((type) => type.contains && type.glyph === 'stage') ??
   project.types.find((type) => type.contains);
 
+/**
+ * The words of the button that adds the project's container: Add stage, or Add {type} for an epic or a milestone, the type's
+ * name lower-cased mid-sentence where the language writes it so (English: "Add epic"; Turkish keeps "Epik ekle").
+ */
+export const addContainerWords = (
+  t: Translate,
+  locale: string,
+  type: Pick<ProjectDetail['types'][number], 'glyph' | 'name'>,
+): string =>
+  type.glyph === 'stage'
+    ? t('projects.work.addStage')
+    : t('projects.work.addContainer', {
+        type: locale.startsWith('en') ? type.name.toLocaleLowerCase('en') : type.name,
+      });
+
 /** Whether an item is a container — a stage, an epic, a milestone: a gate only the lead or an admin closes. */
 export const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
   project.types.find((type) => type.id === item.typeId)?.contains === true;

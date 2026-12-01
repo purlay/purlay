@@ -2301,6 +2301,8 @@ export const tr = {
   'projects.list.clearSelection': 'Seçimi temizle',
   'projects.list.deleteMany': { other: '{count} iş silinsin mi?' },
   'projects.list.deleteManyBody': 'Alt işleri de birlikte silinir. Bu geri alınamaz.',
+  'projects.list.deleteManyBodyPlain': 'Bu geri alınamaz.',
+  'projects.work.itemMissing': 'Bu iş bu projede yok. Silinmiş ya da taşınmış olabilir.',
   'projects.list.deleteFailed': 'Bazı işler silinemedi.',
   'projects.list.daysOverdue': { other: '{count} gün gecikti' },
   'projects.list.emptyTitle': '{name} projesinde henüz iş yok',

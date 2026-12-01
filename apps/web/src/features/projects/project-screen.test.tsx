@@ -495,9 +495,15 @@ describe('the List', () => {
     await settle();
     expect(world.updated.at(-1)?.request).toMatchObject({ assigneeId: IDS.alice });
     await person().click(bar.getByRole('button', { name: 'Delete' }));
-    await person().click(await world.view.findByRole('button', { name: /^Delete$/ }));
+    // Neither has sub-items: the question does not speak of any (G0 minor 9).
+    const asking = await world.view.findByRole('dialog');
+    expect(asking.textContent).toContain('This cannot be undone.');
+    expect(asking.textContent).not.toContain('sub-items');
+    await person().click(within(asking).getByRole('button', { name: /^Delete$/ }));
     await settle();
     expect(world.deleted.toSorted()).toEqual([id(3), id(6)].toSorted());
+    // The keyboard carries on from the row after the first one deleted, not from the page's start.
+    expect(document.activeElement?.textContent).toContain('Tadilat firması seçimi');
     await leave(world);
   });
 
@@ -588,7 +594,36 @@ describe('New item and Add stage', () => {
     const world = await open({ project: plain, items: [] });
     expect(within(world.main()).getByText(/^Add the first item\. Health/)).toBeDefined();
     expect(within(world.main()).queryByRole('button', { name: 'Add stage' })).toBeNull();
+    // Without stages, the List ungrouped is grouped by nothing, not by stage (G0 minor 19).
+    expect(within(world.main()).getByRole('button', { name: /^Group/ }).textContent).toBe(
+      'GroupNone',
+    );
     await leave(world);
+  });
+
+  test('an epic project’s button says Add epic, the type lower-cased mid-sentence (G0 minor 20)', async () => {
+    const epics = {
+      ...PROJECT,
+      types: [
+        { id: STAGE, name: 'Epic', position: 0, glyph: 'epic' as const, contains: true },
+        must(PROJECT.types[1]),
+      ],
+    };
+    const world = await open({ project: epics, items: [] });
+    expect(within(world.main()).getByRole('button', { name: 'Add epic' })).toBeDefined();
+    await leave(world);
+  });
+
+  test('an address naming an item the project does not hold says so and lets it go; an unknown view is put right (G0 minor 16)', async () => {
+    const world = await open({ path: `?item=${id(555)}` });
+    expect(
+      world.view.getByText('That item isn’t in this project. It may have been deleted or moved.'),
+    ).toBeDefined();
+    expect(world.here()).not.toContain('item=');
+    await leave(world);
+    const view = await open({ path: '?view=timeline' });
+    expect(view.here()).not.toContain('view=');
+    await leave(view);
   });
 
   test('the palette’s New item lands with ?new=item: the add row opens and the address forgets it', async () => {
@@ -1198,7 +1233,7 @@ describe('a project whose container is not a stage', () => {
     };
     const world = await open({ project: epics, items: [] });
     const main = within(world.main());
-    expect(main.getByRole('button', { name: 'Add Epic' })).toBeDefined();
+    expect(main.getByRole('button', { name: 'Add epic' })).toBeDefined();
     await person().click(must(main.getAllByRole('button', { name: 'New item' }).at(-1)));
     await settle();
     expect(main.getByRole('button', { name: 'Type of the new item: Task' })).toBeDefined();
@@ -1426,7 +1461,7 @@ describe('the List’s other shapes', () => {
     await leave(world);
   });
 
-  test('a project whose container is an epic offers Add Epic after its last one', async () => {
+  test('a project whose container is an epic offers Add epic after its last one', async () => {
     const epics = {
       ...PROJECT,
       types: [
@@ -1436,7 +1471,7 @@ describe('the List’s other shapes', () => {
     };
     const world = await open({ project: epics });
     expect(
-      within(world.main()).getAllByRole('button', { name: 'Add Epic' }).length,
+      within(world.main()).getAllByRole('button', { name: 'Add epic' }).length,
     ).toBeGreaterThan(0);
     await leave(world);
   });

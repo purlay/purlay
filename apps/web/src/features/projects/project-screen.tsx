@@ -48,6 +48,7 @@ import { WorkButton } from './parts/work-button';
 import { ProjectHead, ViewRow } from './project-head';
 import { useProjectSnapshot } from './project-store';
 import {
+  addContainerWords,
   isWork,
   itemsShown,
   overdueWork,
@@ -345,9 +346,10 @@ const ProjectScreen = ({
 }: {
   readonly params: { readonly slug: string; readonly projectId: string };
 }): React.JSX.Element => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
   const { navigate, search, pathname } = useRoute();
+  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const client = useQueryClient();
   const today = useToday();
@@ -588,6 +590,24 @@ const ProjectScreen = ({
     if (firstType !== undefined) setAdding(firstType.id);
   }, [asked, shape, firstType, go]);
 
+  // An address naming an item this project does not hold, or a view it does not have, says so and is put right (G0 minor 16),
+  // rather than opening nothing and showing the List as if it had been asked for.
+  const missing =
+    openId !== null && allItems !== undefined && !allItems.some((each) => each.id === openId);
+  const namedView = new URLSearchParams(search).get(VIEW_PARAM);
+  const unknownView = namedView !== null && !PROJECT_VIEWS.some((each) => each.id === namedView);
+  useEffect(() => {
+    if (!missing && !unknownView) return;
+    if (missing) show({ tone: 'error', message: t('projects.work.itemMissing') });
+    go(
+      {
+        ...(missing ? { [ITEM_PARAM]: null } : {}),
+        ...(unknownView ? { [VIEW_PARAM]: null } : {}),
+      },
+      true,
+    );
+  }, [missing, unknownView, show, t, go]);
+
   const closePanel = useCallback((): void => {
     const was = openId;
     go({ [ITEM_PARAM]: null });
@@ -651,11 +671,7 @@ const ProjectScreen = ({
       ? 'projects.list.emptyBodyItems'
       : 'projects.list.emptyBody';
   const addContainerLabel =
-    containerType === undefined
-      ? null
-      : containerType.glyph === 'stage'
-        ? t('projects.work.addStage')
-        : t('projects.work.addContainer', { type: containerType.name });
+    containerType === undefined ? null : addContainerWords(t, locale, containerType);
 
   return (
     <WorkPage
@@ -663,7 +679,7 @@ const ProjectScreen = ({
       fill
       overlays={
         <>
-          {openId !== null && work !== null && (
+          {openId !== null && work !== null && !missing && (
             <Suspense fallback={null}>
               <ItemPanel key={openId} itemId={openId} work={work} onClose={closePanel} />
             </Suspense>
@@ -697,6 +713,7 @@ const ProjectScreen = ({
           toolbar={{
             view: view.id === 'board' ? 'board' : 'list',
             editable: rights.edit,
+            staged: stageType(shape) !== undefined,
             query,
             onQuery: setQuery,
             only,

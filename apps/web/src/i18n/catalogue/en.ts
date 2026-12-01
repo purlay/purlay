@@ -2338,6 +2338,9 @@ export const en = {
   'projects.list.clearSelection': 'Clear selection',
   'projects.list.deleteMany': { one: 'Delete {count} item?', other: 'Delete {count} items?' },
   'projects.list.deleteManyBody': 'Their sub-items are deleted with them. This cannot be undone.',
+  'projects.list.deleteManyBodyPlain': 'This cannot be undone.',
+  'projects.work.itemMissing':
+    'That item isn’t in this project. It may have been deleted or moved.',
   'projects.list.deleteFailed': 'Some items were not deleted.',
   'projects.list.daysOverdue': { one: '{count} day overdue', other: '{count} days overdue' },
   'projects.list.emptyTitle': '{name} has no items yet',

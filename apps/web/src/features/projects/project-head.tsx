@@ -6,6 +6,7 @@
  * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
  * M7 and is not drawn; Share copies the project's address, the only sharing there is.
  */
+import { useMemo, useRef } from 'react';
 import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
@@ -36,6 +37,13 @@ import { GROUPINGS, SORTS } from './views/project-views';
 
 const metaLabel = 'text-ink-tertiary';
 
+/** The people items are assigned to, in the order their first item comes. */
+const assigneesOf = (items: readonly SnapshotItem[]): string[] => {
+  const seen = new Set<string>();
+  for (const item of items) if (item.assigneeId !== null) seen.add(item.assigneeId);
+  return [...seen];
+};
+
 /** Up to four faces of the people with items in the project, then how many more. */
 const People = ({
   items,
@@ -45,13 +53,24 @@ const People = ({
   readonly members: readonly WorkspaceMember[];
 }): React.JSX.Element | null => {
   const { t, format } = useI18n();
-  const ids = [
-    ...new Set(items.flatMap((item) => (item.assigneeId === null ? [] : [item.assigneeId]))),
-  ];
-  const people = ids.flatMap((id) => {
-    const user = members.find((member) => member.user.id === id)?.user;
-    return user === undefined ? [] : [user];
-  });
+  // Read on every change of an item at 5 000 items: one pass, the same list kept while nobody's items changed hands, so the
+  // faces are not looked up again for a status change (D-369).
+  const kept = useRef<readonly string[]>([]);
+  const ids = useMemo(() => {
+    const next = assigneesOf(items);
+    const same =
+      next.length === kept.current.length && next.every((id, at) => id === kept.current[at]);
+    if (!same) kept.current = next;
+    return kept.current;
+  }, [items]);
+  const people = useMemo(
+    () =>
+      ids.flatMap((id) => {
+        const user = members.find((member) => member.user.id === id)?.user;
+        return user === undefined ? [] : [user];
+      }),
+    [ids, members],
+  );
   if (people.length === 0) return null;
   const more = people.length - 4;
   return (
@@ -227,31 +246,19 @@ export interface Toolbar {
   readonly onNewItem?: () => void;
   /** Whether the person may move items (the Board's drag hint is for them). */
   readonly editable: boolean;
+  /** Whether the project has stages (a container type): without, the List ungrouped is no grouping, not "Stage". */
+  readonly staged: boolean;
 }
 
 const VIEWS = [
   { id: 'list', glyph: 'list', label: 'projects.view.list' },
   { id: 'board', glyph: 'board', label: 'projects.view.board' },
 ] as const satisfies readonly { id: string; glyph: WorkGlyphName; label: PlainKey }[];
+/** The views still to come, shown greyed with their tip; off a phone's row, where they would push the two that work out of it. */
 const SOON = [
-  {
-    glyph: 'timeline',
-    label: 'projects.view.timeline',
-    tip: 'projects.view.timelineSoon',
-    narrow: false,
-  },
-  {
-    glyph: 'calendar',
-    label: 'projects.view.calendar',
-    tip: 'projects.view.calendarSoon',
-    narrow: true,
-  },
-] as const satisfies readonly {
-  glyph: WorkGlyphName;
-  label: PlainKey;
-  tip: PlainKey;
-  narrow: boolean;
-}[];
+  { glyph: 'timeline', label: 'projects.view.timeline', tip: 'projects.view.timelineSoon' },
+  { glyph: 'calendar', label: 'projects.view.calendar', tip: 'projects.view.calendarSoon' },
+] as const satisfies readonly { glyph: WorkGlyphName; label: PlainKey; tip: PlainKey }[];
 
 /** The group menu's choices: the stages' tree (no grouping) first, then the product's groupings across levels. */
 const GROUP_CHOICES: readonly {
@@ -267,9 +274,11 @@ const GROUP_CHOICES: readonly {
   })),
 ];
 
-const groupWord = (grouping: TreeGrouping | null): PlainKey =>
+const groupWord = (grouping: TreeGrouping | null, staged: boolean): PlainKey =>
   grouping === null || grouping === 'stage'
-    ? 'projects.toolbar.groupStage'
+    ? staged
+      ? 'projects.toolbar.groupStage'
+      : 'projects.work.group.none'
     : `projects.work.group.${grouping}`;
 
 export const ViewRow = ({
@@ -286,7 +295,7 @@ export const ViewRow = ({
       <div
         role="tablist"
         aria-label={t('projects.views.label')}
-        className="inline-flex shrink-0 gap-0-5 rounded-lg bg-surface-well p-0-75"
+        className="inline-flex max-w-full shrink-0 gap-0-5 overflow-x-auto rounded-lg bg-surface-well p-0-75"
       >
         {VIEWS.map((each) => (
           <button
@@ -315,7 +324,7 @@ export const ViewRow = ({
               aria-disabled="true"
               className={cn(
                 'inline-flex h-small cursor-default items-center gap-1-5 rounded-segment px-3 text-control text-ink-faint',
-                each.narrow && 'max-phone:hidden',
+                'max-phone:hidden',
               )}
             >
               <WorkGlyph name={each.glyph} />
@@ -405,7 +414,7 @@ export const ViewRow = ({
                 <WorkButton glyph="group" className="max-phone:hidden">
                   {t('projects.toolbar.group')}
                   <span className="font-normal text-ink-tertiary">
-                    {t(groupWord(toolbar.grouping))}
+                    {t(groupWord(toolbar.grouping, toolbar.staged))}
                   </span>
                 </WorkButton>
               }
@@ -420,7 +429,7 @@ export const ViewRow = ({
                     toolbar.onGrouping(choice.value);
                   }}
                 >
-                  {t(choice.label)}
+                  {t(choice.value === null ? groupWord(null, toolbar.staged) : choice.label)}
                 </WorkMenuChoice>
               ))}
             </WorkMenu>

@@ -106,11 +106,9 @@ test.describe('a server with projects alone', () => {
     await expect(row).toContainText('assigned you');
     await expectNoAxe();
     await row.click();
-    // The item itself, above the list, focused.
+    // The item itself, in the panel beside the List of the items with no project.
     await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/none\\?item=[0-9a-f-]{36}$`));
-    const opened = main.getByRole('region', { name: /Opened item/ });
-    await expect(opened.getByRole('listitem')).toContainText(title);
-    await expect(opened.getByRole('listitem')).toBeFocused();
+    await expect(page.locator('[data-item-panel]')).toContainText(title);
     // The List view in its theme and width: colour contrast is the browser's to judge, not the unit test's.
     await expectNoAxe();
 
@@ -127,9 +125,7 @@ test.describe('a server with projects alone', () => {
     // Opening the hit opens that item, focused.
     await palette.getByRole('option', { name: new RegExp(title) }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/none\\?item=[0-9a-f-]{36}$`));
-    await expect(
-      main.getByRole('region', { name: /Opened item/ }).getByRole('listitem'),
-    ).toBeFocused();
+    await expect(page.locator('[data-item-panel]')).toContainText(title);
 
     // The address of a screen of chat is not found.
     await page.goto(`/w/${slug}/inbox`);

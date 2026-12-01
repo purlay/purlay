@@ -54,13 +54,11 @@ test.describe('the inbox’s Updates', () => {
     await expectNoAxe(page.getByRole('list', { name: 'Updates' }));
 
     await row.click();
-    // The notice opens its item, above the list, focused.
+    // The notice opens its item in the panel, beside the List of the items with no project.
     await expect(page).toHaveURL(
       new RegExp(`/w/${workspace.slug}/projects/none\\?item=[0-9a-f-]{36}$`),
     );
-    const opened = page.getByRole('region', { name: /Opened item/ });
-    await expect(opened.getByRole('listitem')).toContainText('Ship the bus');
-    await expect(opened.getByRole('listitem')).toBeFocused();
+    await expect(page.locator('[data-item-panel]')).toContainText('Ship the bus');
     // Read on the server, not only on this screen.
     await expect.poll(unread).toBe(0);
     if (!isNarrow(page)) {

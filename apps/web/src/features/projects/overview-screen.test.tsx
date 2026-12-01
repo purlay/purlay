@@ -412,6 +412,44 @@ describe('the reason', () => {
       expect(why?.getAttribute('title')).toBe(why?.textContent ?? null);
     }
   });
+
+  test('is reached whole without a pointer: the row’s description, and unclamped while the row has the keyboard’s focus', async () => {
+    const view = await visit();
+    for (const row of rowsOf(view)) {
+      const why = within(row).getAllByRole('cell').at(-1)?.firstElementChild;
+      const described = row.getAttribute('aria-describedby');
+      expect(described).not.toBeNull();
+      expect(view.container.ownerDocument.getElementById(described ?? '')).toBe(why ?? null);
+      expect(row.className).toContain('group');
+      expect(why?.className ?? '').toContain('group-focus-visible:line-clamp-none');
+    }
+  });
+});
+
+describe('the lead', () => {
+  test('is named from what the overview tells when the members list leaves them out, as a guest’s does', async () => {
+    const lead = { id: id(90), username: 'ayse', displayName: 'Ayşe Yılmaz', avatarUrl: null };
+    const [first] = ROWS;
+    if (first === undefined) throw new Error('no row');
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () =>
+          Promise.resolve({
+            ...OVERVIEW,
+            rows: [{ ...first, leadId: lead.id }],
+            people: [lead],
+          }),
+      }),
+    );
+    const [row] = rowsOf(view);
+    expect(
+      within(row ?? document.body)
+        .getByRole('img')
+        .getAttribute('aria-label'),
+    ).toBe('Ayşe Yılmaz');
+    expect(cellsOf(row ?? document.body)[3]).not.toBe('Former member');
+  });
 });
 
 describe('a filter and a project the find opened', () => {

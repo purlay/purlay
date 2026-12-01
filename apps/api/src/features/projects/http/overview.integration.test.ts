@@ -697,12 +697,12 @@ describe('integration: the overview', () => {
       await aLooseItem(db, w, { done: true });
       expect(await call(overviewPath(w), person(w, 'ada'))).toEqual({
         status: 200,
-        body: { rows: [], noProjectCount: 3, myOpenCount: 0 },
+        body: { rows: [], noProjectCount: 3, myOpenCount: 0, people: [] },
       });
       const bare = await aWorkspace(db, { bea: 'owner' });
       expect(await call(overviewPath(bare), person(bare, 'bea'))).toEqual({
         status: 200,
-        body: { rows: [], noProjectCount: 0, myOpenCount: 0 },
+        body: { rows: [], noProjectCount: 0, myOpenCount: 0, people: [] },
       });
     });
   });
@@ -719,6 +719,7 @@ describe('integration: the overview', () => {
         rows: [],
         noProjectCount: 0,
         myOpenCount: 0,
+        people: [],
       });
       expect(refusal(await call(overviewPath(w), person(other, 'olga')))).toEqual({
         status: 404,

@@ -5,7 +5,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { defineFact, type FactDeclaration } from './fact-declaration';
 import { PAGE_LIMIT, PushLocale } from './api';
-import { FromClient, Timestamp, Uuid } from './models';
+import { FromClient, Timestamp, User, Uuid } from './models';
 import { PROJECT_KEY_PATTERN, WORK_ITEM_KEY_PATTERN } from './projects-keys';
 
 /**
@@ -545,6 +545,13 @@ export const ProjectDetail = /* @__PURE__ */ Type.Object({
   types: /* @__PURE__ */ Type.Array(ProjectType),
   statuses: /* @__PURE__ */ Type.Array(ProjectStatus),
   itemCounts: ProjectItemCounts,
+  /**
+   * The current members the project names (its lead, its items' assignees, makers and last changers, its comments' authors),
+   * told to whoever sees the project: a guest's members list holds only the people of their conversations, and a name is
+   * no secret once the project shows the id. One who left is not here, and reads as a former member. Sent by every server
+   * that has it; absent from an older one.
+   */
+  people: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(User)),
 });
 export type ProjectDetail = Static<typeof ProjectDetail>;
 
@@ -742,6 +749,8 @@ export const ProjectOverview = /* @__PURE__ */ Type.Object({
   noProjectCount: /* @__PURE__ */ Type.Integer(),
   /** The caller's open work, in no project or in one in use: a container given to them is not counted. */
   myOpenCount: /* @__PURE__ */ Type.Integer(),
+  /** The rows' leads who are current members, by name, as `ProjectDetail.people` tells them; absent from an older server. */
+  people: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(User)),
 });
 export type ProjectOverview = Static<typeof ProjectOverview>;
 

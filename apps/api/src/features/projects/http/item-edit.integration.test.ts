@@ -1,6 +1,7 @@
 /**
  * An item's start and estimate set by a change, a change made against an item somebody else changed meanwhile refused rather
- * than laid over theirs (design §6.25), and a guest let into projects reading them and changing nothing (§6.7: a guest sees).
+ * than laid over theirs (design §6.25), and a guest let into projects reading them and changing nothing (§6.7: a guest sees),
+ * the people a project names told by name to whoever sees it, a guest whose directory holds only their conversations too.
  *
  * @needs-modules projects
  */
@@ -9,6 +10,7 @@ import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/d
 import {
   ESTIMATE_MAX_MINUTES,
   type ProjectDetail,
+  type ProjectOverview,
   type UserRole,
   type WorkItem,
   type WorkItemComment,
@@ -267,6 +269,80 @@ describe('integration: a guest let into projects (design §6.7)', () => {
 
       // Following an item is the guest's own subscription, not a change of it.
       expect((await call('PUT', `${w.items}/${item.id}/follow`, umit)).status).toBe(200);
+    });
+  });
+});
+
+describe('integration: the people a project names', () => {
+  test('are told by name to whoever sees it, a guest who shares no conversation with them too; one who left is not', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, {
+        ada: 'owner',
+        bob: 'member',
+        cem: 'member',
+        dila: 'member',
+        eda: 'member',
+        umit: 'member',
+      });
+      const [ada, bob, cem, dila, eda, umit] = ['ada', 'bob', 'cem', 'dila', 'eda', 'umit'].map(
+        (name) => person(w, name),
+      ) as [SignedInUser, SignedInUser, SignedInUser, SignedInUser, SignedInUser, SignedInUser];
+      await asGuest(db, w, 'umit', ['chat', 'projects']);
+      // The members list a guest reads is their conversations' people: none here.
+      const members = await call('GET', `/api/workspaces/${w.id}/members`, umit);
+      expect(members.status).toBe(200);
+      expect(
+        (members.body as { user: { id: string } }[]).map((member) => member.user.id),
+      ).not.toContain(bob.userId);
+
+      // Bob leads, Cem is given an item, Dila made one, Ada commented; Eda is in the workspace and named nowhere.
+      const project = (
+        await call('POST', w.projects, ada, {
+          templateId: 'simple-list',
+          name: 'İzmir',
+          leadId: bob.userId,
+        })
+      ).body as ProjectDetail;
+      const item = (
+        await call('POST', w.items, dila, {
+          title: 'Salon',
+          projectId: project.id,
+          assigneeId: cem.userId,
+        })
+      ).body as WorkItem;
+      await call('POST', `${w.items}/${item.id}/comments`, ada, { body: 'Merhaba' });
+
+      const detail = (await call('GET', `${w.projects}/${project.id}`, umit)).body as ProjectDetail;
+      const byId = new Map((detail.people ?? []).map((user) => [user.id, user.displayName]));
+      const named = [ada, bob, cem, dila].map((who) => who.userId);
+      expect([...byId.keys()].sort()).toEqual([...named].sort());
+      const stored = await db
+        .selectFrom('users')
+        .select(['id', 'display_name'])
+        .where('id', 'in', named)
+        .execute();
+      for (const row of stored) expect(byId.get(row.id)).toBe(row.display_name);
+      expect(byId.has(eda.userId)).toBe(false);
+
+      const overview = (
+        await call(
+          'GET',
+          `/api/workspaces/${w.id}/project-overview?today=${NOW.toISOString().slice(0, 10)}`,
+          umit,
+        )
+      ).body as ProjectOverview;
+      expect(overview.rows[0]?.leadId).toBe(bob.userId);
+      expect((overview.people ?? []).map((user) => user.id)).toEqual([bob.userId]);
+
+      // Bob leaves: his id stays on the project, his name is no longer told, so he reads as a former member.
+      await db
+        .deleteFrom('workspace_members')
+        .where('workspace_id', '=', w.id)
+        .where('user_id', '=', bob.userId)
+        .execute();
+      const after = (await call('GET', `${w.projects}/${project.id}`, umit)).body as ProjectDetail;
+      expect((after.people ?? []).map((user) => user.id)).not.toContain(bob.userId);
     });
   });
 });

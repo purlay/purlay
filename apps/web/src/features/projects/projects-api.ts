@@ -6,6 +6,7 @@
  * A project is made in the language the person reads Purlay in: the client names it (`locale`), since the person's choice
  * lives in this browser (`i18n/locale.ts`) and the server would otherwise copy a template's words in its own guess.
  */
+import type { User, WorkspaceMember } from '@purlay/types';
 import { createProjectsApi, type ProjectsApi } from '../../data/endpoints/projects';
 import { useApiSource } from '../../data/api-provider';
 import type { Http } from '../../data/http';
@@ -53,3 +54,19 @@ export const useProjectsApi = (): ProjectsApi => {
  * be refused.
  */
 export const useCanEditProjects = (): boolean => useWorkspace().access.kind !== 'guest';
+
+/**
+ * The people a screen names, by id: the workspace's members as the person's members list has them, and those a project's
+ * answers tell (`ProjectDetail.people`, `ProjectOverview.people`), which a guest's members list leaves out since it holds only
+ * the people of their conversations. `undefined` while the members load: a former member is not yet known to be one. An id
+ * in neither is a former member.
+ */
+export const knownPeople = (
+  members: readonly WorkspaceMember[] | undefined,
+  told: readonly User[] | undefined,
+): readonly User[] | undefined => {
+  if (members === undefined) return undefined;
+  const users = members.map((member) => member.user);
+  const known = new Set(users.map((user) => user.id));
+  return [...users, ...(told ?? []).filter((user) => !known.has(user.id))];
+};

@@ -11,6 +11,7 @@ import {
   type ProjectOverview,
   type PushLocale,
   type StageFacts,
+  type User,
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
@@ -240,6 +241,35 @@ const sidebarCounts = async (
 };
 
 /**
+ * The rows' leads who are current members, by name (`ProjectOverview.people`): a guest's members list holds only the people of
+ * their conversations, and the Lead column names them all. One statement, whatever the number of projects.
+ */
+const leadsOf = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  projects: readonly { readonly lead_id: string | null }[],
+): Promise<User[]> => {
+  const leadIds = [
+    ...new Set(projects.flatMap((project) => (project.lead_id === null ? [] : [project.lead_id]))),
+  ];
+  if (leadIds.length === 0) return [];
+  return await executor
+    .selectFrom('users')
+    .innerJoin('workspace_members', 'workspace_members.user_id', 'users.id')
+    .select([
+      'users.id',
+      'users.username',
+      'users.display_name as displayName',
+      'users.avatar_url as avatarUrl',
+    ])
+    .where('workspace_members.workspace_id', '=', context.workspaceId)
+    .where('users.deleted_at', 'is', null)
+    .where('users.id', 'in', leadIds)
+    .orderBy('users.id')
+    .execute();
+};
+
+/**
  * Every project in use with its health and why, against `today`, the viewer's own date (`today.ts`), in the overview's
  * order. A fixed number of statements, whatever the number of projects: the overview is one answer, not pages.
  */
@@ -282,5 +312,6 @@ export const overviewOf = async (
   return {
     rows: orderOverview(rows, await languageOf(executor, context.userId)),
     ...(await sidebarCounts(executor, context)),
+    people: await leadsOf(executor, context, projects),
   };
 };

@@ -29,6 +29,7 @@ import {
   type PutProjectStatusesRequest,
   type PutProjectTypesRequest,
   type UpdateProjectRequest,
+  type User,
 } from '@purlay/types';
 import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
@@ -182,11 +183,50 @@ const itemCountsOf = async (
   };
 };
 
+/**
+ * The current members the project names, by name (`ProjectDetail.people`): its lead, its items' assignees, makers and last
+ * changers, its comments' authors. One statement over the project's items; an account erased or a person who left is not
+ * among them.
+ */
+const peopleOf = async (executor: ProjectsDb, projectId: string): Promise<User[]> => {
+  const itemsOfProject = executor.selectFrom('work_items').where('project_id', '=', projectId);
+  const named = executor
+    .selectFrom('projects')
+    .select('lead_id as id')
+    .where('id', '=', projectId)
+    .union(itemsOfProject.select('assignee_id as id'))
+    .union(itemsOfProject.select('created_by as id'))
+    .union(itemsOfProject.select('updated_by as id'))
+    .union(
+      executor
+        .selectFrom('work_item_comments')
+        .innerJoin('work_items', 'work_items.id', 'work_item_comments.item_id')
+        .select('work_item_comments.author_id as id')
+        .where('work_items.project_id', '=', projectId),
+    );
+  return await executor
+    .selectFrom('users')
+    .innerJoin('workspace_members', 'workspace_members.user_id', 'users.id')
+    .innerJoin('projects', 'projects.workspace_id', 'workspace_members.workspace_id')
+    .select([
+      'users.id',
+      'users.username',
+      'users.display_name as displayName',
+      'users.avatar_url as avatarUrl',
+    ])
+    .where('projects.id', '=', projectId)
+    .where('users.deleted_at', 'is', null)
+    .where('users.id', 'in', named.$castTo<{ id: string }>())
+    .orderBy('users.id')
+    .execute();
+};
+
 const detailOf = async (executor: ProjectsDb, row: ProjectRow): Promise<ProjectDetail> => ({
   ...toProject(row),
   types: await typesOf(executor, row.id),
   statuses: await statusesOf(executor, row.id),
   itemCounts: await itemCountsOf(executor, row.id),
+  people: await peopleOf(executor, row.id),
 });
 
 /** What the trail says of a project: who, what, which one, and for a change from what to what — never its name. */

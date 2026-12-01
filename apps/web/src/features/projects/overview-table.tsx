@@ -13,8 +13,8 @@
  *
  * A chunk of its own: only the Overview with projects in use asks for it.
  */
-import { useEffect, useRef, useState } from 'react';
-import type { OverviewRow, WorkspaceMember } from '@purlay/types';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { OverviewRow, User } from '@purlay/types';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { PROJECT_PARAM } from '../../router/project-addresses';
@@ -29,6 +29,8 @@ import { useDensity } from './parts/density';
 import { Face } from './parts/face';
 import { HEALTH_HUE, HealthPill } from './parts/health-pill';
 import { HealthGlyph, Pill } from './parts/pill';
+import { useProjectOverview } from './overview-query';
+import { knownPeople } from './projects-api';
 import { WorkGlyph } from './parts/work-glyph';
 import { useToday } from './today';
 
@@ -43,18 +45,18 @@ export const healthIn = (search: string): Health | null => {
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
 const Lead = ({
   leadId,
-  members,
+  people,
 }: {
   readonly leadId: string | null;
-  readonly members: readonly WorkspaceMember[] | undefined;
+  readonly people: readonly User[] | undefined;
 }): React.JSX.Element => {
   const { t } = useI18n();
   if (leadId === null) {
     return <span className="text-ink-tertiary">{t('projects.overview.lead.none')}</span>;
   }
   // While the members load, a former member is not yet known to be one.
-  if (members === undefined) return <span className="text-ink-tertiary">…</span>;
-  const lead = members.find((member) => member.user.id === leadId)?.user;
+  if (people === undefined) return <span className="text-ink-tertiary">…</span>;
+  const lead = people.find((user) => user.id === leadId);
   if (lead === undefined) {
     return <span className="text-ink-tertiary">{t('projects.overview.lead.former')}</span>;
   }
@@ -88,13 +90,13 @@ const stageLine = (t: ReturnType<typeof useI18n>['t'], row: OverviewRow): string
 
 const ProjectRow = ({
   row,
-  members,
+  people,
   tabStop,
   opened,
   onFocusRow,
 }: {
   readonly row: OverviewRow;
-  readonly members: readonly WorkspaceMember[] | undefined;
+  readonly people: readonly User[] | undefined;
   readonly tabStop: boolean;
   readonly opened: boolean;
   readonly onFocusRow: () => void;
@@ -103,6 +105,7 @@ const ProjectRow = ({
   const today = useToday();
   const density = useDensity();
   const reason = reasonWords(t, locale, row);
+  const reasonId = useId();
   const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
   const dueLine = dueWords(t, row, today);
   const overdue = row.health !== 'done' && row.dueOn !== null && row.dueOn < today;
@@ -118,6 +121,7 @@ const ProjectRow = ({
       data-project-row=""
       tabIndex={tabStop ? 0 : -1}
       aria-current={opened ? 'true' : undefined}
+      aria-describedby={reasonId}
       onFocus={onFocusRow}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('a') !== null) return;
@@ -129,7 +133,7 @@ const ProjectRow = ({
         navigate(to);
       }}
       className={cn(
-        'cursor-pointer transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
+        'group cursor-pointer transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
         opened && 'bg-table-selected hover:bg-table-selected-hover',
       )}
     >
@@ -169,7 +173,7 @@ const ProjectRow = ({
         </div>
       </td>
       <td className={cell}>
-        <Lead leadId={row.leadId} members={members} />
+        <Lead leadId={row.leadId} people={people} />
       </td>
       <td className={cell}>
         <div className="tabular-nums text-ink">
@@ -186,11 +190,15 @@ const ProjectRow = ({
         </div>
       </td>
       <td className={cell}>
-        {/* The reason is what the screen is for: two lines, the rest a tip away. */}
+        {/*
+          The reason is what the screen is for: two lines, and the whole of it while the row has the keyboard's focus or the
+          pointer, and as the row's description to a screen reader.
+        */}
         <span
+          id={reasonId}
           title={reason}
           className={cn(
-            'line-clamp-2 text-note',
+            'line-clamp-2 text-note group-hover:line-clamp-none group-focus-visible:line-clamp-none',
             reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
           )}
         >
@@ -204,24 +212,21 @@ const ProjectRow = ({
 /** A project on a phone (approved design ≤720): its name and health, the reason, then its due date, lead and open items. */
 const ProjectCard = ({
   row,
-  members,
+  people,
 }: {
   readonly row: OverviewRow;
-  readonly members: readonly WorkspaceMember[] | undefined;
+  readonly people: readonly User[] | undefined;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
-  const lead =
-    row.leadId === null
-      ? undefined
-      : members?.find((member) => member.user.id === row.leadId)?.user;
+  const lead = row.leadId === null ? undefined : people?.find((user) => user.id === row.leadId);
   const reason = reasonWords(t, locale, row);
   return (
     <Link
       to="project"
       params={{ slug: workspace.slug, projectId: row.projectId }}
       data-project-card=""
-      className="block w-full border-b-hairline border-table-divider py-3-5 text-left first:border-t-hairline"
+      className="group block w-full border-b-hairline border-table-divider py-3-5 text-left first:border-t-hairline"
     >
       <span className="flex items-start gap-3">
         <span className="line-clamp-2 min-w-0 flex-1 text-row font-medium text-ink">
@@ -231,7 +236,7 @@ const ProjectCard = ({
       </span>
       <span
         className={cn(
-          'mt-2 line-clamp-2 text-note',
+          'mt-2 line-clamp-2 text-note group-focus-visible:line-clamp-none',
           reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
         )}
       >
@@ -391,7 +396,8 @@ const OverviewTable = ({
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { search, navigate } = useRoute();
-  const members = useMembers(workspace.id).data;
+  const overview = useProjectOverview();
+  const people = knownPeople(useMembers(workspace.id).data, overview.data?.people);
   const table = useRef<HTMLTableElement>(null);
   const opened = rows.find((row) => row.projectId === openedId);
   // The filter wins: a project the find opened is marked when it is among the rows the health shows, never shown in spite of it.
@@ -510,7 +516,7 @@ const OverviewTable = ({
                     <ProjectRow
                       key={row.projectId}
                       row={row}
-                      members={members}
+                      people={people}
                       tabStop={row.projectId === tabStopId}
                       opened={row.projectId === openedId}
                       onFocusRow={() => {
@@ -536,7 +542,7 @@ const OverviewTable = ({
                 </div>
                 {!folded(group.health) &&
                   group.rows.map((row) => (
-                    <ProjectCard key={row.projectId} row={row} members={members} />
+                    <ProjectCard key={row.projectId} row={row} people={people} />
                   ))}
               </div>
             ))}

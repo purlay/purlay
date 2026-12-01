@@ -33,6 +33,7 @@ import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { useCanEditProjects, useProjectsApi } from './projects-api';
 import { characters } from './work-item-text';
+import { peopleMatching } from './person-match';
 import { Face } from './parts/face';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
@@ -45,42 +46,15 @@ const FORMAT_CHARACTER = /\p{Cf}/u;
 const TYPING_MENTION = /(?:^|\s)@([^\s@]{0,40})$/u;
 const SUGGESTIONS_MAX = 6;
 
-/** A name as a search compares it: no case, no marks, Turkish dotless and dotted i alike. */
-const foldName = (name: string): string =>
-  name.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
-
 /**
- * The members offered for what was typed after `@`, best first: a name starting with it as typed (Turkish case, so `ça` is
- * Çağla), then one starting with it once marks are folded, then a later word of the name or the username starting with it,
- * then a name or username only holding it; members keep their order within each rank.
+ * The members offered for what was typed after `@`, best first (`personMatchRank`, as the assignee picker finds them); members
+ * keep their order within each rank.
  */
 export const rankedMembers = (
   members: readonly WorkspaceMember[],
   typed: string,
-): readonly WorkspaceMember[] => {
-  const exact = typed.toLocaleLowerCase('tr');
-  const folded = foldName(typed);
-  const rankOf = (member: WorkspaceMember): number => {
-    const name = member.user.displayName;
-    const foldedName = foldName(name);
-    const username = foldName(member.user.username);
-    if (name.toLocaleLowerCase('tr').startsWith(exact)) return 0;
-    if (foldedName.startsWith(folded)) return 1;
-    if (
-      foldedName.split(/\s+/u).some((word) => word.startsWith(folded)) ||
-      username.startsWith(folded)
-    )
-      return 2;
-    if (foldedName.includes(folded) || username.includes(folded)) return 3;
-    return -1;
-  };
-  return members
-    .map((member, at) => ({ member, at, rank: rankOf(member) }))
-    .filter((each) => each.rank >= 0)
-    .sort((a, b) => a.rank - b.rank || a.at - b.at)
-    .slice(0, SUGGESTIONS_MAX)
-    .map((each) => each.member);
-};
+): readonly WorkspaceMember[] =>
+  peopleMatching(members, typed, (member) => member.user).slice(0, SUGGESTIONS_MAX);
 
 interface Picked {
   readonly id: string;

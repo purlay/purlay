@@ -678,10 +678,12 @@ describe('its properties', () => {
     await person().click(view.getByRole('menuitemradio', { name: /To do/ }));
     await settle();
     await person().click(panel.getByRole('button', { name: /Zeynep Kaya/ }));
-    await person().click(view.getByRole('menuitemradio', { name: 'Nobody' }));
+    await person().click(await view.findByRole('option', { name: 'Nobody' }));
     await settle();
     await person().click(panel.getByRole('button', { name: 'Nobody' }));
-    await person().click(view.getByRole('menuitemradio', { name: /Ayşe Yılmaz/ }));
+    // The picker finds by typed letters, Turkish i's alike, and Enter takes the first found.
+    await view.findByRole('combobox', { name: 'Assignee' });
+    await person().keyboard('ayş{Enter}');
     await settle();
     expect(asked).toEqual([
       { status: DONE, expectedUpdatedAt: SEEN_AT },

@@ -8,10 +8,12 @@ import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from '../../../ui/cn';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
-const contentClasses =
+/** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`). */
+export const workMenuContentClasses =
   'work-type z-popover min-w-menu rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
-const itemClasses =
+/** A 32px row of the menu, for a picker's options. */
+export const workMenuItemClasses =
   'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal outline-none data-[highlighted]:bg-table-hover data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint max-narrow:h-touch';
 
 /** A key at the end of an item, as the design draws its kbd: 18px, a well, 11px words. */
@@ -53,7 +55,7 @@ export const WorkMenu = ({
     <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
     <RadixMenu.Portal>
       <RadixMenu.Content
-        className={contentClasses}
+        className={workMenuContentClasses}
         align={align}
         side={side}
         sideOffset={4}
@@ -88,7 +90,7 @@ export const WorkMenuItem = ({
   children,
 }: WorkMenuItemProps): React.JSX.Element => (
   <RadixMenu.Item
-    className={cn(itemClasses, danger ? 'text-pill-red-ink' : 'text-ink')}
+    className={cn(workMenuItemClasses, danger ? 'text-pill-red-ink' : 'text-ink')}
     onSelect={onSelect}
     disabled={disabled}
   >
@@ -122,7 +124,7 @@ export const WorkMenuChoice = ({
     onSelect={onSelect}
     disabled={disabled}
     role="menuitemradio"
-    className={cn(itemClasses, 'text-ink')}
+    className={cn(workMenuItemClasses, 'text-ink')}
   >
     {mark}
     <span className="min-w-0 flex-1 truncate">{children}</span>

@@ -1,0 +1,237 @@
+/**
+ * Whom an item is given to (G0 M6): the menu's card with a field to type in, so a team of fifty is found by a few letters as
+ * a team of five is. Everything the comment's `@` finds it finds (`person-match.ts`: `ış`, `IŞ` and `is` are all Işıl).
+ *
+ * - **In order**: the person themself first, then everyone by name in the reader's language; the project's lead is marked.
+ * - **Only who can be given work**: a guest only reads projects (design §6.7) and a former member is gone, so neither is a
+ *   choice. One already holding the item is still shown, checked, so the field says who it is and No one clears it.
+ * - **Keys**: the field holds the focus; the arrows walk the choices, Enter takes one, Escape closes back to the trigger.
+ *   A combobox over a listbox, the active choice named by `aria-activedescendant`.
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useEffect, useId, useMemo, useState } from 'react';
+import type { User, WorkspaceMember } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { compareText } from '../../../lib/collation';
+import { cn } from '../../../ui/cn';
+import { peopleMatching } from '../person-match';
+import { Face } from './face';
+import { WorkGlyph } from './work-glyph';
+import { workMenuContentClasses, workMenuItemClasses } from './work-menu';
+
+/** The people an item may be given to: current members who are not guests, the person themself first, then by name. */
+export const assignableMembers = (
+  members: readonly WorkspaceMember[],
+  meId: string,
+): readonly WorkspaceMember[] =>
+  members
+    .filter((member) => member.accessKind !== 'guest')
+    .sort((a, b) =>
+      a.user.id === meId
+        ? -1
+        : b.user.id === meId
+          ? 1
+          : compareText(a.user.displayName, b.user.displayName),
+    );
+
+/** One row of the list: No one, the person holding it who is not a choice, or a member. */
+type Choice =
+  | { readonly kind: 'nobody' }
+  | { readonly kind: 'holder'; readonly user: User; readonly guest: boolean }
+  | { readonly kind: 'member'; readonly user: User };
+
+interface PersonPickerProps {
+  /** What is chosen: the menu's name and the field's. */
+  readonly label: string;
+  readonly trigger: React.ReactElement;
+  readonly members: readonly WorkspaceMember[];
+  readonly meId: string;
+  readonly leadId: string | null;
+  /** Who holds it now; null is no one. */
+  readonly value: string | null;
+  /** Everyone the screen can name, so one holding it who is no longer a choice is still named. */
+  readonly people: readonly User[];
+  readonly onChange: (userId: string | null) => void;
+}
+
+export const PersonPicker = ({
+  label,
+  trigger,
+  members,
+  meId,
+  leadId,
+  value,
+  people,
+  onChange,
+}: PersonPickerProps): React.JSX.Element => {
+  const { t } = useI18n();
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [active, setActive] = useState(0);
+
+  const choices = useMemo((): readonly Choice[] => {
+    const assignable = assignableMembers(members, meId);
+    const query = typed.trim();
+    const found = query === '' ? assignable : peopleMatching(assignable, query, (m) => m.user);
+    const listed: Choice[] = found.map((member) => ({ kind: 'member', user: member.user }));
+    const holderIsChoice = value === null || assignable.some((m) => m.user.id === value);
+    if (query !== '') return listed;
+    const head: Choice[] = [{ kind: 'nobody' }];
+    if (!holderIsChoice) {
+      const holder = people.find((person) => person.id === value);
+      if (holder !== undefined)
+        head.push({
+          kind: 'holder',
+          user: holder,
+          guest: members.some((m) => m.user.id === value && m.accessKind === 'guest'),
+        });
+    }
+    return [...head, ...listed];
+  }, [members, meId, typed, value, people]);
+
+  const close = (): void => {
+    setOpen(false);
+  };
+  const take = (choice: Choice): void => {
+    if (choice.kind === 'nobody') onChange(null);
+    else if (choice.kind === 'member') onChange(choice.user.id);
+    close();
+  };
+  const optionId = (at: number): string => `${listId}-${String(at)}`;
+  const shown = Math.min(active, Math.max(choices.length - 1, 0));
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    const last = choices.length - 1;
+    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
+    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
+    else if (event.key === 'Home') setActive(0);
+    else if (event.key === 'End') setActive(last);
+    else if (event.key === 'Enter') {
+      const choice = choices[shown];
+      if (choice !== undefined) take(choice);
+    } else return;
+    event.preventDefault();
+  };
+  // The active choice stays in sight as the arrows walk a long list (jsdom draws no layout, so it may lack the call).
+  useEffect(() => {
+    if (!open) return;
+    const option = document.getElementById(optionId(shown));
+    if (typeof option?.scrollIntoView === 'function') option.scrollIntoView({ block: 'nearest' });
+  }, [open, shown]);
+
+  const checkedOf = (choice: Choice): boolean =>
+    choice.kind === 'nobody' ? value === null : choice.user.id === value;
+
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setTyped('');
+        setActive(0);
+      }}
+    >
+      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          side="bottom"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={label}
+          className={cn(workMenuContentClasses, 'flex flex-col')}
+        >
+          <input
+            type="text"
+            role="combobox"
+            aria-label={label}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={choices.length === 0 ? undefined : optionId(shown)}
+            placeholder={t('projects.picker.find')}
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setActive(0);
+            }}
+            onKeyDown={onKeyDown}
+            className="mb-1 h-control w-full rounded-md bg-transparent px-2-5 text-control text-ink outline-none placeholder:text-ink-tertiary"
+          />
+          <div className="mx-1-5 mb-1 h-hair bg-table-divider" />
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={label}
+            className="m-0 max-h-palette-list list-none overflow-y-auto p-0"
+          >
+            {choices.map((choice, at) => {
+              const checked = checkedOf(choice);
+              return (
+                <li
+                  key={choice.kind === 'nobody' ? 'nobody' : `${choice.kind}-${choice.user.id}`}
+                  id={optionId(at)}
+                  role="option"
+                  aria-selected={checked}
+                  aria-disabled={choice.kind === 'holder' ? true : undefined}
+                  data-highlighted={at === shown ? '' : undefined}
+                  onPointerMove={() => {
+                    if (at !== shown) setActive(at);
+                  }}
+                  // The field keeps the focus: a press chooses without taking it.
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  onClick={() => {
+                    take(choice);
+                  }}
+                  className={cn(
+                    workMenuItemClasses,
+                    'text-ink',
+                    choice.kind === 'holder' && 'cursor-default',
+                  )}
+                >
+                  {choice.kind === 'nobody' ? (
+                    <WorkGlyph name="user" className="text-ink-tertiary" />
+                  ) : (
+                    <Face
+                      name={choice.user.displayName}
+                      username={choice.user.username}
+                      size="sm"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">
+                    {choice.kind === 'nobody'
+                      ? t('projects.items.nobody')
+                      : choice.user.displayName}
+                    {choice.kind !== 'nobody' && choice.user.id === meId ? (
+                      <span className="text-ink-tertiary"> {t('sidebar.you')}</span>
+                    ) : null}
+                  </span>
+                  {choice.kind === 'holder' ? (
+                    <span className="shrink-0 text-pill-small text-ink-tertiary">
+                      {t(choice.guest ? 'projects.picker.guest' : 'projects.picker.former')}
+                    </span>
+                  ) : choice.kind === 'member' && choice.user.id === leadId ? (
+                    <span className="shrink-0 text-pill-small text-ink-tertiary">
+                      {t('projects.picker.lead')}
+                    </span>
+                  ) : null}
+                  {checked ? <WorkGlyph name="check" className="text-accent-text" /> : null}
+                </li>
+              );
+            })}
+          </ul>
+          {choices.length === 0 ? (
+            <p role="status" className="m-0 px-2-5 py-1-5 text-control text-ink-tertiary">
+              {t('projects.picker.none')}
+            </p>
+          ) : null}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};

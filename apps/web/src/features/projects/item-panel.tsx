@@ -39,6 +39,7 @@ import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useCopier } from '../content/content-ports';
+import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf, type ConflictField } from './conflict';
 import { estimateParts, readEstimate } from './estimate';
@@ -61,6 +62,7 @@ import { shortDay, daysFrom } from './health-words';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
 import { allowedParents, branchOf, refusalWords } from './project-work';
 import { knownPeople, useCanEditProjects, useProjectsApi } from './projects-api';
+import { PersonPicker } from './parts/person-picker';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import type { ProjectWork } from './views/project-views';
 
@@ -826,6 +828,7 @@ const ItemPanel = ({
   // A guest, or anyone in an archived project, sees the item without what would change it (the server refuses a guest).
   const canEdit = useCanEditProjects() && work.project.archivedAt === null;
   const canDelete = useCanDelete();
+  const { user } = useSession();
   const copy = useCopier();
   const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
@@ -1117,41 +1120,22 @@ const ItemPanel = ({
           </Prop>
           <Prop glyph="user" label={t('projects.panel.assignee')}>
             {canEdit ? (
-              <WorkMenu
+              <PersonPicker
                 label={t('projects.panel.assignee')}
+                members={work.members}
+                meId={user.id}
+                leadId={work.project.leadId}
+                value={row.assigneeId}
+                people={people}
+                onChange={(assigneeId) => {
+                  if (assigneeId !== row.assigneeId) change(row, { assigneeId }, { assigneeId });
+                }}
                 trigger={
                   <button type="button" className={propButtonClasses}>
                     {assigneeWords}
                   </button>
                 }
-              >
-                <WorkMenuChoice
-                  checked={row.assigneeId === null}
-                  onSelect={() => {
-                    change(row, { assigneeId: null }, { assigneeId: null });
-                  }}
-                >
-                  {t('projects.items.nobody')}
-                </WorkMenuChoice>
-                {work.members.map((member) => (
-                  <WorkMenuChoice
-                    key={member.user.id}
-                    checked={row.assigneeId === member.user.id}
-                    mark={
-                      <Face
-                        name={member.user.displayName}
-                        username={member.user.username}
-                        size="sm"
-                      />
-                    }
-                    onSelect={() => {
-                      change(row, { assigneeId: member.user.id }, { assigneeId: member.user.id });
-                    }}
-                  >
-                    {member.user.displayName}
-                  </WorkMenuChoice>
-                ))}
-              </WorkMenu>
+              />
             ) : (
               <span className="inline-flex items-center gap-2">{assigneeWords}</span>
             )}

@@ -290,11 +290,11 @@
   --shadow-face-ring: 0 0 0 2px #111113;
   --shadow-open-row: inset 2px 0 0 0 #2563eb;
   --shadow-selected-template: 0 0 0 1px #2563eb;
-  --shadow-field-focus: 0 0 0 3px rgba(37, 99, 235, 0.22);
-  --shadow-input-focus: 0 0 0 3px rgba(37, 99, 235, 0.2);
-  --shadow-comment-focus: 0 0 0 3px rgba(37, 99, 235, 0.18);
-  --shadow-title-focus: 0 0 0 1.5px #2563eb;
-  --shadow-title-focus-inset: inset 0 0 0 1.5px #2563eb;
+  --shadow-field-focus: inset 0 0 0 1px #6f8fe8;
+  --shadow-input-focus: inset 0 0 0 1px #6f8fe8;
+  --shadow-comment-focus: inset 0 0 0 1px #6f8fe8;
+  --shadow-title-focus: inset 0 0 0 2px #6f8fe8;
+  --shadow-title-focus-inset: inset 0 0 0 2px #6f8fe8;
   --shadow-pill-hover: inset 0 0 0 1px currentcolor;
 }
 
@@ -441,11 +441,11 @@
   --shadow-face-ring: 0 0 0 2px #ffffff;
   --shadow-open-row: inset 2px 0 0 0 #2563eb;
   --shadow-selected-template: 0 0 0 1px #2563eb;
-  --shadow-field-focus: 0 0 0 3px rgba(37, 99, 235, 0.22);
-  --shadow-input-focus: 0 0 0 3px rgba(37, 99, 235, 0.2);
-  --shadow-comment-focus: 0 0 0 3px rgba(37, 99, 235, 0.18);
-  --shadow-title-focus: 0 0 0 1.5px #2563eb;
-  --shadow-title-focus-inset: inset 0 0 0 1.5px #2563eb;
+  --shadow-field-focus: inset 0 0 0 1px #2563eb;
+  --shadow-input-focus: inset 0 0 0 1px #2563eb;
+  --shadow-comment-focus: inset 0 0 0 1px #2563eb;
+  --shadow-title-focus: inset 0 0 0 2px #2563eb;
+  --shadow-title-focus-inset: inset 0 0 0 2px #2563eb;
   --shadow-pill-hover: inset 0 0 0 1px currentcolor;
 }
 
@@ -592,11 +592,11 @@
   --shadow-face-ring: 0 0 0 2px #111113;
   --shadow-open-row: inset 2px 0 0 0 #2563eb;
   --shadow-selected-template: 0 0 0 1px #2563eb;
-  --shadow-field-focus: 0 0 0 3px rgba(37, 99, 235, 0.22);
-  --shadow-input-focus: 0 0 0 3px rgba(37, 99, 235, 0.2);
-  --shadow-comment-focus: 0 0 0 3px rgba(37, 99, 235, 0.18);
-  --shadow-title-focus: 0 0 0 1.5px #2563eb;
-  --shadow-title-focus-inset: inset 0 0 0 1.5px #2563eb;
+  --shadow-field-focus: inset 0 0 0 1px #6f8fe8;
+  --shadow-input-focus: inset 0 0 0 1px #6f8fe8;
+  --shadow-comment-focus: inset 0 0 0 1px #6f8fe8;
+  --shadow-title-focus: inset 0 0 0 2px #6f8fe8;
+  --shadow-title-focus-inset: inset 0 0 0 2px #6f8fe8;
   --shadow-pill-hover: inset 0 0 0 1px currentcolor;
 }
 

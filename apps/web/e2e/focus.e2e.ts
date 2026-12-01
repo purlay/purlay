@@ -157,8 +157,18 @@ test.describe('focus', () => {
             'a[href], button, input, textarea, select, [tabindex]',
           ),
         ];
+        // The ring's own colour where the element sits: Projects' surfaces, the rail and the left menu among them, name
+        // their own (`work-type`), so each element is held to the ring of the place it is in.
+        const ringWhere = (element: HTMLElement): string => {
+          const place = document.createElement('span');
+          place.style.color = 'var(--focus-ring)';
+          (element.parentElement ?? document.body).append(place);
+          const colour = getComputedStyle(place).color;
+          place.remove();
+          return colour;
+        };
         const stray = stops
-          .filter((element) => getComputedStyle(element).outlineColor !== expected)
+          .filter((element) => getComputedStyle(element).outlineColor !== ringWhere(element))
           .map(
             (element) =>
               `${element.tagName.toLowerCase()} ${getComputedStyle(element).outlineColor}`,

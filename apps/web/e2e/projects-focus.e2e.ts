@@ -1,0 +1,168 @@
+/**
+ * Projects' focus (owner, 2026-12-01; `UX.md` §7), as a browser computes it, in the light and the dark theme:
+ *
+ * - a button reached from the keyboard draws a crisp solid 2px outline 2px from it and adds no shadow, and a button
+ *   pressed with the mouse draws none;
+ * - a place to type draws no outline at all: its border turns the focus colour and an inset of one more pixel thickens it,
+ *   a shadow with no blur and no spread outward;
+ * - both hold 3:1 against the ground they are drawn on.
+ */
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { makeProject, projectReady } from './projects-world';
+import { isNarrow, shellReady, uniqueName } from './support';
+
+const THEMES = ['light', 'dark'] as const;
+type Theme = (typeof THEMES)[number];
+const NON_TEXT = 3;
+
+const setTheme = async (page: Page, theme: Theme): Promise<void> => {
+  await page.evaluate((chosen) => {
+    document.documentElement.dataset['theme'] = chosen;
+  }, theme);
+  await page.waitForTimeout(250);
+};
+
+interface Drawn {
+  readonly outlineStyle: string;
+  readonly outlineWidth: string;
+  readonly outlineOffset: string;
+  readonly outlineColor: string;
+  readonly boxShadow: string;
+  readonly borderColor: string;
+  readonly ground: string;
+}
+
+/** What the focused element draws, and the first opaque ground behind it. */
+const drawnByFocused = (page: Page): Promise<Drawn | null> =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement) || element === document.body) return null;
+    const style = getComputedStyle(element);
+    let ground = 'rgb(255, 255, 255)';
+    for (let at: Element | null = element.parentElement; at !== null; at = at.parentElement) {
+      const fill = getComputedStyle(at).backgroundColor;
+      if (fill !== 'transparent' && !fill.startsWith('rgba(0, 0, 0, 0)')) {
+        ground = fill;
+        break;
+      }
+    }
+    return {
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth,
+      outlineOffset: style.outlineOffset,
+      outlineColor: style.outlineColor,
+      boxShadow: style.boxShadow,
+      borderColor: style.borderTopColor,
+      ground,
+    };
+  });
+
+const channels = (colour: string): readonly number[] => {
+  const found = /rgba?\(([^)]+)\)/.exec(colour);
+  if (found === null) throw new Error(`not a colour: ${colour}`);
+  return (found[1] ?? '').split(',').map((part) => Number.parseFloat(part));
+};
+const luminance = (colour: string): number => {
+  const [r = 0, g = 0, b = 0] = channels(colour).map((value) => {
+    const unit = value / 255;
+    return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (one: string, two: string): number => {
+  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
+  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+};
+
+/** Every layer of a computed `box-shadow`: inset or not, and its four lengths. */
+const shadowLayers = (shadow: string): readonly { inset: boolean; lengths: readonly number[] }[] =>
+  shadow === 'none'
+    ? []
+    : shadow.split(/,(?![^(]*\))/).map((layer) => ({
+        inset: layer.includes('inset'),
+        lengths: [...layer.replace(/rgba?\([^)]*\)/, '').matchAll(/(-?[\d.]+)px/g)].map((match) =>
+          Number.parseFloat(match[1] ?? '0'),
+        ),
+      }));
+
+test.describe('projects focus', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(isNarrow(page), 'the focus does not depend on the width');
+  });
+
+  test('keyboard focus is a crisp outline, a click draws none, and a field thickens its own border', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const name = uniqueName('Odak deposu');
+    const made = await makeProject(
+      api('dogancan'),
+      { id: tenant.workspaceId, slug: tenant.slug },
+      name,
+      { leadId: tenant.userIds.dogancan },
+    );
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    await projectReady(page, name);
+
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+      const tab = page.getByRole('main').getByRole('tab').first();
+
+      // From the keyboard: the outline, crisp, outside, no glow.
+      await page.keyboard.press('Escape');
+      await tab.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForTimeout(300);
+      const keyed = await drawnByFocused(page);
+      expect(keyed, say('a tab took the keyboard’s focus')).not.toBeNull();
+      if (keyed === null) return;
+      expect(keyed.outlineStyle, say('the tab’s outline')).toBe('solid');
+      expect(keyed.outlineWidth, say('the outline’s width')).toBe('2px');
+      expect(Math.abs(Number.parseFloat(keyed.outlineOffset)), say('the outline’s gap')).toBe(2);
+      expect(
+        ratio(keyed.outlineColor, keyed.ground),
+        say('the outline against its ground'),
+      ).toBeGreaterThanOrEqual(NON_TEXT);
+
+      // With the mouse: nothing.
+      await tab.click();
+      const clicked = await drawnByFocused(page);
+      expect(clicked?.outlineStyle, say('no outline after a click')).toBe('none');
+      // The keyboard's focus adds no shadow: the tab draws the same one (its chosen state's) either way.
+      expect(keyed.boxShadow, say('no glow beside the outline')).toBe(clicked?.boxShadow);
+
+      // A place to type: no outline, its own border in the focus colour, one more pixel inside, no blur.
+      const search = page.getByRole('main').getByRole('searchbox').first();
+      await search.click();
+      // The border's colour and the inset ease in over the hover duration.
+      await page.waitForTimeout(300);
+      const field = await drawnByFocused(page);
+      expect(field, say('the search took the focus')).not.toBeNull();
+      if (field === null) return;
+      expect(field.outlineStyle, say('no outline on a field')).toBe('none');
+      const layers = shadowLayers(field.boxShadow);
+      expect(layers.length, say('the field’s focus edge')).toBeGreaterThan(0);
+      for (const layer of layers) {
+        expect(layer.inset, say('the edge is drawn inside')).toBe(true);
+        const [x = 0, y = 0, blur = 0, spread = 0] = layer.lengths;
+        expect([x, y, blur], say('no offset and no blur')).toEqual([0, 0, 0]);
+        expect(spread, say('one pixel more')).toBe(1);
+      }
+      expect(field.borderColor, say('the border is the focus colour')).toBe(field.outlineColor);
+      expect(
+        ratio(field.borderColor, field.ground),
+        say('the focused border against its ground'),
+      ).toBeGreaterThanOrEqual(NON_TEXT);
+      await page.keyboard.press('Escape');
+      await page.locator('body').click({ position: { x: 1, y: 1 } });
+    }
+  });
+});

@@ -169,6 +169,38 @@
   }
 
   /*
+   * Projects' focus, once for every control (owner, 2026-12-01; UX §7). Something pressed — a button, a row, a tab, a
+   * menu item, a switch, a box, a chip — shows a crisp 2px outline 2px outside it, only for the keyboard (the rule above
+   * keeps it off after a click), never a blur or a glow. A bordered button keeps the gap too; only the packed navigation
+   * columns and the rows of a scroller draw it inward (`focus-visible:-outline-offset-focus`), where outside it would spill
+   * onto a neighbour or be cut. A place to type draws no ring at all: its own border turns the accent and a pixel thicker
+   * (below and the `shadow-*-focus` tokens), so the field never grows and nothing floats around it.
+   */
+  .work-type .border-hairline:focus-visible:not(:where(nav, aside, [data-composer-card]) *) {
+    outline-offset: var(--size-focus-offset);
+  }
+  .work-type
+    :is(
+      input:not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='range'],
+        [type='button'],
+        [type='submit']
+      ),
+      textarea,
+      select,
+      [contenteditable]:not([contenteditable='false']),
+      [role='textbox'],
+      [role='searchbox']
+    ):focus-visible {
+    outline-style: none;
+  }
+  .work-type .border-hairline:is(input, textarea, select):focus {
+    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--focus-ring);
+  }
+
+  /*
    * Shiki paints code with its css-variables theme, which names a variable per kind of token.
    * Each is mapped to a syntax token here, and on every element that sets a theme (not only the
    * root), so highlighting follows whichever theme the code sits in — including the gallery's two
@@ -820,5 +852,35 @@
   }
   [data-pdf-text-layer] .markedContent {
     display: contents;
+  }
+}
+
+/*
+ * Outside the layers on purpose: a focused field's border is the focus colour whatever border utility the field names
+ * (`focus:border-accent` is the accent's darker blue, which in the dark theme sits beside the lighter focus inset as two
+ * blues). The box that draws the border for the field inside it (the comment box) follows its field. An invalid field keeps
+ * the error colour, thickened the same way. Under forced colours a shadow is not drawn, so the field takes a real outline.
+ */
+.work-type
+  :is(
+    input,
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false'])
+  ).border-hairline:focus,
+.work-type .border-hairline:has(> :is(textarea, input, [contenteditable]):focus) {
+  border-color: var(--focus-ring);
+}
+.work-type :is(input, textarea, select).border-hairline[aria-invalid='true'],
+.work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {
+  border-color: var(--pill-red-dot);
+}
+.work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--pill-red-dot);
+}
+@media (forced-colors: active) {
+  .work-type :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])):focus {
+    outline: var(--stroke-focus) solid Highlight;
+    outline-offset: calc(var(--stroke-focus) * -1);
   }
 }

@@ -6,7 +6,7 @@ dependencies, time and estimates, views) and are proposed as a second record ame
 marked **Call:**. Where a 2026-11-30 decision changes an earlier sentence, the sentence is rewritten and the new rule lives in
 §6.11–§6.25. **Amended 2026-12-01:** the owner approved the screens as built and required the approved design's interface **and
 functions** whole ("extras are allowed, nothing may be missing"), and took seven decisions (§3, rows 17–23); what they add is
-§6.27–§6.35, and each earlier sentence they change says so where it stands.
+§6.27–§6.36, and each earlier sentence they change says so where it stands.
 
 ## 1. Intent and why
 
@@ -1345,7 +1345,7 @@ extra in the product is allowed, nothing the design draws or does may be missing
 against the product (2026-12-01) found 131 elements: 78 present and faithful, 13 deviating, 40 missing in whole or part (20 in
 the web only, 1 in the server only, 19 in both). Everything missing is placed in the plan's milestones G1–G6; what the design
 does not draw (the Timeline and Calendar it marks "Soon", saved views, the critical path, the meeting view, workload, the
-portfolio timeline) keeps its place after them. Sections §6.28–§6.35 are the contracts the missing functions need.
+portfolio timeline) keeps its place after them. Sections §6.28–§6.36 are the contracts the missing functions need.
 
 - **Call:** an element the prototype draws without a handler (an inert button) is still a requirement; its function is the one
   its label and §5/§7 of the design's own specification say, and where neither says, the Call below names it and the owner
@@ -1358,7 +1358,7 @@ portfolio timeline) keeps its place after them. Sections §6.28–§6.35 are the
   finish (no washed-out low-contrast grey, firmer selected and active states, sharper icons and borders, density). Its findings
   are measured; fixes are designed first as a new numbered version in the design archive (an earlier version is never
   overwritten), approved by the owner, applied and measured again. The owner found the approved look liked but soft on
-  2026-12-01, so the first such round runs on the current build before any new function (the plan's G0).
+  2026-12-01, so the first such round runs on the current build before any new function (the plan's G0a).
 - **Call:** a deviation that only adds (the product's composer with a type chooser, a Group by Assignee that works, Sort by
   Start and Title, Move to project) stays; a deviation that replaces what the design does is changed to the design or brought
   to the owner (§12).
@@ -1587,15 +1587,32 @@ The item's thread, **Create item…** from a message and status lines stay in th
 | `projects/0017_projects_links.sql` | `work_item_link_kind`, `work_item_links` and indexes (§6.18) | G2 |
 | `projects/0018_projects_time.sql` | `logged_minutes` and its check, `time_entry_source`, `time_entries`, `work_item_timers` (§6.18) | G3 |
 | main set, the number after `0138` | `workspace_permission_settings` (§6.30) | G3 |
-| `projects/0019_projects_item_events.sql` | `work_item_event_kind`, `work_item_events` (§6.32) | G4 |
+| `projects/0019_projects_workload_index.sql` | `-- purlay: no-transaction`: §6.18's workload index, with the dashboard's workload (§6.36) | G3 |
+| `projects/0020_projects_item_events.sql` | `work_item_event_kind`, `work_item_events` (§6.32) | G4 |
 | `chat/0023_record_conversations.sql` | as §6.9 and the plan's chat migration | G6 |
-| `projects/0020_projects_workload_index.sql` | `-- purlay: no-transaction`: §6.18's workload index | G7 |
 | `projects/0021_projects_saved_views.sql` | `saved_views` (§6.18) | G7 |
 
 Each is additive, carries its data hooks in the task that writes it, and is rehearsed with a backup, a restore and a compare; the
 numbers are taken one at a time and rechecked at each rebase. **The snapshot's contract grows three times** — `rank` (G1),
 links and the far items (G2), `loggedMinutes` (G3) — each a field added, never a meaning changed, each hashed into the
 validator, and each followed by the performance gate run again (§6.23).
+
+### 6.36 The Overview as a dashboard (the owner, 2026-12-01)
+
+The owner asked that the Overview be a **dashboard** the weekly meeting is run from, not only a table. Its design and its
+specification (the widgets and what each reads) are drawn in the design archive and approved by the owner before it is built;
+the grouped table of §6.5 stays as its **Table** view, one switch away (*Dashboard | Table*, kept in the address).
+
+- **Call: no widget without its data.** The dashboard ships with what the data says today — counts and filters, Needs attention
+  with the Why in a plain sentence (§6.4, §6.26), the health distribution, what is due in the next 14 days, the stage pipeline,
+  and a Weekly review mode with an export (§6.17's meeting view: finished since, due next week, newly late) — and gains each
+  other widget in the milestone that provides its data: blocked items with dependencies (G2) and their chains with health's
+  reasons (G5), workload per person with time (G3, §6.17's spreading), recent activity with item events (G4, §6.32). A widget
+  is never drawn empty or with invented numbers.
+- The dashboard reads `project-overview?detail=dashboard` (one bounded answer, grouped reads, conditional by `ETag`), timed on
+  §6.23's volume world from the task that writes it.
+- This brings forward the first draft's "portfolio" work: the meeting view becomes the Weekly review, workload's numbers a
+  widget; the Workload screen and the portfolio timeline stay with the planning views.
 
 ## 7. Migration of existing issues
 
@@ -1962,7 +1979,7 @@ widened, the meeting view, workload, the portfolio timeline); the chat link (ste
 tasks.
 
 **Amended 2026-12-01.** Work inside a project (M3) is built and its look approved. The order from here is the plan's: a polish
-round on the current build (G0); then the approved design whole — what the data already allows (G1), dependencies (G2), time
+round on the current build (G0a) and the Overview as a dashboard (G0b, §6.36); then the approved design whole — what the data already allows (G1), dependencies (G2), time
 (G3), My work and an item's history (G4), health that says why (G5), the conversation link and templates (G6); then the
 planning views beyond the design (G7), the rest of the chat link and Projects-only settings (G8), release readiness (G9). Each
 milestone ends with a polish round (§6.27) and a performance pass.

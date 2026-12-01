@@ -1,5 +1,7 @@
 # D-365. The shell's bound moves from 261 to 262 KB — builds on D-331, D-364
 
+*Amended by D-370: the shell's bound is gone; its size is reported.*
+
 **Decided under the owner's standing instruction to decide and proceed**, while building the projects module (D-364). The first
 page measured 260.80 KB gzipped on the commit before it and 262.42 KB after it, 1.42 KB over D-331's bound. What the shell
 carries of projects is what every screen's shared layers must: the work-item contract the data layer's client decodes, the

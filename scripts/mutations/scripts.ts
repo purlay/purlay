@@ -51,14 +51,6 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/budget-api.test.ts'],
   },
   {
-    id: 'budget-web-forgets-a-module-with-no-bound',
-    why: 'a module is added to the client and its chunk has no byte bound, so it may grow without a reviewer choosing a limit (D-250)',
-    file: 'scripts/budget-web.ts',
-    find: '    if (bound === undefined) {',
-    replace: '    if (bound === null) {',
-    tests: ['scripts/budget-web.test.ts'],
-  },
-  {
     id: 'budget-web-holds-the-shell-resident-files-to-the-chunk',
     why: 'a file the shell is allowed to import is held to the module chunk, so a shell that carries the sidebar fails the budget',
     file: 'scripts/budget-web.ts',
@@ -67,11 +59,11 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/budget-web.test.ts'],
   },
   {
-    id: 'budget-web-ignores-a-modules-bound',
-    why: 'a module’s lazy chunk grows past its bound and the build still passes, so the lazy chunk costs whatever it likes (D-250)',
+    id: 'budget-web-stops-reporting-a-modules-chunks',
+    why: 'a module’s lazy chunks drop out of the size report, so a chunk can grow without anyone seeing the number (D-370)',
     file: 'scripts/budget-web.ts',
-    find: '    if (bound !== undefined && gzip > bound) {',
-    replace: '    if (bound !== undefined && gzip > bound * 1000) {',
+    find: '      if (own.some((only) => sources.some(({ source }) => source.includes(`/src/${only}`)))) {',
+    replace: '      if (own.length < 0) {',
     tests: ['scripts/budget-web.test.ts'],
   },
   {

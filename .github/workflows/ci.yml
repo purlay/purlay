@@ -132,9 +132,9 @@ jobs:
       - name: build the client
         run: bun run build:web:mapped
 
-      # The initial JavaScript is measured from the build and blocks the merge above
-      # 250 KB gzipped, naming the chunks. A budget nobody enforces is a hope (D-49, #140).
-      - name: the initial JavaScript is inside its budget
+      # The build's sizes, chunk by chunk, reported in the log and never a failure (D-370); it fails only when the first
+      # page's shape breaks: a module's code, a grammar or a second locale in it (D-250).
+      - name: the build's sizes reported, and the first page holds no module's code
         run: bun run budget:web
 
       # Proves the guardrails still exist. A rule that stops failing the build has

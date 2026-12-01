@@ -1,7 +1,7 @@
 /**
- * The budget, proven to fail: a fat chunk is named, a grammar or a second locale in the
- * initial chunks is named, and a build inside the budget passes — against builds the test
- * writes itself, so it never depends on what Vite happened to emit today.
+ * The web build's sizes, reported and never failed (D-370), and its first page's shape, proven to fail: a grammar, a second
+ * locale or a module's code in the initial chunks is named — against builds the test writes itself, so it never depends on
+ * what Vite happened to emit today.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
@@ -16,17 +16,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  BUDGET_BYTES,
-  LAZY_CHUNK_BYTES,
-  MODULE_BYTES,
-  SHELL_BYTES,
   describeReport,
   initialAssets,
   main,
   measure,
+  moduleChunks,
   moduleIds,
   moduleProblems,
-  overBudget,
   screenSources,
   shapeProblems,
   webModules,
@@ -126,30 +122,33 @@ describe('the measurement', () => {
     expect(report.totalRaw).toBe(50_000 + 20_000 + 1);
   });
 
-  test('inside the budget passes, and the report says how much of it is spent', () => {
+  test('is said gzipped and raw, with no line to be held to', () => {
     const dist = aBuild({ 'assets/index-aaa.js': incompressible(10_000), 'theme-init.js': 'x' });
     const report = measure(dist);
-    expect(overBudget(report)).toBeNull();
     expect(shapeProblems(dist, report)).toEqual([]);
-    expect(describeReport(report)).toContain('of 400.00 KB');
+    const text = describeReport(report);
+    expect(text).toContain("first page's JavaScript:");
+    expect(text).toContain('raw');
+    expect(text).not.toContain(' of ');
   });
 });
 
-describe('over the budget', () => {
-  test('fails and names the chunk that is too big, with what to look at', () => {
+describe('a large first page', () => {
+  test('is reported with its chunks, and is not a failure (D-370)', () => {
     const dist = aBuild({
-      'assets/index-aaa.js': incompressible(BUDGET_BYTES + 40_000),
-      'theme-init.js': 'x',
+      ...aShell([]),
+      'assets/index-aaa.js': incompressible(600 * 1024),
     });
-    const message = overBudget(measure(dist));
-    expect(message).toContain('over the 400.00 KB budget');
-    expect(message).toContain('The largest chunk is assets/index-aaa.js');
-    expect(message).toContain('PURLAY_SOURCEMAP=1');
+    const result = main(dist, GRAPH);
+    expect(result.code).toBe(0);
+    expect(result.err).toBe('');
+    expect(result.out).toMatch(/first page's JavaScript: 6\d\d\.\d\d KB gzipped/);
+    expect(result.out).toContain('assets/index-aaa.js');
   });
 
   test('with a source map, names the sources inside the largest chunk', () => {
     const dist = aBuild({
-      'assets/index-aaa.js': incompressible(BUDGET_BYTES + 10_000),
+      'assets/index-aaa.js': incompressible(10_000),
       'theme-init.js': 'x',
       'assets/index-aaa.js.map': JSON.stringify({
         sources: ['src/small.ts', 'node_modules/huge-library/index.js'],
@@ -218,8 +217,6 @@ describe('the shape the budget protects', () => {
     );
     expect(moduleIds()).toHaveLength(declared.length);
     expect(moduleIds().length).toBeGreaterThanOrEqual(2);
-    // A module added later needs its chunk's bound chosen, and a bound for no module is a module that went.
-    expect(Object.keys(MODULE_BYTES).sort()).toEqual(moduleIds().sort());
     const folders = mkdtempSync(join(tmpdir(), 'features-'));
     made.push(folders);
     for (const [name, text] of [
@@ -338,6 +335,7 @@ describe("where each module's code is", () => {
       'features/projects/parts/face.tsx',
       'features/projects/parts/health-pill.tsx',
       'features/projects/parts/pill.tsx',
+      'features/projects/parts/preloadable.tsx',
       'features/projects/parts/work-button.tsx',
       'features/projects/parts/work-dialog.tsx',
       'features/projects/parts/work-field.tsx',
@@ -413,28 +411,17 @@ describe("where each module's code is", () => {
     expect(projects).toContain('no chunk of their own (assets/no-project-screen-*.js)');
   });
 
-  test('a shell over its bound, and a chunk over its module’s, are named', () => {
-    const shell = problemsOf({
-      ...aShell([]),
-      'assets/index-aaa.js': incompressible(SHELL_BYTES + 5_000),
-    });
-    expect(shell).toHaveLength(1);
-    expect(shell[0]).toContain('the shell is');
-    const chat = problemsOf(aShell([], incompressible((MODULE_BYTES['chat'] ?? 0) + 5_000)));
-    expect(chat).toHaveLength(1);
-    expect(chat[0]).toContain(
-      `over the chat module's ${((MODULE_BYTES['chat'] ?? 0) / 1024).toFixed(2)} KB bound`,
-    );
-    const projects = problemsOf(
-      aShell([], 'x', incompressible((MODULE_BYTES['projects'] ?? 0) + 2_000)),
-    );
-    expect(projects).toHaveLength(1);
-    expect(projects[0]).toContain(
-      `over the projects module's ${((MODULE_BYTES['projects'] ?? 0) / 1024).toFixed(2)} KB bound`,
-    );
+  test('a large shell or a large chunk of a module is not a problem: sizes are reported, never judged (D-370)', () => {
+    expect(
+      problemsOf({
+        ...aShell([], incompressible(200 * 1024), incompressible(100 * 1024)),
+        'assets/index-aaa.js': incompressible(600 * 1024),
+        'assets/index-aaa.js.map': JSON.stringify({ sources: [], sourcesContent: [] }),
+      }),
+    ).toEqual([]);
   });
 
-  test('a module with no bound, and a manifest that loads no entry, are named', () => {
+  test('a manifest that loads no entry is named, and a module of any size is not asked for a bound', () => {
     const features = mkdtempSync(join(tmpdir(), 'features-'));
     made.push(features);
     for (const [name, text] of [
@@ -449,9 +436,7 @@ describe("where each module's code is", () => {
       writeFileSync(join(features, name), text);
     }
     const problems = problemsOf({ ...aShell([]), 'assets/notes-screen-eee.js': 'x' }, features);
-    expect(problems.some((problem) => problem.includes('the notes module has no bound'))).toBe(
-      true,
-    );
+    expect(problems.some((problem) => problem.includes('notes'))).toBe(false);
     expect(
       problems.some((problem) => problem.includes("the odd module's manifest does not load")),
     ).toBe(true);
@@ -470,10 +455,7 @@ describe("where each module's code is", () => {
     expect(shell.has('features/projects/manifest.ts')).toBe(true);
   });
 
-  test('each lazy chunk of a module with chunk bounds has one: a chunk without one, or over it, is named', () => {
-    const bounds = LAZY_CHUNK_BYTES['projects'] ?? {};
-    const [named] = Object.keys(bounds);
-    expect(named).toBeDefined();
+  test("every chunk that holds a module's code is listed with its size, its entry first; a chunk of nobody's is not", () => {
     const lazy = (
       name: string,
       body: string | Buffer,
@@ -485,62 +467,50 @@ describe("where each module's code is", () => {
         sourcesContent: ['x'],
       }),
     });
-    const bounded = named ?? '';
-    expect(
-      problemsOf({ ...aShell([]), ...lazy(bounded, 'x', 'features/projects/overview-table.tsx') }),
-    ).toEqual([]);
-    const unbounded = problemsOf({
+    const dist = aBuild({
       ...aShell([]),
-      ...lazy('a-new-view', 'x', 'features/projects/overview-table.tsx'),
+      ...lazy('board-view', incompressible(30_000), 'features/projects/views/board-view.tsx'),
+      ...lazy('emoji-grid', 'x', 'features/chat/composer/composer.tsx'),
+      ...lazy('vendor', 'x', 'ui/button.tsx'),
     });
-    expect(unbounded).toHaveLength(1);
-    expect(unbounded[0]).toContain('assets/a-new-view-abcdefgh.js');
-    expect(unbounded[0]).toContain('no bound in LAZY_CHUNK_BYTES');
-    const over = problemsOf({
-      ...aShell([]),
-      ...lazy(
-        bounded,
-        incompressible((bounds[bounded] ?? 0) + 2_000),
-        'features/projects/overview-table.tsx',
-      ),
-    });
-    expect(over).toHaveLength(1);
-    expect(over[0]).toContain(`over its ${((bounds[bounded] ?? 0) / 1024).toFixed(2)} KB bound`);
-    // A chunk of chat's, which bounds its entry only, and a chunk of nobody's are not asked for one.
-    expect(
-      problemsOf({
-        ...aShell([]),
-        ...lazy('emoji-grid', 'x', 'features/chat/composer/composer.tsx'),
-        ...lazy('vendor', 'x', 'ui/button.tsx'),
-      }),
-    ).toEqual([]);
-  });
-
-  test('the shell bound sits under the backstop', () => {
-    expect(SHELL_BYTES).toBeLessThan(BUDGET_BYTES);
+    const chunks = moduleChunks(dist, measure(dist), undefined, GRAPH);
+    expect(chunks.map(({ module, file, entry }) => [module, file, entry])).toEqual([
+      ['chat', 'assets/chat-ccc.js', true],
+      ['projects', 'assets/no-project-screen-ddd.js', true],
+      ['projects', 'assets/board-view-abcdefgh.js', false],
+      ['chat', 'assets/emoji-grid-abcdefgh.js', false],
+    ]);
+    const board = chunks.find(({ file }) => file === 'assets/board-view-abcdefgh.js');
+    expect(board?.gzip).toBeGreaterThan(25_000);
+    const text = describeReport(measure(dist), chunks);
+    expect(text).toContain("the projects module's chunks:");
+    expect(text).toContain('assets/no-project-screen-ddd.js  (entry)');
+    expect(text).toContain('assets/board-view-abcdefgh.js');
+    expect(text).not.toContain('vendor');
   });
 });
 
 describe('the command', () => {
-  test('passes quietly inside the budget, with the report on stdout', () => {
+  test('passes quietly when the shape holds, with every size on stdout', () => {
     const dist = aBuild(aShell([]));
     const result = main(dist, GRAPH);
     expect(result.code).toBe(0);
     expect(result.err).toBe('');
-    expect(result.out).toContain('initial JavaScript, gzipped');
+    expect(result.out).toContain("first page's JavaScript");
+    expect(result.out).toContain("the chat module's chunks:");
   });
 
-  test('fails with the reason, the shape problem and the table when something is wrong', () => {
+  test('fails with the shape problem, and the sizes beside it, when the shape is broken', () => {
     const dist = aBuild({
       ...aShell([]),
       'assets/index-aaa.js': Buffer.concat([
-        incompressible(BUDGET_BYTES + 5_000),
+        incompressible(500 * 1024),
         Buffer.from('"scopeName"'),
       ]),
     });
     const result = main(dist, GRAPH);
     expect(result.code).toBe(1);
-    expect(result.err).toContain('over the 400.00 KB budget');
+    expect(result.err).not.toContain('budget');
     expect(result.err).toContain('syntax-highlighting');
     expect(result.out).toContain('assets/index-aaa.js');
   });

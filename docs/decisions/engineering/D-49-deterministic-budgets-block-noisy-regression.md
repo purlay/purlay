@@ -1,6 +1,7 @@
 # D-49. Deterministic budgets block; noisy ones block on regression
 
 *Amended by D-196: The initial JavaScript is a backstop, not a ceiling for features.*
+*Amended by D-370: the web build's sizes are reported, not limited; the runtime budgets remain the gate.*
 
 *Amended by D-227: A budget regression is measured alone, and must happen twice.*
 

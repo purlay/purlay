@@ -159,7 +159,7 @@ const ProjectRow = ({
             overdue ? 'text-pill-red-ink' : 'text-ink',
           )}
         >
-          {due ?? <span className="text-ink-faint">—</span>}
+          {due ?? <span className="text-ink-tertiary">—</span>}
           {dueLine === null ? null : (
             <small
               className={cn(

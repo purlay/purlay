@@ -1256,7 +1256,7 @@ const ItemPanel = ({
           </Prop>
           <Prop glyph="flag" label={t('projects.panel.stage')}>
             {stage === undefined ? (
-              <span className="text-ink-faint">—</span>
+              <span className="text-ink-tertiary">—</span>
             ) : (
               <span className="inline-flex h-pill items-center rounded-pill bg-surface-well pr-2-25 pl-2 text-pill whitespace-nowrap text-ink-secondary">
                 {stage.title}

@@ -246,7 +246,7 @@ export const PriorityMark = ({
   readonly label: string;
 }): React.JSX.Element => {
   if (priority === 'none') {
-    return <span className="text-meta-loose text-ink-faint">—</span>;
+    return <span className="text-meta-loose text-ink-tertiary">—</span>;
   }
   if (priority === 'urgent') {
     return (

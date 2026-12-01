@@ -133,9 +133,6 @@ export const WorkToaster = (): React.JSX.Element => {
             </span>
           )}
           <span className="min-w-0 flex-1 break-words">
-            {toast.title === undefined ? null : (
-              <strong className="block font-semibold">{toast.title}</strong>
-            )}
             {toast.message}
             {toast.detail === undefined ? null : (
               <span className="block text-toast-ink-muted">{toast.detail}</span>

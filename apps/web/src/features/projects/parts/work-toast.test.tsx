@@ -82,4 +82,53 @@ describe('the Projects toast', () => {
       'Toast 4',
     ]);
   });
+
+  test('stays while the pointer or the focus is on it, goes once both have left, and Escape closes it', async () => {
+    const { container, toast } = mount();
+    const wait = async (ms: number): Promise<void> => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+      });
+    };
+    const shownWith = (words: string): Element | undefined =>
+      stack(container).find(
+        (each) => each.textContent === words && !each.className.includes('-out'),
+      );
+    act(() => {
+      toast().show({ message: 'Hovered', glyph: 'check', durationMs: 60 });
+    });
+    const hovered = shownWith('Hovered');
+    fireEvent.pointerEnter(hovered ?? container);
+    await wait(150);
+    expect(shownWith('Hovered')).toBeDefined();
+    fireEvent.pointerLeave(hovered ?? container);
+    await wait(150);
+    expect(shownWith('Hovered')).toBeUndefined();
+
+    act(() => {
+      toast().show({
+        message: 'Focused',
+        actionLabel: 'Undo',
+        onAction: () => undefined,
+        durationMs: 60,
+      });
+    });
+    const button = shownWith('FocusedUndo')?.querySelector('button');
+    act(() => {
+      button?.focus();
+    });
+    await wait(150);
+    expect(shownWith('FocusedUndo')).toBeDefined();
+    act(() => {
+      button?.blur();
+    });
+    await wait(150);
+    expect(shownWith('FocusedUndo')).toBeUndefined();
+
+    act(() => {
+      toast().show({ message: 'Closed by a key' });
+    });
+    fireEvent.keyDown(shownWith('Closed by a key') ?? container, { key: 'Escape' });
+    expect(shownWith('Closed by a key')).toBeUndefined();
+  });
 });

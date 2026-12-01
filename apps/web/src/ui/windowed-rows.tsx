@@ -189,6 +189,8 @@ export const WindowedRows = <Row,>({
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
       setHeight(element.clientHeight);
+      // The kept offset may trail the real one by less than a row (scrolls inside the window are not kept).
+      setScrollTop(element.scrollTop);
     });
     observer.observe(element);
     return (): void => {
@@ -214,10 +216,11 @@ export const WindowedRows = <Row,>({
   );
   const heightAt = useCallback((index: number): number => topOf(index + 1) - topOf(index), [topOf]);
   const flowing = flowWhenShort && count < WINDOW_ALL_BELOW;
-  const { start, end } =
+  const windowAt = (top: number): { readonly start: number; readonly end: number } =>
     offsets === null
-      ? windowOf({ scrollTop, height, rowHeight, count, overscan: OVERSCAN })
-      : windowOfOffsets({ scrollTop, height, offsets, count, overscan: OVERSCAN });
+      ? windowOf({ scrollTop: top, height, rowHeight, count, overscan: OVERSCAN })
+      : windowOfOffsets({ scrollTop: top, height, offsets, count, overscan: OVERSCAN });
+  const { start, end } = windowAt(scrollTop);
   const drawn = Array.from({ length: end - start }, (_, offset) => start + offset);
   // The row with the tab stop stays in the page wherever the list is scrolled.
   if (count > 0 && (current < start || current >= end)) drawn.unshift(current);
@@ -278,7 +281,11 @@ export const WindowedRows = <Row,>({
       aria-rowcount={count}
       onKeyDown={onKeyDown}
       onScroll={(event) => {
-        setScrollTop(event.currentTarget.scrollTop);
+        // Drawn again only when the scroll changes which rows are in the window: most scroll events of a fling stay
+        // inside it, and drawing the window's rows on each of them was the List's whole cost of scrolling.
+        const top = event.currentTarget.scrollTop;
+        const next = windowAt(top);
+        if (next.start !== start || next.end !== end) setScrollTop(top);
       }}
       className="relative h-full overflow-auto contain-strict"
     >

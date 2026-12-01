@@ -174,6 +174,43 @@ describe('the window of a long list', () => {
     long.unmount();
   });
 
+  test('a scroll that keeps the same rows in the window draws nothing again; one that moves the window draws it', () => {
+    observeResizes();
+    let draws = 0;
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(5000)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        renderRow={(row, attributes) => {
+          draws += 1;
+          return (
+            <div {...attributes} role="row">
+              {row}
+            </div>
+          );
+        }}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    const before = draws;
+    // Less than a row: the same rows are in sight, the same overscan either side.
+    grid.scrollTop = ROW / 2;
+    fireEvent.scroll(grid);
+    grid.scrollTop = ROW - 1;
+    fireEvent.scroll(grid);
+    expect(draws).toBe(before);
+    grid.scrollTop = ROW * 100;
+    fireEvent.scroll(grid);
+    expect(draws).toBeGreaterThan(before);
+    expect(drawn(view)).toContain('Row 101');
+  });
+
   test('under the bound every row is drawn', () => {
     expect(drawn(aList(WINDOW_ALL_BELOW - 1, 320))).toHaveLength(WINDOW_ALL_BELOW - 1);
   });

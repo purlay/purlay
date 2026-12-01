@@ -203,6 +203,22 @@ describe('the rail', () => {
       ).not.toBeNull();
     });
 
+    test('Projects opens where it was last left, as Chat opens the channel you were last in', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects/none?view=board',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      await person().click(within(rail).getByRole('link', { name: 'Search' }));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      const door = within(rail).getByRole('link', { name: 'Projects' });
+      expect(door.getAttribute('href')).toBe('/w/acme/projects/none?view=board');
+      await person().click(door);
+      expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects/none?view=board');
+    });
+
     test('is not marked on another module’s page', async () => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/search',

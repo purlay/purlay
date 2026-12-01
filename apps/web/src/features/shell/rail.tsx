@@ -7,6 +7,7 @@
  * hairline, the places, and at the foot the person, whose menu opens Settings (D-146), as the palette also does. Below the narrow
  * breakpoint it is not in the layout: it opens with the sidebar, in the same overlay.
  */
+import { useEffect } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { noticesOf, running, type RailEntry as Entry } from '../../modules/registry';
 import { useUpdatesUnread } from '../../data/queries';
@@ -22,9 +23,15 @@ import { useModules } from '../session/session';
 import { useWorkspace } from './workspace';
 
 /**
+ * Where each product was last left, by workspace and module, for this page's life: its door opens it there again, as chat's
+ * opens the channel you were last in (G0 minor 17). A door whose route is the core's front door keeps the core's own memory.
+ */
+const lastPlaces = new Map<string, string>();
+
+/**
  * A product's door (design §6.10): its glyph with its name under it, so the products read as a choice and not as places
  * among places. Marked while any screen of its module is open, as a section is, since the screen's own row or tab is the
- * page; its route may be the core's front door (chat's opens the channel you were last in).
+ * page; it opens the module where it was last left, else its route (chat's is the core's front door).
  */
 const DoorLink = ({
   entry,
@@ -35,20 +42,45 @@ const DoorLink = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const { match } = useRoute();
+  const { match, pathname, search, navigate } = useRoute();
   const current =
     match.name === entry.route || (match.name !== 'notFound' && moduleOf(match.name) === module);
-  return (
-    <Link
-      to={entry.route}
-      params={{ slug: workspace.slug }}
-      {...(current ? { 'aria-current': 'true' as const } : {})}
-      className={railDoorClasses(current)}
-    >
+  const place = `${workspace.id}:${module}`;
+  const remembers = entry.route !== 'workspace';
+  useEffect(() => {
+    if (current && remembers) lastPlaces.set(place, `${pathname}${search}`);
+  }, [current, remembers, place, pathname, search]);
+  const address = (remembers ? lastPlaces.get(place) : undefined) ?? null;
+  const look = {
+    ...(current ? { 'aria-current': 'true' as const } : {}),
+    className: railDoorClasses(current),
+  };
+  const inside = (
+    <>
       <RailMark glyph={entry.glyph} />
       {/* A name longer than the door wraps, hyphenated in the page's language, rather than run into the rail's edge. */}
       <span className="max-w-full px-1 text-center break-words hyphens-auto">{t(entry.label)}</span>
-    </Link>
+    </>
+  );
+  if (address === null || current)
+    return (
+      <Link to={entry.route} params={{ slug: workspace.slug }} {...look}>
+        {inside}
+      </Link>
+    );
+  return (
+    <a
+      href={address}
+      {...look}
+      onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        event.preventDefault();
+        navigate(address);
+      }}
+    >
+      {inside}
+    </a>
   );
 };
 

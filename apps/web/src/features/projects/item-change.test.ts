@@ -309,3 +309,38 @@ const theirsRow = (item: ChangedWorkItem): Partial<SnapshotItem> => ({
   updatedAt: item.updatedAt,
   updatedBy: item.updatedBy,
 });
+
+describe('a refused change of a row the snapshot does not hold', () => {
+  test('of an item the snapshot never held, the refusal says so with a row of its id and nothing to draw', async () => {
+    const { server, changes, movedBack, client } = aWorld();
+    const stranger = '0199155c-9009-7b7f-8c11-2a4d3f9e1b70';
+    const settled = changes.change(stranger, { title: 'Yeni' }, { title: 'Yeni' });
+    server.refuse(new ApiError(403, 'FORBIDDEN', 'not yours'));
+    const outcome = await settled;
+    expect(outcome.kind).toBe('refused');
+    if (outcome.kind !== 'refused') return;
+    expect(outcome.restored).toMatchObject({
+      id: stranger,
+      title: '',
+      statusId: '',
+      updatedAt: '',
+    });
+    expect(movedBack).toEqual([stranger]);
+    expect(
+      client
+        .getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))
+        ?.items.some((item) => item.id === stranger),
+    ).toBe(false);
+  });
+
+  test('of a row that left the snapshot while the change was on its way, the row as it was is what is put back', async () => {
+    const { server, changes, client } = aWorld();
+    const settled = changes.change(ITEM, { title: 'Değişti' }, { title: 'Değişti' });
+    client.setQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT), (was) =>
+      was === undefined ? was : { ...was, items: was.items.filter((item) => item.id !== ITEM) },
+    );
+    server.refuse(new ApiError(409, 'STAGE_HAS_OPEN_ITEMS', 'open'));
+    const outcome = await settled;
+    expect(outcome).toMatchObject({ kind: 'refused', restored: row(ITEM) });
+  });
+});

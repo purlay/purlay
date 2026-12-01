@@ -4,7 +4,12 @@
  * no other.
  */
 import { describe, expect, test } from 'bun:test';
-import { QueryClient } from '@tanstack/react-query';
+import {
+  notifyManager,
+  QueryClient,
+  QueryObserver,
+  type QueryObserverResult,
+} from '@tanstack/react-query';
 import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import {
@@ -12,6 +17,7 @@ import {
   projectSnapshotKey,
   removeFromSnapshot,
   snapshotItemOf,
+  snapshotRowOf,
 } from './project-store';
 
 const WORKSPACE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
@@ -86,6 +92,36 @@ describe('a project’s snapshot in the cache', () => {
     expect(titles(client)).toEqual(['Item 1', 'İkinci iş', 'Item 4']);
     expect(after?.items[0]).toBe(before?.items[0]);
     expect(after?.items[2]).toBe(before?.items[2]);
+  });
+
+  test('a row is found by its id after patches, joins and removals, and a patch tells the screen in the same turn', async () => {
+    const client = seeded();
+    const items = (): readonly SnapshotItem[] =>
+      client.getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))?.items ?? [];
+    expect(snapshotRowOf(items(), id(4))?.title).toBe('Item 4');
+    patchSnapshot(client, WORKSPACE, PROJECT, row(4, { title: 'Dördüncü' }));
+    patchSnapshot(client, WORKSPACE, PROJECT, row(3, { title: 'Üçüncü' }));
+    expect(snapshotRowOf(items(), id(4))?.title).toBe('Dördüncü');
+    expect(snapshotRowOf(items(), id(3))?.title).toBe('Üçüncü');
+    removeFromSnapshot(client, WORKSPACE, PROJECT, id(1));
+    expect(snapshotRowOf(items(), id(1))).toBeUndefined();
+    expect(snapshotRowOf(items(), id(4))?.title).toBe('Dördüncü');
+    // A screen reading the snapshot is told before any timer runs: the row is drawn in the turn of the key that changed it.
+    const observer = new QueryObserver<ProjectSnapshot>(client, {
+      queryKey: projectSnapshotKey(WORKSPACE, PROJECT),
+      enabled: false,
+    });
+    const seen: string[] = [];
+    // As React's binding listens: through the cache's batching, which defers to a timer unless told otherwise.
+    const unsubscribe = observer.subscribe(
+      notifyManager.batchCalls((result: QueryObserverResult<ProjectSnapshot>) => {
+        seen.push(snapshotRowOf(result.data?.items ?? [], id(4))?.title ?? '');
+      }),
+    );
+    patchSnapshot(client, WORKSPACE, PROJECT, row(4, { title: 'Yine' }));
+    await Promise.resolve();
+    unsubscribe();
+    expect(seen).toEqual(['Yine']);
   });
 
   test('a row not there joins in the order items were made; one moved out, or deleted, leaves', () => {

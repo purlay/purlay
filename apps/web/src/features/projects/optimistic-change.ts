@@ -19,6 +19,7 @@ import {
   patchSnapshot,
   projectSnapshotKey,
   removeFromSnapshot,
+  snapshotRowOf,
   snapshotItemOf,
 } from './project-store';
 import { useProjectsApi } from './projects-api';
@@ -114,10 +115,12 @@ export const optimisticChanges = ({
     for (let next = writes?.get(at); next !== undefined; next = writes?.get(at)) at = next;
     return at;
   };
-  const rowOf = (itemId: string): SnapshotItem | undefined =>
-    client
-      .getQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId))
-      ?.items.find((item) => item.id === itemId);
+  const rowOf = (itemId: string): SnapshotItem | undefined => {
+    const items = client.getQueryData<ProjectSnapshot>(
+      projectSnapshotKey(workspaceId, projectId),
+    )?.items;
+    return items === undefined ? undefined : snapshotRowOf(items, itemId);
+  };
   /** A row with the changes still in flight laid over it, in the order they were made. */
   const withPending = (base: SnapshotItem, itemId: string): SnapshotItem =>
     (inFlight.get(itemId) ?? []).reduce<SnapshotItem>(

@@ -60,7 +60,8 @@ import {
   addContainerWords,
   isWork,
   itemsShown,
-  overdueWork,
+  overdueCountOf,
+  type OverdueCount,
   refusalLines,
   stageType,
   typesToAdd,
@@ -464,10 +465,12 @@ const WorkScreen = ({
     [allItems, shape, query, only, user.id, today],
   );
   // Counted from the last count on a change, where only the changed rows are weighed again (D-369).
-  const overdueCount = useMemo(
-    () => (shape === undefined ? 0 : overdueWork(shape, allItems ?? [], today)),
-    [shape, allItems, today],
-  );
+  const overdueKept = useRef<OverdueCount | null>(null);
+  const overdueCount = useMemo(() => {
+    if (shape === undefined) return 0;
+    overdueKept.current = overdueCountOf(overdueKept.current, shape, allItems ?? [], today);
+    return overdueKept.current.count;
+  }, [shape, allItems, today]);
   const change: ItemChange = useCallback(
     (item, shown, request: UpdateWorkItemRequest, then) => {
       if (shape === undefined) return;

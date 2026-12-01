@@ -13,6 +13,7 @@ import {
   branchOf,
   isWork,
   itemsShown,
+  overdueCountOf,
   overdueWork,
   refusalLines,
   refusalWords,
@@ -300,6 +301,33 @@ describe('what counts as work (tasks and sub-tasks, never a container)', () => {
   test('the Overdue filter counts what the overview counts: open tasks and sub-tasks past their date, never the stage', () => {
     // The overview's rule (`overview.ts`): open, due before today, not a container — two here.
     expect(overdueWork(project, izmir, '2026-12-01')).toBe(2);
+  });
+
+  test('the overdue count after a change starts from the last one and weighs only the rows that changed', () => {
+    const first = overdueCountOf(null, project, izmir, '2026-12-01');
+    expect(first.count).toBe(2);
+    expect(overdueCountOf(first, project, izmir, '2026-12-01')).toBe(first);
+    // One late task finished: one fewer; reopened, as before.
+    const late = izmir.findIndex(
+      (each) =>
+        each.state === 'open' &&
+        each.dueOn !== null &&
+        each.dueOn < '2026-12-01' &&
+        isWork(project, each),
+    );
+    const finished = izmir.with(late, { ...izmir[late]!, state: 'done' });
+    const after = overdueCountOf(first, project, finished, '2026-12-01');
+    expect(after.count).toBe(1);
+    expect(after.count).toBe(overdueWork(project, finished, '2026-12-01'));
+    expect(overdueCountOf(after, project, izmir, '2026-12-01').count).toBe(2);
+    // A stage made late counts nothing; another day, or items in other places, are counted whole.
+    const stage = izmir.findIndex((each) => !isWork(project, each));
+    const lateStage = izmir.with(stage, { ...izmir[stage]!, state: 'open', dueOn: '2026-01-01' });
+    expect(overdueCountOf(first, project, lateStage, '2026-12-01').count).toBe(2);
+    expect(overdueCountOf(first, project, izmir, '2027-06-01').count).toBe(
+      overdueWork(project, izmir, '2027-06-01'),
+    );
+    expect(overdueCountOf(first, project, izmir.toReversed(), '2026-12-01').count).toBe(2);
   });
 
   test('a stage’s progress counts every task and sub-task under it, whatever the List shows', () => {

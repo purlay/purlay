@@ -98,7 +98,52 @@ export const overdueWork = (
   project: ProjectDetail,
   items: readonly SnapshotItem[],
   today: string,
-): number => items.filter((item) => isWork(project, item) && isOverdue(item, today)).length;
+): number => overdueCountOf(null, project, items, today).count;
+
+/** An overdue count with what it was counted from, so the next one can start from it. */
+export interface OverdueCount {
+  readonly project: ProjectDetail;
+  readonly items: readonly SnapshotItem[];
+  readonly today: string;
+  readonly count: number;
+}
+
+/**
+ * The overdue count after a change (D-369): counted on every change of a 5 000-item project, so from the last count when the
+ * items are the same ones in the same places, only the rows that are new objects weighed again; else counted whole, the
+ * containers' types looked up once.
+ */
+export const overdueCountOf = (
+  was: OverdueCount | null,
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+  today: string,
+): OverdueCount => {
+  const containers = new Set(project.types.filter((type) => type.contains).map((type) => type.id));
+  const weight = (item: SnapshotItem | undefined): number =>
+    item !== undefined && isOverdue(item, today) && !containers.has(item.typeId) ? 1 : 0;
+  if (was !== null && was.items === items && was.project === project && was.today === today)
+    return was;
+  let count = 0;
+  if (
+    was !== null &&
+    was.project === project &&
+    was.today === today &&
+    was.items.length === items.length
+  ) {
+    count = was.count;
+    for (let at = 0; at < items.length; at++) {
+      const before = was.items[at];
+      const now = items[at];
+      if (before === now) continue;
+      if (before?.id !== now?.id) return overdueCountOf(null, project, items, today);
+      count += weight(now) - weight(before);
+    }
+  } else {
+    for (const item of items) count += weight(item);
+  }
+  return { project, items, today, count };
+};
 
 /** A stage's progress: the tasks and sub-tasks under it, how many are done, the share done in whole percent. */
 export interface StageProgress {

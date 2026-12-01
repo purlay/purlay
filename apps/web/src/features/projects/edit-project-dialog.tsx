@@ -87,7 +87,9 @@ const ShapeList = ({
               if (element === null) elements.current.delete(row.key);
               else elements.current.set(row.key, element);
             }}
-            className="flex min-h-10 items-center gap-2 border-b-hairline border-table-divider px-1"
+            // A type's "contains other items" choice takes a line of its own under the name, so the name keeps the row
+            // however long the choice reads in the screen's language (Turkish: "Başka işleri içerir (bir kapı)").
+            className="flex min-h-10 flex-wrap items-center gap-x-2 border-b-hairline border-table-divider px-1"
           >
             <input
               aria-label={title}
@@ -116,7 +118,7 @@ const ShapeList = ({
                 <option value="done">{t('projects.edit.category.done')}</option>
               </select>
             ) : (
-              <label className="flex items-center gap-1-5 text-meta text-ink-tertiary">
+              <label className="order-last flex basis-full items-center gap-1-5 pb-2 pl-2 text-meta text-ink-tertiary">
                 <Checkbox
                   checked={row.contains === true}
                   onChange={(event) => {

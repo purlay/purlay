@@ -32,6 +32,7 @@ import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
 import { useProjectsApi } from './projects-api';
+import { useToday } from './today';
 import { characters, titleProblem } from './work-item-text';
 
 /**
@@ -80,6 +81,31 @@ const TEMPLATES = [
 
 type TemplateId = (typeof TEMPLATES)[number]['id'];
 
+/** How far after its start a new project is first due (approved design: a start and a due date some months apart). */
+const FIRST_DUE_MONTHS = 4;
+
+/**
+ * The day `months` calendar months after a `YYYY-MM-DD` day, kept in its month when that month is shorter: Oct 31 and four
+ * months is Feb 28 (29 in a leap year), not a day in March.
+ */
+export const monthsAfter = (day: string, months: number): string => {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(date, last)))
+    .toISOString()
+    .slice(0, 10);
+};
+
+/**
+ * The server's own words for a refused key name why: a key another project of the workspace holds is said as that, any
+ * other refusal of the key as the rule a key follows. Its words are English and for a log; the person reads the catalogue's.
+ */
+const TAKEN_KEY = /has this key/i;
+const keyRefusal = (t: Translate, serverWords: string): string =>
+  TAKEN_KEY.test(serverWords)
+    ? t('projects.newProject.keyTaken')
+    : t('projects.newProject.keyInvalid');
+
 const KEY = new RegExp(PROJECT_KEY_PATTERN);
 
 /** What is wrong with a name, said beside its field: a title's rules, at a project's length. */
@@ -98,10 +124,13 @@ type FieldName = 'name' | 'key' | 'leadId' | 'startsOn' | 'dueOn' | 'templateId'
 /** A template as a radio card: its drawing, its name, its line; the chosen one edged in the accent, with a tick. */
 const TemplateCard = ({
   template,
+  wide,
   chosen,
   onChoose,
 }: {
   readonly template: (typeof TEMPLATES)[number];
+  /** The last card of an odd row on a phone: it takes the whole row, so no hole is left beside it. */
+  readonly wide: boolean;
   readonly chosen: boolean;
   readonly onChoose: () => void;
 }): React.JSX.Element => {
@@ -114,6 +143,7 @@ const TemplateCard = ({
       onClick={onChoose}
       className={cn(
         'relative flex min-h-template flex-col gap-2 rounded-2xl border-hairline p-3 text-left shadow-card transition duration-hover ease-standard',
+        wide && 'max-phone:col-span-2',
         chosen
           ? 'border-accent bg-accent-soft shadow-selected-template'
           : 'border-table-border bg-table-surface hover:border-edge-strong',
@@ -211,6 +241,7 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
+  const today = useToday();
   const api = useProjectsApi();
   const client = useQueryClient();
   const { navigate } = useRoute();
@@ -229,8 +260,9 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
   // The key follows the name until the person writes one of their own.
   const [ownKey, setOwnKey] = useState<string | null>(null);
   const [lead, setLead] = useState(user.id);
-  const [start, setStart] = useState('');
-  const [due, setDue] = useState('');
+  // Opened with today and a due date some months on, as the design draws it; both stay the person's to change or clear.
+  const [start, setStart] = useState(today);
+  const [due, setDue] = useState(() => monthsAfter(today, FIRST_DUE_MONTHS));
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ field: FieldName | null; words: string } | null>(null);
@@ -272,7 +304,13 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
                 (each) => each in failure.fields,
               ) ?? null)
             : null;
-        setRefused({ field, words: describe(failure) });
+        setRefused({
+          field,
+          words:
+            field === 'key' && isApiError(failure)
+              ? keyRefusal(t, failure.fields['key'] ?? '')
+              : describe(failure),
+        });
         setBusy(false);
       });
   };
@@ -310,11 +348,13 @@ const NewProjectDialog = ({ onClose }: { readonly onClose: () => void }): React.
         <div
           role="radiogroup"
           aria-labelledby={templatesLabel}
-          className="grid grid-cols-3 gap-2-5 max-laptop:grid-cols-2"
+          // Three templates fill a row of three; on a phone two share a row and the third takes the next whole.
+          className="grid grid-cols-3 gap-2-5 max-phone:grid-cols-2"
         >
-          {TEMPLATES.map((each) => (
+          {TEMPLATES.map((each, at) => (
             <TemplateCard
               key={each.id}
+              wide={at === TEMPLATES.length - 1}
               template={each}
               chosen={template === each.id}
               onChoose={() => {

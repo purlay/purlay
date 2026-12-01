@@ -7,11 +7,13 @@ import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import { projectKeyFrom, type CreateProjectRequest, type MeResponse } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
+import { ApiError } from '../../data/errors';
 import type { Api } from '../../data/api';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
+import { monthsAfter } from './new-project-dialog';
 import { person } from '../../testing/user';
 
 installDom();
@@ -26,6 +28,8 @@ const settle = async (): Promise<void> => {
 
 const open = async (
   asked: CreateProjectRequest[] = [],
+  refusal: Error = new Error('stop here'),
+  locale: 'en' | 'tr' = 'en',
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const api: Api = aSignedInApi({
     me: (): Promise<MeResponse> =>
@@ -34,10 +38,10 @@ const open = async (
     projects: () => Promise.resolve({ data: [], nextCursor: null }),
     createProject: (_workspace, input) => {
       asked.push(input);
-      return Promise.reject(new Error('stop here'));
+      return Promise.reject(refusal);
     },
   });
-  const view = await renderApp(<Outlet />, { path: '/w/acme/projects/new', api });
+  const view = await renderApp(<Outlet />, { path: '/w/acme/projects/new', api, locale });
   await settle();
   return view;
 };
@@ -86,7 +90,9 @@ describe('the New project dialog', () => {
     expect(create.hasAttribute('disabled')).toBe(true);
     await person().clear(key);
     await person().type(key, 'IZM');
+    await person().clear(dialog.getByLabelText('Start'));
     await person().type(dialog.getByLabelText('Start'), '2026-12-10');
+    await person().clear(dialog.getByLabelText('Due'));
     await person().type(dialog.getByLabelText('Due'), '2026-12-01');
     expect(dialog.getByText('Due must be on or after the start date.')).toBeDefined();
     expect(create.hasAttribute('disabled')).toBe(true);
@@ -105,5 +111,54 @@ describe('the New project dialog', () => {
       name: 'Ofis taşıma',
       key: projectKeyFrom('Ofis taşıma'),
     });
+  });
+
+  test('opens with today as the start and a due date four months on, both the person’s to change', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked);
+    const dialog = within(dialogOf(view));
+    const start = dialog.getByLabelText<HTMLInputElement>('Start').value;
+    expect(start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dialog.getByLabelText<HTMLInputElement>('Due').value).toBe(monthsAfter(start, 4));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    await person().clear(dialog.getByLabelText('Due'));
+    await person().type(dialog.getByLabelText('Due'), '2027-06-30');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[0]).toMatchObject({ startsOn: start, dueOn: '2027-06-30' });
+  });
+
+  test('a key another project holds is said under the key, in the words of the screen’s language', async () => {
+    const taken = new ApiError(400, 'VALIDATION_FAILED', 'Invalid request', {
+      key: 'Another project of this workspace has this key: choose another.',
+    });
+    for (const [locale, words, create] of [
+      ['en', 'Another project of this workspace has this key: choose another.', 'Create project'],
+      [
+        'tr',
+        'Bu çalışma alanındaki başka bir projenin anahtarı bu: başka bir anahtar seçin.',
+        'Projeyi oluştur',
+      ],
+    ] as const) {
+      const view = await open([], taken, locale);
+      const dialog = within(view.getByRole('dialog'));
+      await person().type(dialog.getAllByRole('textbox')[0] ?? document.body, 'İzmir şubesi');
+      await person().click(dialog.getByRole('button', { name: create }));
+      await settle();
+      const said = dialog.getByText(words);
+      const key = dialog.getByDisplayValue(projectKeyFrom('İzmir şubesi'));
+      expect(key.getAttribute('aria-invalid')).toBe('true');
+      expect(key.getAttribute('aria-describedby')).toBe(said.id);
+      view.unmount();
+    }
+  });
+});
+
+describe('a due date months after a start', () => {
+  test('keeps the day, or the month’s last day when the month is shorter', () => {
+    expect(monthsAfter('2026-12-01', 4)).toBe('2027-04-01');
+    expect(monthsAfter('2026-10-31', 4)).toBe('2027-02-28');
+    expect(monthsAfter('2027-10-31', 4)).toBe('2028-02-29');
+    expect(monthsAfter('2026-08-15', 4)).toBe('2026-12-15');
   });
 });

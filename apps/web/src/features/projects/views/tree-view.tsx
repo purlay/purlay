@@ -237,12 +237,19 @@ const patchedLines = (
 ): Line[] | null => {
   if (work.grouping !== null || items.length !== drawn.items.length) return null;
   const changed: SnapshotItem[] = [];
-  for (const [at, item] of items.entries()) {
+  // The items whose lateness changed: only above those does a row's overdue count move, so a stage of thousands is not
+  // counted again for a status change between two open statuses.
+  const late = (item: SnapshotItem): boolean =>
+    item.state === 'open' && item.dueOn !== null && item.dueOn < work.today;
+  const lateChanged = new Set<string>();
+  for (let at = 0; at < items.length; at++) {
+    const item = items[at];
     const was = drawn.items[at];
-    if (was === item) continue;
+    if (was === item || item === undefined) continue;
     if (was === undefined || !staysPut(was, item, work.sort) || isContainer(work.project, item))
       return null;
     changed.push(item);
+    if (late(was) !== late(item)) lateChanged.add(item.id);
   }
   const lines = drawn.lines.slice();
   const above = new Set<string>();
@@ -250,6 +257,7 @@ const patchedLines = (
     const at = drawn.index.get(item.id);
     const line = at === undefined ? undefined : lines[at];
     if (at !== undefined && line?.kind === 'item') lines[at] = { ...line, item };
+    if (!lateChanged.has(item.id)) continue;
     for (let up = item.parentId; up !== null; up = tree.byId.get(up)?.parentId ?? null)
       above.add(up);
   }

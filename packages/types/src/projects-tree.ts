@@ -172,9 +172,11 @@ export const updateTree = (
   if (items === previous.items) return previous.tree;
   if (items.length !== previous.items.length) return buildTree(items, sort, compareTitles);
   const replaced: SnapshotItem[] = [];
-  for (const [at, item] of items.entries()) {
+  // An index walk: at 5 000 items an iterator of pairs costs more than the comparisons it carries.
+  for (let at = 0; at < items.length; at++) {
+    const item = items[at];
     const was = previous.items[at];
-    if (was === item) continue;
+    if (was === item || item === undefined) continue;
     if (was?.id !== item.id || !placedAlike(was, item, sort))
       return buildTree(items, sort, compareTitles);
     replaced.push(item);

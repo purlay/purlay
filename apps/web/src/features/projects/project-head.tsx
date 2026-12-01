@@ -56,7 +56,21 @@ const People = ({
   // Read on every change of an item at 5 000 items: one pass, the same list kept while nobody's items changed hands, so the
   // faces are not looked up again for a status change (D-369).
   const kept = useRef<readonly string[]>([]);
+  const keptFrom = useRef<readonly SnapshotItem[]>([]);
   const ids = useMemo(() => {
+    const was = keptFrom.current;
+    keptFrom.current = items;
+    // Rows in the same places whose assignees all stayed: the list as it was, without a pass over every item.
+    if (was.length === items.length && was.length > 0) {
+      let moved = false;
+      for (let at = 0; at < items.length && !moved; at++) {
+        const before = was[at];
+        const now = items[at];
+        moved =
+          before !== now && (before?.id !== now?.id || before?.assigneeId !== now?.assigneeId);
+      }
+      if (!moved) return kept.current;
+    }
     const next = assigneesOf(items);
     const same =
       next.length === kept.current.length && next.every((id, at) => id === kept.current[at]);

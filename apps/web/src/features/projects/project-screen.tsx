@@ -362,22 +362,30 @@ interface ProjectRead extends Pick<UseQueryResult<ProjectDetail>, 'data' | 'erro
   readonly refetch: () => Promise<unknown>;
 }
 
+interface ProjectSource {
+  readonly project: ProjectRead;
+  readonly snapshot: UseQueryResult<ProjectSnapshot>;
+}
+
 /**
  * A project's screen over what it is given: a project of the server's, or the items in no project drawn as one (`noProject`),
  * which has no head of a project's (no lead, health or menu) and makes an item with no project.
  */
 const WorkScreen = ({
   projectId,
-  project,
-  snapshot,
+  useSource,
   noProject = false,
 }: {
   readonly projectId: string;
-  readonly project: ProjectRead;
-  readonly snapshot: UseQueryResult<ProjectSnapshot>;
+  /**
+   * Reads the project and its snapshot: called here, in the screen itself, as the screen read them before it drew the items in
+   * no project too, so the snapshot and the screen's own state (a note, a move back) are one component's and render together.
+   */
+  readonly useSource: (projectId: string) => ProjectSource;
   readonly noProject?: boolean;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
+  const { project, snapshot } = useSource(projectId);
   const { workspace } = useWorkspace();
   const { navigate, search, pathname } = useRoute();
   const { show } = useWorkToast();
@@ -900,33 +908,35 @@ const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
   return itemId !== null && gone === itemId ? 'gone' : 'looking';
 };
 
-/** A project of the server's, by the address's id. */
-const ProjectScreen = ({
-  params,
-}: {
-  readonly params: { readonly slug: string; readonly projectId: string };
-}): React.JSX.Element => {
-  const project = useProject(params.projectId);
-  const snapshot = useProjectSnapshot(params.projectId);
-  return <WorkScreen projectId={params.projectId} project={project} snapshot={snapshot} />;
-};
+/** A project of the server's, and its snapshot. */
+const useServerProject = (projectId: string): ProjectSource => ({
+  project: useProject(projectId),
+  snapshot: useProjectSnapshot(projectId),
+});
 
-/** The items in no project, drawn as a project: the same List, Board and panel (G0 M7). */
-export const NoProjectWork = (): React.JSX.Element => {
+/** The items in no project, and the project they are drawn as. */
+const useNoProject = (): ProjectSource => {
   const { t } = useI18n();
   const snapshot = useNoProjectSnapshot();
   const items = snapshot.data?.items;
   const data = useMemo(() => noProjectDetail(t, items), [t, items]);
   const project = useMemo(
-    (): ProjectRead => ({
-      data,
-      error: null,
-      isError: false,
-      refetch: snapshot.refetch,
-    }),
+    (): ProjectRead => ({ data, error: null, isError: false, refetch: snapshot.refetch }),
     [data, snapshot.refetch],
   );
-  return <WorkScreen projectId={NO_PROJECT_ID} project={project} snapshot={snapshot} noProject />;
+  return { project, snapshot };
 };
+
+/** A project of the server's, by the address's id. */
+const ProjectScreen = ({
+  params,
+}: {
+  readonly params: { readonly slug: string; readonly projectId: string };
+}): React.JSX.Element => <WorkScreen projectId={params.projectId} useSource={useServerProject} />;
+
+/** The items in no project, drawn as a project: the same List, Board and panel (G0 M7). */
+export const NoProjectWork = (): React.JSX.Element => (
+  <WorkScreen projectId={NO_PROJECT_ID} useSource={useNoProject} noProject />
+);
 
 export default ProjectScreen;

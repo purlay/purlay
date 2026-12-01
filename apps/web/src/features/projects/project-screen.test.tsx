@@ -1332,7 +1332,7 @@ describe('the List’s other shapes', () => {
     const real = window.matchMedia.bind(window);
     const told: (() => void)[] = [];
     let narrow = false;
-    window.matchMedia = ((query: string): MediaQueryList => {
+    window.matchMedia = (query: string): MediaQueryList => {
       if (query !== '(max-width: 720px)') return real(query);
       const list = {
         media: query,
@@ -1351,7 +1351,7 @@ describe('the List’s other shapes', () => {
         dispatchEvent: (): boolean => true,
       };
       return list as unknown as MediaQueryList;
-    });
+    };
     try {
       const world = await open();
       narrow = true;

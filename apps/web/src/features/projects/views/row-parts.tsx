@@ -2,7 +2,7 @@
  * What a project's views draw alike (D-366): a type's glyph, the status pill whose menu moves an item between statuses, the
  * assignee's face, and a row's height read from its token, since a window's arithmetic needs it in pixels.
  */
-import { useMemo, useState } from 'react';
+import { startTransition, useMemo, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -59,6 +59,14 @@ export const StatusMenu = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  // The menu closes as a transition: the change it carries is drawn first, in the key's own task, and the menu's leaving (its
+  // presence, its focus going back to the pill, its floating position let go) follows in the next, so at 5 000 rows the
+  // status is in the document before the menu's work is done (D-369's budget, polish v5.2's performance pass).
+  const close = (): void => {
+    startTransition(() => {
+      setOpen(false);
+    });
+  };
   const look = lookOf(work, item.statusId);
   const choose = (statusId: string): void => {
     const chosen = work.project.statuses.find((each) => each.id === statusId);
@@ -78,7 +86,10 @@ export const StatusMenu = ({
     <WorkMenu
       align="start"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        if (next) setOpen(true);
+        else close();
+      }}
       // Not modal: a modal menu locks the page's scroll and pointer on the body, and lifting that as it closes restyles the
       // whole page in the same task as the change it carries (measured at 5 000 items, D-366's budget). The menu still
       // closes on Escape and on a press outside, and gives focus back to its pill.
@@ -91,8 +102,8 @@ export const StatusMenu = ({
           : undefined;
         if (status === undefined) return;
         event.preventDefault();
-        setOpen(false);
         choose(status.id);
+        close();
       }}
       trigger={
         <button

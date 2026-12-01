@@ -790,21 +790,28 @@ describe('the description, when it cannot be saved', () => {
 });
 
 describe('what More does', () => {
-  test('moves the item under a container, or back to the top of the project', async () => {
+  test('moves the item under a container, says so with Undo, which moves it back', async () => {
     const { view, asked } = await draw({ items: [STAGE, ROW], update: settles(ROW) });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
     await person().click(view.getByRole('menuitem', { name: 'Kira ve tadilat' }));
     await settle();
-    const second = await draw({ items: PLACE, openId: TASK.id, update: settles(TASK) });
-    await person().click(within(panelOf(second.view)).getByRole('button', { name: 'More' }));
-    await person().click(
-      second.view.getAllByRole('menuitem', { name: 'Move under…' }).at(-1) ?? document.body,
-    );
-    await person().click(second.view.getByRole('menuitem', { name: 'The top of the project' }));
+    expect(view.getByText('Moved IZM-14 under IZM-1 Kira ve tadilat')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Undo' }));
     await settle();
-    expect(asked.map(({ parentId }) => parentId)).toEqual([STAGE.id]);
-    expect(second.asked.map(({ parentId }) => parentId)).toEqual([null]);
+    expect(asked.map(({ parentId }) => parentId)).toEqual([STAGE.id, null]);
+    await clearToasts();
+  });
+
+  test('moves a task back to the top of the project, and says so', async () => {
+    const { view, asked } = await draw({ items: PLACE, openId: TASK.id, update: settles(TASK) });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    await person().click(view.getByRole('menuitem', { name: 'The top of the project' }));
+    await settle();
+    expect(asked.map(({ parentId }) => parentId)).toEqual([null]);
+    expect(view.getByText('Moved IZM-20 to the top of the project')).toBeDefined();
+    await clearToasts();
   });
 
   test('moves the item to another project and says where it went, with a way there; a refusal is said', async () => {

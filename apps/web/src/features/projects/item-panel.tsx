@@ -1362,6 +1362,26 @@ const ItemPanel = ({
       }
     })();
   };
+  /** A move under another item (or to the top, `null`), said with Undo, which puts it back where it was. */
+  const moveUnder = (item: SnapshotItem, parent: SnapshotItem | null): void => {
+    change(item, { parentId: parent?.id ?? null }, { parentId: parent?.id ?? null });
+    const key = itemKeyOf(work.project.key, item.number);
+    const was = item.parentId;
+    show({
+      glyph: 'check',
+      message:
+        parent === null
+          ? t('projects.work.movedTop', { key })
+          : t('projects.work.movedUnder', {
+              key,
+              parent: `${itemKeyOf(work.project.key, parent.number)} ${parent.title}`,
+            }),
+      actionLabel: t('projects.board.undo'),
+      onAction: (): void => {
+        change({ ...item, parentId: parent?.id ?? null }, { parentId: was }, { parentId: was });
+      },
+    });
+  };
   const link = (): void => {
     copy(
       new URL(projectItemHref(workspace.slug, work.project.id, itemId), window.location.origin)
@@ -1453,7 +1473,7 @@ const ItemPanel = ({
                 <RadixMenu.Item
                   className={subItemClasses}
                   onSelect={() => {
-                    if (row.parentId !== null) change(row, { parentId: null }, { parentId: null });
+                    if (row.parentId !== null) moveUnder(row, null);
                   }}
                 >
                   {t('projects.panel.parent.none')}
@@ -1463,8 +1483,7 @@ const ItemPanel = ({
                     key={each.id}
                     className={subItemClasses}
                     onSelect={() => {
-                      if (each.id !== row.parentId)
-                        change(row, { parentId: each.id }, { parentId: each.id });
+                      if (each.id !== row.parentId) moveUnder(row, each);
                     }}
                   >
                     <span className="min-w-0 flex-1 truncate">

@@ -1,0 +1,188 @@
+/**
+ * The items in no project, drawn as a project (G0 M7): the List and the Board, the panel and the toolbar a project has, over a
+ * project that is not on the server. Such an item has no type, status or number there, only its state, so it is given here
+ * what the views read: one task type, two statuses (open and done, the state's two values) and no key; nothing sits under
+ * another, as the server holds (`place.ts`: only an item in a project sits inside another).
+ *
+ * - **Its snapshot is the list's pages**, every one of them, held under the snapshot key a project's would have, so a change
+ *   is shown at once and settled by the same code a project's is (`optimistic-change.ts`).
+ * - **A status is sent as the state it stands for**, and the answer is drawn as the row it is here; an item moved into a project
+ *   leaves this list as it leaves a project's.
+ * - **Last write wins**, as it did on this screen before: an item here is sent without the `updatedAt` it was read at.
+ */
+import { useMemo, useRef } from 'react';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  PAGE_LIMIT,
+  type ProjectDetail,
+  type ProjectSnapshot,
+  type SnapshotItem,
+  type UpdateWorkItemRequest,
+  type WorkItem,
+} from '@purlay/types';
+import type { Translate } from '../../i18n/types';
+import { NO_PROJECT_ID } from '../../router/project-addresses';
+import { useReducedMotion } from '../../ui/reduced-motion';
+import { useWorkspace } from '../shell/workspace';
+import { optimisticChanges, type OptimisticChanges } from './optimistic-change';
+import { projectSnapshotKey } from './project-store';
+import { useProjectsApi } from './projects-api';
+
+export { NO_PROJECT_ID };
+
+/** The ids of what an item here is given: the same ids every time, never a server's. */
+const NO_PROJECT_TASK = '00000000-0000-4000-8000-000000000001';
+const NO_PROJECT_OPEN = '00000000-0000-4000-8000-000000000002';
+const NO_PROJECT_DONE = '00000000-0000-4000-8000-000000000003';
+
+/** An item of the list as a row of the snapshot: the task type, the status its state stands for, no number. */
+const noProjectRow = (item: WorkItem): SnapshotItem => ({
+  id: item.id,
+  // No key is drawn for it (`itemKeyOf` with no project's key): the number is only there to fill the row's shape.
+  number: 1,
+  parentId: null,
+  depth: 1,
+  typeId: NO_PROJECT_TASK,
+  title: item.title,
+  state: item.state,
+  priority: item.priority,
+  statusId: item.state === 'done' ? NO_PROJECT_DONE : NO_PROJECT_OPEN,
+  assigneeId: item.assigneeId,
+  startsOn: item.startsOn,
+  dueOn: item.dueOn,
+  estimateMinutes: item.estimateMinutes,
+  remainingMinutes: item.remainingMinutes,
+  completedAt: item.completedAt,
+  updatedAt: item.updatedAt,
+  updatedBy: item.updatedBy,
+  commentCount: item.commentCount,
+});
+
+/** An answer of the server as this list draws it: still in no project, it is given the row's type, status and number. */
+const asHere = <Item extends WorkItem>(item: Item): Item =>
+  item.projectId !== null
+    ? item
+    : {
+        ...item,
+        projectId: NO_PROJECT_ID,
+        typeId: NO_PROJECT_TASK,
+        statusId: item.state === 'done' ? NO_PROJECT_DONE : NO_PROJECT_OPEN,
+        number: 1,
+      };
+
+/** A change as the server takes it for an item in no project: a status is its state, and no `updatedAt` guards it. */
+const noProjectRequest = (request: UpdateWorkItemRequest): UpdateWorkItemRequest => {
+  const rest: UpdateWorkItemRequest = { ...request };
+  delete rest.status;
+  delete rest.expectedUpdatedAt;
+  return request.status === undefined
+    ? rest
+    : { ...rest, state: request.status === NO_PROJECT_DONE ? 'done' : 'open' };
+};
+
+/** The project these items are drawn as: named "No project", one task type, To do and Done, nobody's to lead. */
+export const noProjectDetail = (
+  t: Translate,
+  items: readonly SnapshotItem[] | undefined,
+): ProjectDetail => {
+  const done = (items ?? []).filter((item) => item.state === 'done').length;
+  const total = items?.length ?? 0;
+  return {
+    id: NO_PROJECT_ID,
+    name: t('projects.none.title'),
+    key: '',
+    description: '',
+    leadId: null,
+    startsOn: null,
+    dueOn: null,
+    archivedAt: null,
+    templateName: null,
+    createdBy: null,
+    createdAt: '1970-01-01T00:00:00.000Z',
+    updatedAt: '1970-01-01T00:00:00.000Z',
+    types: [
+      {
+        id: NO_PROJECT_TASK,
+        name: t('projects.none.type'),
+        position: 0,
+        glyph: 'task',
+        contains: false,
+      },
+    ],
+    statuses: [
+      {
+        id: NO_PROJECT_OPEN,
+        name: t('projects.none.status.open'),
+        position: 0,
+        category: 'open',
+        tone: 'neutral',
+        glyph: 'dashed',
+      },
+      {
+        id: NO_PROJECT_DONE,
+        name: t('projects.none.status.done'),
+        position: 1,
+        category: 'done',
+        tone: 'green',
+        glyph: 'check',
+      },
+    ],
+    itemCounts: { total, open: total - done, done, finishedAt: null },
+  };
+};
+
+/** Every item in no project, read page after page into one snapshot, in the order they were made (by id). */
+export const useNoProjectSnapshot = (): UseQueryResult<ProjectSnapshot> => {
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  return useQuery({
+    queryKey: projectSnapshotKey(workspace.id, NO_PROJECT_ID),
+    queryFn: async ({ signal }): Promise<ProjectSnapshot> => {
+      const items: SnapshotItem[] = [];
+      let before: string | undefined;
+      do {
+        const page = await api.workItems(
+          workspace.id,
+          {
+            project: 'none',
+            limit: PAGE_LIMIT.max,
+            ...(before === undefined ? {} : { before }),
+          },
+          signal,
+        );
+        items.push(...page.data.map(noProjectRow));
+        before = page.nextCursor ?? undefined;
+      } while (before !== undefined);
+      return {
+        projectId: NO_PROJECT_ID,
+        items: items.toSorted((one, two) => (one.id < two.id ? -1 : one.id > two.id ? 1 : 0)),
+      };
+    },
+    refetchOnWindowFocus: 'always',
+  });
+};
+
+/** The changes of an item here, shown at once as a project's are: sent as the server takes them, answered as drawn here. */
+export const useNoProjectChanges = (onMoveBack: (itemId: string) => void): OptimisticChanges => {
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  const reduced = useReducedMotion();
+  const moveBack = useRef(onMoveBack);
+  moveBack.current = onMoveBack;
+  return useMemo(
+    () =>
+      optimisticChanges({
+        client,
+        workspaceId: workspace.id,
+        projectId: NO_PROJECT_ID,
+        send: async (itemId, request) =>
+          asHere(await api.updateWorkItem(workspace.id, itemId, noProjectRequest(request))),
+        read: async (itemId) => asHere(await api.workItem(workspace.id, itemId)),
+        onMoveBack: (itemId) => {
+          if (!reduced) moveBack.current(itemId);
+        },
+      }),
+    [api, client, workspace.id, reduced],
+  );
+};

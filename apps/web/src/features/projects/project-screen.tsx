@@ -11,10 +11,11 @@
  * A chunk of its own, loaded by the project's address; each view, the panel and the dialogs are chunks of theirs.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   itemKeyOf,
   type ProjectDetail,
+  type ProjectSnapshot,
   type SnapshotItem,
   type UpdateWorkItemRequest,
   type WorkspaceMember,
@@ -24,6 +25,7 @@ import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
+import { itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { ConfirmDialog } from '../../ui/confirm-dialog';
@@ -47,6 +49,13 @@ import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton } from './parts/work-button';
 import { ProjectHead, ViewRow } from './project-head';
 import { useProjectSnapshot } from './project-store';
+import {
+  NO_PROJECT_ID,
+  noProjectDetail,
+  useNoProjectChanges,
+  useNoProjectSnapshot,
+} from './no-project';
+import { NoProjectHead } from './no-project-head';
 import {
   addContainerWords,
   isWork,
@@ -240,7 +249,8 @@ const NewItem = ({
   onType,
   onClose,
 }: {
-  readonly projectId: string;
+  /** None for an item in no project, which is sent with no project and no type. */
+  readonly projectId: string | null;
   /** The types the person may make here, in the project's order. */
   readonly types: ProjectDetail['types'];
   readonly typeId: string;
@@ -266,7 +276,12 @@ const NewItem = ({
         if (busy || titleProblem(title) !== null) return;
         setBusy(true);
         api
-          .createWorkItem(workspace.id, { title: title.trim(), projectId, typeId })
+          .createWorkItem(
+            workspace.id,
+            projectId === null
+              ? { title: title.trim() }
+              : { title: title.trim(), projectId, typeId },
+          )
           .then(async () => {
             setTitle('');
             await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
@@ -341,10 +356,25 @@ const NewItem = ({
   );
 };
 
-const ProjectScreen = ({
-  params,
+/** What a project's screen draws from: the project, as its route answers it or as the items in no project are drawn. */
+interface ProjectRead extends Pick<UseQueryResult<ProjectDetail>, 'data' | 'error' | 'isError'> {
+  readonly refetch: () => Promise<unknown>;
+}
+
+/**
+ * A project's screen over what it is given: a project of the server's, or the items in no project drawn as one (`noProject`),
+ * which has no head of a project's (no lead, health or menu) and makes an item with no project.
+ */
+const WorkScreen = ({
+  projectId,
+  project,
+  snapshot,
+  noProject = false,
 }: {
-  readonly params: { readonly slug: string; readonly projectId: string };
+  readonly projectId: string;
+  readonly project: ProjectRead;
+  readonly snapshot: UseQueryResult<ProjectSnapshot>;
+  readonly noProject?: boolean;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -353,9 +383,6 @@ const ProjectScreen = ({
   const describe = useDescribeFailure();
   const client = useQueryClient();
   const today = useToday();
-  const projectId = params.projectId;
-  const project = useProject(projectId);
-  const snapshot = useProjectSnapshot(projectId);
   usePreloadWhenIdle(NEXT_CHUNKS);
   const members = useMembers(workspace.id).data;
   const view = viewIn<ProjectViewProps>(search, PROJECT_VIEWS);
@@ -391,6 +418,9 @@ const ProjectScreen = ({
       const held = timers.current.get(itemId);
       if (held !== undefined) clearTimeout(held);
       setNotes((was) => {
+        // Every change clears its item's note first; with none to clear the map stays the same object, so the List's rows
+        // are not drawn again from scratch for a status change (D-369).
+        if (words === null && !was.has(itemId)) return was;
         const next = new Map(was);
         if (words === null) next.delete(itemId);
         else next.set(itemId, { words, more, refused });
@@ -408,9 +438,12 @@ const ProjectScreen = ({
     [],
   );
 
-  const changes = useOptimisticChanges(projectId, (itemId) => {
+  const startMoveBack = useCallback((itemId: string): void => {
     setMovingBack((was) => new Set(was).add(itemId));
-  });
+  }, []);
+  const projectChanges = useOptimisticChanges(projectId, startMoveBack);
+  const noProjectChanges = useNoProjectChanges(startMoveBack);
+  const changes = noProject ? noProjectChanges : projectChanges;
 
   const allItems = snapshot.data?.items;
   const shape = project.data;
@@ -430,6 +463,7 @@ const ProjectScreen = ({
           }),
     [allItems, shape, query, only, user.id, today],
   );
+  // Counted from the last count on a change, where only the changed rows are weighed again (D-369).
   const overdueCount = useMemo(
     () => (shape === undefined ? 0 : overdueWork(shape, allItems ?? [], today)),
     [shape, allItems, today],
@@ -559,6 +593,7 @@ const ProjectScreen = ({
               });
             },
             focusItem,
+            ...(noProject ? { noProject: { changes } } : {}),
           },
     [
       shape,
@@ -576,6 +611,7 @@ const ProjectScreen = ({
       notes,
       movingBack,
       note,
+      noProject,
     ],
   );
 
@@ -592,8 +628,13 @@ const ProjectScreen = ({
 
   // An address naming an item this project does not hold, or a view it does not have, says so and is put right (G0 minor 16),
   // rather than opening nothing and showing the List as if it had been asked for.
-  const missing =
+  const absent =
     openId !== null && allItems !== undefined && !allItems.some((each) => each.id === openId);
+  // A notice's link to an item lands on the items in no project whatever the item (`itemPath`): one that is in a project
+  // opens there; only one nowhere to be found is missing.
+  const askable = itemInSearch(search) !== null;
+  const elsewhere = useElsewhere(noProject && absent && askable ? openId : null);
+  const missing = absent && (!noProject || !askable || elsewhere === 'gone');
   const namedView = new URLSearchParams(search).get(VIEW_PARAM);
   const unknownView = namedView !== null && !PROJECT_VIEWS.some((each) => each.id === namedView);
   useEffect(() => {
@@ -679,7 +720,7 @@ const ProjectScreen = ({
       fill
       overlays={
         <>
-          {openId !== null && work !== null && !missing && (
+          {openId !== null && work !== null && !absent && (
             <Suspense fallback={null}>
               <ItemPanel key={openId} itemId={openId} work={work} onClose={closePanel} />
             </Suspense>
@@ -698,14 +739,18 @@ const ProjectScreen = ({
       }
     >
       <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
-        <ProjectHeader
-          project={shape}
-          items={allItems ?? []}
-          members={people ?? []}
-          onEdit={() => {
-            setEditing(true);
-          }}
-        />
+        {noProject ? (
+          <NoProjectHead items={allItems ?? []} />
+        ) : (
+          <ProjectHeader
+            project={shape}
+            items={allItems ?? []}
+            members={people ?? []}
+            onEdit={() => {
+              setEditing(true);
+            }}
+          />
+        )}
         <ViewRow
           onView={(chosen) => {
             go({ [VIEW_PARAM]: chosen === PROJECT_VIEWS[0].id ? null : chosen });
@@ -740,7 +785,7 @@ const ProjectScreen = ({
         />
         {adding !== null && rights.edit && (
           <NewItem
-            projectId={projectId}
+            projectId={noProject ? null : projectId}
             types={addTypes}
             typeId={adding}
             onType={setAdding}
@@ -762,8 +807,12 @@ const ProjectScreen = ({
             <WorkState
               className="mt-6"
               glyph="projects"
-              title={t('projects.list.emptyTitle', { name: shape.name })}
-              body={t(emptyBody)}
+              title={
+                noProject
+                  ? t('projects.items.empty.all')
+                  : t('projects.list.emptyTitle', { name: shape.name })
+              }
+              body={t(noProject && rights.edit ? 'projects.none.emptyBody' : emptyBody)}
               {...(addNew === undefined
                 ? {}
                 : {
@@ -817,6 +866,64 @@ const ProjectScreen = ({
       </div>
     </WorkPage>
   );
+};
+
+/**
+ * Whether an item the address names, and the list here does not hold, is elsewhere: in a project, where it is opened instead
+ * of here (`replace`, so Back does not come back to a list without it), or gone. `null` asks nothing.
+ */
+const useElsewhere = (itemId: string | null): 'looking' | 'gone' => {
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  const { navigate } = useRoute();
+  const [gone, setGone] = useState<string | null>(null);
+  useEffect(() => {
+    if (itemId === null) return;
+    let live = true;
+    api
+      .workItem(workspace.id, itemId)
+      .then((item) => {
+        if (!live) return;
+        if (item.projectId === null) setGone(itemId);
+        else navigate(projectItemHref(workspace.slug, item.projectId, itemId), { replace: true });
+      })
+      .catch(() => {
+        if (live) setGone(itemId);
+      });
+    return (): void => {
+      live = false;
+    };
+  }, [api, itemId, navigate, workspace.id, workspace.slug]);
+  return itemId !== null && gone === itemId ? 'gone' : 'looking';
+};
+
+/** A project of the server's, by the address's id. */
+const ProjectScreen = ({
+  params,
+}: {
+  readonly params: { readonly slug: string; readonly projectId: string };
+}): React.JSX.Element => {
+  const project = useProject(params.projectId);
+  const snapshot = useProjectSnapshot(params.projectId);
+  return <WorkScreen projectId={params.projectId} project={project} snapshot={snapshot} />;
+};
+
+/** The items in no project, drawn as a project: the same List, Board and panel (G0 M7). */
+export const NoProjectWork = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const snapshot = useNoProjectSnapshot();
+  const items = snapshot.data?.items;
+  const data = useMemo(() => noProjectDetail(t, items), [t, items]);
+  const project = useMemo(
+    (): ProjectRead => ({
+      data,
+      error: null,
+      isError: false,
+      refetch: snapshot.refetch,
+    }),
+    [data, snapshot.refetch],
+  );
+  return <WorkScreen projectId={NO_PROJECT_ID} project={project} snapshot={snapshot} noProject />;
 };
 
 export default ProjectScreen;

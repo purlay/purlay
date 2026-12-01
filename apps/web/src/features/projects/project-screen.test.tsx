@@ -29,13 +29,17 @@ import { person } from '../../testing/user';
 installDom();
 
 // The List and the Board draw their rows in windows: jsdom lays nothing out, so every viewport is given a tall height here.
+// The prototype is held, not looked up again at the end: the DOM's globals may be gone by then.
 let height: PropertyDescriptor | undefined;
+let element: object | undefined;
 beforeAll(() => {
-  height = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
-  Object.defineProperty(Element.prototype, 'clientHeight', { configurable: true, get: () => 2000 });
+  element = Element.prototype;
+  height = Object.getOwnPropertyDescriptor(element, 'clientHeight');
+  Object.defineProperty(element, 'clientHeight', { configurable: true, get: () => 2000 });
 });
 afterAll(() => {
-  if (height !== undefined) Object.defineProperty(Element.prototype, 'clientHeight', height);
+  if (element !== undefined && height !== undefined)
+    Object.defineProperty(element, 'clientHeight', height);
 });
 
 const settle = async (): Promise<void> => {

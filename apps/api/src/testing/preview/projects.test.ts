@@ -30,6 +30,8 @@ const factsOf = (plan: ProjectPlan, today: string): ProjectFacts => {
     dueOn: at(plan.due),
     items: tasks.length + stages.length,
     openItems: open.length + stages.filter((stage) => stage.done !== true).length,
+    tasks: tasks.length,
+    openTasks: open.length,
     openTaskDueDates: [...dated].map(([dueOn, count]) => ({ dueOn, count })),
     openStages: stages
       .filter((stage) => stage.done !== true)

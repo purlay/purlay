@@ -564,6 +564,8 @@ describe('the overview on the wire', () => {
       dueOn: null,
       items: 0,
       openItems: 0,
+      tasks: 0,
+      openTasks: 0,
       openTaskDueDates: [],
       openStages: [],
       firstOpenTask: null,
@@ -578,12 +580,19 @@ describe('the overview on the wire', () => {
     };
     const facts: readonly ProjectFacts[] = [
       none,
-      { ...none, items: 2 },
+      { ...none, items: 2, tasks: 2 },
       { ...none, dueOn: '2026-11-20' },
       { ...none, items: 1, openItems: 1, openStages: [{ ...stage, dueOn: '2026-11-21' }] },
-      { ...none, items: 3, openItems: 3, openTaskDueDates: [{ dueOn: '2026-11-25', count: 3 }] },
+      {
+        ...none,
+        items: 3,
+        openItems: 3,
+        tasks: 3,
+        openTasks: 3,
+        openTaskDueDates: [{ dueOn: '2026-11-25', count: 3 }],
+      },
       { ...none, items: 1, openItems: 1, openStages: [{ ...stage, dueOn: '2026-12-02' }] },
-      { ...none, items: 1, openItems: 1, dueOn: '2026-12-03' },
+      { ...none, items: 1, openItems: 1, tasks: 1, openTasks: 1, dueOn: '2026-12-03' },
     ];
     const healths = facts.map((fact) => projectHealth(fact, '2026-11-29'));
     expect(healths.map((health) => health.reason?.code ?? null)).toEqual([

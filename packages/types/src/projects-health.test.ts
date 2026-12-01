@@ -11,6 +11,7 @@ import {
 
 const TODAY = '2026-11-29';
 
+/** A project's facts; its work is every item unless the test says which of them are tasks. */
 const facts = (given: Partial<ProjectFacts> = {}): ProjectFacts => ({
   dueOn: null,
   items: 0,
@@ -20,6 +21,8 @@ const facts = (given: Partial<ProjectFacts> = {}): ProjectFacts => ({
   firstOpenTask: null,
   lastCompletedAt: null,
   ...given,
+  tasks: given.tasks ?? given.items ?? 0,
+  openTasks: given.openTasks ?? given.openItems ?? 0,
 });
 
 const stage = (given: Partial<StageFacts> & { readonly title: string }): StageFacts => ({
@@ -363,5 +366,50 @@ describe('dates', () => {
     expect(isOverdue({ state: 'open', dueOn: TODAY }, TODAY)).toBe(false);
     expect(isOverdue({ state: 'done', dueOn: '2025-11-29' }, TODAY)).toBe(false);
     expect(isOverdue({ state: 'open', dueOn: null }, TODAY)).toBe(false);
+  });
+});
+
+describe('what counts as work (one definition: tasks and sub-tasks, never a container)', () => {
+  test('the open work said and counted is the open tasks, not the stages that hold them', () => {
+    const health = projectHealth(
+      facts({
+        dueOn: '2026-12-03',
+        items: 10,
+        openItems: 6,
+        tasks: 7,
+        openTasks: 4,
+        openStages: [stage({ title: 'Salon' }), stage({ title: 'Teslim' })],
+      }),
+      TODAY,
+    );
+    expect(health.openItems).toBe(4);
+    expect(health.reason).toEqual({ code: 'project_due_soon', days: 4, open: 4 });
+  });
+
+  test('a project of stages with no task yet counts no work, and is not done', () => {
+    const stages = ['Planlama', 'Hazırlık', 'Deneme', 'Onay', 'Teslim'].map((title) =>
+      stage({ title }),
+    );
+    const health = projectHealth(
+      facts({ items: 5, openItems: 5, tasks: 0, openTasks: 0, openStages: stages }),
+      TODAY,
+    );
+    expect(health.health).toBe('on_track');
+    expect(health.openItems).toBe(0);
+  });
+
+  test('every task done while a stage is open is not done: the gate is not passed', () => {
+    const health = projectHealth(
+      facts({
+        items: 4,
+        openItems: 1,
+        tasks: 3,
+        openTasks: 0,
+        openStages: [stage({ title: 'Onay' })],
+      }),
+      TODAY,
+    );
+    expect(health.health).not.toBe('done');
+    expect(health.openItems).toBe(0);
   });
 });

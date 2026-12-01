@@ -140,19 +140,33 @@ const statusesOf = async (
     }>()
     .execute();
 
-/** The project's items counted, and when it was finished if every one is done (design §6.26): one aggregate of its items. */
+/**
+ * The project's work counted, tasks and sub-tasks and never a container (`projectHealth`'s one definition), and when it was
+ * finished if every item, its stages too, is done (design §6.26): one aggregate of its items.
+ */
 const itemCountsOf = async (
   executor: ProjectsDb,
   projectId: string,
 ): Promise<ProjectDetail['itemCounts']> => {
   const counted = await executor
     .selectFrom('work_items')
+    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select((builder) => [
-      builder.fn.countAll<string>().as('total'),
-      builder.fn.countAll<string>().filterWhere('state', '=', 'open').as('open'),
-      builder.fn.max('completed_at').as('lastCompletedAt'),
+      builder.fn.countAll<string>().as('all'),
+      builder.fn.countAll<string>().filterWhere('work_items.state', '=', 'open').as('allOpen'),
+      builder.fn.countAll<string>().filterWhere('project_types.contains', '=', false).as('total'),
+      builder.fn
+        .countAll<string>()
+        .filterWhere((where) =>
+          where.and([
+            where('project_types.contains', '=', false),
+            where('work_items.state', '=', 'open'),
+          ]),
+        )
+        .as('open'),
+      builder.fn.max('work_items.completed_at').as('lastCompletedAt'),
     ])
-    .where('project_id', '=', projectId)
+    .where('work_items.project_id', '=', projectId)
     .executeTakeFirstOrThrow();
   const total = Number(counted.total);
   const open = Number(counted.open);
@@ -160,9 +174,9 @@ const itemCountsOf = async (
     total,
     open,
     done: total - open,
-    // The rule the overview's health follows (`projectHealth`): finished once it has items and none is open.
+    // The rule the overview's health follows (`projectHealth`): finished once it has items and none is open, stages too.
     finishedAt:
-      total > 0 && open === 0 && counted.lastCompletedAt !== null
+      Number(counted.all) > 0 && Number(counted.allOpen) === 0 && counted.lastCompletedAt !== null
         ? new Date(counted.lastCompletedAt).toISOString()
         : null,
   };

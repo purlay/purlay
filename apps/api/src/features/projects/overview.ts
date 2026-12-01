@@ -54,6 +54,8 @@ export const orderOverview = (
 interface Tally {
   items: number;
   openItems: number;
+  tasks: number;
+  openTasks: number;
   readonly openTaskDueDates: DatedCount[];
   readonly openStages: StageFacts[];
   firstOpenTask: ProjectFacts['firstOpenTask'];
@@ -63,6 +65,8 @@ interface Tally {
 const emptyTally = (): Tally => ({
   items: 0,
   openItems: 0,
+  tasks: 0,
+  openTasks: 0,
   openTaskDueDates: [],
   openStages: [],
   firstOpenTask: null,
@@ -163,12 +167,14 @@ const tallies = async (
     const tally = tallyOf(group.projectId);
     const count = Number(group.count);
     tally.items += count;
+    if (!group.contains) tally.tasks += count;
     const finished =
       group.lastCompletedAt === null ? null : new Date(group.lastCompletedAt).toISOString();
     if (finished !== null && (tally.lastCompletedAt === null || finished > tally.lastCompletedAt))
       tally.lastCompletedAt = finished;
     if (group.state !== 'open') continue;
     tally.openItems += count;
+    if (!group.contains) tally.openTasks += count;
     const dueOn = dayOf(group.due_on);
     if (!group.contains && dueOn !== null) tally.openTaskDueDates.push({ dueOn, count });
   }
@@ -190,7 +196,10 @@ const tallies = async (
   return byProject;
 };
 
-/** The sidebar's two counts: every item in no project, and the caller's open items outside archived projects. */
+/**
+ * The sidebar's two counts: every item in no project, and the caller's open work outside archived projects; a container given
+ * to them (a stage they lead the work of) is not work, as nowhere else (`projectHealth`).
+ */
 const sidebarCounts = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
@@ -198,6 +207,7 @@ const sidebarCounts = async (
   const counts = await executor
     .selectFrom('work_items')
     .leftJoin('projects', 'projects.id', 'work_items.project_id')
+    .leftJoin('project_types', 'project_types.id', 'work_items.type_id')
     .select((builder) => [
       builder.fn
         .countAll<string>()
@@ -210,6 +220,10 @@ const sidebarCounts = async (
             where('work_items.assignee_id', '=', context.userId),
             where('work_items.state', '=', 'open'),
             where('projects.archived_at', 'is', null),
+            where.or([
+              where('project_types.contains', 'is', null),
+              where('project_types.contains', '=', false),
+            ]),
           ]),
         )
         .as('myOpen'),
@@ -260,8 +274,8 @@ export const overviewOf = async (
       daysOver: health.daysOver,
       openItems: health.openItems,
       overdueItems: health.overdueItems,
-      totalItems: facts.items,
-      doneItems: facts.items - facts.openItems,
+      totalItems: facts.tasks,
+      doneItems: facts.tasks - facts.openTasks,
       finishedAt: health.finishedAt,
     };
   });

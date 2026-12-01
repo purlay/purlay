@@ -527,8 +527,9 @@ export const Project = /* @__PURE__ */ Type.Object(projectFields);
 export type Project = Static<typeof Project>;
 
 /**
- * A project's items counted (design §6.26): every one, containers included, the open and the done; and when a project whose
- * every item is done was finished, its last item's finish, `null` while one is open or it has none.
+ * A project's work counted (design §6.26): its tasks and sub-tasks, never a container (`projectHealth`'s one definition), the
+ * open and the done; and when a project whose every item, its stages too, is done was finished, its last item's finish, `null`
+ * while one is open or it has none.
  */
 export const ProjectItemCounts = /* @__PURE__ */ Type.Object({
   total: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
@@ -716,9 +717,14 @@ export const OverviewRow = /* @__PURE__ */ Type.Object({
     /* @__PURE__ */ Type.Integer(),
     /* @__PURE__ */ Type.Null(),
   ]),
+  /** Its open work: open items that hold no others, tasks and sub-tasks; a stage is never counted (`projectHealth`). */
   openItems: /* @__PURE__ */ Type.Integer(),
+  /** Its open work past its date. */
   overdueItems: /* @__PURE__ */ Type.Integer(),
-  /** Every item, containers included, and the done ones: an empty project is one with none (design §6.26). */
+  /**
+   * Its work, and the done part of it, containers never counted: a project with none says it has no items yet, a project of
+   * stages and no task included (design §6.26).
+   */
   totalItems: /* @__PURE__ */ Type.Integer(),
   doneItems: /* @__PURE__ */ Type.Integer(),
   /** When a project that is done was finished, its last item's finish; `null` for any other (design §6.26). */
@@ -734,7 +740,7 @@ export const ProjectOverview = /* @__PURE__ */ Type.Object({
   rows: /* @__PURE__ */ Type.Array(OverviewRow),
   /** Every item in no project, open or done: the No project list's length. */
   noProjectCount: /* @__PURE__ */ Type.Integer(),
-  /** The caller's open items, in no project or in one in use. */
+  /** The caller's open work, in no project or in one in use: a container given to them is not counted. */
   myOpenCount: /* @__PURE__ */ Type.Integer(),
 });
 export type ProjectOverview = Static<typeof ProjectOverview>;

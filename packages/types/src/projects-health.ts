@@ -4,6 +4,10 @@
  * marks an overdue row with `isOverdue`, so the two cannot disagree. Pure: no clock, dates are `YYYY-MM-DD` strings read
  * as UTC days.
  *
+ * **Work** is what holds no others, tasks and sub-tasks: a container (a stage, an epic, a milestone) is never counted as work,
+ * so every open count said or shown is of tasks (`tasks`, `openTasks`). Whether a project is done still reads every item: a
+ * stage left open is a gate not passed.
+ *
  * First match wins: **Done** (at least one item, every item done) → **Late** (an open stage's date or the project's is
  * past) → **At risk** (an open task is past its date, or the current stage — else the project, when no open stage has a
  * date — is due within `AT_RISK_WINDOW_DAYS` and still open) → **On track**.
@@ -38,6 +42,10 @@ export interface ProjectFacts {
   readonly items: number;
   /** Open items, containers included. */
   readonly openItems: number;
+  /** Its work: every item that holds no others. */
+  readonly tasks: number;
+  /** Its open work: open items that hold no others. */
+  readonly openTasks: number;
   /** Open non-container items with a date, counted per date. */
   readonly openTaskDueDates: readonly DatedCount[];
   /** Open containers. */
@@ -57,7 +65,7 @@ export type HealthReason =
       readonly code: 'stage_overdue';
       readonly stage: string;
       readonly date: string;
-      /** Its open items, at both levels below it. */
+      /** Its open items, at both levels below it: tasks, since a container sits only at the top. */
       readonly open: number;
     }
   | { readonly code: 'project_overdue'; readonly date: string }
@@ -85,6 +93,7 @@ export interface ProjectHealth {
   readonly date: string | null;
   /** Today less `date`: positive is late, negative is days left; absent with no date, and for a project that is done. */
   readonly daysOver: number | null;
+  /** Its open work: open items that hold no others (`openTasks`). */
   readonly openItems: number;
   /** Open non-container items due before today. */
   readonly overdueItems: number;
@@ -161,7 +170,7 @@ export const projectHealth = (facts: ProjectFacts, today: string): ProjectHealth
   const overdueItems = facts.openTaskDueDates
     .filter((dated) => dated.dueOn < today)
     .reduce((sum, dated) => sum + dated.count, 0);
-  const shared = { currentStage, openItems: facts.openItems, overdueItems, finishedAt: null };
+  const shared = { currentStage, openItems: facts.openTasks, overdueItems, finishedAt: null };
   const settledDate = currentStage?.dueOn ?? facts.dueOn;
   const withDate = (
     health: Health,
@@ -217,7 +226,7 @@ export const projectHealth = (facts: ProjectFacts, today: string): ProjectHealth
     const reason: HealthReason = {
       code: 'project_due_soon',
       days: daysBetween(today, facts.dueOn),
-      open: facts.openItems,
+      open: facts.openTasks,
     };
     return withDate('at_risk', reason, facts.dueOn);
   }

@@ -18,6 +18,7 @@ import {
   projectHealth,
   type DatedCount,
   type OverviewRow,
+  type ProjectDetail,
   type ProjectFacts,
   type StageFacts,
   type UserRole,
@@ -300,6 +301,8 @@ const factsFromTheRows = async (
         dueOn: project.due,
         items: own.length,
         openItems: open.length,
+        tasks: own.filter((item) => !item.contains).length,
+        openTasks: open.filter((item) => !item.contains).length,
         openTaskDueDates,
         openStages,
         firstOpenTask:
@@ -331,8 +334,8 @@ const expectedRow = (
     daysOver: health.daysOver,
     openItems: health.openItems,
     overdueItems: health.overdueItems,
-    totalItems: from.facts.items,
-    doneItems: from.facts.items - from.facts.openItems,
+    totalItems: from.facts.tasks,
+    doneItems: from.facts.tasks - from.facts.openTasks,
     finishedAt: health.finishedAt,
   };
 };
@@ -435,9 +438,10 @@ describe('integration: the overview', () => {
         dueOn: null,
         date: '2026-09-01',
         daysOver: 8,
-        openItems: 3,
+        // Work is what holds no others: the stages Trial and Handover are not counted, the task under Trial is.
+        openItems: 1,
         overdueItems: 0,
-        totalItems: 3,
+        totalItems: 1,
         doneItems: 0,
         finishedAt: null,
       });
@@ -458,8 +462,10 @@ describe('integration: the overview', () => {
         },
         stage: 'Prepare',
         date: '2026-12-20',
-        openItems: 4,
+        openItems: 3,
         overdueItems: 3,
+        totalItems: 4,
+        doneItems: 1,
       });
       expect(rowOf(p.stageSoon.projectId)).toMatchObject({
         health: 'at_risk',
@@ -486,8 +492,8 @@ describe('integration: the overview', () => {
         reason: { code: 'all_done' },
         daysOver: null,
         openItems: 0,
-        totalItems: 2,
-        doneItems: 2,
+        totalItems: 1,
+        doneItems: 1,
         finishedAt: finishes[0]?.completed_at?.toISOString(),
       });
       // An empty project is told from a finished one by its count.
@@ -616,6 +622,72 @@ describe('integration: the overview', () => {
     });
   });
 
+  test('one count of work everywhere: tasks and sub-tasks, never a stage, in the row, the project’s counts and My work, as SQL counts them', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const bob = person(w, 'bob');
+      // The İzmir shape: three stages, one of them done, and seven tasks, three of them done.
+      const izmir = await aProject(db, w, 'İzmir');
+      const plan = await anItem(db, w, izmir, { title: 'Planlama', stage: true, done: true });
+      const venue = await anItem(db, w, izmir, {
+        title: 'Salon',
+        stage: true,
+        assigneeId: bob.userId,
+      });
+      await anItem(db, w, izmir, { title: 'Teslim', stage: true });
+      await anItem(db, w, izmir, { parentId: plan, done: true });
+      await anItem(db, w, izmir, { parentId: plan, done: true });
+      const task = await anItem(db, w, izmir, { parentId: venue, assigneeId: bob.userId });
+      await anItem(db, w, izmir, { parentId: task, level: 3 });
+      await anItem(db, w, izmir, { parentId: task, level: 3, done: true });
+      await anItem(db, w, izmir, { parentId: venue });
+      await anItem(db, w, izmir);
+      // Staged delivery as it is made: five open stages and no task yet.
+      const staged = await aProject(db, w, 'Müşteri kurulumu');
+      for (const title of ['Planlama', 'Hazırlık', 'Deneme', 'Onay', 'Teslim'])
+        await anItem(db, w, staged, { title, stage: true });
+
+      const { rows: counted } = await sql<{ project_id: string; total: number; open: number }>`
+        select work_items.project_id, count(*)::int as total,
+               (count(*) filter (where work_items.state = 'open'))::int as open
+        from work_items join project_types on project_types.id = work_items.type_id
+        where work_items.workspace_id = ${w.id} and not project_types.contains
+        group by work_items.project_id`.execute(db);
+      const sqlOf = (projectId: string): { total: number; open: number } => {
+        const row = counted.find((each) => each.project_id === projectId);
+        return { total: row?.total ?? 0, open: row?.open ?? 0 };
+      };
+      expect(sqlOf(izmir.projectId)).toEqual({ total: 7, open: 4 });
+      expect(sqlOf(staged.projectId)).toEqual({ total: 0, open: 0 });
+
+      const overview = (await call(overviewPath(w), bob)).body as ProjectOverview;
+      const rowOf = (projectId: string): OverviewRow | undefined =>
+        overview.rows.find((row) => row.projectId === projectId);
+      expect(rowOf(izmir.projectId)).toMatchObject({ openItems: 4, totalItems: 7, doneItems: 3 });
+      // No task yet is not "on track with five open": nothing is counted, and the web says it has no items yet.
+      expect(rowOf(staged.projectId)).toMatchObject({
+        health: 'on_track',
+        reason: null,
+        openItems: 0,
+        totalItems: 0,
+        doneItems: 0,
+        finishedAt: null,
+      });
+      // Bob holds a stage and a task: his open work is the task.
+      expect(overview.myOpenCount).toBe(1);
+
+      for (const [shape, total, open] of [
+        [izmir, 7, 4],
+        [staged, 0, 0],
+      ] as const) {
+        const detail = (await call(`/api/workspaces/${w.id}/projects/${shape.projectId}`, bob))
+          .body as ProjectDetail;
+        expect(detail.itemCounts).toEqual({ total, open, done: total - open, finishedAt: null });
+      }
+    });
+  });
+
   test('a workspace whose only items are migrated issues in no project answers no rows and their count', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
@@ -699,8 +771,9 @@ describe('integration: the overview', () => {
       expect(new Set(overview.rows.map((row) => row.projectId)).size).toBe(
         PROJECTS_PER_WORKSPACE_MAX,
       );
+      // Two open tasks each: the stage holds work and is none.
       expect(overview.rows.reduce((sum, row) => sum + row.openItems, 0)).toBe(
-        3 * PROJECTS_PER_WORKSPACE_MAX,
+        2 * PROJECTS_PER_WORKSPACE_MAX,
       );
 
       // No statement per project: as many for five hundred as for five.

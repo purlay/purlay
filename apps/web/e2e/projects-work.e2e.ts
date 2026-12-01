@@ -397,6 +397,18 @@ test.describe('work inside a project', () => {
     await expect.poll(async () => (await itemNow(byKey.id)).state).toBe('done');
     await expect(card(byKey)).toBeFocused();
     await expect(column('Not started').getByRole('listitem')).toHaveCount(0);
+
+    // Undo, on that move's own toast (shown once the server took it): the card goes back, on the server too.
+    const said = page
+      .locator('[aria-live="polite"] > div')
+      .filter({ hasText: `Moved ${keyOf(made.detail, byKey)} to Done` });
+    await said.getByRole('button', { name: 'Undo' }).click();
+    await expect(column('Not started').getByRole('listitem')).toHaveCount(1);
+    await expect(column('Done').getByRole('listitem')).toHaveCount(0);
+    await expect.poll(async () => (await itemNow(byKey.id)).state).toBe('open');
+    await expect
+      .poll(async () => (await itemNow(byKey.id)).statusId)
+      .toBe(statusNamed('Not started'));
   });
 
   test('a branch moved under another stage from the panel takes its sub-task with it', async ({

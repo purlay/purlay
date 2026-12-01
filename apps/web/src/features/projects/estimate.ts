@@ -11,11 +11,13 @@ const MINUTES = new Set(['m', 'min', 'mins', 'minute', 'minutes', 'dk', 'dakika'
 const PART = /(\d+(?:\.\d+)?)\s*([^\d\s.]*)/gu;
 const CLOCK = /^(\d+):([0-5]\d)$/u;
 
-/** What was typed, read: minutes, `null` for nothing typed (no estimate), or why it cannot be saved. */
+/** What was typed, read: minutes, `null` for nothing typed or zero (no estimate), or why it cannot be saved. */
 export type ReadEstimate = number | null | 'unreadable' | 'tooLong';
 
 const bounded = (minutes: number): ReadEstimate => {
   if (!Number.isInteger(minutes)) return 'unreadable';
+  // Zero clears it as nothing typed does: an estimate of nothing would only read back as "0 min".
+  if (minutes === 0) return null;
   return minutes > ESTIMATE_MAX_MINUTES ? 'tooLong' : minutes;
 };
 

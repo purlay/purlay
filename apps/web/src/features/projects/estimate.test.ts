@@ -24,11 +24,13 @@ describe('an estimate as typed', () => {
     expect(readEstimate('1.33h 5m')).toBe(85);
   });
 
-  test('nothing typed clears it; zero is an estimate of nothing', () => {
+  test('nothing typed clears it, and so does zero: an estimate of nothing is no estimate, not "0 min"', () => {
     expect(readEstimate('')).toBeNull();
     expect(readEstimate('   ')).toBeNull();
-    expect(readEstimate('0')).toBe(0);
-    expect(readEstimate('0m')).toBe(0);
+    expect(readEstimate('0')).toBeNull();
+    expect(readEstimate('0m')).toBeNull();
+    expect(readEstimate('0 sa 0 dk')).toBeNull();
+    expect(readEstimate('0:00')).toBeNull();
   });
 
   test('what cannot be read, or reads to a part of a minute, is unreadable', () => {

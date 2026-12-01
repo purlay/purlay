@@ -601,6 +601,11 @@ export type PasswordRejectedDetails = Static<typeof PasswordRejectedDetails>;
 export const StageHasOpenItemsDetails = Type.Object({
   open: Type.Integer({ minimum: 1 }),
   container: Type.Boolean(),
+  /**
+   * Whether the project has a second done status (a "Not needed"), so its words may advise marking items not needed; absent
+   * from an older server.
+   */
+  notNeeded: Type.Optional(Type.Boolean()),
 });
 export type StageHasOpenItemsDetails = Static<typeof StageHasOpenItemsDetails>;
 

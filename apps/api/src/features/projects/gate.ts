@@ -148,12 +148,29 @@ export const passContainerGate = async (
     await requireGatekeeper(transaction, context, permissions, after.project_id, CLOSE_REFUSAL);
   if (after.state === 'open') return;
   const open = await openUnder(transaction, before.id);
-  if (open > 0)
-    throw new AppError({
-      code: 'STAGE_HAS_OPEN_ITEMS',
-      message: container
+  if (open === 0) return;
+  const notNeeded = await marksNotNeeded(transaction, after.project_id);
+  throw new AppError({
+    code: 'STAGE_HAS_OPEN_ITEMS',
+    message: !container
+      ? 'Some of its sub-items are still open: finish them first.'
+      : notNeeded
         ? 'Some of its items are still open: finish them, or mark them not needed, first.'
-        : 'Some of its sub-items are still open: finish them first.',
-      details: { open, container },
-    });
+        : 'Some of its items are still open: finish them first.',
+    details: { open, container, notNeeded },
+  });
+};
+
+/**
+ * Whether the project can mark an item not needed: a second done status beside the first (a template's "Not needed", "Won't
+ * do"), so a refusal's words never advise a status the project lacks (G0 minor 5).
+ */
+const marksNotNeeded = async (transaction: ProjectsTx, projectId: string): Promise<boolean> => {
+  const done = await transaction
+    .selectFrom('project_statuses')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('project_id', '=', projectId)
+    .where('category', '=', 'done')
+    .executeTakeFirstOrThrow();
+  return Number(done.count) > 1;
 };

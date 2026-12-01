@@ -2385,7 +2385,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
               error: {
                 code: 'STAGE_HAS_OPEN_ITEMS',
                 message: expect.any(String) as string,
-                details: { open: 1, container: true },
+                details: { open: 1, container: true, notNeeded: true },
               },
             },
           });
@@ -2404,6 +2404,42 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         expect([closed.status, closed.body]).toEqual([
           200,
           expect.objectContaining({ state: 'done' }),
+        ]);
+      });
+    });
+
+    test('a refused close says whether the project can mark items not needed, so its words never advise a status it lacks', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const project = await aShapedProject(call, w, ada);
+        const projects = `/api/workspaces/${w.id}/projects`;
+        // Its one done status left: nothing in it is "not needed".
+        const kept = project.statuses.filter((status) => status.name !== 'Not needed');
+        expect(
+          (
+            await call('PUT', `${projects}/${project.id}/statuses`, ada, {
+              statuses: kept.map(({ id, name, category }) => ({ id, name, category })),
+            })
+          ).status,
+        ).toBe(200);
+        const stage = await make(call, w, ada, {
+          title: 'Aşama',
+          projectId: project.id,
+          typeId: typeNamed(project, 'Stage'),
+        });
+        await make(call, w, ada, { title: 'Açık', projectId: project.id, parentId: stage.id });
+        const refused = await call('PATCH', `${w.path}/${stage.id}`, ada, { state: 'done' });
+        expect([refused.status, refused.body]).toEqual([
+          409,
+          {
+            error: {
+              code: 'STAGE_HAS_OPEN_ITEMS',
+              message: 'Some of its items are still open: finish them first.',
+              details: { open: 1, container: true, notNeeded: false },
+            },
+          },
         ]);
       });
     });
@@ -2530,6 +2566,26 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         expect(await asks(lea, 'open')).toEqual([200, undefined]);
         expect(await asks(dee, 'done')).toEqual([200, undefined]);
         expect(await asks(ada, 'open')).toEqual([200, undefined]);
+        // Each close and reopen is on the trail, by whom; a refused one is not.
+        const trail = await db
+          .selectFrom('audit_log')
+          .select(['action', 'actor_user_id', 'metadata'])
+          .where('target_id', '=', stage.id)
+          .where('action', '=', 'work_item.status_changed')
+          .orderBy('id')
+          .execute();
+        expect(
+          trail.map((row) => [
+            row.actor_user_id,
+            (row.metadata as { from: string }).from,
+            (row.metadata as { to: string }).to,
+          ]),
+        ).toEqual([
+          [lea.userId, 'open', 'done'],
+          [lea.userId, 'done', 'open'],
+          [dee.userId, 'open', 'done'],
+          [ada.userId, 'done', 'open'],
+        ]);
         // What passes no gate is any member's: the stage's words, and its place among the open statuses.
         expect(
           (
@@ -2818,7 +2874,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
                 error: {
                   code: 'STAGE_HAS_OPEN_ITEMS',
                   message: expect.any(String) as string,
-                  details: { open: 1, container: false },
+                  details: { open: 1, container: false, notNeeded: true },
                 },
               },
             ]);

@@ -1,8 +1,8 @@
 /**
  * Projects' focus (owner, 2026-12-01; `UX.md` §7), as a browser computes it, in the light and the dark theme:
  *
- * - a button reached from the keyboard draws a crisp solid 2px outline 2px from it and adds no shadow, and a button
- *   pressed with the mouse draws none;
+ * - a button reached from the keyboard draws a crisp solid 2px outline sitting on it (no gap) and adds no shadow, and a
+ *   button pressed with the mouse draws none (a row or a menu item draws it inward: `projects-surfaces.e2e.ts`);
  * - a place to type draws no outline at all: its border turns the focus colour and an inset of one more pixel thickens it,
  *   a shadow with no blur and no spread outward;
  * - both hold 3:1 against the ground they are drawn on.
@@ -126,7 +126,7 @@ test.describe('projects focus', () => {
       if (keyed === null) return;
       expect(keyed.outlineStyle, say('the tab’s outline')).toBe('solid');
       expect(keyed.outlineWidth, say('the outline’s width')).toBe('2px');
-      expect(Math.abs(Number.parseFloat(keyed.outlineOffset)), say('the outline’s gap')).toBe(2);
+      expect(keyed.outlineOffset, say('the outline sits on the tab, with no gap')).toBe('0px');
       expect(
         ratio(keyed.outlineColor, keyed.ground),
         say('the outline against its ground'),

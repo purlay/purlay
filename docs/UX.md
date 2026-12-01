@@ -1083,11 +1083,11 @@ ring on changes only its style and width and never fades it in from the text's o
 **Projects' focus** (owner, 2026-12-01), set once in `apps/web/src/index.css` for everything under `work-type` (the
 Projects screens, the item panel, their dialogs, menus and toasts, the rail and the left menu), never by a component:
 
-- **What is pressed** — buttons, links, rows, tabs, menu items, segmented switches, checkboxes, chips — shows a crisp solid
-  2px outline 2px from it, in `work-focus` (light `#2563eb`, dark `#6f8fe8`, each at least 3:1 on its surface), only for
-  the keyboard (`:focus-visible`; after a click or a touch, none). Never a blur, a soft spread or a glow shadow. A bordered
-  button keeps the gap too; only the packed navigation columns and the rows of a scroller draw it inward, where outside it
-  would land on a neighbour or be cut off.
+- **What is pressed** — buttons, links, tabs, segmented switches, checkboxes, chips — shows a crisp solid 2px outline
+  sitting on it (no gap, `outline-offset: 0`), following its own corners, in `work-focus` (light `#2563eb`, dark
+  `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
+  Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, and
+  everything in the packed navigation columns — draws it 2px inward, where outside it would land on a neighbour or be cut.
 - **A place to type** — inputs, textareas, selects, search fields, contenteditable, the comment box — draws no outer ring:
   its own border turns `work-focus` and an inset of one more pixel thickens it (1px at rest, 2px focused), so nothing
   shifts. A borderless field (an item's title, the inline add line) draws a 2px inset edge instead. An invalid field

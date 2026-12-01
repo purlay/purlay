@@ -1011,7 +1011,7 @@ describe('integration: changing a project', () => {
       const ada = person(w, 'ada');
       const project = await aProject(call, w, ada, { startsOn: '2026-12-01' });
       const path = `${w.path}/${project.id}`;
-      const archived = (await call('PATCH', path, ada, { archived: true })).body as Project;
+      const asItWas = (await call('GET', path, ada)).body as Project;
       const trail = await trailOf(db, w.id);
       for (const same of [
         { name: project.name },
@@ -1019,6 +1019,20 @@ describe('integration: changing a project', () => {
         { description: project.description },
         { startsOn: '2026-12-01', dueOn: null },
         { leadId: project.leadId },
+        { archived: false },
+      ]) {
+        const saved = await call('PATCH', path, ada, same);
+        expect({ same, status: saved.status, body: saved.body }).toEqual({
+          same,
+          status: 200,
+          body: asItWas,
+        });
+      }
+      expect(await trailOf(db, w.id)).toEqual(trail);
+      // Archived, it takes a save of its mark and what it holds, and no change but its restore (D-371).
+      const archived = (await call('PATCH', path, ada, { archived: true })).body as Project;
+      const archivedTrail = await trailOf(db, w.id);
+      for (const same of [
         { archived: true },
         { name: project.name, archived: true, startsOn: '2026-12-01' },
       ]) {
@@ -1029,8 +1043,16 @@ describe('integration: changing a project', () => {
           body: archived,
         });
       }
-      expect(await trailOf(db, w.id)).toEqual(trail);
-      const renamed = (await call('PATCH', path, ada, { name: 'Yeni ad' })).body as Project;
+      expect(await trailOf(db, w.id)).toEqual(archivedTrail);
+      for (const change of [{ name: 'Yeni ad' }, { name: 'Yeni ad', archived: true }]) {
+        const refused = await call('PATCH', path, ada, change);
+        expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([
+          409,
+          'PROJECT_ARCHIVED',
+        ]);
+      }
+      const renamed = (await call('PATCH', path, ada, { name: 'Yeni ad', archived: false }))
+        .body as Project;
       expect(renamed.updatedAt > archived.updatedAt).toBe(true);
     });
   });

@@ -57,6 +57,10 @@ describe('the error contract', () => {
     expect(statusFor('STATUS_IN_USE')).toBe(409);
   });
 
+  test('a write of an archived project is a conflict, not a body that broke the contract (D-371)', () => {
+    expect(statusFor('PROJECT_ARCHIVED')).toBe(409);
+  });
+
   test('the refusals of a gate are 409, and a stage with open items says how many', () => {
     expect(statusFor('STAGE_HAS_OPEN_ITEMS')).toBe(409);
     expect(statusFor('CONTAINER_DONE')).toBe(409);

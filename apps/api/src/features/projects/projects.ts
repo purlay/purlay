@@ -51,6 +51,7 @@ import {
 } from './shape';
 import { shippedTemplate } from './shipped-templates';
 import { requireWriter } from './item-row';
+import { projectArchived } from './write-rule';
 import { rowsFromTemplate, wordsIn } from './template-copy';
 import { PROJECTS_DELETE_ANY, isAssignable, requireRoom as requireItemsRoom } from './work-items';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
@@ -520,6 +521,8 @@ export const updateProject = async (
   };
   // A save of what is already there is answered with the project as it is: its time of change stays, and the trail has nothing.
   if (Object.keys(changes).length === 0) return await detailOf(transaction, before);
+  // An archived project changes only by its restore (D-371): archived again, it keeps what it holds.
+  if (wasArchived && input.archived !== false) throw projectArchived();
   const row = await transaction
     .updateTable('projects')
     .set({ ...changes, updated_at: now })

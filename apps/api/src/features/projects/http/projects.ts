@@ -18,6 +18,8 @@ import type { ModuleRouteDependencies } from '../../../ingress/http/module-route
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
 import type { ProjectsDb } from '../schema';
+import { requireWriter } from '../item-row';
+import { requireProjectInUse } from '../write-rule';
 import {
   createProject,
   deleteProject,
@@ -70,13 +72,21 @@ export const postProject = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(CreateProjectRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
+  const input = validated(CreateProjectRequest, body, IN_CHARACTERS);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
     return await createProject(transaction, clock, context, input);
   });
 };
+
+/**
+ * Whether a change's body sets the archive mark: an archived project takes its restore, with other changes beside it, and a
+ * save of the mark it holds (`updateProject` refuses any other change of it). Every other change is refused unread.
+ */
+const marksArchive = (body: unknown): boolean =>
+  typeof body === 'object' && body !== null && 'archived' in body;
 
 /** `PATCH /api/workspaces/:workspaceId/projects/:projectId` — the project as it is now. */
 export const patchProject = async (
@@ -87,10 +97,12 @@ export const patchProject = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(UpdateProjectRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    if (!marksArchive(body)) await requireProjectInUse(transaction, context, projectId);
+    const input = validated(UpdateProjectRequest, body, IN_CHARACTERS);
     return await updateProject(transaction, clock, context, permissions, projectId, input);
   });
 };
@@ -104,6 +116,7 @@ export const removeProject = async (
 ): Promise<void> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
     await deleteProject(transaction, clock, context, permissions, projectId);
@@ -119,10 +132,12 @@ export const putProjectTypes = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(PutProjectTypesRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireProjectInUse(transaction, context, projectId);
+    const input = validated(PutProjectTypesRequest, body, IN_CHARACTERS);
     return await replaceProjectTypes(transaction, clock, context, projectId, input);
   });
 };
@@ -136,10 +151,12 @@ export const putProjectStatuses = async (
   body: unknown,
 ): Promise<ProjectDetail> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(PutProjectStatusesRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   return await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireProjectInUse(transaction, context, projectId);
+    const input = validated(PutProjectStatusesRequest, body, IN_CHARACTERS);
     return await replaceProjectStatuses(transaction, clock, context, projectId, input);
   });
 };

@@ -19,10 +19,14 @@ import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
 import { createWorkItem, deleteWorkItem, updateWorkItem } from '../work-items';
 import { workItemOf, workItemPage } from '../list';
+import { requireWriter } from '../item-row';
+import { idIn, requireItemInUse, requireProjectInUse } from '../write-rule';
 
 // Every statement these routes run is held to the projects module's share of the database by the database they are
 // handed (`../budget.ts`, `platform/module-budget.ts`). Who may ask is settled first, by the core's read of
-// the membership, outside the share: a person who is not in the workspace must not be able to hold its slots.
+// the membership, outside the share: a person who is not in the workspace must not be able to hold its slots. A write then
+// passes the one rule of `../write-rule.ts` (D-371) before its body is read: a guest, and an archived project, are refused
+// whatever the body says.
 
 /**
  * `GET /api/workspaces/:workspaceId/work-items?project=&state=&status=&assignee=&parent=&due_from=&due_to=&order=&before=&after=&limit=`
@@ -63,10 +67,12 @@ export const postWorkItem = async (
   body: unknown,
 ): Promise<WorkItem> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   const { item, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+    const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
     return await createWorkItem(transaction, clock, context, permissions, input, inbox);
   });
   await inbox.announce(told);
@@ -82,10 +88,14 @@ export const patchWorkItem = async (
   body: unknown,
 ): Promise<ChangedWorkItem> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(UpdateWorkItemRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   const { item, told, previousUpdatedBy } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    // The project it is in, and the one it would move into.
+    await requireItemInUse(transaction, context, itemId);
+    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+    const input = validated(UpdateWorkItemRequest, body, IN_CHARACTERS);
     return await updateWorkItem(
       transaction,
       clock,
@@ -110,8 +120,10 @@ export const removeWorkItem = async (
 ): Promise<void> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireItemInUse(transaction, context, itemId);
     await deleteWorkItem(transaction, clock, context, permissions, itemId);
   });
 };

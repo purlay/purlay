@@ -22,6 +22,7 @@ import { invalid, type ItemRow, type Place } from './item-row';
 import { lockWorkspace } from './lock-order';
 import { heightOf, isInBranch, moveTarget, type BranchItem, type Destination } from './move';
 import type { ProjectsTx } from './schema';
+import { projectArchived } from './write-rule';
 
 /**
  * Whether the project may hold one more item, counted under the workspace's row locked, as the workspace's count is: a make and
@@ -93,12 +94,12 @@ const requireShape = async (
 
 /**
  * An archived project is out of sight (design §6.4): nothing is made in it or moved into it, where nobody would see it arrive.
- * What it holds can still be changed and moved out. A make that meets an archiving at the same moment may land just before it:
- * the item is then one more of the project's, hidden with the rest, which nothing here needs to prevent.
+ * The routes refuse it before they read the body (`write-rule.ts`, D-371); this holds the make or move that read the project
+ * in use just before an archiving committed, with the same answer. One that read it before the archiving began lands, and
+ * is then one more of the project's, hidden with the rest.
  */
 const requireNotArchived = (shape: Shape): void => {
-  if (shape.archived)
-    throw invalid('projectId', 'This project is archived: restore it first to add items to it.');
+  if (shape.archived) throw projectArchived();
 };
 
 /** The project's first status of a category: what a state given in a project means. */

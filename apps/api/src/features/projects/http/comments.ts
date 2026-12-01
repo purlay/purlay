@@ -20,6 +20,8 @@ import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validat
 import { commentPage, createComment, deleteComment, updateComment } from '../comments';
 import { followItem, isFollowing, unfollowItem } from '../followers';
 import type { ProjectsDb } from '../schema';
+import { requireWriter } from '../item-row';
+import { requireCommentInUse, requireItemInUse } from '../write-rule';
 
 type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 
@@ -48,10 +50,12 @@ export const postComment = async (
   body: unknown,
 ): Promise<WorkItemComment> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   const { comment, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireItemInUse(transaction, context, itemId);
+    const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
     return await createComment(transaction, clock, context, itemId, input.body, inbox);
   });
   await inbox.announce(told);
@@ -66,10 +70,12 @@ export const patchComment = async (
   body: unknown,
 ): Promise<WorkItemComment> => {
   const { userId, sessionId } = await requireSession(auth, request);
-  const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   const { comment, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireCommentInUse(transaction, context, commentId);
+    const input = validated(WriteCommentRequest, body, IN_CHARACTERS);
     return await updateComment(transaction, clock, context, commentId, input.body, inbox);
   });
   await inbox.announce(told);
@@ -84,8 +90,10 @@ export const removeComment = async (
 ): Promise<void> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
   await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireCommentInUse(transaction, context, commentId);
     await deleteComment(transaction, clock, context, permissions, commentId);
   });
 };
@@ -115,8 +123,10 @@ export const putFollow = async (
 ): Promise<WorkItemFollow> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  // A guest follows what they read (design §6.7); nobody follows, or stops following, an item of an archived project (D-371).
   await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
+    await requireItemInUse(transaction, context, itemId);
     if (following) await followItem(transaction, context, itemId);
     else await unfollowItem(transaction, context, itemId);
   });

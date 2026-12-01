@@ -2038,7 +2038,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     });
   });
 
-  test('an archived project’s items leave every list that does not name it, as they leave My work’s count; it takes no new item and none moved in', async () => {
+  test('an archived project’s items leave every list that does not name it, as they leave My work’s count; it takes no new item and none moved in, and what it holds stays as it is (D-371)', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
       const w = await aWorkspace(db, { ada: 'owner' });
@@ -2088,12 +2088,11 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
         const answer = await call(method, path, ada, body);
         expect({ method, status: answer.status, body: answer.body }).toEqual({
           method,
-          status: 400,
+          status: 409,
           body: {
             error: {
-              code: 'VALIDATION_FAILED',
-              message: expect.any(String) as string,
-              details: { fields: { projectId: expect.stringContaining('archived') as string } },
+              code: 'PROJECT_ARCHIVED',
+              message: expect.stringContaining('archived') as string,
             },
           },
         });
@@ -2106,12 +2105,13 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       expect(held.map((row) => row.id).toSorted()).toEqual(
         shelved.map((item) => item.id).toSorted(),
       );
-      // What it holds can still be worded and finished, and moved out.
+      // What it holds is not worded, finished or moved out until the project is restored.
       const [one] = shelved;
       if (one === undefined) throw new Error('no item');
-      expect((await call('PATCH', `${w.path}/${one.id}`, ada, { title: 'Reworded' })).status).toBe(
-        200,
-      );
+      for (const change of [{ title: 'Reworded' }, { state: 'done' }, { projectId: null }]) {
+        const answer = await call('PATCH', `${w.path}/${one.id}`, ada, change);
+        expect([answer.status, code(answer)]).toEqual([409, 'PROJECT_ARCHIVED']);
+      }
       expect((await call('PATCH', projectPath, ada, { archived: false })).status).toBe(200);
       expect((await allPages(call, ada, myWork, 2, 'after')).length).toBe(5);
       expect(await myOpenCount()).toBe(5);
@@ -2121,7 +2121,7 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
     });
   });
 
-  test('an item of an archived project is given to nobody new, so nobody is told of an item out of sight; it can be taken back, or moved out and given', async () => {
+  test('an item of an archived project is given to nobody, taken from nobody and moved out by nobody, so nobody is told of an item out of sight (D-371)', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
       const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
@@ -2135,30 +2135,25 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       });
       const projectPath = `/api/workspaces/${w.id}/projects/${shelf.id}`;
       expect((await call('PATCH', projectPath, ada, { archived: true })).status).toBe(200);
-      const given = await call('PATCH', `${w.path}/${item.id}`, ada, { assigneeId: bob.userId });
-      expect({ status: given.status, body: given.body }).toEqual({
-        status: 400,
-        body: {
-          error: {
-            code: 'VALIDATION_FAILED',
-            message: expect.any(String) as string,
-            details: { fields: { assigneeId: expect.stringContaining('archived') as string } },
-          },
-        },
-      });
-      expect(
-        (await call('PATCH', `${w.path}/${held.id}`, ada, { assigneeId: bob.userId })).status,
-      ).toBe(400);
+      const changes: [WorkItem, Readonly<Record<string, unknown>>][] = [
+        [item, { assigneeId: bob.userId }],
+        [held, { assigneeId: bob.userId }],
+        [held, { assigneeId: null }],
+        [item, { projectId: null, assigneeId: bob.userId }],
+      ];
+      for (const [target, change] of changes) {
+        const answer = await call('PATCH', `${w.path}/${target.id}`, ada, change);
+        expect({ change, status: answer.status, code: code(answer) }).toEqual({
+          change,
+          status: 409,
+          code: 'PROJECT_ARCHIVED',
+        });
+      }
       expect(
         (await call('GET', `/api/workspaces/${w.id}/inbox`, bob)).body as InboxPage,
       ).toMatchObject({ data: [] });
-      // The same assignee again is no change, and taking it back is allowed.
-      expect(
-        (await call('PATCH', `${w.path}/${held.id}`, ada, { assigneeId: ada.userId })).status,
-      ).toBe(200);
-      expect((await call('PATCH', `${w.path}/${held.id}`, ada, { assigneeId: null })).status).toBe(
-        200,
-      );
+      // Restored, it is given, and moved out, as any item.
+      expect((await call('PATCH', projectPath, ada, { archived: false })).status).toBe(200);
       const moved = await call('PATCH', `${w.path}/${item.id}`, ada, {
         projectId: null,
         assigneeId: bob.userId,

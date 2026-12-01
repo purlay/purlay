@@ -148,6 +148,11 @@ export const ErrorCode = Type.Union([
   Type.Literal('DEPTH_LIMIT'),
   /** A change of an item made against an older reading of it (`expectedUpdatedAt`): somebody changed it since (design §6.25). */
   Type.Literal('WORK_ITEM_CHANGED'),
+  /**
+   * A write of an archived project — of its items, their comments, who follows them, or of the project itself other than its
+   * restore — refused before its body is read (D-371): the project is restored first.
+   */
+  Type.Literal('PROJECT_ARCHIVED'),
   /** A comment of an item that is not there, or not in this workspace (D-366). */
   Type.Literal('COMMENT_NOT_FOUND'),
   /** An item already holds as many comments as it may (D-366). */
@@ -415,6 +420,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   CONTAINER_DONE: 409,
   DEPTH_LIMIT: 409,
   WORK_ITEM_CHANGED: 409,
+  PROJECT_ARCHIVED: 409,
   COMMENT_NOT_FOUND: 404,
   COMMENTS_LIMIT: 409,
   FOLLOWERS_LIMIT: 409,

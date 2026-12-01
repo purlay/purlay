@@ -246,7 +246,7 @@ describe('somebody else’s change', () => {
     expect(panel.getByRole('button', { name: /^Due: Dec 20/ })).toBeDefined();
     expect(panel.getAllByText('Changed by Ayşe Yılmaz')).toHaveLength(2);
     const toast = view.getByText(
-      'Ayşe Yılmaz changed the title and due date while you were editing. Showing their value.',
+      'Ayşe Yılmaz changed the title and due date while you were editing. Showing theirs.',
     );
     expect(toast).toBeDefined();
     await person().click(view.getByRole('button', { name: 'Use mine' }));
@@ -284,7 +284,7 @@ describe('somebody else’s change', () => {
       { priority: 'high', expectedUpdatedAt: THEIRS_AT },
     ]);
     expect(
-      view.getByText('Ayşe Yılmaz changed the title while you were editing. Showing their value.'),
+      view.getByText('Ayşe Yılmaz changed the title while you were editing. Showing theirs.'),
     ).toBeDefined();
     expect(view.queryByRole('button', { name: 'Use mine' })).toBeNull();
     expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Title' }).value).toBe(

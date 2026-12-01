@@ -2415,8 +2415,7 @@ export const en = {
   'projects.panel.activity': 'Activity',
   'projects.panel.created': '{name} created this item · {date}',
   'projects.panel.changedBy': 'Changed by {name}',
-  'projects.panel.conflict':
-    '{name} changed the {fields} while you were editing. Showing their value.',
+  'projects.panel.conflict': '{name} changed the {fields} while you were editing. Showing theirs.',
   'projects.panel.useMine': 'Use mine',
   'projects.panel.moveUnder': 'Move under…',
   'projects.panel.moveToProjectMenu': 'Move to project…',

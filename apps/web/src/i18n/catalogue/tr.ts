@@ -2378,7 +2378,7 @@ export const tr = {
   'projects.panel.created': '{name} bu işi oluşturdu · {date}',
   'projects.panel.changedBy': '{name} değiştirdi',
   'projects.panel.conflict':
-    'Siz düzenlerken {name} {fields} alanını değiştirdi. Onun değeri gösteriliyor.',
+    '{name}, siz düzenlerken değişiklik yaptı: {fields}. Onun yaptığı gösteriliyor.',
   'projects.panel.useMine': 'Benimkini kullan',
   'projects.panel.moveUnder': 'Başka bir işin altına taşı…',
   'projects.panel.moveToProjectMenu': 'Başka projeye taşı…',

@@ -6,14 +6,23 @@ import type { OverviewRow } from '@purlay/types';
 import type { Locale, Translate } from '../../i18n/types';
 import { HEALTH_WORD } from './health';
 
+/**
+ * One formatter per locale, made once: making an `Intl.DateTimeFormat` costs far more than formatting with one, and every
+ * drawn row of a List or a Board asks for its due day each time it is drawn.
+ */
+const shortDayFormats = new Map<Locale, Intl.DateTimeFormat>();
+const shortDayFormat = (locale: Locale): Intl.DateTimeFormat => {
+  const known = shortDayFormats.get(locale);
+  if (known !== undefined) return known;
+  const made = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  shortDayFormats.set(locale, made);
+  return made;
+};
+
 /** A due date as the calendar day it names, short ("Nov 21", "21 Kas"): read as UTC both ways, so no zone moves it. */
 export const shortDay = (locale: Locale, day: string): string => {
   const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(Date.UTC(year, month - 1, date));
+  return shortDayFormat(locale).format(Date.UTC(year, month - 1, date));
 };
 
 /** Whose date the days count from: the current stage's or the project's own, which the Due column shows. */

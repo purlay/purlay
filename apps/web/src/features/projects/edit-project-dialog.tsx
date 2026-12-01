@@ -6,7 +6,7 @@
  *
  * A chunk of its own, asked for when Edit is chosen.
  */
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ProjectDetail, WorkItemGlyph, WorkItemState } from '@purlay/types';
 import { isApiError } from '../../data/errors';
@@ -44,11 +44,17 @@ const ShapeList = ({
   rows,
   kind,
   onSave,
+  saveWith,
 }: {
   readonly title: string;
   readonly rows: readonly ShapeRow[];
   readonly kind: 'types' | 'statuses';
   readonly onSave: (rows: readonly ShapeRow[]) => Promise<string | null>;
+  /**
+   * Where the dialog's Save finds this list's own save: a list changed and not saved on its own is saved with the project,
+   * never dropped when the dialog closes (G0 re-check). It answers whether the list was saved, or had nothing to save.
+   */
+  readonly saveWith: React.RefObject<Map<string, () => Promise<boolean>>>;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const reduced = useReducedMotion();
@@ -75,6 +81,23 @@ const ShapeList = ({
     });
   };
   const changed = JSON.stringify(list) !== JSON.stringify(rows);
+  const saveList = async (): Promise<boolean> => {
+    if (!changed) return true;
+    setBusy(true);
+    setRefusal(null);
+    const refused = await onSave(list);
+    setBusy(false);
+    setRefusal(refused);
+    if (refused !== null) setList(rows);
+    return refused === null;
+  };
+  useEffect(() => {
+    const saves = saveWith.current;
+    saves.set(kind, saveList);
+    return (): void => {
+      saves.delete(kind);
+    };
+  });
   return (
     <section className="flex flex-col">
       <h3 className="m-0 mb-2 text-control font-semibold text-ink">{title}</h3>
@@ -193,13 +216,7 @@ const ShapeList = ({
             aria-busy={busy || undefined}
             disabled={busy}
             onClick={() => {
-              setBusy(true);
-              setRefusal(null);
-              void onSave(list).then((refused) => {
-                setBusy(false);
-                setRefusal(refused);
-                if (refused !== null) setList(rows);
-              });
+              void saveList();
             }}
           >
             {t('projects.edit.saveShape')}
@@ -277,11 +294,19 @@ const EditProjectDialog = ({
       }
     };
 
-  const save = (): void => {
+  const listSaves = useRef(new Map<string, () => Promise<boolean>>());
+  const save = async (): Promise<void> => {
     if (busy || nameSaid !== null) return;
     setBusy(true);
     setRefused(null);
-    api
+    // A list changed and not saved on its own is saved first; one refused keeps the dialog open with its reason.
+    for (const saveList of [...listSaves.current.values()]) {
+      if (!(await saveList())) {
+        setBusy(false);
+        return;
+      }
+    }
+    await api
       .updateProject(workspace.id, project.id, {
         name: name.trim(),
         description,
@@ -314,7 +339,9 @@ const EditProjectDialog = ({
             tier="primary"
             aria-busy={busy || undefined}
             disabled={busy || nameSaid !== null}
-            onClick={save}
+            onClick={() => {
+              void save();
+            }}
           >
             {t('projects.edit.save')}
           </WorkButton>
@@ -409,6 +436,7 @@ const EditProjectDialog = ({
               contains: type.contains,
             }))}
             onSave={saveShape('types')}
+            saveWith={listSaves}
           />
           <ShapeList
             title={t('projects.edit.statuses')}
@@ -420,6 +448,7 @@ const EditProjectDialog = ({
               category: status.category,
             }))}
             onSave={saveShape('statuses')}
+            saveWith={listSaves}
           />
         </div>
       </div>

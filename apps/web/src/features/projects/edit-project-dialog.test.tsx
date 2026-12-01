@@ -299,4 +299,33 @@ describe('its types and statuses', () => {
     ]);
     expect(statuses.getByText(/^The list was not saved\./)).toBeDefined();
   });
+
+  test('Save also saves a list changed and not yet saved on its own, so nothing typed is lost; a refused list keeps the dialog open', async () => {
+    const { asked, view, dialog } = await draw();
+    const statuses = within(dialog.querySelectorAll('section')[1] ?? dialog);
+    const [first] = statuses.getAllByRole<HTMLInputElement>('textbox');
+    if (first === undefined) throw new Error('no status');
+    await person().clear(first);
+    await person().type(first, 'Gözden geçirme');
+    await person().click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
+    await settle();
+    expect(asked.statuses).toHaveLength(1);
+    expect(asked.statuses[0]?.statuses[0]?.name).toBe('Gözden geçirme');
+    expect(asked.project).toHaveLength(1);
+    expect(view.queryByRole('dialog', { name: 'Edit project' })).toBeNull();
+  });
+
+  test('a list refused on Save keeps the dialog open with its reason, and the project is not saved over it', async () => {
+    const { asked, view, dialog } = await draw({
+      putProjectStatuses: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    const statuses = within(dialog.querySelectorAll('section')[1] ?? dialog);
+    await person().click(statuses.getByRole('button', { name: 'Add' }));
+    await person().click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
+    await settle();
+    expect(asked.statuses).toHaveLength(1);
+    expect(asked.project).toHaveLength(0);
+    expect(view.getByRole('dialog', { name: 'Edit project' })).toBeDefined();
+    expect(within(dialog).getByText(/^The list was not saved\./)).toBeDefined();
+  });
 });

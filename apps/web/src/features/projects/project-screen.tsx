@@ -55,7 +55,7 @@ import {
   useProject,
   useWorkRights,
 } from './project-work';
-import { useCanEditProjects, useProjectsApi } from './projects-api';
+import { knownPeople, useCanEditProjects, useProjectsApi } from './projects-api';
 import { useToday } from './today';
 import { titleProblem } from './work-item-text';
 import {
@@ -523,6 +523,22 @@ const ProjectScreen = ({
     [change, shape, allItems, show, t],
   );
   const rights = useWorkRights(shape);
+  // The people the project names, as members: a guest's members list holds only the people of their conversations, and
+  // the project's answer names the rest (its leads and assignees), so they are read by name and not as former members.
+  const people = useMemo((): readonly WorkspaceMember[] | undefined => {
+    const known = knownPeople(members, shape?.people);
+    if (known === undefined || members === undefined) return undefined;
+    const told = known.slice(members.length);
+    return [
+      ...members,
+      ...told.map((user): WorkspaceMember => ({
+        user,
+        role: 'member',
+        joinedAt: shape?.createdAt ?? '',
+        profile: { title: null, timeZone: null, status: null },
+      })),
+    ];
+  }, [members, shape]);
   const addTypes = useMemo(
     () => (shape === undefined ? [] : typesToAdd(shape, rights)),
     [shape, rights],
@@ -539,7 +555,7 @@ const ProjectScreen = ({
         : {
             project: shape,
             items,
-            members: members ?? [],
+            members: people ?? [],
             today,
             grouping,
             sort,
@@ -573,7 +589,7 @@ const ProjectScreen = ({
     [
       shape,
       items,
-      members,
+      people,
       today,
       grouping,
       sort,
@@ -696,7 +712,7 @@ const ProjectScreen = ({
         <ProjectHeader
           project={shape}
           items={allItems ?? []}
-          members={members ?? []}
+          members={people ?? []}
           onEdit={() => {
             setEditing(true);
           }}

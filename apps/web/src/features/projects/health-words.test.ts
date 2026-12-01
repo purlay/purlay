@@ -7,7 +7,7 @@ import type { OverviewRow } from '@purlay/types';
 import { en } from '../../i18n/catalogue/en';
 import { tr } from '../../i18n/catalogue/tr';
 import { createTranslate } from '../../i18n/translate';
-import { healthWords, reasonIsQuiet, reasonWords } from './health-words';
+import { dueWords, healthWords, reasonIsQuiet, reasonWords } from './health-words';
 import { healthShapeOf } from './projects-sidebar';
 
 const EN = createTranslate('en', en);
@@ -120,5 +120,153 @@ describe('the counts a sentence says are the row’s counts of work', () => {
     });
     expect(healthShapeOf(done)).toBe('done');
     expect(reasonWords(EN, 'en', done)).toContain('7');
+  });
+});
+
+describe('a finished project, and dates near or past', () => {
+  const finished = (finishedAt: string | null, dueOn: string | null): OverviewRow =>
+    row({
+      health: 'done',
+      reason: { code: 'all_done' },
+      finishedAt,
+      dueOn,
+      totalItems: 6,
+      doneItems: 6,
+    });
+
+  test('its pill says when it finished, or only that it is done when that is not known', () => {
+    expect(healthWords(EN, 'en', finished('2026-11-20T12:00:00.000Z', '2026-11-25'))).toBe(
+      'Finished Nov 20',
+    );
+    expect(healthWords(EN, 'en', finished(null, null))).toBe(EN('projects.health.done'));
+  });
+
+  test('its Due says how the finish met the date: early, on time, late, or nothing without a finish', () => {
+    expect(dueWords(EN, finished('2026-11-20T12:00:00.000Z', '2026-11-25'), '2026-12-01')).toBe(
+      'finished early',
+    );
+    expect(dueWords(EN, finished('2026-11-25T12:00:00.000Z', '2026-11-25'), '2026-12-01')).toBe(
+      'finished on time',
+    );
+    expect(dueWords(EN, finished('2026-11-28T12:00:00.000Z', '2026-11-25'), '2026-12-01')).toBe(
+      'finished late',
+    );
+    expect(dueWords(EN, finished(null, '2026-11-25'), '2026-12-01')).toBeNull();
+    expect(dueWords(EN, row({ dueOn: null }), '2026-12-01')).toBeNull();
+  });
+
+  test('its Why counts what was done and how far from the date, in each language', () => {
+    expect(reasonWords(EN, 'en', finished('2026-11-20T12:00:00.000Z', '2026-11-25'))).toBe(
+      'All 6 items done, 5 days before the due date',
+    );
+    expect(reasonWords(EN, 'en', finished('2026-11-25T12:00:00.000Z', '2026-11-25'))).toBe(
+      'All 6 items done, on the due date',
+    );
+    expect(reasonWords(EN, 'en', finished('2026-11-26T12:00:00.000Z', '2026-11-25'))).toBe(
+      'All 6 items done, 1 day after the due date',
+    );
+    expect(reasonWords(EN, 'en', finished('2026-11-26T12:00:00.000Z', null))).toBe(
+      'All 6 items done',
+    );
+    expect(reasonWords(TR, 'tr', finished('2026-11-20T12:00:00.000Z', '2026-11-25'))).toBe(
+      TR('projects.overview.reason.finishedEarly', { items: 6, count: 5 }),
+    );
+  });
+
+  test('items past their dates are counted when none is named', () => {
+    expect(
+      reasonWords(
+        EN,
+        'en',
+        row({
+          health: 'late',
+          totalItems: 4,
+          reason: { code: 'items_overdue', count: 2, date: '2026-11-20', title: null },
+        }),
+      ),
+    ).toBe('2 items are past their due date');
+  });
+
+  test('a stage or the project due today, due soon, or due on its day, says which and how many are open', () => {
+    const soon = (reason: OverviewRow['reason'], given: Partial<OverviewRow> = {}): string =>
+      reasonWords(EN, 'en', row({ health: 'at_risk', totalItems: 5, reason, ...given }));
+    expect(soon({ code: 'stage_due_soon', stage: 'Onay', days: 0, open: 1 })).toBe(
+      'Stage “Onay” is due today with 1 item open',
+    );
+    expect(soon({ code: 'stage_due_soon', stage: 'Onay', days: 3, open: 2 })).toBe(
+      'Stage “Onay” is due in 3 days, with 2 still open',
+    );
+    expect(
+      soon(
+        { code: 'stage_due_soon', stage: 'Onay', days: 3, open: 2 },
+        { stageDueOn: '2026-12-04' },
+      ),
+    ).toBe('Stage “Onay” is due on Dec 4 with 2 items open');
+    expect(soon({ code: 'project_due_soon', days: 0, open: 3 })).toBe(
+      'The project is due today with 3 items open',
+    );
+    expect(soon({ code: 'project_due_soon', days: 2, open: 3 })).toBe(
+      'The project is due in 2 days, with 3 still open',
+    );
+    expect(soon({ code: 'project_due_soon', days: 2, open: 1 }, { dueOn: '2026-12-03' })).toBe(
+      'The project is due on Dec 3 with 1 item open',
+    );
+  });
+
+  test('days with no reason count from the stage when its date is the one shown, from the project otherwise', () => {
+    const late = (given: Partial<OverviewRow>): string =>
+      healthWords(
+        EN,
+        'en',
+        row({ health: 'late', totalItems: 3, daysOver: 2, ...given, reason: null }),
+      );
+    expect(late({ date: '2026-11-29', stageDueOn: '2026-11-29' })).toBe('Stage 2 days late');
+    expect(late({ date: '2026-11-29', stageDueOn: '2026-12-10' })).toBe(
+      EN('projects.overview.days.projectLate', { count: 2 }),
+    );
+  });
+
+  test('an open project’s Due says how far the date is: in days, today, or days ago', () => {
+    const due = row({ dueOn: '2026-12-04', totalItems: 2 });
+    expect(dueWords(EN, due, '2026-12-01')).toBe('in 3 days');
+    expect(dueWords(EN, due, '2026-12-04')).toBe('today');
+    expect(dueWords(EN, due, '2026-12-05')).toBe('1 day ago');
+  });
+
+  test('on track with no reason names the next stage and its date, or a dash when there is none; an item late is named', () => {
+    const track = (given: Partial<OverviewRow>): string =>
+      reasonWords(EN, 'en', row({ totalItems: 4, ...given }));
+    expect(track({ stage: 'Deneme', stageDueOn: '2026-12-08' })).toBe(
+      'Next stage, “Deneme”, is due on Dec 8',
+    );
+    expect(track({ stage: null })).toBe('—');
+    expect(
+      track({
+        health: 'late',
+        reason: { code: 'items_overdue', count: 1, date: '2026-11-20', title: 'Davetiyeler' },
+      }),
+    ).toBe('“Davetiyeler” was due on Nov 20');
+    expect(
+      healthWords(
+        EN,
+        'en',
+        row({
+          health: 'late',
+          totalItems: 4,
+          reason: { code: 'items_overdue', count: 2, date: '2026-11-20', title: null },
+        }),
+      ),
+    ).toBe('2 items overdue');
+  });
+
+  test('days due today, or still to come, are said against the date they count from', () => {
+    const days = (daysOver: number): string =>
+      healthWords(
+        EN,
+        'en',
+        row({ health: 'at_risk', totalItems: 3, daysOver, reason: null, date: '2026-12-01' }),
+      );
+    expect(days(0)).toBe('Project due today');
+    expect(days(-4)).toBe(EN('projects.overview.days.projectLeft', { count: 4 }));
   });
 });

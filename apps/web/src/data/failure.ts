@@ -43,6 +43,7 @@ export type FailureKey =
   | 'failure.statusInUse'
   | 'failure.stageHasOpenItems'
   | 'failure.containerDone'
+  | 'failure.projectArchived'
   | 'failure.depthLimit'
   | 'failure.workItemChanged'
   | 'failure.commentsLimit'
@@ -192,6 +193,9 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.depthLimit';
     case 'WORK_ITEM_CHANGED':
       return 'failure.workItemChanged';
+    // A write in an archived project, refused before its body is read (D-371): the way on is its restore.
+    case 'PROJECT_ARCHIVED':
+      return 'failure.projectArchived';
     case 'COMMENTS_LIMIT':
       return 'failure.commentsLimit';
     case 'FOLLOWERS_LIMIT':

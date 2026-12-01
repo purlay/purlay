@@ -44,6 +44,7 @@ describe('which sentence says a failure', () => {
     ['GITHUB_FEED_EXISTS', 'failure.githubFeedExists'],
     ['GITHUB_FEEDS_LIMIT', 'failure.githubFeedsLimit'],
     ['GITHUB_FEED_NOT_FOUND', 'failure.gone'],
+    ['PROJECT_ARCHIVED', 'failure.projectArchived'],
     ['INTERNAL', 'failure.generic'],
     ['DATABASE_UNAVAILABLE', 'failure.generic'],
     ['MALFORMED', 'failure.generic'],

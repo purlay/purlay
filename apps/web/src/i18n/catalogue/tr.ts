@@ -3370,6 +3370,7 @@ export const tr = {
     'İşler en çok üç düzey iç içe olabilir: daha üst düzeydeki bir işin altına koyun.',
   'failure.workItemChanged':
     'Siz düzenlerken bu işi başka biri değiştirdi. Güncel hâli gösteriliyor.',
+  'failure.projectArchived': 'Bu proje arşivde. Değiştirmek için önce geri yükleyin.',
   'failure.commentsLimit': 'Bu işte olabilecek kadar yorum var. Bunun yerine bir sohbette konuşun.',
   'failure.followersLimit': 'Bu işi olabilecek kadar kişi takip ediyor.',
   'failure.generic': 'Bizim tarafta bir şey ters gitti. Birazdan tekrar deneyin.',

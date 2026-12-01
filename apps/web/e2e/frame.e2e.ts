@@ -5,7 +5,7 @@
  * application the browser no longer provides on its own.
  */
 import { expect, focused, tabTo, test } from './fixtures';
-import { onEngine, WEBKIT_TAB } from './support';
+import { onEngine, shellReady, uniqueName, WEBKIT_TAB } from './support';
 
 test.describe('the keyboard', () => {
   test('the first Tab finds the skip link, and following it moves focus to main', async ({
@@ -173,5 +173,58 @@ test.describe('the permissions the page keeps (#638)', () => {
     const copied = await page.evaluate(async () => await navigator.clipboard.readText());
     expect(copied).toContain('RetryPolicy');
     expect(said, 'the browser objected to the permissions policy').toEqual([]);
+  });
+});
+
+test.describe('the frame never scrolls the page', () => {
+  test('at a laptop’s and a phone’s height, with more projects than the sidebar shows, only the regions inside scroll', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    world,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = api('dogancan');
+    // Enough projects that the sidebar's list runs past the bottom of a 700 px window: its hidden words (a project's health
+    // said to a screen reader) once stretched the document below the frame (QC m3e B1).
+    const made = await Promise.all(
+      Array.from({ length: 16 }, (_, at) =>
+        owner.post<{ readonly id: string }>(`/api/workspaces/${tenant.workspaceId}/projects`, {
+          templateId: 'simple-list',
+          name: uniqueName(`Çerçeve ${String(at + 1)}`),
+          key: `F${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+        }),
+      ),
+    );
+    const project = `/w/${tenant.slug}/projects/p/${made[0]?.id ?? ''}`;
+    const places = [
+      `/w/${tenant.slug}/projects`,
+      project,
+      `${project}?view=board`,
+      `/w/${tenant.slug}/settings/profile`,
+      `/w/${world.workspace.slug}/c/${world.channels.api}`,
+    ];
+    await signIn();
+    for (const viewport of [
+      { width: 1440, height: 700 },
+      { width: 1440, height: 800 },
+      { width: 390, height: 600 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const place of places) {
+        await page.goto(place);
+        await shellReady(page);
+        await expect(page.getByRole('main')).toBeVisible();
+        const frame = await page.evaluate(() => ({
+          scrolls: document.documentElement.scrollHeight,
+          shows: document.documentElement.clientHeight,
+        }));
+        expect(
+          frame.scrolls,
+          `${place} at ${String(viewport.width)}×${String(viewport.height)}`,
+        ).toBe(frame.shows);
+      }
+    }
   });
 });

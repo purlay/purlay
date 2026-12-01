@@ -82,7 +82,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
               <JumpField />
             </div>
           </WhenRun>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4">
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4">
             <WhenRun module="chat">
               {/* One rhythm down the column: rows 4px apart inside a group, 12px between groups, so a section's
                   name sits nearer its own rows than the rows above it. */}

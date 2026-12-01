@@ -61,7 +61,10 @@ export const Shell = ({
                   </WhenRun>
                   <ReleaseNotesOnce />
                   <NavProvider>
-                    <div className="flex h-screen bg-surface-100 text-ink">
+                    {/* The frame is the window and never scrolls the page: only the regions inside it scroll. Positioned and
+                        clipped, it is also where an absolutely placed descendant is measured from, so text kept for a screen
+                        reader deep in a scrolled list (a project's health, VisuallyHidden) cannot stretch the document. */}
+                    <div className="relative flex h-screen overflow-clip bg-surface-100 text-ink">
                       <SidebarSlot />
                       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                         <ConnectionBar />

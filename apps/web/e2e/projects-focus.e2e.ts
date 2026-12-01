@@ -227,6 +227,32 @@ test.describe('projects focus', () => {
     expect(reach.height - reach.top - reach.bottom).toBeGreaterThanOrEqual(24);
   });
 
+  test('on a phone a Board column’s Add item is a finger’s 40, as every button there is', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const name = uniqueName('Odak panosu');
+    const made = await makeProject(
+      api('dogancan'),
+      { id: tenant.workspaceId, slug: tenant.slug },
+      name,
+      { leadId: tenant.userIds.dogancan },
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    await projectReady(page, name);
+    const main = page.getByRole('main');
+    await main.getByRole('tab', { name: 'Board' }).click();
+    const add = main.getByRole('button', { name: 'Add item', exact: true }).first();
+    await expect(add).toBeVisible();
+    expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+  });
+
   test('a menu item reached by the keyboard draws the outline inside it, and one under the mouse draws none', async ({
     page,
     signIn,

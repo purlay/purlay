@@ -386,7 +386,7 @@ const Column = ({
             onClick={() => {
               setAdding(true);
             }}
-            className="flex h-9 items-center gap-1-5 rounded-md px-2 text-control font-normal text-ink-tertiary transition-colors duration-hover ease-standard hover:bg-table-hover hover:text-ink"
+            className="flex h-9 items-center gap-1-5 rounded-md px-2 text-control font-normal text-ink-tertiary transition-colors max-phone:h-10 duration-hover ease-standard hover:bg-table-hover hover:text-ink"
           >
             <WorkGlyph name="plus" />
             {t('projects.board.addItem')}

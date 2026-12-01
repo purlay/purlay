@@ -13,6 +13,7 @@
  * Loaded from the manifest's `sidebar` (a chunk of its own); the shell carries none of it.
  */
 import { useMemo, useState } from 'react';
+import type { HealthReason } from '@purlay/types';
 import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
@@ -264,7 +265,10 @@ const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React
 export const healthShapeOf = (row: {
   readonly health: Health;
   readonly totalItems: number;
-}): HealthShape => (row.totalItems === 0 && row.health !== 'done' ? 'empty' : row.health);
+  readonly reason: HealthReason | null;
+}): HealthShape =>
+  // As the pill's words (`noWorkWord`): a project with no work and no date to answer to is empty; late or at risk says so.
+  row.totalItems === 0 && row.health !== 'done' && row.reason === null ? 'empty' : row.health;
 
 const ProjectsSidebar = (): React.JSX.Element => {
   const { t, locale, format } = useI18n();

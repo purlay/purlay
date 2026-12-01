@@ -191,14 +191,14 @@ const ProjectRow = ({
       </td>
       <td className={cell}>
         {/*
-          The reason is what the screen is for: two lines, and the whole of it while the row has the keyboard's focus or the
-          pointer, and as the row's description to a screen reader.
+          The reason is what the screen is for: two lines, the whole of it while the row has the keyboard's focus, as the row's
+          description to a screen reader, and as its tooltip to a pointer.
         */}
         <span
           id={reasonId}
           title={reason}
           className={cn(
-            'line-clamp-2 text-note group-hover:line-clamp-none group-focus-visible:line-clamp-none',
+            'line-clamp-2 text-note group-focus-visible:line-clamp-none',
             reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
           )}
         >

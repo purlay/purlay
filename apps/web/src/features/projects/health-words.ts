@@ -74,12 +74,14 @@ const daysWords = (t: Translate, row: OverviewRow): string => {
 
 /**
  * A project with no work yet, as its pill says it: "No tasks yet" when it has stages (or epics, milestones) and no task under
- * them, "No items yet" when it has nothing; `null` for a project with work, or one that is done.
+ * them, "No items yet" when it has nothing; `null` for a project with work, one that is done, or one whose health has a
+ * reason (a stage or the project past or near its date), which its words say instead.
  */
 export const noWorkWord = (
   row: OverviewRow,
 ): 'projects.health.noTasks' | 'projects.health.empty' | null => {
-  if (row.totalItems > 0 || row.health === 'done') return null;
+  // A missed or near date says so first: a project of stages left with no task for weeks is late, not merely empty.
+  if (row.totalItems > 0 || row.health === 'done' || row.reason !== null) return null;
   return row.containerItems > 0 ? 'projects.health.noTasks' : 'projects.health.empty';
 };
 
@@ -201,4 +203,4 @@ export const reasonWords = (t: Translate, locale: Locale, row: OverviewRow): str
 
 /** Whether the reason is read as a warning (late, at risk) or as a quiet note (on track, done, empty). */
 export const reasonIsQuiet = (row: OverviewRow): boolean =>
-  row.health === 'on_track' || row.health === 'done' || row.totalItems === 0;
+  row.health === 'on_track' || row.health === 'done' || noWorkWord(row) !== null;

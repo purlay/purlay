@@ -57,6 +57,24 @@ describe('a project with no work', () => {
     expect(healthShapeOf(staged)).toBe('empty');
   });
 
+  test('with stages past their date is late and says so, not "no tasks yet"', () => {
+    const late = row({
+      health: 'late',
+      reason: { code: 'stage_overdue', stage: 'Planlama', date: '2026-11-15', open: 0 },
+      stage: 'Planlama',
+      stageDueOn: '2026-11-15',
+      date: '2026-11-15',
+      daysOver: 16,
+      containerItems: 5,
+    });
+    expect(healthWords(EN, 'en', late)).toBe('Stage 16 days late');
+    expect(reasonWords(EN, 'en', late)).toBe(
+      'Stage “Planlama” was due on Nov 15 with 0 items open',
+    );
+    expect(reasonIsQuiet(late)).toBe(false);
+    expect(healthShapeOf(late)).toBe('late');
+  });
+
   test('with nothing at all says it has no items yet, as the approved design words it', () => {
     expect(healthWords(EN, 'en', bare)).toBe('No items yet');
     expect(healthWords(TR, 'tr', bare)).toBe('Henüz iş yok');

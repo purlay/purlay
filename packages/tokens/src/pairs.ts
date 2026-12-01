@@ -62,9 +62,7 @@ const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
 const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-selected'] as const;
 /**
  * The projects product's grounds (approved design, 2026-11-30): its page, its raised surfaces, a row under the pointer, a
- * chosen row, a field, the well under a segmented control and the soft accent of a drop zone. In light the page and the raised
- * surface are both white and are told apart by a soft shadow and a translucent edge (spec §1.2: the owner retired the ≥1.5:1
- * edge rule), so no pair asks a surface to stand off its page.
+ * chosen row, a field, the well under a segmented control and the soft accent of a drop zone.
  */
 const WORK = [
   'table-page',
@@ -77,6 +75,18 @@ const WORK = [
   'accent-soft',
   'button-hover',
 ] as const;
+/**
+ * How far a raised surface of the projects product (a panel, a dialog, a menu, a card) stands from its page by tone alone
+ * (D-368, approved design §1.2). In dark it is a step lighter: the design draws 1.10:1, held here as a floor so the surface
+ * cannot sink into the page unseen. It was 1.6:1, for the grey slab the owner then rejected. In light both are white and a
+ * soft shadow and the edge tell them apart, so nothing is asked of light. Midnight takes dark's values for these tokens
+ * (D-368: the Projects screens are designed in light and dark only, and midnight is unverified for them).
+ *
+ * The rule that a panel's edge (`table-border`) stand 1.5:1 from its page is retired (D-368, design §1.2, the owner's call):
+ * the edge is translucent ink now, which has no ratio of its own, and a boundary is never a control's only cue there — a
+ * checkbox's edge and the focus ring, which are, keep their 3:1 below.
+ */
+const PANEL_FROM_PAGE = { dark: 1.09, midnight: 1.09 } as const;
 const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
 const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'] as const;
 const SYNTAX = [
@@ -194,6 +204,25 @@ export const PAIRS: readonly Pair[] = [
     'a toast and a tooltip',
   ),
   ...cross(
+    ['toast-danger'],
+    ['toast-bg'],
+    BOUNDARY,
+    'the icon of a failure in a toast, a graphic that carries meaning (WCAG 1.4.11)',
+  ),
+  ...cross(
+    ['ink', 'ink-secondary'],
+    ['button-press'],
+    TEXT,
+    'a secondary button’s words while it is pressed',
+  ),
+  ...(Object.entries(PANEL_FROM_PAGE) as [string, number][]).map(([theme, minimum]): Pair => ({
+    foreground: 'table-surface',
+    background: 'table-page',
+    minimum,
+    why: 'a raised surface of the projects product, a tone apart from its page (D-368); not a text’s ratio, a surface’s',
+    theme,
+  })),
+  ...cross(
     ['check-edge'],
     ['table-page', 'table-surface', 'table-hover'],
     BOUNDARY,
@@ -273,8 +302,11 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'border-subtle': 'decorative: a divider that carries no meaning, so it is allowed to be faint',
   'table-divider':
     'decorative: the line between a table’s rows, softer than its edge (`table-border`), which carries the panel’s boundary',
+  // The projects product's edges, rings and tints (D-368): translucent ink, so each has the contrast of what it lands on and
+  // none of its own; the ≥1.5:1 edge rule is retired by the approved design (§1.2), and a boundary is never a control's only
+  // cue there (a checkbox's edge and the focus ring, which are, are pairs above).
   'table-border':
-    'translucent ink, so it has the contrast of what it lands on: the edge of a header, a card, a panel; the owner retired the ≥1.5:1 edge rule (spec §1.2), the surfaces are told apart by tone and a soft shadow',
+    'translucent: the edge of a header, a card, a panel, a dialog (D-368: the ≥1.5:1 edge rule retired, design §1.2); the surfaces are told apart by tone and a soft shadow',
   'edge-strong':
     'translucent: a card’s edge under the pointer, a step firmer than its rest; the card also has its fill and shadow',
   'control-edge':
@@ -296,18 +328,10 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'template-art-on':
     'translucent: the drawing on a chosen template card, whose edge and tick say it is chosen',
   'refusal-hover': 'translucent: the fill under the close button of a refusal',
-  'toast-danger': 'an icon in a toast, beside the words that say the failure',
   'disabled-bg': 'a disabled control’s fill; WCAG asks no contrast of an inactive control',
   'disabled-ink': 'a disabled control’s words; WCAG asks no contrast of an inactive control',
   skeleton: 'decorative: the shape of what is loading, with a status said to a screen reader',
   'skeleton-hi': 'decorative: the shimmer across a skeleton',
-  'button-press':
-    'a background a button has only while it is pressed, under the same words as at rest',
-  primary: 'a fill; its legibility is `on-accent` on it',
-  'primary-hover': 'a fill; its legibility is `on-accent` on it',
-  'primary-press': 'a fill; its legibility is `on-accent` on it',
-  'danger-fill': 'a fill; its legibility is `on-accent` on it',
-  'danger-fill-hover': 'a fill; its legibility is `on-accent` on it',
   'composer-rest':
     'decorative: the composer’s resting edge, one fine line; the box also has its fill, its words and its caret',
   'composer-hover': 'decorative: the composer’s edge under the pointer, a hair firmer than at rest',

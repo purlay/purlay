@@ -233,13 +233,18 @@ describe('a finished project, and dates near or past', () => {
     expect(dueWords(EN, due, '2026-12-05')).toBe('1 day ago');
   });
 
-  test('on track with no reason names the next stage and its date, or a dash when there is none; an item late is named', () => {
+  test('on track with no reason names the next stage and its date, else its open work and due date; an item late is named', () => {
     const track = (given: Partial<OverviewRow>): string =>
       reasonWords(EN, 'en', row({ totalItems: 4, ...given }));
     expect(track({ stage: 'Deneme', stageDueOn: '2026-12-08' })).toBe(
       'Next stage, “Deneme”, is due on Dec 8',
     );
-    expect(track({ stage: null })).toBe('—');
+    // Without stages the Why is still a sentence: what is open and by when (G0 minor 14).
+    expect(track({ stage: null, openItems: 3, dueOn: '2026-12-12' })).toBe(
+      '3 items open, due on Dec 12',
+    );
+    expect(track({ stage: null, openItems: 1, dueOn: null })).toBe('1 item open, no due date');
+    expect(track({ stage: null, openItems: 0 })).toBe('—');
     expect(
       track({
         health: 'late',

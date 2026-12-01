@@ -2069,6 +2069,14 @@ export const en = {
     other: 'The project is due on {date} with {count} items open',
   },
   'projects.overview.reason.nextStage': 'Next stage, “{stage}”, is due on {date}',
+  'projects.overview.reason.openDue': {
+    one: '{count} item open, due on {date}',
+    other: '{count} items open, due on {date}',
+  },
+  'projects.overview.reason.openNoDate': {
+    one: '{count} item open, no due date',
+    other: '{count} items open, no due date',
+  },
   'projects.overview.reason.finishedEarly': {
     one: 'All {items} items done, {count} day before the due date',
     other: 'All {items} items done, {count} days before the due date',

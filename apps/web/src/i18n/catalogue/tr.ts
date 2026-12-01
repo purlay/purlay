@@ -2051,6 +2051,8 @@ export const tr = {
     other: 'Proje {date} tarihinde bitiyor, {count} iş açık',
   },
   'projects.overview.reason.nextStage': 'Sıradaki aşama “{stage}”, {date} tarihinde bitiyor',
+  'projects.overview.reason.openDue': { other: '{count} iş açık, son tarih {date}' },
+  'projects.overview.reason.openNoDate': { other: '{count} iş açık, son tarih yok' },
   'projects.overview.reason.finishedEarly': {
     other: '{items} işin hepsi bitti, bitiş tarihinden {count} gün önce',
   },

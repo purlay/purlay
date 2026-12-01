@@ -145,12 +145,20 @@ export const reasonWords = (t: Translate, locale: Locale, row: OverviewRow): str
       : t('projects.overview.reason.finishedLate', { items, count: -early });
   }
   if (reason === null) {
-    return row.stage === null || row.stageDueOn === null
-      ? '—'
-      : t('projects.overview.reason.nextStage', {
-          stage: row.stage,
-          date: shortDay(locale, row.stageDueOn),
-        });
+    // No stage to name: the work still open and the date it is due by say why it is on track.
+    if (row.stage === null || row.stageDueOn === null) {
+      if (row.openItems === 0) return '—';
+      return row.dueOn === null
+        ? t('projects.overview.reason.openNoDate', { count: row.openItems })
+        : t('projects.overview.reason.openDue', {
+            count: row.openItems,
+            date: shortDay(locale, row.dueOn),
+          });
+    }
+    return t('projects.overview.reason.nextStage', {
+      stage: row.stage,
+      date: shortDay(locale, row.stageDueOn),
+    });
   }
   switch (reason.code) {
     case 'stage_overdue':

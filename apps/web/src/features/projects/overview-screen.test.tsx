@@ -426,7 +426,8 @@ describe('the reason', () => {
       const why = within(row).getAllByRole('cell').at(-1)?.firstElementChild;
       const described = row.getAttribute('aria-describedby');
       expect(described).not.toBeNull();
-      expect(view.container.ownerDocument.getElementById(described ?? '')).toBe(why ?? null);
+      const description = view.container.ownerDocument.getElementById(described ?? '');
+      expect(description?.isSameNode(why ?? null)).toBe(true);
       expect(row.className).toContain('group');
       expect(why?.className ?? '').toContain('group-focus-visible:line-clamp-none');
     }

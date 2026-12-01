@@ -21,6 +21,7 @@ import {
   flattenTree,
   groupItems,
   itemKeyOf,
+  overdueBelow,
   type ItemTree,
   type SnapshotItem,
   type TreeRow,
@@ -202,6 +203,66 @@ const linesOf = (
   ]);
 };
 
+/** What the List's rows were drawn from, kept so the next draw can tell what changed (`useLines`). */
+interface Drawn {
+  readonly tree: ItemTree;
+  readonly items: readonly SnapshotItem[];
+  readonly expanded: ReadonlySet<string>;
+  readonly shape: readonly unknown[];
+  readonly lines: Line[];
+  readonly index: ReadonlyMap<string, number>;
+}
+
+/** Whether a change of an item leaves it where it was in an ungrouped tree under this sort: its parent and its sort key. */
+const staysPut = (was: SnapshotItem, now: SnapshotItem, sort: ProjectWork['sort']): boolean =>
+  was.id === now.id &&
+  was.parentId === now.parentId &&
+  was.number === now.number &&
+  (sort !== 'due' || was.dueOn === now.dueOn) &&
+  (sort !== 'start' || was.startsOn === now.startsOn) &&
+  (sort !== 'title' || was.title === now.title) &&
+  (sort !== 'remaining' || was.remainingMinutes === now.remainingMinutes);
+
+/**
+ * The rows after a change of a few items that moved nothing (D-369, a status change at 5 000 items): the last rows with those
+ * items swapped into their own rows, and the overdue count of every row above them made again, instead of the whole tree walked
+ * anew. `null` when the change can move rows: an item added, removed or moved, a container changed (its add line comes and
+ * goes), or a grouped List, where a status or a person is the group.
+ */
+const patchedLines = (
+  drawn: Drawn,
+  tree: ItemTree,
+  items: readonly SnapshotItem[],
+  work: ProjectWork,
+): Line[] | null => {
+  if (work.grouping !== null || items.length !== drawn.items.length) return null;
+  const changed: SnapshotItem[] = [];
+  for (const [at, item] of items.entries()) {
+    const was = drawn.items[at];
+    if (was === item) continue;
+    if (was === undefined || !staysPut(was, item, work.sort) || isContainer(work.project, item))
+      return null;
+    changed.push(item);
+  }
+  const lines = drawn.lines.slice();
+  const above = new Set<string>();
+  for (const item of changed) {
+    const at = drawn.index.get(item.id);
+    const line = at === undefined ? undefined : lines[at];
+    if (at !== undefined && line?.kind === 'item') lines[at] = { ...line, item };
+    for (let up = item.parentId; up !== null; up = tree.byId.get(up)?.parentId ?? null)
+      above.add(up);
+  }
+  for (const id of above) {
+    const at = drawn.index.get(id);
+    const line = at === undefined ? undefined : lines[at];
+    if (at === undefined || (line?.kind !== 'item' && line?.kind !== 'stage')) continue;
+    const count = overdueBelow(tree, id, work.today);
+    if (count !== line.overdueBelow) lines[at] = { ...line, overdueBelow: count };
+  }
+  return lines;
+};
+
 /** A stage's numbers from the tree the List draws: every item below it, how many are done, its share done. */
 const stageCount = (tree: ItemTree, stageId: string): StageProgress => {
   let total = 0;
@@ -285,8 +346,34 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       ? []
       : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
   );
-  const lines = useMemo(
-    () =>
+  // The rows, drawn again only from what they are drawn from: an item opened in the panel or a note beside another row leaves
+  // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not
+  // walked again for one status (D-369).
+  const drawn = useRef<Drawn | null>(null);
+  const { lines, index: lineIndex } = useMemo(() => {
+    const shape = [
+      work.grouping,
+      work.sort,
+      work.project,
+      work.members,
+      work.rights,
+      work.today,
+      work.notes,
+      work.addContainer === undefined,
+      collator,
+      t,
+      user.id,
+    ];
+    const was = drawn.current;
+    const sameShape =
+      was !== null &&
+      was.expanded === expanded &&
+      was.shape.length === shape.length &&
+      was.shape.every((each, at) => each === shape[at]);
+    if (sameShape && was.tree === tree) return was;
+    const patched = sameShape ? patchedLines(was, tree, work.items, work) : null;
+    const next =
+      patched ??
       linesOf(
         work,
         tree,
@@ -295,9 +382,18 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         { nobody: t('projects.items.nobody'), noStage: t('projects.work.group.noStage') },
         work.rights.edit,
         user.id,
-      ),
-    [work, tree, expanded, collator, t, user.id],
-  );
+      );
+    const index =
+      patched !== null && was !== null
+        ? was.index
+        : new Map(
+            next.flatMap((line, at) =>
+              line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
+            ),
+          );
+    drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
+    return drawn.current;
+  }, [work, tree, expanded, collator, t, user.id]);
   // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
   const sizes = useMemo(
     () => ({
@@ -375,12 +471,8 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   }
 
   const handle = useRef<WindowedRowsHandle>(null);
-  const indexOf = useRef(new Map<string, number>());
-  indexOf.current = new Map(
-    lines.flatMap((line, at) =>
-      line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
-    ),
-  );
+  const indexOf = useRef<ReadonlyMap<string, number>>(lineIndex);
+  indexOf.current = lineIndex;
   work.focusItem.current = (itemId): void => {
     const at = indexOf.current.get(itemId);
     if (at !== undefined) handle.current?.focusRow(at);

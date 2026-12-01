@@ -747,6 +747,28 @@ describe('a closed stage, and closing one (G0 M1)', () => {
   });
 });
 
+describe('a change that moves no row (D-369)', () => {
+  test('is drawn in its row, and a folded parent’s overdue count follows it', async () => {
+    const late = ITEMS.map((each) => (each.id === id(5) ? { ...each, dueOn: '2026-11-21' } : each));
+    // Folded as a project never opened here starts: whatever an earlier test opened is let go.
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    const world = await open({ items: late, path: `?item=${id(5)}` });
+    // Tadilat firması seçimi is folded, its late sub-item under it.
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('1 overdue below');
+    // The panel's chunk may come after the screen: its status is the only one of the folded sub-item's.
+    await person().click(
+      await world.view.findByRole('button', { name: /^Status of Açılış daveti/ }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    expect(world.updated.map((each) => each.request.status)).toEqual([DONE]);
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).not.toContain('overdue below');
+    // Its neighbours are the same rows as before.
+    expect(rowOf(world, 'Kira sözleşmesi').textContent).toContain('IZM-3');
+    await leave(world);
+  });
+});
+
 describe('what counts is work, never a stage (G0 M2)', () => {
   test('grouped by status, the stages are no rows and no part of a count', async () => {
     const world = await open({ path: '?group=status' });

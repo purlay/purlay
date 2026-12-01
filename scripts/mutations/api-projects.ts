@@ -241,8 +241,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-delete-ignores-a-ended-session',
     why: 'a session that ended after it was read still deletes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: '    await requireLiveSession(transaction, clock, sessionId);\n    await deleteWorkItem(',
-    replace: '    await deleteWorkItem(',
+    find: '    await requireLiveSession(transaction, clock, sessionId);\n    await requireItemInUse(transaction, context, itemId);\n    await deleteWorkItem(',
+    replace: '    await requireItemInUse(transaction, context, itemId);\n    await deleteWorkItem(',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -463,8 +463,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-gate-skips-the-open-child-count',
     why: 'a stage closes while items in it are still open, so the overview calls a project on track over open work (design §6.6)',
     file: 'apps/api/src/features/projects/gate.ts',
-    find: '  if (open > 0)\n',
-    replace: '  if (open > 0 && false)\n',
+    find: '  if (open === 0) return;\n',
+    replace: '  return;\n',
     tests: [
       'apps/api/src/features/projects/http/work-items.integration.test.ts',
       'apps/api/src/features/projects/http/gate.concurrency.integration.test.ts',
@@ -597,8 +597,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-patch-ignores-a-ended-session',
     why: 'a session that ended after it was read still changes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: '    await requireLiveSession(transaction, clock, sessionId);\n    return await updateWorkItem(',
-    replace: '    return await updateWorkItem(',
+    find: '    await requireLiveSession(transaction, clock, sessionId);\n    // The project it is in, and the one it would move into.\n',
+    replace: '    // The project it is in, and the one it would move into.\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -622,8 +622,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-post-ignores-a-ended-session',
     why: 'a session that ended after it was read still makes an item (D-85, D-254)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
-    find: '    await requireLiveSession(transaction, clock, sessionId);\n    return await createWorkItem(',
-    replace: '    return await createWorkItem(',
+    find: "    await requireLiveSession(transaction, clock, sessionId);\n    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n    const input = validated(CreateWorkItemRequest",
+    replace:
+      "    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n    const input = validated(CreateWorkItemRequest",
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
@@ -791,11 +792,19 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {
+    id: 'projects-post-into-an-archived-project',
+    why: 'an item is made in an archived project, where nobody sees it arrive, or the refusal comes only after the body is read (design §6.4, D-371)',
+    file: 'apps/api/src/features/projects/http/handlers.ts',
+    find: "    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));\n    const input = validated(CreateWorkItemRequest",
+    replace: '    const input = validated(CreateWorkItemRequest',
+    tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
+  },
+  {
     id: 'projects-update-gives-an-archived-item',
-    why: 'an item of an archived project is given to somebody, who is told of an item in none of their lists (design §6.4)',
-    file: 'apps/api/src/features/projects/work-items.ts',
-    find: '    await requireProjectInSight(transaction, changes.assignee_id, place.project_id);\n',
-    replace: '',
+    why: 'an item of an archived project is given to somebody, who is told of an item in none of their lists (design §6.4, D-371)',
+    file: 'apps/api/src/features/projects/http/handlers.ts',
+    find: '    // The project it is in, and the one it would move into.\n    await requireItemInUse(transaction, context, itemId);\n',
+    replace: '    // The project it is in, and the one it would move into.\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

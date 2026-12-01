@@ -2082,6 +2082,8 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       );
       const refusals: [string, string, Readonly<Record<string, unknown>>][] = [
         ['POST', w.path, { title: 'New', projectId: archived.id }],
+        // Refused as archived before the body is read: a body that would fail its own checks is not answered 400.
+        ['POST', w.path, { title: '', projectId: archived.id }],
         ['PATCH', `${w.path}/${loose.id}`, { projectId: archived.id }],
       ];
       for (const [method, path, body] of refusals) {

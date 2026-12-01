@@ -301,14 +301,6 @@ const STEPS: readonly Step[] = [
     status: 200,
   },
   {
-    id: 'updateProject',
-    spec: (c) => ({
-      params: { workspaceId: c.workspaceId, projectId: c.projectId },
-      json: { dueOn: '2026-12-31', archived: true },
-    }),
-    status: 200,
-  },
-  {
     id: 'putProjectTypes',
     spec: (c) => ({
       params: { workspaceId: c.workspaceId, projectId: c.projectId },
@@ -326,6 +318,15 @@ const STEPS: readonly Step[] = [
           { name: 'Closed', category: 'done' },
         ],
       },
+    }),
+    status: 200,
+  },
+  // After its types and statuses: an archived project's are refused as archived (D-371).
+  {
+    id: 'updateProject',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: { dueOn: '2026-12-31', archived: true },
     }),
     status: 200,
   },

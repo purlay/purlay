@@ -74,6 +74,10 @@ describe('the preview’s projects', () => {
     expect(shown.some((plan) => plan.stages === undefined && plan.tasks === undefined)).toBe(true);
     expect(shown.some((plan) => plan.refusedClose !== undefined)).toBe(true);
     expect(shown.some((plan) => plan.due === 0)).toBe(true);
+    // One project's words are English, run by an English-speaking lead; every other is Turkish, as the workspace is.
+    expect(PROJECT_PLANS.filter((plan) => plan.language === 'en').map((plan) => plan.name)).toEqual(
+      ['Spring catalogue'],
+    );
   });
 
   test('a day is counted by the calendar, across a month, a year and a leap day', () => {

@@ -12,8 +12,12 @@
  * What the approved screens draw (design §6.26) is here too: the İzmir project keeps the key the design shows (`IZM`) and two
  * statuses between to do and done, in their tones; tasks carry priorities; a finished task is finished on its due day (or the
  * seed's day), so a done project reads "Finished" on the day its last task was, before or after its own due date.
+ *
+ * A project's words are one language's: the workspace is Turkish, so every project is made in Turkish (its template's
+ * statuses and types, and the statuses and the stage type the seed adds), but one, which an English-speaking lead runs in
+ * English, as a mixed team's would be. No project mixes "To do" with "Sürüyor".
  */
-import { PROJECT_NAME_MAX, type WorkItemPriority } from '@purlay/types';
+import { PROJECT_NAME_MAX, type PushLocale, type WorkItemPriority } from '@purlay/types';
 import { systemClock, type Clock } from '../../platform/clock';
 import type { PreviewContext, PreviewSeeder } from './context';
 import { DEPARTING, ERASED, VIEWER, type PreviewUsername } from './people';
@@ -36,6 +40,8 @@ interface StagePlan extends TaskPlan {
 
 export interface ProjectPlan {
   readonly name: string;
+  /** The language its words are made in; Turkish unless said. */
+  readonly language?: PushLocale;
   /** Its key, where it is not the one its name makes. */
   readonly key?: string;
   /** Statuses for work under way and in review between to do and done, each in its tone. */
@@ -280,14 +286,15 @@ export const PROJECT_PLANS: readonly ProjectPlan[] = [
   },
   { name: LONGEST_NAME, health: 'on_track', lead: VIEWER, due: 120 },
   {
-    name: 'Bahar kataloğu',
+    name: 'Spring catalogue',
+    language: 'en',
     health: 'done',
     lead: 'emma',
     start: -60,
     due: -10,
     tasks: [
-      { title: 'Ürün seçimi', due: -40, done: true, assignee: 'emma' },
-      { title: 'Baskı onayı', due: -15, done: true, assignee: 'oliver' },
+      { title: 'Product selection', due: -40, done: true, assignee: 'emma' },
+      { title: 'Print sign-off', due: -15, done: true, assignee: 'oliver' },
     ],
   },
   { name: 'Boş proje — henüz iş eklenmedi', health: 'on_track' },
@@ -348,8 +355,17 @@ const kept = ({ id, name, category, tone, glyph }: MadeStatus): MadeStatus => ({
   glyph,
 });
 
-/** The names of the statuses an `inReview` project gains between to do and done. */
-const UNDER_WAY = { doing: 'Sürüyor', review: 'İncelemede' } as const;
+/**
+ * The words the seed adds to a project, in its language: the statuses an `inReview` project gains between to do and done (the
+ * Software team template's own words for them), and the type that holds others (Staged delivery's).
+ */
+const ADDED_WORDS = {
+  tr: { doing: 'Sürüyor', review: 'İncelemede', stage: 'Aşama' },
+  en: { doing: 'In progress', review: 'In review', stage: 'Stage' },
+} as const satisfies Readonly<Record<PushLocale, unknown>>;
+
+const wordsOf = (plan: ProjectPlan): (typeof ADDED_WORDS)[PushLocale] =>
+  ADDED_WORDS[plan.language ?? 'tr'];
 
 const makeProject = async (
   context: PreviewContext,
@@ -360,6 +376,7 @@ const makeProject = async (
   let project = (await context.expectOk(VIEWER, 'POST', `${base}/projects`, {
     templateId: 'simple-list',
     name: plan.name,
+    locale: plan.language ?? 'tr',
     ...(plan.key === undefined ? {} : { key: plan.key }),
     ...(plan.lead === undefined ? {} : { leadId: idOf(context, plan.lead) }),
     ...(plan.start === undefined ? {} : { startsOn: dayFrom(today, plan.start) }),
@@ -370,8 +387,8 @@ const makeProject = async (
     project = (await context.expectOk(VIEWER, 'PUT', `${base}/projects/${project.id}/statuses`, {
       statuses: [
         ...(toDo === undefined ? [] : [kept(toDo)]),
-        { name: UNDER_WAY.doing, category: 'open', tone: 'blue', glyph: 'half' },
-        { name: UNDER_WAY.review, category: 'open', tone: 'violet', glyph: 'three_quarters' },
+        { name: wordsOf(plan).doing, category: 'open', tone: 'blue', glyph: 'half' },
+        { name: wordsOf(plan).review, category: 'open', tone: 'violet', glyph: 'three_quarters' },
         ...done.map(kept),
       ],
     })) as MadeProject;
@@ -381,7 +398,7 @@ const makeProject = async (
   return (await context.expectOk(VIEWER, 'PUT', `${base}/projects/${project.id}/types`, {
     types: [
       ...project.types.map(({ id, name, glyph, contains }) => ({ id, name, glyph, contains })),
-      { name: 'Aşama', glyph: 'stage', contains: true },
+      { name: wordsOf(plan).stage, glyph: 'stage', contains: true },
     ],
   })) as MadeProject;
 };
@@ -397,7 +414,11 @@ const makeItem = async (
   const status =
     plan.status === undefined
       ? undefined
-      : project.statuses.find((candidate) => candidate.name === UNDER_WAY[plan.status ?? 'doing']);
+      : project.statuses.find((candidate) =>
+          Object.values(ADDED_WORDS).some(
+            (words) => words[plan.status ?? 'doing'] === candidate.name,
+          ),
+        );
   const made = (await context.expectOk(VIEWER, 'POST', `${base}/work-items`, {
     title: plan.title,
     projectId: project.id,

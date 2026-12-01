@@ -16,6 +16,7 @@ const aRow = (row: Partial<OverviewRow> & Pick<OverviewRow, 'name' | 'health'>):
   overdueItems: 0,
   totalItems: 1,
   doneItems: 0,
+  containerItems: 0,
   finishedAt: null,
   ...row,
 });

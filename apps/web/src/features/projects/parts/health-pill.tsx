@@ -6,7 +6,7 @@ import type { OverviewRow } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { HEALTH_WORD, type Health } from '../health';
-import { healthWords } from '../health-words';
+import { healthWords, noWorkWord } from '../health-words';
 import { healthShapeOf } from '../projects-sidebar';
 import { HealthGlyph, Pill, type Hue } from './pill';
 
@@ -31,7 +31,7 @@ export const HealthPill = ({
   return (
     <Pill hue={shape === 'empty' ? 'neutral' : HEALTH_HUE[row.health]} size={small ? 'sm' : 'md'}>
       <HealthGlyph health={shape} size="sm" />
-      <VisuallyHidden>{`${t(shape === 'empty' ? 'projects.health.empty' : HEALTH_WORD[row.health])}: `}</VisuallyHidden>
+      <VisuallyHidden>{`${t(noWorkWord(row) ?? HEALTH_WORD[row.health])}: `}</VisuallyHidden>
       {healthWords(t, locale, row)}
     </Pill>
   );

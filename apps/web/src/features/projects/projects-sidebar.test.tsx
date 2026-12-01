@@ -46,6 +46,7 @@ const aRow = (n: number, name: string, health: Row['health']): Row => ({
   // A project in use has items: one with none is drawn as empty, whatever its health.
   totalItems: 2,
   doneItems: health === 'done' ? 2 : 0,
+  containerItems: 0,
   finishedAt: null,
 });
 

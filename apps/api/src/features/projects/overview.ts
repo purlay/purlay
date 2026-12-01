@@ -306,6 +306,7 @@ export const overviewOf = async (
       overdueItems: health.overdueItems,
       totalItems: facts.tasks,
       doneItems: facts.tasks - facts.openTasks,
+      containerItems: facts.items - facts.tasks,
       finishedAt: health.finishedAt,
     };
   });

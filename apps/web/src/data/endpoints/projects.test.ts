@@ -130,6 +130,7 @@ describe('the projects endpoints', () => {
           overdueItems: 0,
           totalItems: 4,
           doneItems: 1,
+          containerItems: 0,
           finishedAt: null,
         },
       ],

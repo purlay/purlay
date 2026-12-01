@@ -336,6 +336,7 @@ const expectedRow = (
     overdueItems: health.overdueItems,
     totalItems: from.facts.tasks,
     doneItems: from.facts.tasks - from.facts.openTasks,
+    containerItems: from.facts.items - from.facts.tasks,
     finishedAt: health.finishedAt,
   };
 };
@@ -443,6 +444,7 @@ describe('integration: the overview', () => {
         overdueItems: 0,
         totalItems: 1,
         doneItems: 0,
+        containerItems: 2,
         finishedAt: null,
       });
       expect(rowOf(p.lateByDate.projectId)).toMatchObject({
@@ -672,6 +674,7 @@ describe('integration: the overview', () => {
         openItems: 0,
         totalItems: 0,
         doneItems: 0,
+        containerItems: 5,
         finishedAt: null,
       });
       // Bob holds a stage and a task: his open work is the task.

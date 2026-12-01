@@ -73,11 +73,23 @@ const daysWords = (t: Translate, row: OverviewRow): string => {
 };
 
 /**
+ * A project with no work yet, as its pill says it: "No tasks yet" when it has stages (or epics, milestones) and no task under
+ * them, "No items yet" when it has nothing; `null` for a project with work, or one that is done.
+ */
+export const noWorkWord = (
+  row: OverviewRow,
+): 'projects.health.noTasks' | 'projects.health.empty' | null => {
+  if (row.totalItems > 0 || row.health === 'done') return null;
+  return row.containerItems > 0 ? 'projects.health.noTasks' : 'projects.health.empty';
+};
+
+/**
  * The health's pill, in words (approved design, 2026-11-30): a project with no items says so; a finished one says when;
  * items past their dates say how many; otherwise the days against the date that set it, or the health's own word.
  */
 export const healthWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
-  if (row.totalItems === 0 && row.health !== 'done') return t('projects.health.empty');
+  const noWork = noWorkWord(row);
+  if (noWork !== null) return t(noWork);
   if (row.health === 'done') {
     return row.finishedAt === null
       ? t(HEALTH_WORD.done)
@@ -112,7 +124,14 @@ export const dueWords = (t: Translate, row: OverviewRow, today: string): string 
  */
 export const reasonWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
   const reason = row.reason;
-  if (row.totalItems === 0 && row.health !== 'done') return t('projects.overview.reason.noItems');
+  const noWork = noWorkWord(row);
+  if (noWork !== null) {
+    return t(
+      noWork === 'projects.health.noTasks'
+        ? 'projects.overview.reason.noTasks'
+        : 'projects.overview.reason.noItems',
+    );
+  }
   if (row.health === 'done' || reason?.code === 'all_done') {
     const items = row.doneItems;
     if (row.finishedAt === null || row.dueOn === null)

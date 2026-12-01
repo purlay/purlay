@@ -51,6 +51,7 @@ const ROWS: readonly Row[] = [
     overdueItems: 1,
     totalItems: 7,
     doneItems: 2,
+    containerItems: 0,
     finishedAt: null,
   },
   {
@@ -68,6 +69,7 @@ const ROWS: readonly Row[] = [
     overdueItems: 0,
     totalItems: 4,
     doneItems: 2,
+    containerItems: 0,
     finishedAt: null,
   },
   {
@@ -85,6 +87,7 @@ const ROWS: readonly Row[] = [
     overdueItems: 0,
     totalItems: 11,
     doneItems: 2,
+    containerItems: 0,
     finishedAt: null,
   },
   {
@@ -102,6 +105,7 @@ const ROWS: readonly Row[] = [
     overdueItems: 3,
     totalItems: 8,
     doneItems: 2,
+    containerItems: 0,
     finishedAt: null,
   },
   {
@@ -119,6 +123,7 @@ const ROWS: readonly Row[] = [
     overdueItems: 0,
     totalItems: 6,
     doneItems: 2,
+    containerItems: 0,
     finishedAt: null,
   },
   {
@@ -136,6 +141,7 @@ const ROWS: readonly Row[] = [
     overdueItems: 0,
     totalItems: 0,
     doneItems: 0,
+    containerItems: 0,
     finishedAt: null,
   },
   {
@@ -153,6 +159,7 @@ const ROWS: readonly Row[] = [
     overdueItems: 0,
     totalItems: 46,
     doneItems: 46,
+    containerItems: 0,
     finishedAt: '2026-11-24T14:00:00.000Z',
   },
 ];

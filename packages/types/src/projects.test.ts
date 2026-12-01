@@ -620,6 +620,7 @@ describe('the overview on the wire', () => {
         overdueItems: health.overdueItems,
         totalItems: 3,
         doneItems: 0,
+        containerItems: 0,
         finishedAt: health.finishedAt,
       };
       expect(Value.Check(OverviewRow, row)).toBe(true);

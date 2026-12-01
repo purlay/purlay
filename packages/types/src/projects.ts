@@ -734,6 +734,11 @@ export const OverviewRow = /* @__PURE__ */ Type.Object({
    */
   totalItems: /* @__PURE__ */ Type.Integer(),
   doneItems: /* @__PURE__ */ Type.Integer(),
+  /**
+   * Its containers (stages, epics, milestones), open or done: never work, but what tells a project with stages and no task yet
+   * ("No tasks yet") from one with nothing at all ("No items yet").
+   */
+  containerItems: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
   /** When a project that is done was finished, its last item's finish; `null` for any other (design §6.26). */
   finishedAt: /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]),
 });

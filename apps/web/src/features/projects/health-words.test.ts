@@ -1,6 +1,6 @@
 /**
  * A project's health in words, from the server's counts of work (tasks and sub-tasks, never a stage): a project of stages and
- * no task says it has none yet everywhere it is drawn, and every count a sentence says is the row's own.
+ * no task says it has no tasks yet, one with nothing says it has no items yet, and every count a sentence says is the row's own.
  */
 import { describe, expect, test } from 'bun:test';
 import type { OverviewRow } from '@purlay/types';
@@ -28,30 +28,40 @@ const row = (given: Partial<OverviewRow>): OverviewRow => ({
   overdueItems: 0,
   totalItems: 0,
   doneItems: 0,
+  containerItems: 0,
   finishedAt: null,
   ...given,
 });
 
-describe('a project of stages with no task yet (as Staged delivery is made)', () => {
+describe('a project with no work', () => {
   // What the server answers for five open stages and no task: no work counted, on track, the first stage current.
   const staged = row({
     stage: 'Planlama',
     stageDueOn: '2026-12-15',
     date: '2026-12-15',
     daysOver: -14,
+    containerItems: 5,
   });
+  const bare = row({});
 
-  test('says it has no items yet in its pill, its Why and its sidebar shape, never "on track with five open"', () => {
-    expect(healthWords(EN, 'en', staged)).toBe('No items yet');
-    expect(healthWords(TR, 'tr', staged)).toBe('Henüz iş yok');
+  test('with stages and no task (as Staged delivery is made) says it has no tasks yet, never "on track with five open"', () => {
+    expect(healthWords(EN, 'en', staged)).toBe('No tasks yet');
+    expect(healthWords(TR, 'tr', staged)).toBe('Henüz görev yok');
     expect(reasonWords(EN, 'en', staged)).toBe(
-      'Add the first item to see how this project is going',
+      'Add the first task to see how this project is going',
     );
     expect(reasonWords(TR, 'tr', staged)).toBe(
-      'Projenin nasıl gittiğini görmek için ilk işi ekleyin',
+      'Projenin nasıl gittiğini görmek için ilk görevi ekleyin',
     );
     expect(reasonIsQuiet(staged)).toBe(true);
     expect(healthShapeOf(staged)).toBe('empty');
+  });
+
+  test('with nothing at all says it has no items yet, as the approved design words it', () => {
+    expect(healthWords(EN, 'en', bare)).toBe('No items yet');
+    expect(healthWords(TR, 'tr', bare)).toBe('Henüz iş yok');
+    expect(reasonWords(EN, 'en', bare)).toBe('Add the first item to see how this project is going');
+    expect(healthShapeOf(bare)).toBe('empty');
   });
 });
 
@@ -63,6 +73,7 @@ describe('the counts a sentence says are the row’s counts of work', () => {
       openItems: 4,
       totalItems: 7,
       doneItems: 3,
+      containerItems: 0,
     });
     expect(reasonWords(EN, 'en', stageLate)).toBe(
       'Stage “Salon” was due on Nov 21 with 3 items open',
@@ -73,6 +84,7 @@ describe('the counts a sentence says are the row’s counts of work', () => {
       openItems: 4,
       totalItems: 7,
       doneItems: 3,
+      containerItems: 0,
     });
     expect(reasonWords(TR, 'tr', projectLate)).toBe(
       'Proje 21 Kas tarihinde bitmeliydi, 4 iş hâlâ açık',
@@ -85,6 +97,7 @@ describe('the counts a sentence says are the row’s counts of work', () => {
       reason: { code: 'all_done' },
       totalItems: 7,
       doneItems: 7,
+      containerItems: 0,
       finishedAt: '2026-11-20T10:00:00.000Z',
     });
     expect(healthShapeOf(done)).toBe('done');

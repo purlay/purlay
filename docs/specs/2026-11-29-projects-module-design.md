@@ -1156,6 +1156,11 @@ runs; a number that cannot be met is a design change brought to the owner, not a
 | Timeline first paint | ≤ 1 s at 300 items, ≤ 2.5 s at 5 000 |
 | Layout shift when data arrives behind a skeleton | 0 for the view's frame (CLS ≤ 0.01) |
 
+**Amended 2026-12-01 (D-369, for the owner's confirmation).** The table above is held at two speeds, each from a fresh page:
+scrolling and a dragged card p95 ≤ 16.7 ms with no long task over 50 ms at the CPU's own speed, ≤ 33.4 ms with none over
+100 ms at 4×; the scroll driven at a stated 3 000 px a second; a frame line read within 0.5 ms of vsync jitter. The first
+opening of the item panel and of the Board ≤ 500 ms at 1× replaces "first switch ≤ 400 ms". The other lines stay, at 4×.
+
 ### 6.24 Failure modes
 
 | What goes wrong | What the person sees | What holds |
@@ -1237,9 +1242,12 @@ against the own primitive on the 5 000-item project, and the no-dependency alter
 the Web Animations API and `linear()` springs; the own windowing primitive). **The budget is hard:** the motion and windowing
 primitives together at most 6 KB gzipped in the module's chunks, whichever is chosen.
 
-**Dark first.** Designed in the dark theme first; checked in all three (light, dark, midnight) with computed contrast for every
-new pair (health colours, the hatched "assumed" bar, the critical path, the blocked mark, selection during a drag) and a visual
-snapshot per theme, from the milestone that builds each screen.
+**Light is the reference** (amended 2026-12-01, D-368; first written "dark first … checked in all three"). The approved design
+of 2026-11-30 (`docs/specs/2026-11-30-projects-approved-design.md`) is drawn in light and dark, with light as the reference the
+owner judges in; midnight is not drawn. Each screen is checked in light and dark with computed contrast for every new pair
+(health colours, the hatched "assumed" bar, the critical path, the blocked mark, selection during a drag) and a visual snapshot
+per theme, from the milestone that builds each screen. Midnight takes dark's values for the Projects tokens; the token gate
+computes its pairs, but no Projects screen is photographed or audited in it, so it is unverified for Projects (D-368).
 
 **Web budgets.** The shell stays under its bound (projects' client and primitives load with the module, plan Task 3.1); each
 view is its own lazy chunk with its own bound in `scripts/budget-web.ts` from the task that adds it, so a view cannot grow
@@ -1460,7 +1468,7 @@ started server and a browser):
 22. Saved views: one saved and shared, opened by another member; a status it filtered on deleted, the view says so.
 23. The 5 000-item project in a real browser: §6.23's interaction budgets measured and reported; a status change refused by
     the gate moves back with its words; another person's write between two of one's own shows "changed by" with the fields and the name (§6.25); every motion
-    absent under reduced motion; each new screen in light, dark and midnight with axe clean.
+    absent under reduced motion; each new screen in light and dark with axe clean (midnight unverified, D-368).
 
 ## 11. Risks
 

@@ -8,9 +8,14 @@
  * - **Enter sends, Shift and Enter break the line**; the composer is disabled while it sends, so a double press is one comment.
  * - **A sent comment rises into its place** (`ui/arrival.ts`); the first page, and every page after it, does not.
  */
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { WORK_ITEM_COMMENT_MAX, type WorkItemComment, type WorkspaceMember } from '@purlay/types';
+import {
+  WORK_ITEM_COMMENT_MAX,
+  type User,
+  type WorkItemComment,
+  type WorkspaceMember,
+} from '@purlay/types';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -26,7 +31,7 @@ import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
-import { useProjectsApi } from './projects-api';
+import { useCanEditProjects, useProjectsApi } from './projects-api';
 import { characters } from './work-item-text';
 import { Face } from './parts/face';
 import { WorkButton, WorkIconButton } from './parts/work-button';
@@ -43,6 +48,39 @@ const SUGGESTIONS_MAX = 6;
 /** A name as a search compares it: no case, no marks, Turkish dotless and dotted i alike. */
 const foldName = (name: string): string =>
   name.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
+
+/**
+ * The members offered for what was typed after `@`, best first: a name starting with it as typed (Turkish case, so `ça` is
+ * Çağla), then one starting with it once marks are folded, then a later word of the name or the username starting with it,
+ * then a name or username only holding it; members keep their order within each rank.
+ */
+export const rankedMembers = (
+  members: readonly WorkspaceMember[],
+  typed: string,
+): readonly WorkspaceMember[] => {
+  const exact = typed.toLocaleLowerCase('tr');
+  const folded = foldName(typed);
+  const rankOf = (member: WorkspaceMember): number => {
+    const name = member.user.displayName;
+    const foldedName = foldName(name);
+    const username = foldName(member.user.username);
+    if (name.toLocaleLowerCase('tr').startsWith(exact)) return 0;
+    if (foldedName.startsWith(folded)) return 1;
+    if (
+      foldedName.split(/\s+/u).some((word) => word.startsWith(folded)) ||
+      username.startsWith(folded)
+    )
+      return 2;
+    if (foldedName.includes(folded) || username.includes(folded)) return 3;
+    return -1;
+  };
+  return members
+    .map((member, at) => ({ member, at, rank: rankOf(member) }))
+    .filter((each) => each.rank >= 0)
+    .sort((a, b) => a.rank - b.rank || a.at - b.at)
+    .slice(0, SUGGESTIONS_MAX)
+    .map((each) => each.member);
+};
 
 interface Picked {
   readonly id: string;
@@ -73,10 +111,10 @@ const commentProblem = (t: Translate, text: string, body: string): string | null
 /** A comment's words with its mentions as chips and its links as links. */
 const Body = ({
   body,
-  members,
+  people,
 }: {
   readonly body: string;
-  readonly members: readonly WorkspaceMember[];
+  readonly people: readonly User[];
 }): React.JSX.Element => {
   const { t } = useI18n();
   const parts = body.split(MENTION);
@@ -84,13 +122,13 @@ const Body = ({
     <p className="m-0 mt-0-5 text-comment break-words whitespace-pre-wrap text-ink">
       {parts.map((part, at) => {
         if (at % 2 === 1) {
-          const member = members.find((each) => each.user.id === part);
+          const person = people.find((each) => each.id === part);
           return (
             <span
               key={String(at)}
               className="inline-flex items-center rounded-check bg-pill-blue-bg px-1-25 font-medium text-pill-blue-ink"
             >
-              {`@${member === undefined ? t('projects.comments.former') : member.user.displayName}`}
+              {`@${person === undefined ? t('projects.comments.former') : person.displayName}`}
             </span>
           );
         }
@@ -150,21 +188,24 @@ const Composer = ({
   const [active, setActive] = useState(0);
   const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Where the caret goes once the text a pick or the Mention button wrote is in the field: put there in the same commit,
+  // before the next key is read, so what is typed right after lands after the name and in order (never a frame later).
+  const placeCaret = useRef<number | null>(null);
+  // Where the space a pick wrote after the name ends: a space typed there next is that one, not a second.
+  const spaceAfterPick = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = placeCaret.current;
+    if (at === null) return;
+    placeCaret.current = null;
+    field.current?.focus();
+    field.current?.setSelectionRange(at, at);
+  }, [text]);
   const body = serialise(text, picked);
   const problem = commentProblem(t, text, body);
   const typing = TYPING_MENTION.exec(text.slice(0, caret));
-  const query = typing === null ? null : foldName(typing[1] ?? '');
+  const query = typing === null ? null : (typing[1] ?? '');
   const suggestions = useMemo(
-    () =>
-      query === null
-        ? []
-        : members
-            .filter(
-              (member) =>
-                foldName(member.user.displayName).includes(query) ||
-                foldName(member.user.username).includes(query),
-            )
-            .slice(0, SUGGESTIONS_MAX),
+    () => (query === null ? [] : rankedMembers(members, query)),
     [members, query],
   );
   const listing = suggestions.length > 0 && !closed;
@@ -183,9 +224,8 @@ const Composer = ({
     );
     const at = start + inserted.length;
     setCaret(at);
-    requestAnimationFrame(() => {
-      field.current?.setSelectionRange(at, at);
-    });
+    placeCaret.current = at;
+    spaceAfterPick.current = at;
   };
 
   const send = (): void => {
@@ -245,6 +285,17 @@ const Composer = ({
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
+          const pickedSpace = spaceAfterPick.current;
+          spaceAfterPick.current = null;
+          if (
+            event.key === ' ' &&
+            pickedSpace !== null &&
+            event.currentTarget.selectionStart === pickedSpace &&
+            event.currentTarget.selectionEnd === pickedSpace
+          ) {
+            event.preventDefault();
+            return;
+          }
           if (listing && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
             event.preventDefault();
             const step = event.key === 'ArrowDown' ? 1 : -1;
@@ -340,10 +391,7 @@ const Composer = ({
             setClosed(false);
             const caretAt = at + insert.length;
             setCaret(caretAt);
-            requestAnimationFrame(() => {
-              field.current?.focus();
-              field.current?.setSelectionRange(caretAt, caretAt);
-            });
+            placeCaret.current = caretAt;
           }}
           className="inline-flex items-center gap-1-5 rounded-sm hover:text-ink"
         >
@@ -374,10 +422,12 @@ const Composer = ({
 const CommentRow = ({
   comment,
   members,
+  people,
   arrival,
 }: {
   readonly comment: WorkItemComment;
   readonly members: readonly WorkspaceMember[];
+  readonly people: readonly User[];
   readonly arrival: ReturnType<ReturnType<typeof useArrivals>>;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -390,9 +440,11 @@ const CommentRow = ({
   const describe = useDescribeFailure();
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
-  const author = members.find((member) => member.user.id === comment.authorId)?.user;
-  const mine = comment.authorId === user.id;
-  const mayDelete = mine || role === 'owner' || role === 'admin';
+  const author = people.find((person) => person.id === comment.authorId);
+  // A guest writes nothing in projects: no comment of theirs to change, none of others' to delete.
+  const canEdit = useCanEditProjects();
+  const mine = canEdit && comment.authorId === user.id;
+  const mayDelete = canEdit && (mine || role === 'owner' || role === 'admin');
   const time = format.time(comment.createdAt, systemClock.now());
   const reread = (): Promise<void> =>
     client.invalidateQueries({
@@ -468,7 +520,7 @@ const CommentRow = ({
             }}
           />
         ) : (
-          <Body body={comment.body} members={members} />
+          <Body body={comment.body} people={people} />
         )}
       </div>
       <ConfirmDialog
@@ -495,14 +547,14 @@ const CommentRow = ({
 const Created = ({
   by,
   at,
-  members,
+  people,
 }: {
   readonly by: string | null;
   readonly at: string;
-  readonly members: readonly WorkspaceMember[];
+  readonly people: readonly User[];
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
-  const maker = members.find((member) => member.user.id === by)?.user;
+  const maker = people.find((person) => person.id === by);
   const name =
     maker?.displayName ??
     (by === null ? t('projects.comments.unknownAuthor') : t('projects.comments.former'));
@@ -530,10 +582,14 @@ const Created = ({
 const ItemComments = ({
   itemId,
   members,
+  people,
   created,
 }: {
   readonly itemId: string;
+  /** Whom a comment may mention: the workspace's members. */
   readonly members: readonly WorkspaceMember[];
+  /** Everyone a comment may name: the members and the people the project tells (a guest's members list lacks some). */
+  readonly people: readonly User[];
   /** Who made the item and when, once its whole record is read. */
   readonly created: { readonly by: string | null; readonly at: string } | null;
 }): React.JSX.Element => {
@@ -543,6 +599,7 @@ const ItemComments = ({
   const client = useQueryClient();
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
+  const canEdit = useCanEditProjects();
   const key = [...keys.workItems(workspace.id), 'comments', itemId] as const;
   const pages = useInfiniteQuery({
     queryKey: key,
@@ -582,12 +639,13 @@ const ItemComments = ({
         </div>
       ) : (
         <ul aria-label={t('projects.comments.title')} className="m-0 flex flex-col gap-4 p-0">
-          {created !== null && <Created by={created.by} at={created.at} members={members} />}
+          {created !== null && <Created by={created.by} at={created.at} people={people} />}
           {comments.map((comment) => (
             <CommentRow
               key={comment.id}
               comment={comment}
               members={members}
+              people={people}
               arrival={arrival(comment.id)}
             />
           ))}
@@ -606,24 +664,26 @@ const ItemComments = ({
           {t('projects.comments.more')}
         </WorkButton>
       )}
-      <Composer
-        members={members}
-        label={t('projects.comments.field')}
-        submitLabel={t('projects.comments.send')}
-        onSend={async (body) => {
-          try {
-            await api.createComment(workspace.id, itemId, body);
-            await client.invalidateQueries({ queryKey: key });
-            void client.invalidateQueries({
-              queryKey: [...keys.workItems(workspace.id), 'follow', itemId],
-            });
-            return true;
-          } catch (failure) {
-            show({ message: `${t('projects.comments.failed')} ${describe(failure)}` });
-            return false;
-          }
-        }}
-      />
+      {canEdit && (
+        <Composer
+          members={members}
+          label={t('projects.comments.field')}
+          submitLabel={t('projects.comments.send')}
+          onSend={async (body) => {
+            try {
+              await api.createComment(workspace.id, itemId, body);
+              await client.invalidateQueries({ queryKey: key });
+              void client.invalidateQueries({
+                queryKey: [...keys.workItems(workspace.id), 'follow', itemId],
+              });
+              return true;
+            } catch (failure) {
+              show({ message: `${t('projects.comments.failed')} ${describe(failure)}` });
+              return false;
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

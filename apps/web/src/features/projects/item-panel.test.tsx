@@ -52,6 +52,8 @@ const DONE = id(802);
 const SEEN_AT = '2026-11-30T09:00:00.000Z';
 const THEIRS_AT = '2026-11-30T09:30:00.000Z';
 const AYSE = { ...aUser('ayse', IDS.alice), displayName: 'Ayşe Yılmaz' };
+/** A member a guest's members list leaves out: the project's answer tells her name. */
+const ZEYNEP = { ...aUser('zeynep', IDS.bob), displayName: 'Zeynep Kaya' };
 
 const PROJECT: ProjectDetail = {
   id: id(700),
@@ -72,6 +74,7 @@ const PROJECT: ProjectDetail = {
     { id: DONE, name: 'Done', position: 1, category: 'done', tone: 'green', glyph: 'check' },
   ],
   itemCounts: { total: 1, open: 1, done: 0, finishedAt: null },
+  people: [ZEYNEP],
 };
 
 const ROW: SnapshotItem = {
@@ -85,7 +88,7 @@ const ROW: SnapshotItem = {
   title: 'Tadilat firması seçimi',
   state: 'open',
   statusId: TODO,
-  assigneeId: null,
+  assigneeId: ZEYNEP.id,
   startsOn: null,
   dueOn: '2026-12-10',
   estimateMinutes: null,
@@ -361,6 +364,8 @@ describe('a guest', () => {
     expect(panel.queryByRole('button', { name: 'Add sub-item' })).toBeNull();
     expect(panel.queryByRole('button', { name: /^Status of/ })).toBeNull();
     expect(panel.getByText('To do')).toBeDefined();
+    // Not "Former member": the project tells who she is.
+    expect(panel.getByText('Zeynep Kaya')).toBeDefined();
     await person().click(panel.getByRole('button', { name: 'More' }));
     expect(view.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
     expect(view.getByRole('menuitem', { name: 'Copy link' })).toBeDefined();

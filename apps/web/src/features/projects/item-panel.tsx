@@ -21,6 +21,7 @@ import {
   itemKeyOf,
   type SnapshotItem,
   type UpdateWorkItemRequest,
+  type User,
   type WorkItem,
   type WorkItemPriority,
 } from '@purlay/types';
@@ -59,7 +60,7 @@ import {
 import { shortDay, daysFrom } from './health-words';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
 import { allowedParents, branchOf, refusalWords } from './project-work';
-import { useCanEditProjects, useProjectsApi } from './projects-api';
+import { knownPeople, useCanEditProjects, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import type { ProjectWork } from './views/project-views';
 
@@ -424,11 +425,11 @@ const EstimateField = ({
  */
 const Description = ({
   item,
-  members,
+  people,
   readOnly,
 }: {
   readonly item: WorkItem;
-  readonly members: ProjectWork['members'];
+  readonly people: readonly User[];
   readonly readOnly: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -464,7 +465,7 @@ const Description = ({
         }
         const current = await api.workItem(workspace.id, item.id).catch(() => null);
         await reread();
-        const by = members.find((member) => member.user.id === current?.updatedBy)?.user;
+        const by = people.find((person) => person.id === current?.updatedBy);
         const name = by?.displayName ?? t('projects.comments.former');
         show({
           message: t('projects.panel.conflict', {
@@ -561,9 +562,11 @@ const statusLook = (
 const SubItems = ({
   work,
   item,
+  people,
   canEdit,
 }: {
   readonly work: ProjectWork;
+  readonly people: readonly User[];
   readonly item: SnapshotItem;
   readonly canEdit: boolean;
 }): React.JSX.Element | null => {
@@ -624,9 +627,7 @@ const SubItems = ({
           <ul className="m-0 border-t-hairline border-table-divider p-0">
             {children.map((child) => {
               const look = statusLook(work, child.statusId);
-              const assignee = work.members.find(
-                (member) => member.user.id === child.assigneeId,
-              )?.user;
+              const assignee = people.find((person) => person.id === child.assigneeId);
               const late =
                 child.state !== 'done' && child.dueOn !== null && child.dueOn < work.today;
               return (
@@ -823,6 +824,11 @@ const ItemPanel = ({
   });
   const overview = useProjectOverview();
   const changes = useOptimisticChanges(work.project.id, () => undefined);
+  // Everyone the panel may name: the members, and the people the project's answer tells, whom a guest's members list lacks.
+  const people = useMemo(
+    () => knownPeople(work.members, work.project.people) ?? [],
+    [work.members, work.project.people],
+  );
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     setConflict(null);
@@ -903,7 +909,7 @@ const ItemPanel = ({
     theirs: readonly ConflictField[],
     mine: { readonly shown: Shown; readonly request: UpdateWorkItemRequest } | null,
   ): void => {
-    const by = work.members.find((member) => member.user.id === current.updatedBy)?.user;
+    const by = people.find((person) => person.id === current.updatedBy);
     const name = by?.displayName ?? t('projects.comments.former');
     setConflict({
       itemId: current.id,
@@ -974,7 +980,7 @@ const ItemPanel = ({
   } else {
     const branch = branchOf(work.items, row.id).size - 1;
     const look = statusLook(work, row.statusId);
-    const assignee = work.members.find((member) => member.user.id === row.assigneeId)?.user;
+    const assignee = people.find((person) => person.id === row.assigneeId);
     const overdue =
       row.state !== 'done' && row.dueOn !== null && row.dueOn < work.today
         ? daysFrom(row.dueOn, work.today)
@@ -1241,7 +1247,7 @@ const ItemPanel = ({
           <Description
             key={full.data.updatedAt}
             item={full.data}
-            members={work.members}
+            people={people}
             readOnly={!canEdit}
           />
         ) : full.isError && !gone ? (
@@ -1251,7 +1257,7 @@ const ItemPanel = ({
             <Skeleton />
           </div>
         )}
-        <SubItems work={work} item={row} canEdit={canEdit} />
+        <SubItems work={work} item={row} people={people} canEdit={canEdit} />
         <section aria-labelledby={`activity-${row.id}`} className="mt-7">
           <div className="mb-2 flex items-center gap-2">
             <h3 id={`activity-${row.id}`} className="m-0 text-control font-semibold text-ink">
@@ -1262,6 +1268,7 @@ const ItemPanel = ({
             <ItemComments
               itemId={row.id}
               members={work.members}
+              people={people}
               created={
                 full.data === undefined
                   ? null

@@ -5,7 +5,13 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import { projectKeyFrom, type CreateProjectRequest, type MeResponse } from '@purlay/types';
+import {
+  PROJECT_NAME_MAX,
+  projectKeyFrom,
+  type CreateProjectRequest,
+  type MeResponse,
+  type ProjectDetail,
+} from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import { ApiError } from '../../data/errors';
 import type { Api } from '../../data/api';
@@ -28,7 +34,7 @@ const settle = async (): Promise<void> => {
 
 const open = async (
   asked: CreateProjectRequest[] = [],
-  refusal: Error = new Error('stop here'),
+  refusal: Error | ProjectDetail = new Error('stop here'),
   locale: 'en' | 'tr' = 'en',
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const api: Api = aSignedInApi({
@@ -38,7 +44,7 @@ const open = async (
     projects: () => Promise.resolve({ data: [], nextCursor: null }),
     createProject: (_workspace, input) => {
       asked.push(input);
-      return Promise.reject(refusal);
+      return refusal instanceof Error ? Promise.reject(refusal) : Promise.resolve(refusal);
     },
   });
   const view = await renderApp(<Outlet />, { path: '/w/acme/projects/new', api, locale });
@@ -161,6 +167,72 @@ describe('the New project dialog', () => {
       expect(key.getAttribute('aria-describedby')).toBe(said.id);
       view.unmount();
     }
+  });
+});
+
+describe('what the New project dialog is told and says', () => {
+  test('a name too long, or holding what a name may not, is said as it is typed', async () => {
+    const view = await open();
+    const dialog = within(dialogOf(view));
+    const name = dialog.getByLabelText('Name');
+    await person().click(name);
+    await person().type(name, 'a'.repeat(PROJECT_NAME_MAX + 1));
+    expect(
+      dialog.getByText(
+        `A name is at most ${String(PROJECT_NAME_MAX)} characters; this one has 121.`,
+      ),
+    ).toBeDefined();
+    (name as HTMLInputElement).setSelectionRange(0, PROJECT_NAME_MAX + 1);
+    await person().keyboard('{Backspace}');
+    await person().type(name, 'Şube\u202eaçılışı');
+    expect(dialog.getByRole('button', { name: 'Create project' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('a key the server refuses for another reason is said as the rule a key follows', async () => {
+    const refused = new ApiError(400, 'VALIDATION_FAILED', 'Invalid request', {
+      key: 'must match pattern',
+    });
+    const view = await open([], refused);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    const key = dialog.getByLabelText('Key');
+    await person().clear(key);
+    await person().type(key, 'OFX');
+    // Enter in a field makes the project, as the footer's button does.
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(
+      dialog.getByText('A key is 2 to 10 capital letters or digits, a letter first.'),
+    ).toBeDefined();
+  });
+
+  test('a due date the server refuses is said under the due date', async () => {
+    const refused = new ApiError(400, 'VALIDATION_FAILED', 'Invalid request', {
+      dueOn: 'must be on or after the start',
+    });
+    const view = await open([], refused);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(dialog.getByLabelText('Due').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  test('made with no lead, it opens the project', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const made = { id: '0199155c-9700-7b7f-8c11-2a4d3f9e1b70' } as ProjectDetail;
+    const view = await open(asked, made);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    await person().click(dialog.getByRole('button', { name: /^Lead:/ }));
+    await person().click(view.getByRole('menuitemradio', { name: 'No lead' }));
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[0]).toMatchObject({ name: 'Ofis', leadId: null });
+    expect(view.queryByRole('dialog', { name: 'New project' })).toBeNull();
   });
 });
 

@@ -1,0 +1,302 @@
+/**
+ * Edit project (design §6.10): its name, description, dates and lead saved together; a lead only the lead or an admin
+ * changes; its types and statuses each edited as a list — renamed, reordered, added to, removed — and saved whole, a list
+ * still in use refused on its own and put back; the dialog opened from a button gives the focus back to it when it closes.
+ */
+import { describe, expect, test } from 'bun:test';
+import { act, within } from '@testing-library/react';
+import { useState } from 'react';
+import type {
+  MeResponse,
+  ProjectDetail,
+  PutProjectStatusesRequest,
+  PutProjectTypesRequest,
+  UpdateProjectRequest,
+} from '@purlay/types';
+import { ApiError } from '../../data/errors';
+import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
+import { ALICE, IDS, aSession, aSignedInApi } from '../../testing/fixtures';
+import { renderApp } from '../../testing/render';
+import { person } from '../../testing/user';
+import { SessionGate } from '../session/session';
+import { WorkspaceScopeProvider } from '../shell/workspace';
+import EditProjectDialog from './edit-project-dialog';
+
+installDom();
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 6; turn += 1)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+};
+
+const id = (n: number): string => `0199155c-${(0x9000 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
+
+const PROJECT: ProjectDetail = {
+  id: id(700),
+  name: 'Yeni şube açılışı',
+  key: 'IZM',
+  description: 'Alsancak şubesi',
+  leadId: IDS.me,
+  startsOn: '2026-11-01',
+  dueOn: '2026-12-26',
+  archivedAt: null,
+  templateName: null,
+  createdBy: null,
+  createdAt: '2026-11-01T09:00:00.000Z',
+  updatedAt: '2026-11-01T09:00:00.000Z',
+  types: [
+    { id: id(901), name: 'Görev', position: 0, glyph: 'task', contains: false },
+    { id: id(900), name: 'Aşama', position: 1, glyph: 'stage', contains: true },
+  ],
+  statuses: [
+    {
+      id: id(800),
+      name: 'Yapılacak',
+      position: 0,
+      category: 'open',
+      tone: 'neutral',
+      glyph: 'dashed',
+    },
+    { id: id(802), name: 'Bitti', position: 1, category: 'done', tone: 'green', glyph: 'check' },
+  ],
+  itemCounts: { total: 0, open: 0, done: 0, finishedAt: null },
+};
+
+interface Asked {
+  readonly project: UpdateProjectRequest[];
+  readonly types: PutProjectTypesRequest[];
+  readonly statuses: PutProjectStatusesRequest[];
+}
+
+/** The dialog opened from a button, as the project's menu opens it, and taken away when it closes. */
+const Opener = ({ project }: { readonly project: ProjectDetail }): React.JSX.Element => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Edit
+      </button>
+      {open && (
+        <EditProjectDialog
+          project={project}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+const draw = async ({
+  project = PROJECT,
+  role = 'owner',
+  updateProject = (): Promise<ProjectDetail> => Promise.resolve(PROJECT),
+  putProjectTypes = (): Promise<ProjectDetail> => Promise.resolve(PROJECT),
+  putProjectStatuses = (): Promise<ProjectDetail> => Promise.resolve(PROJECT),
+}: {
+  readonly project?: ProjectDetail;
+  readonly role?: 'owner' | 'member';
+  readonly updateProject?: () => Promise<ProjectDetail>;
+  readonly putProjectTypes?: () => Promise<ProjectDetail>;
+  readonly putProjectStatuses?: () => Promise<ProjectDetail>;
+} = {}): Promise<{
+  view: Awaited<ReturnType<typeof renderApp>>;
+  asked: Asked;
+  dialog: HTMLElement;
+}> => {
+  const asked: Asked = { project: [], types: [], statuses: [] };
+  const session = aSession();
+  const me: MeResponse = {
+    ...session,
+    modules: ['chat', 'projects'],
+    memberships: session.memberships.map((membership) => ({ ...membership, role })),
+  };
+  const view = await renderApp(
+    <SessionGate>
+      <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+        <Opener project={project} />
+      </WorkspaceScopeProvider>
+    </SessionGate>,
+    {
+      api: aSignedInApi({
+        me: () => Promise.resolve(me),
+        updateProject: (_workspace, _project, input) => {
+          asked.project.push(input);
+          return updateProject();
+        },
+        putProjectTypes: (_workspace, _project, input) => {
+          asked.types.push(input);
+          return putProjectTypes();
+        },
+        putProjectStatuses: (_workspace, _project, input) => {
+          asked.statuses.push(input);
+          return putProjectStatuses();
+        },
+      }),
+    },
+  );
+  await settle();
+  await person().click(view.getByRole('button', { name: 'Edit' }));
+  await settle();
+  return { view, asked, dialog: view.getByRole('dialog', { name: 'Edit project' }) };
+};
+
+describe('Edit project', () => {
+  test('opens with what the project holds, the caret after its name, and saves what was changed together', async () => {
+    const { view, asked, dialog } = await draw();
+    const panel = within(dialog);
+    const name = panel.getByLabelText<HTMLInputElement>('Name');
+    expect(name.value).toBe('Yeni şube açılışı');
+    expectFocusOn(name);
+    // The caret is at the end: a key typed adds to the name rather than replacing it.
+    expect(name.selectionStart).toBe(name.value.length);
+    await person().type(name, ' — Alsancak');
+    await person().clear(panel.getByLabelText('Description'));
+    await person().type(panel.getByLabelText('Description'), 'Kira, tadilat, açılış');
+    await person().clear(panel.getByLabelText('Start'));
+    await person().type(panel.getByLabelText('Start'), '2026-11-02');
+    await person().clear(panel.getByLabelText('Due'));
+    await person().type(panel.getByLabelText('Due'), '2027-01-15');
+    await person().click(panel.getByRole('button', { name: /^Lead:/ }));
+    await person().click(view.getByRole('menuitemradio', { name: ALICE.displayName }));
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked.project).toEqual([
+      {
+        name: 'Yeni şube açılışı — Alsancak',
+        description: 'Kira, tadilat, açılış',
+        startsOn: '2026-11-02',
+        dueOn: '2027-01-15',
+        leadId: ALICE.id,
+      },
+    ]);
+    // Saved, it closes, and the button that opened it has the focus again.
+    expect(view.queryByRole('dialog')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'Edit' }));
+  });
+
+  test('a name with nothing in it is said, and Save waits for one', async () => {
+    const { asked, dialog } = await draw();
+    const panel = within(dialog);
+    const name = panel.getByLabelText<HTMLInputElement>('Name');
+    name.setSelectionRange(0, name.value.length);
+    await person().keyboard('{Backspace}');
+    expect(name.value).toBe('');
+    expect(panel.getByText('Write a name.')).toBeDefined();
+    expect(panel.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    expect(asked.project).toEqual([]);
+  });
+
+  test('a refused save is said, and what was typed stays', async () => {
+    const { asked, dialog } = await draw({
+      updateProject: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    const panel = within(dialog);
+    await person().type(panel.getByLabelText('Name'), '!');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked.project).toHaveLength(1);
+    expect(panel.getByText(/^The project was not saved\./)).toBeDefined();
+    expect(panel.getByLabelText<HTMLInputElement>('Name').value).toBe('Yeni şube açılışı!');
+  });
+
+  test('a member who does not lead sees the lead, and changing it is not offered or sent', async () => {
+    const { asked, dialog } = await draw({
+      role: 'member',
+      project: { ...PROJECT, leadId: ALICE.id },
+    });
+    const panel = within(dialog);
+    expect(panel.queryByRole('button', { name: /^Lead:/ })).toBeNull();
+    expect(panel.getByText('Only the lead or an admin changes the lead.')).toBeDefined();
+    expect(panel.getByText(ALICE.displayName)).toBeDefined();
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked.project[0] !== undefined && 'leadId' in asked.project[0]).toBe(false);
+  });
+
+  test('Cancel and Close leave without saving', async () => {
+    for (const leave of ['Cancel', 'Close']) {
+      const { view, asked, dialog } = await draw();
+      await person().type(within(dialog).getByLabelText('Name'), ' 2');
+      await person().click(within(dialog).getByRole('button', { name: leave }));
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      expect(asked.project).toEqual([]);
+      view.unmount();
+    }
+  });
+});
+
+describe('its types and statuses', () => {
+  test('types are renamed, moved, added, made gates and removed, and saved whole', async () => {
+    const { asked, dialog } = await draw();
+    const panel = within(dialog);
+    const types = within(
+      panel.getByRole('heading', { name: 'Types' }).closest('section') ?? dialog,
+    );
+    const [first] = types.getAllByRole<HTMLInputElement>('textbox', { name: 'Types' });
+    await person().clear(first ?? document.body);
+    await person().type(first ?? document.body, 'İş');
+    await person().click(types.getByRole('button', { name: 'Move İş down' }));
+    await person().click(types.getByRole('button', { name: 'Add' }));
+    const gates = types.getAllByRole('checkbox', { name: 'Holds others (a gate)' });
+    await person().click(gates.at(-1) ?? document.body);
+    await person().click(types.getByRole('button', { name: 'Remove Aşama' }));
+    await person().click(types.getByRole('button', { name: 'Save the list' }));
+    await settle();
+    expect(asked.types).toEqual([
+      {
+        types: [
+          { id: id(901), name: 'İş', glyph: 'task', contains: false },
+          { name: 'New type', glyph: 'task', contains: true },
+        ],
+      },
+    ]);
+  });
+
+  test('a type items still use is refused on its list, and the list is put back', async () => {
+    const { dialog } = await draw({
+      putProjectTypes: () => Promise.reject(new ApiError(409, 'TYPE_IN_USE', 'in use')),
+    });
+    const types = within(dialog.querySelector('section') ?? dialog);
+    await person().click(types.getByRole('button', { name: 'Remove Aşama' }));
+    await person().click(types.getByRole('button', { name: 'Save the list' }));
+    await settle();
+    expect(types.getByText('Items still use it. Move them first.')).toBeDefined();
+    expect(
+      types.getAllByRole<HTMLInputElement>('textbox', { name: 'Types' }).map((each) => each.value),
+    ).toEqual(['Görev', 'Aşama']);
+  });
+
+  test('statuses take a category, move up, are added and saved whole; another failure is said with its reason', async () => {
+    const { asked, dialog } = await draw({
+      putProjectStatuses: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    const statuses = within(dialog.querySelectorAll('section')[1] ?? dialog);
+    const categories = statuses.getAllByRole<HTMLSelectElement>('combobox', { name: 'Status' });
+    await person().selectOptions(categories[0] ?? document.body, 'done');
+    await person().click(statuses.getByRole('button', { name: 'Move Bitti up' }));
+    await person().click(statuses.getByRole('button', { name: 'Add' }));
+    await person().click(statuses.getByRole('button', { name: 'Save the list' }));
+    await settle();
+    expect(asked.statuses).toEqual([
+      {
+        statuses: [
+          { id: id(802), name: 'Bitti', category: 'done' },
+          { id: id(800), name: 'Yapılacak', category: 'done' },
+          { name: 'New status', category: 'open' },
+        ],
+      },
+    ]);
+    expect(statuses.getByText(/^The list was not saved\./)).toBeDefined();
+  });
+});

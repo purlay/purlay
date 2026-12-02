@@ -287,6 +287,25 @@ export const PAIRS: readonly Pair[] = [
     CONTROL_EDGE,
     'the focused composer’s edge, a neutral grey a step firmer than its resting one; the caret is the other cue',
   ),
+  // The Overview's dashboard (approved v1.5): every cell of the due calendar prints its count on its own level.
+  ...cross(
+    ['dash-heat-ink-lo'],
+    ['dash-heat-0', 'dash-heat-1', 'dash-heat-2', 'dash-heat-3'],
+    TEXT,
+    'a day’s count and date on the four lighter levels of the due calendar',
+  ),
+  ...cross(
+    ['dash-heat-ink-hi'],
+    ['dash-heat-4', 'dash-heat-5'],
+    TEXT,
+    'a day’s count and date on the two darkest levels of the due calendar',
+  ),
+  ...cross(
+    ['dash-burn-done', 'dash-burn-scope', 'dash-burn-proj', 'dash-st-prog', 'dash-st-review'],
+    ['table-surface'],
+    BOUNDARY,
+    'a chart’s line or a status segment on the widget: a graphical object that carries the reading (1.4.11)',
+  ),
 ];
 
 /**
@@ -294,6 +313,9 @@ export const PAIRS: readonly Pair[] = [
  * no ratio of their own — each with the reason, so an exemption is a decision
  * somebody can read and disagree with.
  */
+const DASH_VIZ =
+  'a chart’s fill of a health on the dashboard, never its only cue: every mark carries its name and count beside it or in a legend row, and At risk is hatched in print';
+
 export const EXEMPT: Readonly<Record<string, string>> = {
   'surface-000': 'a background; it is the `background` of the pairs above',
   'surface-050': 'a background; it is the `background` of the pairs above',
@@ -398,4 +420,24 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'pill-neutral-dot':
     'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
   scrim: 'translucent, so it has the contrast of what it covers; it dims the page behind a layer',
+  'dash-viz-late': DASH_VIZ,
+  'dash-viz-risk': DASH_VIZ,
+  'dash-viz-on': DASH_VIZ,
+  'dash-viz-done': DASH_VIZ,
+  'dash-viz-track':
+    'the empty rail a chart is drawn on (the ring, a person’s bar, a stage to come): a background, the marks on it carry the reading',
+  'dash-viz-grid':
+    'a chart’s guide line, recessive by design: the values are labelled and in the table view',
+  'dash-st-todo':
+    'the To do segment of the status bar, the light end of a one-hue ramp: its labelled legend row with the count is its accessible equivalent',
+  'dash-burn-fill':
+    'the area under the done line, translucent: the line above it carries the reading',
+  'dash-hatch': 'a weekend’s hatch over a calendar cell: the weekday headers say it too',
+  'dash-weekend': 'a weekend column’s shade in the timeline: the day headers say it too',
+  'dash-overdue-column':
+    'the Overdue column’s ground in the timeline: its header says Overdue in words',
+  'dash-chip-hover':
+    'translucent hover fill of the filter chip’s clear button: the icon is drawn on the chip itself',
+  'dash-print-hatch':
+    'the At risk hatch in print and forced colours, drawn over its own fill so the mark tells apart without colour',
 };

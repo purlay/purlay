@@ -1238,8 +1238,10 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
     so a thousand rows never animate their layout. The selected tab of a side-by-side group, and of every list's filter,
     slides to its new place in 200ms. What the person adds to a list — a work item, a bookmark, a reaction — rises into its
     place in 200ms over a fill of the accent that fades in four times that. Nothing but a celebration lasts longer than
-    300ms: a new release's notes opening throws confetti (about 3.6s, never looping, the token gate's single exception;
-    sending 🎉 sets off nothing, D-361).
+    300ms: a new release's notes opening throws confetti (about 3.6s, never looping, the token gate's exception;
+    sending 🎉 sets off nothing, D-361). The one other is a chart drawing itself in on the Overview's dashboard (approved
+    v1.5, `duration-reveal-*`, at most 1s): once when its data first lands and once when its range changes, never on a
+    filter, with the numbers readable from the first frame, so it delays nothing; its counters count up once with it.
   - **Curves.** One family of easings in tokens: *standard* (in place), *enter* (decelerating, for what arrives), *exit*
     (accelerating, for what leaves) and *spring* (a slight overshoot for what settles after a drag), each a CSS
     `cubic-bezier` or `linear()` curve, so springs are CSS and need no script.

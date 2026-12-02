@@ -18,7 +18,7 @@
  * - **A weight outside 400/500/600.** The system has no bold (`README` of the design
  *   system, `UX.md` §9); a 700 in the file is a 700 in the interface.
  * - **A motion longer than 300ms.** Motion follows the change and never delays it (`UX.md` §9, D-366): a layout move
- *   is the longest an interface transition may be, and a celebration the one exception.
+ *   is the longest an interface transition may be; a celebration and a chart's reveal are the exceptions.
  * - **A name that is not in its family's namespace.** `space-`, `radius-`,
  *   `shadow-`, `size-`, `z-`, `stroke-`, `duration-`, `easing-` belong to their
  *   families; a colour may not use them. Every name becomes one CSS custom
@@ -64,6 +64,13 @@ const MAX_LOOP_MS = 2000;
 const isCelebration = (name: string): boolean =>
   name === CELEBRATION_TOKEN || name.startsWith(`${CELEBRATION_TOKEN}-`);
 const MAX_CELEBRATION_MS = 5000;
+/**
+ * A chart drawing itself in once, when its data first lands or its range changes (the Overview's dashboard, approved v1.5):
+ * not a transition the person waits on, since the numbers are there from the first frame, and 0ms under reduced motion like
+ * every duration. `duration-reveal-` and what is named under it, under one cap.
+ */
+const REVEAL_FAMILY = 'duration-reveal-';
+const MAX_REVEAL_MS = 1000;
 
 /** The spacing grid, in px. */
 const GRID = 4;
@@ -361,7 +368,9 @@ export const parseTokens = (raw: unknown): Parsed => {
       ? MAX_CELEBRATION_MS
       : token.name === LOOP_TOKEN
         ? MAX_LOOP_MS
-        : MAX_DURATION_MS;
+        : token.name.startsWith(REVEAL_FAMILY)
+          ? MAX_REVEAL_MS
+          : MAX_DURATION_MS;
     return Number(match[1]) <= limit
       ? undefined
       : `${value} is longer than the ${String(limit)}ms motion allows (UX §9)`;

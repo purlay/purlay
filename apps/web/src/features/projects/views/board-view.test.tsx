@@ -15,6 +15,7 @@ import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import BoardView from './board-view';
 import type { Api } from '../../../data/api';
+import { ApiError } from '../../../data/errors';
 import type { ChangeEnd, ProjectWork } from './project-views';
 
 installDom();
@@ -320,5 +321,36 @@ describe('the board', () => {
     });
     await settle();
     expect(field.value).toBe('November');
+  });
+
+  test('a column’s line stays open while its card saves, so a refused title comes back to it (G0c CO-P1)', async () => {
+    const answers: ((ok: boolean) => void)[] = [];
+    const { view } = await draw(
+      {},
+      {
+        createWorkItem: () =>
+          new Promise((resolve, reject) =>
+            answers.push((ok) => {
+              if (ok) resolve({} as Awaited<ReturnType<Api['createWorkItem']>>);
+              else reject(new ApiError(0, 'NETWORK', 'offline'));
+            }),
+          ),
+      },
+    );
+    await person().click(view.getByRole('button', { name: 'Add an item to To do' }));
+    await person().keyboard('Teklif{Enter}');
+    // The person clicks elsewhere while it saves.
+    act(() => {
+      view.getByRole('textbox', { name: 'New item title' }).blur();
+    });
+    await settle();
+    await act(async () => {
+      answers[0]?.(false);
+      await Promise.resolve();
+    });
+    await settle();
+    expect(view.getByRole<HTMLInputElement>('textbox', { name: 'New item title' }).value).toBe(
+      'Teklif',
+    );
   });
 });

@@ -283,7 +283,8 @@ const AddCard = ({
               }
             }}
             onBlur={() => {
-              if (title.title.trim() === '') onDone();
+              // Kept open while a card is on its way, so a refused title has its field to come back to.
+              if (title.title.trim() === '' && saving === 0) onDone();
             }}
             className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
           />

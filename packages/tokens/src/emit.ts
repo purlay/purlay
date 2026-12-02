@@ -91,6 +91,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-row-compact': '--height-row-compact',
   'size-row-overview': '--height-row-overview',
   'size-row-overview-compact': '--height-row-overview-compact',
+  'size-row-phone': '--height-row-phone',
   'size-primary': '--height-primary',
   'size-input': '--height-input',
   'size-small': ['--height-small', '--size-small'],

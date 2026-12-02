@@ -416,7 +416,8 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     () => ({
       row: tokenPixels('--size-row-comfortable'),
       compact: tokenPixels('--size-row-compact'),
-      phoneRow: tokenPixels('--size-row-overview'),
+      // Two lines of title at most, then its date and face (G0c UX-H2): a longer title is cut, never drawn over the next row.
+      phoneRow: tokenPixels('--size-row-phone'),
       // Every heading has 24 above it, the first too: the design's `.tgroup:first-of-type` never matches, the head row being
       // an earlier div of the same list (QC m3e minor 1).
       stage: tokenPixels('--size-stage-head'),
@@ -1153,7 +1154,8 @@ const RowBody = memo(function RowBody({
             )}
             <span
               className={cn(
-                'min-w-0 truncate max-phone:flex-1 max-phone:whitespace-normal',
+                // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
+                'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
                 done ? 'text-ink-tertiary' : 'text-ink',
               )}
               title={item.title}

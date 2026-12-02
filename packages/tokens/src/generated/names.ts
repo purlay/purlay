@@ -277,6 +277,7 @@ export const sizeTokens = [
   'size-row-comfortable',
   'size-row-compact',
   'size-row-overview',
+  'size-row-phone',
   'size-row-overview-compact',
   'size-primary',
   'size-input',

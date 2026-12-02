@@ -200,9 +200,12 @@ describe('the window of a long list', () => {
     const first = short.getAllByRole('row')[0];
     expect(first?.style.transform ?? '').toBe('');
     expect(first?.className).toBe('relative');
+    // A row can tell flowing from windowed (a phone's List cuts a windowed title at two lines, G0c UX-H2).
+    expect(first?.closest('[data-windowed]')).toBeNull();
     short.unmount();
     const long = list(WINDOW_ALL_BELOW + 10);
     expect(long.getAllByRole('row')[0]?.style.transform).toBe('translateY(0px)');
+    expect(long.getAllByRole('row')[0]?.closest('[data-windowed]')).not.toBeNull();
     long.unmount();
   });
 

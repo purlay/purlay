@@ -236,6 +236,7 @@
   --height-row-comfortable: var(--size-row-comfortable);
   --height-row-compact: var(--size-row-compact);
   --height-row-overview: var(--size-row-overview);
+  --height-row-phone: var(--size-row-phone);
   --height-row-overview-compact: var(--size-row-overview-compact);
   --height-primary: var(--size-primary);
   --height-input: var(--size-input);

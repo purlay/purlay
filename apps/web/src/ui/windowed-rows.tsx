@@ -327,7 +327,12 @@ export const WindowedRows = <Row,>({
       }}
       className="relative h-full overflow-auto contain-strict"
     >
-      <div className="relative" style={flowing ? {} : { height: topOf(count) }}>
+      <div
+        className="relative"
+        // A row can tell it is windowed, at a fixed height, from flowing at the height of its words.
+        data-windowed={flowing ? undefined : ''}
+        style={flowing ? {} : { height: topOf(count) }}
+      >
         {drawn.map((index) => {
           const row = rows[index];
           if (row === undefined) return null;

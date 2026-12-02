@@ -454,6 +454,8 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       // Every heading has 24 above it, the first too: the design's `.tgroup:first-of-type` never matches, the head row being
       // an earlier div of the same list (QC m3e minor 1).
       stage: tokenPixels('--size-stage-head'),
+      // On a phone a heading's progress and date wrap under its pill (G0c UX-H2): a windowed List gives it that line.
+      stagePhone: tokenPixels('--size-stage-head-phone'),
       group:
         tokenPixels('--size-stage-head') -
         tokenPixels('--size-control') +
@@ -475,7 +477,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const [addReason, setAddReason] = useState(0);
   const heightOf = useCallback(
     (line: Line): number => {
-      if (line.kind === 'stage') return sizes.stage;
+      if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.stage;
       if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.group;
       // A refusal is two lines; on a phone its second wraps once more.
       if (line.kind === 'refusal')
@@ -1308,7 +1310,8 @@ const RowBody = memo(function RowBody({
           <span aria-hidden="true" className="w-5 shrink-0" />
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-0-5">
-          <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
+          {/* In a phone's windowed List, one line for the title and what stands beside it: the title gives way (G0c UX-H2). */}
+          <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap max-phone:[[data-windowed]_&]:flex-nowrap">
             <WorkGlyph
               name="task"
               size={line.depth === 1 ? 'md' : 'sm'}

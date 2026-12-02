@@ -271,6 +271,7 @@
   --container-list-prio: var(--size-list-prio);
   --container-list-prio-narrow: var(--size-list-prio-narrow);
   --height-stage-head: var(--size-stage-head);
+  --height-stage-head-phone: var(--size-stage-head-phone);
   --height-stage-head-first: var(--size-stage-head-first);
   --height-refusal: var(--size-refusal);
   --height-composer-field: var(--size-composer-field);

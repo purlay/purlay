@@ -112,6 +112,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-refusal': '--height-refusal',
   'size-stage-head-first': '--height-stage-head-first',
   'size-stage-head': '--height-stage-head',
+  'size-stage-head-phone': '--height-stage-head-phone',
   'size-list-prio-narrow': '--container-list-prio-narrow',
   'size-list-prio': '--container-list-prio',
   'size-list-due-laptop': '--container-list-due-laptop',

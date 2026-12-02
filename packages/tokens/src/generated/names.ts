@@ -324,6 +324,7 @@ export const sizeTokens = [
   'size-list-prio',
   'size-list-prio-narrow',
   'size-stage-head',
+  'size-stage-head-phone',
   'size-stage-head-first',
   'size-refusal',
   'size-composer-field',

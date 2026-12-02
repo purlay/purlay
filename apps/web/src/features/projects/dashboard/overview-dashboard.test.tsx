@@ -137,6 +137,13 @@ const visit = async (
   return view;
 };
 
+/** The head's tab (the phone's row repeats it, hidden by the stylesheet, which the test's DOM does not apply). */
+const headTab = (view: Awaited<ReturnType<typeof visit>>, name: string): HTMLElement => {
+  const [first] = view.getAllByRole('tab', { name });
+  if (first === undefined) throw new Error(`no tab ${name}`);
+  return first;
+};
+
 /** A part of the rendered page by its selector, or the test fails. */
 const part = (view: Awaited<ReturnType<typeof visit>>, selector: string): HTMLElement => {
   const found = view.container.querySelector<HTMLElement>(selector);
@@ -157,7 +164,7 @@ const kpi = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElement
 describe('the dashboard', () => {
   test('opens first, its numbers drawn from the answers: active, each health, overdue, the people, the status', async () => {
     const view = await visit();
-    expect(view.getByRole('tab', { name: 'Dashboard' }).getAttribute('aria-selected')).toBe('true');
+    expect(headTab(view, 'Dashboard').getAttribute('aria-selected')).toBe('true');
     expect(kpi(view, /^Active projects 2/).getAttribute('aria-pressed')).toBe('true');
     expect(kpi(view, /^Late 1/)).toBeTruthy();
     expect(kpi(view, /^Overdue items 3/)).toBeTruthy();
@@ -248,7 +255,7 @@ describe('the dashboard', () => {
 
   test('Table is one switch away, and the choice is remembered on this device', async () => {
     const view = await visit();
-    fireEvent.click(view.getByRole('tab', { name: 'Table' }));
+    fireEvent.click(headTab(view, 'Table'));
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?view=table');
     expect(JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null')).toBe('table');
@@ -257,7 +264,7 @@ describe('the dashboard', () => {
 
   test('in Turkish: the head, the tiles and the widgets speak Turkish', async () => {
     const view = await visit('/w/acme/projects', serving(), 'tr');
-    expect(view.getByRole('tab', { name: 'Pano' })).toBeTruthy();
+    expect(headTab(view, 'Pano')).toBeTruthy();
     expect(kpi(view, /^Etkin projeler 2/)).toBeTruthy();
     expect(view.getByRole('heading', { name: 'İlgi bekleyenler' })).toBeTruthy();
     expect(view.getByRole('heading', { name: 'Duruma göre açık işler' })).toBeTruthy();

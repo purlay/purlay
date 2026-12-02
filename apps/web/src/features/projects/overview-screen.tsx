@@ -171,7 +171,11 @@ export const OverviewScreen = (): React.JSX.Element => {
     morph(() => {
       goTo(params);
     });
-    requestAnimationFrame(() => document.getElementById(`overview-view-${next}`)?.focus());
+    requestAnimationFrame(() => {
+      // The tab that is shown: the head's, or on a phone the row's under it.
+      const tabs = [...document.querySelectorAll<HTMLElement>(`[data-view-tab="${next}"]`)];
+      tabs.find((tab) => tab.offsetParent !== null)?.focus();
+    });
   };
   const setReview = (on: boolean): void => {
     const params = new URLSearchParams(search);
@@ -302,73 +306,80 @@ export const OverviewScreen = (): React.JSX.Element => {
     return at.toISOString().slice(0, 10);
   })();
 
+  /** The Weekly review switch and the Dashboard | Table tabs: in the head beside the title, on a phone in a row of their own under it. */
+  const viewControls = (place: 'head' | 'phone'): React.JSX.Element => (
+    <span
+      className={
+        place === 'head'
+          ? 'flex items-center gap-2 max-phone:hidden'
+          : 'mt-3 hidden flex-wrap items-center gap-2 max-phone:flex'
+      }
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={review}
+        data-d="switch"
+        className="work-dash-switch"
+        onClick={() => {
+          setReview(!review);
+        }}
+      >
+        <span data-d="track" aria-hidden="true" />
+        {t('projects.dashboard.head.review')}
+      </button>
+      <div
+        role="tablist"
+        aria-label={t('projects.dashboard.head.views')}
+        className="inline-flex shrink-0 rounded-primary bg-surface-well p-0-5"
+      >
+        {(['dashboard', 'table'] as const).map((each) => (
+          <button
+            key={each}
+            id={place === 'head' ? `overview-view-${each}` : undefined}
+            data-view-tab={each}
+            type="button"
+            role="tab"
+            aria-selected={view === each && !review}
+            tabIndex={view === each ? 0 : -1}
+            // The other view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
+            onPointerEnter={() => {
+              void (each === 'table'
+                ? import('./overview-table')
+                : import('./dashboard/overview-dashboard'));
+            }}
+            onFocus={() => {
+              void (each === 'table'
+                ? import('./overview-table')
+                : import('./dashboard/overview-dashboard'));
+            }}
+            onClick={() => {
+              if (review) setReview(false);
+              if (view !== each) setView(each);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+              event.preventDefault();
+              setView(each === 'dashboard' ? 'table' : 'dashboard');
+            }}
+            className={cn(segmentLook(view === each && !review, 'control'), 'max-phone:h-10')}
+          >
+            <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
+            {each === 'dashboard'
+              ? t('projects.dashboard.head.dashboard')
+              : t('projects.dashboard.head.table')}
+          </button>
+        ))}
+      </div>
+    </span>
+  );
+
   return (
     <WorkPage title={t('projects.overview.title')}>
       <PageHead
         actions={
           <>
-            {rows.length > 0 ? (
-              <>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={review}
-                  data-d="switch"
-                  className="work-dash-switch"
-                  onClick={() => {
-                    setReview(!review);
-                  }}
-                >
-                  <span data-d="track" aria-hidden="true" />
-                  {t('projects.dashboard.head.review')}
-                </button>
-                <div
-                  role="tablist"
-                  aria-label={t('projects.dashboard.head.views')}
-                  className="inline-flex shrink-0 rounded-primary bg-surface-well p-0-5"
-                >
-                  {(['dashboard', 'table'] as const).map((each) => (
-                    <button
-                      key={each}
-                      id={`overview-view-${each}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={view === each && !review}
-                      tabIndex={view === each ? 0 : -1}
-                      // The other view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
-                      onPointerEnter={() => {
-                        void (each === 'table'
-                          ? import('./overview-table')
-                          : import('./dashboard/overview-dashboard'));
-                      }}
-                      onFocus={() => {
-                        void (each === 'table'
-                          ? import('./overview-table')
-                          : import('./dashboard/overview-dashboard'));
-                      }}
-                      onClick={() => {
-                        if (review) setReview(false);
-                        if (view !== each) setView(each);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                        event.preventDefault();
-                        setView(each === 'dashboard' ? 'table' : 'dashboard');
-                      }}
-                      className={cn(
-                        segmentLook(view === each && !review, 'control'),
-                        'max-phone:h-10',
-                      )}
-                    >
-                      <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
-                      {each === 'dashboard'
-                        ? t('projects.dashboard.head.dashboard')
-                        : t('projects.dashboard.head.table')}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : null}
+            {rows.length > 0 ? viewControls('head') : null}
             {view === 'table' && !review ? <DensitySwitch className="max-phone:hidden" /> : null}
             {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
             {canEdit && (
@@ -406,6 +417,7 @@ export const OverviewScreen = (): React.JSX.Element => {
           </div>
         ) : null}
       </PageHead>
+      {rows.length > 0 ? viewControls('phone') : null}
       {body}
     </WorkPage>
   );

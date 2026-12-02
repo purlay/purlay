@@ -1195,6 +1195,25 @@ describe('the project’s menu', () => {
     await leave(world);
   });
 
+  test('the delete asks in the Projects dialog: an edged 36px Cancel beside a 36px red Delete project (G0a audit B2)', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete project' }));
+    const ask = await world.view.findByRole('dialog', { name: 'Delete this project?' });
+    // The Projects dialog's surface, not chat's.
+    expect(ask.closest('.work-type')).not.toBeNull();
+    const cancel = within(ask).getByRole('button', { name: 'Cancel' });
+    const remove = within(ask).getByRole('button', { name: 'Delete project' });
+    expect(cancel.className).toContain('border-control-edge');
+    expect(cancel.className).toContain('h-primary');
+    expect(remove.className).toContain('bg-danger-fill');
+    expect(remove.className).toContain('h-primary');
+    await person().click(cancel);
+    await settle();
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    await leave(world);
+  });
+
   test('the delete asks naming the work that goes with it, tasks and sub-tasks, never the stages (G0a)', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));

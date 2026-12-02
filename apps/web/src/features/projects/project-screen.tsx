@@ -38,7 +38,6 @@ import type { PlainKey } from '../../i18n/types';
 import { itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
@@ -104,6 +103,7 @@ import {
 import { VIEW_PARAM, viewIn } from './views/item-views';
 import { componentOf, preloadView } from './views/view-tabs';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
+import { WorkConfirmDialog } from './parts/work-dialog';
 
 const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
   () => import('./item-panel'),
@@ -254,7 +254,7 @@ const ProjectHeader = memo(function ProjectHeader({
           {t('projects.work.archived')}
         </p>
       )}
-      <ConfirmDialog
+      <WorkConfirmDialog
         open={asking}
         onOpenChange={setAsking}
         title={t('projects.work.deleteTitle')}
@@ -268,7 +268,7 @@ const ProjectHeader = memo(function ProjectHeader({
               })
         }
         confirmLabel={t('projects.work.delete')}
-        confirmGlyph="delete"
+        confirmGlyph="trash"
         onConfirm={() => {
           void api
             .deleteProject(workspace.id, project.id)

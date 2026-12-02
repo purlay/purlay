@@ -26,13 +26,13 @@ import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
 import { IconButton } from '../../../ui/icon-button';
 import { cn } from '../../../ui/cn';
-import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { Select } from '../../../ui/select';
 import { TextField } from '../../../ui/text-field';
 import { useWorkspace } from '../../shell/workspace';
 import { REFUSED, refusedFields, titleReason, useChange, type ItemField } from '../item-change';
 import { bodyProblem, characters, titleProblem } from '../work-item-text';
 import type { ItemViewProps } from './item-views';
+import { WorkConfirmDialog } from '../parts/work-dialog';
 
 interface EditFormProps {
   readonly item: WorkItem;
@@ -432,13 +432,13 @@ const Row = ({
           />
         )}
       </div>
-      <ConfirmDialog
+      <WorkConfirmDialog
         open={asking}
         onOpenChange={setAsking}
         title={t('projects.items.deleteTitle')}
         description={t('projects.items.deleteBody', { title: item.title })}
         confirmLabel={t('projects.items.delete')}
-        confirmGlyph="delete"
+        confirmGlyph="trash"
         onConfirm={() => {
           leaving.current = focusAfterLeaving(row.current, heading);
           void change(

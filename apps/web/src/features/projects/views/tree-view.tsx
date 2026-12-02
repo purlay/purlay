@@ -41,7 +41,6 @@ import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { cn } from '../../../ui/cn';
-import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
@@ -78,6 +77,7 @@ import { useNewTitle } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import type { Note, ProjectViewProps, ProjectWork } from './project-views';
 import { Assignee, StatusMenu, lookOf, tokenPixels } from './row-parts';
+import { WorkConfirmDialog } from '../parts/work-dialog';
 
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
@@ -911,7 +911,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           }}
         />
       )}
-      <ConfirmDialog
+      <WorkConfirmDialog
         open={closing !== null}
         onOpenChange={(open) => {
           if (!open) setClosing(null);
@@ -923,13 +923,14 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             : t('projects.list.closeStageOpen', { count: closing.open })
         }
         confirmLabel={t('projects.list.closeStage')}
-        confirmGlyph="confirm"
+        confirmGlyph="check"
+        tone="primary"
         onConfirm={() => {
           if (closing !== null) setStage(closing.stage, 'done');
           setClosing(null);
         }}
       />
-      <ConfirmDialog
+      <WorkConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
         title={t('projects.list.deleteMany', { count: selected.size })}
@@ -940,7 +941,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             : 'projects.list.deleteManyBodyPlain',
         )}
         confirmLabel={t('projects.list.delete')}
-        confirmGlyph="delete"
+        confirmGlyph="trash"
         onConfirm={() => {
           const ids = [...selected];
           // Focus goes to the first row after the deleted ones that stays, else the last before them (G0 minor 9): never to the

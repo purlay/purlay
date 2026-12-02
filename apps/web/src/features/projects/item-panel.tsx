@@ -33,7 +33,6 @@ import type { PlainKey } from '../../i18n/types';
 import { projectItemHref } from '../../router/project-addresses';
 import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
-import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkToast, useWorkCopier } from './parts/work-toast';
@@ -70,6 +69,7 @@ import {
 import { PersonPicker } from './parts/person-picker';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import type { ProjectWork } from './views/project-views';
+import { WorkConfirmDialog } from './parts/work-dialog';
 
 const ItemComments = lazy(() => import('./item-comments'));
 
@@ -1313,7 +1313,7 @@ const ItemPanel = ({
             />
           </Suspense>
         </section>
-        <ConfirmDialog
+        <WorkConfirmDialog
           open={asking}
           onOpenChange={setAsking}
           title={t('projects.items.deleteTitle')}
@@ -1323,7 +1323,7 @@ const ItemPanel = ({
               : t('projects.panel.deleteBranch', { title: row.title, count: branch })
           }
           confirmLabel={t('projects.items.delete')}
-          confirmGlyph="delete"
+          confirmGlyph="trash"
           onConfirm={() => {
             const ids = [...branchOf(work.items, row.id)];
             // Focus goes to the row that takes its place: the next of its siblings, else the one before, else its parent.

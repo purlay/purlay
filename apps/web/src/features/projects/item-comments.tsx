@@ -21,7 +21,6 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { useArrivals } from '../../ui/arrival';
 import { cn } from '../../ui/cn';
-import { ConfirmDialog } from '../../ui/confirm-dialog';
 import { EXTERNAL_LINK } from '../../ui/external-link';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkToast } from './parts/work-toast';
@@ -36,6 +35,7 @@ import { peopleMatching } from './person-match';
 import { Face } from './parts/face';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
+import { WorkConfirmDialog } from './parts/work-dialog';
 
 const MENTION = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/gi;
 const LINK = /(https?:\/\/[^\s<>]+[^\s<>.,;:!?)\]'"’”])/g;
@@ -498,13 +498,13 @@ const CommentRow = ({
           <Body body={comment.body} people={people} />
         )}
       </div>
-      <ConfirmDialog
+      <WorkConfirmDialog
         open={asking}
         onOpenChange={setAsking}
         title={t('projects.comments.deleteTitle')}
         description={t('projects.comments.deleteBody')}
         confirmLabel={t('projects.items.delete')}
-        confirmGlyph="delete"
+        confirmGlyph="trash"
         onConfirm={() => {
           void api
             .deleteComment(workspace.id, comment.id)

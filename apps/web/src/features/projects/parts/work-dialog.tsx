@@ -7,8 +7,11 @@
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useRef } from 'react';
+import { cn } from '../../../ui/cn';
 import { firstControl, openerOf } from '../../../ui/dialog';
-import { WorkIconButton } from './work-button';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { WorkButton, WorkIconButton } from './work-button';
+import type { WorkGlyphName } from './work-glyph';
 
 interface WorkDialogProps {
   readonly onClose: () => void;
@@ -20,6 +23,8 @@ interface WorkDialogProps {
   readonly footer: React.ReactNode;
   /** A quiet line at the footer's start. */
   readonly note?: React.ReactNode;
+  /** A question before an action, a sentence and two buttons, is narrower than a form. */
+  readonly narrow?: boolean;
 }
 
 export const WorkDialog = ({
@@ -30,6 +35,7 @@ export const WorkDialog = ({
   children,
   footer,
   note,
+  narrow = false,
 }: WorkDialogProps): React.JSX.Element => {
   const returnTo = useRef<HTMLElement | null>(null);
   return (
@@ -42,7 +48,10 @@ export const WorkDialog = ({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="work-type work-surface fixed inset-0 z-palette grid place-items-center overflow-hidden bg-work-scrim p-6 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out narrow:left-84 max-phone:place-items-end max-phone:p-0">
           <RadixDialog.Content
-            className="relative flex max-h-full w-full max-w-dialog-wide flex-col overflow-y-auto rounded-3xl bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none"
+            className={cn(
+              'relative flex max-h-full w-full flex-col overflow-y-auto rounded-3xl bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none',
+              narrow ? 'max-w-dialog' : 'max-w-dialog-wide',
+            )}
             onOpenAutoFocus={(event) => {
               returnTo.current = openerOf(document.activeElement);
               const content = event.currentTarget;
@@ -89,5 +98,68 @@ export const WorkDialog = ({
         </RadixDialog.Overlay>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+};
+
+/**
+ * A question before an action that cannot be undone, or that the person should mean, in the Projects dialog (G0a audit B2): a
+ * title, one sentence, a 36px Cancel with its edge and the action at 36 beside it, red for a delete. Its own, so a confirmation
+ * in Projects is never the chat dialog at the top of the window.
+ */
+export const WorkConfirmDialog = ({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirmLabel,
+  confirmGlyph,
+  tone = 'danger',
+  onConfirm,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly title: string;
+  readonly description: string;
+  /** What the action is called: the verb, as the button says it. */
+  readonly confirmLabel: string;
+  readonly confirmGlyph: WorkGlyphName;
+  /** Red for what cannot be undone; the primary for an action that can be taken back (closing a stage). */
+  readonly tone?: 'danger' | 'primary';
+  /** Runs after the dialog has closed. */
+  readonly onConfirm: () => void;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  if (!open) return null;
+  const close = (): void => {
+    onOpenChange(false);
+  };
+  return (
+    <WorkDialog
+      narrow
+      onClose={close}
+      title={title}
+      description={description}
+      closeLabel={t('common.close')}
+      footer={
+        <>
+          <WorkButton height="primary" onClick={close}>
+            {t('common.cancel')}
+          </WorkButton>
+          <WorkButton
+            tier={tone}
+            height="primary"
+            glyph={confirmGlyph}
+            onClick={() => {
+              close();
+              onConfirm();
+            }}
+          >
+            {confirmLabel}
+          </WorkButton>
+        </>
+      }
+    >
+      {null}
+    </WorkDialog>
   );
 };

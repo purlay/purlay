@@ -366,7 +366,8 @@ const Composer = ({
             setCaret(caretAt);
             placeCaret.current = caretAt;
           }}
-          className="relative inline-flex items-center gap-1-5 rounded-sm after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:after:-inset-y-1-5"
+          // On a phone it is as tall as the row's 40px Comment beside it, so the press is 40 and overlaps nothing (G0a audit B4).
+          className="relative inline-flex items-center gap-1-5 rounded-sm after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:h-10 max-phone:after:inset-y-0"
         >
           <WorkGlyph name="mentions" size="sm" />
           {t('projects.comments.mention')}

@@ -2246,6 +2246,7 @@ export const tr = {
   'projects.head.linkCopied': 'Bağlantı kopyalandı',
   'projects.toolbar.search': 'İşlerde ara',
   'projects.toolbar.filter': 'Filtre',
+  'projects.toolbar.viewOptions': 'Görünüm seçenekleri',
   'projects.toolbar.filterLabel': 'Yalnızca göster',
   'projects.toolbar.mine': 'Bana atananlar',
   'projects.toolbar.overdue': 'Gecikmiş',

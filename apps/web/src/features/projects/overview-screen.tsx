@@ -233,7 +233,8 @@ export const OverviewScreen = (): React.JSX.Element => {
           {t('projects.overview.title')}
         </h1>
         {rows.length > 0 && (
-          <div className="mt-1 text-control font-normal text-ink-tertiary">
+          // Pretty wrapping: a phone never leaves the day's number alone on the last line (G0a audit B6).
+          <div className="mt-1 text-control font-normal text-pretty text-ink-tertiary">
             {t('projects.overview.week', { count: rows.length, date: shortDay(locale, monday) })}
           </div>
         )}

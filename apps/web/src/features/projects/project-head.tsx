@@ -37,6 +37,21 @@ import { GROUPINGS, SORTS } from './views/project-views';
 
 const metaLabel = 'text-ink-tertiary';
 
+/**
+ * A name as a title draws it: a dash never starts a line, held to the word before it (G0a audit B6). Held by a span that does
+ * not wrap, not by a no-break space, so the name read aloud and copied is the one written.
+ */
+const titleWords = (name: string): React.ReactNode =>
+  name.split(/(\S+ [—–])/u).map((part, at) =>
+    at % 2 === 1 ? (
+      <span key={at} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 /** The people items are assigned to, in the order their first item comes. */
 const assigneesOf = (items: readonly SnapshotItem[]): string[] => {
   const seen = new Set<string>();
@@ -146,13 +161,15 @@ export const ProjectHead = ({
     <>
       <nav
         aria-label={t('projects.title')}
-        className="mb-1-5 flex items-center gap-1-5 text-control font-normal text-ink-tertiary"
+        // On a phone the crumb is a finger's 40 tall, drawn up into the page's empty top padding so the title moves 10, not 20
+        // (G0a audit B4).
+        className="mb-1-5 flex items-center gap-1-5 text-control font-normal text-ink-tertiary max-phone:-mt-2-5"
       >
         <Link
           to="projectsOverview"
           params={{ slug: workspace.slug }}
-          // 20 tall as words; the press it takes is 28 (polish v5.2: no target under 24).
-          className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:after:-inset-y-1-5"
+          // 20 tall as words; the press it takes is 28 (polish v5.2: no target under 24), 40 on a phone.
+          className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:inline-flex max-phone:h-10 max-phone:items-center max-phone:after:inset-y-0"
         >
           {t('projects.title')}
         </Link>
@@ -168,7 +185,7 @@ export const ProjectHead = ({
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <h1 tabIndex={-1} className={pageTitleClasses}>
-            {project.name}
+            {titleWords(project.name)}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-5 text-control font-normal text-ink-secondary max-phone:gap-x-4 max-phone:gap-y-2-5">
             {row === undefined ? null : <HealthPill row={row} />}
@@ -515,6 +532,34 @@ export const ViewRow = memo(function ViewRow({
             <WorkGlyph name="grip" size="sm" />
             {t('projects.toolbar.dragHint')}
           </span>
+        )}
+        {toolbar.empty ? null : (
+          // A phone has no room for three labelled buttons beside the search: one 40px button opens the three as one menu,
+          // pressed while a filter keeps items out (G0a, the approved design hides them at 720 and below).
+          <WorkMenu
+            align="end"
+            label={t('projects.toolbar.viewOptions')}
+            trigger={
+              <WorkButton
+                glyph="filter"
+                aria-label={t('projects.toolbar.viewOptions')}
+                aria-pressed={toolbar.only !== null}
+                className="hidden w-10 px-0 max-phone:inline-flex aria-pressed:border-accent aria-pressed:text-accent-text"
+              >
+                {null}
+              </WorkButton>
+            }
+          >
+            {filterChoices}
+            {list ? (
+              <>
+                <WorkMenuSeparator />
+                {groupChoices}
+                <WorkMenuSeparator />
+                {sortChoices}
+              </>
+            ) : null}
+          </WorkMenu>
         )}
         {toolbar.onNewItem === undefined || toolbar.empty ? null : (
           // A toolbar's primary is the toolbar's height (32); only a page's head keeps the 36 (polish v5.2).

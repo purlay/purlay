@@ -2282,6 +2282,7 @@ export const en = {
   'projects.head.linkCopied': 'Link copied',
   'projects.toolbar.search': 'Search items',
   'projects.toolbar.filter': 'Filter',
+  'projects.toolbar.viewOptions': 'View options',
   'projects.toolbar.filterLabel': 'Show only',
   'projects.toolbar.mine': 'Assigned to me',
   'projects.toolbar.overdue': 'Overdue',

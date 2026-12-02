@@ -810,7 +810,7 @@
   --size-board-column-narrow: 280px;
   --size-row-comfortable: 44px;
   --size-row-compact: 34px;
-  --size-row-overview: 60px;
+  --size-row-overview: 68px;
   --size-row-phone: 64px;
   --size-row-overview-compact: 46px;
   --size-primary: 36px;
@@ -840,6 +840,8 @@
   --size-col-lead: 156px;
   --size-col-lead-narrow: 60px;
   --size-col-open: 104px;
+  --size-col-progress: 144px;
+  --size-group-bar: 176px;
   --size-group-pill: 28px;
   --size-sub-row: 30px;
   --size-composer: 42px;

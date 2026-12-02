@@ -333,6 +333,8 @@ export const sizeTokens = [
   'size-col-lead',
   'size-col-lead-narrow',
   'size-col-open',
+  'size-col-progress',
+  'size-group-bar',
   'size-group-pill',
   'size-sub-row',
   'size-composer',

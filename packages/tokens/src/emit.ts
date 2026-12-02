@@ -87,6 +87,8 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-col-lead': '--container-col-lead',
   'size-col-lead-narrow': '--container-col-lead-narrow',
   'size-col-open': '--container-col-open',
+  'size-col-progress': '--container-col-progress',
+  'size-group-bar': '--container-group-bar',
   'size-row-comfortable': '--height-row-comfortable',
   'size-row-compact': '--height-row-compact',
   'size-row-overview': '--height-row-overview',

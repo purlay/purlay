@@ -25,8 +25,21 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { HEALTH_WORD, type Health } from './health';
-import { dueWords, noWorkWord, reasonIsQuiet, reasonWords, shortDay } from './health-words';
+import {
+  dueWords,
+  healthWords,
+  noWorkWord,
+  reasonIsQuiet,
+  reasonWords,
+  shortDay,
+} from './health-words';
 import { useDensity } from './parts/density';
+import { DensitySwitch } from './parts/density-switch';
+import { WorkIconButton } from './parts/work-button';
+import { WorkMenu, WorkMenuCheck, WorkMenuLabel } from './parts/work-menu';
+import { readStored, writeStored } from './dashboard/stored';
+import { percentOf } from './dashboard/days';
+import { useSession } from '../session/session';
 import { Face } from './parts/face';
 import { HEALTH_HUE, HealthPill } from './parts/health-pill';
 import { HealthGlyph, Pill } from './parts/pill';
@@ -104,15 +117,21 @@ const stageLine = (t: ReturnType<typeof useI18n>['t'], row: OverviewRow): string
   return t(row.health === 'done' ? 'projects.overview.stagesClosed' : 'projects.overview.noStages');
 };
 
+/** The share of a project's work done, whole percent; nothing to do is nothing done. */
+const shareOf = (row: OverviewRow): number =>
+  row.totalItems === 0 ? 0 : Math.round((row.doneItems / row.totalItems) * 100);
+
 const ProjectRow = ({
   row,
   people,
+  columns,
   tabStop,
   opened,
   onFocusRow,
 }: {
   readonly row: OverviewRow;
   readonly people: readonly User[] | undefined;
+  readonly columns: readonly ColumnKey[];
   readonly tabStop: boolean;
   readonly opened: boolean;
   readonly onFocusRow: () => void;
@@ -120,6 +139,7 @@ const ProjectRow = ({
   const { t, locale, format } = useI18n();
   const today = useToday();
   const density = useDensity();
+  const compact = density === 'compact';
   const reason = reasonWords(t, locale, row);
   const reasonId = useId();
   const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
@@ -129,15 +149,107 @@ const ProjectRow = ({
   const { navigate } = useRoute();
   const to = href('project', { slug: workspace.slug, projectId: row.projectId });
   const cell = cn(
-    'border-b-hairline border-table-divider px-3 py-2-5 align-middle',
-    density === 'compact' ? 'h-row-overview-compact' : 'h-row-overview',
+    'border-b-hairline border-table-divider px-3 align-middle',
+    compact ? 'h-row-overview-compact py-1-5' : 'h-row-overview py-3',
   );
+  const share = shareOf(row);
+  const words = healthWords(t, locale, row);
+  const plainHealth = words === t(HEALTH_WORD[row.health]);
+  const cells: Readonly<Record<ColumnKey, React.ReactNode>> = {
+    progress: (
+      <div className="tabular-nums">
+        <span
+          className="block h-1 w-full overflow-hidden rounded-bar bg-progress-track"
+          aria-hidden="true"
+        >
+          <span
+            className="block h-full rounded-bar bg-ink-tertiary"
+            style={{ width: `${String(share)}%` }}
+          />
+        </span>
+        <span className="mt-1-5 flex items-baseline justify-between gap-2 text-fine-loose text-ink-tertiary">
+          <span className="truncate">
+            {row.totalItems === 0
+              ? t('projects.overview.noItems')
+              : t('projects.overview.progress', {
+                  done: format.number(row.doneItems),
+                  count: row.totalItems,
+                })}
+          </span>
+          {row.totalItems === 0 ? null : (
+            <span className="font-medium text-ink-secondary">{percentOf(format, share / 100)}</span>
+          )}
+        </span>
+      </div>
+    ),
+    why: (
+      <div className="min-w-0">
+        {/* Its health in words to a screen reader, as the group's heading says it to the eye: never the colour alone. */}
+        <VisuallyHidden>{`${t(groupOf(row) === 'empty' ? 'projects.overview.group.noWork' : HEALTH_WORD[row.health])}: `}</VisuallyHidden>
+        {/* The health's own word is the group's heading: a row says only what its heading does not (its days, its items). */}
+        {plainHealth ? null : (
+          <span className="flex min-w-0 items-center gap-1-5 text-note font-medium text-ink">
+            <HealthGlyph health={noWorkWord(row) === null ? row.health : 'empty'} size="sm" />
+            <span className="truncate">{words}</span>
+          </span>
+        )}
+        {/*
+          The reason is what the screen is for: under the health's words, the whole of it while the row has the keyboard's
+          focus, as the row's description to a screen reader, and as its tooltip to a pointer.
+        */}
+        <span
+          id={reasonId}
+          title={reason}
+          className={cn(
+            'text-note group-focus-visible:line-clamp-none',
+            !plainHealth && 'mt-0-5',
+            compact ? 'line-clamp-1' : 'line-clamp-2',
+            reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
+          )}
+        >
+          {reason}
+        </span>
+      </div>
+    ),
+    lead: <Lead leadId={row.leadId} people={people} />,
+    due: (
+      <div
+        className={cn('whitespace-nowrap tabular-nums', overdue ? 'text-pill-red-ink' : 'text-ink')}
+      >
+        {due ?? <span className="text-ink-tertiary">—</span>}
+        {dueLine === null || compact ? null : (
+          <small
+            className={cn(
+              'block text-fine-loose',
+              overdue ? 'text-pill-red-ink' : 'text-ink-tertiary',
+            )}
+          >
+            {dueLine}
+          </small>
+        )}
+      </div>
+    ),
+    open: (
+      <div className="tabular-nums text-ink">
+        {format.number(row.openItems)}
+        {compact ? null : row.overdueItems > 0 ? (
+          <small className="block text-fine-loose font-medium text-pill-red-ink">
+            {t('projects.overview.overdue', { count: row.overdueItems })}
+          </small>
+        ) : row.openItems === 0 ? (
+          <small className="block text-fine-loose text-ink-tertiary">
+            {t('projects.overview.noItems')}
+          </small>
+        ) : null}
+      </div>
+    ),
+  };
   return (
     <tr
       data-project-row=""
       tabIndex={tabStop ? 0 : -1}
       aria-current={opened ? 'true' : undefined}
-      aria-describedby={reasonId}
+      aria-describedby={columns.includes('why') ? reasonId : undefined}
       onFocus={onFocusRow}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('a') !== null) return;
@@ -161,68 +273,21 @@ const ProjectRow = ({
           data-project-name=""
           // The name flies to its place in the dashboard and back (the Overview's switch, View Transitions).
           style={{ viewTransitionName: `vt-${row.projectId}` }}
-          className="line-clamp-2 text-row font-medium text-ink"
+          className={cn('text-row font-medium text-ink', compact ? 'line-clamp-1' : 'line-clamp-2')}
         >
           {row.name}
         </Link>
-        <div className="mt-0-5 truncate text-meta-loose text-ink-tertiary">{stageLine(t, row)}</div>
+        {compact ? null : (
+          <div className="mt-0-5 truncate text-meta-loose text-ink-tertiary">
+            {stageLine(t, row)}
+          </div>
+        )}
       </td>
-      <td className={cell}>
-        <HealthPill row={row} />
-      </td>
-      <td className={cell}>
-        <div
-          className={cn(
-            'whitespace-nowrap tabular-nums',
-            overdue ? 'text-pill-red-ink' : 'text-ink',
-          )}
-        >
-          {due ?? <span className="text-ink-tertiary">—</span>}
-          {dueLine === null ? null : (
-            <small
-              className={cn(
-                'block text-fine-loose',
-                overdue ? 'text-pill-red-ink' : 'text-ink-tertiary',
-              )}
-            >
-              {dueLine}
-            </small>
-          )}
-        </div>
-      </td>
-      <td className={cell}>
-        <Lead leadId={row.leadId} people={people} />
-      </td>
-      <td className={cell}>
-        <div className="tabular-nums text-ink">
-          {format.number(row.openItems)}
-          {row.overdueItems > 0 ? (
-            <small className="block text-fine-loose font-medium text-pill-red-ink">
-              {t('projects.overview.overdue', { count: row.overdueItems })}
-            </small>
-          ) : (
-            <small className="block text-fine-loose text-ink-tertiary">
-              {t(row.openItems > 0 ? 'projects.overview.noneOverdue' : 'projects.overview.noItems')}
-            </small>
-          )}
-        </div>
-      </td>
-      <td className={cell}>
-        {/*
-          The reason is what the screen is for: two lines, the whole of it while the row has the keyboard's focus, as the row's
-          description to a screen reader, and as its tooltip to a pointer.
-        */}
-        <span
-          id={reasonId}
-          title={reason}
-          className={cn(
-            'line-clamp-2 text-note group-focus-visible:line-clamp-none',
-            reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
-          )}
-        >
-          {reason}
-        </span>
-      </td>
+      {columns.map((key) => (
+        <td key={key} className={cell}>
+          {cells[key]}
+        </td>
+      ))}
     </tr>
   );
 };
@@ -283,18 +348,84 @@ const ProjectCard = ({
   );
 };
 
-const COLUMNS = [
-  { key: 'project', label: 'projects.overview.column.project', className: 'w-27/100' },
-  { key: 'health', label: 'projects.overview.column.health', className: 'w-col-health' },
-  { key: 'due', label: 'projects.overview.column.due', className: 'w-col-due' },
+/** The table's columns after the project's, in their order: those a person may show or hide (owner, 2026-12-02). */
+type ColumnKey = 'progress' | 'why' | 'lead' | 'due' | 'open';
+const COLUMNS: readonly {
+  readonly key: ColumnKey;
+  readonly label:
+    | 'projects.overview.column.progress'
+    | 'projects.overview.column.healthWhy'
+    | 'projects.overview.column.lead'
+    | 'projects.overview.column.due'
+    | 'projects.overview.column.open';
+  readonly className: string;
+}[] = [
+  { key: 'progress', label: 'projects.overview.column.progress', className: 'w-col-progress' },
+  { key: 'why', label: 'projects.overview.column.healthWhy', className: '' },
   {
     key: 'lead',
     label: 'projects.overview.column.lead',
-    className: 'w-col-lead max-desk:w-col-lead-narrow',
+    // Its header may take two lines where the column draws only the face.
+    className: 'w-col-lead max-desk:w-col-lead-narrow max-desk:whitespace-normal',
   },
+  { key: 'due', label: 'projects.overview.column.due', className: 'w-col-due' },
   { key: 'open', label: 'projects.overview.column.open', className: 'w-col-open' },
-  { key: 'why', label: 'projects.overview.column.why', className: '' },
-] as const;
+];
+/** What the table shows before a person chooses: the overview's four questions, open items one click away. */
+const DEFAULT_COLUMNS: readonly ColumnKey[] = ['progress', 'why', 'lead', 'due'];
+const columnsKey = (userId: string): string => `purlay.projects.overview.columns.${userId}`;
+
+/** The columns a person chose, kept for them on this device; anything stored that is not a column is let go. */
+const useColumns = (): readonly [
+  readonly ColumnKey[],
+  (key: ColumnKey, shown: boolean) => void,
+] => {
+  const { user } = useSession();
+  const [shown, setShown] = useState<readonly ColumnKey[]>(() => {
+    const stored = readStored<unknown>(columnsKey(user.id), null);
+    if (!Array.isArray(stored)) return DEFAULT_COLUMNS;
+    return COLUMNS.map((column) => column.key).filter((key) => stored.includes(key));
+  });
+  const set = (key: ColumnKey, on: boolean): void => {
+    const next = COLUMNS.map((column) => column.key).filter((each) =>
+      each === key ? on : shown.includes(each),
+    );
+    setShown(next);
+    writeStored(columnsKey(user.id), next);
+  };
+  return [shown, set];
+};
+
+/** The column menu: each column a box to show or hide it; the project's name is always there. */
+const ColumnMenu = ({
+  shown,
+  onChange,
+}: {
+  readonly shown: readonly ColumnKey[];
+  readonly onChange: (key: ColumnKey, on: boolean) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <WorkMenu
+      align="end"
+      label={t('projects.overview.columns.menu')}
+      trigger={<WorkIconButton glyph="board" label={t('projects.overview.columns.button')} />}
+    >
+      <WorkMenuLabel>{t('projects.overview.columns.menu')}</WorkMenuLabel>
+      {COLUMNS.map((column) => (
+        <WorkMenuCheck
+          key={column.key}
+          checked={shown.includes(column.key)}
+          onCheckedChange={(on) => {
+            onChange(column.key, on);
+          }}
+        >
+          {t(column.label)}
+        </WorkMenuCheck>
+      ))}
+    </WorkMenu>
+  );
+};
 
 /**
  * The health counts as the table's filters, All before them, as tabs over the table: the chosen one underlined. No work yet has
@@ -307,6 +438,7 @@ const HealthFilter = ({
   overdue,
   overdueCount,
   onOverdue,
+  tools,
 }: {
   readonly rows: readonly OverviewRow[];
   readonly chosen: Group | null;
@@ -315,6 +447,8 @@ const HealthFilter = ({
   readonly overdue: boolean;
   readonly overdueCount: number;
   readonly onOverdue: (on: boolean) => void;
+  /** The table's own controls at the row's end: its columns and its rows' density. */
+  readonly tools: React.ReactNode;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const choice = (value: Group | null, label: string, count: number): React.JSX.Element => {
@@ -360,48 +494,55 @@ const HealthFilter = ({
     );
   };
   return (
-    <div
-      role="group"
-      aria-label={t('projects.overview.filter.label')}
-      className="mt-6 flex gap-1 overflow-x-auto border-b-hairline border-table-divider"
-    >
-      {choice(null, t('projects.overview.filter.all'), rows.length)}
-      {GROUPS.map((group) => {
-        const count = rows.filter((row) => groupOf(row) === group).length;
-        if (group === 'empty' && count === 0 && chosen !== 'empty') return null;
-        return choice(
-          group,
-          t(group === 'empty' ? 'projects.overview.group.noWork' : HEALTH_WORD[group]),
-          count,
-        );
-      })}
-      <span aria-hidden="true" className="mx-1 my-2-5 w-hair shrink-0 bg-table-divider" />
-      <button
-        type="button"
-        aria-pressed={overdue}
-        onClick={() => {
-          onOverdue(!overdue);
-        }}
-        className={cn(
-          'group relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-counter whitespace-nowrap transition-colors duration-hover ease-standard',
-          overdue ? 'text-ink' : 'text-ink-secondary hover:text-ink',
-        )}
+    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider">
+      <div
+        role="group"
+        aria-label={t('projects.overview.filter.label')}
+        className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
       >
-        <WorkGlyph name="alert" size="sm" className={overdue ? 'text-ink' : 'text-pill-red-ink'} />
-        {t('projects.overview.filter.overdue')}
-        <span
-          className={cn('font-medium tabular-nums', overdue ? 'text-ink' : 'text-pill-red-ink')}
-        >
-          {format.number(overdueCount)}
-        </span>
-        <span
-          aria-hidden="true"
+        {choice(null, t('projects.overview.filter.all'), rows.length)}
+        {GROUPS.map((group) => {
+          const count = rows.filter((row) => groupOf(row) === group).length;
+          if (group === 'empty' && count === 0 && chosen !== 'empty') return null;
+          return choice(
+            group,
+            t(group === 'empty' ? 'projects.overview.group.noWork' : HEALTH_WORD[group]),
+            count,
+          );
+        })}
+        <span aria-hidden="true" className="mx-1 my-2-5 w-hair shrink-0 bg-table-divider" />
+        <button
+          type="button"
+          aria-pressed={overdue}
+          onClick={() => {
+            onOverdue(!overdue);
+          }}
           className={cn(
-            'absolute inset-x-2 -bottom-hair h-0-5 origin-center rounded-sm bg-accent transition-transform duration-opening ease-standard',
-            overdue ? 'scale-x-100' : 'scale-x-0',
+            'group relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-counter whitespace-nowrap transition-colors duration-hover ease-standard',
+            overdue ? 'text-ink' : 'text-ink-secondary hover:text-ink',
           )}
-        />
-      </button>
+        >
+          <WorkGlyph
+            name="alert"
+            size="sm"
+            className={overdue ? 'text-ink' : 'text-pill-red-ink'}
+          />
+          {t('projects.overview.filter.overdue')}
+          <span
+            className={cn('font-medium tabular-nums', overdue ? 'text-ink' : 'text-pill-red-ink')}
+          >
+            {format.number(overdueCount)}
+          </span>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute inset-x-2 -bottom-hair h-0-5 origin-center rounded-sm bg-accent transition-transform duration-opening ease-standard',
+              overdue ? 'scale-x-100' : 'scale-x-0',
+            )}
+          />
+        </button>
+      </div>
+      <div className="flex shrink-0 items-center gap-2 max-phone:hidden">{tools}</div>
     </div>
   );
 };
@@ -457,9 +598,19 @@ const GROUP_LINE: Readonly<Record<Group, (t: Translate) => string>> = {
   done: (t) => t('projects.overview.group.lineDone'),
 };
 
+/** Each project's progress bar in a group's head is drawn in its health's hue, no work yet in the quiet grey. */
+const GROUP_FILL: Readonly<Record<Group, string>> = {
+  late: 'bg-dash-viz-late',
+  at_risk: 'bg-dash-viz-risk',
+  on_track: 'bg-dash-viz-on',
+  empty: 'bg-dash-viz-empty',
+  done: 'bg-dash-viz-done',
+};
+
 /**
- * What a group asks of the reader, before its rows (owner, 2026-12-02: the table gives the picture at a glance): one plain
- * sentence, and how far its work has come as a thin bar with its numbers.
+ * What a group asks of the reader, before its rows (owner, 2026-12-02: the table gives the picture at a glance, not a list
+ * glued together): one plain sentence, and how far each of its projects has come, one slice a project in its health's hue,
+ * so one large project never stands for the rest; then the group's average share done.
  */
 const GroupSummary = ({
   health,
@@ -469,25 +620,37 @@ const GroupSummary = ({
   readonly rows: readonly OverviewRow[];
 }): React.JSX.Element => {
   const { t, format } = useI18n();
-  const done = rows.reduce((sum, row) => sum + row.doneItems, 0);
-  const total = rows.reduce((sum, row) => sum + row.totalItems, 0);
-  const share = total === 0 ? 0 : Math.round((done / total) * 100);
+  const withWork = rows.filter((row) => row.totalItems > 0);
+  const average =
+    withWork.length === 0
+      ? 0
+      : Math.round(withWork.reduce((sum, row) => sum + shareOf(row), 0) / withWork.length);
   return (
-    <span className="ml-3 inline-flex min-w-0 items-center gap-3 align-middle text-control font-normal text-ink-tertiary max-phone:mt-1 max-phone:ml-0 max-phone:flex">
+    <span className="ml-3 inline-flex min-w-0 items-center gap-4 align-middle text-control font-normal text-ink-tertiary max-phone:mt-1-5 max-phone:ml-0 max-phone:flex max-phone:flex-wrap max-phone:gap-y-1-5">
       <span className="min-w-0 text-pretty">{GROUP_LINE[health](t)}</span>
-      {total === 0 ? null : (
-        <span className="inline-flex shrink-0 items-center gap-2">
+      {withWork.length === 0 ? null : (
+        <span className="inline-flex shrink-0 items-center gap-2-5">
           <span
-            className="block h-1 w-16 overflow-hidden rounded-bar bg-progress-track"
-            aria-hidden="true"
+            role="img"
+            aria-label={t('projects.overview.group.bars', {
+              list: withWork.map((row) => `${row.name} ${String(shareOf(row))}%`).join(', '),
+            })}
+            className="flex h-1-5 w-group-bar gap-0-5"
           >
-            <span
-              className="block h-full rounded-bar bg-ink-tertiary"
-              style={{ width: `${String(share)}%` }}
-            />
+            {withWork.map((row) => (
+              <span
+                key={row.projectId}
+                className="block h-full min-w-1 flex-1 overflow-hidden rounded-bar bg-progress-track"
+              >
+                <span
+                  className={cn('block h-full rounded-bar', GROUP_FILL[health])}
+                  style={{ width: `${String(shareOf(row))}%` }}
+                />
+              </span>
+            ))}
           </span>
           <span className="tabular-nums">
-            {t('projects.overview.group.done', { done: format.number(done), count: total })}
+            {t('projects.overview.group.average', { share: format.number(average) })}
           </span>
         </span>
       )}
@@ -528,6 +691,8 @@ const OverviewTable = ({
   const isOpen = (health: Group): boolean =>
     health === 'done' ? doneOpen || chosen !== null : !closed.has(health);
   const [focusedId, setFocusedId] = useState<string | null>(opened?.projectId ?? null);
+  const [columns, setColumn] = useColumns();
+  const shownColumns = COLUMNS.filter((column) => columns.includes(column.key));
 
   const groups = GROUPS.filter((health) => chosen === null || chosen === health)
     .map((health) => ({ health, rows: listed.filter((row) => groupOf(row) === health) }))
@@ -593,6 +758,12 @@ const OverviewTable = ({
         overdue={overdue}
         overdueCount={withOverdue.length}
         onOverdue={setOverdue}
+        tools={
+          <>
+            <ColumnMenu shown={columns} onChange={setColumn} />
+            <DensitySwitch />
+          </>
+        }
       />
       {groups.length === 0 && (chosen !== null || overdue) ? (
         <p className="py-12 text-center text-row text-ink-tertiary">
@@ -616,12 +787,19 @@ const OverviewTable = ({
           >
             <thead>
               <tr>
-                {COLUMNS.map((column) => (
+                {[
+                  {
+                    key: 'project',
+                    label: 'projects.overview.column.project' as const,
+                    className: 'w-27/100',
+                  },
+                  ...shownColumns,
+                ].map((column) => (
                   <th
                     key={column.key}
                     scope="col"
                     className={cn(
-                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-secondary',
+                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose leading-tight font-medium whitespace-nowrap text-ink-secondary',
                       column.className,
                     )}
                   >
@@ -635,7 +813,7 @@ const OverviewTable = ({
                 <tr>
                   <th
                     scope="rowgroup"
-                    colSpan={COLUMNS.length}
+                    colSpan={shownColumns.length + 1}
                     className="h-16 px-0 pt-8 pb-2 text-left align-bottom font-normal"
                   >
                     <GroupToggle
@@ -655,6 +833,7 @@ const OverviewTable = ({
                       key={row.projectId}
                       row={row}
                       people={people}
+                      columns={columns}
                       tabStop={row.projectId === tabStopId}
                       opened={row.projectId === openedId}
                       onFocusRow={() => {

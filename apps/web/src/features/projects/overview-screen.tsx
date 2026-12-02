@@ -23,7 +23,6 @@ import {
   useProjectOverview,
 } from './overview-query';
 import { ITEM_VIEWS } from './views/item-views';
-import { DensitySwitch } from './parts/density-switch';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton, workButtonClasses } from './parts/work-button';
 
@@ -407,7 +406,6 @@ export const OverviewScreen = (): React.JSX.Element => {
         actions={
           <>
             {rows.length > 0 ? viewControls('head') : null}
-            {view === 'table' && !review ? <DensitySwitch className="max-phone:hidden" /> : null}
             {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
             {canEdit && (
               <Link

@@ -283,6 +283,8 @@
   --container-col-lead: var(--size-col-lead);
   --container-col-lead-narrow: var(--size-col-lead-narrow);
   --container-col-open: var(--size-col-open);
+  --container-col-progress: var(--size-col-progress);
+  --container-group-bar: var(--size-group-bar);
   --height-group-pill: var(--size-group-pill);
   --height-sub-row: var(--size-sub-row);
   --height-composer: var(--size-composer);

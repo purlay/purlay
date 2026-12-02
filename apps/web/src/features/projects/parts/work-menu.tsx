@@ -139,6 +139,43 @@ export const WorkMenuChoice = ({
   </RadixMenu.CheckboxItem>
 );
 
+/**
+ * One of several things that are on or off (a table's columns): a box checked or not, and the menu stays open so several can
+ * be set in one visit.
+ */
+export const WorkMenuCheck = ({
+  checked,
+  onCheckedChange,
+  disabled = false,
+  children,
+}: {
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+  readonly disabled?: boolean;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <RadixMenu.CheckboxItem
+    checked={checked}
+    onCheckedChange={onCheckedChange}
+    onSelect={(event) => {
+      event.preventDefault();
+    }}
+    disabled={disabled}
+    className={cn(workMenuItemClasses, 'text-ink')}
+  >
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-grid size-4 shrink-0 place-items-center rounded-check border-hairline',
+        checked ? 'border-accent bg-accent text-on-accent' : 'border-table-border bg-table-surface',
+      )}
+    >
+      {checked ? <WorkGlyph name="check" size="xs" /> : null}
+    </span>
+    <span className="min-w-0 flex-1 truncate">{children}</span>
+  </RadixMenu.CheckboxItem>
+);
+
 export const WorkMenuLabel = ({
   children,
 }: {

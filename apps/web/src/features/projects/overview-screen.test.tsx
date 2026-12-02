@@ -234,6 +234,13 @@ const filter = (view: View, name: RegExp): HTMLElement =>
     within(view.getByRole('main')).getByRole('group', { name: /Show projects|Projeleri göster/ }),
   ).getByRole('button', { name });
 
+afterEach(() => {
+  // A person's columns and density are theirs on this device: each test starts from the defaults.
+  for (const key of Object.keys(localStorage))
+    if (key.startsWith('purlay.projects.overview.columns.') || key === 'purlay.projects.density')
+      localStorage.removeItem(key);
+});
+
 describe('the table', () => {
   test('one row a project, worst first, each saying how it is going and why, with its date, stage, lead and open items', async () => {
     const view = await visit();
@@ -242,7 +249,7 @@ describe('the table', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent.trim()),
-    ).toEqual(['Project', 'Health', 'Due', 'Lead', 'Open items', 'Why']);
+    ).toEqual(['Project', 'Progress', 'Health and why', 'Lead', 'Due']);
     // Done is folded until asked for: the meeting reads what needs it first.
     expect(namesOf(view)).toEqual([
       'Yeni şube açılışı',
@@ -256,39 +263,49 @@ describe('the table', () => {
     // The project's name, and its current stage under it.
     expect(late?.[0]).toBe('Yeni şube açılışıStage: Kira ve tadilat');
     expect(lateByDate?.[0]).toBe('Ofis taşımaNo stages yet');
-    // The health is a word to a screen reader, then its reason in a few words: never the colour alone.
-    expect([late, lateByDate, soon, overdueItems, onTrack, empty].map((row) => row?.[1])).toEqual([
-      'Late: Stage 9 days late',
-      'Late: Project 1 day late',
-      'At risk: Stage due in 4 days',
-      'At risk: 3 items overdue',
-      'On track: On track',
-      'No items yet: No items yet',
+    // How far its work has come: done of all, and the share.
+    expect(late?.[1]).toBe('2 of 729%');
+    expect(empty?.[1]).toBe('no items');
+    // The health in words, then its days or items where the group's word does not say them, then the reason: never the
+    // colour alone, and never the group's own word again on a row.
+    expect([late, lateByDate, soon, overdueItems, onTrack, empty].map((row) => row?.[2])).toEqual([
+      'Late: Stage 9 days lateStage “Kira ve tadilat” was due on Nov 21 with 5 items open',
+      'Late: Project 1 day lateThe project was due on Nov 29 and 2 items are still open',
+      'At risk: Stage due in 4 daysStage “Sayım” is due on Dec 4 with 9 items open',
+      'At risk: 3 items overdue“Depo B sayım listesi” was due on Nov 26',
+      'On track: Next stage, “Hazırlık”, is due on Dec 21',
+      'No work yet: No items yetAdd the first item to see how this project is going',
     ]);
     // The project's own due date, with how far it is from today under it; none, a dash.
-    expect(late?.[2]).toMatch(/^Dec 25(in \d+ days?|today|\d+ days? ago)$/);
-    expect(overdueItems?.[2]).toBe('—');
-    // The open items, and how many of them are overdue (or that none is, or that there are none).
-    expect([late, lateByDate, empty].map((row) => row?.[4])).toEqual([
-      '51 overdue',
-      '2none overdue',
-      '0no items',
-    ]);
-    // The reason, naming the stage or the item and how many are open.
-    expect([late, lateByDate, soon, overdueItems, onTrack, empty].map((row) => row?.[5])).toEqual([
-      'Stage “Kira ve tadilat” was due on Nov 21 with 5 items open',
-      'The project was due on Nov 29 and 2 items are still open',
-      'Stage “Sayım” is due on Dec 4 with 9 items open',
-      '“Depo B sayım listesi” was due on Nov 26',
-      'Next stage, “Hazırlık”, is due on Dec 21',
-      'Add the first item to see how this project is going',
-    ]);
+    expect(late?.[4]).toMatch(/^Dec 25(in \d+ days?|today|\d+ days? ago)$/);
+    expect(overdueItems?.[4]).toBe('—');
     // The lead is the face's name to a screen reader: once, at every width.
     expect(
       rowsOf(view).map((row) => within(row).queryByRole('img')?.getAttribute('aria-label') ?? null),
     ).toEqual(['Alice', null, 'Bob', null, 'Alice', null]);
     expect([lateByDate, overdueItems].map((row) => row?.[3])).toEqual(['Former member', 'No lead']);
     await expectNoAxeViolations(view.getByRole('main'));
+  });
+
+  test('Open items is a column a person can show, kept for them; Compact rows drop the second lines', async () => {
+    const view = await visit();
+    await person().click(view.getByRole('button', { name: 'Columns' }));
+    await person().click(view.getByRole('menuitemcheckbox', { name: 'Open items' }));
+    await person().keyboard('{Escape}');
+    const [late, lateByDate, , , , empty] = rowsOf(view).map(cellsOf);
+    // The open items, and how many of them are overdue (or that there are none).
+    expect([late, lateByDate, empty].map((row) => row?.[5])).toEqual([
+      '51 overdue',
+      '2',
+      '0no items',
+    ]);
+    const kept = Object.keys(localStorage).find((key) =>
+      key.startsWith('purlay.projects.overview.columns.'),
+    );
+    expect(JSON.parse(localStorage.getItem(kept ?? '') ?? '[]')).toContain('open');
+    await person().click(view.getByRole('button', { name: 'Compact rows' }));
+    expect(cellsOf(nth(rowsOf(view), 0))[0]).toBe('Yeni şube açılışı');
+    await person().click(view.getByRole('button', { name: 'Comfortable rows' }));
   });
 
   test('groups are headed by their health and count; Done opens when asked and folds again', async () => {
@@ -299,11 +316,11 @@ describe('the table', () => {
       .map((cell) => cell.textContent.trim());
     // Each heading says its health and count, then what the group asks of the reader and how far its work has come.
     expect(headers).toEqual([
-      'Late2A stage or the project is past its date: decide what moves first.4 of 11 items done',
-      'At risk2Due within a week, or items are overdue: check before it slips.4 of 19 items done',
-      'On track1Nothing here needs a decision this week.2 of 6 items done',
+      'Late2A stage or the project is past its date: decide what moves first.40% done on average',
+      'At risk2Due within a week, or items are overdue: check before it slips.22% done on average',
+      'On track1Nothing here needs a decision this week.33% done on average',
       'No work yet1No items yet: add the first to see how it is going.',
-      'Done1Every item done.46 of 46 items done',
+      'Done1Every item done.100% done on average',
     ]);
     // A finished project says when, and how its finish met its due date.
     const done = within(table).getByRole('button', { name: /Done/ });
@@ -311,8 +328,9 @@ describe('the table', () => {
     await person().click(done);
     expect(done.getAttribute('aria-expanded')).toBe('true');
     expect(namesOf(view).at(-1)).toBe('Bahar kataloğu');
-    expect(cellsOf(nth(rowsOf(view), -1)).at(1)).toBe('Done: Finished Nov 24');
-    expect(cellsOf(nth(rowsOf(view), -1)).at(-1)).toBe('All 46 items done');
+    expect(cellsOf(nth(rowsOf(view), -1)).at(2)).toMatch(
+      /^Done: Finished Nov 24All 46 items done$/,
+    );
     await person().click(done);
     expect(namesOf(view)).not.toContain('Bahar kataloğu');
   });
@@ -354,25 +372,32 @@ describe('the table', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent.trim()),
-    ).toEqual(['Proje', 'Gidişat', 'Son tarih', 'Proje sorumlusu', 'Açık işler', 'Neden']);
+    ).toEqual(['Proje', 'İlerleme', 'Gidişat ve neden', 'Proje sorumlusu', 'Son tarih']);
     const [late, lateByDate, soon, overdueItems, onTrack, empty] = rowsOf(view).map(cellsOf);
     expect(late?.[0]).toBe('Yeni şube açılışıAşama: Kira ve tadilat');
-    expect(late?.[1]).toBe('Gecikmiş: Aşama 9 gün gecikti');
-    expect(late?.[4]).toBe('51 iş gecikti');
-    expect(late?.at(-1)).toBe(
-      '“Kira ve tadilat” aşaması 21 Kas tarihinde bitmeliydi, 5 iş hâlâ açık',
+    expect(late?.[1]).toBe('7 işten 2%29');
+    expect(late?.[2]).toBe(
+      'Gecikmiş: Aşama 9 gün gecikti“Kira ve tadilat” aşaması 21 Kas tarihinde bitmeliydi, 5 iş hâlâ açık',
     );
-    expect(lateByDate?.at(-1)).toBe('Proje 29 Kas tarihinde bitmeliydi, 2 iş hâlâ açık');
-    expect(lateByDate?.[1]).toBe('Gecikmiş: Proje 1 gün gecikti');
+    expect(lateByDate?.[2]).toBe(
+      'Gecikmiş: Proje 1 gün gectiProje 29 Kas tarihinde bitmeliydi, 2 iş hâlâ açık'.replace(
+        'gecti',
+        'gecikti',
+      ),
+    );
     expect(lateByDate?.[3]).toBe('Eski üye');
-    expect(soon?.[1]).toBe('Riskte: Aşamaya 4 gün kaldı');
-    expect(soon?.at(-1)).toBe('“Sayım” aşaması 4 Ara tarihinde bitiyor, 9 iş açık');
-    expect(overdueItems?.[1]).toBe('Riskte: 3 iş gecikmiş');
-    expect(overdueItems?.at(-1)).toBe('“Depo B sayım listesi” 26 Kas tarihinde bitmeliydi');
+    expect(soon?.[2]).toBe(
+      'Riskte: Aşamaya 4 gün kaldı“Sayım” aşaması 4 Ara tarihinde bitiyor, 9 iş açık',
+    );
+    expect(overdueItems?.[2]).toBe(
+      'Riskte: 3 iş gecikmiş“Depo B sayım listesi” 26 Kas tarihinde bitmeliydi',
+    );
     expect(overdueItems?.[3]).toBe('Sorumlu yok');
-    expect(onTrack?.at(-1)).toBe('Sıradaki aşama “Hazırlık”, 21 Ara tarihinde bitiyor');
-    expect(empty?.[4]).toBe('0iş yok');
-    expect(empty?.at(-1)).toBe('Projenin nasıl gittiğini görmek için ilk işi ekleyin');
+    expect(onTrack?.[2]).toBe('Yolunda: Sıradaki aşama “Hazırlık”, 21 Ara tarihinde bitiyor');
+    expect(empty?.[1]).toBe('iş yok');
+    expect(empty?.[2]).toBe(
+      'Henüz iş yok: Henüz iş yokProjenin nasıl gittiğini görmek için ilk işi ekleyin',
+    );
   });
 });
 
@@ -445,7 +470,7 @@ describe('the reason', () => {
   test('is two lines at most, as the approved design draws it; the whole of it is its tooltip and is heard whole', async () => {
     const view = await visit('/w/acme/projects', serving(), 'tr');
     for (const row of rowsOf(view)) {
-      const why = within(row).getAllByRole('cell').at(-1)?.firstElementChild;
+      const why = row.ownerDocument.getElementById(row.getAttribute('aria-describedby') ?? '');
       expect(why?.className ?? '').toContain('line-clamp-2');
       expect(why?.getAttribute('title')).toBe(why?.textContent ?? null);
     }
@@ -454,7 +479,8 @@ describe('the reason', () => {
   test('is reached whole without a pointer: the row’s description, and unclamped while the row has the keyboard’s focus', async () => {
     const view = await visit();
     for (const row of rowsOf(view)) {
-      const why = within(row).getAllByRole('cell').at(-1)?.firstElementChild;
+      // In the Health and why column, under the health's words.
+      const why = within(row).getAllByRole('cell').at(2)?.querySelector('[title]');
       const described = row.getAttribute('aria-describedby');
       expect(described).not.toBeNull();
       const description = view.container.ownerDocument.getElementById(described ?? '');

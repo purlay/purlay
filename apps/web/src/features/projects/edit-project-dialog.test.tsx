@@ -282,8 +282,12 @@ describe('its types and statuses', () => {
       putProjectStatuses: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
     });
     const statuses = within(dialog.querySelectorAll('section')[1] ?? dialog);
-    const categories = statuses.getAllByRole<HTMLSelectElement>('combobox', { name: 'Status' });
-    await person().selectOptions(categories[0] ?? document.body, 'done');
+    // The kind is the Projects menu, not the browser's own select (G0a audit B3).
+    expect(statuses.queryByRole('combobox')).toBeNull();
+    const kinds = statuses.getAllByRole('button', { name: /^Status: / });
+    expect(kinds[0]?.getAttribute('aria-label')).toBe('Status: Open');
+    await person().click(kinds[0] ?? document.body);
+    await person().click(await within(document.body).findByRole('menuitemradio', { name: 'Done' }));
     await person().click(statuses.getByRole('button', { name: 'Move Bitti up' }));
     await person().click(statuses.getByRole('button', { name: 'Add' }));
     await person().click(statuses.getByRole('button', { name: 'Save the list' }));

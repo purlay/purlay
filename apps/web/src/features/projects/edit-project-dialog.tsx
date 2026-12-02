@@ -25,7 +25,14 @@ import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/
 import { WorkDialog } from './parts/work-dialog';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
+import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
+
+/** A status's kind, in words. */
+const CATEGORY_WORD = {
+  open: 'projects.edit.category.open',
+  done: 'projects.edit.category.done',
+} as const satisfies Readonly<Record<WorkItemState, string>>;
 
 interface ShapeRow {
   /** The kept entry's id; none for one added here. */
@@ -125,20 +132,35 @@ const ShapeList = ({
               className="h-small min-w-0 flex-1 rounded-segment bg-transparent px-2 text-row text-ink transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus focus:outline-none max-narrow:h-touch"
             />
             {kind === 'statuses' ? (
-              <select
-                className="h-small shrink-0 cursor-pointer rounded-md border-hairline border-table-border bg-field px-2 text-control font-normal text-ink transition duration-hover ease-standard focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none max-narrow:h-touch"
-                aria-label={t('projects.panel.status')}
-                value={row.category}
-                onChange={(event) => {
-                  const category = event.target.value as WorkItemState;
-                  setList((was) =>
-                    was.map((each) => (each.key === row.key ? { ...each, category } : each)),
-                  );
-                }}
+              // The Projects menu, not the browser's select, so the kind reads as one of the row's controls (G0a audit B3).
+              <WorkMenu
+                align="end"
+                label={t('projects.panel.status')}
+                trigger={
+                  <WorkButton
+                    height="small"
+                    aria-label={`${t('projects.panel.status')}: ${t(CATEGORY_WORD[row.category ?? 'open'])}`}
+                    className="max-narrow:h-touch"
+                  >
+                    {t(CATEGORY_WORD[row.category ?? 'open'])}
+                    <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
+                  </WorkButton>
+                }
               >
-                <option value="open">{t('projects.edit.category.open')}</option>
-                <option value="done">{t('projects.edit.category.done')}</option>
-              </select>
+                {(['open', 'done'] as const).map((category) => (
+                  <WorkMenuChoice
+                    key={category}
+                    checked={row.category === category}
+                    onSelect={() => {
+                      setList((was) =>
+                        was.map((each) => (each.key === row.key ? { ...each, category } : each)),
+                      );
+                    }}
+                  >
+                    {t(CATEGORY_WORD[category])}
+                  </WorkMenuChoice>
+                ))}
+              </WorkMenu>
             ) : (
               <label className="order-last flex basis-full items-center gap-1-5 pb-2 pl-2 text-meta text-ink-tertiary">
                 <Checkbox
@@ -376,7 +398,7 @@ const EditProjectDialog = ({
           }}
           className={cn(
             fieldClasses,
-            'field-sizing-content h-auto min-h-20 resize-y py-2-5 text-prose',
+            'field-sizing-content h-auto min-h-20 resize-none py-2-5 text-prose',
           )}
         />
         <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">

@@ -86,7 +86,8 @@ export const WorkDialog = ({
               </RadixDialog.Description>
               {children}
             </div>
-            <div className="mt-4 flex shrink-0 items-center gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5">
+            {/* Wraps where its buttons outgrow the width (a phone's sheet): the note keeps the first line, the buttons the next. */}
+            <div className="mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5">
               <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>
               {footer}
             </div>

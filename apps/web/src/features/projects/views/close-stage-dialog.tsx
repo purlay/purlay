@@ -37,7 +37,8 @@ export const CloseStageDialog = ({
   const settled = choice.open === 0;
   return (
     <WorkDialog
-      narrow
+      // A question is narrow; with its three ways on it takes the form's width, so the primary never runs past the edge.
+      narrow={settled}
       onClose={onCancel}
       title={t('projects.list.closeStageTitle', { stage: choice.stage })}
       description={

@@ -862,7 +862,10 @@ const WorkScreen = ({
       : containerType.glyph === 'stage'
         ? t('projects.list.emptyBody')
         : t('projects.list.emptyBodyContainer', {
-            type: containerType.name.toLocaleLowerCase(locale),
+            // Lower-cased mid-sentence where the language writes it so, as the button's words are (`addContainerWords`).
+            type: locale.startsWith('en')
+              ? containerType.name.toLocaleLowerCase('en')
+              : containerType.name,
           });
   const addContainerLabel =
     containerType === undefined ? null : addContainerWords(t, locale, containerType);

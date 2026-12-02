@@ -977,6 +977,47 @@ describe('a closed stage, and closing one (G0 M1)', () => {
     await leave(world);
   });
 
+  test('a stage of many open items is marked ten at a time, never past the server’s write budget (G0c)', async () => {
+    const NOT_NEEDED = id(803);
+    const project: ProjectDetail = {
+      ...PROJECT,
+      statuses: [
+        ...PROJECT.statuses,
+        {
+          id: NOT_NEEDED,
+          name: 'Not needed',
+          position: 3,
+          category: 'done',
+          tone: 'neutral',
+          glyph: 'check',
+        },
+      ],
+    };
+    const many = Array.from({ length: 25 }, (_, at) =>
+      item(100 + at, { parentId: id(2), depth: 2, title: `İş ${String(at + 1)}` }),
+    );
+    const world = await open({ project, items: [...ITEMS, ...many] });
+    await person().click(
+      within(stageOf(world, 'Hazırlık')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    await person().click(
+      dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
+    );
+    await settle();
+    expect(world.updated).toHaveLength(10);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2_200));
+    });
+    await settle();
+    // 26 open items (Raf montajı and the 25), then the stage.
+    expect(world.updated.map((each) => each.request.status)).toEqual([
+      ...Array.from({ length: 26 }, () => NOT_NEEDED),
+      DONE,
+    ]);
+    await leave(world);
+  });
+
   test('Show open items lets the dialog go and opens the stage down to them (G0c)', async () => {
     localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
     const world = await open();

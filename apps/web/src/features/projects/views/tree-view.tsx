@@ -81,6 +81,10 @@ import { Assignee, StatusMenu, lookOf, tokenPixels } from './row-parts';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
 
+/** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
+const WRITES_PER_BATCH = 10;
+const BATCH_EVERY_MS = 1_000;
+
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
 
@@ -637,6 +641,25 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     return found;
   };
   /**
+   * Changes sent ten at a time, a batch a second at most: the server takes ten writes a second from a person after a burst
+   * (`WRITE_BUDGET`), and a stage of fifty open items sent at once was refused past the burst, half marked. Whether every one
+   * was taken; the first batch with a refusal stops it.
+   */
+  const pacedChanges = async (
+    items: readonly SnapshotItem[],
+    send: (item: SnapshotItem) => Promise<boolean>,
+  ): Promise<boolean> => {
+    for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
+      const started = Date.now();
+      const taken = await Promise.all(items.slice(at, at + WRITES_PER_BATCH).map(send));
+      if (taken.includes(false)) return false;
+      const left = BATCH_EVERY_MS - (Date.now() - started);
+      if (at + WRITES_PER_BATCH < items.length && left > 0)
+        await new Promise((resolve) => window.setTimeout(resolve, left));
+    }
+    return true;
+  };
+  /**
    * The rest marked with the project's second done status, deepest first (a task cannot be done while a sub-task under it is
    * open), each level once the one below it is taken; then the stage closes. A refusal stops it, said beside its row.
    */
@@ -645,24 +668,22 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const open = openUnderStage(stage);
     const depths = [...new Set(open.map((item) => item.depth))].toSorted((a, b) => b - a);
     for (const depth of depths) {
-      const taken = await Promise.all(
-        open
-          .filter((item) => item.depth === depth)
-          .map((item) =>
-            changed(item, { statusId: restStatus.id, state: 'done' }, { status: restStatus.id }),
-          ),
+      const taken = await pacedChanges(
+        open.filter((item) => item.depth === depth),
+        (item) =>
+          changed(item, { statusId: restStatus.id, state: 'done' }, { status: restStatus.id }),
       );
-      if (taken.includes(false)) return;
+      if (!taken) return;
     }
     setStage(stage, 'done');
   };
   /** Its open items one level under it moved to the next stage, with what is under them; then the stage closes. */
   const moveRestAndClose = async (stage: SnapshotItem, next: SnapshotItem): Promise<void> => {
     const open = openUnderStage(stage).filter((item) => item.parentId === stage.id);
-    const taken = await Promise.all(
-      open.map((item) => changed(item, { parentId: next.id }, { parentId: next.id })),
+    const taken = await pacedChanges(open, (item) =>
+      changed(item, { parentId: next.id }, { parentId: next.id }),
     );
-    if (taken.includes(false)) return;
+    if (!taken) return;
     setStage(stage, 'done');
   };
   /** The stage opened down to every open item in it, the first of them in view. */

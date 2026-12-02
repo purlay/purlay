@@ -821,6 +821,19 @@ describe('what More does', () => {
     await clearToasts();
   });
 
+  test('Move under… sets a deeper place in by its indent, not by dots in its name (G0a audit B7c)', async () => {
+    const task = { ...ROW, id: id(16), number: 16, parentId: STAGE.id, depth: 2, title: 'Ölçüm' };
+    const { view } = await draw({ items: [STAGE, task, ROW], update: settles(ROW) });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    const under = view.getByRole('menuitem', { name: 'Ölçüm' });
+    expect(under.textContent).toBe('Ölçüm');
+    expect(under.className).toContain('pl-6');
+    expect(view.getByRole('menuitem', { name: 'Kira ve tadilat' }).className).not.toContain('pl-6');
+    await person().keyboard('{Escape}');
+    await clearToasts();
+  });
+
   test('a move the server refuses is never said as made: no Moved, no Undo, only the refusal (G0 M3)', async () => {
     const { view } = await draw({
       items: [STAGE, ROW],

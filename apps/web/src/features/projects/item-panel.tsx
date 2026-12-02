@@ -111,6 +111,9 @@ const subContentClasses =
 const subItemClasses =
   'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
 
+/** How far Move under sets a place in, by its level: 24 and 36, after a top place's 10. */
+const PLACE_INDENT: Readonly<Record<number, string>> = { 2: 'pl-6', 3: 'pl-9' };
+
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {
   const chain: SnapshotItem[] = [];
@@ -1499,14 +1502,13 @@ const ItemPanel = ({
                 {parents.map((each) => (
                   <RadixMenu.Item
                     key={each.id}
-                    className={subItemClasses}
+                    // A deeper place is set in, as the List sets it, not marked with dots in its name.
+                    className={cn(subItemClasses, PLACE_INDENT[each.depth])}
                     onSelect={() => {
                       if (each.id !== row.parentId) moveUnder(row, each);
                     }}
                   >
-                    <span className="min-w-0 flex-1 truncate">
-                      {`${'· '.repeat(each.depth - 1)}${each.title}`}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate">{each.title}</span>
                     {each.id === row.parentId && (
                       <WorkGlyph name="check" className="ml-auto text-accent-text" />
                     )}

@@ -111,6 +111,24 @@ export const noContainerWords = (
         type: locale.startsWith('en') ? type.name.toLocaleLowerCase('en') : type.name,
       });
 
+/**
+ * The project's current stage, by the rule the Overview and the header follow (`projectHealth`'s `currentStageOf`): of its open
+ * stages at the top, the one due first, the first made on a tie (the number says which); with none dated, the first made. Where
+ * New item puts a task (G0c UX-H4).
+ */
+export const currentStageOf = (
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+): SnapshotItem | undefined => {
+  const open = items.filter(
+    (item) => item.parentId === null && item.state === 'open' && isContainer(project, item),
+  );
+  const dated = open.filter((stage) => stage.dueOn !== null);
+  return (dated.length > 0 ? dated : open).toSorted((a, b) =>
+    a.dueOn !== b.dueOn ? ((a.dueOn ?? '') < (b.dueOn ?? '') ? -1 : 1) : a.number - b.number,
+  )[0];
+};
+
 /** Whether an item is a container — a stage, an epic, a milestone: a gate only the lead or an admin closes. */
 export const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
   project.types.find((type) => type.id === item.typeId)?.contains === true;

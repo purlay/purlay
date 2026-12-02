@@ -34,7 +34,7 @@ import {
   WorkMenuLabel,
   WorkMenuSeparator,
 } from '../parts/work-menu';
-import { isContainer } from '../project-work';
+import { currentStageOf, isContainer } from '../project-work';
 import { useProjectsApi } from '../projects-api';
 import { useNewTitle } from '../item-change';
 import { FieldError } from '../parts/work-field';
@@ -224,6 +224,8 @@ const AddCard = ({
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
   const reasonId = useId();
+  // A card lands in the project's current stage, as New item's task does (G0c).
+  const stage = currentStageOf(work.project, work.allItems ?? work.items);
   // How many of its cards are on their way: the line stays open to the next title meanwhile.
   const [saving, setSaving] = useState(0);
   const said = title.reason !== null;
@@ -244,6 +246,7 @@ const AddCard = ({
               title: asked,
               projectId: work.project.id,
               statusId: status.id,
+              ...(stage === undefined ? {} : { parentId: stage.id }),
             })
             .then(async () => {
               await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });

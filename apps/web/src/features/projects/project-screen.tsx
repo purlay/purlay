@@ -67,6 +67,7 @@ import {
 import { NoProjectHead } from './no-project-head';
 import {
   addContainerWords,
+  currentStageOf,
   isWork,
   itemsShown,
   overdueCountOf,
@@ -303,6 +304,7 @@ const ProjectHeader = memo(function ProjectHeader({
  */
 const NewItem = ({
   projectId,
+  stage,
   types,
   typeId,
   onType,
@@ -310,6 +312,8 @@ const NewItem = ({
 }: {
   /** None for an item in no project, which is sent with no project and no type. */
   readonly projectId: string | null;
+  /** The current stage, where a task is put (G0c UX-H4); none in a project without an open stage. */
+  readonly stage: SnapshotItem | undefined;
   /** The types the person may make here, in the project's order. */
   readonly types: ProjectDetail['types'];
   readonly typeId: string;
@@ -329,6 +333,8 @@ const NewItem = ({
   const input = useRef<HTMLInputElement>(null);
   const type = types.find((each) => each.id === typeId);
   const glyph = type?.contains === true ? 'flag' : 'task';
+  // A stage goes at the top; anything else into the current stage, said at the row's end.
+  const into = type?.contains === true ? undefined : stage;
   const said = title.reason !== null;
   return (
     <div className="mt-4">
@@ -345,7 +351,14 @@ const NewItem = ({
           api
             .createWorkItem(
               workspace.id,
-              projectId === null ? { title: asked } : { title: asked, projectId, typeId },
+              projectId === null
+                ? { title: asked }
+                : {
+                    title: asked,
+                    projectId,
+                    typeId,
+                    ...(into === undefined ? {} : { parentId: into.id }),
+                  },
             )
             .then(async () => {
               await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
@@ -418,6 +431,11 @@ const NewItem = ({
             className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
           />
         </label>
+        {into === undefined ? null : (
+          <span className="max-w-1/3 shrink-0 truncate pr-3 text-fine-loose text-ink-tertiary">
+            {t('projects.work.newItem.inStage', { stage: into.title })}
+          </span>
+        )}
       </form>
       {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
     </div>
@@ -754,6 +772,10 @@ const WorkScreen = ({
   // What the header and the views' bar are given is kept the same while it is, so a status change at 5 000 items, which changes
   // the items and nothing they show, does not draw them again (D-369).
   const assigneeIds = useAssigneeIds(allItems ?? NO_ITEMS);
+  const currentStage = useMemo(
+    () => (shape === undefined ? undefined : currentStageOf(shape, allItems ?? NO_ITEMS)),
+    [shape, allItems],
+  );
   const progress = useMemo(
     () => (shape === undefined ? { done: 0, total: 0 } : progressOf(shape, allItems ?? NO_ITEMS)),
     [shape, allItems],
@@ -925,6 +947,7 @@ const WorkScreen = ({
         {adding !== null && rights.edit && (
           <NewItem
             projectId={noProject ? null : projectId}
+            stage={noProject ? undefined : currentStage}
             types={addTypes}
             typeId={adding}
             onType={setAdding}

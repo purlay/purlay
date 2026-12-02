@@ -666,7 +666,11 @@ describe('New item and Add stage', () => {
       'Boya{Enter}',
     );
     await settle();
-    expect(world.created).toEqual([{ title: 'Boya', projectId: PROJECT_ID, typeId: TASK }]);
+    // A task lands in the current stage, the open one due first, and the row says where (G0c UX-H4).
+    expect(within(world.main()).getByText('In “Hazırlık”')).toBeDefined();
+    expect(world.created).toEqual([
+      { title: 'Boya', projectId: PROJECT_ID, typeId: TASK, parentId: id(2) },
+    ]);
     expect(within(world.main()).queryByRole('button', { name: 'Add stage' })).toBeNull();
     // Nor is a stage closed by a member: the server would refuse it.
     expect(

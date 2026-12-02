@@ -288,12 +288,14 @@ describe('the board', () => {
 
   test('what is typed while a card saves is kept, and sent with the next Enter (G0c CO-P1)', async () => {
     const made: string[] = [];
+    const parents: (string | undefined)[] = [];
     const answers: (() => void)[] = [];
     const { view } = await draw(
       {},
       {
         createWorkItem: (_workspace, input) => {
           made.push(input.title);
+          parents.push(input.parentId);
           return new Promise((resolve) =>
             answers.push(() => {
               resolve({ title: input.title } as Awaited<ReturnType<Api['createWorkItem']>>);
@@ -310,6 +312,8 @@ describe('the board', () => {
     await person().keyboard('{Enter}November');
     await settle();
     expect(made).toEqual(['Teklif', 'Kilo']);
+    // A card lands in the current stage, as New item does, not loose at the project's top (G0c CO-P1).
+    expect(parents).toEqual([id(1), id(1)]);
     await act(async () => {
       for (const answer of answers) answer();
       await Promise.resolve();

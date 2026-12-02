@@ -2268,6 +2268,7 @@ export const en = {
   'projects.work.deleteSub': { one: '{count} sub-item', other: '{count} sub-items' },
   'projects.work.deleteFailed': 'The project was not deleted.',
   'projects.work.archiveFailed': 'The project was not changed.',
+  'projects.work.newItem.inStage': 'In “{stage}”',
   'projects.work.newItem.placeholder': 'Add an item and press Enter',
   'projects.head.crumbActive': 'Active',
   'projects.head.crumbArchived': 'Archived',

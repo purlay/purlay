@@ -2235,6 +2235,7 @@ export const tr = {
   'projects.work.deleteSub': { other: '{count} alt iş' },
   'projects.work.deleteFailed': 'Proje silinmedi.',
   'projects.work.archiveFailed': 'Proje değiştirilmedi.',
+  'projects.work.newItem.inStage': '“{stage}” içinde',
   'projects.work.newItem.placeholder': 'Bir iş yazın ve Enter’a basın',
   'projects.head.crumbActive': 'Etkin',
   'projects.head.crumbArchived': 'Arşivlenmiş',

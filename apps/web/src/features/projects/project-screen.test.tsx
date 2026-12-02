@@ -326,9 +326,26 @@ describe('the head', () => {
     expect(world.main().textContent).toContain('Ayşe Yılmaz');
     expect(world.main().textContent).toContain('Hazırlık');
     expect(main.getByRole('progressbar', { name: 'Progress' }).getAttribute('aria-valuenow')).toBe(
-      '20',
+      '25',
     );
     expect(document.title).toContain(PROJECT.name);
+    await leave(world);
+  });
+
+  test('its progress follows a status changed in the List, without reading the project again (G0c PM-9)', async () => {
+    const world = await open();
+    const progress = (): string | null =>
+      within(world.main())
+        .getByRole('progressbar', { name: 'Progress' })
+        .getAttribute('aria-valuenow');
+    // Of the four tasks and sub-tasks (stages are not counted), one is done.
+    expect(progress()).toBe('25');
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of Raf montajı/ }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    expect(progress()).toBe('50');
     await leave(world);
   });
 });

@@ -89,6 +89,32 @@ export const useAssigneeIds = (items: readonly SnapshotItem[]): readonly string[
   }, [items]);
 };
 
+/** How many of the project's tasks and sub-tasks are done, of how many: its stages and other containers are not counted. */
+export interface Progress {
+  readonly done: number;
+  readonly total: number;
+}
+
+/**
+ * The project's progress read from its items as the screen holds them, so a status changed in a view moves the header at once
+ * (G0c PM-9): the project's own counts are read once and were not read again after a change. The same rule as the server's
+ * `itemCounts`; the header is given the two numbers, so it is drawn again only when one of them changes.
+ */
+export const progressOf = (
+  project: Pick<ProjectDetail, 'types'>,
+  items: readonly SnapshotItem[],
+): Progress => {
+  const containers = new Set(project.types.filter((type) => type.contains).map((type) => type.id));
+  let total = 0;
+  let done = 0;
+  for (const item of items) {
+    if (containers.has(item.typeId)) continue;
+    total += 1;
+    if (item.state === 'done') done += 1;
+  }
+  return { done, total };
+};
+
 /** Up to four faces of the people with items in the project, then how many more. */
 const People = ({
   ids,
@@ -138,11 +164,14 @@ const People = ({
 
 export const ProjectHead = ({
   project,
+  progress: counts,
   assigneeIds,
   members,
   menu,
 }: {
   readonly project: ProjectDetail;
+  /** Its progress as its items are now (`progressOf`). */
+  readonly progress: Progress;
   /** The people with items in the project (`useAssigneeIds`), whose faces it draws. */
   readonly assigneeIds: readonly string[];
   readonly members: readonly WorkspaceMember[];
@@ -155,7 +184,6 @@ export const ProjectHead = ({
   const overview = useProjectOverview();
   const row = overview.data?.rows.find((each) => each.projectId === project.id);
   const lead = members.find((member) => member.user.id === project.leadId)?.user;
-  const counts = project.itemCounts;
   const progress = counts.total === 0 ? 0 : Math.round((counts.done / counts.total) * 100);
   return (
     <>

@@ -56,7 +56,7 @@ import {
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton } from './parts/work-button';
-import { ProjectHead, ViewRow, useAssigneeIds, type Toolbar } from './project-head';
+import { ProjectHead, ViewRow, progressOf, useAssigneeIds, type Toolbar } from './project-head';
 import { useProjectSnapshot } from './project-store';
 import {
   NO_PROJECT_ID,
@@ -163,6 +163,9 @@ const ProjectSkeleton = (): React.JSX.Element => {
 
 interface HeaderProps {
   readonly project: ProjectDetail;
+  /** How many of its tasks are done, of how many, as its items are now. */
+  readonly done: number;
+  readonly total: number;
   /** The people with items in the project, the same list while nobody's items changed hands. */
   readonly assigneeIds: readonly string[];
   readonly members: readonly WorkspaceMember[];
@@ -177,6 +180,8 @@ interface HeaderProps {
  */
 const ProjectHeader = memo(function ProjectHeader({
   project,
+  done,
+  total,
   assigneeIds,
   members,
   onEdit,
@@ -210,6 +215,7 @@ const ProjectHeader = memo(function ProjectHeader({
     <>
       <ProjectHead
         project={project}
+        progress={{ done, total }}
         assigneeIds={assigneeIds}
         members={members}
         menu={
@@ -746,6 +752,10 @@ const WorkScreen = ({
   // What the header and the views' bar are given is kept the same while it is, so a status change at 5 000 items, which changes
   // the items and nothing they show, does not draw them again (D-369).
   const assigneeIds = useAssigneeIds(allItems ?? NO_ITEMS);
+  const progress = useMemo(
+    () => (shape === undefined ? { done: 0, total: 0 } : progressOf(shape, allItems ?? NO_ITEMS)),
+    [shape, allItems],
+  );
   const editProject = useCallback((): void => {
     setEditing(true);
   }, []);
@@ -901,6 +911,8 @@ const WorkScreen = ({
         ) : (
           <ProjectHeader
             project={shape}
+            done={progress.done}
+            total={progress.total}
             assigneeIds={assigneeIds}
             members={people ?? NO_MEMBERS}
             onEdit={editProject}

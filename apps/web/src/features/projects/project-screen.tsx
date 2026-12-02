@@ -747,11 +747,16 @@ const WorkScreen = ({
 
   const View = componentOf<ProjectViewProps>(view);
   const addNew = taskType ?? addTypes[0];
+  // The empty project's words name the container its button adds: a stage, or the epic or milestone it has instead (G0a O16).
   const emptyBody = !rights.edit
-    ? 'projects.list.emptyBodyRead'
+    ? t('projects.list.emptyBodyRead')
     : containerType === undefined
-      ? 'projects.list.emptyBodyItems'
-      : 'projects.list.emptyBody';
+      ? t('projects.list.emptyBodyItems')
+      : containerType.glyph === 'stage'
+        ? t('projects.list.emptyBody')
+        : t('projects.list.emptyBodyContainer', {
+            type: containerType.name.toLocaleLowerCase(locale),
+          });
   const addContainerLabel =
     containerType === undefined ? null : addContainerWords(t, locale, containerType);
 
@@ -854,7 +859,7 @@ const WorkScreen = ({
                   ? t('projects.items.empty.all')
                   : t('projects.list.emptyTitle', { name: shape.name })
               }
-              body={t(noProject && rights.edit ? 'projects.none.emptyBody' : emptyBody)}
+              body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
               {...(addNew === undefined
                 ? {}
                 : {

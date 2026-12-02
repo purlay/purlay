@@ -2337,6 +2337,8 @@ export const tr = {
   'projects.work.newItem.type': 'Yeni işin türü',
   'projects.work.addStage': 'Aşama ekle',
   'projects.work.addContainer': '{type} ekle',
+  'projects.list.emptyBodyContainer':
+    'İlk işi ya da işleri altında toplayacak bir {type} ekleyin. Bir şeyin son tarihi olunca gidişat görünür.',
   'projects.list.emptyBodyItems': 'İlk işi ekleyin. Bir şeyin son tarihi olunca gidişat görünür.',
   'projects.list.emptyBodyRead':
     'Henüz bir şey eklenmedi. Projenin üyeleri iş ekledikçe burada görünür.',

@@ -681,6 +681,12 @@ describe('New item and Add stage', () => {
     };
     const world = await open({ project: epics, items: [] });
     expect(within(world.main()).getByRole('button', { name: 'Add epic' })).toBeDefined();
+    // Its words name what the button adds, never a stage it has not got (G0a O16).
+    expect(
+      within(world.main()).getByText(
+        'Add the first item, or one epic to group items under. Health shows once something has a due date.',
+      ),
+    ).toBeDefined();
     await leave(world);
   });
 

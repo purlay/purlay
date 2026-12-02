@@ -2379,6 +2379,8 @@ export const en = {
   'projects.work.newItem.type': 'Type of the new item',
   'projects.work.addStage': 'Add stage',
   'projects.work.addContainer': 'Add {type}',
+  'projects.list.emptyBodyContainer':
+    'Add the first item, or one {type} to group items under. Health shows once something has a due date.',
   'projects.list.emptyBodyItems': 'Add the first item. Health shows once something has a due date.',
   'projects.list.emptyBodyRead':
     'Nothing has been added yet. Items show here as the project’s members add them.',

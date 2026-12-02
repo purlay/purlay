@@ -650,12 +650,11 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     send: (item: SnapshotItem) => Promise<boolean>,
   ): Promise<boolean> => {
     for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
-      const started = Date.now();
+      // The next batch's turn, counted from this one's start.
+      const turn = new Promise((resolve) => window.setTimeout(resolve, BATCH_EVERY_MS));
       const taken = await Promise.all(items.slice(at, at + WRITES_PER_BATCH).map(send));
       if (taken.includes(false)) return false;
-      const left = BATCH_EVERY_MS - (Date.now() - started);
-      if (at + WRITES_PER_BATCH < items.length && left > 0)
-        await new Promise((resolve) => window.setTimeout(resolve, left));
+      if (at + WRITES_PER_BATCH < items.length) await turn;
     }
     return true;
   };

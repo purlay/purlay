@@ -320,7 +320,7 @@
   --table-head: #ffffff;
   --table-group: #ffffff;
   --table-hover: #f4f4f5;
-  --table-selected: #e6eefd;
+  --table-selected: #dde7fc;
   --table-border: rgba(28, 28, 52, 0.15);
   --table-divider: rgba(28, 28, 52, 0.11);
   --table-danger-text: #b91c1c;
@@ -385,7 +385,7 @@
   --surface-well: #f4f4f5;
   --progress-track: #e4e4e9;
   --field: #f7f7f8;
-  --table-selected-hover: #dce6fc;
+  --table-selected-hover: #d8e3fc;
   --ink-secondary: #45454d;
   --ink-tertiary: #63636e;
   --ink-faint: #8a8a94;

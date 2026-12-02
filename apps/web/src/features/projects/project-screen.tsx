@@ -438,6 +438,8 @@ const WorkScreen = ({
   const [said, setSaid] = useState('');
   const focusItem = useRef<((itemId: string) => void) | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
+  const offlineNotes = useRef(new Set<string>());
   useEffect(() => {
     const held = timers.current;
     return (): void => {
@@ -454,6 +456,7 @@ const WorkScreen = ({
 
   const note = useCallback(
     (itemId: string, words: string | null, refused = false, more?: string): void => {
+      offlineNotes.current.delete(itemId);
       const held = timers.current.get(itemId);
       if (held !== undefined) clearTimeout(held);
       setNotes((was) => {
@@ -476,6 +479,17 @@ const WorkScreen = ({
     },
     [],
   );
+
+  useEffect(() => {
+    const back = (): void => {
+      for (const itemId of offlineNotes.current) note(itemId, null);
+      offlineNotes.current.clear();
+    };
+    window.addEventListener('online', back);
+    return (): void => {
+      window.removeEventListener('online', back);
+    };
+  }, [note]);
 
   const startMoveBack = useCallback((itemId: string): void => {
     setMovingBack((was) => new Set(was).add(itemId));
@@ -530,6 +544,8 @@ const WorkScreen = ({
             item,
           );
           note(item.id, words, true, more ?? undefined);
+          if (failureKey(codeOf(outcome.failure)) === 'failure.network')
+            offlineNotes.current.add(item.id);
         } else if (outcome.kind === 'conflict') {
           // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again;
           // one that did is left as theirs, and said beside the row.

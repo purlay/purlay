@@ -772,6 +772,31 @@ describe('a stage that cannot close', () => {
   });
 });
 
+describe('a change lost to the connection (G0a B6)', () => {
+  test('is said beside its row while offline, and the words go when the connection comes back', async () => {
+    const world = await open({
+      over: { updateWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },
+    });
+    const row = rowOf(world, 'Raf montajı');
+    await person().click(within(row).getByRole('button', { name: /^Status of Raf montajı/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
+    await settle();
+    fireEvent.animationEnd(must(rowOf(world, 'Raf montajı').firstElementChild));
+    await settle();
+    expect(rowOf(world, 'Raf montajı').textContent).toContain(
+      'Check your connection and try again.',
+    );
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await settle();
+    expect(rowOf(world, 'Raf montajı').textContent).not.toContain(
+      'Check your connection and try again.',
+    );
+    await leave(world);
+  });
+});
+
 describe('a closed stage, and closing one (G0 M1)', () => {
   const closed = ITEMS.map((each) =>
     each.id === id(2) ? { ...each, state: 'done' as const, statusId: DONE } : each,

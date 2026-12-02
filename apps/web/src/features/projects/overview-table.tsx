@@ -23,7 +23,7 @@ import { Link, useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
-import { HEALTHS, HEALTH_WORD, type Health } from './health';
+import { HEALTH_WORD, type Health } from './health';
 import { dueWords, noWorkWord, reasonIsQuiet, reasonWords, shortDay } from './health-words';
 import { useDensity } from './parts/density';
 import { Face } from './parts/face';
@@ -36,10 +36,19 @@ import { useToday } from './today';
 
 const HEALTH_PARAM = 'health';
 
-/** The health an address filters by, or null for all of them; anything else is all of them. */
-export const healthIn = (search: string): Health | null => {
+/**
+ * The table's groups: the four healths, and the projects with no work yet apart from them, after On track. A project with
+ * nothing to do is not on track, though the health function calls it so: it is neither counted under On track nor filtered
+ * by it (G0 minor 13), and its own pill already says "No items yet".
+ */
+type Group = Health | 'empty';
+const GROUPS: readonly Group[] = ['late', 'at_risk', 'on_track', 'empty', 'done'];
+const groupOf = (row: OverviewRow): Group => (noWorkWord(row) === null ? row.health : 'empty');
+
+/** The group an address filters by (a health, or `empty` for no work yet), or null for all of them; anything else is all. */
+export const healthIn = (search: string): Group | null => {
   const named = new URLSearchParams(search).get(HEALTH_PARAM);
-  return HEALTHS.find((health) => health === named) ?? null;
+  return GROUPS.find((group) => group === named) ?? null;
 };
 
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
@@ -279,26 +288,20 @@ const COLUMNS = [
 ] as const;
 
 /**
- * The table's groups: the four healths, and the projects with no work yet apart from them, after On track. A project with
- * nothing to do is not on track, though the health function calls it so: it is neither counted under On track nor filtered
- * by it (G0 minor 13), and its own pill already says "No items yet".
+ * The health counts as the table's filters, All before them, as tabs over the table: the chosen one underlined. No work yet has
+ * its tab while a project has none (or the address asks for it), so the tabs always add up to All (G0a).
  */
-type Group = Health | 'empty';
-const GROUPS: readonly Group[] = ['late', 'at_risk', 'on_track', 'empty', 'done'];
-const groupOf = (row: OverviewRow): Group => (noWorkWord(row) === null ? row.health : 'empty');
-
-/** The four health counts as the table's filters, All before them, as tabs over the table: the chosen one underlined. */
 const HealthFilter = ({
   rows,
   chosen,
   onChoose,
 }: {
   readonly rows: readonly OverviewRow[];
-  readonly chosen: Health | null;
-  readonly onChoose: (health: Health | null) => void;
+  readonly chosen: Group | null;
+  readonly onChoose: (group: Group | null) => void;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
-  const choice = (value: Health | null, label: string, count: number): React.JSX.Element => {
+  const choice = (value: Group | null, label: string, count: number): React.JSX.Element => {
     const pressed = chosen === value;
     return (
       <button
@@ -347,13 +350,15 @@ const HealthFilter = ({
       className="mt-6 flex gap-1 overflow-x-auto border-b-hairline border-table-divider"
     >
       {choice(null, t('projects.overview.filter.all'), rows.length)}
-      {HEALTHS.map((health) =>
-        choice(
-          health,
-          t(HEALTH_WORD[health]),
-          rows.filter((row) => groupOf(row) === health).length,
-        ),
-      )}
+      {GROUPS.map((group) => {
+        const count = rows.filter((row) => groupOf(row) === group).length;
+        if (group === 'empty' && count === 0 && chosen !== 'empty') return null;
+        return choice(
+          group,
+          t(group === 'empty' ? 'projects.overview.group.noWork' : HEALTH_WORD[group]),
+          count,
+        );
+      })}
     </div>
   );
 };
@@ -362,8 +367,9 @@ const FILTER_EMPTY = {
   late: 'projects.overview.filter.empty.late',
   at_risk: 'projects.overview.filter.empty.atRisk',
   on_track: 'projects.overview.filter.empty.onTrack',
+  empty: 'projects.overview.filter.empty.noWork',
   done: 'projects.overview.filter.empty.done',
-} as const satisfies Readonly<Record<Health, string>>;
+} as const satisfies Readonly<Record<Group, string>>;
 
 /** A group's heading: a chevron that turns, and the health's pill with its count. */
 const GroupToggle = ({
@@ -458,7 +464,7 @@ const OverviewTable = ({
     row?.focus();
   }, [openedId, focusOpened]);
 
-  const choose = (health: Health | null): void => {
+  const choose = (health: Group | null): void => {
     const params = new URLSearchParams(search);
     if (health === null) params.delete(HEALTH_PARAM);
     else params.set(HEALTH_PARAM, health);

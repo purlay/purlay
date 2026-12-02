@@ -2001,6 +2001,7 @@ export const en = {
   'projects.overview.filter.empty.atRisk': 'No project is at risk.',
   'projects.overview.filter.empty.onTrack': 'No project is on track.',
   'projects.overview.filter.empty.done': 'No project is done yet.',
+  'projects.overview.filter.empty.noWork': 'Every project has work.',
   'projects.overview.column.project': 'Project',
   'projects.overview.column.health': 'Health',
   'projects.overview.column.due': 'Due',

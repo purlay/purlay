@@ -394,6 +394,15 @@ describe('the health counts are the table’s filters', () => {
     await person().click(filter(view, /^On track/));
     await settle();
     expect(namesOf(view)).toEqual(['Anket']);
+    // Its own tab, so the tabs add up to All and every project is a tab away (G0a).
+    const tabs = ['Late', 'At risk', 'On track', 'No work yet', 'Done'].map((name) =>
+      Number(/\d+$/.exec(filter(view, new RegExp(`^${name}`)).textContent)?.[0]),
+    );
+    expect(tabs.reduce((sum, count) => sum + count, 0)).toBe(7);
+    await person().click(filter(view, /^No work yet/));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?health=empty');
+    expect(namesOf(view)).toHaveLength(tabs[3] ?? 0);
   });
 
   test('a health with no project says so in place of an empty table', async () => {
@@ -414,6 +423,7 @@ describe('the health counts are the table’s filters', () => {
     expect(healthIn('?health=at_risk')).toBe('at_risk');
     expect(healthIn('?health=on_track')).toBe('on_track');
     expect(healthIn('?health=done')).toBe('done');
+    expect(healthIn('?health=empty')).toBe('empty');
     expect(healthIn('?health=red')).toBeNull();
     expect(healthIn('')).toBeNull();
   });

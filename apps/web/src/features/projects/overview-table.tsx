@@ -153,6 +153,8 @@ const ProjectRow = ({
           params={{ slug: workspace.slug, projectId: row.projectId }}
           tabIndex={-1}
           data-project-name=""
+          // The name flies to its place in the dashboard and back (the Overview's switch, View Transitions).
+          style={{ viewTransitionName: `vt-${row.projectId}` }}
           className="line-clamp-2 text-row font-medium text-ink"
         >
           {row.name}

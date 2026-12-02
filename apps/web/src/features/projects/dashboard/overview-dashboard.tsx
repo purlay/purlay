@@ -10,7 +10,7 @@
  *
  * A chunk of its own: only the Overview's Dashboard view asks for it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { OverviewRow, User } from '@purlay/types';
 import { addDays } from '@purlay/types';
 import { useMembers } from '../../../data/queries';
@@ -114,22 +114,23 @@ const OverviewDashboard = ({
   const joined = useMemo(() => joinRows(rows, query.data), [rows, query.data]);
   const copy = useWorkCopier();
 
-  // The load moment: on the first answer, and on a change of the trend range; never on a filter.
-  const [anim, setAnim] = useState(false);
+  // The load moment: on the first answer, and on a change of the trend range; never on a filter. It is on from the first
+  // painted frame of the answer (never a frame of finished charts first), and off once its draw-ins have run.
+  const [anim, setAnim] = useState(true);
   const loaded = query.data !== undefined;
-  const lastTrend = useRef<TrendWeeks | null>(null);
   useEffect(() => {
-    if (!loaded) return;
-    if (lastTrend.current === state.trend) return;
-    lastTrend.current = state.trend;
-    setAnim(true);
+    if (!loaded || !anim) return;
     const timer = setTimeout(() => {
       setAnim(false);
     }, LOAD_MOMENT_MS);
     return (): void => {
       clearTimeout(timer);
     };
-  }, [loaded, state.trend]);
+  }, [loaded, anim]);
+  const changeTrend = (weeks: TrendWeeks): void => {
+    setAnim(true);
+    setParams({ [PARAM.trend]: String(weeks) });
+  };
 
   const storeKey = `purlay.projects.review.${workspace.id}.${since}`;
   const [notes, setNotes] = useState<Record<string, string>>(() =>
@@ -381,7 +382,7 @@ const OverviewDashboard = ({
               key={weeks}
               checked={state.trend === weeks}
               onSelect={() => {
-                setParams({ [PARAM.trend]: String(weeks) });
+                changeTrend(weeks);
               }}
             >
               {t('projects.dashboard.trend.last', { count: weeks })}
@@ -485,7 +486,7 @@ const OverviewDashboard = ({
             <Icon name="user" />
           </span>
           <div>
-            <h4>{t('projects.dashboard.leadsNone', { name: nameOf(state.lead) })}</h4>
+            <h2>{t('projects.dashboard.leadsNone', { name: nameOf(state.lead) })}</h2>
             <p>{t('projects.dashboard.leadsNoneBody')}</p>
             <WorkButton
               tier="primary"
@@ -540,7 +541,7 @@ const OverviewDashboard = ({
             <BurnUpWidget
               weeks={state.trend}
               onWeeks={(weeks) => {
-                setParams({ [PARAM.trend]: String(weeks) });
+                changeTrend(weeks);
               }}
             />
           ) : null}

@@ -77,7 +77,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
               <Icon name="check" />
             </span>
             <div>
-              <h4>{t('projects.dashboard.review.emptyTitle')}</h4>
+              <h2>{t('projects.dashboard.review.emptyTitle')}</h2>
               <p>{t('projects.dashboard.review.emptyBody')}</p>
             </div>
           </div>

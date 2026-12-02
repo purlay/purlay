@@ -192,7 +192,7 @@ export const DrillSheet = ({
       <div
         ref={list}
         data-d="drill-list"
-        role="list"
+        role="group"
         aria-labelledby="drill-title"
         aria-busy={query.isPending && open !== null}
         onScroll={(event) => {
@@ -230,9 +230,6 @@ export const DrillSheet = ({
                 <button
                   key={item.id}
                   type="button"
-                  role="listitem"
-                  aria-posinset={index + 1}
-                  aria-setsize={items.length}
                   data-d="drow"
                   style={{ top: index * ROW_HEIGHT }}
                   onClick={() => {

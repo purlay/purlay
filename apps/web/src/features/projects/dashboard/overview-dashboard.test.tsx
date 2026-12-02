@@ -13,6 +13,7 @@ import type {
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
+import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { IDS, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -166,6 +167,19 @@ describe('the dashboard', () => {
     expect(within(week).getByText('2')).toBeTruthy();
     const status = part(view, '#w-status');
     expect(within(status).getByText('7 open')).toBeTruthy();
+  });
+
+  test('has no accessibility violations, the drill list open too', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboardItems: () => Promise.resolve({ data: [], nextCursor: null, people: [] }),
+      }),
+    );
+    await expectNoAxeViolations(view.getByRole('main'));
+    fireEvent.click(within(part(view, '#w-heat')).getByRole('button', { name: /No due date/ }));
+    await settle();
+    await expectNoAxeViolations(view.getByRole('main'));
   });
 
   test('the widgets whose data arrives later say so, with their milestone, and draw no numbers', async () => {

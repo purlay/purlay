@@ -249,8 +249,6 @@ export const ThisWeek = (): React.JSX.Element => {
                     }}
                   >
                     <span data-d="tr" aria-hidden="true">
-                      <Glyph health={group.kind === 'late' ? 'at_risk' : 'on_track'} />
-                      <Icon name="chevron-right" />
                       <Glyph health={group.kind} />
                     </span>
                     <span data-d="nm">

@@ -2084,7 +2084,7 @@
     color: var(--pill-red-ink);
     flex: none;
   }
-  & [data-d~='w-err'] h4 {
+  & [data-d~='w-err'] :is(h2, h3, h4) {
     margin: 0;
     font-size: var(--text-row-size);
     font-weight: var(--weight-semibold);
@@ -2111,7 +2111,7 @@
     color: var(--pill-green-ink);
     flex: none;
   }
-  & [data-d~='calm'] h4 {
+  & [data-d~='calm'] :is(h2, h3, h4) {
     margin: 0;
     font-size: var(--text-workspace-size);
     font-weight: var(--weight-semibold);
@@ -3239,7 +3239,7 @@
     place-items: center;
     color: var(--ink-tertiary);
   }
-  & [data-d~='nt'] h4 {
+  & [data-d~='nt'] :is(h2, h3, h4) {
     margin: 0;
     font-size: var(--text-row-size);
     font-weight: var(--weight-semibold);
@@ -3248,7 +3248,7 @@
     gap: var(--space-2);
     flex-wrap: wrap;
   }
-  & [data-d~='nt'] h4 [data-d~='ms'] {
+  & [data-d~='nt'] :is(h2, h3, h4) [data-d~='ms'] {
     height: var(--space-5);
     padding: 0 var(--space-1-75);
     border-radius: var(--space-1-5);
@@ -3707,6 +3707,13 @@
     & [data-d~='kpis'][data-d~='four'] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+  }
+  /* A mark near the last days runs its label to the left of it, ending on its own day (the design's flip). */
+  & [data-d~='tl-ev'][data-d~='flip'] {
+    flex-direction: row-reverse;
+    justify-self: end;
+    margin-left: 0;
+    margin-right: calc(var(--space-1-5) * -1);
   }
   /* The design's small shared pieces the dashboard's parts use: a link, a progress bar, a key, the skeleton's lines. */
   & [data-d~='link'] {

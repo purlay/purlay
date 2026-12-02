@@ -203,11 +203,11 @@ export const NeedsAttention = (): React.JSX.Element => {
             <Icon name="check" />
           </span>
           <div>
-            <h4>
+            <h3>
               {calmFiltered
                 ? t('projects.dashboard.att.calmFilteredTitle')
                 : t('projects.dashboard.att.calmTitle')}
-            </h4>
+            </h3>
             <p>
               {calmFiltered
                 ? t('projects.dashboard.att.calmFilteredBody')
@@ -458,8 +458,6 @@ export const Changes = (): React.JSX.Element => {
                       to: t(HEALTH_WORD[move.kind]),
                     })}
                   >
-                    <Glyph health={move.kind === 'late' ? 'at_risk' : 'on_track'} />
-                    <Icon name="chevron-right" />
                     <Glyph health={move.kind} />
                   </span>
                   <span data-d="min0">

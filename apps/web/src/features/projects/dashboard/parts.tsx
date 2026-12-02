@@ -73,7 +73,8 @@ const COUNT_MS = 600;
  * again on a filter, since a count that moves on every click reads as a change (spec v1.5 §5).
  */
 const useCountUp = (target: number, run: boolean): number => {
-  const [shown, setShown] = useState(target);
+  // Under the load moment the first frame is already zero, so the count never shows its end before it starts.
+  const [shown, setShown] = useState(() => (run && !reducedMotion() ? 0 : target));
   const ran = useRef(false);
   useEffect(() => {
     if (!run || ran.current || reducedMotion() || typeof requestAnimationFrame !== 'function') {
@@ -263,10 +264,10 @@ export const NotTracked = ({
           <WorkGlyph name="clock" />
         </span>
         <div>
-          <h4>
+          <h3>
             {t('projects.dashboard.notTracked')}
             <span data-d="ms">{milestone}</span>
-          </h4>
+          </h3>
           <p>{body}</p>
           <WorkButton
             height="small"

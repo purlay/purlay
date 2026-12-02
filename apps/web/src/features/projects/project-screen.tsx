@@ -10,7 +10,17 @@
  *
  * A chunk of its own, loaded by the project's address; each view, the panel and the dialogs are chunks of theirs.
  */
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   itemKeyOf,
@@ -47,7 +57,7 @@ import {
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton } from './parts/work-button';
-import { ProjectHead, ViewRow } from './project-head';
+import { ProjectHead, ViewRow, useAssigneeIds, type Toolbar } from './project-head';
 import { useProjectSnapshot } from './project-store';
 import {
   NO_PROJECT_ID,
@@ -106,6 +116,9 @@ const NEXT_CHUNKS = [
 const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
 
 const ITEM_PARAM = 'item';
+/** No members yet, one array for every render, so what is memoised over them is not drawn again for nothing. */
+const NO_MEMBERS: readonly WorkspaceMember[] = [];
+const NO_ITEMS: readonly SnapshotItem[] = [];
 /** `?new=item`: open the add row (the palette's New item). */
 const NEW_PARAM = 'new';
 
@@ -150,13 +163,25 @@ const ProjectSkeleton = (): React.JSX.Element => {
 
 interface HeaderProps {
   readonly project: ProjectDetail;
-  readonly items: readonly SnapshotItem[];
+  /** The people with items in the project, the same list while nobody's items changed hands. */
+  readonly assigneeIds: readonly string[];
   readonly members: readonly WorkspaceMember[];
   readonly onEdit: () => void;
+  /** The project's items as they are now, read only when the delete asks what goes with the project. */
+  readonly itemsNow: () => readonly SnapshotItem[];
 }
 
-/** The project's head with its menu: edit, archive or bring back, and delete after asking with what goes with it. */
-const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.JSX.Element => {
+/**
+ * The project's head with its menu: edit, archive or bring back, and delete after asking with what goes with it. Memoised, and
+ * given no items: a status change at 5 000 items leaves it as it is (D-369).
+ */
+const ProjectHeader = memo(function ProjectHeader({
+  project,
+  assigneeIds,
+  members,
+  onEdit,
+  itemsNow,
+}: HeaderProps): React.JSX.Element {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
@@ -173,9 +198,9 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
   // so its words do not change under it.
   const counted = useRef<ReturnType<typeof workCountOf> | null>(null);
   const work = useMemo(() => {
-    if (asking) counted.current = workCountOf(project, items);
+    if (asking) counted.current = workCountOf(project, itemsNow());
     return counted.current;
-  }, [asking, project, items]);
+  }, [asking, project, itemsNow]);
 
   const refresh = async (): Promise<void> => {
     await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
@@ -185,7 +210,7 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
     <>
       <ProjectHead
         project={project}
-        items={items}
+        assigneeIds={assigneeIds}
         members={members}
         menu={
           // A guest sees the project and changes nothing in it: no menu to edit, archive or delete it.
@@ -258,7 +283,7 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
       />
     </>
   );
-};
+});
 
 /**
  * A new item at the project's top (approved design's add row, editing): a type, a title and Enter, the row appearing when the
@@ -712,6 +737,68 @@ const WorkScreen = ({
     if (was !== null) focusItem.current?.(was);
   }, [go, openId]);
 
+  // What the header and the views' bar are given is kept the same while it is, so a status change at 5 000 items, which changes
+  // the items and nothing they show, does not draw them again (D-369).
+  const assigneeIds = useAssigneeIds(allItems ?? NO_ITEMS);
+  const editProject = useCallback((): void => {
+    setEditing(true);
+  }, []);
+  const latestItems = useRef(allItems ?? NO_ITEMS);
+  latestItems.current = allItems ?? NO_ITEMS;
+  const itemsNow = useCallback((): readonly SnapshotItem[] => latestItems.current, []);
+  const onView = useCallback(
+    (chosen: 'list' | 'board'): void => {
+      go({ [VIEW_PARAM]: chosen === PROJECT_VIEWS[0].id ? null : chosen });
+    },
+    [go],
+  );
+  const newItemType = taskType ?? addTypes[0];
+  const staged = shape !== undefined && stageType(shape) !== undefined;
+  const empty = allItems?.length === 0;
+  const toolbar = useMemo(
+    (): Toolbar => ({
+      view: view.id === 'board' ? 'board' : 'list',
+      editable: rights.edit,
+      staged,
+      empty,
+      query,
+      onQuery: setQuery,
+      only,
+      overdueCount,
+      onOnly: (next): void => {
+        go({ [ONLY_PARAM]: next }, true);
+      },
+      grouping,
+      onGrouping: (next): void => {
+        go({ group: next }, true);
+      },
+      sort,
+      onSort: (next): void => {
+        go({ sort: next === 'created' ? null : next }, true);
+      },
+      ...(newItemType === undefined
+        ? {}
+        : {
+            onNewItem: (): void => {
+              setAdding(newItemType.id);
+            },
+          }),
+    }),
+    [
+      view.id,
+      rights.edit,
+      staged,
+      empty,
+      query,
+      only,
+      overdueCount,
+      grouping,
+      sort,
+      go,
+      newItemType,
+    ],
+  );
+
   const failure = project.error ?? snapshot.error;
   if (failure !== null && failureKey(codeOf(failure)) === 'failure.gone') {
     return (
@@ -762,7 +849,6 @@ const WorkScreen = ({
   }
 
   const View = componentOf<ProjectViewProps>(view);
-  const addNew = taskType ?? addTypes[0];
   // The empty project's words name the container its button adds: a stage, or the epic or milestone it has instead (G0a O16).
   const emptyBody = !rights.edit
     ? t('projects.list.emptyBodyRead')
@@ -806,46 +892,13 @@ const WorkScreen = ({
         ) : (
           <ProjectHeader
             project={shape}
-            items={allItems ?? []}
-            members={people ?? []}
-            onEdit={() => {
-              setEditing(true);
-            }}
+            assigneeIds={assigneeIds}
+            members={people ?? NO_MEMBERS}
+            onEdit={editProject}
+            itemsNow={itemsNow}
           />
         )}
-        <ViewRow
-          onView={(chosen) => {
-            go({ [VIEW_PARAM]: chosen === PROJECT_VIEWS[0].id ? null : chosen });
-          }}
-          toolbar={{
-            view: view.id === 'board' ? 'board' : 'list',
-            editable: rights.edit,
-            staged: stageType(shape) !== undefined,
-            empty: allItems?.length === 0,
-            query,
-            onQuery: setQuery,
-            only,
-            overdueCount,
-            onOnly: (next) => {
-              go({ [ONLY_PARAM]: next }, true);
-            },
-            grouping,
-            onGrouping: (next) => {
-              go({ group: next }, true);
-            },
-            sort,
-            onSort: (next) => {
-              go({ sort: next === 'created' ? null : next }, true);
-            },
-            ...(addNew === undefined
-              ? {}
-              : {
-                  onNewItem: (): void => {
-                    setAdding(addNew.id);
-                  },
-                }),
-          }}
-        />
+        <ViewRow onView={onView} toolbar={toolbar} />
         {adding !== null && rights.edit && (
           <NewItem
             projectId={noProject ? null : projectId}
@@ -876,7 +929,7 @@ const WorkScreen = ({
                   : t('projects.list.emptyTitle', { name: shape.name })
               }
               body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
-              {...(addNew === undefined
+              {...(newItemType === undefined
                 ? {}
                 : {
                     actions: (
@@ -885,7 +938,7 @@ const WorkScreen = ({
                           tier="primary"
                           glyph="plus"
                           onClick={() => {
-                            setAdding(addNew.id);
+                            setAdding(newItemType.id);
                           }}
                         >
                           {t('projects.toolbar.newItem')}

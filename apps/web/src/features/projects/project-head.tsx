@@ -6,7 +6,7 @@
  * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
  * M7 and is not drawn; Share copies the project's address, the only sharing there is.
  */
-import { useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
@@ -44,20 +44,15 @@ const assigneesOf = (items: readonly SnapshotItem[]): string[] => {
   return [...seen];
 };
 
-/** Up to four faces of the people with items in the project, then how many more. */
-const People = ({
-  items,
-  members,
-}: {
-  readonly items: readonly SnapshotItem[];
-  readonly members: readonly WorkspaceMember[];
-}): React.JSX.Element | null => {
-  const { t, format } = useI18n();
-  // Read on every change of an item at 5 000 items: one pass, the same list kept while nobody's items changed hands, so the
-  // faces are not looked up again for a status change (D-369).
+/**
+ * The ids of the people with items in the project, in the order their first item comes. Read on every change of an item at
+ * 5 000 items: one pass, and the same list kept while nobody's items changed hands, so the head that draws the faces is not
+ * drawn again for a status change (D-369).
+ */
+export const useAssigneeIds = (items: readonly SnapshotItem[]): readonly string[] => {
   const kept = useRef<readonly string[]>([]);
   const keptFrom = useRef<readonly SnapshotItem[]>([]);
-  const ids = useMemo(() => {
+  return useMemo(() => {
     const was = keptFrom.current;
     keptFrom.current = items;
     // Rows in the same places whose assignees all stayed: the list as it was, without a pass over every item.
@@ -77,6 +72,17 @@ const People = ({
     if (!same) kept.current = next;
     return kept.current;
   }, [items]);
+};
+
+/** Up to four faces of the people with items in the project, then how many more. */
+const People = ({
+  ids,
+  members,
+}: {
+  readonly ids: readonly string[];
+  readonly members: readonly WorkspaceMember[];
+}): React.JSX.Element | null => {
+  const { t, format } = useI18n();
   const people = useMemo(
     () =>
       ids.flatMap((id) => {
@@ -117,12 +123,13 @@ const People = ({
 
 export const ProjectHead = ({
   project,
-  items,
+  assigneeIds,
   members,
   menu,
 }: {
   readonly project: ProjectDetail;
-  readonly items: readonly SnapshotItem[];
+  /** The people with items in the project (`useAssigneeIds`), whose faces it draws. */
+  readonly assigneeIds: readonly string[];
   readonly members: readonly WorkspaceMember[];
   /** The project's own menu items (edit, archive, delete); none for a person who may change nothing. */
   readonly menu: React.ReactNode | null;
@@ -213,7 +220,7 @@ export const ProjectHead = ({
           </div>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <People items={items} members={members} />
+          <People ids={assigneeIds} members={members} />
           <Tooltip look="slip" side="bottom" content={t('projects.head.shareTip')}>
             <WorkButton
               glyph="link"
@@ -301,15 +308,89 @@ const groupWord = (grouping: TreeGrouping | null, staged: boolean): PlainKey =>
       : 'projects.work.group.none'
     : `projects.work.group.${grouping}`;
 
-export const ViewRow = ({
+/**
+ * The views' bar (memoised): drawn again when what it shows changes, never for a change of an item that leaves its toolbar
+ * as it was, as a status change does (D-369: its three menus and its tips were drawn again for every status change).
+ */
+export const ViewRow = memo(function ViewRow({
   toolbar,
   onView,
 }: {
   readonly toolbar: Toolbar;
   readonly onView: (view: 'list' | 'board') => void;
-}): React.JSX.Element => {
+}): React.JSX.Element {
   const { t, format } = useI18n();
   const list = toolbar.view === 'list';
+  const filterChoices = (
+    <>
+      <WorkMenuLabel>{t('projects.toolbar.filterLabel')}</WorkMenuLabel>
+      <WorkMenuChoice
+        checked={toolbar.only === 'mine'}
+        mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
+        onSelect={() => {
+          toolbar.onOnly(toolbar.only === 'mine' ? null : 'mine');
+        }}
+      >
+        {t('projects.toolbar.mine')}
+      </WorkMenuChoice>
+      <WorkMenuChoice
+        checked={toolbar.only === 'overdue'}
+        mark={<WorkGlyph name="calendar" className="text-ink-tertiary" />}
+        shortcut={format.number(toolbar.overdueCount)}
+        onSelect={() => {
+          toolbar.onOnly(toolbar.only === 'overdue' ? null : 'overdue');
+        }}
+      >
+        {t('projects.toolbar.overdue')}
+      </WorkMenuChoice>
+      {toolbar.only === null ? null : (
+        <>
+          <WorkMenuSeparator />
+          <WorkMenuItem
+            glyph="close"
+            onSelect={() => {
+              toolbar.onOnly(null);
+            }}
+          >
+            {t('projects.toolbar.clearFilter')}
+          </WorkMenuItem>
+        </>
+      )}
+    </>
+  );
+  const groupChoices = (
+    <>
+      <WorkMenuLabel>{t('projects.toolbar.groupLabel')}</WorkMenuLabel>
+      {GROUP_CHOICES.map((choice) => (
+        <WorkMenuChoice
+          key={choice.value ?? 'stage'}
+          checked={(toolbar.grouping ?? null) === choice.value}
+          mark={<WorkGlyph name={choice.glyph} className="text-ink-tertiary" />}
+          onSelect={() => {
+            toolbar.onGrouping(choice.value);
+          }}
+        >
+          {t(choice.value === null ? groupWord(null, toolbar.staged) : choice.label)}
+        </WorkMenuChoice>
+      ))}
+    </>
+  );
+  const sortChoices = (
+    <>
+      <WorkMenuLabel>{t('projects.toolbar.sortLabel')}</WorkMenuLabel>
+      {SORTS.map((sort) => (
+        <WorkMenuChoice
+          key={sort}
+          checked={toolbar.sort === sort}
+          onSelect={() => {
+            toolbar.onSort(sort);
+          }}
+        >
+          {t(`projects.work.sort.${sort}`)}
+        </WorkMenuChoice>
+      ))}
+    </>
+  );
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
       <div
@@ -394,39 +475,7 @@ export const ViewRow = ({
               </WorkButton>
             }
           >
-            <WorkMenuLabel>{t('projects.toolbar.filterLabel')}</WorkMenuLabel>
-            <WorkMenuChoice
-              checked={toolbar.only === 'mine'}
-              mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
-              onSelect={() => {
-                toolbar.onOnly(toolbar.only === 'mine' ? null : 'mine');
-              }}
-            >
-              {t('projects.toolbar.mine')}
-            </WorkMenuChoice>
-            <WorkMenuChoice
-              checked={toolbar.only === 'overdue'}
-              mark={<WorkGlyph name="calendar" className="text-ink-tertiary" />}
-              shortcut={format.number(toolbar.overdueCount)}
-              onSelect={() => {
-                toolbar.onOnly(toolbar.only === 'overdue' ? null : 'overdue');
-              }}
-            >
-              {t('projects.toolbar.overdue')}
-            </WorkMenuChoice>
-            {toolbar.only === null ? null : (
-              <>
-                <WorkMenuSeparator />
-                <WorkMenuItem
-                  glyph="close"
-                  onSelect={() => {
-                    toolbar.onOnly(null);
-                  }}
-                >
-                  {t('projects.toolbar.clearFilter')}
-                </WorkMenuItem>
-              </>
-            )}
+            {filterChoices}
           </WorkMenu>
         )}
         {toolbar.empty ? null : list ? (
@@ -443,19 +492,7 @@ export const ViewRow = ({
                 </WorkButton>
               }
             >
-              <WorkMenuLabel>{t('projects.toolbar.groupLabel')}</WorkMenuLabel>
-              {GROUP_CHOICES.map((choice) => (
-                <WorkMenuChoice
-                  key={choice.value ?? 'stage'}
-                  checked={(toolbar.grouping ?? null) === choice.value}
-                  mark={<WorkGlyph name={choice.glyph} className="text-ink-tertiary" />}
-                  onSelect={() => {
-                    toolbar.onGrouping(choice.value);
-                  }}
-                >
-                  {t(choice.value === null ? groupWord(null, toolbar.staged) : choice.label)}
-                </WorkMenuChoice>
-              ))}
+              {groupChoices}
             </WorkMenu>
             <WorkMenu
               align="end"
@@ -469,18 +506,7 @@ export const ViewRow = ({
                 </WorkButton>
               }
             >
-              <WorkMenuLabel>{t('projects.toolbar.sortLabel')}</WorkMenuLabel>
-              {SORTS.map((sort) => (
-                <WorkMenuChoice
-                  key={sort}
-                  checked={toolbar.sort === sort}
-                  onSelect={() => {
-                    toolbar.onSort(sort);
-                  }}
-                >
-                  {t(`projects.work.sort.${sort}`)}
-                </WorkMenuChoice>
-              ))}
+              {sortChoices}
             </WorkMenu>
             <DensitySwitch className="max-phone:hidden" />
           </>
@@ -499,4 +525,4 @@ export const ViewRow = ({
       </div>
     </div>
   );
-};
+});

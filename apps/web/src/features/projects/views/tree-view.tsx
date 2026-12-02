@@ -1310,8 +1310,7 @@ const RowBody = memo(function RowBody({
           <span aria-hidden="true" className="w-5 shrink-0" />
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-0-5">
-          {/* In a phone's windowed List, one line for the title and what stands beside it: the title gives way (G0c UX-H2). */}
-          <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap max-phone:[[data-windowed]_&]:flex-nowrap">
+          <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
             <WorkGlyph
               name="task"
               size={line.depth === 1 ? 'md' : 'sm'}
@@ -1372,13 +1371,20 @@ const RowBody = memo(function RowBody({
             ) : (
               !line.expanded &&
               line.overdueBelow > 0 && (
-                <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
+                // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
+                // line of its own, and a windowed row has room for two.
+                <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
                   {t('projects.work.overdueBelow', { count: line.overdueBelow })}
                 </span>
               )
             )}
           </span>
           <span className="hidden items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+            {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
+              <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
+                {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+              </span>
+            ) : null}
             {due === null ? null : (
               <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
                 {overdue

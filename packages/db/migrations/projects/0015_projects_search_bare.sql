@@ -19,7 +19,7 @@
 
 CREATE OR REPLACE FUNCTION purlay_fold_bare(value text) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
-    RETURN regexp_replace(normalize(purlay_fold(value), NFD), '[̀-ͯ]', '', 'g') COLLATE "C";
+    RETURN regexp_replace(normalize(purlay_fold(value), NFD), '[\u0300-\u036f]', '', 'g') COLLATE "C";
 
 DO $$
 DECLARE

@@ -2302,6 +2302,9 @@ export const tr = {
   'projects.list.closeStageOpen': {
     other: 'İçinde {count} iş hâlâ açık. Bir aşama ancak içindeki her şey bitince kapanır.',
   },
+  'projects.list.closeStageShow': 'Açık işleri göster',
+  'projects.list.closeStageMarkRest': 'Kalanları “{status}” yap ve kapat',
+  'projects.list.closeStageMoveRest': 'Açık işleri “{stage}” altına taşı ve kapat',
   'projects.list.stageClosed': '{stage} kapatıldı',
   'projects.list.stageReopened': '{stage} yeniden açıldı',
   'projects.list.addTo': '“{stage}” aşamasına iş ekle',

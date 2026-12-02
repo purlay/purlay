@@ -768,7 +768,13 @@ describe('New item and Add stage', () => {
 
 describe('a stage that cannot close', () => {
   test('says so under the stage: a bold line with the server’s count of open items, what to do, and a way to dismiss it', async () => {
+    // The screen held them done; somebody opened two again since, and the server says so.
     const world = await open({
+      items: ITEMS.map((each) =>
+        each.parentId === id(1) || each.parentId === id(4)
+          ? { ...each, state: 'done' as const, statusId: DONE }
+          : each,
+      ),
       over: {
         updateWorkItem: () =>
           Promise.reject(
@@ -876,19 +882,98 @@ describe('a closed stage, and closing one (G0 M1)', () => {
     await leave(world);
   });
 
-  test('closing asks first, naming how many items are still open; the close is said with Undo only when it is taken', async () => {
-    const world = await open();
+  test('closing a stage with nothing open asks, and the close is said once it is taken', async () => {
+    const finished = ITEMS.map((each) =>
+      each.parentId === id(1) || each.parentId === id(4)
+        ? { ...each, state: 'done' as const, statusId: DONE }
+        : each,
+    );
+    const world = await open({ items: finished });
     await person().click(
       within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
     );
     const dialog = await world.view.findByRole('dialog');
     expect(dialog.textContent).toContain('Close “Plan”?');
-    expect(dialog.textContent).toContain('2 items in it are still open.');
-    expect(world.updated).toEqual([]);
     await person().click(within(dialog).getByRole('button', { name: 'Close stage' }));
     await settle();
     expect(world.updated.map((each) => each.request.status)).toEqual([DONE]);
     expect(world.view.getByText('Closed Plan')).toBeDefined();
+    await leave(world);
+  });
+
+  test('with items still open it offers no close that must fail: it moves them to the next stage, then closes (G0c)', async () => {
+    const world = await open();
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    expect(dialog.getByText(/2 items in it are still open\./)).toBeDefined();
+    expect(dialog.queryByRole('button', { name: 'Close stage' })).toBeNull();
+    await person().click(dialog.getByRole('button', { name: 'Move them to “Hazırlık” and close' }));
+    await settle();
+    // The open task goes with its sub-task; the done one stays; then the stage closes.
+    expect(world.updated.map((each) => [each.itemId, each.request])).toEqual([
+      [id(4), { parentId: id(2), expectedUpdatedAt: WHEN }],
+      [id(1), { status: DONE, expectedUpdatedAt: WHEN }],
+    ]);
+    expect(world.view.getByText('Closed Plan')).toBeDefined();
+    await leave(world);
+  });
+
+  test('where the project has a way to be done without doing, it marks the rest so, deepest first, then closes (G0c)', async () => {
+    const NOT_NEEDED = id(803);
+    const project: ProjectDetail = {
+      ...PROJECT,
+      statuses: [
+        ...PROJECT.statuses,
+        {
+          id: NOT_NEEDED,
+          name: 'Not needed',
+          position: 3,
+          category: 'done',
+          tone: 'neutral',
+          glyph: 'check',
+        },
+      ],
+    };
+    const world = await open({ project });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    await person().click(
+      dialog.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
+    );
+    await settle();
+    expect(world.updated.map((each) => [each.itemId, each.request.status])).toEqual([
+      [id(5), NOT_NEEDED],
+      [id(4), NOT_NEEDED],
+      [id(1), DONE],
+    ]);
+    await leave(world);
+  });
+
+  test('Show open items lets the dialog go and opens the stage down to them (G0c)', async () => {
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    const world = await open();
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    const dialog = within(await world.view.findByRole('dialog'));
+    await person().click(dialog.getByRole('button', { name: 'Show open items' }));
+    await settle();
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    expect(rowOf(world, 'Açılış daveti')).toBeDefined();
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+
+  test('items in no stage are under a No stage heading of their own, not seemingly the last stage’s (G0c UX-H4)', async () => {
+    const world = await open({ items: [...ITEMS, item(9, { title: 'Serbest iş' })] });
+    const heading = within(world.main())
+      .getAllByRole('row')
+      .find((row) => row.textContent.startsWith('No stage'));
+    expect(heading?.textContent).toBe('No stage1');
     await leave(world);
   });
 

@@ -78,6 +78,7 @@ import { FieldError } from '../parts/work-field';
 import type { Note, ProjectViewProps, ProjectWork } from './project-views';
 import { Assignee, StatusMenu, lookOf, tokenPixels } from './row-parts';
 import { WorkConfirmDialog } from '../parts/work-dialog';
+import { CloseStageDialog } from './close-stage-dialog';
 
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
@@ -90,6 +91,8 @@ type Line =
       readonly count: number;
       readonly hue: Hue;
       readonly statusId: string | null;
+      /** A person's group draws a person; the heading of items in no stage draws nothing beside its words. */
+      readonly glyph: 'user' | null;
     }
   | ({ readonly kind: 'stage' } & TreeRow)
   | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow)
@@ -120,6 +123,10 @@ const linesOf = (
     const rows = flattenTree(tree, expanded, work.today);
     const lines: Line[] = [];
     let stage: SnapshotItem | null = null;
+    // Where the project has stages, the items in none sit under a heading of their own, so they are never read as the last
+    // stage's (G0c UX-H4): one heading for each run of them, counting the run.
+    const staged = tree.roots.some((root) => isContainer(work.project, root));
+    let loose: number | null = null;
     const closeStage = (): void => {
       // A closed stage takes nothing new: its add line is drawn only while it is open (G0 M1).
       if (stage !== null && adding && stage.state === 'open' && expanded.has(stage.id)) {
@@ -130,6 +137,23 @@ const linesOf = (
     rows.forEach((row, at) => {
       const container = row.level === 1 && isContainer(work.project, row.item);
       if (row.level === 1) closeStage();
+      if (row.level === 1 && (container || !staged)) loose = null;
+      if (row.level === 1 && !container && staged) {
+        if (loose === null) {
+          loose = lines.length;
+          lines.push({
+            kind: 'group',
+            key: `group:loose:${row.item.id}`,
+            title: words.noStage,
+            count: 0,
+            hue: 'neutral',
+            statusId: null,
+            glyph: null,
+          });
+        }
+        const heading = lines[loose];
+        if (heading?.kind === 'group') lines[loose] = { ...heading, count: heading.count + 1 };
+      }
       if (container) {
         lines.push({ kind: 'stage', ...row });
         stage = row.item;
@@ -199,6 +223,7 @@ const linesOf = (
       count: group.items.length,
       hue: grouping === 'status' && group.key !== null ? lookOf(work, group.key).hue : 'neutral',
       statusId: grouping === 'status' ? group.key : null,
+      glyph: grouping === 'status' ? null : 'user',
     },
     ...group.items.map((item, index): Line => ({
       kind: 'item',
@@ -518,6 +543,10 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     readonly stage: SnapshotItem;
     readonly open: number;
   } | null>(null);
+  // A project's second way of being done (its "Not needed"), the last of its done statuses after the first: what the rest of
+  // a stage can be marked with before it closes (G0c). The same rule the refusal's words follow (`refusalOf`).
+  const doneStatuses = work.project.statuses.filter((status) => status.category === 'done');
+  const restStatus = doneStatuses.length > 1 ? doneStatuses.at(-1) : undefined;
   /**
    * A stage closed or reopened (G0 M1): shown at once, said with its Undo once the server takes it — the gate is the lead's or
    * an admin's, so a refusal is said under the heading instead, and nothing claims it changed.
@@ -553,6 +582,81 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   };
   const reopen = (stage: SnapshotItem): void => {
     setStage(stage, 'open');
+  };
+  /** The stage after this one in the plan's order that is still open: where its open items can go. */
+  const nextStageOf = (stage: SnapshotItem): SnapshotItem | undefined => {
+    const stages = tree.roots.filter((root) => isContainer(work.project, root));
+    return stages.slice(stages.indexOf(stage) + 1).find((each) => each.state === 'open');
+  };
+  /** A change, as a promise of whether the server took it. */
+  const changed = (
+    item: SnapshotItem,
+    shown: Parameters<ProjectWork['change']>[1],
+    request: Parameters<ProjectWork['change']>[2],
+  ): Promise<boolean> =>
+    new Promise((resolve) => {
+      work.change(item, shown, request, (end) => {
+        resolve(end === 'accepted');
+      });
+    });
+  /** Every open item under the stage, at any depth, in the project as it is now (a filter hides none of them). */
+  const openUnderStage = (stage: SnapshotItem): SnapshotItem[] => {
+    const all = work.allItems ?? work.items;
+    const under = new Set([stage.id]);
+    const found: SnapshotItem[] = [];
+    // Parents come before their children in no order the snapshot promises: walked until nothing more is found.
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const item of all) {
+        if (item.parentId === null || under.has(item.id) || !under.has(item.parentId)) continue;
+        under.add(item.id);
+        grew = true;
+        if (item.state === 'open') found.push(item);
+      }
+    }
+    return found;
+  };
+  /**
+   * The rest marked with the project's second done status, deepest first (a task cannot be done while a sub-task under it is
+   * open), each level once the one below it is taken; then the stage closes. A refusal stops it, said beside its row.
+   */
+  const markRestAndClose = async (stage: SnapshotItem): Promise<void> => {
+    if (restStatus === undefined) return;
+    const open = openUnderStage(stage);
+    const depths = [...new Set(open.map((item) => item.depth))].toSorted((a, b) => b - a);
+    for (const depth of depths) {
+      const taken = await Promise.all(
+        open
+          .filter((item) => item.depth === depth)
+          .map((item) =>
+            changed(item, { statusId: restStatus.id, state: 'done' }, { status: restStatus.id }),
+          ),
+      );
+      if (taken.includes(false)) return;
+    }
+    setStage(stage, 'done');
+  };
+  /** Its open items one level under it moved to the next stage, with what is under them; then the stage closes. */
+  const moveRestAndClose = async (stage: SnapshotItem, next: SnapshotItem): Promise<void> => {
+    const open = openUnderStage(stage).filter((item) => item.parentId === stage.id);
+    const taken = await Promise.all(
+      open.map((item) => changed(item, { parentId: next.id }, { parentId: next.id })),
+    );
+    if (taken.includes(false)) return;
+    setStage(stage, 'done');
+  };
+  /** The stage opened down to every open item in it, the first of them in view. */
+  const showOpen = (stage: SnapshotItem): void => {
+    const open = openUnderStage(stage);
+    measure();
+    for (const id of new Set([stage.id, ...open.map((item) => item.parentId ?? stage.id)]))
+      toggle(id, true);
+    const first = open[0];
+    if (first !== undefined) {
+      window.requestAnimationFrame(() => {
+        work.focusItem.current?.(first.id);
+      });
+    }
   };
   const container = stageType(work.project);
   const addStageLabel = container === undefined ? '' : addContainerWords(t, locale, container);
@@ -701,10 +805,10 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                     )}
                   >
                     <span className={cn(pillLook(line.hue, 'group'), 'gap-1-75')}>
-                      {line.statusId === null ? (
-                        <WorkGlyph name="user" size="xs" />
-                      ) : (
+                      {line.statusId !== null ? (
                         <StatusGlyph shape={lookOf(work, line.statusId).shape} />
+                      ) : line.glyph === null ? null : (
+                        <WorkGlyph name={line.glyph} size="xs" />
                       )}
                       <span className="truncate">{line.title}</span>
                       <span className="tabular-nums">{format.number(line.count)}</span>
@@ -912,25 +1016,36 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           }}
         />
       )}
-      <WorkConfirmDialog
-        open={closing !== null}
-        onOpenChange={(open) => {
-          if (!open) setClosing(null);
-        }}
-        title={t('projects.list.closeStageTitle', { stage: closing?.stage.title ?? '' })}
-        description={
-          closing === null || closing.open === 0
-            ? t('projects.list.closeStageBody')
-            : t('projects.list.closeStageOpen', { count: closing.open })
-        }
-        confirmLabel={t('projects.list.closeStage')}
-        confirmGlyph="check"
-        tone="primary"
-        onConfirm={() => {
-          if (closing !== null) setStage(closing.stage, 'done');
-          setClosing(null);
-        }}
-      />
+      {closing === null ? null : (
+        <CloseStageDialog
+          choice={{
+            stage: closing.stage.title,
+            open: closing.open,
+            rest: restStatus?.name ?? null,
+            next: nextStageOf(closing.stage)?.title ?? null,
+          }}
+          onCancel={() => {
+            setClosing(null);
+          }}
+          onClose={() => {
+            setClosing(null);
+            setStage(closing.stage, 'done');
+          }}
+          onShow={() => {
+            setClosing(null);
+            showOpen(closing.stage);
+          }}
+          onMarkRest={() => {
+            setClosing(null);
+            void markRestAndClose(closing.stage);
+          }}
+          onMoveToNext={() => {
+            const next = nextStageOf(closing.stage);
+            setClosing(null);
+            if (next !== undefined) void moveRestAndClose(closing.stage, next);
+          }}
+        />
+      )}
       <WorkConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

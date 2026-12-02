@@ -748,6 +748,10 @@
   box-shadow: var(--shadow-title-focus-inset);
 }
 
+@utility shadow-title-error-inset {
+  box-shadow: var(--shadow-title-error-inset);
+}
+
 @utility shadow-pill-edge {
   box-shadow: var(--shadow-pill-edge);
 }

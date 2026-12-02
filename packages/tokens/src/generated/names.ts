@@ -225,6 +225,7 @@ export const shadowTokens = [
   'shadow-comment-focus',
   'shadow-title-focus',
   'shadow-title-focus-inset',
+  'shadow-title-error-inset',
   'shadow-pill-edge',
   'shadow-pill-hover',
 ] as const;

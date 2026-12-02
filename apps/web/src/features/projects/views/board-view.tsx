@@ -6,7 +6,7 @@
  * arrows walk the cards, a number key moves the focused card to that status, Enter opens it. A refused move slides back
  * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { itemKeyOf } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
@@ -37,7 +37,8 @@ import {
 } from '../parts/work-menu';
 import { isContainer } from '../project-work';
 import { useProjectsApi } from '../projects-api';
-import { titleProblem } from '../work-item-text';
+import { useNewTitle } from '../item-change';
+import { FieldError } from '../parts/work-field';
 import type { ProjectViewProps, ProjectWork } from './project-views';
 import { lookOf, useRowHeight } from './row-parts';
 
@@ -222,61 +223,70 @@ const AddCard = ({
   const client = useQueryClient();
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
-  const [title, setTitle] = useState('');
+  const title = useNewTitle(t);
+  const reasonId = useId();
   const [busy, setBusy] = useState(false);
+  const said = title.reason !== null;
   return (
-    <form
-      className="flex h-9 items-center gap-1-5 rounded-md bg-table-surface px-2 shadow-title-focus-inset"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (busy || titleProblem(title) !== null) return;
-        setBusy(true);
-        api
-          .createWorkItem(workspace.id, {
-            title: title.trim(),
-            projectId: work.project.id,
-            statusId: status.id,
-          })
-          .then(async () => {
-            setTitle('');
-            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-          })
-          .catch((failure: unknown) => {
-            show({ message: `${t('projects.board.addFailed')} ${describe(failure)}` });
-          })
-          .finally(() => {
-            setBusy(false);
-          });
-      }}
-    >
-      <WorkGlyph name="task" className="text-ink-tertiary" />
-      <label className="min-w-0 flex-1">
-        <VisuallyHidden>{t('projects.board.addTitle')}</VisuallyHidden>
-        <input
-          ref={(input) => {
-            // A field that opens on the person's own press takes the focus it was opened for.
-            input?.focus();
-          }}
-          value={title}
-          autoComplete="off"
-          aria-busy={busy}
-          placeholder={t('projects.board.addPlaceholder')}
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              onDone();
-            }
-          }}
-          onBlur={() => {
-            if (title.trim() === '') onDone();
-          }}
-          className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
-        />
-      </label>
-    </form>
+    <div>
+      <form
+        className={cn(
+          'flex h-9 items-center gap-1-5 rounded-md bg-table-surface px-2',
+          said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
+        )}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy || !title.tryToSend()) return;
+          setBusy(true);
+          api
+            .createWorkItem(workspace.id, {
+              title: title.title.trim(),
+              projectId: work.project.id,
+              statusId: status.id,
+            })
+            .then(async () => {
+              title.clear();
+              await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+            })
+            .catch((failure: unknown) => {
+              show({ message: `${t('projects.board.addFailed')} ${describe(failure)}` });
+            })
+            .finally(() => {
+              setBusy(false);
+            });
+        }}
+      >
+        <WorkGlyph name="task" className="text-ink-tertiary" />
+        <label className="min-w-0 flex-1">
+          <VisuallyHidden>{t('projects.board.addTitle')}</VisuallyHidden>
+          <input
+            ref={(input) => {
+              // A field that opens on the person's own press takes the focus it was opened for.
+              input?.focus();
+            }}
+            value={title.title}
+            autoComplete="off"
+            aria-busy={busy}
+            placeholder={t('projects.board.addPlaceholder')}
+            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
+            onChange={(event) => {
+              title.change(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                onDone();
+              }
+            }}
+            onBlur={() => {
+              if (title.title.trim() === '') onDone();
+            }}
+            className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+          />
+        </label>
+      </form>
+      {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+    </div>
   );
 };
 

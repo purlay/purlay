@@ -464,6 +464,22 @@ describe('the start and the estimate', () => {
   });
 });
 
+describe('the Add sub-item line', () => {
+  test('says why a title cannot be added, under it, and keeps the words (G0a B2)', async () => {
+    const { view } = await draw();
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Add sub-item' }));
+    const field = panel.getByPlaceholderText('Title of the sub-item');
+    await person().keyboard('   {Enter}');
+    await settle();
+    const alert = panel.getByRole('alert');
+    expect(alert.textContent).toBe('This title is only spaces. Write something people can see.');
+    expect((field as HTMLInputElement).value).toBe('   ');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+  });
+});
+
 describe('focus', () => {
   test('Escape in the Add sub-item line gives focus back to Add sub-item', async () => {
     const { view } = await draw();

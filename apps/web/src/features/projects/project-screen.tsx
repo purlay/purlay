@@ -10,7 +10,7 @@
  *
  * A chunk of its own, loaded by the project's address; each view, the panel and the dialogs are chunks of theirs.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   itemKeyOf,
@@ -76,7 +76,9 @@ import {
   useProjectsApi,
 } from './projects-api';
 import { useToday } from './today';
-import { titleProblem } from './work-item-text';
+import { useNewTitle } from './item-change';
+import { FieldError } from './parts/work-field';
+import { cn } from '../../ui/cn';
 import {
   ONLY_PARAM,
   PROJECT_VIEWS,
@@ -274,96 +276,104 @@ const NewItem = ({
   const client = useQueryClient();
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
-  const [title, setTitle] = useState('');
+  const title = useNewTitle(t);
+  const reasonId = useId();
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const type = types.find((each) => each.id === typeId);
   const glyph = type?.contains === true ? 'flag' : 'task';
+  const said = title.reason !== null;
   return (
-    <form
-      className="mt-4 flex h-row-comfortable items-center gap-2 rounded-md bg-table-surface pl-3 shadow-title-focus-inset"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (busy || titleProblem(title) !== null) return;
-        setBusy(true);
-        api
-          .createWorkItem(
-            workspace.id,
-            projectId === null
-              ? { title: title.trim() }
-              : { title: title.trim(), projectId, typeId },
-          )
-          .then(async () => {
-            setTitle('');
-            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-          })
-          .catch((failure: unknown) => {
-            show({
-              tone: 'error',
-              message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+    <div className="mt-4">
+      <form
+        className={cn(
+          'flex h-row-comfortable items-center gap-2 rounded-md bg-table-surface pl-3',
+          said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
+        )}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy || !title.tryToSend()) return;
+          const asked = title.title.trim();
+          setBusy(true);
+          api
+            .createWorkItem(
+              workspace.id,
+              projectId === null ? { title: asked } : { title: asked, projectId, typeId },
+            )
+            .then(async () => {
+              title.clear();
+              await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+            })
+            .catch((failure: unknown) => {
+              show({
+                tone: 'error',
+                message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+              });
+            })
+            .finally(() => {
+              setBusy(false);
             });
-          })
-          .finally(() => {
-            setBusy(false);
-          });
-      }}
-    >
-      {types.length > 1 ? (
-        <WorkMenu
-          align="start"
-          label={t('projects.work.newItem.type')}
-          trigger={
-            <WorkButton
-              tier="ghost"
-              height="small"
-              glyph={glyph}
-              aria-label={`${t('projects.work.newItem.type')}: ${type?.name ?? ''}`}
-            >
-              {type?.name}
-              <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
-            </WorkButton>
-          }
-        >
-          <WorkMenuLabel>{t('projects.work.newItem.type')}</WorkMenuLabel>
-          {types.map((each) => (
-            <WorkMenuChoice
-              key={each.id}
-              checked={each.id === typeId}
-              mark={
-                <WorkGlyph name={each.contains ? 'flag' : 'task'} className="text-ink-tertiary" />
-              }
-              onSelect={() => {
-                onType(each.id);
-                input.current?.focus();
-              }}
-            >
-              {each.name}
-            </WorkMenuChoice>
-          ))}
-        </WorkMenu>
-      ) : (
-        <WorkGlyph name={glyph} className="ml-5 text-ink-tertiary" />
-      )}
-      <label className="min-w-0 flex-1">
-        <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
-        <input
-          ref={input}
-          // The add row opens to be typed in: the person asked for it with New item or Add stage.
-          autoFocus
-          value={title}
-          autoComplete="off"
-          aria-busy={busy}
-          placeholder={t('projects.work.newItem.placeholder')}
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') onClose();
-          }}
-          className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
-        />
-      </label>
-    </form>
+        }}
+      >
+        {types.length > 1 ? (
+          <WorkMenu
+            align="start"
+            label={t('projects.work.newItem.type')}
+            trigger={
+              <WorkButton
+                tier="ghost"
+                height="small"
+                glyph={glyph}
+                aria-label={`${t('projects.work.newItem.type')}: ${type?.name ?? ''}`}
+              >
+                {type?.name}
+                <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
+              </WorkButton>
+            }
+          >
+            <WorkMenuLabel>{t('projects.work.newItem.type')}</WorkMenuLabel>
+            {types.map((each) => (
+              <WorkMenuChoice
+                key={each.id}
+                checked={each.id === typeId}
+                mark={
+                  <WorkGlyph name={each.contains ? 'flag' : 'task'} className="text-ink-tertiary" />
+                }
+                onSelect={() => {
+                  onType(each.id);
+                  input.current?.focus();
+                }}
+              >
+                {each.name}
+              </WorkMenuChoice>
+            ))}
+          </WorkMenu>
+        ) : (
+          <WorkGlyph name={glyph} className="ml-5 text-ink-tertiary" />
+        )}
+        <label className="min-w-0 flex-1">
+          <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
+          <input
+            ref={input}
+            // The add row opens to be typed in: the person asked for it with New item or Add stage.
+            autoFocus
+            value={title.title}
+            autoComplete="off"
+            aria-busy={busy}
+            placeholder={t('projects.work.newItem.placeholder')}
+            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
+            onChange={(event) => {
+              title.change(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onClose();
+            }}
+            className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+          />
+        </label>
+      </form>
+      {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+    </div>
   );
 };
 

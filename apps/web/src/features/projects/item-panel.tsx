@@ -44,7 +44,8 @@ import { useWorkspace } from '../shell/workspace';
 import { conflictOf, type ConflictField } from './conflict';
 import { estimateParts, readEstimate } from './estimate';
 import { FollowButton } from './follow-button';
-import { useCanDelete } from './item-change';
+import { useCanDelete, useNewTitle } from './item-change';
+import { FieldError } from './parts/work-field';
 import { useOptimisticChanges, type ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
 import { DOT_TEXT, PriorityMark, StatusGlyph, hueOfTone, pillLook } from './parts/pill';
@@ -606,7 +607,9 @@ const SubItems = ({
   const describe = useDescribeWorkFailure();
   const id = useId();
   const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState('');
+  const title = useNewTitle(t);
+  const reasonId = useId();
+  const said = title.reason !== null;
   const [busy, setBusy] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const children = work.items.filter((each) => each.parentId === item.id);
@@ -711,62 +714,69 @@ const SubItems = ({
         </>
       )}
       {adding && (
-        <form
-          className="mt-2 flex h-11 items-center gap-2 rounded-md bg-table-surface px-2 shadow-title-focus-inset"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (busy || titleProblem(title) !== null) return;
-            setBusy(true);
-            api
-              .createWorkItem(workspace.id, {
-                title: title.trim(),
-                projectId: work.project.id,
-                parentId: item.id,
-              })
-              .then(async (made) => {
-                setTitle('');
-                const row = snapshotItemOf(made);
-                if (row !== null) patchSnapshot(client, workspace.id, work.project.id, row);
-                await client.invalidateQueries({
-                  queryKey: [...keys.workItems(workspace.id), 'overview'],
+        <div className="mt-2">
+          <form
+            className={cn(
+              'flex h-11 items-center gap-2 rounded-md bg-table-surface px-2',
+              said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
+            )}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy || !title.tryToSend()) return;
+              setBusy(true);
+              api
+                .createWorkItem(workspace.id, {
+                  title: title.title.trim(),
+                  projectId: work.project.id,
+                  parentId: item.id,
+                })
+                .then(async (made) => {
+                  title.clear();
+                  const row = snapshotItemOf(made);
+                  if (row !== null) patchSnapshot(client, workspace.id, work.project.id, row);
+                  await client.invalidateQueries({
+                    queryKey: [...keys.workItems(workspace.id), 'overview'],
+                  });
+                })
+                .catch((failure: unknown) => {
+                  show({
+                    message: `${t('projects.items.new.failed')} ${refusalWords(t, describe, failure, work.project, work.items, item)}`,
+                  });
+                })
+                .finally(() => {
+                  setBusy(false);
                 });
-              })
-              .catch((failure: unknown) => {
-                show({
-                  message: `${t('projects.items.new.failed')} ${refusalWords(t, describe, failure, work.project, work.items, item)}`,
-                });
-              })
-              .finally(() => {
-                setBusy(false);
-              });
-          }}
-        >
-          <WorkGlyph name="task" className="text-ink-tertiary" />
-          <label className="min-w-0 flex-1">
-            <VisuallyHidden>{t('projects.panel.addChild')}</VisuallyHidden>
-            <input
-              // The field is what Add sub-item asked for: it takes focus when it appears.
-              autoFocus
-              value={title}
-              autoComplete="off"
-              aria-busy={busy}
-              placeholder={t('projects.panel.addChild.placeholder')}
-              onChange={(event) => {
-                setTitle(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.stopPropagation();
-                  setAdding(false);
-                  setTitle('');
-                  // The line goes with its focus: Add sub-item, which opened it, takes it back.
-                  addButton.current?.focus();
-                }
-              }}
-              className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
-            />
-          </label>
-        </form>
+            }}
+          >
+            <WorkGlyph name="task" className="text-ink-tertiary" />
+            <label className="min-w-0 flex-1">
+              <VisuallyHidden>{t('projects.panel.addChild')}</VisuallyHidden>
+              <input
+                // The field is what Add sub-item asked for: it takes focus when it appears.
+                autoFocus
+                value={title.title}
+                autoComplete="off"
+                aria-busy={busy}
+                placeholder={t('projects.panel.addChild.placeholder')}
+                {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
+                onChange={(event) => {
+                  title.change(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.stopPropagation();
+                    setAdding(false);
+                    title.clear();
+                    // The line goes with its focus: Add sub-item, which opened it, takes it back.
+                    addButton.current?.focus();
+                  }
+                }}
+                className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+              />
+            </label>
+          </form>
+          {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+        </div>
       )}
     </section>
   );

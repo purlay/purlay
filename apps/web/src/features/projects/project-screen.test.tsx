@@ -421,6 +421,58 @@ describe('the List', () => {
     await leave(world);
   });
 
+  test('every add row says why a title cannot be added, under it, and keeps the words: too long, only spaces, a direction mark (G0a B2)', async () => {
+    const tooLong = 'ı'.repeat(201);
+    const says = async (
+      world: World,
+      field: HTMLElement,
+      typed: string,
+      words: string,
+    ): Promise<void> => {
+      fireEvent.change(field, { target: { value: typed } });
+      await person().type(field, '{Enter}');
+      await settle();
+      const alert = await world.view.findByRole('alert');
+      expect(alert.textContent).toBe(words);
+      expect((field as HTMLInputElement).value).toBe(typed);
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+    };
+    const list = await open();
+    await person().click(within(list.main()).getByRole('button', { name: 'Add item to Plan' }));
+    await settle();
+    const line = within(list.main()).getByPlaceholderText('Item title, then Enter');
+    await says(list, line, tooLong, 'A title is at most 200 characters; this one has 201.');
+    await says(list, line, '   ', 'This title is only spaces. Write something people can see.');
+    // Typing again lets the reason go, and a title that is fine is sent.
+    await person().clear(line);
+    await person().type(line, 'Ölçü');
+    await settle();
+    expect(list.view.queryByRole('alert')).toBeNull();
+    await person().keyboard('{Escape}');
+    await person().click(within(list.main()).getByRole('button', { name: 'New item' }));
+    await settle();
+    const top = within(list.main()).getByPlaceholderText('Add an item and press Enter');
+    await says(list, top, '   ', 'This title is only spaces. Write something people can see.');
+    expect(list.created).toEqual([]);
+    await leave(list);
+
+    const board = await open({ path: '?view=board' });
+    await person().click(
+      must(within(board.main()).getAllByRole('button', { name: 'Add item' })[0]),
+    );
+    await settle();
+    const card = within(board.main()).getByRole('textbox', { name: 'New item title' });
+    await says(
+      board,
+      card,
+      'Etiket ‮ters',
+      'The title holds a hidden mark that turns the direction of the text. Remove it: it can make the title read in another order than it was written.',
+    );
+    expect(board.created).toEqual([]);
+    await leave(board);
+  });
+
   test('a row’s status menu moves it, by a click or its number key', async () => {
     const world = await open();
     const row = rowOf(world, 'Raf montajı');

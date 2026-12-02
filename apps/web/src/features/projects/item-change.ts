@@ -2,7 +2,7 @@
  * What every place that changes a work item shares (D-364): asking and reading the list again either way, the server's
  * refusal said where it belongs, and the reason a title would be refused, said before anything is sent.
  */
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WORK_ITEM_TITLE_MAX, type WorkItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
@@ -107,4 +107,39 @@ export const titleReason = (t: Translate, typed: string, tried: boolean): string
         count: characters(typed.trim()),
       })
     : t(TITLE_REASON[problem]);
+};
+
+/** What an add row's title says while it is typed: the title, the reason it would be refused, and the way to try it. */
+export interface NewTitle {
+  readonly title: string;
+  /** Why the title cannot be sent, under the row; null while nothing is wrong, or nothing has been tried yet. */
+  readonly reason: string | null;
+  readonly change: (typed: string) => void;
+  /** Whether the title may be sent; when it may not, its reason is said and the words stay for the person to put right. */
+  readonly tryToSend: () => boolean;
+}
+
+/**
+ * An add row's title (G0a B2): what was pasted wrong is said as it stands, a title of only spaces once Enter is pressed, and an
+ * empty one never, as Enter on an empty add row asks nothing. Typing again lets the tried reason go.
+ */
+export const useNewTitle = (t: Translate): NewTitle & { readonly clear: () => void } => {
+  const [title, setTitle] = useState('');
+  const [tried, setTried] = useState(false);
+  return {
+    title,
+    reason: titleProblem(title) === 'empty' ? null : titleReason(t, title, tried),
+    change: (typed): void => {
+      setTitle(typed);
+      setTried(false);
+    },
+    tryToSend: (): boolean => {
+      setTried(true);
+      return titleProblem(title) === null;
+    },
+    clear: (): void => {
+      setTitle('');
+      setTried(false);
+    },
+  };
 };

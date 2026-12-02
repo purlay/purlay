@@ -14,7 +14,16 @@
  *
  * Not drawn, for want of data (M4): the Logged / est. column, the Blocked chip, the timer among the quick actions.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   buildTree,
@@ -66,7 +75,8 @@ import {
   type StageProgress,
 } from '../project-work';
 import { useProjectsApi } from '../projects-api';
-import { titleProblem } from '../work-item-text';
+import { useNewTitle } from '../item-change';
+import { FieldError } from '../parts/work-field';
 import type { Note, ProjectViewProps, ProjectWork } from './project-views';
 import { Assignee, StatusMenu, lookOf, tokenPixels } from './row-parts';
 
@@ -427,6 +437,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     [],
   );
   const rowHeight = phone ? sizes.phoneRow : density === 'compact' ? sizes.compact : sizes.row;
+  // The stage whose add line is being typed in, and how tall the reason under it is (G0a B2).
+  const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [addReason, setAddReason] = useState(0);
   const heightOf = useCallback(
     (line: Line): number => {
       if (line.kind === 'stage') return sizes.stage;
@@ -435,10 +448,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       if (line.kind === 'refusal')
         return phone ? sizes.refusal + sizes.phoneRefusalMore : sizes.refusal;
       if (line.kind === 'add' || line.kind === 'add-stage')
-        return density === 'compact' ? sizes.compact : sizes.row;
+        return (
+          (density === 'compact' ? sizes.compact : sizes.row) +
+          (line.kind === 'add' && line.stage.id === addingTo ? addReason : 0)
+        );
       return rowHeight;
     },
-    [rowHeight, density, phone, sizes],
+    [rowHeight, density, phone, sizes, addingTo, addReason],
   );
 
   // Selection: the chosen items, by id, kept only while they are still shown.
@@ -456,7 +472,6 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       return next;
     });
   };
-  const [addingTo, setAddingTo] = useState<string | null>(null);
 
   // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played after it is drawn.
   const inner = useRef(new Map<string, HTMLElement>());
@@ -754,6 +769,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                       <AddItem
                         stage={line.stage}
                         projectId={work.project.id}
+                        onSaid={setAddReason}
                         onClose={() => {
                           setAddingTo(null);
                           // Back to the line it was opened from, so the keyboard carries on from where it was.
@@ -1435,10 +1451,13 @@ const AddItem = ({
   stage,
   projectId,
   onClose,
+  onSaid,
 }: {
   readonly stage: SnapshotItem;
   readonly projectId: string;
   readonly onClose: () => void;
+  /** How tall the reason said under the line is, in pixels, 0 for none: the List draws the line that much taller (G0a B2). */
+  readonly onSaid: (height: number) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -1446,53 +1465,87 @@ const AddItem = ({
   const client = useQueryClient();
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
-  const [title, setTitle] = useState('');
+  const title = useNewTitle(t);
+  const reasonId = useId();
   const [saving, setSaving] = useState(0);
-  return (
-    <form
-      className="flex h-full items-center gap-2 rounded-md bg-table-surface pl-11 shadow-title-focus-inset"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (titleProblem(title) !== null) return;
-        const asked = title.trim();
-        setTitle('');
-        setSaving((was) => was + 1);
-        api
-          .createWorkItem(workspace.id, { title: asked, projectId, parentId: stage.id })
-          .then(async () => {
-            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-          })
-          .catch((failure: unknown) => {
-            setTitle(asked);
-            show({ message: `${t('projects.items.new.failed')} ${describe(failure)}` });
-          })
-          .finally(() => {
-            setSaving((was) => was - 1);
+  const said = title.reason !== null;
+  const reasonBox = useRef<HTMLDivElement>(null);
+  // The reason wraps as the window narrows: its height is read as drawn, and again whenever it changes.
+  useLayoutEffect(() => {
+    const box = reasonBox.current;
+    onSaid(box?.offsetHeight ?? 0);
+    if (box === null) return;
+    const watch =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            onSaid(box.offsetHeight);
           });
-      }}
-    >
-      <WorkGlyph name="task" className="text-ink-tertiary" />
-      <label className="min-w-0 flex-1">
-        <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
-        <input
-          // The line opens to be typed in: the person asked for it.
-          autoFocus
-          value={title}
-          autoComplete="off"
-          placeholder={t('projects.list.newTitle')}
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') onClose();
-          }}
-          className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
-        />
-      </label>
-      {saving > 0 && (
-        <span className="pr-3 text-fine-loose text-ink-tertiary">{t('projects.list.saving')}</span>
+    watch?.observe(box);
+    return (): void => {
+      watch?.disconnect();
+      // The line closes with its reason: it is drawn its own height again.
+      onSaid(0);
+    };
+  }, [title.reason, onSaid]);
+  return (
+    <div className="flex h-full flex-col">
+      <form
+        className={cn(
+          'flex min-h-0 flex-1 items-center gap-2 rounded-md bg-table-surface pl-11',
+          said ? 'shadow-title-error-inset' : 'shadow-title-focus-inset',
+        )}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!title.tryToSend()) return;
+          const asked = title.title.trim();
+          title.clear();
+          setSaving((was) => was + 1);
+          api
+            .createWorkItem(workspace.id, { title: asked, projectId, parentId: stage.id })
+            .then(async () => {
+              await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+            })
+            .catch((failure: unknown) => {
+              title.change(asked);
+              show({ message: `${t('projects.items.new.failed')} ${describe(failure)}` });
+            })
+            .finally(() => {
+              setSaving((was) => was - 1);
+            });
+        }}
+      >
+        <WorkGlyph name="task" className="text-ink-tertiary" />
+        <label className="min-w-0 flex-1">
+          <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
+          <input
+            // The line opens to be typed in: the person asked for it.
+            autoFocus
+            value={title.title}
+            autoComplete="off"
+            placeholder={t('projects.list.newTitle')}
+            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
+            onChange={(event) => {
+              title.change(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onClose();
+            }}
+            className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
+          />
+        </label>
+        {saving > 0 && (
+          <span className="pr-3 text-fine-loose text-ink-tertiary">
+            {t('projects.list.saving')}
+          </span>
+        )}
+      </form>
+      {title.reason === null ? null : (
+        <div ref={reasonBox} className="flex shrink-0 flex-col pb-2 pl-11">
+          <FieldError id={reasonId}>{title.reason}</FieldError>
+        </div>
       )}
-    </form>
+    </div>
   );
 };
 

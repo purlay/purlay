@@ -332,6 +332,26 @@ describe('the head', () => {
     await leave(world);
   });
 
+  test('an epic project calls its container Epic, never Stage: the head, the Group menu, Close and No epic (G0c PM-10)', async () => {
+    const project: ProjectDetail = {
+      ...PROJECT,
+      types: PROJECT.types.map((type) =>
+        type.contains ? { ...type, name: 'Epic', glyph: 'epic' as const } : type,
+      ),
+    };
+    const world = await open({ project, items: [...ITEMS, item(9, { title: 'Serbest iş' })] });
+    const main = within(world.main());
+    expect(world.main().textContent).toContain('EpicHazırlık');
+    expect(main.getByRole('button', { name: /^Group/ }).textContent).toContain('Epic');
+    expect(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close epic' }),
+    ).toBeDefined();
+    expect(main.getAllByRole('row').some((row) => row.textContent.startsWith('No epic'))).toBe(
+      true,
+    );
+    await leave(world);
+  });
+
   test('its progress follows a status changed in the List, without reading the project again (G0c PM-9)', async () => {
     const world = await open();
     const progress = (): string | null =>
@@ -1286,7 +1306,10 @@ describe('the Board', () => {
       'Etiket{Enter}',
     );
     await settle();
-    expect(world.created).toEqual([{ title: 'Etiket', projectId: PROJECT_ID, statusId: TODO }]);
+    // In its status, and in the current stage (G0c).
+    expect(world.created).toEqual([
+      { title: 'Etiket', projectId: PROJECT_ID, statusId: TODO, parentId: id(2) },
+    ]);
     await person().keyboard('{Escape}');
     await leave(world);
   });

@@ -32,6 +32,7 @@ import {
   WorkMenuSeparator,
 } from './parts/work-menu';
 import { pageTitleClasses } from './parts/work-page';
+import { containerLabel } from './project-work';
 import type { TreeGrouping, TreeSort } from '@purlay/types';
 import { GROUPINGS, SORTS } from './views/project-views';
 
@@ -236,7 +237,7 @@ export const ProjectHead = ({
             )}
             {row?.stage == null ? null : (
               <span className="inline-flex min-w-0 items-center gap-2 max-phone:hidden">
-                <span className={metaLabel}>{t('projects.head.stage')}</span>
+                <span className={metaLabel}>{containerLabel(t, project)}</span>
                 <span className="truncate">{row.stage}</span>
               </span>
             )}
@@ -315,6 +316,8 @@ export interface Toolbar {
   readonly editable: boolean;
   /** Whether the project has stages (a container type): without, the List ungrouped is no grouping, not "Stage". */
   readonly staged: boolean;
+  /** What its container is called, as a label: Stage, or an epic project's Epic (`containerLabel`). */
+  readonly containerLabel: string;
   /**
    * Whether the project has no items at all: then there is nothing to filter, group, sort or space out, and its empty state
    * holds the one New item, so the bar offers the search alone (polish v5.2: one primary per region).
@@ -415,7 +418,9 @@ export const ViewRow = memo(function ViewRow({
             toolbar.onGrouping(choice.value);
           }}
         >
-          {t(choice.value === null ? groupWord(null, toolbar.staged) : choice.label)}
+          {choice.value === null && toolbar.staged
+            ? toolbar.containerLabel
+            : t(choice.value === null ? groupWord(null, toolbar.staged) : choice.label)}
         </WorkMenuChoice>
       ))}
     </>
@@ -532,7 +537,9 @@ export const ViewRow = memo(function ViewRow({
                 <WorkButton glyph="group" className="max-phone:hidden">
                   {t('projects.toolbar.group')}
                   <span className="font-normal text-ink-tertiary">
-                    {t(groupWord(toolbar.grouping, toolbar.staged))}
+                    {(toolbar.grouping === null || toolbar.grouping === 'stage') && toolbar.staged
+                      ? toolbar.containerLabel
+                      : t(groupWord(toolbar.grouping, toolbar.staged))}
                   </span>
                 </WorkButton>
               }

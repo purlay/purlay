@@ -680,6 +680,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   };
   const container = stageType(work.project);
   const addStageLabel = container === undefined ? '' : addContainerWords(t, locale, container);
+  // An epic's or a milestone's heading says Close epic, not Close stage (G0c PM-10); null for the shipped stage's own words.
+  const containerNoun =
+    container === undefined || container.glyph === 'stage'
+      ? null
+      : locale.startsWith('en')
+        ? container.name.toLocaleLowerCase('en')
+        : container.name;
 
   // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data
   // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
@@ -970,6 +977,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                     containers={work.rights.containers}
                     canClose={doneStatus !== undefined}
                     canReopen={reopenStatus !== undefined}
+                    noun={containerNoun}
                     stop={attributes.tabIndex}
                     actions={stageActions}
                   />
@@ -1513,6 +1521,7 @@ const StageCell = memo(function StageCell({
   containers,
   canClose,
   canReopen,
+  noun,
   stop,
   actions,
 }: {
@@ -1525,6 +1534,8 @@ const StageCell = memo(function StageCell({
   readonly containers: boolean;
   readonly canClose: boolean;
   readonly canReopen: boolean;
+  /** The container's name for Close and Reopen, lower-cased where the language writes it so; null for a stage's own words. */
+  readonly noun: string | null;
   readonly stop: 0 | -1;
   readonly actions: StageActions;
 }): React.JSX.Element {
@@ -1605,7 +1616,9 @@ const StageCell = memo(function StageCell({
                   actions.reopen(item);
                 }}
               >
-                {t('projects.list.reopenStage')}
+                {noun === null
+                  ? t('projects.list.reopenStage')
+                  : t('projects.list.reopenContainer', { type: noun })}
               </WorkButton>
             )
           ) : !canClose ? null : (
@@ -1618,7 +1631,9 @@ const StageCell = memo(function StageCell({
                 actions.close(item, total - done);
               }}
             >
-              {t('projects.list.closeStage')}
+              {noun === null
+                ? t('projects.list.closeStage')
+                : t('projects.list.closeContainer', { type: noun })}
             </WorkButton>
           )}
           {/* A closed stage takes nothing new until it is reopened (G0 M1). */}

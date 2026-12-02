@@ -67,6 +67,7 @@ import {
 import { NoProjectHead } from './no-project-head';
 import {
   addContainerWords,
+  containerLabel,
   currentStageOf,
   isWork,
   itemsShown,
@@ -794,12 +795,14 @@ const WorkScreen = ({
   );
   const newItemType = taskType ?? addTypes[0];
   const staged = shape !== undefined && stageType(shape) !== undefined;
+  const containerWord = shape === undefined ? '' : containerLabel(t, shape);
   const empty = allItems?.length === 0;
   const toolbar = useMemo(
     (): Toolbar => ({
       view: view.id === 'board' ? 'board' : 'list',
       editable: rights.edit,
       staged,
+      containerLabel: containerWord,
       empty,
       query,
       onQuery: setQuery,
@@ -828,6 +831,7 @@ const WorkScreen = ({
       view.id,
       rights.edit,
       staged,
+      containerWord,
       empty,
       query,
       only,

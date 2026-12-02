@@ -82,6 +82,15 @@ export const stageType = (project: ProjectDetail): ProjectDetail['types'][number
   project.types.find((type) => type.contains);
 
 /**
+ * What the project's container is called as a label (G0c PM-10): Stage for the shipped stage or none, else the type's own name, so
+ * an epic project's head and Group menu say Epic, not Stage.
+ */
+export const containerLabel = (t: Translate, project: ProjectDetail): string => {
+  const type = stageType(project);
+  return type === undefined || type.glyph === 'stage' ? t('projects.head.stage') : type.name;
+};
+
+/**
  * The words of the button that adds the project's container: Add stage, or Add {type} for an epic or a milestone, the type's
  * name lower-cased mid-sentence where the language writes it so (English: "Add epic"; Turkish keeps "Epik ekle").
  */

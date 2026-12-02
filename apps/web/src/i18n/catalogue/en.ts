@@ -2391,6 +2391,12 @@ export const en = {
   'projects.list.emptyBodyItems': 'Add the first item. Health shows once something has a due date.',
   'projects.list.emptyBodyRead':
     'Nothing has been added yet. Items show here as the project’s members add them.',
+  'projects.place.find': 'Find a place',
+  'projects.place.none': 'Nothing by that name',
+  'projects.place.noneShort': 'none',
+  'projects.place.noContainer': 'No {type}',
+  'projects.work.movedToStage': 'Moved {key} to {stage}',
+  'projects.work.movedOut': 'Moved {key} to {place}',
   'projects.work.movedUnder': 'Moved {key} under {parent}',
   'projects.work.movedTop': 'Moved {key} to the top of the project',
   'projects.work.changedBy': 'Changed by {name} meanwhile: {fields}',

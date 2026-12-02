@@ -59,7 +59,15 @@ import {
 } from './parts/work-menu';
 import { shortDay, daysFrom } from './health-words';
 import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-store';
-import { allowedParents, branchOf, refusalWords } from './project-work';
+import {
+  allowedParents,
+  branchOf,
+  isContainer,
+  noContainerWords,
+  placesInPlanOrder,
+  refusalWords,
+} from './project-work';
+import { PlacePicker } from './parts/place-picker';
 import {
   knownPeople,
   useCanEditProjects,
@@ -110,9 +118,6 @@ const subContentClasses =
   'work-type work-surface z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 const subItemClasses =
   'flex h-control w-full cursor-pointer items-center gap-2-5 rounded-md px-2-5 text-left text-control font-normal text-ink data-[highlighted]:bg-table-hover data-[state=open]:bg-table-hover';
-
-/** How far Move under sets a place in, by its level: 24 and 36, after a top place's 10. */
-const PLACE_INDENT: Readonly<Record<number, string>> = { 2: 'pl-6', 3: 'pl-9' };
 
 /** The ancestors of an item, top first. */
 const ancestorsOf = (items: readonly SnapshotItem[], item: SnapshotItem): SnapshotItem[] => {
@@ -971,6 +976,22 @@ const ItemPanel = ({
         : allowedParents(work.project, work.items, row),
     [row, work.project, work.items, work.noProject],
   );
+  const places = useMemo(
+    () => placesInPlanOrder(work.project, work.items, parents),
+    [work.project, work.items, parents],
+  );
+  // A project with stages calls the way out of them No stage; one without, the top of the project.
+  const staged = work.project.types.some((type) => type.contains);
+  const outLabel = staged
+    ? noContainerWords(
+        t,
+        locale,
+        work.project.types.find((type) => type.contains),
+      )
+    : t('projects.panel.parent.none');
+  const [placing, setPlacing] = useState(false);
+  const placeById = (id: string): SnapshotItem | undefined =>
+    places.find((place) => place.item.id === id)?.item;
 
   /**
    * A change made here: shown at once and sent against the item as this panel showed it. A refusal is said in the panel. A
@@ -1043,8 +1064,9 @@ const ItemPanel = ({
 
   const gone = full.isError && failureKey(codeOf(full.error)) === 'failure.gone';
   const ancestors = row === undefined ? [] : ancestorsOf(work.items, row);
-  // The stage is the top of its branch; a stage itself has none above it.
-  const stage = ancestors[0];
+  // The stage is the top of its branch when that is a stage; a stage itself has none above it, and a task in no stage none.
+  const top = ancestors[0];
+  const stage = top !== undefined && isContainer(work.project, top) ? top : undefined;
   const parent = ancestors.length > 1 ? ancestors.at(-1) : undefined;
   const key = row === undefined ? '' : itemKeyOf(work.project.key, row.number);
 
@@ -1317,7 +1339,34 @@ const ItemPanel = ({
             {changedBy('priority')}
           </Prop>
           <Prop glyph="flag" label={t('projects.panel.stage')}>
-            {stage === undefined ? (
+            {canEdit && staged && !isContainer(work.project, row) && ancestors.length <= 1 ? (
+              <PlacePicker
+                label={t('projects.panel.stage')}
+                projectKey={work.project.key}
+                places={places.filter((place) => place.stage)}
+                outLabel={outLabel}
+                value={stage?.id ?? null}
+                onChange={(parentId) => {
+                  if (parentId === row.parentId) return;
+                  moveUnder(row, parentId === null ? null : (placeById(parentId) ?? null));
+                }}
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={`${t('projects.panel.stage')}: ${stage?.title ?? t('projects.place.noneShort')}`}
+                    className={propButtonClasses}
+                  >
+                    {stage === undefined ? (
+                      <span className="text-ink-tertiary">—</span>
+                    ) : (
+                      <span className="inline-flex h-pill items-center rounded-pill bg-surface-well pr-2-25 pl-2 text-pill whitespace-nowrap text-ink-secondary">
+                        {stage.title}
+                      </span>
+                    )}
+                  </button>
+                }
+              />
+            ) : stage === undefined ? (
               <span className="text-ink-tertiary">—</span>
             ) : (
               <span className="inline-flex h-pill items-center rounded-pill bg-surface-well pr-2-25 pl-2 text-pill whitespace-nowrap text-ink-secondary">
@@ -1431,15 +1480,22 @@ const ItemPanel = ({
     const was = item.parentId;
     // Said moved, with its Undo, once the server has taken it: a refused move is said only as the refusal (G0 M3).
     change(item, { parentId: parent?.id ?? null }, { parentId: parent?.id ?? null }, () => {
+      // The List opens down to where it went, so it does not vanish into a folded stage (G0c CO-P7).
+      work.revealItem?.current?.(item.id);
       show({
         glyph: 'check',
+        // A stage is named by its words, never by its key (UX-M4).
         message:
           parent === null
-            ? t('projects.work.movedTop', { key })
-            : t('projects.work.movedUnder', {
-                key,
-                parent: `${itemKeyOf(work.project.key, parent.number)} ${parent.title}`,
-              }),
+            ? staged
+              ? t('projects.work.movedOut', { key, place: outLabel })
+              : t('projects.work.movedTop', { key })
+            : isContainer(work.project, parent)
+              ? t('projects.work.movedToStage', { key, stage: parent.title })
+              : t('projects.work.movedUnder', {
+                  key,
+                  parent: `${itemKeyOf(work.project.key, parent.number)} ${parent.title}`,
+                }),
         actionLabel: t('projects.board.undo'),
         onAction: (): void => {
           change({ ...item, parentId: parent?.id ?? null }, { parentId: was }, { parentId: was });
@@ -1525,72 +1581,75 @@ const ItemPanel = ({
         {row !== undefined && work.project.archivedAt === null && <FollowButton itemId={row.id} />}
         <WorkIconButton glyph="link" label={t('projects.panel.copyLink')} onClick={link} />
         {row !== undefined && (
-          <WorkMenu
-            align="end"
-            label={t('projects.panel.more')}
-            trigger={<WorkIconButton glyph="more" label={t('projects.panel.more')} />}
-          >
-            <WorkMenuItem glyph="link" onSelect={link}>
-              {t('projects.panel.copyLink')}
-            </WorkMenuItem>
-            {canEdit && <WorkMenuSeparator />}
-            {canEdit && parents.length > 0 && (
-              <SubMenu glyph="sub" label={t('projects.panel.moveUnder')}>
-                <RadixMenu.Item
-                  className={subItemClasses}
-                  onSelect={() => {
-                    if (row.parentId !== null) moveUnder(row, null);
-                  }}
+          <PlacePicker
+            label={t('projects.panel.moveUnder')}
+            projectKey={work.project.key}
+            places={places}
+            outLabel={outLabel}
+            value={row.parentId}
+            open={placing}
+            onOpenChange={setPlacing}
+            onChange={(parentId) => {
+              if (parentId === row.parentId) return;
+              moveUnder(row, parentId === null ? null : (placeById(parentId) ?? null));
+            }}
+            trigger={
+              <span className="inline-flex">
+                <WorkMenu
+                  align="end"
+                  label={t('projects.panel.more')}
+                  trigger={<WorkIconButton glyph="more" label={t('projects.panel.more')} />}
                 >
-                  {t('projects.panel.parent.none')}
-                </RadixMenu.Item>
-                {parents.map((each) => (
-                  <RadixMenu.Item
-                    key={each.id}
-                    // A deeper place is set in, as the List sets it, not marked with dots in its name.
-                    className={cn(subItemClasses, PLACE_INDENT[each.depth])}
-                    onSelect={() => {
-                      if (each.id !== row.parentId) moveUnder(row, each);
-                    }}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{each.title}</span>
-                    {each.id === row.parentId && (
-                      <WorkGlyph name="check" className="ml-auto text-accent-text" />
-                    )}
-                  </RadixMenu.Item>
-                ))}
-              </SubMenu>
-            )}
-            {canEdit && !holds && others.length > 0 && (
-              <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>
-                {others.map((each) => (
-                  <RadixMenu.Item
-                    key={each.projectId}
-                    className={subItemClasses}
-                    onSelect={() => {
-                      moveTo(each);
-                    }}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{each.name}</span>
-                  </RadixMenu.Item>
-                ))}
-              </SubMenu>
-            )}
-            {canEdit && full.data !== undefined && canDelete(full.data) && (
-              <>
-                <WorkMenuSeparator />
-                <WorkMenuItem
-                  glyph="trash"
-                  danger
-                  onSelect={() => {
-                    setAsking(true);
-                  }}
-                >
-                  {t('projects.items.delete')}
-                </WorkMenuItem>
-              </>
-            )}
-          </WorkMenu>
+                  <WorkMenuItem glyph="link" onSelect={link}>
+                    {t('projects.panel.copyLink')}
+                  </WorkMenuItem>
+                  {canEdit && <WorkMenuSeparator />}
+                  {canEdit && parents.length > 0 && (
+                    <WorkMenuItem
+                      glyph="sub"
+                      onSelect={() => {
+                        // Opened once the menu has gone, so the menu's return of focus does not take it from the field.
+                        window.setTimeout(() => {
+                          setPlacing(true);
+                        }, 0);
+                      }}
+                    >
+                      {t('projects.panel.moveUnder')}
+                    </WorkMenuItem>
+                  )}
+                  {canEdit && !holds && others.length > 0 && (
+                    <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>
+                      {others.map((each) => (
+                        <RadixMenu.Item
+                          key={each.projectId}
+                          className={subItemClasses}
+                          onSelect={() => {
+                            moveTo(each);
+                          }}
+                        >
+                          <span className="min-w-0 flex-1 truncate">{each.name}</span>
+                        </RadixMenu.Item>
+                      ))}
+                    </SubMenu>
+                  )}
+                  {canEdit && full.data !== undefined && canDelete(full.data) && (
+                    <>
+                      <WorkMenuSeparator />
+                      <WorkMenuItem
+                        glyph="trash"
+                        danger
+                        onSelect={() => {
+                          setAsking(true);
+                        }}
+                      >
+                        {t('projects.items.delete')}
+                      </WorkMenuItem>
+                    </>
+                  )}
+                </WorkMenu>
+              </span>
+            }
+          />
         )}
         <WorkIconButton
           glyph="close"

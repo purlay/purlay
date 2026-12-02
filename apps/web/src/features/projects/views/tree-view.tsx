@@ -64,6 +64,7 @@ import {
 } from '../parts/work-menu';
 import {
   addContainerWords,
+  noContainerWords,
   isContainer,
   isOverdue,
   isWork,
@@ -421,7 +422,10 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         tree,
         expanded,
         collator.compare,
-        { nobody: t('projects.items.nobody'), noStage: t('projects.work.group.noStage') },
+        {
+          nobody: t('projects.items.nobody'),
+          noStage: noContainerWords(t, locale, stageType(work.project)),
+        },
         work.rights.edit,
         user.id,
       );
@@ -435,7 +439,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           );
     drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
     return drawn.current;
-  }, [work, tree, expanded, collator, t, user.id]);
+  }, [work, tree, expanded, collator, t, locale, user.id]);
   // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
   const sizes = useMemo(
     () => ({
@@ -525,6 +529,22 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const at = indexOf.current.get(itemId);
     if (at !== undefined) handle.current?.focusRow(at);
   };
+  if (work.revealItem !== undefined) {
+    // An item moved elsewhere is shown where it went: every branch above it opens (G0c CO-P7).
+    work.revealItem.current = (itemId): void => {
+      const all = work.allItems ?? work.items;
+      let parentId = all.find((each) => each.id === itemId)?.parentId ?? null;
+      const closed: string[] = [];
+      while (parentId !== null) {
+        if (!expanded.has(parentId)) closed.push(parentId);
+        const id: string = parentId;
+        parentId = all.find((each) => each.id === id)?.parentId ?? null;
+      }
+      if (closed.length === 0) return;
+      measure();
+      for (const id of closed) toggle(id, true);
+    };
+  }
 
   const open = (line: Line & { kind: 'item' | 'stage' }, to: boolean): void => {
     if (!line.hasChildren || line.expanded === to) return;

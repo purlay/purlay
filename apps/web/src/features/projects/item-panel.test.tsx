@@ -893,13 +893,63 @@ describe('the description, when it cannot be saved', () => {
 });
 
 describe('what More does', () => {
+  test('Move under… lists No stage, then the stages in the plan’s order with what is under them; typing finds one (G0c)', async () => {
+    const plan = { ...STAGE, id: id(2), number: 2, title: 'Planlama' };
+    const handover = { ...STAGE, id: id(5), number: 5, title: 'Teslim' };
+    const trial = { ...STAGE, id: id(4), number: 4, title: 'Deneme' };
+    const prepare = { ...STAGE, id: id(3), number: 3, title: 'Hazırlık' };
+    const inTrial = {
+      ...ROW,
+      id: id(30),
+      number: 30,
+      parentId: trial.id,
+      depth: 2,
+      title: 'Pilot',
+    };
+    // Made in one instant, the stages' ids are in no order the plan has: the numbers are the plan's.
+    const { view, asked } = await draw({
+      items: [handover, trial, plan, inTrial, prepare, ROW],
+      update: settles(ROW),
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
+    const list = await view.findByRole('listbox', { name: 'Move under…' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No stage', 'Planlama', 'Hazırlık', 'Deneme', 'Pilot', 'Teslim']);
+    await person().keyboard('tes{Enter}');
+    await settle();
+    expect(asked.map(({ parentId }) => parentId)).toEqual([handover.id]);
+    expect(view.getByText('Moved IZM-14 to Teslim')).toBeDefined();
+    await clearToasts();
+  });
+
+  test('its Stage is a choice of the stages, in the plan’s order (G0c PM-6)', async () => {
+    const plan = { ...STAGE, id: id(2), number: 2, title: 'Planlama' };
+    const handover = { ...STAGE, id: id(5), number: 5, title: 'Teslim' };
+    const { view, asked } = await draw({ items: [handover, plan, ROW], update: settles(ROW) });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'Stage: none' }));
+    const list = await view.findByRole('listbox', { name: 'Stage' });
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No stage', 'Planlama', 'Teslim']);
+    await person().click(within(list).getByRole('option', { name: 'Planlama' }));
+    await settle();
+    expect(asked.map(({ parentId }) => parentId)).toEqual([plan.id]);
+    await clearToasts();
+  });
+
   test('moves the item under a container, says so with Undo, which moves it back', async () => {
     const { view, asked } = await draw({ items: [STAGE, ROW], update: settles(ROW) });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
-    await person().click(view.getByRole('menuitem', { name: 'Kira ve tadilat' }));
+    await person().click(await view.findByRole('option', { name: 'Kira ve tadilat' }));
     await settle();
-    expect(view.getByText('Moved IZM-14 under IZM-1 Kira ve tadilat')).toBeDefined();
+    expect(view.getByText('Moved IZM-14 to Kira ve tadilat')).toBeDefined();
     await person().click(view.getByRole('button', { name: 'Undo' }));
     await settle();
     expect(asked.map(({ parentId }) => parentId)).toEqual([STAGE.id, null]);
@@ -911,10 +961,10 @@ describe('what More does', () => {
     const { view } = await draw({ items: [STAGE, task, ROW], update: settles(ROW) });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
-    const under = view.getByRole('menuitem', { name: 'Ölçüm' });
+    const under = await view.findByRole('option', { name: 'Ölçüm' });
     expect(under.textContent).toBe('Ölçüm');
     expect(under.className).toContain('pl-6');
-    expect(view.getByRole('menuitem', { name: 'Kira ve tadilat' }).className).not.toContain('pl-6');
+    expect(view.getByRole('option', { name: 'Kira ve tadilat' }).className).not.toContain('pl-6');
     await person().keyboard('{Escape}');
     await clearToasts();
   });
@@ -926,7 +976,7 @@ describe('what More does', () => {
     });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
-    await person().click(view.getByRole('menuitem', { name: 'Kira ve tadilat' }));
+    await person().click(await view.findByRole('option', { name: 'Kira ve tadilat' }));
     await settle();
     expect(view.queryByText(/^Moved IZM-14/)).toBeNull();
     expect(view.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -938,10 +988,10 @@ describe('what More does', () => {
     const { view, asked } = await draw({ items: PLACE, openId: TASK.id, update: settles(TASK) });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await person().click(view.getByRole('menuitem', { name: 'Move under…' }));
-    await person().click(view.getByRole('menuitem', { name: 'The top of the project' }));
+    await person().click(await view.findByRole('option', { name: 'No stage' }));
     await settle();
     expect(asked.map(({ parentId }) => parentId)).toEqual([null]);
-    expect(view.getByText('Moved IZM-20 to the top of the project')).toBeDefined();
+    expect(view.getByText('Moved IZM-20 to No stage')).toBeDefined();
     await clearToasts();
   });
 

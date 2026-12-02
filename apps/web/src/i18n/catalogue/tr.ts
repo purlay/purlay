@@ -2349,6 +2349,12 @@ export const tr = {
   'projects.list.emptyBodyItems': 'İlk işi ekleyin. Bir şeyin son tarihi olunca gidişat görünür.',
   'projects.list.emptyBodyRead':
     'Henüz bir şey eklenmedi. Projenin üyeleri iş ekledikçe burada görünür.',
+  'projects.place.find': 'Yer ara',
+  'projects.place.none': 'Bu adla bir yer yok',
+  'projects.place.noneShort': 'yok',
+  'projects.place.noContainer': '{type} dışında',
+  'projects.work.movedToStage': '{key}, “{stage}” altına taşındı',
+  'projects.work.movedOut': '{key}, “{place}” bölümüne taşındı',
   'projects.work.movedUnder': '{key}, {parent} altına taşındı',
   'projects.work.movedTop': '{key} projenin en üstüne taşındı',
   'projects.work.changedBy': 'Bu arada {name} değiştirdi: {fields}',

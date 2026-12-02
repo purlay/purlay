@@ -474,6 +474,7 @@ const WorkScreen = ({
   const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState('');
   const focusItem = useRef<((itemId: string) => void) | null>(null);
+  const revealItem = useRef<((itemId: string) => void) | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
   const offlineNotes = useRef(new Set<string>());
@@ -687,6 +688,7 @@ const WorkScreen = ({
               });
             },
             focusItem,
+            revealItem,
             ...(noProject ? { noProject: { changes } } : {}),
           },
     [

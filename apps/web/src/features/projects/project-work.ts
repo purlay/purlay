@@ -96,6 +96,21 @@ export const addContainerWords = (
         type: locale.startsWith('en') ? type.name.toLocaleLowerCase('en') : type.name,
       });
 
+/**
+ * What the items in none of the project's containers are called (G0c): No stage where the container is the shipped stage, else
+ * No and the type's own name (an epic project's No epic), lower-cased only where the language writes it so, as `addContainerWords`.
+ */
+export const noContainerWords = (
+  t: Translate,
+  locale: string,
+  type: Pick<ProjectDetail['types'][number], 'glyph' | 'name'> | undefined,
+): string =>
+  type === undefined || type.glyph === 'stage'
+    ? t('projects.work.group.noStage')
+    : t('projects.place.noContainer', {
+        type: locale.startsWith('en') ? type.name.toLocaleLowerCase('en') : type.name,
+      });
+
 /** Whether an item is a container — a stage, an epic, a milestone: a gate only the lead or an admin closes. */
 export const isContainer = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'>): boolean =>
   project.types.find((type) => type.id === item.typeId)?.contains === true;
@@ -261,6 +276,43 @@ export const allowedParents = (
       candidate.state === 'open' &&
       candidate.depth + height <= WORK_ITEM_DEPTH_MAX,
   );
+};
+
+/** A place an item can be put under, as a picker lists it: how far in it is set (1 at the left), and whether it is a stage. */
+export interface Place {
+  readonly item: SnapshotItem;
+  readonly level: 1 | 2 | 3;
+  readonly stage: boolean;
+}
+
+/**
+ * The places allowed, in the plan's order (G0c, after UX-H4, PM-7, CO-P7): first what is in no stage, then each stage by its
+ * number, each followed by the places under it in their numbers' order, so the list reads as the List does and never in the
+ * order the ids happened to be made. A place in no stage is set in one step, under the picker's own No stage.
+ */
+export const placesInPlanOrder = (
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+  allowed: readonly SnapshotItem[],
+): Place[] => {
+  const may = new Set(allowed.map((each) => each.id));
+  const children = new Map<string | null, SnapshotItem[]>();
+  for (const item of items) {
+    const siblings = children.get(item.parentId) ?? [];
+    siblings.push(item);
+    children.set(item.parentId, siblings);
+  }
+  const byNumber = (a: SnapshotItem, b: SnapshotItem): number => a.number - b.number;
+  const places: Place[] = [];
+  const walk = (item: SnapshotItem, level: number, stage: boolean): void => {
+    if (may.has(item.id)) places.push({ item, level: Math.min(level, 3) as Place['level'], stage });
+    for (const child of (children.get(item.id) ?? []).toSorted(byNumber))
+      walk(child, level + 1, false);
+  };
+  const roots = (children.get(null) ?? []).toSorted(byNumber);
+  for (const root of roots.filter((each) => !isContainer(project, each))) walk(root, 2, false);
+  for (const root of roots.filter((each) => isContainer(project, each))) walk(root, 1, true);
+  return places;
 };
 
 /** How many items under `itemId` are open, at every level below it: the server's count, as the snapshot has it. */

@@ -34,7 +34,7 @@ export const chat = defineModule({
     // Under the hairline, the approved design's four places, the same whichever product is open (owner, 2026-12-01): the
     // inbox, search, the inbox's mentions and saved. Open questions, Shared and Drafts are rows at the top of chat's sidebar.
     { route: 'inbox', glyph: 'inbox', label: 'inbox.title' },
-    { route: 'search', glyph: 'search', label: 'search.title' },
+    { route: 'search', glyph: 'search', label: 'search.title', paletteElsewhere: true },
     {
       route: 'inbox',
       glyph: 'mention',

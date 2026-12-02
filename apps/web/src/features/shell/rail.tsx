@@ -7,7 +7,7 @@
  * hairline, the places, and at the foot the person, whose menu opens Settings (D-146), as the palette also does. Below the narrow
  * breakpoint it is not in the layout: it opens with the sidebar, in the same overlay.
  */
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { noticesOf, running, sidebarModule, type RailEntry as Entry } from '../../modules/registry';
 import { useUpdatesUnread } from '../../data/queries';
@@ -22,6 +22,8 @@ import { AccountMenu } from './account-menu';
 import { initialsOf } from '../../ui/avatar';
 import { useModules } from '../session/session';
 import { useWorkspace } from './workspace';
+import { useOverlayDoor } from './overlay';
+import { isMacPlatform, keyLabels } from '../shortcuts/platform';
 
 /**
  * Where each product was last left, by workspace and module, for this page's life: its door opens it there again, as chat's
@@ -155,7 +157,45 @@ const OWN_ITEMS: Partial<Record<RouteName, () => React.JSX.Element>> = {
   inbox: InboxLink,
 };
 
-const RailItem = ({ entry }: { readonly entry: Entry }): React.JSX.Element => {
+/**
+ * A place that opens the command palette on another module's screens (`paletteElsewhere`, design §6.34): the same square, a
+ * button now, its tip naming the chord that opens the palette too.
+ */
+const PaletteButton = ({
+  entry,
+  open,
+}: {
+  readonly entry: Entry;
+  readonly open: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const mod = useMemo(() => keyLabels(isMacPlatform(navigator)).mod, []);
+  return (
+    <Tooltip look="slip" content={`${t(entry.label)}  ${mod} K`} side="right">
+      <button
+        type="button"
+        aria-keyshortcuts="Control+K Meta+K"
+        onClick={open}
+        className={railItemClasses(false)}
+      >
+        <RailItemContent glyph={entry.glyph} label={t(entry.label)} />
+      </button>
+    </Tooltip>
+  );
+};
+
+const RailItem = ({
+  entry,
+  module,
+}: {
+  readonly entry: Entry;
+  readonly module: string;
+}): React.JSX.Element => {
+  const { match } = useRoute();
+  const openPalette = useOverlayDoor();
+  const here = isModuleMatch(match) ? moduleOf(match.name) : null;
+  if ('paletteElsewhere' in entry && here !== null && here !== module && openPalette !== null)
+    return <PaletteButton entry={entry} open={openPalette} />;
   const Own = searchOf(entry) === undefined ? OWN_ITEMS[entry.route] : undefined;
   return Own === undefined ? <PlaceLink entry={entry} /> : <Own />;
 };
@@ -211,7 +251,11 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
         <>
           <div role="separator" className="my-1-5 h-hair w-8 shrink-0 bg-nav-border" />
           {places.map(({ module, entry }) => (
-            <RailItem key={`${module}.${entry.route}.${searchOf(entry) ?? ''}`} entry={entry} />
+            <RailItem
+              key={`${module}.${entry.route}.${searchOf(entry) ?? ''}`}
+              entry={entry}
+              module={module}
+            />
           ))}
           {core && <UpdatesLink />}
         </>

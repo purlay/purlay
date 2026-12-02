@@ -42,6 +42,11 @@ interface ModuleLink {
    * screen of the module is open. At most one entry of a module's rail is its door.
    */
   readonly door?: true;
+  /**
+   * On another module's screens the place opens the command palette, not its page (design §6.34): the rail's Search is the
+   * palette ("Search ⌘K") there, which finds every module's things, where chat's search page finds messages alone.
+   */
+  readonly paletteElsewhere?: true;
 }
 
 /** A module's palette rows, handed up whenever they change (the palette's own `PaletteItem` rows). */

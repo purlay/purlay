@@ -154,10 +154,30 @@ describe('the rail', () => {
         api: serving(['chat', 'projects']),
       });
       const rail = await railOf(view);
-      expect(linksOf(rail)).toEqual(['Chat', 'Projects', 'Inbox', 'Search', 'Mentions', 'Saved']);
+      expect(linksOf(rail)).toEqual(['Chat', 'Projects', 'Inbox', 'Mentions', 'Saved']);
       expect(within(rail).getByRole('link', { name: 'Mentions' }).getAttribute('href')).toBe(
         '/w/acme/inbox?category=mentions',
       );
+    });
+
+    test('on a Projects screen Search opens the palette, which finds work too, and leaves the screen where it is (design §6.34, G0a B5)', async () => {
+      const view = await renderApp(<Outlet />, {
+        path: '/w/acme/projects',
+        api: serving(['chat', 'projects']),
+      });
+      const rail = await railOf(view);
+      const search = within(rail).getByRole('button', { name: 'Search' });
+      expect(search.getAttribute('aria-keyshortcuts')).toBe('Control+K Meta+K');
+      await person().click(search);
+      await settle();
+      expect(view.getByRole('combobox')).toBeDefined();
+      expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+      // In chat it is the messages' search page, as it was.
+      const chat = await renderApp(<Outlet />, {
+        path: '/w/acme/inbox',
+        api: serving(['chat', 'projects']),
+      });
+      expect(within(await railOf(chat)).getByRole('link', { name: 'Search' })).toBeDefined();
     });
 
     test('with projects alone, one door, no place of chat, and the core’s Updates under the hairline', async () => {
@@ -209,7 +229,7 @@ describe('the rail', () => {
         api: serving(['chat', 'projects']),
       });
       const rail = await railOf(view);
-      await person().click(within(rail).getByRole('link', { name: 'Search' }));
+      await person().click(within(rail).getByRole('link', { name: 'Inbox' }));
       await act(async () => {
         await Promise.resolve();
       });

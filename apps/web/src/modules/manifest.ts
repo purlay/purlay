@@ -141,6 +141,11 @@ export interface ModuleManifest {
    * this client does not know is drawn plainly and opens nothing, so a newer server never breaks an older page.
    */
   readonly notices: Readonly<Record<string, ModuleNotice>>;
+  /**
+   * Its screens never open the release notes after an update (G0c UX-M5): a work screen is not where a product's changes are
+   * read, and the notes stay due for the next screen of a module that does not keep them quiet.
+   */
+  readonly quietReleaseNotes?: true;
 }
 
 /** A shortcut row, its group and label by key, and the row it sits after; the keys are a function of the platform's names. */

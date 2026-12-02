@@ -10,7 +10,7 @@ import type { Api } from '../../data/api';
 import type { ClientStorage } from '../../data/browser-storage';
 import { installDom } from '../../testing/dom';
 import { memoryStorage } from '../../testing/fakes';
-import { aSignedInApi } from '../../testing/fixtures';
+import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { Confetti } from '../../ui/confetti';
 import { notesFor } from '../../testing/release-notes';
 import { renderApp } from '../../testing/render';
@@ -142,6 +142,42 @@ describe('the release notes after an update', () => {
     } finally {
       globalThis.matchMedia = original;
     }
+  });
+
+  test('its confetti ends as it closes, not seconds after over the screen beneath (G0c UX-M5)', async () => {
+    const view = await visit({ storage: memoryStorage() });
+    await view.findByRole('dialog', DIALOG);
+    expect(view.queryByTestId('confetti')).not.toBeNull();
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(view.queryByTestId('confetti')).toBeNull();
+    view.unmount();
+  });
+
+  test('a screen of a module that keeps it quiet does not open it, nor counts it seen; another screen does (G0c UX-M5)', async () => {
+    const storage = memoryStorage();
+    const quiet = await visit({
+      storage,
+      path: '/w/acme/projects',
+      api: { me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }) },
+    });
+    expect(isOpen(quiet)).toBe(false);
+    expect(storage.data[RELEASE_NOTES_SEEN_KEY]).toBeUndefined();
+    quiet.unmount();
+    const chat = await visit({ storage });
+    expect(await chat.findByRole('dialog', DIALOG)).toBeDefined();
+    chat.unmount();
+  });
+
+  test('never opens over another dialog, where each would hide the other from a screen reader; it waits for it to go (G0c UX-M5)', async () => {
+    const other = document.createElement('div');
+    other.setAttribute('role', 'dialog');
+    document.body.append(other);
+    const view = await visit({ storage: memoryStorage() });
+    expect(view.queryByRole('dialog', DIALOG)).toBeNull();
+    other.remove();
+    expect(await view.findByRole('dialog', DIALOG)).toBeDefined();
+    view.unmount();
   });
 
   test('Escape closes it and remembers the version as the button does', async () => {

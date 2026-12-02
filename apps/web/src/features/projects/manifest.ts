@@ -48,6 +48,9 @@ export const projects = defineModule({
   ],
   settings: [],
   auditActions: [...PROJECTS_AUDIT_ACTIONS, ...PROJECTS_HISTORICAL_AUDIT_ACTIONS],
+  // A person at work on a project is not shown what changed in the product (its words are the changelog's English): the
+  // notes wait for a chat screen (G0c UX-M5).
+  quietReleaseNotes: true,
   notices: {
     work_item_assigned: {
       words: 'projects.items.notice.assigned',

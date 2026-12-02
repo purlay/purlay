@@ -544,7 +544,7 @@ export const ViewRow = memo(function ViewRow({
                 glyph="filter"
                 aria-label={t('projects.toolbar.viewOptions')}
                 aria-pressed={toolbar.only !== null}
-                className="hidden w-10 px-0 max-phone:inline-flex aria-pressed:border-accent aria-pressed:text-accent-text"
+                className="w-10 px-0 phone:hidden aria-pressed:border-accent aria-pressed:text-accent-text"
               >
                 {null}
               </WorkButton>

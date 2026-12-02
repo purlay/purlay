@@ -72,7 +72,7 @@ const COUNT_MS = 600;
  * A number that counts up from zero once, with the load moment, ease-out over 600ms; at once under reduced motion, and never
  * again on a filter, since a count that moves on every click reads as a change (spec v1.5 §5).
  */
-export const useCountUp = (target: number, run: boolean): number => {
+const useCountUp = (target: number, run: boolean): number => {
   const [shown, setShown] = useState(target);
   const ran = useRef(false);
   useEffect(() => {

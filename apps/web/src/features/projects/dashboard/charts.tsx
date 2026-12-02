@@ -64,7 +64,7 @@ interface Geometry {
   readonly plotBottom: number;
 }
 
-export const TrendControl = ({
+const TrendControl = ({
   weeks,
   onChange,
 }: {

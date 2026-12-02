@@ -35,7 +35,7 @@ export const DUE_RANGES = [7, 14] as const;
 export type DueRange = (typeof DUE_RANGES)[number];
 
 /** A project with no work yet, as the table's own group says it: neither counted under On track nor filtered by it. */
-export const hasNoWork = (row: OverviewRow): boolean =>
+const hasNoWork = (row: OverviewRow): boolean =>
   row.totalItems === 0 && row.health !== 'done' && row.reason === null;
 
 /** The group a row is counted in: its health, or `empty` for no work yet. */
@@ -304,7 +304,7 @@ export const currentStageOf = ({ row, counts }: DashRow): CurrentStage | null =>
   return stage === undefined ? null : { stage, index, of: stages.length };
 };
 
-export type DueKind = 'stage' | 'project';
+type DueKind = 'stage' | 'project';
 
 export interface DueEvent {
   readonly projectId: string;
@@ -361,7 +361,7 @@ export const dueEvents = (
   );
 };
 
-export type MoveKind = 'late' | 'done';
+type MoveKind = 'late' | 'done';
 
 export interface HealthMove {
   readonly projectId: string;

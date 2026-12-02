@@ -312,12 +312,14 @@ describe("where each module's code is", () => {
     expect(sources['chat']).toContain('features/chat/threads/thread.tsx');
     expect(sources['projects']).toEqual([
       'features/projects/conflict.ts',
+      'features/projects/dashboard/chart-tips.tsx',
       'features/projects/dashboard/charts.tsx',
       'features/projects/dashboard/days.ts',
       'features/projects/dashboard/drill-sheet.tsx',
       'features/projects/dashboard/export-menu.tsx',
       'features/projects/dashboard/export.ts',
       'features/projects/dashboard/model.ts',
+      'features/projects/dashboard/moment.ts',
       'features/projects/dashboard/overview-dashboard.tsx',
       'features/projects/dashboard/parts.tsx',
       'features/projects/dashboard/portfolio.tsx',
@@ -345,7 +347,6 @@ describe("where each module's code is", () => {
       'features/projects/optimistic-change.ts',
       'features/projects/overview-query.ts',
       'features/projects/overview-screen.tsx',
-      'features/projects/overview-summary.tsx',
       'features/projects/overview-table.tsx',
       'features/projects/palette-source.tsx',
       'features/projects/parts/board-card.tsx',

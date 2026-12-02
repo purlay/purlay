@@ -3728,22 +3728,6 @@
     grid-column: 3;
     grid-row: 1 / span 2;
   }
-  & [data-d~='kpis'][data-d~='four'] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    margin-top: 0;
-  }
-  & [data-d~='kpi'][data-d~='static'] {
-    min-height: auto;
-    cursor: default;
-    &:hover {
-      background: var(--table-surface);
-    }
-  }
-  @container dash (max-width: 600px) {
-    & [data-d~='kpis'][data-d~='four'] {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
   /* A mark near the last days runs its label to the left of it, ending on its own day (the design's flip). */
   & [data-d~='tl-ev'][data-d~='flip'] {
     flex-direction: row-reverse;

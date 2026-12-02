@@ -33,7 +33,6 @@ import { segmentLook } from './parts/density-switch';
 import { preloadable } from './parts/preloadable';
 import { PageHead, WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
-import { OverviewSummary } from './overview-summary';
 import { cn } from '../../ui/cn';
 import { useToday } from './today';
 import { useRefetchOnWindowFocus } from './project-store';
@@ -289,7 +288,6 @@ export const OverviewScreen = (): React.JSX.Element => {
         <Suspense
           fallback={<SkeletonRows label={t('projects.overview.loading')} className="mt-6" />}
         >
-          {view === 'table' && !review ? <OverviewSummary rows={rows} today={today} /> : null}
           {view === 'table' && !review ? (
             <OverviewTable
               rows={rows}

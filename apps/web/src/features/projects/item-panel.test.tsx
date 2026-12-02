@@ -806,6 +806,47 @@ describe('its properties', () => {
   });
 });
 
+describe('the description, left unsaved (G0c UX-H1)', () => {
+  test('is saved when the panel is closed with ✕', async () => {
+    const { view, asked } = await draw({ update: settles(ROW) });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    await settle();
+    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+  });
+
+  test('is saved when the focus leaves it, once, and Save after is not a second write', async () => {
+    const { view, asked } = await draw({ update: settles(ROW) });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Üç teklif');
+    await person().click(panel.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toEqual([{ body: 'Üç teklif', expectedUpdatedAt: SEEN_AT }]);
+  });
+
+  test('one that cannot be saved as the panel closes is kept, and is there when the item opens again', async () => {
+    const { view, asked } = await draw({
+      update: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    const panel = within(panelOf(view));
+    await person().type(panel.getByRole('textbox', { name: 'Description' }), 'Taslak');
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(view.getByText(/^The change was not saved\./)).toBeDefined();
+    await clearToasts();
+    view.unmount();
+    const again = await draw({ update: settles(ROW) });
+    expect(
+      within(panelOf(again.view)).getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Description',
+      }).value,
+    ).toBe('Taslak');
+    again.view.unmount();
+  });
+});
+
 describe('the description, when it cannot be saved', () => {
   test('one too long is said under it and cannot be saved', async () => {
     const { view } = await draw({
@@ -817,6 +858,8 @@ describe('the description, when it cannot be saved', () => {
     await person().type(panel.getByRole('textbox', { name: 'Description' }), 'b');
     expect(panel.getByRole('alert').textContent).toMatch(/^The details are at most/);
     expect(panel.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    // Put back as it was, it leaves nothing kept for the next opening.
+    await person().keyboard('{Backspace}');
   });
 
   test('a refusal, an item that cannot be read again, and a save that never settles are each said', async () => {

@@ -433,9 +433,17 @@ const EstimateField = ({
 };
 
 /**
- * The description, as text: saved by its button, not on every key, against the item as it was read. Somebody else's write
- * since refuses the save (nothing is lost): their description is shown, the toast says who changed it, and Use mine saves
- * the person's text again.
+ * Descriptions a person wrote that could not be saved as they left them (too long, or refused by the network), by item: the
+ * panel opens with the text again rather than the saved one, until it is saved (G0c UX-H1). Held for the page's life only.
+ */
+const unsavedDescriptions = new Map<string, string>();
+
+/**
+ * The description, as text: saved by its button, not on every key, against the item as it was read, and saved as well when
+ * the person leaves it, by moving the focus away, closing the panel or opening another item (G0c UX-H1): every other field
+ * of the panel is saved as it is changed, and a description left unsaved was silently lost. Somebody else's write since
+ * refuses the save (nothing is lost): their description is shown, the toast says who changed it, and Use mine saves the
+ * person's text again.
  */
 const Description = ({
   item,
@@ -453,12 +461,20 @@ const Description = ({
   const { show } = useWorkToast();
   const describe = useDescribeWorkFailure();
   const id = useId();
-  const [body, setBody] = useState(item.body);
+  const [body, setBody] = useState(() => unsavedDescriptions.get(item.id) ?? item.body);
   const [busy, setBusy] = useState(false);
   const tooLong = bodyProblem(body) === 'tooLong';
+  // The last text a save was asked for: leaving does not send it again, nor a text the server already answered for (after a
+  // conflict, theirs is shown and Use mine is the person's choice, never an automatic write over it).
+  const asked = useRef<string | null>(null);
   const reread = (): Promise<void> =>
     client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'one', item.id] });
+  // A save on its way, read at once: a press of Save right after the blur that saved is not a second write.
+  const saving = useRef(false);
   const save = async (text: string, against: string): Promise<void> => {
+    if (saving.current) return;
+    saving.current = true;
+    asked.current = text;
     setBusy(true);
     try {
       let expected = against;
@@ -470,6 +486,7 @@ const Description = ({
             body: text,
             expectedUpdatedAt: expected,
           });
+          unsavedDescriptions.delete(item.id);
           // The row's time follows, so the panel's next change is not taken for somebody else's.
           const answered = snapshotItemOf(answer);
           if (answered !== null && answer.projectId !== null)
@@ -478,6 +495,8 @@ const Description = ({
           return;
         } catch (failure) {
           if (!isApiError(failure) || failure.code !== 'WORK_ITEM_CHANGED') {
+            // Kept for the panel's next opening, which may be after it closed.
+            unsavedDescriptions.set(item.id, text);
             show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
             return;
           }
@@ -512,9 +531,28 @@ const Description = ({
       }
       show({ message: t('projects.items.updateFailed') });
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
+  /** The text as the person left it: saved when it changed and may be, kept for the next opening when it may not. */
+  const leave = (): void => {
+    if (readOnly || body === item.body || body === asked.current) return;
+    if (tooLong) {
+      unsavedDescriptions.set(item.id, body);
+      return;
+    }
+    void save(body, item.updatedAt);
+  };
+  // Leaving by closing the panel or opening another item unmounts the field without a blur: the latest text is left then.
+  const leaveLatest = useRef(leave);
+  leaveLatest.current = leave;
+  useEffect(
+    () => (): void => {
+      leaveLatest.current();
+    },
+    [],
+  );
   return (
     <section aria-labelledby={id} className="mt-8">
       <div className="mb-2-5 flex items-center gap-2">
@@ -542,6 +580,7 @@ const Description = ({
           onChange={(event) => {
             setBody(event.target.value);
           }}
+          onBlur={leave}
           className={cn(
             '-mx-1-5 block field-sizing-content w-full resize-none rounded-md bg-transparent px-1-5 text-prose text-ink-secondary outline-none placeholder:text-ink-tertiary transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus',
             tooLong && 'shadow-title-focus',
@@ -560,6 +599,10 @@ const Description = ({
             height="small"
             disabled={tooLong || busy}
             aria-busy={busy || undefined}
+            // A press keeps the focus in the text, so the press is the one save, not a blur's save and then the press's.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
             onClick={() => {
               void save(body, item.updatedAt);
             }}

@@ -562,6 +562,30 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
   const latest = useRef({ choose, open, measure, copy, linkOf, t, work });
   latest.current = { choose, open, measure, copy, linkOf, t, work };
+  const stageLatest = useRef({ open, reopen, measure, toggle });
+  stageLatest.current = { open, reopen, measure, toggle };
+  const stageActions = useMemo(
+    (): StageActions => ({
+      toggle: (line, to): void => {
+        stageLatest.current.open(line, to);
+      },
+      reopen: (stage): void => {
+        stageLatest.current.reopen(stage);
+      },
+      close: (stage, open): void => {
+        setClosing({ stage, open });
+      },
+      add: (line): void => {
+        // An empty stage has nothing to open, but its add line is drawn only while it is open.
+        if (!line.expanded) {
+          stageLatest.current.measure();
+          stageLatest.current.toggle(line.item.id, true);
+        }
+        setAddingTo(line.item.id);
+      },
+    }),
+    [],
+  );
   const rowWork = useMemo(
     (): ProjectWork => ({
       ...latest.current.work,
@@ -797,9 +821,6 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             if (line.kind === 'stage') {
               const { item } = line;
               const count = filteredProgress?.get(item.id) ?? stageCount(tree, item.id);
-              const done = item.state === 'done';
-              const late = !done && item.dueOn !== null && item.dueOn < work.today;
-              const hue: Hue = done ? 'green' : late ? 'red' : 'neutral';
               return (
                 <div
                   {...attributes}
@@ -815,114 +836,19 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                   }}
                   className={cn(attributes.className, 'group focus-visible:-outline-offset-focus')}
                 >
-                  <div
-                    role="gridcell"
-                    className={cn(
-                      'flex h-full items-center gap-3 border-b-hairline border-table-divider pt-7 pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',
-                    )}
-                  >
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-expanded={line.expanded}
-                      onClick={() => {
-                        open(line, !line.expanded);
-                      }}
-                      className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-1-5"
-                    >
-                      <WorkGlyph
-                        name="chevron"
-                        size="sm"
-                        turned={!line.expanded}
-                        className="text-ink-tertiary transition-transform duration-opening ease-standard"
-                      />
-                      <span className={cn(pillLook(hue, 'group'), 'gap-1-75')}>
-                        <WorkGlyph name={done ? 'check' : 'flag'} size="xs" />
-                        <span className="truncate">{item.title}</span>
-                        {/* The same count as the progress beside it: every task and sub-task in the stage (G0 minor 4). */}
-                        <span className="tabular-nums">{format.number(count.total)}</span>
-                      </span>
-                    </button>
-                    <span className="flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full">
-                      <span
-                        aria-hidden="true"
-                        className="relative h-1 w-progress-sm overflow-hidden rounded-bar bg-progress-track"
-                      >
-                        <span
-                          className={cn(
-                            'absolute inset-y-0 left-0 rounded-bar',
-                            count.share === 100 ? 'bg-pill-green-dot' : 'bg-accent',
-                          )}
-                          style={{ width: `${String(count.share)}%` }}
-                        />
-                      </span>
-                      <span>
-                        {t('projects.list.stageDone', {
-                          done: format.number(count.done),
-                          total: format.number(count.total),
-                        })}
-                      </span>
-                      {item.dueOn === null ? null : (
-                        <span>
-                          {t('projects.list.stageDue', { date: shortDay(locale, item.dueOn) })}
-                        </span>
-                      )}
-                      {late && item.dueOn !== null && (
-                        <span className="font-medium text-pill-red-ink">
-                          {t('projects.list.stageLate', {
-                            count: daysFrom(item.dueOn, work.today),
-                          })}
-                        </span>
-                      )}
-                    </span>
-                    {!work.rights.edit ? null : (
-                      <span className="ml-auto flex gap-0-5 pr-2 pb-hair opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:hidden">
-                        {!work.rights.containers ? null : done ? (
-                          reopenStatus === undefined ? null : (
-                            <WorkButton
-                              tier="ghost"
-                              height="small"
-                              glyph="refresh"
-                              tabIndex={attributes.tabIndex}
-                              onClick={() => {
-                                reopen(item);
-                              }}
-                            >
-                              {t('projects.list.reopenStage')}
-                            </WorkButton>
-                          )
-                        ) : doneStatus === undefined ? null : (
-                          <WorkButton
-                            tier="ghost"
-                            height="small"
-                            glyph="check"
-                            tabIndex={attributes.tabIndex}
-                            onClick={() => {
-                              setClosing({ stage: item, open: count.total - count.done });
-                            }}
-                          >
-                            {t('projects.list.closeStage')}
-                          </WorkButton>
-                        )}
-                        {/* A closed stage takes nothing new until it is reopened (G0 M1). */}
-                        {done ? null : (
-                          <WorkIconButton
-                            glyph="plus"
-                            tabIndex={attributes.tabIndex}
-                            label={t('projects.list.addTip')}
-                            onClick={() => {
-                              // An empty stage has nothing to open, but its add line is drawn only while it is open.
-                              if (!line.expanded) {
-                                measure();
-                                toggle(item.id, true);
-                              }
-                              setAddingTo(item.id);
-                            }}
-                          />
-                        )}
-                      </span>
-                    )}
-                  </div>
+                  <StageCell
+                    line={line}
+                    total={count.total}
+                    done={count.done}
+                    share={count.share}
+                    today={work.today}
+                    edit={work.rights.edit}
+                    containers={work.rights.containers}
+                    canClose={doneStatus !== undefined}
+                    canReopen={reopenStatus !== undefined}
+                    stop={attributes.tabIndex}
+                    actions={stageActions}
+                  />
                 </div>
               );
             }
@@ -1426,6 +1352,154 @@ const RowBody = memo(function RowBody({
     </div>
   );
 }, sameRow);
+
+/** What a stage's heading does, the same functions for every render, so the heading is drawn again only when it changes. */
+interface StageActions {
+  readonly toggle: (line: Line & { kind: 'stage' }, to: boolean) => void;
+  readonly reopen: (stage: SnapshotItem) => void;
+  readonly close: (stage: SnapshotItem, open: number) => void;
+  readonly add: (line: Line & { kind: 'stage' }) => void;
+}
+
+/**
+ * A stage's heading (memoised): its chevron, its pill with the count, its progress, due date and lateness, and Close, Reopen and
+ * Add on hover. Given its own values and stable functions, so a status change elsewhere does not draw it, its tips and its
+ * buttons again (D-369).
+ */
+const StageCell = memo(function StageCell({
+  line,
+  total,
+  done,
+  share,
+  today,
+  edit,
+  containers,
+  canClose,
+  canReopen,
+  stop,
+  actions,
+}: {
+  readonly line: Line & { kind: 'stage' };
+  readonly total: number;
+  readonly done: number;
+  readonly share: number;
+  readonly today: string;
+  readonly edit: boolean;
+  readonly containers: boolean;
+  readonly canClose: boolean;
+  readonly canReopen: boolean;
+  readonly stop: 0 | -1;
+  readonly actions: StageActions;
+}): React.JSX.Element {
+  const { t, locale, format } = useI18n();
+  const { item } = line;
+  const closed = item.state === 'done';
+  const late = !closed && item.dueOn !== null && item.dueOn < today;
+  const hue: Hue = closed ? 'green' : late ? 'red' : 'neutral';
+  return (
+    <div
+      role="gridcell"
+      className={cn(
+        'flex h-full items-center gap-3 border-b-hairline border-table-divider pt-7 pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',
+      )}
+    >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-expanded={line.expanded}
+        onClick={() => {
+          actions.toggle(line, !line.expanded);
+        }}
+        className="inline-flex items-center gap-2 rounded-pill max-phone:relative max-phone:after:absolute max-phone:after:-inset-y-1-5"
+      >
+        <WorkGlyph
+          name="chevron"
+          size="sm"
+          turned={!line.expanded}
+          className="text-ink-tertiary transition-transform duration-opening ease-standard"
+        />
+        <span className={cn(pillLook(hue, 'group'), 'gap-1-75')}>
+          <WorkGlyph name={closed ? 'check' : 'flag'} size="xs" />
+          <span className="truncate">{item.title}</span>
+          {/* The same count as the progress beside it: every task and sub-task in the stage (G0 minor 4). */}
+          <span className="tabular-nums">{format.number(total)}</span>
+        </span>
+      </button>
+      <span className="flex items-center gap-3 text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full">
+        <span
+          aria-hidden="true"
+          className="relative h-1 w-progress-sm overflow-hidden rounded-bar bg-progress-track"
+        >
+          <span
+            className={cn(
+              'absolute inset-y-0 left-0 rounded-bar',
+              share === 100 ? 'bg-pill-green-dot' : 'bg-accent',
+            )}
+            style={{ width: `${String(share)}%` }}
+          />
+        </span>
+        <span>
+          {t('projects.list.stageDone', {
+            done: format.number(done),
+            total: format.number(total),
+          })}
+        </span>
+        {item.dueOn === null ? null : (
+          <span>{t('projects.list.stageDue', { date: shortDay(locale, item.dueOn) })}</span>
+        )}
+        {late && item.dueOn !== null && (
+          <span className="font-medium text-pill-red-ink">
+            {t('projects.list.stageLate', {
+              count: daysFrom(item.dueOn, today),
+            })}
+          </span>
+        )}
+      </span>
+      {!edit ? null : (
+        <span className="ml-auto flex gap-0-5 pr-2 pb-hair opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:hidden">
+          {!containers ? null : closed ? (
+            !canReopen ? null : (
+              <WorkButton
+                tier="ghost"
+                height="small"
+                glyph="refresh"
+                tabIndex={stop}
+                onClick={() => {
+                  actions.reopen(item);
+                }}
+              >
+                {t('projects.list.reopenStage')}
+              </WorkButton>
+            )
+          ) : !canClose ? null : (
+            <WorkButton
+              tier="ghost"
+              height="small"
+              glyph="check"
+              tabIndex={stop}
+              onClick={() => {
+                actions.close(item, total - done);
+              }}
+            >
+              {t('projects.list.closeStage')}
+            </WorkButton>
+          )}
+          {/* A closed stage takes nothing new until it is reopened (G0 M1). */}
+          {closed ? null : (
+            <WorkIconButton
+              glyph="plus"
+              tabIndex={stop}
+              label={t('projects.list.addTip')}
+              onClick={() => {
+                actions.add(line);
+              }}
+            />
+          )}
+        </span>
+      )}
+    </div>
+  );
+});
 
 /** Whether the window is a phone's (≤720px), where a row is two lines: its title, then its due date and face. */
 const usePhone = (): boolean => {

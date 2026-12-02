@@ -3,10 +3,28 @@
  * above, 32 at the sides, 48 below (20 / 16 / 40 on a narrow window, where a bar with the menu button and the screen's name
  * heads it, as the rail and the sidebar become a drawer).
  */
-import { forwardRef } from 'react';
+import { forwardRef, memo } from 'react';
 import { cn } from '../../../ui/cn';
 import { NavToggle } from '../../shell/nav';
 import { WorkToaster } from './work-toast';
+
+/**
+ * The narrow window's bar, and the toasts: memoised, so a screen that draws again for a change of its data (a status change
+ * at 5 000 items, D-369) does not draw the menu button's tip and the toasts' stack again with it.
+ */
+const NarrowBar = memo(function NarrowBar({
+  title,
+}: {
+  readonly title: string;
+}): React.JSX.Element {
+  return (
+    <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-table-divider pr-4 pl-2 max-narrow:flex">
+      <NavToggle />
+      <span className="min-w-0 truncate text-empty-title">{title}</span>
+    </div>
+  );
+});
+const Toasts = memo(WorkToaster);
 
 export const WorkPage = forwardRef<
   HTMLDivElement,
@@ -25,10 +43,7 @@ export const WorkPage = forwardRef<
   }
 >(({ title, children, overlays, className, fill = false }, scroller) => (
   <div className="work-type work-surface relative flex min-h-0 min-w-0 flex-1 flex-col bg-table-page text-ink">
-    <div className="hidden h-13 shrink-0 items-center gap-2 border-b-hairline border-table-divider pr-4 pl-2 max-narrow:flex">
-      <NavToggle />
-      <span className="min-w-0 truncate text-empty-title">{title}</span>
-    </div>
+    <NarrowBar title={title} />
     <div
       ref={scroller}
       className={cn('min-h-0 flex-1', fill ? 'flex flex-col overflow-hidden' : 'overflow-auto')}
@@ -44,7 +59,7 @@ export const WorkPage = forwardRef<
       </div>
     </div>
     {overlays}
-    <WorkToaster />
+    <Toasts />
   </div>
 ));
 WorkPage.displayName = 'WorkPage';

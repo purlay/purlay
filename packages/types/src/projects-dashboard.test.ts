@@ -1,0 +1,105 @@
+import { describe, expect, test } from 'bun:test';
+import { Value } from '@sinclair/typebox/value';
+import {
+  DASHBOARD_HISTORY_WEEKS,
+  DashboardQuery,
+  dashboardWindow,
+  isTimeZone,
+  statusKinds,
+} from './projects-dashboard';
+
+const status = (
+  id: string,
+  position: number,
+  category: 'open' | 'done' = 'open',
+): { id: string; position: number; category: 'open' | 'done' } => ({
+  id,
+  position,
+  category,
+});
+
+describe('statusKinds', () => {
+  test('one open status is to do, whatever it is called', () => {
+    const kinds = statusKinds([status('a', 0), status('z', 1, 'done')]);
+    expect(kinds.get('a')).toBe('todo');
+    expect(kinds.has('z')).toBe(false);
+  });
+
+  test('two open statuses are to do and in progress, by their place', () => {
+    const kinds = statusKinds([status('b', 1), status('a', 0), status('z', 2, 'done')]);
+    expect(kinds.get('a')).toBe('todo');
+    expect(kinds.get('b')).toBe('doing');
+  });
+
+  test('of four open statuses the first is to do, the last in review and the two between in progress', () => {
+    const kinds = statusKinds([
+      status('a', 0),
+      status('b', 1),
+      status('c', 2),
+      status('d', 3),
+      status('z', 4, 'done'),
+    ]);
+    expect([...['a', 'b', 'c', 'd'].map((id) => kinds.get(id))]).toEqual([
+      'todo',
+      'doing',
+      'doing',
+      'review',
+    ]);
+  });
+
+  test('a done status between open ones does not change their places', () => {
+    const kinds = statusKinds([
+      status('a', 0),
+      status('z', 1, 'done'),
+      status('b', 2),
+      status('c', 3),
+    ]);
+    expect(kinds.get('c')).toBe('review');
+  });
+});
+
+describe('isTimeZone', () => {
+  test('takes a zone the runtime knows, and UTC', () => {
+    for (const zone of ['Europe/Istanbul', 'Pacific/Honolulu', 'Pacific/Auckland', 'UTC'])
+      expect(isTimeZone(zone)).toBe(true);
+  });
+
+  test('refuses what is not a zone', () => {
+    for (const zone of [
+      '',
+      'Mars/Olympus',
+      'Europe/Istanbul; drop table',
+      '+03:00',
+      'x'.repeat(80),
+    ])
+      expect(isTimeZone(zone)).toBe(false);
+  });
+});
+
+describe('dashboardWindow', () => {
+  test('history starts twelve weeks back, the week a week back, the calendar runs to the sixth Sunday', () => {
+    // 2026-12-01 is a Tuesday: its Monday is Nov 30, six weeks of it end on Sunday Jan 10.
+    expect(dashboardWindow('2026-12-01')).toEqual({
+      from: '2026-09-08',
+      since: '2026-11-24',
+      dueTo: '2027-01-10',
+    });
+    expect(DASHBOARD_HISTORY_WEEKS).toBe(12);
+  });
+
+  test('on a Sunday the calendar still starts on its own Monday', () => {
+    expect(dashboardWindow('2026-12-06').dueTo).toBe('2027-01-10');
+  });
+});
+
+describe('DashboardQuery', () => {
+  test('needs today and the zone, and nothing else', () => {
+    expect(Value.Check(DashboardQuery, { today: '2026-12-01', zone: 'Europe/Istanbul' })).toBe(
+      true,
+    );
+    expect(Value.Check(DashboardQuery, { today: '2026-12-01' })).toBe(false);
+    expect(
+      Value.Check(DashboardQuery, { today: '2026-12-01', zone: 'UTC', since: '2026-11-01' }),
+    ).toBe(false);
+  });
+});

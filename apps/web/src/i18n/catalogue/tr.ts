@@ -2227,6 +2227,7 @@ export const tr = {
   'projects.work.deleteTitle': 'Bu proje silinsin mi?',
   'projects.work.deleteBody':
     '“{name}”, {items} ve {sub} ile birlikte herkes için silinir. Geri getirilemez.',
+  'projects.work.deleteBodyNoWork': '“{name}” herkes için silinir. Geri getirilemez.',
   'projects.work.deleteItems': { other: '{count} iş' },
   'projects.work.deleteSub': { other: '{count} alt iş' },
   'projects.work.deleteFailed': 'Proje silinmedi.',

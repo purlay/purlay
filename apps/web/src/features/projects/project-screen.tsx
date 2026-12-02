@@ -67,6 +67,7 @@ import {
   typesToAdd,
   useCanDeleteProject,
   useProject,
+  workCountOf,
   useWorkRights,
 } from './project-work';
 import {
@@ -168,8 +169,13 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
   const canEdit = useCanEditProjects();
   const canDelete = useCanDeleteProject(project);
   const archived = project.archivedAt !== null;
-  const top = items.filter((item) => item.depth === 1).length;
-  const below = items.length - top;
+  // Counted when the delete asks, not on every change of 5 000 items for a dialog that is closed; kept while the dialog leaves,
+  // so its words do not change under it.
+  const counted = useRef<ReturnType<typeof workCountOf> | null>(null);
+  const work = useMemo(() => {
+    if (asking) counted.current = workCountOf(project, items);
+    return counted.current;
+  }, [asking, project, items]);
 
   const refresh = async (): Promise<void> => {
     await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
@@ -227,11 +233,15 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
         open={asking}
         onOpenChange={setAsking}
         title={t('projects.work.deleteTitle')}
-        description={t('projects.work.deleteBody', {
-          name: project.name,
-          items: t('projects.work.deleteItems', { count: top }),
-          sub: t('projects.work.deleteSub', { count: below }),
-        })}
+        description={
+          work === null || work.tasks + work.subTasks === 0
+            ? t('projects.work.deleteBodyNoWork', { name: project.name })
+            : t('projects.work.deleteBody', {
+                name: project.name,
+                items: t('projects.work.deleteItems', { count: work.tasks }),
+                sub: t('projects.work.deleteSub', { count: work.subTasks }),
+              })
+        }
         confirmLabel={t('projects.work.delete')}
         confirmGlyph="delete"
         onConfirm={() => {

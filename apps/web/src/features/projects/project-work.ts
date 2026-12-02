@@ -109,6 +109,21 @@ export const isWork = (project: ProjectDetail, item: Pick<SnapshotItem, 'typeId'
   !isContainer(project, item);
 
 /** Whether an item is work that is open and past its due date, as the viewer's day has it. */
+/**
+ * The work a project holds, as its delete counts it: its tasks (work under a stage or at the top) and its sub-tasks (work under
+ * work), never a stage, an epic or a milestone, which hold work and are none.
+ */
+export const workCountOf = (
+  project: ProjectDetail,
+  items: readonly SnapshotItem[],
+): { readonly tasks: number; readonly subTasks: number } => {
+  const work = new Set(items.filter((item) => isWork(project, item)).map((item) => item.id));
+  let subTasks = 0;
+  for (const item of items)
+    if (work.has(item.id) && item.parentId !== null && work.has(item.parentId)) subTasks += 1;
+  return { tasks: work.size - subTasks, subTasks };
+};
+
 export const isOverdue = (item: SnapshotItem, today: string): boolean =>
   item.state === 'open' && item.dueOn !== null && item.dueOn < today;
 

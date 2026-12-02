@@ -1141,6 +1141,28 @@ describe('the project’s menu', () => {
     await leave(world);
   });
 
+  test('the delete asks naming the work that goes with it, tasks and sub-tasks, never the stages (G0a)', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete project' }));
+    const ask = await world.view.findByRole('dialog', { name: 'Delete this project?' });
+    // Three tasks under the two stages, and one sub-task under a task.
+    expect(ask.textContent).toContain(
+      '“Yeni şube açılışı — İzmir” is deleted for everybody with 3 items and 1 sub-item.',
+    );
+    await person().keyboard('{Escape}');
+    await leave(world);
+    const stages = await open({ items: ITEMS.filter((each) => each.depth === 1) });
+    await person().click(within(stages.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await stages.view.findByRole('menuitem', { name: 'Delete project' }));
+    const bare = await stages.view.findByRole('dialog', { name: 'Delete this project?' });
+    expect(bare.textContent).toContain(
+      '“Yeni şube açılışı — İzmir” is deleted for everybody. It cannot be brought back.',
+    );
+    await person().keyboard('{Escape}');
+    await leave(stages);
+  });
+
   test('a refused archive and a refused delete are said', async () => {
     const world = await open({
       over: {

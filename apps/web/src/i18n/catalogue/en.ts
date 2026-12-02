@@ -2260,6 +2260,7 @@ export const en = {
   'projects.work.deleteTitle': 'Delete this project?',
   'projects.work.deleteBody':
     '“{name}” is deleted for everybody with {items} and {sub}. It cannot be brought back.',
+  'projects.work.deleteBodyNoWork': '“{name}” is deleted for everybody. It cannot be brought back.',
   'projects.work.deleteItems': { one: '{count} item', other: '{count} items' },
   'projects.work.deleteSub': { one: '{count} sub-item', other: '{count} sub-items' },
   'projects.work.deleteFailed': 'The project was not deleted.',

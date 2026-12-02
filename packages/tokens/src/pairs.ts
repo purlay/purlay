@@ -424,6 +424,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'dash-viz-risk': DASH_VIZ,
   'dash-viz-on': DASH_VIZ,
   'dash-viz-done': DASH_VIZ,
+  'dash-viz-empty': DASH_VIZ,
   'dash-viz-track':
     'the empty rail a chart is drawn on (the ring, a person’s bar, a stage to come): a background, the marks on it carry the reading',
   'dash-viz-grid':

@@ -535,20 +535,22 @@ describe('the Overview', () => {
   });
 
   test('with projects in use: how many stand in each health, as the table’s filters, words and not colour alone', async () => {
-    const view = await visit('/w/acme/projects');
+    const view = await visit('/w/acme/projects?view=table');
     const main = view.getByRole('main');
     const counts = within(within(main).getByRole('group', { name: 'Show projects' }))
       .getAllByRole('button')
       .map((choice) => choice.textContent.trim());
-    expect(counts).toEqual(['All5', 'Late1', 'At risk1', 'On track2', 'Done1']);
-    expect(within(main).getByText(/^5 active projects, week of /)).toBeDefined();
+    // The healths add up to All; With overdue items is a filter of its own beside them.
+    expect(counts.slice(0, 5)).toEqual(['All5', 'Late1', 'At risk1', 'On track2', 'Done1']);
+    expect(counts[5]).toMatch(/^With overdue items\d+$/);
+    expect(within(main).getByText(/: 5 projects, grouped by health$/)).toBeDefined();
     await expectNoAxeViolations(main);
   });
 
   test('that cannot load says so and can be asked again', async () => {
     let fail = true;
     const view = await visit(
-      '/w/acme/projects',
+      '/w/acme/projects?view=table',
       serving(['chat', 'projects'], {
         projectOverview: () =>
           fail
@@ -561,7 +563,7 @@ describe('the Overview', () => {
     fail = false;
     await person().click(within(main).getByRole('button', { name: 'Retry' }));
     await settle();
-    expect(within(main).getByText(/^5 active projects, week of /)).toBeDefined();
+    expect(within(main).getByText(/: 5 projects, grouped by health$/)).toBeDefined();
   });
 
   test('a project the find opened that is no longer in use is said so, and where archived ones are', async () => {

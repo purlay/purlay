@@ -15,27 +15,36 @@ import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
 import { useProjectsApi } from '../projects-api';
+import { useRefetchOnWindowFocus } from '../project-store';
 import { useToday } from '../today';
+import type { Drill } from './model';
 
-export const useProjectDashboard = (enabled = true): UseQueryResult<ProjectDashboard> => {
+/** The dashboard's query, so the Table can read it ahead and a switch back never waits on it. */
+export const useProjectDashboardQuery = (): {
+  readonly queryKey: ReturnType<typeof keys.projectDashboard>;
+  readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectDashboard>;
+} => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const { format } = useI18n();
   const today = useToday();
-  return useQuery({
+  return {
     queryKey: keys.projectDashboard(workspace.id, today, format.zone),
     queryFn: ({ signal }) => api.projectDashboard(workspace.id, today, format.zone, signal),
-    enabled,
-  });
+  };
 };
 
-/** What a drill list lists: a kind and the one value it needs. */
-export type Drill =
-  | { readonly kind: 'overdue' }
-  | { readonly kind: 'no_due' }
-  | { readonly kind: 'person'; readonly person: string | null }
-  | { readonly kind: 'status'; readonly status: 'todo' | 'doing' | 'review' }
-  | { readonly kind: 'due'; readonly due: string };
+/**
+ * The dashboard's counts, read again whenever the window comes back into focus (G0b fix: a dashboard left open showed the
+ * morning's numbers all day): the browser asks with the answer's `ETag`, so an unchanged portfolio is a `304` of no bytes.
+ */
+export const useProjectDashboard = (): UseQueryResult<ProjectDashboard> => {
+  const query = useQuery({ ...useProjectDashboardQuery(), refetchOnWindowFocus: 'always' });
+  useRefetchOnWindowFocus(query.refetch);
+  return query;
+};
+
+export type { Drill } from './model';
 
 /** A drill as one word, for its cache key and for telling two drills apart. */
 export const drillKey = (drill: Drill): string => {

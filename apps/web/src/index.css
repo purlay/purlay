@@ -1445,6 +1445,9 @@
   & [data-d~='hseg'][data-d~='done'] {
     background: var(--dash-viz-done);
   }
+  & [data-d~='hseg'][data-d~='empty'] {
+    background: var(--dash-viz-empty);
+  }
   & [data-d~='hbar']:hover [data-d~='hseg'] {
     opacity: var(--dash-soft);
   }
@@ -1501,6 +1504,16 @@
   }
   & [data-d~='hleg'] [data-d~='pc'] {
     color: var(--ink-tertiary);
+  }
+  /* Done is not active: below a firmer rule, with no swatch, its share column saying so. */
+  & [data-d~='hleg'] tr[data-d~='done-row'] td {
+    border-top-color: var(--table-border);
+  }
+  & [data-d~='hleg'] [data-d~='sw'][data-d~='none'] {
+    background: transparent;
+  }
+  & [data-d~='hleg'] tr[data-d~='done-row'] td[data-d~='pc'] {
+    font-size: var(--dash-fs-axis);
   }
   & [data-d~='chg'] {
     list-style: none;
@@ -2780,20 +2793,27 @@
   & [data-d~='burn-fig'][data-d~='hover'] [data-d~='xh-dot'] {
     opacity: 1;
   }
+  /* The burn-up draws in with the load moment, and again (alone) on every change of the trend range: `redraw`. */
   &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='done'][data-d~='draw'],
-  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='scope'][data-d~='draw'] {
+  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='scope'][data-d~='draw'],
+  & [data-d~='burn-fig'][data-d~='redraw'] [data-d~='done'][data-d~='draw'],
+  & [data-d~='burn-fig'][data-d~='redraw'] [data-d~='scope'][data-d~='draw'] {
     stroke-dasharray: 1 1;
     animation: dash-draw var(--duration-reveal-draw) var(--easing-enter) both;
   }
-  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='scope'][data-d~='draw'] {
+  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='scope'][data-d~='draw'],
+  & [data-d~='burn-fig'][data-d~='redraw'] [data-d~='scope'][data-d~='draw'] {
     animation-delay: var(--duration-reveal-delay-scope);
   }
-  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='area'] {
+  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='area'],
+  & [data-d~='burn-fig'][data-d~='redraw'] [data-d~='area'] {
     animation: dash-fade-up var(--duration-reveal-fade) var(--easing-enter)
       var(--duration-reveal-delay-area) both;
   }
   &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='proj'],
-  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='end-lbl'] {
+  &[data-d~='anim'] [data-d~='burn-fig'] [data-d~='end-lbl'],
+  & [data-d~='burn-fig'][data-d~='redraw'] [data-d~='proj'],
+  & [data-d~='burn-fig'][data-d~='redraw'] [data-d~='end-lbl'] {
     animation: dash-fade-up var(--duration-reveal-fade-short) var(--easing-enter)
       var(--duration-reveal-delay-end) both;
   }

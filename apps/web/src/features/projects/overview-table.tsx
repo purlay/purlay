@@ -36,6 +36,12 @@ import { WorkGlyph } from './parts/work-glyph';
 import { useToday } from './today';
 
 const HEALTH_PARAM = 'health';
+/** The "With overdue items" filter (spec v1.5 §6), where the dashboard's Overdue tile lands. */
+const OVERDUE_PARAM = 'overdue';
+
+/** Whether the address asks for the projects with overdue items only. */
+const overdueIn = (search: string): boolean =>
+  new URLSearchParams(search).get(OVERDUE_PARAM) === '1';
 
 /**
  * The table's groups: the four healths, and the projects with no work yet apart from them, after On track. A project with
@@ -298,10 +304,17 @@ const HealthFilter = ({
   rows,
   chosen,
   onChoose,
+  overdue,
+  overdueCount,
+  onOverdue,
 }: {
   readonly rows: readonly OverviewRow[];
   readonly chosen: Group | null;
   readonly onChoose: (group: Group | null) => void;
+  /** Whether only the projects with overdue items are shown, how many have some, and its toggle. */
+  readonly overdue: boolean;
+  readonly overdueCount: number;
+  readonly onOverdue: (on: boolean) => void;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const choice = (value: Group | null, label: string, count: number): React.JSX.Element => {
@@ -362,6 +375,33 @@ const HealthFilter = ({
           count,
         );
       })}
+      <span aria-hidden="true" className="mx-1 my-2-5 w-hair shrink-0 bg-table-divider" />
+      <button
+        type="button"
+        aria-pressed={overdue}
+        onClick={() => {
+          onOverdue(!overdue);
+        }}
+        className={cn(
+          'group relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-counter whitespace-nowrap transition-colors duration-hover ease-standard',
+          overdue ? 'text-ink' : 'text-ink-secondary hover:text-ink',
+        )}
+      >
+        <WorkGlyph name="alert" size="sm" className={overdue ? 'text-ink' : 'text-pill-red-ink'} />
+        {t('projects.overview.filter.overdue')}
+        <span
+          className={cn('font-medium tabular-nums', overdue ? 'text-ink' : 'text-pill-red-ink')}
+        >
+          {format.number(overdueCount)}
+        </span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute inset-x-2 -bottom-hair h-0-5 origin-center rounded-sm bg-accent transition-transform duration-opening ease-standard',
+            overdue ? 'scale-x-100' : 'scale-x-0',
+          )}
+        />
+      </button>
     </div>
   );
 };
@@ -475,6 +515,10 @@ const OverviewTable = ({
   const opened = rows.find((row) => row.projectId === openedId);
   // The filter wins: a project the find opened is marked when it is among the rows the health shows, never shown in spite of it.
   const chosen = healthIn(search);
+  const overdue = overdueIn(search);
+  const withOverdue = rows.filter((row) => row.health !== 'done' && row.overdueItems > 0);
+  // With overdue items narrows every group and every count above them, so the tabs still add up to All.
+  const listed = overdue ? withOverdue : rows;
   // Done is the meeting's least concern: folded until asked for, or until it holds the project the find opened.
   // Unasked, it follows the marked row, which may be known only once an opened item is read; asked, it is the person's.
   const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
@@ -486,7 +530,7 @@ const OverviewTable = ({
   const [focusedId, setFocusedId] = useState<string | null>(opened?.projectId ?? null);
 
   const groups = GROUPS.filter((health) => chosen === null || chosen === health)
-    .map((health) => ({ health, rows: rows.filter((row) => groupOf(row) === health) }))
+    .map((health) => ({ health, rows: listed.filter((row) => groupOf(row) === health) }))
     .filter((group) => group.rows.length > 0);
   const folded = (health: Group): boolean => !isOpen(health);
   const shown = groups.flatMap((group) => (folded(group.health) ? [] : group.rows));
@@ -513,6 +557,17 @@ const OverviewTable = ({
     row?.focus();
   }, [openedId, focusOpened]);
 
+  const go = (params: URLSearchParams): void => {
+    const query = params.toString();
+    const path = href('projectsOverview', { slug: workspace.slug });
+    navigate(query === '' ? path : `${path}?${query}`);
+  };
+  const setOverdue = (on: boolean): void => {
+    const params = new URLSearchParams(search);
+    if (on) params.set(OVERDUE_PARAM, '1');
+    else params.delete(OVERDUE_PARAM);
+    go(params);
+  };
   const choose = (health: Group | null): void => {
     const params = new URLSearchParams(search);
     if (health === null) params.delete(HEALTH_PARAM);
@@ -531,9 +586,18 @@ const OverviewTable = ({
       <VisuallyHidden asChild>
         <h2 id="projects-overview-table">{t('projects.overview.table.label')}</h2>
       </VisuallyHidden>
-      <HealthFilter rows={rows} chosen={chosen} onChoose={choose} />
-      {groups.length === 0 && chosen !== null ? (
-        <p className="py-12 text-center text-row text-ink-tertiary">{t(FILTER_EMPTY[chosen])}</p>
+      <HealthFilter
+        rows={listed}
+        chosen={chosen}
+        onChoose={choose}
+        overdue={overdue}
+        overdueCount={withOverdue.length}
+        onOverdue={setOverdue}
+      />
+      {groups.length === 0 && (chosen !== null || overdue) ? (
+        <p className="py-12 text-center text-row text-ink-tertiary">
+          {chosen === null ? t('projects.overview.filter.empty.overdue') : t(FILTER_EMPTY[chosen])}
+        </p>
       ) : (
         <>
           <table

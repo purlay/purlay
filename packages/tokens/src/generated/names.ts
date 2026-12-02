@@ -110,6 +110,7 @@ export const colorTokens = [
   'dash-viz-risk',
   'dash-viz-on',
   'dash-viz-done',
+  'dash-viz-empty',
   'dash-viz-track',
   'dash-viz-grid',
   'dash-heat-0',

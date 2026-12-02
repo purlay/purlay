@@ -38,6 +38,9 @@ export const dashboardEn = {
   },
   'projects.dashboard.head.asOf': 'Health as of {time} today',
   'projects.dashboard.loading': 'Loading the dashboard',
+  'projects.dashboard.failed.title': 'The dashboard’s counts could not be loaded',
+  'projects.dashboard.failed.body':
+    'The numbers above come from the overview and are current. The charts and lists need the dashboard’s counts: try again, or switch to the table.',
   'projects.dashboard.error':
     'Some of the dashboard’s numbers could not be loaded. The health above is current.',
   'projects.dashboard.today': 'Today',
@@ -121,6 +124,8 @@ export const dashboardEn = {
   'projects.dashboard.kpi.noneYet': 'None yet',
   'projects.dashboard.kpi.overdue': 'Overdue items',
   'projects.dashboard.kpi.overdueAria': { other: 'Overdue items {count}. Open the table' },
+  'projects.dashboard.kpi.activeEmpty': { other: 'Including {count} with no work yet' },
+  'projects.dashboard.kpi.overdueIn': 'In the projects shown',
   'projects.dashboard.kpi.blocked': 'Blocked items',
   'projects.dashboard.kpi.blockedAria': 'Blocked items: not tracked yet. Dependencies arrive in G2',
   'projects.dashboard.week.title': 'This week',
@@ -158,8 +163,8 @@ export const dashboardEn = {
   'projects.dashboard.att.stageWasDue': '{at} of {of}, was due {date}',
   'projects.dashboard.att.doneOf': { other: '{done} of {count} done' },
   'projects.dashboard.att.others': {
-    one: '{count} on track or done is not listed here.',
-    other: '{count} on track or done are not listed here.',
+    one: '{count} project on track, done or with no work yet is not listed here.',
+    other: '{count} projects on track, done or with no work yet are not listed here.',
   },
   'projects.dashboard.att.seeAll': 'See all in the table',
   'projects.dashboard.att.calmTitle': 'Nothing is late or at risk',
@@ -185,6 +190,8 @@ export const dashboardEn = {
   'projects.dashboard.health.column.now': 'Now',
   'projects.dashboard.health.column.share': 'Share',
   'projects.dashboard.health.column.lastWeek': 'Last week',
+  'projects.dashboard.health.segmentTip': '{health}: {count} of {active} active ({share})',
+  'projects.dashboard.health.notActive': 'Not counted as active',
   'projects.dashboard.chg.title': 'Changed in the last 7 days',
   'projects.dashboard.chg.since': 'since {date}',
   'projects.dashboard.chg.none': 'No project changed health this week.',
@@ -224,7 +231,11 @@ export const dashboardEn = {
   'projects.dashboard.burn.scopeChange': 'Scope change',
   'projects.dashboard.burn.scope': 'Scope (all items)',
   'projects.dashboard.burn.scopeShort': 'Scope',
-  'projects.dashboard.burn.pace': 'At this pace',
+  'projects.dashboard.burn.pace': { other: 'At the last {count} weeks’ pace' },
+  'projects.dashboard.burn.burst': {
+    other:
+      'No projection: one of the last {count} weeks holds most of what finished, so its pace would not hold.',
+  },
   'projects.dashboard.burn.hint': 'Hover or use ← → for each week',
   'projects.dashboard.burn.filtered': 'For the filtered projects',
   'projects.dashboard.burn.approximate':

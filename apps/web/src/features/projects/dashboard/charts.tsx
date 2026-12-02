@@ -3,7 +3,7 @@
  * by status, the next fortnight's stage and project dates, the six-week due calendar beside the overdue and no-date tiles, and
  * the plan checks. Each has a pointer layer and a keyboard one, and says in words what its marks show.
  */
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { OverviewRow } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { percentOf } from './days';
@@ -23,6 +23,7 @@ import {
   type BurnPoint,
   type DueRange,
   type TrendWeeks,
+  PACE_WEEKS,
   TREND_WEEKS,
 } from './model';
 import { CountUp, Glyph, Icon, Widget, WidgetHead, useDashboard, dd } from './parts';
@@ -95,11 +96,17 @@ const TrendControl = ({
   );
 };
 
+/** How long a redraw of the burn-up runs, as the load moment does. */
+const REDRAW_MS = 1400;
+
 export const BurnUpWidget = ({
   weeks,
+  run,
   onWeeks,
 }: {
   readonly weeks: TrendWeeks;
+  /** Counts the changes of the trend range: each one redraws the burn-up from its start, however soon after the last. */
+  readonly run: number;
   readonly onWeeks: (weeks: TrendWeeks) => void;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
@@ -111,6 +118,17 @@ export const BurnUpWidget = ({
   const [hover, setHover] = useState<number | null>(null);
   const [spoken, setSpoken] = useState('');
   const tableId = useId();
+  const [redraw, setRedraw] = useState(false);
+  useEffect(() => {
+    if (run === 0) return;
+    setRedraw(true);
+    const timer = setTimeout(() => {
+      setRedraw(false);
+    }, REDRAW_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [run]);
   useLayoutEffect(() => {
     const node = figure.current;
     if (node === null) return;
@@ -131,6 +149,8 @@ export const BurnUpWidget = ({
   const first = points[0];
   const filtered = filters.lead !== null || filters.type !== null || filters.health !== null;
   const nothingFinished = (last?.done ?? 0) === 0;
+  // A pace from a burst week is no pace: no projection, no label, no legend entry, and a sentence says why.
+  const projected = nothingFinished ? null : burn.projected;
   const dayLabel = (point: BurnPoint, index: number): string =>
     index === points.length - 1 ? t('projects.dashboard.today') : shortDay(locale, point.day);
 
@@ -171,10 +191,11 @@ export const BurnUpWidget = ({
     const lastX = x(points.length - 1);
     const lastY = y(last.done);
     const areaPath = `${donePath}L${String(lastX)} ${String(plotBottom)}L${String(x(0))} ${String(plotBottom)}Z`;
-    const draw = anim ? 'draw' : '';
+    const draw = anim || redraw ? 'draw' : '';
     const hovered = hover === null ? null : (points[hover] ?? null);
     chart = (
-      <svg aria-hidden="true">
+      // Keyed by the range's changes, so each one starts its draw-in again rather than snapping to its end.
+      <svg key={run} aria-hidden="true">
         <g data-d="grid">
           {ticks.map((tick) => (
             <line
@@ -202,10 +223,10 @@ export const BurnUpWidget = ({
         {nothingFinished ? null : <path data-d="area" d={areaPath} />}
         <path data-d={dd('scope', draw)} d={scopePath} pathLength={1} />
         {nothingFinished ? null : <path data-d={dd('done', draw)} d={donePath} pathLength={1} />}
-        {nothingFinished ? null : (
+        {projected === null ? null : (
           <path
             data-d="proj"
-            d={`M${String(lastX)} ${String(lastY)}L${String(xAt(span))} ${String(y(burn.projected))}`}
+            d={`M${String(lastX)} ${String(lastY)}L${String(xAt(span))} ${String(y(projected))}`}
           />
         )}
         <line data-d="base" x1={MARGIN.left} x2={xAt(span)} y1={plotBottom} y2={plotBottom} />
@@ -229,10 +250,10 @@ export const BurnUpWidget = ({
             <text data-d="lbl-strong end-lbl" x={xAt(span) + 8} y={y(last.scope) + 4}>
               {t('projects.dashboard.burn.scopeEnd', { count: last.scope })}
             </text>
-            {nothingFinished ? null : (
-              <text data-d="lbl-mid end-lbl" x={xAt(span) + 8} y={y(burn.projected) + 4}>
+            {projected === null ? null : (
+              <text data-d="lbl-mid end-lbl" x={xAt(span) + 8} y={y(projected) + 4}>
                 {t('projects.dashboard.burn.byHorizon', {
-                  count: burn.projected,
+                  count: projected,
                   date: shortDay(locale, burn.horizon),
                 })}
               </text>
@@ -286,7 +307,7 @@ export const BurnUpWidget = ({
       />
       <div
         ref={figure}
-        data-d={dd('burn-fig', hovered !== null && 'hover')}
+        data-d={dd('burn-fig', hovered !== null && 'hover', redraw && 'redraw')}
         tabIndex={0}
         role="group"
         aria-roledescription={t('projects.dashboard.burn.roleDescription')}
@@ -375,6 +396,11 @@ export const BurnUpWidget = ({
           <Icon name="info" />
           <span>{t('projects.dashboard.burn.nothing', { count: last?.scope ?? 0 })}</span>
         </p>
+      ) : projected === null ? (
+        <p data-d="feed-nt">
+          <Icon name="info" />
+          <span>{t('projects.dashboard.burn.burst', { count: PACE_WEEKS })}</span>
+        </p>
       ) : null}
       <div data-d="burn-legend">
         <span>
@@ -385,10 +411,12 @@ export const BurnUpWidget = ({
           <i data-d="scope" />
           {t('projects.dashboard.burn.scope')}
         </span>
-        <span>
-          <i data-d="proj" />
-          {t('projects.dashboard.burn.pace')}
-        </span>
+        {projected === null ? null : (
+          <span>
+            <i data-d="proj" />
+            {t('projects.dashboard.burn.pace', { count: PACE_WEEKS })}
+          </span>
+        )}
         <span>{t('projects.dashboard.burn.hint')}</span>
         <span data-d="spacer" />
         {filtered ? (

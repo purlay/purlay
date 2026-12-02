@@ -6,6 +6,7 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useMembers } from '../../data/queries';
 import { itemInSearch, projectInSearch } from '../../router/project-addresses';
@@ -36,6 +37,8 @@ import { readStored, writeStored } from './dashboard/stored';
 import { OverviewSummary } from './overview-summary';
 import { cn } from '../../ui/cn';
 import { useToday } from './today';
+import { useRefetchOnWindowFocus } from './project-store';
+import { useProjectDashboardQuery } from './dashboard/queries';
 import { shortDay } from './health-words';
 import { weekdayDay } from './dashboard/days';
 import { addDays } from '@purlay/types';
@@ -52,6 +55,7 @@ const OverviewDashboard = dashboardView.Component;
 type OverviewView = 'dashboard' | 'table';
 const VIEW_PARAM = 'view';
 const REVIEW_PARAM = 'review';
+const OVERDUE_PARAM = 'overdue';
 const VIEW_KEY = 'purlay.projects.overview.view';
 /** How long after the Overview settles the other view's chunk is fetched. */
 const IDLE_PRELOAD_MS = 1500;
@@ -116,7 +120,14 @@ export const OverviewScreen = (): React.JSX.Element => {
     opened ??
     (itemProject !== null && itemProject.item === openedItem ? itemProject.project : null);
   const overview = useProjectOverview();
+  // The overview's rows are what the dashboard's tiles and the table count: read again on every return to the window, as
+  // the dashboard's counts are, so the two never disagree and neither shows the morning's numbers all day.
+  useRefetchOnWindowFocus(overview.refetch);
   const failure = useOverviewFailure();
+  const queryClient = useQueryClient();
+  const dashboardQuery = useProjectDashboardQuery();
+  const dashboardRead = useRef(dashboardQuery);
+  dashboardRead.current = dashboardQuery;
   const rows = overview.data?.rows ?? [];
 
   const itemSection =
@@ -166,14 +177,28 @@ export const OverviewScreen = (): React.JSX.Element => {
     const query = params.toString();
     navigate(query === '' ? path : `${path}?${query}`);
   };
-  const setView = (next: OverviewView): void => {
-    writeStored(VIEW_KEY, next);
+  /**
+   * To the other view. Only the person's own choice of tab is remembered on this device: a number on the dashboard that
+   * opens the table (the Overdue tile, "Open in the table") goes there for this visit, and Back returns to the dashboard.
+   */
+  const setView = (
+    next: OverviewView,
+    { remember = true, overdue = false }: { remember?: boolean; overdue?: boolean } = {},
+  ): void => {
+    if (remember) writeStored(VIEW_KEY, next);
     const params = new URLSearchParams(search);
     params.set(VIEW_PARAM, next);
     params.delete(REVIEW_PARAM);
-    morph(() => {
-      goTo(params);
-    });
+    if (overdue) params.set(OVERDUE_PARAM, '1');
+    else params.delete(OVERDUE_PARAM);
+    // Never a morph into a skeleton: with the dashboard's counts not read yet, the view changes at once.
+    const ready =
+      next === 'table' || queryClient.getQueryData(dashboardQuery.queryKey) !== undefined;
+    if (ready)
+      morph(() => {
+        goTo(params);
+      });
+    else goTo(params);
     requestAnimationFrame(() => {
       // The tab that is shown: the head's, or on a phone the row's under it.
       const tabs = [...document.querySelectorAll<HTMLElement>(`[data-view-tab="${next}"]`)];
@@ -192,11 +217,14 @@ export const OverviewScreen = (): React.JSX.Element => {
     if (!hasRows) return;
     const timer = setTimeout(() => {
       void (view === 'table' ? dashboardView.preload() : tableView.preload());
+      // On the Table, the dashboard's counts are read ahead too, so a switch back draws them at once.
+      // A read that fails here is not said: the dashboard asks again when it is opened, and says it there.
+      if (view === 'table') queryClient.query(dashboardRead.current).catch(() => undefined);
     }, IDLE_PRELOAD_MS);
     return (): void => {
       clearTimeout(timer);
     };
-  }, [hasRows, view]);
+  }, [hasRows, view, queryClient]);
   const checkedAt =
     overview.dataUpdatedAt === 0 ? null : format.clock(new Date(overview.dataUpdatedAt));
   const activeCount = rows.filter((row) => row.health !== 'done').length;
@@ -275,8 +303,8 @@ export const OverviewScreen = (): React.JSX.Element => {
               <OverviewDashboard
                 rows={rows}
                 people={overview.data.people}
-                onTable={() => {
-                  setView('table');
+                onTable={(focus) => {
+                  setView('table', { remember: false, overdue: focus === 'overdue' });
                 }}
               />
             </div>

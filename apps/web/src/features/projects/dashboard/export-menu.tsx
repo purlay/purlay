@@ -10,7 +10,7 @@ import { WorkButton } from '../parts/work-button';
 import { WorkMenu, WorkMenuItem, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import { useWorkToast } from '../parts/work-toast';
 import { exportCsv, exportMarkdown, summaryText, type ExportRow, type ExportWords } from './export';
-import { dueEvents, finishedSince, healthMoves, narrowed } from './model';
+import { dueEvents, finishedSince, groupOf, healthMoves, narrowed } from './model';
 import { useDashboard } from './parts';
 import { weekdayDay } from './days';
 
@@ -30,7 +30,9 @@ export const useExport = (): {
     .filter(({ row }) => row.health !== 'done')
     .toSorted((a, b) => MEETING_ORDER[a.row.health] - MEETING_ORDER[b.row.health])
     .map(({ row, counts }) => ({
-      health: t(HEALTH_WORD[row.health]),
+      // A project with no work yet is said as the table and the ring say it, never "On track".
+      health:
+        groupOf(row) === 'empty' ? t('projects.overview.group.noWork') : t(HEALTH_WORD[row.health]),
       project: row.name,
       lead: row.leadId === null ? t('projects.overview.lead.none') : nameOf(row.leadId),
       due: row.dueOn === null ? '' : shortDay(locale, row.dueOn),
@@ -46,9 +48,7 @@ export const useExport = (): {
   const dayOf = (instant: string): string => format.isoDay(instant);
   const nameOfProject = (projectId: string): string =>
     list.find(({ row }) => row.projectId === projectId)?.row.name ?? '';
-  const late = exportRows.filter(
-    (row) => row.needsMeeting && row.health === t('projects.health.late'),
-  ).length;
+  const late = list.filter(({ row }) => row.health === 'late').length;
   const words: ExportWords = {
     title: t('projects.dashboard.export.title', { date: weekdayDay(locale, today) }),
     lead: t('projects.overview.column.lead'),

@@ -28,7 +28,8 @@ export interface DashboardContextValue {
   readonly openItem: (projectId: string, itemId: string) => void;
   readonly openDrill: (drill: Drill, count: number, trigger: HTMLElement) => void;
   readonly spotlight: (widget: string) => void;
-  readonly openTable: () => void;
+  /** To the table; `overdue`: on its "With overdue items" filter. */
+  readonly openTable: (focus?: 'overdue') => void;
   readonly startReview: () => void;
   readonly hide: (widget: string) => void;
   readonly copyLink: (widget: string) => void;
@@ -169,7 +170,12 @@ export const WidgetHead = ({
               />
             }
           >
-            <WorkMenuItem glyph="list" onSelect={openTable}>
+            <WorkMenuItem
+              glyph="list"
+              onSelect={() => {
+                openTable();
+              }}
+            >
               {t('projects.dashboard.widget.table')}
             </WorkMenuItem>
             <WorkMenuItem

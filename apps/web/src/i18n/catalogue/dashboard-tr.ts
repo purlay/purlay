@@ -41,6 +41,9 @@ export const dashboardTr: Words = {
   },
   'projects.dashboard.head.asOf': 'Gidişat bugün {time} itibarıyla',
   'projects.dashboard.loading': 'Pano yükleniyor',
+  'projects.dashboard.failed.title': 'Panonun sayıları yüklenemedi',
+  'projects.dashboard.failed.body':
+    'Yukarıdaki sayılar genel bakıştan gelir ve günceldir. Grafikler ve listeler panonun sayılarına ihtiyaç duyar: yeniden deneyin ya da tabloya geçin.',
   'projects.dashboard.error': 'Panonun bazı sayıları yüklenemedi. Yukarıdaki gidişat günceldir.',
   'projects.dashboard.today': 'Bugün',
   'projects.dashboard.todayLower': 'bugün',
@@ -118,6 +121,8 @@ export const dashboardTr: Words = {
   'projects.dashboard.kpi.noneYet': 'Henüz yok',
   'projects.dashboard.kpi.overdue': 'Gecikmiş işler',
   'projects.dashboard.kpi.overdueAria': { other: 'Gecikmiş işler {count}. Tabloyu aç' },
+  'projects.dashboard.kpi.activeEmpty': { other: '{count} tanesinde henüz iş yok' },
+  'projects.dashboard.kpi.overdueIn': 'Gösterilen projelerde',
   'projects.dashboard.kpi.blocked': 'Engelli işler',
   'projects.dashboard.kpi.blockedAria':
     'Engelli işler: henüz izlenmiyor. Bağımlılıklar G2 ile gelir',
@@ -154,7 +159,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.att.stageWasDue': '{of} aşamadan {at}., {date} bitmeliydi',
   'projects.dashboard.att.doneOf': { other: '{count} işten {done} bitti' },
   'projects.dashboard.att.others': {
-    other: 'Yolunda ya da biten {count} proje burada listelenmiyor.',
+    other: 'Yolunda, biten ya da henüz işi olmayan {count} proje burada listelenmiyor.',
   },
   'projects.dashboard.att.seeAll': 'Tümünü tabloda gör',
   'projects.dashboard.att.calmTitle': 'Geciken ya da riskte proje yok',
@@ -180,6 +185,8 @@ export const dashboardTr: Words = {
   'projects.dashboard.health.column.now': 'Şimdi',
   'projects.dashboard.health.column.share': 'Pay',
   'projects.dashboard.health.column.lastWeek': 'Geçen hafta',
+  'projects.dashboard.health.segmentTip': '{health}: {active} etkin projeden {count} ({share})',
+  'projects.dashboard.health.notActive': 'Etkin sayılmaz',
   'projects.dashboard.chg.title': 'Son 7 günde değişenler',
   'projects.dashboard.chg.since': '{date} tarihinden beri',
   'projects.dashboard.chg.none': 'Bu hafta hiçbir projenin gidişatı değişmedi.',
@@ -216,7 +223,10 @@ export const dashboardTr: Words = {
   'projects.dashboard.burn.scopeChange': 'Kapsam değişimi',
   'projects.dashboard.burn.scope': 'Kapsam (tüm işler)',
   'projects.dashboard.burn.scopeShort': 'Kapsam',
-  'projects.dashboard.burn.pace': 'Bu hızla',
+  'projects.dashboard.burn.pace': { other: 'Son {count} haftanın hızıyla' },
+  'projects.dashboard.burn.burst': {
+    other: 'Tahmin yok: son {count} haftada bitenlerin çoğu tek bir haftada; bu hız sürmez.',
+  },
   'projects.dashboard.burn.hint': 'Haftalar için üzerine gelin ya da ← → kullanın',
   'projects.dashboard.burn.filtered': 'Filtrelenen projeler için',
   'projects.dashboard.burn.approximate':

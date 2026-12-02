@@ -33,6 +33,7 @@ import {
   DUE_RANGES,
   TREND_WEEKS,
   joinRows,
+  typeOf,
   type DashboardFilters,
   type DueRange,
   type HealthFilter,
@@ -52,7 +53,9 @@ import { useProjectDashboard, type Drill } from './queries';
 import { KpiStrip, ThisWeek } from './summary';
 import { WeeklyReview } from './weekly-review';
 import { DashboardSkeleton } from './skeleton';
+import { WorkError } from '../parts/work-states';
 import { readStored, writeStored } from './stored';
+import { markMomentPlayed, momentPlayed } from './moment';
 
 /** The address's words for the dashboard's state, beside the table's `health`. */
 const PARAM = {
@@ -64,6 +67,12 @@ const PARAM = {
   review: 'review',
 } as const;
 const HEALTH_FILTERS: readonly HealthFilter[] = ['late', 'at_risk', 'on_track', 'empty', 'done'];
+/** The shipped templates' names, by the key the Type filter keeps (`typeOf`). */
+const TEMPLATE_WORD = {
+  'simple-list': 'projects.template.simple-list',
+  'software-team': 'projects.template.software-team',
+  'staged-delivery': 'projects.template.staged-delivery',
+} as const;
 /** How long the load moment lasts before the draw-ins are switched off (spec v1.5 §5). */
 const LOAD_MOMENT_MS = 1400;
 
@@ -88,8 +97,8 @@ export interface OverviewDashboardProps {
   readonly rows: readonly OverviewRow[];
   /** The leads the overview names, beside the members. */
   readonly people: readonly User[] | undefined;
-  /** To the Table, in the same filters. */
-  readonly onTable: () => void;
+  /** To the Table, in the same filters; `overdue`: on its "With overdue items" filter (spec v1.5 §6). */
+  readonly onTable: (focus?: 'overdue') => void;
 }
 
 const OverviewDashboard = ({
@@ -113,22 +122,28 @@ const OverviewDashboard = ({
   const filters: DashboardFilters = { health: state.health, lead: state.lead, type: state.type };
   const joined = useMemo(() => joinRows(rows, query.data), [rows, query.data]);
   const copy = useWorkCopier();
+  const openOverdueTable = useCallback((): void => {
+    onTable('overdue');
+  }, [onTable]);
 
-  // The load moment: on the first answer, and on a change of the trend range; never on a filter. It is on from the first
-  // painted frame of the answer (never a frame of finished charts first), and off once its draw-ins have run.
-  const [anim, setAnim] = useState(true);
+  // The load moment (owner, 2026-12-02: the UX §9 exception stays): once a session, on the first answer; never again on a
+  // return from the Table, a filter or a refetch. It is on from the first painted frame of the answer (never a frame of
+  // finished charts first), and off once its draw-ins have run. A change of the trend range redraws the burn-up alone.
+  const [anim, setAnim] = useState(() => !momentPlayed(workspace.id));
   const loaded = query.data !== undefined;
   useEffect(() => {
     if (!loaded || !anim) return;
+    markMomentPlayed(workspace.id);
     const timer = setTimeout(() => {
       setAnim(false);
     }, LOAD_MOMENT_MS);
     return (): void => {
       clearTimeout(timer);
     };
-  }, [loaded, anim]);
+  }, [loaded, anim, workspace.id]);
+  const [trendRun, setTrendRun] = useState(0);
   const changeTrend = (weeks: TrendWeeks): void => {
-    setAnim(true);
+    setTrendRun((run) => run + 1);
     setParams({ [PARAM.trend]: String(weeks) });
   };
 
@@ -186,7 +201,8 @@ const OverviewDashboard = ({
     setHealth: (health) => {
       setParams({ [PARAM.health]: health });
     },
-    anim,
+    // Only an answer has a moment: drawn after an error without one, every number is its final value at once.
+    anim: anim && loaded,
     rows: joined,
     nameOf,
     personOf,
@@ -208,7 +224,9 @@ const OverviewDashboard = ({
         setSpot(null);
       }, 1600);
     },
-    openTable: onTable,
+    openTable: (focus) => {
+      onTable(focus);
+    },
     startReview: () => {
       setParams({ [PARAM.review]: '1' });
     },
@@ -248,16 +266,27 @@ const OverviewDashboard = ({
     const collator = new Intl.Collator(locale);
     return [...counts].toSorted((a, b) => collator.compare(nameOf(a[0]), nameOf(b[0])));
   }, [rows, nameOf, locale]);
+  // One Type a template, whatever language its projects were made in, named in the reader's language; a name no shipped
+  // template has is its own Type, as it was written.
+  const typeName = useCallback(
+    (type: string): string => {
+      return Object.hasOwn(TEMPLATE_WORD, type)
+        ? t(TEMPLATE_WORD[type as keyof typeof TEMPLATE_WORD])
+        : type;
+    },
+    [t],
+  );
   const types = useMemo(
     () =>
       [
         ...new Set(
-          (query.data?.projects ?? []).flatMap((each) =>
-            each.templateName === null ? [] : [each.templateName],
-          ),
+          (query.data?.projects ?? []).flatMap((each) => {
+            const type = typeOf(each);
+            return type === null ? [] : [type];
+          }),
         ),
-      ].toSorted(new Intl.Collator(locale).compare),
-    [query.data, locale],
+      ].toSorted((a, b) => new Intl.Collator(locale).compare(typeName(a), typeName(b))),
+    [query.data, locale, typeName],
   );
   const saved =
     state.lead === user.id && state.type === null
@@ -316,7 +345,11 @@ const OverviewDashboard = ({
         trigger={
           <WorkButton glyph="folder">
             {t('projects.dashboard.filters.type')}{' '}
-            <span data-d="val">{state.type ?? t('projects.dashboard.filters.allTypes')}</span>
+            <span data-d="val">
+              {state.type === null
+                ? t('projects.dashboard.filters.allTypes')
+                : typeName(state.type)}
+            </span>
             <Icon name="chevron" />
           </WorkButton>
         }
@@ -338,7 +371,7 @@ const OverviewDashboard = ({
               setParams({ [PARAM.type]: type });
             }}
           >
-            {type}
+            {typeName(type)}
           </WorkMenuChoice>
         ))}
       </WorkMenu>
@@ -501,6 +534,24 @@ const OverviewDashboard = ({
         </div>
       </div>
     );
+  } else if (query.isError && query.data === undefined) {
+    // Without the dashboard's counts, a widget would draw zeros as if they were facts: only the strip, which reads the
+    // overview's rows, is drawn, and the rest says what failed and offers Retry (G0b fix: never zeros on an error).
+    body = (
+      <>
+        <KpiStrip onOverdue={openOverdueTable} />
+        <div data-d="w top">
+          <WorkError
+            title={t('projects.dashboard.failed.title')}
+            body={t('projects.dashboard.failed.body')}
+            retryLabel={t('common.retry')}
+            onRetry={() => {
+              void query.refetch();
+            }}
+          />
+        </div>
+      </>
+    );
   } else if (state.review) {
     body = <WeeklyReview range={state.range} />;
   } else {
@@ -521,7 +572,7 @@ const OverviewDashboard = ({
             </WorkButton>
           </div>
         ) : null}
-        <KpiStrip onOverdue={onTable} />
+        <KpiStrip onOverdue={openOverdueTable} />
         <div data-d="dgrid">
           {shown('week') ? <ThisWeek /> : null}
           {shown('att') ? <NeedsAttention /> : null}
@@ -540,6 +591,7 @@ const OverviewDashboard = ({
           {shown('burn') ? (
             <BurnUpWidget
               weeks={state.trend}
+              run={trendRun}
               onWeeks={(weeks) => {
                 changeTrend(weeks);
               }}
@@ -569,7 +621,10 @@ const OverviewDashboard = ({
 
   return (
     <DashboardProvider value={context}>
-      <div className="work-dash" data-d={dd('dash', anim && 'anim', state.review && 'weekly')}>
+      <div
+        className="work-dash"
+        data-d={dd('dash', anim && loaded && 'anim', state.review && 'weekly')}
+      >
         {filterBar}
         {body}
         <DrillSheet open={drill} onClose={closeDrill} />

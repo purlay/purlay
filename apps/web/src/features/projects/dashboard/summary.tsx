@@ -70,6 +70,9 @@ export const KpiStrip = ({ onOverdue }: { readonly onOverdue: () => void }): Rea
   const { rows, filters, setHealth, today } = useDashboard();
   const list = scoped(rows, filters);
   const numbers = kpis(list, today, (instant) => format.isoDay(instant));
+  // The health tiles choose the health, so they count every health; overdue work is counted in what the filter shows, as
+  // every widget under the strip counts it, so the screen never holds two overdue totals.
+  const overdue = kpis(narrowed(rows, filters), today, (instant) => format.isoDay(instant)).overdue;
   const health =
     (key: HealthFilter): (() => void) =>
     () => {
@@ -84,7 +87,11 @@ export const KpiStrip = ({ onOverdue }: { readonly onOverdue: () => void }): Rea
         label={t('projects.dashboard.kpi.active')}
         value={numbers.active}
         pressed={filters.health === null}
-        foot={noHistory}
+        foot={
+          numbers.health.empty === 0
+            ? noHistory
+            : t('projects.dashboard.kpi.activeEmpty', { count: numbers.health.empty })
+        }
         aria={t('projects.dashboard.kpi.activeAria', { count: numbers.active })}
         onPress={() => {
           setHealth(null);
@@ -150,9 +157,9 @@ export const KpiStrip = ({ onOverdue }: { readonly onOverdue: () => void }): Rea
       <Tile
         k="overdue"
         label={t('projects.dashboard.kpi.overdue')}
-        value={numbers.overdue}
-        foot={noHistory}
-        aria={t('projects.dashboard.kpi.overdueAria', { count: numbers.overdue })}
+        value={overdue}
+        foot={filters.health === null ? noHistory : t('projects.dashboard.kpi.overdueIn')}
+        aria={t('projects.dashboard.kpi.overdueAria', { count: overdue })}
         onPress={onOverdue}
       />
       <Tile

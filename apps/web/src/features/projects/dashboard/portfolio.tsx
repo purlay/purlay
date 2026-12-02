@@ -16,14 +16,15 @@ import { Pill } from '../parts/pill';
 import {
   currentStageOf,
   finishedSince,
-  healthCounts,
   healthMoves,
+  healthRing,
   narrowed,
   scoped,
   stageSegments,
   stagesClosedSince,
   type DashRow,
   type HealthFilter,
+  type RingHealth,
 } from './model';
 import {
   CountUp,
@@ -178,7 +179,7 @@ export const NeedsAttention = (): React.JSX.Element => {
     ({ row }) => row.health === 'late' || row.health === 'at_risk',
   );
   const others = scoped(rows, filters).filter(
-    ({ row }) => row.health === 'on_track' || row.health === 'done',
+    ({ row }) => row.health !== 'late' && row.health !== 'at_risk',
   ).length;
   const groups = (['late', 'at_risk'] as const)
     .map((health) => ({ health, list: list.filter(({ row }) => row.health === health) }))
@@ -236,7 +237,13 @@ export const NeedsAttention = (): React.JSX.Element => {
       <div data-d="att-more">
         <Icon name="info" />
         {t('projects.dashboard.att.others', { count: others })}
-        <button type="button" data-d="link" onClick={openTable}>
+        <button
+          type="button"
+          data-d="link"
+          onClick={() => {
+            openTable();
+          }}
+        >
           {t('projects.dashboard.att.seeAll')}
         </button>
       </div>
@@ -244,64 +251,76 @@ export const NeedsAttention = (): React.JSX.Element => {
   );
 };
 
-const ORDER = ['late', 'at_risk', 'on_track', 'done'] as const;
-const VIZ: Readonly<Record<(typeof ORDER)[number], string>> = {
+/** A health's word, no work yet among them, as the table's group says it. */
+const wordOf = (t: Translate, health: HealthFilter): string =>
+  health === 'empty' ? t('projects.overview.group.noWork') : t(HEALTH_WORD[health]);
+
+const VIZ: Readonly<Record<RingHealth, string>> = {
   late: 'var(--dash-viz-late)',
   at_risk: 'var(--dash-viz-risk)',
   on_track: 'var(--dash-viz-on)',
-  done: 'var(--dash-viz-done)',
+  empty: 'var(--dash-viz-empty)',
+};
+const SEGMENT_TONE: Readonly<Record<RingHealth, string>> = {
+  late: 'late',
+  at_risk: 'risk',
+  on_track: 'on',
+  empty: 'empty',
 };
 const RING_CENTER = 56;
 const RADIUS = 48;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const ARC_GAP = 2.5;
 
+/**
+ * The ring of the active projects (G0b fix): its parts are late, at risk, on track and no work yet, each a share of the
+ * centre, so they add up to it and to the Active tile. Done is not active, and is said beside it.
+ */
 const HealthRing = (): React.JSX.Element => {
   const { t, format } = useI18n();
-  const { rows, filters, setHealth, spotlight } = useDashboard();
-  const counts = healthCounts(scoped(rows, filters));
-  const total = ORDER.reduce((sum, health) => sum + counts[health], 0) + counts.empty;
-  const active = total - counts.done;
-  const need = counts.late + counts.at_risk;
+  const { rows, filters, setHealth } = useDashboard();
+  const ring = healthRing(scoped(rows, filters));
+  const need = (ring.parts[0]?.count ?? 0) + (ring.parts[1]?.count ?? 0);
   const [hot, setHot] = useState<string | null>(null);
   let at = 0;
-  const arcs = ORDER.filter((health) => counts[health] > 0).map((health, index) => {
-    const length = (counts[health] / Math.max(1, total)) * CIRCUMFERENCE;
-    const offset = at;
-    at += length;
-    return (
-      <circle
-        key={health}
-        data-d={dd(
-          'arc seg',
-          filters.health !== null && filters.health !== health && 'dim',
-          hot === health && 'hot',
-        )}
-        cx={RING_CENTER}
-        cy={RING_CENTER}
-        r={RADIUS}
-        stroke={VIZ[health]}
-        strokeDasharray={`${Math.max(0, length - ARC_GAP).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`}
-        strokeDashoffset={(-offset).toFixed(2)}
-        style={{ ['--i' as string]: index }}
-        onPointerEnter={() => {
-          setHot(health);
-        }}
-        onPointerLeave={() => {
-          setHot(null);
-        }}
-        onClick={() => {
-          if (health === 'done') spotlight('act');
-          else setHealth(filters.health === health ? null : health);
-        }}
-      >
-        <title>{`${t(HEALTH_WORD[health])}: ${format.number(counts[health])}`}</title>
-      </circle>
-    );
-  });
-  const summary = ORDER.map(
-    (health) => `${format.number(counts[health])} ${t(HEALTH_WORD[health])}`,
-  ).join(', ');
+  const arcs = ring.parts
+    .filter((part) => part.count > 0)
+    .map((part, index) => {
+      const length = part.share * CIRCUMFERENCE;
+      const offset = at;
+      at += length;
+      return (
+        <circle
+          key={part.health}
+          data-d={dd(
+            'arc seg',
+            filters.health !== null && filters.health !== part.health && 'dim',
+            hot === part.health && 'hot',
+          )}
+          cx={RING_CENTER}
+          cy={RING_CENTER}
+          r={RADIUS}
+          stroke={VIZ[part.health]}
+          strokeDasharray={`${Math.max(0, length - ARC_GAP).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`}
+          strokeDashoffset={(-offset).toFixed(2)}
+          style={{ ['--i' as string]: index }}
+          data-tip={`${wordOf(t, part.health)}: ${format.number(part.count)}`}
+          data-tip-fast=""
+          onPointerEnter={() => {
+            setHot(part.health);
+          }}
+          onPointerLeave={() => {
+            setHot(null);
+          }}
+          onClick={() => {
+            setHealth(filters.health === part.health ? null : part.health);
+          }}
+        />
+      );
+    });
+  const summary = ring.parts
+    .map((part) => `${format.number(part.count)} ${wordOf(t, part.health)}`)
+    .join(', ');
   return (
     <div data-d="ring-wrap">
       <div
@@ -315,16 +334,16 @@ const HealthRing = (): React.JSX.Element => {
         </svg>
         <span data-d="mid" aria-hidden="true">
           <b>
-            <CountUp value={active} />
+            <CountUp value={ring.active} />
           </b>
           <span>{t('projects.dashboard.health.active')}</span>
         </span>
       </div>
       <div data-d="ring-side">
         <div data-d="big">
-          <b>{t('projects.dashboard.health.need', { need, count: active })}</b>
+          <b>{t('projects.dashboard.health.need', { need, count: ring.active })}</b>
           {t('projects.dashboard.health.share', {
-            share: percentOf(format, active === 0 ? 0 : need / active),
+            share: percentOf(format, ring.active === 0 ? 0 : need / ring.active),
           })}
         </div>
         <span data-d="delta">{t('projects.dashboard.noHistory')}</span>
@@ -336,11 +355,27 @@ const HealthRing = (): React.JSX.Element => {
 export const PortfolioHealth = (): React.JSX.Element => {
   const { t, format } = useI18n();
   const { rows, filters, setHealth } = useDashboard();
-  const counts = healthCounts(scoped(rows, filters));
-  const total = Math.max(1, ORDER.reduce((sum, health) => sum + counts[health], 0) + counts.empty);
+  const ring = healthRing(scoped(rows, filters));
   const pick = (health: HealthFilter): void => {
     setHealth(filters.health === health ? null : health);
   };
+  const choice = (health: HealthFilter, swatch: string | null): React.JSX.Element => (
+    <button
+      type="button"
+      aria-pressed={filters.health === health}
+      onClick={() => {
+        pick(health);
+      }}
+    >
+      {swatch === null ? (
+        <span data-d="sw none" />
+      ) : (
+        <span data-d="sw" style={{ background: swatch }} />
+      )}
+      <Glyph health={health} />
+      {wordOf(t, health)}
+    </button>
+  );
   return (
     <Widget id="health">
       <WidgetHead id="health" title={t('projects.dashboard.health.title')} />
@@ -350,24 +385,29 @@ export const PortfolioHealth = (): React.JSX.Element => {
         <div
           data-d="hbar"
           role="group"
-          aria-label={`${t('projects.dashboard.health.now')}: ${ORDER.map((health) => `${String(counts[health])} ${t(HEALTH_WORD[health])}`).join(', ')}`}
+          aria-label={`${t('projects.dashboard.health.now')}: ${ring.parts.map((part) => `${String(part.count)} ${wordOf(t, part.health)}`).join(', ')}`}
         >
-          {ORDER.filter((health) => counts[health] > 0).map((health, index) => (
-            <button
-              key={health}
-              type="button"
-              data-d={dd(
-                'hseg grow',
-                health === 'at_risk' ? 'risk' : health === 'on_track' ? 'on' : health,
-              )}
-              style={{ flex: `${String(counts[health])} 1 0`, ['--i' as string]: index }}
-              title={`${t(HEALTH_WORD[health])}, ${String(counts[health])} / ${String(total)}`}
-              aria-label={`${t(HEALTH_WORD[health])} ${format.number(counts[health])}`}
-              onClick={() => {
-                pick(health);
-              }}
-            />
-          ))}
+          {ring.parts
+            .filter((part) => part.count > 0)
+            .map((part, index) => (
+              <button
+                key={part.health}
+                type="button"
+                data-d={dd('hseg grow', SEGMENT_TONE[part.health])}
+                style={{ flex: `${String(part.count)} 1 0`, ['--i' as string]: index }}
+                data-tip={t('projects.dashboard.health.segmentTip', {
+                  health: wordOf(t, part.health),
+                  count: part.count,
+                  active: ring.active,
+                  share: percentOf(format, part.share),
+                })}
+                data-tip-fast=""
+                aria-label={`${wordOf(t, part.health)} ${format.number(part.count)}`}
+                onClick={() => {
+                  pick(part.health);
+                }}
+              />
+            ))}
         </div>
       </div>
       <div data-d="hrow">
@@ -384,26 +424,21 @@ export const PortfolioHealth = (): React.JSX.Element => {
           </tr>
         </thead>
         <tbody>
-          {ORDER.map((health) => (
-            <tr key={health} data-d={dd(filters.health === health && 'sel')}>
-              <td>
-                <button
-                  type="button"
-                  aria-pressed={filters.health === health}
-                  onClick={() => {
-                    pick(health);
-                  }}
-                >
-                  <span data-d="sw" style={{ background: VIZ[health] }} />
-                  <Glyph health={health} />
-                  {t(HEALTH_WORD[health])}
-                </button>
-              </td>
-              <td data-d="r">{format.number(counts[health])}</td>
-              <td data-d="r pc">{percentOf(format, counts[health] / total)}</td>
+          {ring.parts.map((part) => (
+            <tr key={part.health} data-d={dd(filters.health === part.health && 'sel')}>
+              <td>{choice(part.health, VIZ[part.health])}</td>
+              <td data-d="r">{format.number(part.count)}</td>
+              <td data-d="r pc">{percentOf(format, part.share)}</td>
               <td data-d="r pc">—</td>
             </tr>
           ))}
+          <tr data-d={dd('done-row', filters.health === 'done' && 'sel')}>
+            <td>{choice('done', null)}</td>
+            <td data-d="r">{format.number(ring.done)}</td>
+            <td data-d="r pc" colSpan={2}>
+              {t('projects.dashboard.health.notActive')}
+            </td>
+          </tr>
         </tbody>
       </table>
     </Widget>

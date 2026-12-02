@@ -2012,6 +2012,8 @@ export const en = {
   'projects.overview.filter.empty.late': 'No project is late.',
   'projects.overview.filter.empty.atRisk': 'No project is at risk.',
   'projects.overview.filter.empty.onTrack': 'No project is on track.',
+  'projects.overview.filter.overdue': 'With overdue items',
+  'projects.overview.filter.empty.overdue': 'No project has an overdue item.',
   'projects.overview.filter.empty.done': 'No project is done yet.',
   'projects.overview.filter.empty.noWork': 'Every project has work.',
   'projects.overview.column.project': 'Project',

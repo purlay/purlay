@@ -109,6 +109,7 @@
   --color-dash-viz-risk: var(--dash-viz-risk);
   --color-dash-viz-on: var(--dash-viz-on);
   --color-dash-viz-done: var(--dash-viz-done);
+  --color-dash-viz-empty: var(--dash-viz-empty);
   --color-dash-viz-track: var(--dash-viz-track);
   --color-dash-viz-grid: var(--dash-viz-grid);
   --color-dash-heat-0: var(--dash-heat-0);

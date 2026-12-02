@@ -50,6 +50,7 @@ export interface DashRow {
 const EMPTY_COUNTS = (projectId: string): DashboardProject => ({
   projectId,
   templateName: null,
+  templateId: null,
   finished: [],
   created: [],
   due: [],
@@ -73,12 +74,19 @@ export const joinRows = (
   }));
 };
 
+/**
+ * The Type filter's value of a project: its shipped template's key, so one template is one Type in either language, else the
+ * name it kept; `null` with none.
+ */
+export const typeOf = (counts: DashboardProject): string | null =>
+  counts.templateId ?? counts.templateName;
+
 /** The projects the lead and type filters keep: what the KPI strip and the health widget count. */
 export const scoped = (rows: readonly DashRow[], filters: DashboardFilters): readonly DashRow[] =>
   rows.filter(
     ({ row, counts }) =>
       (filters.lead === null || row.leadId === filters.lead) &&
-      (filters.type === null || counts.templateName === filters.type),
+      (filters.type === null || typeOf(counts) === filters.type),
   );
 
 /** And the health filter: what every other widget reads. */
@@ -103,6 +111,81 @@ export const healthCounts = (rows: readonly DashRow[]): HealthCounts => {
   for (const { row } of rows) counts[groupOf(row)] += 1;
   return counts;
 };
+
+/** The healths the ring draws: the active projects' groups, no work yet among them. */
+export const RING_HEALTHS = ['late', 'at_risk', 'on_track', 'empty'] as const;
+export type RingHealth = (typeof RING_HEALTHS)[number];
+
+export interface HealthRing {
+  /** The ring's centre: the Active tile. */
+  readonly active: number;
+  /** Its parts, each a share of the active projects: they add up to the centre and to 100%. */
+  readonly parts: readonly {
+    readonly health: RingHealth;
+    readonly count: number;
+    readonly share: number;
+  }[];
+  /** Done projects, said beside the ring, never one of its parts. */
+  readonly done: number;
+}
+
+/** The portfolio's health on one denominator, the active projects (G0b fix: "No work yet" was counted and never named). */
+export const healthRing = (rows: readonly DashRow[]): HealthRing => {
+  const counts = healthCounts(rows);
+  const active = rows.length - counts.done;
+  return {
+    active,
+    parts: RING_HEALTHS.map((health) => ({
+      health,
+      count: counts[health],
+      share: active === 0 ? 0 : counts[health] / active,
+    })),
+    done: counts.done,
+  };
+};
+
+/** What a drill list lists: a kind and the one value it needs. */
+export type Drill =
+  | { readonly kind: 'overdue' }
+  | { readonly kind: 'no_due' }
+  | { readonly kind: 'person'; readonly person: string | null }
+  | { readonly kind: 'status'; readonly status: DashboardStatusKind }
+  | { readonly kind: 'due'; readonly due: string };
+
+/** How many of one project's tasks a drill lists, from the dashboard's own counts. */
+const drillCountOf = (counts: DashboardProject, drill: Drill): number => {
+  switch (drill.kind) {
+    case 'overdue':
+      return sum(counts.overdue, (each) => each.count);
+    case 'person':
+      return sum(
+        counts.overdue.filter((each) => each.assigneeId === drill.person),
+        (each) => each.count,
+      );
+    case 'no_due':
+      return counts.noDue;
+    case 'status':
+      return counts.status[drill.status];
+    case 'due':
+      return sum(
+        counts.due.filter((each) => each.day === drill.due),
+        (each) => each.count,
+      );
+  }
+};
+
+/**
+ * A drill list's projects and how many of its tasks each holds, most first: from the dashboard's counts, so a chip is right
+ * however few of a long list's pages have been read.
+ */
+export const drillByProject = (
+  rows: readonly DashRow[],
+  drill: Drill,
+): readonly (readonly [projectId: string, count: number])[] =>
+  rows
+    .map(({ row, counts }) => [row.projectId, drillCountOf(counts, drill)] as const)
+    .filter(([, count]) => count > 0)
+    .toSorted((a, b) => b[1] - a[1]);
 
 /** The calendar day of an instant in the viewer's zone (`format.isoDay`). */
 export type DayOfInstant = (instant: string) => string;
@@ -158,13 +241,35 @@ export interface BurnPoint {
 
 export interface BurnUp {
   readonly points: readonly BurnPoint[];
-  /** Tasks a week at the last four weeks' average. */
+  /** Tasks a week over the last four weeks, whatever the range drawn. */
   readonly pace: number;
   /** The day the projection runs to: the end of the quarter, or of the next when this one ends within a week. */
   readonly horizon: string;
-  /** Done by the horizon at this pace, never past the scope. */
-  readonly projected: number;
+  /**
+   * Done by the horizon at this pace, never past the scope; `null` when one of the four weeks holds most of what finished: a
+   * burst (an import, a bulk close) is not a pace, and a projection from it could not be quoted.
+   */
+  readonly projected: number | null;
 }
+
+/** The weeks the pace is averaged over, fixed so the projection never moves with the range drawn. */
+export const PACE_WEEKS = 4;
+/** One week holding more than this share of the window's finished work makes the pace a burst. */
+const BURST_SHARE = 0.5;
+
+/** Tasks finished in each of the last four weeks, oldest first: the last week is the one reviewed, today included. */
+const paceWeeks = (rows: readonly DashRow[], today: string): readonly number[] =>
+  Array.from({ length: PACE_WEEKS }, (_, index) => {
+    const from = addDays(today, -7 * (PACE_WEEKS - index));
+    // The last week runs to today's end, as the burn-up's last step does.
+    const to = index === PACE_WEEKS - 1 ? addDays(today, 1) : addDays(from, 7);
+    return sum(rows, ({ counts }) =>
+      sum(
+        counts.finished.filter((each) => each.day >= from && each.day < to),
+        (each) => each.count,
+      ),
+    );
+  });
 
 const QUARTER_ENDS = ['03-31', '06-30', '09-30', '12-31'] as const;
 
@@ -198,17 +303,16 @@ export const burnUp = (rows: readonly DashRow[], today: string, weeks: TrendWeek
     ...point,
     finished: index === 0 ? null : point.done - (stood[index - 1]?.done ?? point.done),
   }));
-  const recent = points
-    .slice(-4)
-    .flatMap((point) => (point.finished === null ? [] : [point.finished]));
-  const pace = recent.length === 0 ? 0 : Math.round(sum(recent, (each) => each) / recent.length);
+  const weekly = paceWeeks(rows, today);
+  const finished = sum(weekly, (each) => each);
+  const average = finished / PACE_WEEKS;
+  const burst = weekly.some((each) => each > finished * BURST_SHARE);
   const horizon = horizonOf(today);
   const last = points.at(-1) ?? { done: doneNow, scope: scopeNow };
-  const projected = Math.min(
-    last.scope,
-    Math.round(last.done + (pace * daysFrom(today, horizon)) / 7),
-  );
-  return { points, pace, horizon, projected };
+  const projected = burst
+    ? null
+    : Math.min(last.scope, Math.round(last.done + (average * daysFrom(today, horizon)) / 7));
+  return { points, pace: Math.round(average), horizon, projected };
 };
 
 export interface HeatCell {

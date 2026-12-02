@@ -17,6 +17,7 @@ import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { IDS, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
+import { person } from '../../../testing/user';
 
 installDom();
 
@@ -80,6 +81,7 @@ const ROWS: ProjectOverview['rows'] = [
 const counts = (projectId: string): ProjectDashboard['projects'][number] => ({
   projectId,
   templateName: null,
+  templateId: null,
   finished: [],
   created: [],
   due: [],
@@ -270,13 +272,180 @@ describe('the dashboard', () => {
     expect(view.getByRole('heading', { name: 'Duruma göre açık işler' })).toBeTruthy();
   });
 
-  test('when its counts cannot load, the health and its rows are still there and a Retry is offered', async () => {
+  test('when its counts cannot load, the health is still there, a Retry is offered, and no zero is drawn as a fact', async () => {
     const view = await visit(
       '/w/acme/projects',
       serving({ projectDashboard: () => Promise.reject(new Error('down')) }),
     );
     await settle();
     expect(view.getByRole('button', { name: 'Retry' })).toBeTruthy();
-    expect(kpi(view, /^Late 1/)).toBeTruthy();
+    expect(kpi(view, /^Late 1/).textContent).toContain('1');
+    expect(kpi(view, /^Active projects 2/).textContent).toContain('2');
+    // The widgets that need the counts are not drawn: no "0 items finished", no "Nobody has an overdue item".
+    expect(view.container.querySelector('#w-week')).toBeNull();
+    expect(view.container.querySelector('#w-att')).toBeNull();
+    expect(view.queryByText(/Nobody has an overdue item/)).toBeNull();
+  });
+
+  test('a refetch that fails keeps the numbers it had and says so', async () => {
+    let fail = false;
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          fail ? Promise.reject(new Error('down')) : Promise.resolve(DASHBOARD),
+      }),
+    );
+    fail = true;
+    window.dispatchEvent(new Event('focus'));
+    await settle();
+    expect(
+      view.getAllByRole('status').some((each) => each.textContent.includes('could not be loaded')),
+    ).toBe(true);
+    expect(within(part(view, '#w-status')).getByText('7 open')).toBeTruthy();
+  });
+
+  test('the health ring adds up to its centre, no work yet named in it, the legend and the Active tile', async () => {
+    const [, onTrack] = ROWS;
+    if (onTrack === undefined) throw new Error('no on-track row');
+    const empty: ProjectOverview['rows'][number] = {
+      ...onTrack,
+      projectId: id(3),
+      name: 'Boş proje',
+      openItems: 0,
+      totalItems: 0,
+      doneItems: 0,
+    };
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [...ROWS, empty] }),
+        projectDashboard: () =>
+          Promise.resolve({ ...DASHBOARD, projects: [...DASHBOARD.projects, counts(id(3))] }),
+      }),
+    );
+    const health = part(view, '#w-health');
+    expect(
+      within(health).getByRole('img', { name: /1 Late, 0 At risk, 1 On track, 1 No work yet/ }),
+    ).toBeTruthy();
+    expect(within(health).getByRole('button', { name: 'No work yet' })).toBeTruthy();
+    expect(kpi(view, /^Active projects 3/).textContent).toContain('Including 1 with no work yet');
+  });
+
+  test('a drill list counts each project from the dashboard, past the first page of rows', async () => {
+    const many = (projectId: string, from: number, count: number): DashboardItemPage['data'] =>
+      Array.from({ length: count }, (_, index) => ({
+        id: id(1000 + from + index),
+        projectId,
+        key: `K-${String(from + index)}`,
+        title: `Item ${String(from + index)}`,
+        assigneeId: null,
+        status: 'To do',
+        kind: 'todo' as const,
+        dueOn: null,
+      }));
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [
+              { ...counts(id(1)), status: { todo: 250, doing: 0, review: 0 } },
+              { ...counts(id(2)), status: { todo: 30, doing: 0, review: 0 } },
+            ],
+          }),
+        // The first page holds 200 of the first project's: the second project's rows are not read yet.
+        projectDashboardItems: (_workspace, query) =>
+          Promise.resolve(
+            query.after === undefined
+              ? { data: many(id(1), 0, 200), nextCursor: 'next', people: [] }
+              : { data: [], nextCursor: 'next', people: [] },
+          ),
+      }),
+    );
+    const [todo] = within(part(view, '#w-status')).getAllByRole('button', { name: /^To do/ });
+    if (todo === undefined) throw new Error('no To do segment');
+    fireEvent.click(todo);
+    await settle();
+    const chips = within(part(view, '[data-d~="drill"]')).getByRole('group', { name: /project/i });
+    const words = within(chips)
+      .getAllByRole('button')
+      .map((chip) => chip.textContent.trim());
+    expect(words).toEqual(['All280', 'Yeni şube açılışı250', 'Website redesign30']);
+  });
+
+  test('a number that opens the table does not make it the default view, and lands on With overdue items', async () => {
+    const view = await visit();
+    fireEvent.click(kpi(view, /^Overdue items 3/));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?view=table&overdue=1');
+    expect(localStorage.getItem(VIEW_KEY)).toBeNull();
+    const filter = view.getByRole('button', { name: /^With overdue items/ });
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    // Only the late project has overdue items.
+    expect(view.getByRole('table').textContent).toContain('Yeni şube açılışı');
+    expect(view.getByRole('table').textContent).not.toContain('Website redesign');
+  });
+
+  test('under a health filter the Overdue tile counts what the filter shows, as the widgets do', async () => {
+    const view = await visit('/w/acme/projects?health=on_track');
+    expect(kpi(view, /^Overdue items 0/)).toBeTruthy();
+    expect(within(part(view, '#w-week')).getByText('0 items')).toBeTruthy();
+  });
+
+  test('both answers are read again when the window comes back into focus', async () => {
+    let overviews = 0;
+    let dashboards = 0;
+    await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () => {
+          overviews += 1;
+          return Promise.resolve(OVERVIEW);
+        },
+        projectDashboard: () => {
+          dashboards += 1;
+          return Promise.resolve(DASHBOARD);
+        },
+      }),
+    );
+    const before = [overviews, dashboards];
+    window.dispatchEvent(new Event('focus'));
+    await settle();
+    expect(overviews).toBeGreaterThan(before[0] ?? 0);
+    expect(dashboards).toBeGreaterThan(before[1] ?? 0);
+  });
+
+  test('the load moment plays once: a return from the Table draws the numbers as they are', async () => {
+    const view = await visit();
+    fireEvent.click(headTab(view, 'Table'));
+    await settle();
+    fireEvent.click(headTab(view, 'Dashboard'));
+    await settle();
+    expect(part(view, '.work-dash').getAttribute('data-d')).not.toContain('anim');
+    expect(kpi(view, /^Active projects 2/).textContent).toContain('2');
+  });
+
+  test('one template is one Type, in whichever language its projects were made', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [
+              { ...counts(id(1)), templateName: 'Staged delivery', templateId: 'staged-delivery' },
+              { ...counts(id(2)), templateName: 'Aşamalı teslim', templateId: 'staged-delivery' },
+            ],
+          }),
+      }),
+    );
+    await person().click(view.getByRole('button', { name: /^Type/ }));
+    await settle();
+    const choices = view.getAllByRole('menuitemradio').map((each) => each.textContent.trim());
+    expect(choices.filter((each) => /Staged delivery|Aşamalı teslim/.test(each))).toEqual([
+      'Staged delivery',
+    ]);
   });
 });

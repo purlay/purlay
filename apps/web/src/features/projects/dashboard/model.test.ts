@@ -3,6 +3,8 @@ import type { DashboardProject, OverviewRow, ProjectDashboard } from '@purlay/ty
 import {
   burnUp,
   busiestDay,
+  drillByProject,
+  healthRing,
   currentStageOf,
   dueEvents,
   finishedSince,
@@ -53,6 +55,7 @@ const counts = (
   given: Partial<DashboardProject> & { readonly projectId: string },
 ): DashboardProject => ({
   templateName: null,
+  templateId: null,
   finished: [],
   created: [],
   due: [],
@@ -216,6 +219,34 @@ describe('filters', () => {
     expect(groupOf(ROWS[3] ?? ROWS[0]!)).toBe('empty');
   });
 
+  test('one template is one Type, whatever language its projects were made in', () => {
+    const both = joinRows(
+      [row({ projectId: 'en' }), row({ projectId: 'tr' }), row({ projectId: 'own' })],
+      {
+        ...DASHBOARD,
+        projects: [
+          counts({
+            projectId: 'en',
+            templateName: 'Staged delivery',
+            templateId: 'staged-delivery',
+          }),
+          counts({
+            projectId: 'tr',
+            templateName: 'Aşamalı teslim',
+            templateId: 'staged-delivery',
+          }),
+          counts({ projectId: 'own', templateName: 'Branch' }),
+        ],
+      },
+    );
+    expect(
+      scoped(both, { ...ALL, type: 'staged-delivery' }).map(({ row }) => row.projectId),
+    ).toEqual(['en', 'tr']);
+    expect(scoped(both, { ...ALL, type: 'Branch' }).map(({ row }) => row.projectId)).toEqual([
+      'own',
+    ]);
+  });
+
   test('a project the dashboard has not read yet counts nothing, never fails', () => {
     expect(joinRows(ROWS, undefined)[0]?.counts.status).toEqual({ todo: 0, doing: 0, review: 0 });
   });
@@ -233,6 +264,22 @@ describe('the numbers agree', () => {
       day: '2026-11-28',
     });
     expect(numbers.overdue).toBe(4);
+  });
+
+  test('the health ring adds up to its centre, the Active tile, no work yet among its parts', () => {
+    const ring = healthRing(JOINED);
+    expect(ring.active).toBe(kpis(JOINED, TODAY, dayOf).active);
+    expect(ring.parts.map((part) => [part.health, part.count])).toEqual([
+      ['late', 2],
+      ['at_risk', 1],
+      ['on_track', 0],
+      ['empty', 1],
+    ]);
+    expect(ring.parts.reduce((total, part) => total + part.count, 0)).toBe(ring.active);
+    expect(ring.parts.reduce((total, part) => total + part.share, 0)).toBeCloseTo(1);
+    // Done is beside the ring, never one of its parts.
+    expect(ring.done).toBe(1);
+    expect(healthRing([]).parts.every((part) => part.share === 0)).toBe(true);
   });
 
   test('the people rows add up to the Overdue tile, most first, nobody among them', () => {
@@ -273,15 +320,68 @@ describe('the numbers agree', () => {
     // At the start of Nov 10: the one finished that day is not yet done.
     expect(burn.points[0]).toMatchObject({ done: 11, finished: null });
     expect(burn.points[1]?.finished).toBe(1);
-    expect(burn.pace).toBe(Math.round((1 + 0 + 6) / 3));
+    // The pace is the last four weeks' whatever the range drawn: 0 + 1 + 0 + 6 finished, a week.
+    expect(burn.pace).toBe(Math.round(7 / 4));
     expect(burn.horizon).toBe('2026-12-31');
-    expect(burn.projected).toBe(Math.min(29, Math.round(18 + (2 * 30) / 7)));
+    // Six of the seven finished in one week: a burst, not a pace, so nothing is projected.
+    expect(burn.projected).toBeNull();
+  });
+
+  test('the pace does not change with the range drawn, and is projected when no week dominates', () => {
+    const steady = joinRows(
+      [row({ projectId: 'p', totalItems: 100, doneItems: 40, openItems: 60 })],
+      {
+        ...DASHBOARD,
+        projects: [
+          counts({
+            projectId: 'p',
+            finished: [
+              { day: '2026-10-01', count: 30 },
+              { day: '2026-11-05', count: 3 },
+              { day: '2026-11-12', count: 2 },
+              { day: '2026-11-19', count: 3 },
+              { day: '2026-11-26', count: 2 },
+            ],
+          }),
+        ],
+      },
+    );
+    const paces = ([4, 8, 12] as const).map((weeks) => burnUp(steady, TODAY, weeks));
+    expect(paces.map((burn) => burn.pace)).toEqual([3, 3, 3]);
+    expect(paces.map((burn) => burn.projected)).toEqual([
+      Math.round(40 + (2.5 * 30) / 7),
+      Math.round(40 + (2.5 * 30) / 7),
+      Math.round(40 + (2.5 * 30) / 7),
+    ]);
   });
 
   test('the horizon is the quarter’s end, or the next when this one ends within a week', () => {
     expect(horizonOf('2026-12-01')).toBe('2026-12-31');
     expect(horizonOf('2026-12-28')).toBe('2027-03-31');
     expect(horizonOf('2026-04-02')).toBe('2026-06-30');
+  });
+});
+
+describe('a drill list by project', () => {
+  test('every kind counts each project from the answer, never from the rows a list has read', () => {
+    expect(drillByProject(JOINED, { kind: 'status', status: 'todo' })).toEqual([
+      ['izm', 3],
+      ['anf', 2],
+      ['ofs', 1],
+    ]);
+    expect(drillByProject(JOINED, { kind: 'overdue' })).toEqual([
+      ['izm', 3],
+      ['anf', 1],
+    ]);
+    expect(drillByProject(JOINED, { kind: 'person', person: null })).toEqual([['izm', 1]]);
+    expect(drillByProject(JOINED, { kind: 'no_due' })).toEqual([
+      ['ofs', 4],
+      ['izm', 2],
+    ]);
+    expect(drillByProject(JOINED, { kind: 'due', due: '2026-12-04' })).toEqual([
+      ['izm', 3],
+      ['anf', 1],
+    ]);
   });
 });
 

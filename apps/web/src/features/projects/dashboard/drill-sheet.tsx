@@ -11,7 +11,7 @@ import { shortDay, daysFrom } from '../health-words';
 import { Face } from '../parts/face';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { Glyph, useDashboard, dd } from './parts';
-import { narrowed } from './model';
+import { drillByProject, narrowed } from './model';
 import { drillKey, useDashboardItems, type Drill } from './queries';
 import { weekdayDay } from './days';
 
@@ -82,11 +82,12 @@ export const DrillSheet = ({
         .filter((item) => allowed.has(item.projectId)),
     [query.data, allowed],
   );
-  const byProject = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of loaded) counts.set(item.projectId, (counts.get(item.projectId) ?? 0) + 1);
-    return [...counts].toSorted((a, b) => b[1] - a[1]);
-  }, [loaded]);
+  // Each project's count is the dashboard's own, never the rows read so far: a list longer than a page is counted right.
+  const byProject = useMemo(
+    () => (open === null ? [] : drillByProject(narrowed(rows, filters), open.drill)),
+    [open, rows, filters],
+  );
+  const listed = byProject.reduce((total, [, count]) => total + count, 0);
   const items = project === null ? loaded : loaded.filter((item) => item.projectId === project);
   const from = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
   const to = Math.min(items.length, Math.ceil((scrollTop + viewport) / ROW_HEIGHT) + OVERSCAN);
@@ -136,7 +137,10 @@ export const DrillSheet = ({
     }
   })();
 
-  const total = project === null ? (open?.count ?? 0) : items.length;
+  const total =
+    project === null
+      ? (open?.count ?? 0)
+      : (byProject.find(([projectId]) => projectId === project)?.[1] ?? items.length);
   return (
     <aside
       data-d={dd('drill', open !== null && 'on')}
@@ -167,7 +171,7 @@ export const DrillSheet = ({
             }}
           >
             {t('projects.overview.filter.all')}
-            <span data-d="n">{format.number(loaded.length)}</span>
+            <span data-d="n">{format.number(listed)}</span>
           </button>
           {byProject.map(([projectId, count]) => {
             const row = names.get(projectId);
@@ -212,7 +216,8 @@ export const DrillSheet = ({
               {t('common.retry')}
             </button>
           </div>
-        ) : query.isPending ? (
+        ) : query.isPending || (items.length === 0 && query.hasNextPage) ? (
+          // A project's rows may all be on pages not read yet: they are being read, not missing.
           <div data-d="drill-empty">{t('projects.dashboard.drill.loading')}</div>
         ) : items.length === 0 ? (
           <div data-d="drill-empty">{t('projects.dashboard.drill.empty')}</div>
@@ -282,8 +287,9 @@ export const DrillSheet = ({
           height="small"
           glyph="list"
           onClick={() => {
+            const overdue = open?.drill.kind === 'overdue' || open?.drill.kind === 'person';
             onClose();
-            openTable();
+            openTable(overdue ? 'overdue' : undefined);
           }}
         >
           {t('projects.dashboard.drill.table')}

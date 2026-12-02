@@ -2023,6 +2023,8 @@ export const tr = {
   'projects.overview.filter.empty.late': 'Gecikmiş proje yok.',
   'projects.overview.filter.empty.atRisk': 'Riskte proje yok.',
   'projects.overview.filter.empty.onTrack': 'Yolunda giden proje yok.',
+  'projects.overview.filter.overdue': 'Gecikmiş işi olanlar',
+  'projects.overview.filter.empty.overdue': 'Gecikmiş işi olan proje yok.',
   'projects.overview.filter.empty.done': 'Henüz biten proje yok.',
   'projects.overview.filter.empty.noWork': 'Her projede iş var.',
   'projects.overview.column.project': 'Proje',

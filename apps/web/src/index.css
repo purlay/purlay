@@ -3680,6 +3680,18 @@
     }
   }
 
+  & [data-d~='drow'] [data-d~='t'] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  & [data-d~='drow'] [data-d~='m'] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  & [data-d~='drow'] [data-d~='av'] {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
   /* The design's small shared pieces the dashboard's parts use: a link, a progress bar, a key, the skeleton's lines. */
   & [data-d~='link'] {
     border-radius: var(--radius-chip);

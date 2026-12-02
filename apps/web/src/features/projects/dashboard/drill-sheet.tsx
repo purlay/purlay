@@ -259,16 +259,16 @@ export const DrillSheet = ({
                     <span>{item.status}</span>
                     <span>{names.get(item.projectId)?.name.split(' — ')[0]}</span>
                   </span>
-                  {person === undefined ? (
-                    <span />
-                  ) : (
-                    <Face
-                      name={person.displayName}
-                      username={person.username}
-                      size="sm"
-                      label={person.displayName}
-                    />
-                  )}
+                  <span data-d="av">
+                    {person === undefined ? null : (
+                      <Face
+                        name={person.displayName}
+                        username={person.username}
+                        size="sm"
+                        label={person.displayName}
+                      />
+                    )}
+                  </span>
                 </button>
               );
             })}

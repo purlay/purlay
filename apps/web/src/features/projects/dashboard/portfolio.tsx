@@ -39,7 +39,7 @@ import {
 } from './parts';
 
 /** The figure beside a project: its days late, its days left, or its overdue items. */
-const figureOf = (
+export const figureOf = (
   row: OverviewRow,
 ): { readonly n: number; readonly unit: 'late' | 'left' | 'overdue' } | null => {
   if (row.health === 'late' && row.daysOver !== null) return { n: row.daysOver, unit: 'late' };

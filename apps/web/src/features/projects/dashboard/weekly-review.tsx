@@ -10,7 +10,7 @@ import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { ExportMenu, useExport } from './export-menu';
 import { narrowed } from './model';
-import { Changes, figureUnit } from './portfolio';
+import { Changes, figureOf, figureUnit } from './portfolio';
 import { DueTimeline } from './charts';
 import { Icon, useDashboard, dd } from './parts';
 import type { DueRange } from './model';
@@ -88,23 +88,8 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
             const lead = personOf(row.leadId);
             const checked = discussed.has(row.projectId);
             const next = counts.next;
-            const figure =
-              row.health === 'late' && row.daysOver !== null
-                ? {
-                    n: row.daysOver,
-                    unit: figureUnit(t, 'late', row.daysOver),
-                  }
-                : row.reason?.code === 'items_overdue'
-                  ? {
-                      n: row.reason.count,
-                      unit: figureUnit(t, 'overdue', row.reason.count),
-                    }
-                  : row.daysOver !== null && row.daysOver < 0
-                    ? {
-                        n: -row.daysOver,
-                        unit: figureUnit(t, 'left', -row.daysOver),
-                      }
-                    : null;
+            const fig = figureOf(row);
+            const figure = fig === null ? null : { n: fig.n, unit: figureUnit(t, fig.unit, fig.n) };
             return (
               <li key={row.projectId} data-d={dd('wr', checked && 'discussed')}>
                 <div data-d={dd('fig', row.health === 'late' ? 'late' : 'risk')}>

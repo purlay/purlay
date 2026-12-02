@@ -7,7 +7,9 @@
  *   a shadow with no blur and no spread outward;
  * - both hold 3:1 against the ground they are drawn on;
  * - a filled button (the primary) keeps one pixel of the page between it and its outline, and the toolbar's buttons, its
- *   primary too, are the toolbar's height; a target drawn smaller than 24 takes a press of at least 24 (polish v5.2).
+ *   primary too, are the toolbar's height; a target drawn smaller than 24 takes a press of at least 24 (polish v5.2);
+ * - a date field's calendar button, reached from the keyboard, is said by the field's own edge, not by the browser's ring; and
+ *   the List's View options, a phone's 40px button, is not drawn at a desk (G0a).
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -356,6 +358,66 @@ test.describe('projects focus', () => {
       expect(pointed?.outlineStyle, say('no outline under the mouse')).toBe('none');
       await page.keyboard.press('Escape');
       await expect(menu).toBeHidden();
+    }
+  });
+
+  test('the List’s View options is a phone’s alone: none at a desk, a finger’s 40 on a phone (G0a)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const name = uniqueName('Görünüm');
+    const made = await makeProject(
+      api('dogancan'),
+      { id: tenant.workspaceId, slug: tenant.slug },
+      name,
+      { leadId: tenant.userIds.dogancan },
+    );
+    // Staged delivery makes its five stages: the List has rows, so its tools are drawn.
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    await projectReady(page, name);
+    const options = page.getByRole('main').getByRole('button', { name: 'View options' });
+    await expect(options).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(options).toBeVisible();
+    const box = await options.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(40);
+    expect(box?.height).toBeGreaterThanOrEqual(40);
+  });
+
+  test('a date field’s calendar button reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a)', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects/new`);
+    await shellReady(page);
+    const start = page.getByRole('dialog').locator('input[type="date"]').first();
+    await expect(start).toBeVisible();
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+      await start.focus();
+      // Day, month and year, then the calendar button inside the field.
+      for (let segment = 0; segment < 3; segment++) await page.keyboard.press('Tab');
+      const drawn = await start.evaluate((field) => {
+        const style = getComputedStyle(field);
+        return {
+          inside: field.matches(':focus-within'),
+          border: style.borderTopColor,
+          shadow: style.boxShadow,
+          focus: getComputedStyle(document.documentElement).getPropertyValue('--work-focus').trim(),
+        };
+      });
+      expect(drawn.inside, say('the calendar button holds the focus inside the field')).toBe(true);
+      expect(drawn.shadow, say('the field draws its focus inset')).toContain('inset');
+      expect(drawn.shadow, say('in the border’s colour')).toContain(drawn.border);
+      expect(drawn.border, say('the border is not the resting edge')).not.toMatch(/^rgba/);
     }
   });
 });

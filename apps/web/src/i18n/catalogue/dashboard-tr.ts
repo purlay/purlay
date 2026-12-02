@@ -11,6 +11,23 @@ type Words = {
 };
 
 export const dashboardTr: Words = {
+  'projects.overview.group.lineLate':
+    'Bir aşamanın ya da projenin tarihi geçti: önce neyin kayacağına karar verin.',
+  'projects.overview.group.lineAtRisk':
+    'Bir hafta içinde bitmeli ya da gecikmiş işi var: kaymadan bakın.',
+  'projects.overview.group.lineOnTrack': 'Bu hafta karar bekleyen bir şey yok.',
+  'projects.overview.group.lineNoWork': 'Henüz iş yok: gidişatını görmek için ilk işi ekleyin.',
+  'projects.overview.group.lineDone': 'Her iş bitti.',
+  'projects.overview.group.done': { other: '{count} işten {done} bitti' },
+  'projects.overview.summary.label': 'Projelerin durumu',
+  'projects.overview.summary.active': 'Etkin projeler',
+  'projects.overview.summary.overdue': 'Gecikmiş işler',
+  'projects.overview.summary.week': '7 gün içinde',
+  'projects.overview.summary.weekFoot': 'Aşama ve proje tarihleri',
+  'projects.overview.summary.overdueFoot': { other: '{count} projede' },
+  'projects.overview.summary.activeFoot': { other: '{count} bitti, aşağıdaki tabloda' },
+  'projects.overview.summary.doneMonth': 'Bu ay biten',
+  'projects.overview.summary.none': 'Henüz yok',
   'projects.dashboard.head.review': 'Haftalık değerlendirme',
   'projects.dashboard.head.reviewTitle': 'Haftalık değerlendirme',
   'projects.dashboard.head.views': 'Genel bakış düzeni',

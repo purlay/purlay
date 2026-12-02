@@ -3,6 +3,26 @@
  * copy is read and reviewed together.
  */
 export const dashboardEn = {
+  'projects.overview.group.lineLate':
+    'A stage or the project is past its date: decide what moves first.',
+  'projects.overview.group.lineAtRisk':
+    'Due within a week, or items are overdue: check before it slips.',
+  'projects.overview.group.lineOnTrack': 'Nothing here needs a decision this week.',
+  'projects.overview.group.lineNoWork': 'No items yet: add the first to see how it is going.',
+  'projects.overview.group.lineDone': 'Every item done.',
+  'projects.overview.group.done': { other: '{done} of {count} items done' },
+  'projects.overview.summary.label': 'How the projects stand',
+  'projects.overview.summary.active': 'Active projects',
+  'projects.overview.summary.overdue': 'Overdue items',
+  'projects.overview.summary.week': 'Due in 7 days',
+  'projects.overview.summary.weekFoot': 'Stage and project dates',
+  'projects.overview.summary.overdueFoot': {
+    one: 'In {count} project',
+    other: 'In {count} projects',
+  },
+  'projects.overview.summary.activeFoot': { other: '{count} done, in the table below' },
+  'projects.overview.summary.doneMonth': 'Done this month',
+  'projects.overview.summary.none': 'None yet',
   'projects.dashboard.head.review': 'Weekly review',
   'projects.dashboard.head.reviewTitle': 'Weekly review',
   'projects.dashboard.head.views': 'Overview layout',

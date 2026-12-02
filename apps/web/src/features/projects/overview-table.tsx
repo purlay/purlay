@@ -17,6 +17,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { OverviewRow, User } from '@purlay/types';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { Translate } from '../../i18n/types';
 import { PROJECT_PARAM } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
@@ -406,6 +407,52 @@ const GroupToggle = ({
   );
 };
 
+const GROUP_LINE: Readonly<Record<Group, (t: Translate) => string>> = {
+  late: (t) => t('projects.overview.group.lineLate'),
+  at_risk: (t) => t('projects.overview.group.lineAtRisk'),
+  on_track: (t) => t('projects.overview.group.lineOnTrack'),
+  empty: (t) => t('projects.overview.group.lineNoWork'),
+  done: (t) => t('projects.overview.group.lineDone'),
+};
+
+/**
+ * What a group asks of the reader, before its rows (owner, 2026-12-02: the table gives the picture at a glance): one plain
+ * sentence, and how far its work has come as a thin bar with its numbers.
+ */
+const GroupSummary = ({
+  health,
+  rows,
+}: {
+  readonly health: Group;
+  readonly rows: readonly OverviewRow[];
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const done = rows.reduce((sum, row) => sum + row.doneItems, 0);
+  const total = rows.reduce((sum, row) => sum + row.totalItems, 0);
+  const share = total === 0 ? 0 : Math.round((done / total) * 100);
+  return (
+    <span className="ml-3 inline-flex min-w-0 items-center gap-3 align-middle text-control font-normal text-ink-tertiary max-phone:mt-1 max-phone:ml-0 max-phone:flex">
+      <span className="min-w-0 text-pretty">{GROUP_LINE[health](t)}</span>
+      {total === 0 ? null : (
+        <span className="inline-flex shrink-0 items-center gap-2">
+          <span
+            className="block h-1 w-16 overflow-hidden rounded-bar bg-progress-track"
+            aria-hidden="true"
+          >
+            <span
+              className="block h-full rounded-bar bg-ink-tertiary"
+              style={{ width: `${String(share)}%` }}
+            />
+          </span>
+          <span className="tabular-nums">
+            {t('projects.overview.group.done', { done: format.number(done), count: total })}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+};
+
 const OverviewTable = ({
   rows,
   openedId,
@@ -523,7 +570,7 @@ const OverviewTable = ({
                   <th
                     scope="rowgroup"
                     colSpan={COLUMNS.length}
-                    className="h-14 px-0 pt-5 pb-2 text-left align-bottom"
+                    className="h-16 px-0 pt-8 pb-2 text-left align-bottom font-normal"
                   >
                     <GroupToggle
                       health={group.health}
@@ -533,6 +580,7 @@ const OverviewTable = ({
                         toggle(group.health);
                       }}
                     />
+                    <GroupSummary health={group.health} rows={group.rows} />
                   </th>
                 </tr>
                 {!folded(group.health) &&
@@ -563,6 +611,7 @@ const OverviewTable = ({
                       toggle(group.health);
                     }}
                   />
+                  <GroupSummary health={group.health} rows={group.rows} />
                 </div>
                 {!folded(group.health) &&
                   group.rows.map((row) => (

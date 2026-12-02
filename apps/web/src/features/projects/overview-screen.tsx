@@ -4,7 +4,7 @@
  * one switch away, *Dashboard | Table*, in the address (`view=table`) and remembered for the person on this device. Both read
  * the overview against the viewer's own day, with one set of filters. With no project in use, the overview's empty state.
  */
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useMembers } from '../../data/queries';
@@ -32,6 +32,7 @@ import { WorkGlyph } from './parts/work-glyph';
 import { segmentLook } from './parts/density-switch';
 import { PageHead, WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
+import { OverviewSummary } from './overview-summary';
 import { cn } from '../../ui/cn';
 import { useToday } from './today';
 import { shortDay } from './health-words';
@@ -49,6 +50,8 @@ type OverviewView = 'dashboard' | 'table';
 const VIEW_PARAM = 'view';
 const REVIEW_PARAM = 'review';
 const VIEW_KEY = 'purlay.projects.overview.view';
+/** How long after the Overview settles the other view's chunk is fetched. */
+const IDLE_PRELOAD_MS = 1500;
 
 /** The view the address names, else the one the person chose last on this device, else the dashboard. */
 const viewIn = (search: string): OverviewView => {
@@ -176,6 +179,19 @@ export const OverviewScreen = (): React.JSX.Element => {
     else params.delete(REVIEW_PARAM);
     goTo(params);
   };
+  // The view not shown is fetched once the page is idle, so the switch to it never waits on the network.
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    if (!hasRows) return;
+    const timer = setTimeout(() => {
+      void (view === 'table'
+        ? import('./dashboard/overview-dashboard')
+        : import('./overview-table'));
+    }, IDLE_PRELOAD_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [hasRows, view]);
   const checkedAt =
     overview.dataUpdatedAt === 0 ? null : format.clock(new Date(overview.dataUpdatedAt));
   const activeCount = rows.filter((row) => row.health !== 'done').length;
@@ -241,6 +257,7 @@ export const OverviewScreen = (): React.JSX.Element => {
         <Suspense
           fallback={<SkeletonRows label={t('projects.overview.loading')} className="mt-6" />}
         >
+          {view === 'table' && !review ? <OverviewSummary rows={rows} today={today} /> : null}
           {view === 'table' && !review ? (
             <OverviewTable
               rows={rows}

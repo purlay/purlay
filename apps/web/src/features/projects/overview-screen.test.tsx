@@ -297,7 +297,14 @@ describe('the table', () => {
     const headers = within(table)
       .getAllByRole('rowheader')
       .map((cell) => cell.textContent.trim());
-    expect(headers).toEqual(['Late2', 'At risk2', 'On track1', 'No work yet1', 'Done1']);
+    // Each heading says its health and count, then what the group asks of the reader and how far its work has come.
+    expect(headers).toEqual([
+      'Late2A stage or the project is past its date: decide what moves first.4 of 11 items done',
+      'At risk2Due within a week, or items are overdue: check before it slips.4 of 19 items done',
+      'On track1Nothing here needs a decision this week.2 of 6 items done',
+      'No work yet1No items yet: add the first to see how it is going.',
+      'Done1Every item done.46 of 46 items done',
+    ]);
     // A finished project says when, and how its finish met its due date.
     const done = within(table).getByRole('button', { name: /Done/ });
     expect(done.getAttribute('aria-expanded')).toBe('false');

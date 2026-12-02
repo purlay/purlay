@@ -516,7 +516,7 @@ const HealthFilter = ({
   };
   return (
     // On a phone the healths take the row and With overdue items the line under it, so neither is squeezed.
-    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider max-phone:flex-wrap max-phone:gap-y-2 max-phone:border-b-0">
+    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider max-phone:flex-wrap max-phone:gap-y-2 max-phone:border-b-transparent">
       <div
         ref={scroller}
         role="group"
@@ -830,7 +830,7 @@ const OverviewTable = ({
                     key={column.key}
                     scope="col"
                     className={cn(
-                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose leading-tight font-medium whitespace-nowrap text-ink-secondary',
+                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-secondary',
                       column.className,
                     )}
                   >

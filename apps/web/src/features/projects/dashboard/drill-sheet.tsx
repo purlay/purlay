@@ -186,7 +186,9 @@ export const DrillSheet = ({
                 }}
               >
                 {row === undefined ? null : <Glyph health={row.health} />}
-                {row?.name.split(' — ')[0]}
+                <span data-d="nm" title={row?.name}>
+                  {row?.name.split(' — ')[0]}
+                </span>
                 <span data-d="n">{format.number(count)}</span>
               </button>
             );

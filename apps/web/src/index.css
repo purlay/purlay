@@ -3418,7 +3418,18 @@
     border-color: transparent;
     color: var(--accent-text);
   }
+  /* A long project name stays one line in its chip, cut with an ellipsis; the whole name is the chip's title. */
+  & [data-d~='dchip'] {
+    max-width: 100%;
+  }
+  & [data-d~='dchip'] [data-d~='nm'] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   & [data-d~='dchip'] [data-d~='n'] {
+    flex: none;
     color: var(--ink-tertiary);
     font-variant-numeric: tabular-nums;
   }

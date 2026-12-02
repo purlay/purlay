@@ -183,12 +183,18 @@ const ProjectRow = ({
       </div>
     ),
     why: (
-      <div className="min-w-0">
+      // Compact rows are one line: the health's words, then the reason running on beside them to an ellipsis.
+      <div className={cn('min-w-0', compact && 'flex items-baseline gap-2')}>
         {/* Its health in words to a screen reader, as the group's heading says it to the eye: never the colour alone. */}
         <VisuallyHidden>{`${t(groupOf(row) === 'empty' ? 'projects.overview.group.noWork' : HEALTH_WORD[row.health])}: `}</VisuallyHidden>
         {/* The health's own word is the group's heading: a row says only what its heading does not (its days, its items). */}
         {plainHealth ? null : (
-          <span className="flex min-w-0 items-center gap-1-5 text-note font-medium text-ink">
+          <span
+            className={cn(
+              'flex min-w-0 items-center gap-1-5 text-note font-medium text-ink',
+              compact && 'shrink-0 self-center',
+            )}
+          >
             <HealthGlyph health={noWorkWord(row) === null ? row.health : 'empty'} size="sm" />
             <span className="truncate">{words}</span>
           </span>
@@ -202,8 +208,8 @@ const ProjectRow = ({
           title={reason}
           className={cn(
             'text-note group-focus-visible:line-clamp-none',
-            !plainHealth && 'mt-0-5',
-            compact ? 'line-clamp-1' : 'line-clamp-2',
+            !plainHealth && !compact && 'mt-0-5',
+            compact ? 'min-w-0 truncate group-focus-visible:whitespace-normal' : 'line-clamp-2',
             reasonIsQuiet(row) ? 'text-ink-tertiary' : 'text-ink-secondary',
           )}
         >

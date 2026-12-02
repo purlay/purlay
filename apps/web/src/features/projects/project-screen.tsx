@@ -261,11 +261,16 @@ const ProjectHeader = memo(function ProjectHeader({
         description={
           work === null || work.tasks + work.subTasks === 0
             ? t('projects.work.deleteBodyNoWork', { name: project.name })
-            : t('projects.work.deleteBody', {
-                name: project.name,
-                items: t('projects.work.deleteItems', { count: work.tasks }),
-                sub: t('projects.work.deleteSub', { count: work.subTasks }),
-              })
+            : work.subTasks === 0
+              ? t('projects.work.deleteBodyTasks', {
+                  name: project.name,
+                  items: t('projects.work.deleteItems', { count: work.tasks }),
+                })
+              : t('projects.work.deleteBody', {
+                  name: project.name,
+                  items: t('projects.work.deleteItems', { count: work.tasks }),
+                  sub: t('projects.work.deleteSub', { count: work.subTasks }),
+                })
         }
         confirmLabel={t('projects.work.delete')}
         confirmGlyph="trash"

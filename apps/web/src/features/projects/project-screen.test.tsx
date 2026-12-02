@@ -1234,6 +1234,16 @@ describe('the project’s menu', () => {
     );
     await person().keyboard('{Escape}');
     await leave(stages);
+    // Tasks alone: no "and 0 sub-items".
+    const flat = await open({ items: ITEMS.filter((each) => each.depth <= 2) });
+    await person().click(within(flat.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await flat.view.findByRole('menuitem', { name: 'Delete project' }));
+    const tasks = await flat.view.findByRole('dialog', { name: 'Delete this project?' });
+    expect(tasks.textContent).toContain(
+      '“Yeni şube açılışı — İzmir” is deleted for everybody with 3 items. It cannot be brought back.',
+    );
+    await person().keyboard('{Escape}');
+    await leave(flat);
   });
 
   test('a refused archive and a refused delete are said', async () => {

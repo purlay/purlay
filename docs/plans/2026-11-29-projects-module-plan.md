@@ -1684,6 +1684,13 @@ B18, B22, B23. The rail's A12, B1 and B2 were built on 2026-12-01 and are checke
 
 **Commit:** `docs(decisions): the approved projects design built whole, time read by permission, and a stored manual order`
 
+### Task G1.density: Air and overview in the List and the Board
+
+**Files:** the project's List and Board take the Overview table's comfortable and compact densities (comfortable is the default,
+remembered per person), taller rows with the v5.2 borders, group headers that say their count and progress, and a short summary above
+the List. **Tests first:** row height and gaps measured in both densities, light and dark; the windowing still draws only what shows.
+**Size:** M. (The owner: "lists are dense, glued, and give no overview", 2026-12-02.)
+
 ### Task G1.2: One item menu
 
 **Files:** Create `apps/web/src/features/projects/parts/item-menu.tsx` (design §6.34's entries, each with its key shown; Change
@@ -2754,6 +2761,42 @@ timeline at 500 projects); `projects-plan.e2e.ts`; axe and visual light and dark
 ### Task G7.polish: The polish round, and the owner's word
 
 **Size:** M.
+
+---
+
+## G7b — The dashboard's follow-ups (the owner, 2026-12-02)
+
+**Goal.** What the dashboard's reviewers and four persona testers asked for beyond the first build, all scheduled by the owner. The
+first four sit after G7 because they need the saved views and the workload read; the density task rides in G1.
+
+### Task G7b.1: Review notes stored on the server
+
+**Files:** a small `project_review_notes` table in projects' set (one note per project and week, written by who may edit the project),
+read and written by two routes; the weekly review's box saves to it and no longer says "saved on this device only". **Tests first:**
+the second person sees the first's note; a guest cannot write; an archived project refuses the write. **Size:** S.
+
+### Task G7b.2: Health history and week-on-week change
+
+**Files:** a daily health snapshot per project (one job, one row per project and day, kept 12 months), the KPI strip's "last week"
+differences and the small charts the first build leaves as "No history yet". **Tests first:** a restart writes one row a day; a
+project made today has no delta, not zero; the numbers equal a recount from the item history. **Size:** M.
+
+### Task G7b.3: An assignee filter on the Overview and its Table
+
+**Files:** a person filter beside Type and Health, in the URL, honoured by the dashboard's numbers, the drill sheet and the exports.
+**Tests first:** every number moves together; the subtitle and export name the filter. **Size:** S.
+
+### Task G7b.4: Quick actions in the drill sheet
+
+**Files:** each row of the side list gets Assign to me, Change due date and Mark done, using the item menu of G1.2 and its optimistic
+change with Undo. **Tests first:** a change made in the sheet moves the number behind it; a guest sees none. **Size:** M.
+
+### Task G7b.5: An executive digest and a read-only link
+
+**Files:** a weekly digest page of the review mode that a person can copy as text and share as a read-only link that expires (a
+core feature, scoped to one project or the Overview, revocable, never listing more than the page shows). **Tests first:** the link
+shows only what the page shows; revoked and expired links answer 404. **Size:** M–L. **Decision:** its own, before the work (a link
+outside the workspace is new for the core).
 
 ---
 

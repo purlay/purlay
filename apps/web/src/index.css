@@ -175,9 +175,10 @@
    * menu item, a cell, an option, and everything in the packed navigation columns — draws it 2px inward instead
    * (`focus-visible:-outline-offset-focus` on the scrollers' rows), where outside it would land on a neighbour or be cut. A
    * place to type draws no ring at all: its own border turns the accent and a pixel thicker (below and the
-   * `shadow-*-focus` tokens), so the field never grows and nothing floats around it.
+   * `shadow-*-focus` tokens), so the field never grows and nothing floats around it. The item panel is an `aside` but not a
+   * packed column: its buttons and chips take the outline on them like the page's.
    */
-  .work-type :focus-visible:not(:where(nav, aside, [data-composer-card]) *) {
+  .work-type :focus-visible:not(:where(nav, aside:not([data-item-panel]), [data-composer-card]) *) {
     outline-offset: 0;
   }
   .work-type

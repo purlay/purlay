@@ -11,7 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { makeProject, projectReady } from './projects-world';
+import { addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, shellReady, uniqueName } from './support';
 
 const THEMES = ['light', 'dark'] as const;
@@ -225,6 +225,43 @@ test.describe('projects focus', () => {
     });
     expect(reach.position).toBe('absolute');
     expect(reach.height - reach.top - reach.bottom).toBeGreaterThanOrEqual(24);
+  });
+
+  test('in the item panel a button reached by the keyboard takes the outline on it, as on the page', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Odak paneli');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stage');
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf montajı', { parentId: plan.id });
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    await projectReady(page, name);
+    await itemRow(page, 'Raf montajı').getByText('Raf montajı', { exact: true }).click();
+    const panel = page.locator('[data-item-panel]');
+    const close = panel.getByRole('button', { name: 'Close' });
+    const more = panel.getByRole('button', { name: 'More', exact: true });
+    await expect(close).toBeVisible();
+
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+      await close.focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(more, say('the keyboard reached the panel’s More')).toBeFocused();
+      const drawn = await drawnByFocused(page);
+      expect(drawn?.outlineStyle, say('its outline')).toBe('solid');
+      expect(drawn?.outlineOffset, say('the outline sits on it, with no gap')).toBe('0px');
+    }
   });
 
   test('on a phone a Board column’s Add item is a finger’s 40, as every button there is', async ({

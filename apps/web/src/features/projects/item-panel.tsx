@@ -668,7 +668,7 @@ const SubItems = ({
                     onClick={() => {
                       work.open(child.id);
                     }}
-                    className="flex min-h-10 w-full items-center gap-2-5 border-b-hairline border-table-divider px-1 text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover"
+                    className="flex min-h-10 w-full items-center gap-2-5 border-b-hairline border-table-divider px-1 text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus"
                   >
                     <span className={DOT_TEXT[look.hue]}>
                       <StatusGlyph shape={look.shape} size="sm" />

@@ -227,7 +227,7 @@ test.describe('projects focus', () => {
     expect(reach.height - reach.top - reach.bottom).toBeGreaterThanOrEqual(24);
   });
 
-  test('in the item panel a button reached by the keyboard takes the outline on it, as on the page', async ({
+  test('in the item panel a button reached by the keyboard takes the outline on it, and a sub-item row draws it inward', async ({
     page,
     signIn,
     api,
@@ -241,7 +241,11 @@ test.describe('projects focus', () => {
     });
     const [plan] = made.stages;
     if (plan === undefined) throw new Error('Staged delivery made no stage');
-    await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf montajı', { parentId: plan.id });
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf montajı', {
+      parentId: plan.id,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Vida sayımı', { parentId: task.id });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Dübel sayımı', { parentId: task.id });
     await signIn();
     await page.goto(made.path);
     await shellReady(page);
@@ -250,7 +254,9 @@ test.describe('projects focus', () => {
     const panel = page.locator('[data-item-panel]');
     const close = panel.getByRole('button', { name: 'Close' });
     const more = panel.getByRole('button', { name: 'More', exact: true });
+    const subItems = panel.locator('[data-sub-item]');
     await expect(close).toBeVisible();
+    await expect(subItems).toHaveCount(2);
 
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
@@ -261,6 +267,15 @@ test.describe('projects focus', () => {
       const drawn = await drawnByFocused(page);
       expect(drawn?.outlineStyle, say('its outline')).toBe('solid');
       expect(drawn?.outlineOffset, say('the outline sits on it, with no gap')).toBe('0px');
+
+      // Sub-items are rows packed edge to edge: outside, the line would land on the next one.
+      await subItems.first().focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
+      await expect(subItems.first(), say('the keyboard reached the first sub-item')).toBeFocused();
+      const row = await drawnByFocused(page);
+      expect(row?.outlineStyle, say('the sub-item row’s outline')).toBe('solid');
+      expect(row?.outlineOffset, say('the outline is drawn inside the row')).toBe('-2px');
     }
   });
 

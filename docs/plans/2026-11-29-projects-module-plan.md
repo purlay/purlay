@@ -1567,6 +1567,19 @@ axe. **Size:** L.
 Side by side with the new version, measured, light then dark; the performance pass on the 5 000-item project (no line may move);
 the tester's walk; the owner's checkpoint: *anything to sharpen?* **Size:** M.
 
+### Task G0a.5: The persona round (G0c, 2026-12-02, done)
+
+Four people used the build for a day (a UX designer, a project manager, an IT reviewer, a coordinator). Their MUST list was
+fixed with a red test first, each in its own commit: the quick-add lines that lost what was typed while a save was on its way
+(the panel's sub-item line, a Board column, New item); a description left unsaved; a phone's windowed rows drawn over each other;
+the close-stage dialog's primary that had to fail (now: show the open items, mark the rest with the project's second done
+status, or move them to the next stage, then close); Move under… and the panel's Stage as a searchable picker in the plan's
+order with No stage first; the header's progress after a status change; New item and a Board column's card in the current stage;
+an epic project's words; the stage-after-due warning in New project; What's new quiet in Projects, never over another dialog,
+its confetti ending with it; the snapshot read again when the window takes the focus back. The owner's decisions of the day are
+D-373 (a project's key and archive are its governors', the lead is told of a moved due date, the trail names what changed;
+an archived project stays frozen whole), migration `projects/0015` approved, and the release scope below (G8b, design §6.22).
+
 ---
 
 ## G0b — The Overview as a dashboard
@@ -2852,6 +2865,42 @@ These were not among the questions answered on 2026-11-30; they shape only the c
 2. **"Discuss in chat" on an item whose project has no channel:** pick a channel each time, or set the project's first?
    *Recommended:* pick a channel; the header offers to set one.
 3. **The warning when a private channel's message becomes an item:** *Recommended:* keep the design's sentence.
+
+---
+
+## G8b — Before release: recovery, a daily line, tokens, import (the owner, 2026-12-02)
+
+**Goal.** What three of the four persona reports and the IT reviewer's rollout blocker asked for, scheduled by the owner to land
+before G9, each with its own decision first (they change the core or start its first job):
+
+### Task G8b.1: Soft delete — a project trash for 30 days, and Undo for an item
+
+**Files:** a `deleted_at` on `projects` and `work_items` in projects' set (a migration with its undo), the delete routes turning
+into a mark, a `GET …/projects?deleted=true` page for the people who may delete, Restore, and the purge of what is older than 30
+days by a job; the web's Trash under Archived and an Undo on every item delete's toast. **Tests first:** a deleted project and its
+items are found by nobody but the trash; restore brings back items, numbers and keys; the 31st day purges; export and erasure
+see the marked rows. **Size:** M–L. **Decision:** reverses D-254's "delete is real" for projects.
+
+### Task G8b.2: A daily "due today / overdue" line in the inbox
+
+**Files:** the first scheduled job of the module (`MODULE-GUIDE.md` §7), one inbox line a day per assignee with what is due today
+and what is overdue, never pushed or mailed; its time is the workspace's morning in the person's zone. **Tests first:** one line
+a day, none on a day with nothing due, none for a guest who no longer reaches projects; a restart does not send twice.
+**Size:** M. **Decision:** amends design §6.21's "no reminders".
+
+### Task G8b.3: Scoped API tokens
+
+**Files:** a core feature: tokens a person or an admin makes, each with its scopes (`projects:read`, `projects:write`), shown
+once, hashed at rest, revoked, listed with their last use; the routes asking a token's scope as they ask a session's. **Tests
+first:** a token reaches only its scopes and only its workspace; revoked is refused at once; the audit trail names the token.
+**Size:** L. **Decision:** its own, before the work; IT's rollout blocker (IT-Y1).
+
+### Task G8b.4: Bulk create and CSV import
+
+**Files:** a bulk create route (up to a page of items in one request, one transaction, inside the write budget) and an import
+dialog in New project (a CSV of title, stage, assignee, due date, status) with a preview of what will be made and what is
+refused, line by line. **Tests first:** a 500-line file makes 500 items in one call; a bad line is named and nothing is made;
+Turkish characters and a byte-order mark read as written. **Size:** L.
 
 ### Owner checkpoint (ask before G9)
 

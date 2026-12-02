@@ -416,12 +416,13 @@ All routes sit under `/api/workspaces/:workspaceId/`, are in the manifest's `rou
 | Action | Who | How |
 |---|---|---|
 | See every project and item | every member; a guest whose access names `projects` | the guard (`membershipReachesModule`) |
-| Create a project, edit any project's fields (but its lead), types and statuses; create and edit items | any member | D-254 §2 |
+| Create a project, edit any project's fields (but its lead, its key and its archive mark), types and statuses; create and edit items | any member | D-254 §2 |
 | Change a project's lead | the current lead, or an admin or owner (`projects.close-any-stage`) | **Call:** otherwise any member could make themselves lead and pass a gate; at creation the creator names the lead |
 | Make a container (a stage, an epic, a milestone) | the project's lead, or whoever holds `projects.close-any-stage` (admin and owner); with no lead, only the latter | **Call (decision 4, 2026-12-01):** a container shapes the plan its gates are passed on; there is no change of an item's type, so making one is the only door |
 | Close or reopen a container (pass a gate) | the project's lead, or whoever holds `projects.close-any-stage` (admin and owner); with no lead, only the latter | **Call:** a gate is a sign-off, so it is restricted; reopening is symmetrical |
 | Delete an item | its creator, or `projects.delete-any` (admin) | D-254 §2, renamed from `issues.delete-any` |
 | Delete a project | its creator or lead, or `projects.delete-any` | |
+| Change a project's key; archive or restore it | its creator or lead, or `projects.delete-any` (admin and owner); anyone else `403 FORBIDDEN`, a save of the same value `200` | **Call (owner, 2026-12-02, D-373):** the key is what every item's key and every link to one is made of, and an archive freezes the project for everybody (D-371); reverses this table's earlier "any member" for these two. The web offers Archive, Restore and Delete only to them |
 | Save, rename and delete templates | `projects.manage-templates` (admin) | **Call:** templates shape every future project; members use them, admins curate them |
 
 Added by decisions 11–15 (each declared in the manifest where it is first asked, `permission-emissions.test.ts`):
@@ -445,6 +446,9 @@ as it changes nothing of it. A guest may still be an item's assignee or a projec
 and hides what would be refused. A guest's members list holds only the people of their conversations, so a project's answers
 name the members it names (`ProjectDetail.people`, `ProjectOverview.people`).
 
+**Call (owner, 2026-12-02, D-373, upholding D-371):** an archived project stays frozen whole: none of its items is moved out
+of it or given back to nobody while it is archived; it is restored first, by one of its governors above.
+
 **Call:** no private projects in the first cut (every member sees every project, as with issues today). Open question 2.
 
 Permissions are manifest declarations asked through `permissions.holds` (D-265); each is tested through its route, per role.
@@ -459,7 +463,7 @@ Permissions are manifest declarations asked through `permissions.holds` (D-265);
 | Notices | **Call:** one kind (reminders would need a per-workspace job, `MODULE-GUIDE.md` §7, and the meeting reads the overview), `work_item_assigned` (`needsYou`, `pushed`, not `mailed`), written in the assignment's transaction through the `NotificationSink`, words in `notice-words.ts` without the title, as issues |
 | Search | **Call:** two sources, `projects` (project names, one more trigram index) and `work_items` (item title and body, the two trigram indexes, renamed), each with its own `more`, so newer items never push a project out; an item's hit names its project in `within`; members read everything, so the workspace is the only narrowing |
 | Ports | `projects.records` resolves `project` and `work_item` to their name or title (a read, as `issues.records` is today) |
-| Audit (`PROJECTS_AUDIT_ACTIONS`, read by `audit.read`) | `project.created`, `project.deleted`, `project.archived` (from/to), `project.lead_changed` (from/to ids), `work_item.created` (a template's ready-made items are recorded by their project's `project.created`, not one entry each), `work_item.status_changed` (from/to status ids and states), `work_item.assigned` (from/to ids), `work_item.moved` (from/to project and parent ids), `work_item.deleted` (with `children` count), `template.created`, `template.deleted`; targets `project`, `work_item`, `template` in `modules/audit/audit.ts` |
+| Audit (`PROJECTS_AUDIT_ACTIONS`, read by `audit.read`) | `project.created`, `project.deleted` (**amended 2026-12-02, D-373:** with `name`, `key`, `items` and `open`, since its id then names nothing), `project.renamed`, `project.key_changed`, `project.statuses_changed`, `project.types_changed` (D-373: `from`/`to`, the names, a list's joined by `, `), `project.archived` (from/to), `project.lead_changed` (from/to ids), `work_item.created` (a template's ready-made items are recorded by their project's `project.created`, not one entry each), `work_item.status_changed` (from/to status ids and states), `work_item.assigned` (from/to ids), `work_item.moved` (from/to project and parent ids), `work_item.deleted` (with `children` count), `template.created`, `template.deleted`; targets `project`, `work_item`, `template` in `modules/audit/audit.ts` |
 | Erasure | the person leaves every assignment and every lead; what they made stays under the anonymised account (D-254 §5 stands) |
 | Purge | `work_items`, `project_statuses`, `project_types`, `projects`, `project_templates`, by name |
 | Export | all five tables in the workspace export; the personal export holds the items the person made or is assigned and the projects they lead |
@@ -1139,6 +1143,7 @@ The one change a client sees is `STAGE_HAS_OPEN_ITEMS` and `CONTAINER_DONE` answ
 | Channel | Added |
 |---|---|
 | Notices (**amends** §6.8's one kind) | `work_item_mentioned` (`needsYou`, `pushed`, not `mailed`); `work_item_commented` and `work_item_status_changed` to followers but the actor (neither `needsYou` nor `pushed`: an inbox line); `work_item_unblocked` to the assignee and followers of an item whose last open blocker finished or went (not `pushed`). **Call (after review):** every recipient is filtered when the notice is written by whether they still reach the module (`membershipReachesModule`, as `isAssignable` does for an assignment, D-300), so a guest whose access no longer names `projects` is told nothing; the delete of a project or of a branch tells nobody "unblocked" (the work went, it was not finished); two blockers finishing at the same instant may each see the other open and tell nobody, which is accepted and said in §6.24. **Call:** the "one kind" Call held while assignment was the only event anyone waited on; comments and blockers are events people wait on, and the meeting does not read them. No reminders: still no jobs. Words in `notice-words.ts` without the titles, as today |
+| Notices, added 2026-12-02 (D-373) | `project_due_changed` to the project's lead when somebody else moves its due date (an inbox line: not `needsYou`, not `pushed`, not `mailed`), its subject the project, its params the name (`title`) and the two days; nobody when the lead moved it, there is none, or the lead no longer reaches projects. It opens the Overview with the project marked |
 | Audit | `work_item.deleted` gains `links` and the minutes of time per person it held; `work_item.link_added`, `work_item.link_removed` (kind, the other id), `work_item.block_overridden` (blocker ids, comment id), `time_entry.created`, `time_entry.updated`, `time_entry.deleted` (item, person, minutes from/to; never the note), `comment.deleted` (when not by its author), `saved_view.deleted` (when not by its owner); targets `work_item`, `time_entry`, `comment`, `saved_view` |
 | Facts | none added; chat's status line (§6.9) reads the existing `projects.item-status-changed` |
 | Member left | open assignments and leads as today; their follows and running timer go; their entries, comments and saved views stay |
@@ -1160,6 +1165,22 @@ The one change a client sees is `STAGE_HAS_OPEN_ITEMS` and `CONTAINER_DONE` answ
 | Story points, velocity charts | §6.13; a burn chart is the later project dashboard |
 | More than three levels | Decision 11 |
 | Chat inside Projects | Chat stays its own product on the rail (decision 8); the link is §6.9 |
+
+**Not in this release (the owner, 2026-12-02, after the four persona reports).** Said to buyers as such; each would be a
+decision of its own after release:
+
+| Left out of this release | Why, for now |
+|---|---|
+| Budgets and cost tracking | Another business system's (§1); time is for planning (§6.13) |
+| RAID logs (risks, assumptions, issues, decisions) | A register beside the work is a second place to keep up; health says why from the work itself (§6.31) |
+| Baselines | Above: one source of truth for dates |
+| Custom fields | Above: every field is a column every view, filter, export and template must carry |
+| Outgoing webhooks for projects | A public contract to keep; scoped API tokens come first (plan, before G9) |
+| Live updates over sockets | The snapshot is read again when the window takes the focus back (`304` while nothing changed, G0c) |
+| Recurring items | A scheduler of its own, and the first job beside the daily line (plan, before G9) |
+| Swimlanes on the Board | The Board's columns are statuses; grouping is the List's (§6.17) |
+| Private projects | Every member sees every project (§6.7, open question 2) |
+| Guests per project | A guest's access names the module, not a project (§6.7) |
 
 ### 6.23 Performance budgets
 
@@ -1602,7 +1623,7 @@ The item's thread, **Create item…** from a message and status lines stay in th
 
 | File | What | Milestone |
 |---|---|---|
-| `projects/0015_projects_search_bare.sql` | `-- purlay: no-transaction`: `purlay_fold_bare` and the find's three trigram indexes with the marks folded away (G0a B4, 2026-12-02) | G0a |
+| `projects/0015_projects_search_bare.sql` | `-- purlay: no-transaction`: `purlay_fold_bare` and the find's three trigram indexes with the marks folded away (G0a B4, 2026-12-02; **approved by the owner 2026-12-02**, its upgrade cost included: three trigram indexes built `CONCURRENTLY` over every title, body and project name) | G0a |
 | `projects/0016_projects_item_rank.sql` | `work_items.rank`, its backfill and its two checks (§6.28) | G1 |
 | `projects/0017_projects_item_rank_index.sql` | `-- purlay: no-transaction`: `(project_id, parent_id, rank, id)` `CONCURRENTLY` | G1 |
 | `projects/0018_projects_links.sql` | `work_item_link_kind`, `work_item_links` and indexes (§6.18) | G2 |

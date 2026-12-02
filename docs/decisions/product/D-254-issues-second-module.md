@@ -4,6 +4,8 @@
 
 *Amended by D-364: issues is absorbed by the `projects` module. Its table is renamed `work_items` in `projects`' set, its record gains a project, a type, a status, a parent and a due date, its limit becomes `WORK_ITEMS_PER_WORKSPACE_MAX` / `WORK_ITEMS_LIMIT`, its actions `work_item.*`, its routes and screen `projects`'; §2, §4, the rest of §3 and §5, §6's plain `404` and §7's chunk stand.*
 
+*Amended by D-373: in Projects a project's key and its archive mark are changed only by its maker, its lead or an owner or admin; its other fields stay open to every member, as §2 says.*
+
 **Context.** D-250 made the architecture and chat its first module, and a rule written for one module is a guess until
 a second one lives by it: chat's tables are the core's own migrations, so every seam that matters for a module with a
 set of its own — its tables absent, its hooks, its routes, its chunk — has so far been argued and never exercised.

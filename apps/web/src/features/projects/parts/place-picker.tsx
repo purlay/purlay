@@ -9,7 +9,7 @@
  * Move under…, whose menu has closed by then).
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { itemKeyOf } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -53,6 +53,7 @@ export const PlacePicker = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const listId = useId();
+  const anchor = useRef<HTMLSpanElement>(null);
   const [own, setOwn] = useState(false);
   const open = held ?? own;
   const [typed, setTyped] = useState('');
@@ -113,7 +114,12 @@ export const PlacePicker = ({
       {held === undefined ? (
         <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       ) : (
-        <Popover.Anchor asChild>{trigger}</Popover.Anchor>
+        // Held open from outside, it has no trigger to give the focus back to: the anchor's own button takes it.
+        <Popover.Anchor asChild>
+          <span ref={anchor} className="inline-flex">
+            {trigger}
+          </span>
+        </Popover.Anchor>
       )}
       <Popover.Portal>
         <Popover.Content
@@ -123,6 +129,11 @@ export const PlacePicker = ({
           collisionPadding={8}
           aria-label={label}
           className={cn(workMenuContentClasses, 'flex flex-col')}
+          onCloseAutoFocus={(event) => {
+            if (held === undefined) return;
+            event.preventDefault();
+            anchor.current?.querySelector<HTMLElement>('button')?.focus();
+          }}
         >
           <input
             type="text"

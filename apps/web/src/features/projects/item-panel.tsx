@@ -1594,60 +1594,58 @@ const ItemPanel = ({
               moveUnder(row, parentId === null ? null : (placeById(parentId) ?? null));
             }}
             trigger={
-              <span className="inline-flex">
-                <WorkMenu
-                  align="end"
-                  label={t('projects.panel.more')}
-                  trigger={<WorkIconButton glyph="more" label={t('projects.panel.more')} />}
-                >
-                  <WorkMenuItem glyph="link" onSelect={link}>
-                    {t('projects.panel.copyLink')}
+              <WorkMenu
+                align="end"
+                label={t('projects.panel.more')}
+                trigger={<WorkIconButton glyph="more" label={t('projects.panel.more')} />}
+              >
+                <WorkMenuItem glyph="link" onSelect={link}>
+                  {t('projects.panel.copyLink')}
+                </WorkMenuItem>
+                {canEdit && <WorkMenuSeparator />}
+                {canEdit && parents.length > 0 && (
+                  <WorkMenuItem
+                    glyph="sub"
+                    onSelect={() => {
+                      // Opened once the menu has gone, so the menu's return of focus does not take it from the field.
+                      window.setTimeout(() => {
+                        setPlacing(true);
+                      }, 0);
+                    }}
+                  >
+                    {t('projects.panel.moveUnder')}
                   </WorkMenuItem>
-                  {canEdit && <WorkMenuSeparator />}
-                  {canEdit && parents.length > 0 && (
-                    <WorkMenuItem
-                      glyph="sub"
-                      onSelect={() => {
-                        // Opened once the menu has gone, so the menu's return of focus does not take it from the field.
-                        window.setTimeout(() => {
-                          setPlacing(true);
-                        }, 0);
-                      }}
-                    >
-                      {t('projects.panel.moveUnder')}
-                    </WorkMenuItem>
-                  )}
-                  {canEdit && !holds && others.length > 0 && (
-                    <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>
-                      {others.map((each) => (
-                        <RadixMenu.Item
-                          key={each.projectId}
-                          className={subItemClasses}
-                          onSelect={() => {
-                            moveTo(each);
-                          }}
-                        >
-                          <span className="min-w-0 flex-1 truncate">{each.name}</span>
-                        </RadixMenu.Item>
-                      ))}
-                    </SubMenu>
-                  )}
-                  {canEdit && full.data !== undefined && canDelete(full.data) && (
-                    <>
-                      <WorkMenuSeparator />
-                      <WorkMenuItem
-                        glyph="trash"
-                        danger
+                )}
+                {canEdit && !holds && others.length > 0 && (
+                  <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>
+                    {others.map((each) => (
+                      <RadixMenu.Item
+                        key={each.projectId}
+                        className={subItemClasses}
                         onSelect={() => {
-                          setAsking(true);
+                          moveTo(each);
                         }}
                       >
-                        {t('projects.items.delete')}
-                      </WorkMenuItem>
-                    </>
-                  )}
-                </WorkMenu>
-              </span>
+                        <span className="min-w-0 flex-1 truncate">{each.name}</span>
+                      </RadixMenu.Item>
+                    ))}
+                  </SubMenu>
+                )}
+                {canEdit && full.data !== undefined && canDelete(full.data) && (
+                  <>
+                    <WorkMenuSeparator />
+                    <WorkMenuItem
+                      glyph="trash"
+                      danger
+                      onSelect={() => {
+                        setAsking(true);
+                      }}
+                    >
+                      {t('projects.items.delete')}
+                    </WorkMenuItem>
+                  </>
+                )}
+              </WorkMenu>
             }
           />
         )}

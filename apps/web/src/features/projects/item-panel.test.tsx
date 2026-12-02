@@ -923,6 +923,8 @@ describe('what More does', () => {
     await settle();
     expect(asked.map(({ parentId }) => parentId)).toEqual([handover.id]);
     expect(view.getByText('Moved IZM-14 to Teslim')).toBeDefined();
+    // The focus goes back to More, which opened it.
+    expectFocusOn(within(panelOf(view)).getByRole('button', { name: 'More' }));
     await clearToasts();
   });
 

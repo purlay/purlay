@@ -20,7 +20,7 @@ import {
   snapshotOf,
   stageRow,
 } from './projects-world';
-import { WEBKIT_TAB, chooseInSubmenu, isNarrow, onEngine, shellReady, uniqueName } from './support';
+import { WEBKIT_TAB, isNarrow, onEngine, shellReady, uniqueName } from './support';
 
 /** The stage headings of the List, top to bottom, by the title their button shows (its count after it). */
 const stageTitles = (page: Page): Promise<string[]> =>
@@ -182,56 +182,25 @@ test.describe('work inside a project', () => {
     await page.goto(made.path);
     await projectReady(page, name);
 
-    // The stage: closed at once on the screen, refused by the server, open again, and the reason under it.
+    // The stage with items open in it: closing asks, says how many, and offers no close the server must refuse (G0c). The
+    // refusal said under a stage, for a screen that held its items done while somebody opened one, is `project-screen.test`'s.
     const stage = stageRow(page, 'Plan');
-    await watch(page, '[data-stage-row]', 'text');
     await stage.hover();
-    const refused = page.waitForResponse(
-      (response) =>
-        response.url().endsWith(`/work-items/${plan.id}`) &&
-        response.request().method() === 'PATCH',
-    );
     await stage.getByRole('button', { name: 'Close stage' }).click();
-    // Closing asks first, with how many items are open (G0 M1).
     const asking = page.getByRole('dialog', { name: 'Close “Plan”?' });
     await expect(asking).toContainText('2 items in it are still open.');
-    await asking.getByRole('button', { name: 'Close stage' }).click();
-    expect((await refused).status()).toBe(409);
-    const reason = page
-      .getByRole('main')
-      .getByRole('alert')
-      // The design's refusal: a bold title with the count the server found open (the task and its sub-task), then what to do.
-      .filter({ hasText: 'Stage can’t close: 2 items open.' });
-    await expect(reason).toBeVisible();
-    await expect(reason).toContainText(
-      'Finish them or mark them not needed, then close the stage.',
-    );
-    // Under the stage it speaks of, above that stage's first row.
-    const [stageBox, reasonBox, rowBox] = await Promise.all([
-      stage.boundingBox(),
-      reason.boundingBox(),
-      itemRow(page, 'Raf montajı').boundingBox(),
-    ]);
-    expect(reasonBox?.y ?? 0).toBeGreaterThan(stageBox?.y ?? Number.POSITIVE_INFINITY);
-    expect(reasonBox?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(rowBox?.y ?? 0);
-    // Drawn closed, then drawn open again: Close stage is offered only on an open stage.
-    await stage.hover();
-    await expect(stage.getByRole('button', { name: 'Close stage' })).toBeVisible();
-    const planStates = (await seen(page)).map(
-      (rows) => rows.split(' | ').find((row) => row.startsWith('Plan')) ?? '',
-    );
-    expect(
-      planStates.some((row) => !row.includes('Close stage')),
-      `the stage was drawn closed before the refusal came back: ${JSON.stringify(planStates)}`,
-    ).toBe(true);
-    expect(planStates.at(-1)).toContain('Close stage');
+    await expect(asking.getByRole('button', { name: 'Close stage' })).toHaveCount(0);
+    // Staged delivery has a Not needed status: the rest can be marked so, then the stage closes.
+    await expect(
+      asking.getByRole('button', { name: 'Mark the rest “Not needed” and close' }),
+    ).toBeVisible();
+    await asking.getByRole('button', { name: 'Show open items' }).click();
+    await expect(asking).toBeHidden();
+    await expect(itemRow(page, 'Vida sayımı')).toBeVisible();
     const stageNow = await owner.get<WorkItem>(
       `/api/workspaces/${tenant.workspaceId}/work-items/${plan.id}`,
     );
     expect(stageNow.state).toBe('open');
-    // The reason is let go.
-    await reason.getByRole('button', { name: 'Close' }).click();
-    await expect(reason).toBeHidden();
 
     // The task: Done by its number key in the status menu, refused for its open sub-task, and back to where it was.
     const status = itemRow(page, 'Raf montajı').getByRole('button', {
@@ -436,7 +405,10 @@ test.describe('work inside a project', () => {
     await expect(panel.getByRole('button', { name: 'Plan', exact: true })).toBeVisible();
     await panel.getByRole('button', { name: 'More' }).click();
     await page.getByRole('menuitem', { name: 'Move under…' }).click();
-    await chooseInSubmenu(page, 'Prepare');
+    await page
+      .getByRole('listbox', { name: 'Move under…' })
+      .getByRole('option', { name: 'Prepare' })
+      .click();
     // The panel says where it is now.
     await expect(panel.getByRole('button', { name: 'Prepare', exact: true })).toBeVisible();
 
@@ -457,9 +429,7 @@ test.describe('work inside a project', () => {
     await panel.getByRole('button', { name: 'Close' }).click();
     await expect(panel).toBeHidden();
     await expect(stageRow(page, 'Plan')).toContainText('0/0 done');
-    await stageRow(page, 'Prepare')
-      .getByRole('button', { name: /^Prepare\s*\d+$/ })
-      .click();
+    // The List opened Prepare down to it as it moved (G0c CO-P7): it is in view without a click.
     await expect(itemRow(page, 'Taşınan iş')).toHaveAttribute('aria-level', '2');
     await itemRow(page, 'Taşınan iş')
       .getByRole('button', { name: /under Taşınan iş$/ })

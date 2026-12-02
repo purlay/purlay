@@ -141,6 +141,26 @@ describe('integration: projects’ search sources', () => {
     });
   });
 
+  test('folds the marks as a project’s own search does, so ığdır is found by igdir, ışık by isik and şube by sube (G0a B4)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorkspace(db);
+      const igdir = await anItem(db, world.workspaceId, 'Iğdır şubesi');
+      const light = await anItem(db, world.workspaceId, 'Kablolama', 'ışık ve iletişim');
+      const cafe = await anItem(db, world.workspaceId, 'Café menüsü');
+      const project = await aProject(db, world.workspaceId, 'Şube açılışı — Iğdır');
+      expect(await found(db, world, 'igdir')).toEqual([igdir]);
+      expect(await found(db, world, 'IGDIR')).toEqual([igdir]);
+      expect(await found(db, world, 'isik')).toEqual([light]);
+      expect(await found(db, world, 'sube')).toEqual([igdir]);
+      expect(await found(db, world, 'menusu')).toEqual([cafe]);
+      // Typed with the marks, the words still find what was written without them, and the other way round.
+      expect(await found(db, world, 'cafe')).toEqual([cafe]);
+      expect(await found(db, world, 'ŞUBE')).toEqual([igdir]);
+      expect(await projectsFound(db, world, 'sube acilisi')).toEqual([project]);
+      expect(await projectsFound(db, world, 'igdir')).toEqual([project]);
+    });
+  });
+
   test('takes % and _ as themselves, not as patterns', async () => {
     await withRollback(async (db) => {
       const world = await aWorkspace(db);

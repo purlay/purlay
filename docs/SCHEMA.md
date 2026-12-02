@@ -3209,6 +3209,13 @@ CREATE INDEX idx_work_items_created_by ON work_items (created_by) WHERE created_
 -- (`purlay_fold`, §7); built CONCURRENTLY, outside the migrator's transaction
 CREATE INDEX idx_work_items_search_title ON work_items USING gin (workspace_id, purlay_fold(title) gin_trgm_ops);
 CREATE INDEX idx_work_items_search_body  ON work_items USING gin (workspace_id, purlay_fold(body) gin_trgm_ops);
+-- projects/0015, what the find reads now (G0a B4): the same with the marks folded away as a project's own search folds them
+-- (`purlay_fold_bare`: `purlay_fold`, then NFD and no combining mark, so "igdir" finds "Iğdır"); built CONCURRENTLY
+CREATE FUNCTION purlay_fold_bare(value text) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    RETURN regexp_replace(normalize(purlay_fold(value), NFD), '[\u0300-\u036f]', '', 'g') COLLATE "C";
+CREATE INDEX idx_work_items_search_title_bare ON work_items USING gin (workspace_id, purlay_fold_bare(title) gin_trgm_ops);
+CREATE INDEX idx_work_items_search_body_bare  ON work_items USING gin (workspace_id, purlay_fold_bare(body) gin_trgm_ops);
 -- projects/0004, built CONCURRENTLY: the unique index the parent's key names; My work; the overview and the board; the
 -- calendar; a container's children; a type or a status in use
 CREATE UNIQUE INDEX idx_work_items_project_item ON work_items (project_id, id);
@@ -3255,6 +3262,8 @@ CREATE INDEX idx_projects_lead       ON projects (lead_id) WHERE lead_id IS NOT 
 CREATE INDEX idx_projects_created_by ON projects (created_by) WHERE created_by IS NOT NULL;
 -- projects/0004: the find reads a project's name as it reads an item's title
 CREATE INDEX idx_projects_search_name ON projects USING gin (workspace_id, purlay_fold(name) gin_trgm_ops);
+-- projects/0015: the name with its marks folded away, which the find reads now (G0a B4)
+CREATE INDEX idx_projects_search_name_bare ON projects USING gin (workspace_id, purlay_fold_bare(name) gin_trgm_ops);
 -- projects/0011, built CONCURRENTLY: one key in a workspace
 CREATE UNIQUE INDEX idx_projects_workspace_key ON projects (workspace_id, key);
 
@@ -4913,6 +4922,7 @@ projects/0011_projects_item_keys.sql      projects: key and last_item_number; wo
 projects/0012_projects_priority.sql       work_items: priority, the type work_item_priority, a constant default and no rewrite; outside a transaction  (design §6.26)
 projects/0013_projects_comment_count.sql  work_items: comment_count, backfilled in batches by item, its check NOT VALID then validated; outside a transaction  (design §6.26)
 projects/0014_projects_status_looks.sql   project_statuses: tone and glyph, each status given the look its place gives  (design §6.26)
+projects/0015_projects_search_bare.sql    purlay_fold_bare and the trigram indexes of the title, the body and the name with their marks folded away; CONCURRENTLY  (G0a B4)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

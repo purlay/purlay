@@ -7,10 +7,11 @@
  * keeps it in its archive), and the find is where a person goes for what they no longer see. An item in a project says which
  * (`within`), so a stage is never read as a project.
  *
- * The title, the body and the name are three queries, each on its own trigram index (`projects/0002_projects_search.sql`,
- * `0004_projects_indexes.sql`) and not one `OR`, which no index serves (chat's search learned that, #1019); the items' two are
- * merged under one order, the time in their ids, and cut to the limit. Each compares `purlay_fold` of the column with the
- * folded words, as chat does, so I, ı, İ and i are one letter (#700). Words that are an item's key (`IZM-14`, design §6.26) find
+ * The title, the body and the name are three queries, each on its own trigram index (`projects/0015_projects_search_bare.sql`)
+ * and not one `OR`, which no index serves (chat's search learned that, #1019); the items' two are merged under one order, the
+ * time in their ids, and cut to the limit. Each compares `purlay_fold_bare` of the column with the folded words: I, ı, İ and i
+ * are one letter (#700), as in chat, and the marks are folded away as a project's own search folds them, so "igdir" finds
+ * "Iğdır" and "sube" finds "şube" (G0a B4). Words that are an item's key (`IZM-14`, design §6.26) find
  * that item too, by the unique number of its project, first among the items.
  */
 import { itemKeyOf, parseItemKey, type FindHit } from '@purlay/types';
@@ -48,9 +49,9 @@ const matchingItems = async (
     .where('work_items.workspace_id', '=', workspaceId)
     .where((eb) =>
       eb(
-        eb.fn<string>('purlay_fold', [column]),
+        eb.fn<string>('purlay_fold_bare', [column]),
         'like',
-        eb.fn<string>('purlay_fold', [eb.val(pattern)]),
+        eb.fn<string>('purlay_fold_bare', [eb.val(pattern)]),
       ),
     )
     .orderBy('work_items.id', 'desc')
@@ -117,9 +118,9 @@ const matchingProjects = async (
     .where('workspace_id', '=', workspaceId)
     .where((eb) =>
       eb(
-        eb.fn<string>('purlay_fold', ['name']),
+        eb.fn<string>('purlay_fold_bare', ['name']),
         'like',
-        eb.fn<string>('purlay_fold', [eb.val(pattern)]),
+        eb.fn<string>('purlay_fold_bare', [eb.val(pattern)]),
       ),
     )
     .orderBy('id', 'desc')

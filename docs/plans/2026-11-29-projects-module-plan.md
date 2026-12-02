@@ -1370,6 +1370,9 @@ while thirty messages arrive in a second in a channel of ten thousand.
 migrations took `0011`–`0014`; the files this plan had numbered `0011`–`0013` (Tasks 4.1 and 5.8) moved up by four, none of
 them written yet.
 
+**Amended 2026-12-02 (G0a B4):** the find's marks-folded search took projects `0015` (`0015_projects_search_bare.sql`), so
+every projects migration this plan numbered from `0015` moved up by one.
+
 **Files:** Create `packages/db/migrations/projects/0011_projects_item_keys.sql` (a project's `key` and `last_item_number`, an
 item's `number`, both backfilled, `-- purlay: no-transaction`), `0012_projects_priority.sql` (`work_item_priority`),
 `0013_projects_comment_count.sql` (backfilled in batches), `0014_projects_status_looks.sql` (a status's `tone` and `glyph`),
@@ -1464,13 +1467,13 @@ strings in the task (decision 7). Every milestone ends with a preview-world task
 |---|---|---|---|---|
 | G0a Polish of the current build | 4 | 0 / 3 / 1 | — | fixes that are a matter of taste: designed and approved first |
 | G0b The Overview as a dashboard | 6 | 2 / 2 / 2 | — | a widget drawn before its data exists: not drawn until it does |
-| G1 Everything the data already allows | 17 | 5 / 10 / 2 | projects `0015`, `0016` | the rank's lock path; one menu touching three views |
-| G2 Dependencies | 11 | 2 / 7 / 2 | projects `0017` | a cycle under concurrency; the snapshot's second change |
-| G3 Time | 12 | 2 / 5 / 5 | projects `0018`, `0019`; main set, after `0138` | the adjustable permission is a core change with its own decision |
-| G4 My work and an item's history | 8 | 1 / 6 / 1 | projects `0020` | events written in every change's transaction |
+| G1 Everything the data already allows | 17 | 5 / 10 / 2 | projects `0016`, `0017` | the rank's lock path; one menu touching three views |
+| G2 Dependencies | 11 | 2 / 7 / 2 | projects `0018` | a cycle under concurrency; the snapshot's second change |
+| G3 Time | 12 | 2 / 5 / 5 | projects `0019`, `0020`; main set, after `0138` | the adjustable permission is a core change with its own decision |
+| G4 My work and an item's history | 8 | 1 / 6 / 1 | projects `0021` | events written in every change's transaction |
 | G5 Health says why | 7 | 1 / 5 / 1 | — | the overview's volume timing |
 | G6 The conversation link and templates | 12 | 2 / 7 / 3 | chat `0023` | chat's first optional partner that is a grant |
-| G7 Planning views beyond the design | 16 | 2 / 11 / 3 | projects `0021` | a 5 000-row timeline |
+| G7 Planning views beyond the design | 16 | 2 / 11 / 3 | projects `0022` | a 5 000-row timeline |
 | G8 The rest of the chat link, and Projects-only settings | 5 | 0 / 4 / 1 | — | a status line posted twice |
 | G9 Release readiness | 7 | 2 / 4 / 1 | — | a cross-browser failure found late |
 
@@ -1500,7 +1503,7 @@ Migration numbers are taken one at a time and rechecked at each rebase (design �
 | 5.2 critical path | G7.2 |
 | 5.3–5.6 the Timeline | G7.3–G7.6 |
 | 5.7 Calendar | G7.7 |
-| 5.8, 5.9 saved views | G7.8, G7.9 (migration now `0021`) |
+| 5.8, 5.9 saved views | G7.8, G7.9 (migration now `0022`) |
 | 5.10 save as template, the workspace's templates | G6.8, G6.9 |
 | 5.11, 5.12 | G7.14, G7.15 |
 | 6.1 health widened, timed | G5.1, G5.2 |
@@ -1718,7 +1721,7 @@ states; a row opens its item in its project. **Size:** M.
 
 **Order:** Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0015_projects_item_rank.sql`, `0016_projects_item_rank_index.sql`
+**Files:** Create `packages/db/migrations/projects/0016_projects_item_rank.sql`, `0017_projects_item_rank_index.sql`
 (`-- purlay: no-transaction`), `packages/types/src/projects-rank.ts`. Modify `place.ts` (makes and moves rank last; `after` on
 `PATCH`), `move.ts`, `lock-order.ts` (its comment: the sibling set's head), `snapshot.ts` (`rank`, hashed into the validator),
 `template-copy.ts` (the template's order), `packages/types/src/{projects,projects-tree}.ts` (`after`; sort `manual`, `priority`),
@@ -1856,7 +1859,7 @@ dashboard's blocked items.
 
 **Order:** First of G2. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0017_projects_links.sql` (`work_item_link_kind`, `work_item_links`, its
+**Files:** Create `packages/db/migrations/projects/0018_projects_links.sql` (`work_item_link_kind`, `work_item_links`, its
 indexes, design §6.18). Modify `module.ts` (hooks: erasure, purge, export, personal export), `testing.ts` (`seedLifecycle`),
 `export.ts`, `personal-export.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `schema.ts`, `docs/SCHEMA.md`,
 `docs/DATA.md`. Test: `projects-migration.integration.test.ts`, `module-lifecycle.integration.test.ts`, the export suites.
@@ -1893,7 +1896,7 @@ afterwards. Mutations `projects-link-walk-skips-the-parent-edge`, `projects-link
 
 **Commit:** `feat(projects): link items as blocking or related, across projects, never in a cycle`
 
-**Amended 2026-12-01:** the migration is G2.1's `0017`; no time table is touched here. **Size:** L.
+**Amended 2026-12-01:** the migration is G2.1's `0018`; no time table is touched here. **Size:** L.
 
 ### Task G2.3 (was 4.3): A blocked item cannot finish
 
@@ -2021,7 +2024,7 @@ to admins, sign in as a member and see only totals; a forgotten timer asking for
 
 **Order:** First of G3. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0018_projects_time.sql` (`logged_minutes` and its check, `time_entry_source`,
+**Files:** Create `packages/db/migrations/projects/0019_projects_time.sql` (`logged_minutes` and its check, `time_entry_source`,
 `time_entries`, `work_item_timers`, design §6.18). Modify `module.ts` (hooks; member left removes the timer), `testing.ts`,
 `export.ts`, `personal-export.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `schema.ts`, `docs/SCHEMA.md`,
 `docs/DATA.md`. Test: as G2.1.
@@ -2140,7 +2143,7 @@ running drawn on its row), `parts/item-menu.tsx` (Start timer), `keys.ts` (T), t
 
 **Order:** After G3.4. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0019_projects_workload_index.sql` (`-- purlay: no-transaction`, design §6.18's
+**Files:** Create `packages/db/migrations/projects/0020_projects_workload_index.sql` (`-- purlay: no-transaction`, design §6.18's
 workload index), `packages/types/src/projects-workload.ts`, `apps/api/src/features/projects/workload.ts`, `http/workload.ts`
 (old 6.4's API), `overview-dashboard.tsx` (workload per person, as the dashboard's specification draws it), `cross-tenant.ts`,
 `docs/API.md`. Test: `projects-workload.test.ts`, `http/workload.integration.test.ts`, the widget's test.
@@ -2199,7 +2202,7 @@ moved this to In review · Nov 27" between comments; the dashboard's recent acti
 
 **Order:** First of G4. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0020_projects_item_events.sql` (design §6.32). Modify `place.ts`, `gate.ts`,
+**Files:** Create `packages/db/migrations/projects/0021_projects_item_events.sql` (design §6.32). Modify `place.ts`, `gate.ts`,
 `move.ts` (each change writes its event beside its trail entry, in its transaction), the hooks (erasure, purge, export, personal
 export, `seedLifecycle`), `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `docs/{SCHEMA,DATA}.md`. Test:
 `projects-migration.integration.test.ts`, `http/work-items.integration.test.ts`, `module-lifecycle.integration.test.ts`.
@@ -2643,7 +2646,7 @@ definition over 4 KiB → `400`.
 
 **Commit:** `feat(projects): save a view of a project's items, and share it with the project`
 
-**Amended 2026-12-01:** the migration is `packages/db/migrations/projects/0021_projects_saved_views.sql`.
+**Amended 2026-12-01:** the migration is `packages/db/migrations/projects/0022_projects_saved_views.sql`.
 
 **Size:** M.
 
@@ -2987,7 +2990,7 @@ M3  (done) 3.1 … 3.20, 3.18a
 G0a 1 audit ── 2 design (owner) ── 3 apply ── 4 measure + owner
 G0b (dashboard design approved) ── 1 data map ── 2 route ── 3 screen ── 4 weekly review ; 5 preview ── 6 verify
 G1  1 decision ;  2 item menu ── 3 keys ── 4 new item anywhere ;  5 my work (first cut)
-    6 rank (migration 0015, 0016) ── 7 manual sort + drag ;  8 bulk ║ 9 toasts ║ 10 states ║ 11 column menu ║ 12 blank ║ 13 filters ║ 14 rail
+    6 rank (migration 0016, 0017) ── 7 manual sort + drag ;  8 bulk ║ 9 toasts ║ 10 states ║ 11 column menu ║ 12 blank ║ 13 filters ║ 14 rail
     15 preview ── 16 verify ── polish
 G2  1 links migration (0017) ── 2 links API ── 3 blocking ── 4 snapshot ── 5 panel ── 6 chips ;  7 dashboard ;  8 tenancy ── 9 preview ── 10 verify ── polish
 G3  1 time migration (0018) ║ 2 adjustable permissions (main set) ── 3 rollups ── 4 entries ── 5 timer ── 6 panel ── 7 rows

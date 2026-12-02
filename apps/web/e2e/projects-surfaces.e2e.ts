@@ -470,3 +470,38 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     expect(short, 'words under AA').toEqual([]);
   });
 });
+
+test.describe('the Overview’s dashboard on paper', () => {
+  test('prints every page of its content, not the first screen, and none of the app around it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the paper is the same at every width');
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Basılan depo'),
+      { leadId: tenant.userIds.dogancan },
+    );
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await expect(page.locator("[data-d~='burn-fig'] svg path").first()).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    // The page's own content runs on, so it is taller than the window it was scrolled in (G0b fix: one page was printed).
+    const printed = await page.evaluate(() => ({
+      main: document.querySelector('main')?.scrollHeight ?? 0,
+      window: window.innerHeight,
+      nav: [...document.querySelectorAll('nav')].filter((each) => each.getClientRects().length > 0)
+        .length,
+    }));
+    expect(printed.main).toBeGreaterThan(printed.window);
+    expect(printed.nav).toBe(0);
+    const pdf = await page.pdf({ format: 'A4' });
+    const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+    expect(pages).toBeGreaterThan(1);
+  });
+});

@@ -1,6 +1,8 @@
 // The projects module’s client (D-364): its work items, every issue among them, its projects and their overview.
 import {
   ChangedWorkItem,
+  DashboardItemPage,
+  ProjectDashboard,
   ProjectDetail,
   ProjectOverview,
   ProjectPage,
@@ -12,6 +14,7 @@ import {
   WorkItemPage,
   type CreateProjectRequest,
   type CreateWorkItemRequest,
+  type DashboardItemsQuery,
   type ProjectQuery,
   type PutProjectStatusesRequest,
   type PutProjectTypesRequest,
@@ -49,6 +52,22 @@ export interface ProjectsApi {
     today: string,
     signal?: AbortSignal,
   ) => Promise<ProjectOverview>;
+  /**
+   * The Overview's dashboard against the viewer's day and zone (G0b): kept by the browser and asked for with its `ETag`, so an
+   * unchanged workspace answers `304` and the kept answer is used.
+   */
+  readonly projectDashboard: (
+    workspaceId: string,
+    today: string,
+    zone: string,
+    signal?: AbortSignal,
+  ) => Promise<ProjectDashboard>;
+  /** The open tasks a number on the dashboard counts, a page at a time. */
+  readonly projectDashboardItems: (
+    workspaceId: string,
+    query: Omit<DashboardItemsQuery, 'limit'>,
+    signal?: AbortSignal,
+  ) => Promise<DashboardItemPage>;
   /**
    * Every item of a project in the compact shape its views draw from (D-366): the browser keeps the answer and asks with its
    * `ETag`, so a project that did not change answers `304` and the kept one is used.
@@ -173,6 +192,32 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       `/api/workspaces/${at(workspaceId)}/project-overview`,
       ProjectOverview,
       options({ query: { today } }, signal),
+    ),
+  projectDashboard: (workspaceId, today, zone, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/project-dashboard`,
+      ProjectDashboard,
+      options({ query: { today, zone } }, signal),
+    ),
+  projectDashboardItems: (workspaceId, query, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/project-dashboard/items`,
+      DashboardItemPage,
+      options(
+        {
+          query: {
+            today: query.today,
+            kind: query.kind,
+            status: query.status,
+            due: query.due,
+            person: query.person,
+            after: query.after,
+          },
+        },
+        signal,
+      ),
     ),
   projectSnapshot: (workspaceId, projectId, signal) =>
     http.request(

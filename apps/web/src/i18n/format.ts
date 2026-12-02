@@ -50,6 +50,8 @@ export interface Formatters {
    * is the moment after the gap.
    */
   readonly instantOf: (input: string) => string | null;
+  /** The time zone every day here is read in, by its IANA name: what the server is told puts a moment on the person's day. */
+  readonly zone: string;
 }
 
 interface DayWords {
@@ -185,6 +187,7 @@ export const createFormatters = (locale: Locale, timeZone?: string): Formatters 
   };
 
   return {
+    zone: timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone,
     time: (value, now): string => {
       const date = asDate(value);
       // A timestamp from a clock a few seconds ahead of ours is "now", not "in 3s".

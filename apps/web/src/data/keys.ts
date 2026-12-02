@@ -190,6 +190,12 @@ export const keys = {
   projectOverview: (workspaceId: string, today: string) =>
     ['work-items', workspaceId, 'overview', today] as const,
   archivedProjects: (workspaceId: string) => ['work-items', workspaceId, 'archived'] as const,
+  /** The Overview's dashboard, in the items' family too: a change to any item reads it again. */
+  projectDashboard: (workspaceId: string, today: string, zone: string) =>
+    ['work-items', workspaceId, 'dashboard', today, zone] as const,
+  /** A list behind one of the dashboard's numbers. */
+  projectDashboardItems: (workspaceId: string, today: string, drill: string) =>
+    ['work-items', workspaceId, 'dashboard-items', today, drill] as const,
   /** A channel's files, every page (D-129). */
   files: (channelId: string) => ['files', channelId] as const,
   /** A channel's pins: the list, and the ids that mark them (D-130). */

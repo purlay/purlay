@@ -301,6 +301,22 @@ const STEPS: readonly Step[] = [
     status: 200,
   },
   {
+    id: 'getProjectDashboard',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      query: { today: '2026-10-26', zone: 'Europe/Istanbul' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'getProjectDashboardItems',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      query: { today: '2026-10-26', kind: 'no_due' },
+    }),
+    status: 200,
+  },
+  {
     id: 'putProjectTypes',
     spec: (c) => ({
       params: { workspaceId: c.workspaceId, projectId: c.projectId },

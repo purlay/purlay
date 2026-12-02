@@ -1,0 +1,617 @@
+/**
+ * The dashboard over HTTP, on a real database (G0b, design v1.5): each count against a world written by hand, the numbers that
+ * must agree with the overview's rows (status and overdue sums), the viewer's day put on a moment by their zone, the validator
+ * and its `304`, the refusals, and the drill lists as long as the numbers they open.
+ *
+ * Dates are written as `YYYY-MM-DD` text and moments as instants, and the days are read by the database itself, so running
+ * this file in any `TZ` answers the same.
+ *
+ * @needs-modules projects
+ */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { Value } from '@sinclair/typebox/value';
+import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  DashboardItemPage,
+  ProjectDashboard,
+  ProjectOverview,
+  messageId,
+  type DashboardProject,
+  type UserRole,
+} from '@purlay/types';
+import { composition } from '../../../composition';
+import { fixedClock } from '../../../platform/clock';
+import { NOW, testDependencies } from '../../../testing/doubles';
+import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { aUniqueSlug } from '../../../testing/users';
+import { createApp } from '../../../ingress/http/app';
+
+afterAll(async () => {
+  await closeIntegrationDatabase();
+});
+
+const ORIGIN = 'https://purlay.test';
+/** The doubles' `NOW` is noon in UTC on this day, a Wednesday. */
+const TODAY = '2026-09-09';
+const ZONE = 'Europe/Istanbul';
+let tick = 0;
+const nextClock = (): ReturnType<typeof fixedClock> =>
+  fixedClock(new Date(NOW.getTime() + (tick += 5)));
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+  readonly etag: string | null;
+}
+
+const caller =
+  (db: Executor) =>
+  async (
+    path: string,
+    who: SignedInUser,
+    headers: Record<string, string> = {},
+  ): Promise<Answer> => {
+    const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+    const response = await app.handle(
+      new Request(`${ORIGIN}${path}`, { headers: { cookie: who.cookie, ...headers } }),
+    );
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: text === '' ? null : (JSON.parse(text) as unknown),
+      etag: response.headers.get('etag'),
+    };
+  };
+
+const fieldsOf = (answer: Answer): unknown => ({
+  status: answer.status,
+  fields: Object.keys(
+    (answer.body as { error?: { details?: { fields?: Record<string, string> } } }).error?.details
+      ?.fields ?? {},
+  ),
+});
+
+interface Workspace {
+  readonly id: string;
+  readonly people: Readonly<Record<string, SignedInUser>>;
+}
+
+const aWorkspace = async (
+  db: Executor,
+  roles: Readonly<Record<string, UserRole>>,
+): Promise<Workspace> => {
+  const workspace = await db
+    .insertInto('workspaces')
+    .values({ name: 'Dashboard', slug: aUniqueSlug('db') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const people: Record<string, SignedInUser> = {};
+  for (const [name, role] of Object.entries(roles)) {
+    const person = await aSignedInUser(db, nextClock(), name);
+    people[name] = person;
+    await db
+      .insertInto('workspace_members')
+      .values({ workspace_id: workspace.id, user_id: person.userId, role })
+      .execute();
+  }
+  return { id: workspace.id, people };
+};
+
+const person = (workspace: Workspace, name: string): SignedInUser => {
+  const found = workspace.people[name];
+  if (found === undefined) throw new Error(`no ${name}`);
+  return found;
+};
+
+interface Shape {
+  readonly projectId: string;
+  readonly key: string;
+  readonly stageType: string;
+  readonly taskType: string;
+  /** Its open statuses in their order, then its done one. */
+  readonly open: readonly string[];
+  readonly done: string;
+}
+
+/** A project with a Stage and a Task type, `opens` open statuses (To do first) and a done one, written by hand. */
+const aProject = async (
+  db: Executor,
+  workspace: Workspace,
+  name: string,
+  more: {
+    readonly opens?: number;
+    readonly archived?: true;
+    readonly template?: string;
+    readonly key?: string;
+  } = {},
+): Promise<Shape> => {
+  const now = nextClock().now();
+  const projectId = messageId(now);
+  const key = more.key ?? `K${projectId.slice(-6).toUpperCase().replaceAll('-', '')}`;
+  await db
+    .insertInto('projects')
+    .values({
+      id: projectId,
+      workspace_id: workspace.id,
+      name,
+      key,
+      template_name: more.template ?? null,
+      archived_at: more.archived === true ? now : null,
+    })
+    .execute();
+  const owned = { workspace_id: workspace.id, project_id: projectId };
+  const stageType = messageId(nextClock().now());
+  const taskType = messageId(nextClock().now());
+  await db
+    .insertInto('project_types')
+    .values([
+      { ...owned, id: stageType, name: 'Stage', position: 0, glyph: 'stage', contains: true },
+      { ...owned, id: taskType, name: 'Task', position: 1, glyph: 'task', contains: false },
+    ])
+    .execute();
+  const open = Array.from({ length: more.opens ?? 1 }, () => messageId(nextClock().now()));
+  const done = messageId(nextClock().now());
+  await db
+    .insertInto('project_statuses')
+    .values([
+      ...open.map((id, position) => ({
+        ...owned,
+        id,
+        name: `Open ${String(position)}`,
+        position,
+        category: 'open' as const,
+      })),
+      { ...owned, id: done, name: 'Done', position: open.length, category: 'done' },
+    ])
+    .execute();
+  return { projectId, key, stageType, taskType, open, done };
+};
+
+interface ItemSpec {
+  readonly stage?: true;
+  readonly title?: string;
+  /** Its open status's place; done when `finishedAt` is given. */
+  readonly status?: number;
+  readonly dueOn?: string;
+  readonly parentId?: string;
+  readonly level?: 2 | 3;
+  readonly assigneeId?: string;
+  readonly createdAt?: string;
+  readonly finishedAt?: string;
+}
+
+const anItem = async (
+  db: Executor,
+  workspace: Workspace,
+  shape: Shape,
+  spec: ItemSpec = {},
+): Promise<string> => {
+  const id = messageId(nextClock().now());
+  const { last_item_number: number } = await db
+    .updateTable('projects')
+    .set((builder) => ({ last_item_number: builder('last_item_number', '+', 1) }))
+    .where('id', '=', shape.projectId)
+    .returning('last_item_number')
+    .executeTakeFirstOrThrow();
+  const done = spec.finishedAt !== undefined;
+  await db
+    .insertInto('work_items')
+    .values({
+      id,
+      workspace_id: workspace.id,
+      title: spec.title ?? 'An item',
+      project_id: shape.projectId,
+      number,
+      type_id: spec.stage === true ? shape.stageType : shape.taskType,
+      status_id: done ? shape.done : (shape.open[spec.status ?? 0] ?? shape.done),
+      state: done ? 'done' : 'open',
+      due_on: spec.dueOn ?? null,
+      parent_id: spec.parentId ?? null,
+      depth: spec.parentId === undefined ? 1 : (spec.level ?? 2),
+      parent_depth: spec.parentId === undefined ? null : (spec.level ?? 2) - 1,
+      assignee_id: spec.assigneeId ?? null,
+      created_at: spec.createdAt ?? '2026-06-01T09:00:00.000Z',
+      completed_at: spec.finishedAt ?? null,
+    })
+    .execute();
+  return id;
+};
+
+const dashboardPath = (w: Workspace, zone: string = ZONE, today: string = TODAY): string =>
+  `/api/workspaces/${w.id}/project-dashboard?today=${today}&zone=${encodeURIComponent(zone)}`;
+
+const itemsPath = (w: Workspace, query: string): string =>
+  `/api/workspaces/${w.id}/project-dashboard/items?today=${TODAY}&${query}`;
+
+const projectOf = (dashboard: ProjectDashboard, shape: Shape): DashboardProject => {
+  const found = dashboard.projects.find((project) => project.projectId === shape.projectId);
+  if (found === undefined) throw new Error('no project');
+  return found;
+};
+
+/**
+ * A world written by hand: a project of four open statuses with a stage, tasks and sub-tasks under it, overdue tasks for two
+ * people and for nobody, undated ones, finished ones in and before the window; a second plain project; an archived one whose
+ * tasks count nowhere.
+ */
+interface World {
+  readonly w: Workspace;
+  readonly ada: string;
+  readonly bob: string;
+  readonly main: Shape;
+  readonly plain: Shape;
+  readonly archived: Shape;
+  readonly stage: string;
+  readonly closed: string;
+}
+
+const aWorld = async (db: Executor): Promise<World> => {
+  const w = await aWorkspace(db, { ada: 'owner', bob: 'member', cem: 'member' });
+  const ada = person(w, 'ada').userId;
+  const bob = person(w, 'bob').userId;
+  const main = await aProject(db, w, 'Rollout', {
+    opens: 4,
+    template: 'Branch opening',
+    key: 'RLL',
+  });
+  const stage = await anItem(db, w, main, { stage: true, title: 'Build', dueOn: '2026-09-20' });
+  const closed = await anItem(db, w, main, { stage: true, title: 'Plan', dueOn: '2026-08-01' });
+  await db
+    .updateTable('work_items')
+    .set({ state: 'done', status_id: main.done, completed_at: '2026-08-02T10:00:00.000Z' })
+    .where('id', '=', closed)
+    .execute();
+  // Under Plan: two done.
+  await anItem(db, w, main, { parentId: closed, finishedAt: '2026-07-30T10:00:00.000Z' });
+  await anItem(db, w, main, { parentId: closed, finishedAt: '2026-09-08T08:00:00.000Z' });
+  // Under Build: overdue for Ada (to do) and Bob (in review), one due after the stage, one undated in progress.
+  const parent = await anItem(db, w, main, {
+    parentId: stage,
+    title: 'Overdue A',
+    dueOn: '2026-09-01',
+    assigneeId: ada,
+  });
+  await anItem(db, w, main, {
+    parentId: parent,
+    level: 3,
+    title: 'Overdue B',
+    status: 3,
+    dueOn: '2026-09-05',
+    assigneeId: bob,
+  });
+  await anItem(db, w, main, {
+    parentId: stage,
+    title: 'After its stage',
+    status: 1,
+    dueOn: '2026-09-25',
+  });
+  await anItem(db, w, main, { parentId: stage, title: 'Undated', status: 2 });
+  // Loose tasks: overdue for nobody, one due today, one in a month, one done within the week.
+  await anItem(db, w, main, { title: 'Overdue nobody', dueOn: '2026-09-08' });
+  await anItem(db, w, main, { title: 'Due today', dueOn: TODAY, status: 1 });
+  await anItem(db, w, main, { title: 'Due later', dueOn: '2026-10-09' });
+  await anItem(db, w, main, {
+    title: 'Done this week',
+    createdAt: '2026-09-03T09:00:00.000Z',
+    finishedAt: '2026-09-04T09:00:00.000Z',
+  });
+  const plain = await aProject(db, w, 'Plain');
+  await anItem(db, w, plain, { dueOn: '2026-09-10', assigneeId: ada });
+  await anItem(db, w, plain, { dueOn: '2026-09-02', assigneeId: ada });
+  await anItem(db, w, plain, {});
+  const archived = await aProject(db, w, 'Old', { archived: true });
+  await anItem(db, w, archived, { dueOn: '2026-09-01', assigneeId: ada });
+  return { w, ada, bob, main, plain, archived, stage, closed };
+};
+
+describe('integration: the dashboard', () => {
+  test('each count of a world written by hand, tasks only, the archived absent', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const world = await aWorld(db);
+      const answer = await call(dashboardPath(world.w), person(world.w, 'cem'));
+      expect(answer.status).toBe(200);
+      expect(Value.Check(ProjectDashboard, answer.body)).toBe(true);
+      const dashboard = answer.body as ProjectDashboard;
+      expect(dashboard.window).toEqual({
+        from: '2026-06-17',
+        since: '2026-09-02',
+        dueTo: '2026-10-18',
+      });
+      expect(dashboard.projects.map((project) => project.projectId).toSorted()).toEqual(
+        [world.main.projectId, world.plain.projectId].toSorted(),
+      );
+
+      const main = projectOf(dashboard, world.main);
+      expect(main.templateName).toBe('Branch opening');
+      // Open tasks: Overdue A (to do), Overdue B (review), After its stage (doing), Undated (doing), Overdue nobody (to do),
+      // Due today (doing), Due later (to do).
+      expect(main.status).toEqual({ todo: 3, doing: 3, review: 1 });
+      expect(main.noDue).toBe(1);
+      expect(main.overdue).toEqual(
+        [
+          { assigneeId: null, count: 1 },
+          { assigneeId: world.ada, count: 1 },
+          { assigneeId: world.bob, count: 1 },
+        ].toSorted((a, b) => (a.assigneeId ?? '').localeCompare(b.assigneeId ?? '')),
+      );
+      expect(main.due).toEqual([
+        { day: '2026-09-09', count: 1 },
+        { day: '2026-09-25', count: 1 },
+        { day: '2026-10-09', count: 1 },
+      ]);
+      // Finished in the window (from Jun 17): the sub-task of Plan on Sep 8 and the loose one on Sep 4; Jul 30's is in too.
+      expect(main.finished).toEqual([
+        { day: '2026-07-30', count: 1 },
+        { day: '2026-09-04', count: 1 },
+        { day: '2026-09-08', count: 1 },
+      ]);
+      expect(main.created).toEqual([{ day: '2026-09-03', count: 1 }]);
+      expect(main.stages).toEqual([
+        {
+          id: world.stage,
+          number: 1,
+          title: 'Build',
+          dueOn: '2026-09-20',
+          closedOn: null,
+          tasks: 4,
+          doneTasks: 0,
+          openTasks: 4,
+        },
+        {
+          id: world.closed,
+          number: 2,
+          title: 'Plan',
+          dueOn: '2026-08-01',
+          closedOn: '2026-08-02',
+          tasks: 2,
+          doneTasks: 2,
+          openTasks: 0,
+        },
+      ]);
+      expect(main.lateForStage.count).toBe(1);
+      expect(main.lateForStage.first).toMatchObject({
+        key: 'RLL-7',
+        title: 'After its stage',
+        dueOn: '2026-09-25',
+        stage: 'Build',
+        stageDueOn: '2026-09-20',
+      });
+      const plain = projectOf(dashboard, world.plain);
+      expect(plain).toMatchObject({
+        status: { todo: 3, doing: 0, review: 0 },
+        noDue: 1,
+        overdue: [{ assigneeId: world.ada, count: 1 }],
+        stages: [],
+        lateForStage: { count: 0, first: null },
+      });
+      expect(dashboard.people.map((user) => user.id).toSorted()).toEqual(
+        [world.ada, world.bob].toSorted(),
+      );
+    });
+  });
+
+  test('the status and overdue counts add up to the overview’s open and overdue items', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const world = await aWorld(db);
+      const cem = person(world.w, 'cem');
+      const dashboard = (await call(dashboardPath(world.w), cem)).body as ProjectDashboard;
+      const overview = (
+        await call(`/api/workspaces/${world.w.id}/project-overview?today=${TODAY}`, cem)
+      ).body as ProjectOverview;
+      expect(Value.Check(ProjectOverview, overview)).toBe(true);
+      for (const row of overview.rows) {
+        const project = dashboard.projects.find((each) => each.projectId === row.projectId);
+        expect(project).toBeDefined();
+        if (project === undefined) continue;
+        const { todo, doing, review } = project.status;
+        expect(todo + doing + review).toBe(row.openItems);
+        expect(project.overdue.reduce((sum, each) => sum + each.count, 0)).toBe(row.overdueItems);
+      }
+    });
+  });
+
+  for (const zone of ['Europe/Istanbul', 'Pacific/Honolulu', 'Pacific/Auckland']) {
+    test(`a task finished a minute after the start of the viewer's day a week ago is on that day, a minute before on the one before (${zone})`, async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const project = await aProject(db, w, 'Zones');
+        // Midnight of Sep 2 where the viewer is, worked out apart from the database.
+        const start = new Date(midnightIn('2026-09-02', zone));
+        await anItem(db, w, project, {
+          finishedAt: new Date(start.getTime() + 60_000).toISOString(),
+        });
+        await anItem(db, w, project, {
+          finishedAt: new Date(start.getTime() - 60_000).toISOString(),
+        });
+        const dashboard = (await call(dashboardPath(w, zone), person(w, 'ada')))
+          .body as ProjectDashboard;
+        expect(projectOf(dashboard, project).finished).toEqual([
+          { day: '2026-09-01', count: 1 },
+          { day: '2026-09-02', count: 1 },
+        ]);
+      });
+    });
+  }
+
+  test('the validator is the content’s: the same answer is 304 with no body, a change is a new one', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const world = await aWorld(db);
+      const cem = person(world.w, 'cem');
+      const first = await call(dashboardPath(world.w), cem);
+      expect(first.etag).toMatch(/^W\/"[\w-]+"$/);
+      const again = await call(dashboardPath(world.w), cem, { 'if-none-match': first.etag ?? '' });
+      expect(again.status).toBe(304);
+      expect(again.body).toBeNull();
+      expect(again.etag).toBe(first.etag);
+      await anItem(db, world.w, world.plain, { dueOn: '2026-09-15' });
+      const changed = await call(dashboardPath(world.w), cem, {
+        'if-none-match': first.etag ?? '',
+      });
+      expect(changed.status).toBe(200);
+      expect(changed.etag).not.toBe(first.etag);
+    });
+  });
+
+  test('a zone that is not one, none, and a today far from the server’s are refused', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      expect(fieldsOf(await call(dashboardPath(w, 'Mars/Olympus'), ada))).toEqual({
+        status: 400,
+        fields: ['zone'],
+      });
+      expect(fieldsOf(await call(dashboardPath(w, '+03:00'), ada))).toEqual({
+        status: 400,
+        fields: ['zone'],
+      });
+      expect(
+        (await call(`/api/workspaces/${w.id}/project-dashboard?today=${TODAY}`, ada)).status,
+      ).toBe(400);
+      expect(fieldsOf(await call(dashboardPath(w, ZONE, '2026-09-20'), ada))).toEqual({
+        status: 400,
+        fields: ['today'],
+      });
+    });
+  });
+
+  test('an empty workspace answers empty lists', async () => {
+    await withRollback(async (db) => {
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const answer = await caller(db)(dashboardPath(w), person(w, 'ada'));
+      expect(answer.status).toBe(200);
+      expect((answer.body as ProjectDashboard).projects).toEqual([]);
+    });
+  });
+});
+
+describe('integration: the dashboard’s drill lists', () => {
+  test('each list is as long as the number it opens, in projects in use, longest late first', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const world = await aWorld(db);
+      const cem = person(world.w, 'cem');
+      const dashboard = (await call(dashboardPath(world.w), cem)).body as ProjectDashboard;
+      const sum = (pick: (project: DashboardProject) => number): number =>
+        dashboard.projects.reduce((total, project) => total + pick(project), 0);
+      const list = async (query: string): Promise<DashboardItemPage> => {
+        const answer = await call(itemsPath(world.w, query), cem);
+        expect(answer.status).toBe(200);
+        expect(Value.Check(DashboardItemPage, answer.body)).toBe(true);
+        return answer.body as DashboardItemPage;
+      };
+      const overdue = await list('kind=overdue');
+      expect(overdue.data.length).toBe(
+        sum((project) => project.overdue.reduce((total, each) => total + each.count, 0)),
+      );
+      expect(overdue.data.map((item) => item.dueOn)).toEqual([
+        '2026-09-01',
+        '2026-09-02',
+        '2026-09-05',
+        '2026-09-08',
+      ]);
+      expect(overdue.data[0]).toMatchObject({ title: 'Overdue A', kind: 'todo', key: 'RLL-5' });
+      expect((await list(`kind=person&person=${world.ada}`)).data.length).toBe(2);
+      expect((await list('kind=person&person=none')).data.map((item) => item.title)).toEqual([
+        'Overdue nobody',
+      ]);
+      expect((await list('kind=no_due')).data.length).toBe(sum((project) => project.noDue));
+      expect((await list('kind=status&status=doing')).data.length).toBe(
+        sum((project) => project.status.doing),
+      );
+      expect((await list('kind=status&status=review')).data.map((item) => item.title)).toEqual([
+        'Overdue B',
+      ]);
+      expect((await list(`kind=due&due=${TODAY}`)).data.map((item) => item.title)).toEqual([
+        'Due today',
+      ]);
+      expect((await list('kind=overdue')).people.map((user) => user.id).toSorted()).toEqual(
+        [world.ada, world.bob].toSorted(),
+      );
+    });
+  });
+
+  test('pages follow on from their cursor, the undated last, nothing twice and nothing missed', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const world = await aWorld(db);
+      const cem = person(world.w, 'cem');
+      const seen: string[] = [];
+      let after: string | null = null;
+      for (let page = 0; page < 10; page += 1) {
+        const answer = await call(
+          itemsPath(
+            world.w,
+            `kind=status&status=todo&limit=2${after === null ? '' : `&after=${after}`}`,
+          ),
+          cem,
+        );
+        const body = answer.body as DashboardItemPage;
+        seen.push(...body.data.map((item) => item.title));
+        after = body.nextCursor;
+        if (after === null) break;
+      }
+      // By due day, the undated last: Sep 1, Plain's Sep 2, Sep 8, Plain's Sep 10, Oct 9, Plain's undated.
+      expect(seen).toEqual([
+        'Overdue A',
+        'An item',
+        'Overdue nobody',
+        'An item',
+        'Due later',
+        'An item',
+      ]);
+    });
+  });
+
+  test('the value a kind needs is required with it and refused with any other', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      expect(fieldsOf(await call(itemsPath(w, 'kind=status'), ada))).toEqual({
+        status: 400,
+        fields: ['status'],
+      });
+      expect(fieldsOf(await call(itemsPath(w, `kind=overdue&due=${TODAY}`), ada))).toEqual({
+        status: 400,
+        fields: ['due'],
+      });
+      expect(fieldsOf(await call(itemsPath(w, 'kind=person&person=someone'), ada))).toEqual({
+        status: 400,
+        fields: ['person'],
+      });
+    });
+  });
+});
+
+/** The instant of a day's midnight in a zone, worked out from the zone's own offset at that moment. */
+const midnightIn = (day: string, zone: string): number => {
+  const utcMidnight = Date.parse(`${day}T00:00:00.000Z`);
+  const offsetAt = (instant: number): number => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).formatToParts(new Date(instant));
+    const part = (type: string): number => Number(parts.find((each) => each.type === type)?.value);
+    const wall = Date.UTC(
+      part('year'),
+      part('month') - 1,
+      part('day'),
+      part('hour'),
+      part('minute'),
+      part('second'),
+    );
+    return wall - instant;
+  };
+  return utcMidnight - offsetAt(utcMidnight - offsetAt(utcMidnight));
+};

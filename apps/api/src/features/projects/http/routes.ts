@@ -21,6 +21,11 @@ import {
   putFollow,
   removeComment,
 } from './comments';
+import {
+  DASHBOARD_CACHE_CONTROL,
+  getProjectDashboard,
+  getProjectDashboardItems,
+} from './dashboard';
 import { getProjectOverview } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
 import {
@@ -163,4 +168,16 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
     .get(
       '/api/workspaces/:workspaceId/project-overview',
       async ({ request, params }) => await getProjectOverview(context, request, params.workspaceId),
+    )
+    .get('/api/workspaces/:workspaceId/project-dashboard', async ({ request, params, set }) => {
+      const answer = await getProjectDashboard(context, request, params.workspaceId);
+      set.headers.etag = answer.etag;
+      set.headers['cache-control'] = DASHBOARD_CACHE_CONTROL;
+      set.status = answer.status;
+      return answer.status === 304 ? null : answer.body;
+    })
+    .get(
+      '/api/workspaces/:workspaceId/project-dashboard/items',
+      async ({ request, params }) =>
+        await getProjectDashboardItems(context, request, params.workspaceId),
     );

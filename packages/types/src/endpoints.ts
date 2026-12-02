@@ -127,6 +127,12 @@ import {
   WorkItemPage,
   WorkItemQuery,
 } from './projects';
+import {
+  DashboardItemPage,
+  DashboardItemsQuery,
+  DashboardQuery,
+  ProjectDashboard,
+} from './projects-dashboard';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
 import { InstanceInfo } from './server-administration';
@@ -1122,5 +1128,21 @@ export const ENDPOINTS = [
     auth: 'session',
     query: OverviewQuery,
     responses: { 200: ProjectOverview },
+  }),
+  read({
+    id: 'getProjectDashboard',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/project-dashboard',
+    auth: 'session',
+    query: DashboardQuery,
+    responses: { 200: ProjectDashboard },
+  }),
+  read({
+    id: 'getProjectDashboardItems',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/project-dashboard/items',
+    auth: 'session',
+    query: DashboardItemsQuery,
+    responses: { 200: DashboardItemPage },
   }),
 ] as const satisfies readonly EndpointSpec[];

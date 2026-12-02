@@ -995,6 +995,22 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
       reason: 'the workspace’s own projects; no channel is named or listed',
     },
   },
+  'GET /api/workspaces/:workspaceId/project-dashboard': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'today=2026-09-09&zone=Europe%2FIstanbul',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own projects; no channel is named or listed',
+    },
+  },
+  'GET /api/workspaces/:workspaceId/project-dashboard/items': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    query: 'today=2026-09-09&kind=no_due',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own projects’ tasks; no channel is named or listed',
+    },
+  },
   'GET /api/workspaces/:workspaceId/inbox': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: {

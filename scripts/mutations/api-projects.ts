@@ -475,7 +475,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     why: 'any member changes a project’s key, which every item’s key and every link to one is made of, and archives it for everybody (D-373)',
     file: 'apps/api/src/features/projects/projects.ts',
     find: '  if ((keyChanges || archiveChanges) && !mayGovern(permissions, context, before)) {',
-    replace: '  if ((keyChanges || archiveChanges) && mayGovern(permissions, context, before) && false) {',
+    replace:
+      '  if ((keyChanges || archiveChanges) && mayGovern(permissions, context, before) && false) {',
     tests: ['apps/api/src/features/projects/http/projects.integration.test.ts'],
   },
   {

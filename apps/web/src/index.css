@@ -1249,10 +1249,10 @@
     font-weight: var(--weight-semibold);
     font-size: var(--text-nav-count-size);
   }
+  /* The count in the group's pill keeps the pill's full ink: at the design's 0.85 it fell under AA on amber (3.85). */
   & [data-d~='att-group'] [data-d~='cnt'] {
     font-variant-numeric: tabular-nums;
     font-weight: var(--weight-medium);
-    opacity: var(--dash-hover-fill);
   }
   & [data-d~='att-list'] {
     list-style: none;

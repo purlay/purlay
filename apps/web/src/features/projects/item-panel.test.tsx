@@ -847,6 +847,50 @@ describe('the description, left unsaved (G0c UX-H1)', () => {
   });
 });
 
+describe('a description kept from an earlier opening (G0c UX-H1)', () => {
+  test('is saved against the item as it was when it was written: a change by somebody else since is shown, never overwritten', async () => {
+    const first = await draw({
+      update: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    await person().type(
+      within(panelOf(first.view)).getByRole('textbox', { name: 'Description' }),
+      'Benim taslağım',
+    );
+    await person().click(
+      within(panelOf(first.view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
+    );
+    await settle();
+    await clearToasts();
+    first.view.unmount();
+    // Ayşe wrote a description meanwhile; the person opens the item again and leaves it.
+    const theirs = recordOf(ROW, {
+      body: 'Ayşe’nin açıklaması',
+      updatedAt: THEIRS_AT,
+      updatedBy: AYSE.id,
+    });
+    const again = await draw({
+      update: () => Promise.reject(STALE),
+      api: { workItem: () => Promise.resolve(theirs) },
+    });
+    const panel = within(panelOf(again.view));
+    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value).toBe(
+      'Benim taslağım',
+    );
+    await person().click(panel.getAllByRole('button', { name: 'Close' })[0] ?? document.body);
+    // The panel leaves once its slide out ends (the field never had the focus, so no blur saved it first).
+    fireEvent.animationEnd(panelOf(again.view));
+    await settle();
+    expect(again.asked).toEqual([{ body: 'Benim taslağım', expectedUpdatedAt: SEEN_AT }]);
+    expect(
+      again.view.getByText(
+        'Ayşe Yılmaz changed the description while you were editing. Showing theirs.',
+      ),
+    ).toBeDefined();
+    await clearToasts();
+    again.view.unmount();
+  });
+});
+
 describe('the description, when it cannot be saved', () => {
   test('one too long is said under it and cannot be saved', async () => {
     const { view } = await draw({

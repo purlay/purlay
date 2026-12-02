@@ -441,7 +441,15 @@ const EstimateField = ({
  * Descriptions a person wrote that could not be saved as they left them (too long, or refused by the network), by item: the
  * panel opens with the text again rather than the saved one, until it is saved (G0c UX-H1). Held for the page's life only.
  */
-const unsavedDescriptions = new Map<string, string>();
+const unsavedDescriptions = new Map<
+  string,
+  {
+    readonly text: string;
+    /** The item's time of change, and its description, as the text was written against them. */
+    readonly against: string;
+    readonly base: string;
+  }
+>();
 
 /**
  * The description, as text: saved by its button, not on every key, against the item as it was read, and saved as well when
@@ -466,7 +474,12 @@ const Description = ({
   const { show } = useWorkToast();
   const describe = useDescribeWorkFailure();
   const id = useId();
-  const [body, setBody] = useState(() => unsavedDescriptions.get(item.id) ?? item.body);
+  // A text kept from an earlier opening is saved against the item as it was then: a change of the description by somebody
+  // else since is refused, shown and offered as Use mine, never written over unseen.
+  const [kept] = useState(() => unsavedDescriptions.get(item.id));
+  const against = kept?.against ?? item.updatedAt;
+  const base = kept?.base ?? item.body;
+  const [body, setBody] = useState(() => kept?.text ?? item.body);
   const [busy, setBusy] = useState(false);
   const tooLong = bodyProblem(body) === 'tooLong';
   // The last text a save was asked for: leaving does not send it again, nor a text the server already answered for (after a
@@ -501,7 +514,7 @@ const Description = ({
         } catch (failure) {
           if (!isApiError(failure) || failure.code !== 'WORK_ITEM_CHANGED') {
             // Kept for the panel's next opening, which may be after it closed.
-            unsavedDescriptions.set(item.id, text);
+            unsavedDescriptions.set(item.id, { text, against: expected, base });
             show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
             return;
           }
@@ -511,11 +524,13 @@ const Description = ({
             await reread();
             return;
           }
-          if (current.body === item.body) {
+          if (current.body === base) {
             expected = current.updatedAt;
             continue;
           }
-          // Somebody else changed the description itself: theirs is shown, and Use mine saves the person's text again.
+          // Somebody else changed the description itself: theirs is shown, and Use mine saves the person's text again. A text
+          // kept from an earlier opening goes: Use mine holds it now, and theirs is what the next opening shows.
+          unsavedDescriptions.delete(item.id);
           await reread();
           const by = people.find((person) => person.id === current.updatedBy);
           const name = by?.displayName ?? t('projects.comments.former');
@@ -544,10 +559,10 @@ const Description = ({
   const leave = (): void => {
     if (readOnly || body === item.body || body === asked.current) return;
     if (tooLong) {
-      unsavedDescriptions.set(item.id, body);
+      unsavedDescriptions.set(item.id, { text: body, against, base });
       return;
     }
-    void save(body, item.updatedAt);
+    void save(body, against);
   };
   // Leaving by closing the panel or opening another item unmounts the field without a blur: the latest text is left then.
   const leaveLatest = useRef(leave);
@@ -609,7 +624,7 @@ const Description = ({
               event.preventDefault();
             }}
             onClick={() => {
-              void save(body, item.updatedAt);
+              void save(body, against);
             }}
           >
             {t('projects.panel.description.save')}

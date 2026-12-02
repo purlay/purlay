@@ -1117,7 +1117,7 @@ bigger button. Inside the dark toast the line is `focus-on-inverse`, the light b
   an item panel's section heading is 14/600. No half pixel outside a glyph's initials.
 - **Buttons are one height each**, chosen, never two classes for the stylesheet to settle: a page head's primary 36, a
   toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
-  44. A disabled primary is the primary in half tone (`primary-disabled-bg`), not grey.
+  44. A disabled primary is the primary in a light tone (`primary-disabled-bg`), not grey, its words in the accent in the light theme (`primary-disabled-ink`), so it reads as not yet rather than washed out (G0a audit, 2026-12-02).
 - **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
 - **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
   the dark theme a hairline of light along a raised surface's top edge.

@@ -408,8 +408,8 @@
   --work-scrim: rgba(24, 24, 27, 0.32);
   --disabled-bg: #f1f1f3;
   --disabled-ink: #9b9ba5;
-  --primary-disabled-bg: #92b1f5;
-  --primary-disabled-ink: #ffffff;
+  --primary-disabled-bg: #cbdafb;
+  --primary-disabled-ink: #3d64c9;
   --tint-hover: rgba(24, 24, 27, 0.08);
   --field-ring: rgba(37, 99, 235, 0.22);
   --input-ring: rgba(37, 99, 235, 0.2);

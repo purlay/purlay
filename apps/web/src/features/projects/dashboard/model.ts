@@ -98,7 +98,7 @@ export const narrowed = (rows: readonly DashRow[], filters: DashboardFilters): r
 const sum = <T>(list: readonly T[], pick: (each: T) => number): number =>
   list.reduce((total, each) => total + pick(each), 0);
 
-export interface HealthCounts {
+interface HealthCounts {
   readonly late: number;
   readonly at_risk: number;
   readonly on_track: number;
@@ -106,14 +106,14 @@ export interface HealthCounts {
   readonly done: number;
 }
 
-export const healthCounts = (rows: readonly DashRow[]): HealthCounts => {
+const healthCounts = (rows: readonly DashRow[]): HealthCounts => {
   const counts = { late: 0, at_risk: 0, on_track: 0, empty: 0, done: 0 };
   for (const { row } of rows) counts[groupOf(row)] += 1;
   return counts;
 };
 
 /** The healths the ring draws: the active projects' groups, no work yet among them. */
-export const RING_HEALTHS = ['late', 'at_risk', 'on_track', 'empty'] as const;
+const RING_HEALTHS = ['late', 'at_risk', 'on_track', 'empty'] as const;
 export type RingHealth = (typeof RING_HEALTHS)[number];
 
 export interface HealthRing {

@@ -110,7 +110,7 @@ const filtersIn = (
   };
 };
 
-export interface OverviewDashboardProps {
+interface OverviewDashboardProps {
   readonly rows: readonly OverviewRow[];
   /** The leads the overview names, beside the members. */
   readonly people: readonly User[] | undefined;

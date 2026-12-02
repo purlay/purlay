@@ -730,7 +730,7 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
   const snapshotPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/projects/${projectId}/items`;
   // The Overview's dashboard over the same workspace, the cap's project in it (design §6.36, G0b): read whole, and asked
   // again with its validator, as a dashboard left open asks on every return to the window.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = systemClock.now().toISOString().slice(0, 10);
   const dashboardPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/project-dashboard?today=${today}&zone=UTC`;
   for (let n = 0; n < ITEMS_LISTED; n += 1) {
     const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/work-items`, {

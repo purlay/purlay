@@ -63,7 +63,11 @@ const textLine = (line: string): string =>
     .replace(/^(\s*\d+)\./, '$1\\.');
 
 /** Text for a bullet: each of its lines escaped, a line break kept inside the bullet (a hard break, indented under it). */
-const mdText = (text: string): string => text.split(/\r\n|\r|\n/).map(textLine).join('  \n  ');
+const mdText = (text: string): string =>
+  text
+    .split(/\r\n|\r|\n/)
+    .map(textLine)
+    .join('  \n  ');
 
 /** Text for a heading, which is one line: its breaks become spaces. */
 const mdLine = (text: string): string => textLine(text.replace(/[\r\n]+/g, ' '));

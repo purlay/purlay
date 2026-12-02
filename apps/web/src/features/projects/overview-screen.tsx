@@ -30,6 +30,7 @@ import { WorkButton, workButtonClasses } from './parts/work-button';
 const workButtonLinkClasses = workButtonClasses('primary');
 import { WorkGlyph } from './parts/work-glyph';
 import { segmentLook } from './parts/density-switch';
+import { preloadable } from './parts/preloadable';
 import { PageHead, WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
 import { OverviewSummary } from './overview-summary';
@@ -41,10 +42,12 @@ import { addDays } from '@purlay/types';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
-// Its own chunk: only the Overview with projects in use asks for it.
-const OverviewTable = lazy(() => import('./overview-table'));
-// Its own chunk: only the Overview's Dashboard view asks for it.
-const OverviewDashboard = lazy(() => import('./dashboard/overview-dashboard'));
+// Their own chunks: only the Overview with projects in use asks for them. Preloadable (D-369): the view not shown is fetched
+// once the page is idle and then drawn directly, so the switch never waits on a chunk or a Suspense boundary.
+const tableView = preloadable(() => import('./overview-table'));
+const dashboardView = preloadable(() => import('./dashboard/overview-dashboard'));
+const OverviewTable = tableView.Component;
+const OverviewDashboard = dashboardView.Component;
 
 type OverviewView = 'dashboard' | 'table';
 const VIEW_PARAM = 'view';
@@ -188,9 +191,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   useEffect(() => {
     if (!hasRows) return;
     const timer = setTimeout(() => {
-      void (view === 'table'
-        ? import('./dashboard/overview-dashboard')
-        : import('./overview-table'));
+      void (view === 'table' ? dashboardView.preload() : tableView.preload());
     }, IDLE_PRELOAD_MS);
     return (): void => {
       clearTimeout(timer);
@@ -344,14 +345,10 @@ export const OverviewScreen = (): React.JSX.Element => {
             tabIndex={view === each ? 0 : -1}
             // The other view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
             onPointerEnter={() => {
-              void (each === 'table'
-                ? import('./overview-table')
-                : import('./dashboard/overview-dashboard'));
+              void (each === 'table' ? tableView.preload() : dashboardView.preload());
             }}
             onFocus={() => {
-              void (each === 'table'
-                ? import('./overview-table')
-                : import('./dashboard/overview-dashboard'));
+              void (each === 'table' ? tableView.preload() : dashboardView.preload());
             }}
             onClick={() => {
               if (review) setReview(false);

@@ -71,8 +71,8 @@ test.describe('the projects screens, photographed', () => {
     const main = page.getByRole('main');
     await expect(main.locator('[data-project-row]', { hasText: PROJECT })).toBeVisible();
     await still(page);
-    // The week the Overview is read in moves with the day.
-    await snap(main, 'overview.png', [main.locator('h1 + div')]);
+    // The week the Overview is read in moves with the day, the time its health was read with the clock.
+    await snap(main, 'overview.png', [main.locator('h1 + div'), main.getByText(/^Health as of/)]);
   });
 
   test('a project’s List', async ({ newcomer, world }) => {

@@ -451,6 +451,27 @@ const HealthFilter = ({
   readonly tools: React.ReactNode;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const node = scroller.current;
+    if (node === null) return;
+    const measure = (): void => {
+      setMore(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
+    };
+    measure();
+    node.addEventListener('scroll', measure, { passive: true });
+    if (typeof ResizeObserver !== 'function')
+      return (): void => {
+        node.removeEventListener('scroll', measure);
+      };
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return (): void => {
+      node.removeEventListener('scroll', measure);
+      observer.disconnect();
+    };
+  }, []);
   const choice = (value: Group | null, label: string, count: number): React.JSX.Element => {
     const pressed = chosen === value;
     return (
@@ -494,11 +515,15 @@ const HealthFilter = ({
     );
   };
   return (
-    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider">
+    // On a phone the healths take the row and With overdue items the line under it, so neither is squeezed.
+    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider max-phone:flex-wrap max-phone:gap-y-2 max-phone:border-b-0">
       <div
+        ref={scroller}
         role="group"
         aria-label={t('projects.overview.filter.label')}
-        className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
+        data-more={more ? '' : undefined}
+        // Where the healths do not all fit (a narrow window, Turkish words), they scroll, and their end fades to say so.
+        className="flex min-w-0 flex-1 gap-1 overflow-x-auto data-more:mask-r-from-85% max-phone:basis-full max-phone:border-b-hairline max-phone:border-table-divider"
       >
         {choice(null, t('projects.overview.filter.all'), rows.length)}
         {GROUPS.map((group) => {
@@ -510,7 +535,13 @@ const HealthFilter = ({
             count,
           );
         })}
-        <span aria-hidden="true" className="mx-1 my-2-5 w-hair shrink-0 bg-table-divider" />
+      </div>
+      {/* A filter of another kind than the healths, kept in view however far the healths scroll. */}
+      <span
+        aria-hidden="true"
+        className="my-2-5 w-hair shrink-0 self-stretch bg-table-divider max-phone:hidden"
+      />
+      <div className="flex shrink-0 items-center">
         <button
           type="button"
           aria-pressed={overdue}

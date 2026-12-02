@@ -541,8 +541,8 @@ describe('the Overview', () => {
       .getAllByRole('button')
       .map((choice) => choice.textContent.trim());
     // The healths add up to All; With overdue items is a filter of its own beside them.
-    expect(counts.slice(0, 5)).toEqual(['All5', 'Late1', 'At risk1', 'On track2', 'Done1']);
-    expect(counts[5]).toMatch(/^With overdue items\d+$/);
+    expect(counts).toEqual(['All5', 'Late1', 'At risk1', 'On track2', 'Done1']);
+    expect(within(main).getByRole('button', { name: /^With overdue items/ })).toBeDefined();
     expect(within(main).getByText(/: 5 projects, grouped by health$/)).toBeDefined();
     await expectNoAxeViolations(main);
   });

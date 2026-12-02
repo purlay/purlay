@@ -1208,12 +1208,16 @@
     text-overflow: ellipsis;
     min-width: 0;
   }
+  /* A widget's actions keep to its card: on a narrow card (a phone, a long Turkish link) they wrap, never past its edge. */
   & [data-d~='w-act'] {
     margin-left: auto;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: var(--space-0-5);
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
   }
   & [data-d~='w-act'] [data-d~='link'] {
     font-size: var(--text-nav-count-size);

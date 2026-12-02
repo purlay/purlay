@@ -399,6 +399,45 @@ describe('the List', () => {
     await leave(world);
   });
 
+  test('New item keeps what is typed while one saves; a refused title comes back only to an empty field (G0c CO-P1)', async () => {
+    const asked: string[] = [];
+    const answers: ((ok: boolean) => void)[] = [];
+    const world = await open({
+      over: {
+        createWorkItem: (_workspace, input) => {
+          asked.push(input.title);
+          return new Promise((resolve, reject) =>
+            answers.push((ok) => {
+              if (ok) resolve(recordOf(item(60 + asked.length, { title: input.title })));
+              else reject(new ApiError(0, 'NETWORK', 'offline'));
+            }),
+          );
+        },
+      },
+    });
+    await person().click(within(world.main()).getByRole('button', { name: 'New item' }));
+    await settle();
+    const field = within(world.main()).getByPlaceholderText<HTMLInputElement>(
+      'Add an item and press Enter',
+    );
+    await person().type(field, 'Alfa{Enter}Bravo');
+    await settle();
+    expect(field.value).toBe('Bravo');
+    await person().type(field, '{Enter}Charlie');
+    await settle();
+    expect(asked).toEqual(['Alfa', 'Bravo']);
+    // Alfa is refused while Charlie is in the field: Charlie stays.
+    await act(async () => {
+      must(answers[0])(false);
+      must(answers[1])(true);
+      await Promise.resolve();
+    });
+    await settle();
+    expect(field.value).toBe('Charlie');
+    await clearToasts();
+    await leave(world);
+  });
+
   test('a stage’s add line makes an item under it, and Escape gives the keyboard back to the line', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'Add item to Plan' }));

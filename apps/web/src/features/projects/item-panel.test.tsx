@@ -676,6 +676,48 @@ describe('where the item is and what is under it', () => {
     expect(view.getByText(/^The item was not added\./)).toBeDefined();
     await clearToasts();
   });
+
+  test('what is typed while a sub-item saves is kept, and sent with the next Enter (G0c CO-P1)', async () => {
+    const made: string[] = [];
+    const answers: (() => void)[] = [];
+    const { view } = await draw({
+      api: {
+        createWorkItem: (_workspace, input) => {
+          made.push(input.title);
+          const record = recordOf({
+            ...ROW,
+            id: id(30 + made.length),
+            number: 30 + made.length,
+            parentId: ROW.id,
+            depth: 2,
+            title: input.title,
+          });
+          // The server answers only when the test says: a slow network.
+          return new Promise((resolve) => {
+            answers.push(() => {
+              resolve(record);
+            });
+          });
+        },
+      },
+    });
+    const panel = within(panelOf(view));
+    await person().click(panel.getByRole('button', { name: 'Add sub-item' }));
+    const field = panel.getByRole('textbox', { name: 'Add sub-item' });
+    await person().keyboard('Keşif yap{Enter}Teklif al');
+    await settle();
+    expect((field as HTMLInputElement).value).toBe('Teklif al');
+    // The next Enter is not swallowed by the save still on its way.
+    await person().keyboard('{Enter}Usta bul');
+    await settle();
+    expect(made).toEqual(['Keşif yap', 'Teklif al']);
+    await act(async () => {
+      for (const answer of answers) answer();
+      await Promise.resolve();
+    });
+    await settle();
+    expect((field as HTMLInputElement).value).toBe('Usta bul');
+  });
 });
 
 describe('its properties', () => {

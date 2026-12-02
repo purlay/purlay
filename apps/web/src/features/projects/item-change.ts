@@ -109,21 +109,28 @@ export const titleReason = (t: Translate, typed: string, tried: boolean): string
     : t(TITLE_REASON[problem]);
 };
 
-/** What an add row's title says while it is typed: the title, the reason it would be refused, and the way to try it. */
+/** What an add row's title says while it is typed, and the way to send it. */
 export interface NewTitle {
   readonly title: string;
   /** Why the title cannot be sent, under the row; null while nothing is wrong, or nothing has been tried yet. */
   readonly reason: string | null;
   readonly change: (typed: string) => void;
-  /** Whether the title may be sent; when it may not, its reason is said and the words stay for the person to put right. */
-  readonly tryToSend: () => boolean;
+  readonly clear: () => void;
+  /**
+   * The title to send, taken out of the field at once, or null when it may not be sent: its reason is then said and the words
+   * stay for the person to put right. The field is empty for the next title before the server answers, so what is typed while
+   * one saves is never wiped by its answer (G0c CO-P1).
+   */
+  readonly take: () => string | null;
+  /** A title the server refused, put back only into an empty field: what was typed since is never overwritten. */
+  readonly giveBack: (asked: string) => void;
 }
 
 /**
  * An add row's title (G0a B2): what was pasted wrong is said as it stands, a title of only spaces once Enter is pressed, and an
  * empty one never, as Enter on an empty add row asks nothing. Typing again lets the tried reason go.
  */
-export const useNewTitle = (t: Translate): NewTitle & { readonly clear: () => void } => {
+export const useNewTitle = (t: Translate): NewTitle => {
   const [title, setTitle] = useState('');
   const [tried, setTried] = useState(false);
   return {
@@ -133,13 +140,19 @@ export const useNewTitle = (t: Translate): NewTitle & { readonly clear: () => vo
       setTitle(typed);
       setTried(false);
     },
-    tryToSend: (): boolean => {
-      setTried(true);
-      return titleProblem(title) === null;
-    },
     clear: (): void => {
       setTitle('');
       setTried(false);
+    },
+    take: (): string | null => {
+      setTried(true);
+      if (titleProblem(title) !== null) return null;
+      setTitle('');
+      setTried(false);
+      return title.trim();
+    },
+    giveBack: (asked): void => {
+      setTitle((typed) => (typed === '' ? asked : typed));
     },
   };
 };

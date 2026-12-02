@@ -14,6 +14,7 @@ import { person } from '../../../testing/user';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import BoardView from './board-view';
+import type { Api } from '../../../data/api';
 import type { ChangeEnd, ProjectWork } from './project-views';
 
 installDom();
@@ -115,6 +116,7 @@ const ITEMS: readonly SnapshotItem[] = [
 
 const draw = async (
   over: Partial<ProjectWork> = {},
+  api: Partial<Api> = {},
 ): Promise<{
   view: Awaited<ReturnType<typeof renderApp>>;
   changes: UpdateWorkItemRequest[];
@@ -158,7 +160,7 @@ const draw = async (
         <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,
-    { api: aSignedInApi() },
+    { api: aSignedInApi(api) },
   );
   await settle();
   return { view, changes, opened, ends };
@@ -282,5 +284,37 @@ describe('the board', () => {
       ]),
     });
     expect(view.getAllByText('IZM-19 can’t be done yet: 2 sub-items are open.').length).toBe(2);
+  });
+
+  test('what is typed while a card saves is kept, and sent with the next Enter (G0c CO-P1)', async () => {
+    const made: string[] = [];
+    const answers: (() => void)[] = [];
+    const { view } = await draw(
+      {},
+      {
+        createWorkItem: (_workspace, input) => {
+          made.push(input.title);
+          return new Promise((resolve) =>
+            answers.push(() => {
+              resolve({ title: input.title } as Awaited<ReturnType<Api['createWorkItem']>>);
+            }),
+          );
+        },
+      },
+    );
+    await person().click(view.getByRole('button', { name: 'Add an item to To do' }));
+    const field = view.getByRole('textbox', { name: 'New item title' }) as HTMLInputElement;
+    await person().keyboard('Teklif{Enter}Kilo');
+    await settle();
+    expect(field.value).toBe('Kilo');
+    await person().keyboard('{Enter}November');
+    await settle();
+    expect(made).toEqual(['Teklif', 'Kilo']);
+    await act(async () => {
+      for (const answer of answers) answer();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(field.value).toBe('November');
   });
 });

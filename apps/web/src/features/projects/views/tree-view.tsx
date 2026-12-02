@@ -1571,9 +1571,8 @@ const AddItem = ({
         )}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!title.tryToSend()) return;
-          const asked = title.title.trim();
-          title.clear();
+          const asked = title.take();
+          if (asked === null) return;
           setSaving((was) => was + 1);
           api
             .createWorkItem(workspace.id, { title: asked, projectId, parentId: stage.id })
@@ -1581,7 +1580,7 @@ const AddItem = ({
               await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
             })
             .catch((failure: unknown) => {
-              title.change(asked);
+              title.giveBack(asked);
               show({ message: `${t('projects.items.new.failed')} ${describe(failure)}` });
             })
             .finally(() => {

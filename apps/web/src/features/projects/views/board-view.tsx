@@ -224,7 +224,8 @@ const AddCard = ({
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
   const reasonId = useId();
-  const [busy, setBusy] = useState(false);
+  // How many of its cards are on their way: the line stays open to the next title meanwhile.
+  const [saving, setSaving] = useState(0);
   const said = title.reason !== null;
   return (
     <div>
@@ -235,23 +236,24 @@ const AddCard = ({
         )}
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy || !title.tryToSend()) return;
-          setBusy(true);
+          const asked = title.take();
+          if (asked === null) return;
+          setSaving((was) => was + 1);
           api
             .createWorkItem(workspace.id, {
-              title: title.title.trim(),
+              title: asked,
               projectId: work.project.id,
               statusId: status.id,
             })
             .then(async () => {
-              title.clear();
               await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
             })
             .catch((failure: unknown) => {
+              title.giveBack(asked);
               show({ message: `${t('projects.board.addFailed')} ${describe(failure)}` });
             })
             .finally(() => {
-              setBusy(false);
+              setSaving((was) => was - 1);
             });
         }}
       >
@@ -265,7 +267,7 @@ const AddCard = ({
             }}
             value={title.title}
             autoComplete="off"
-            aria-busy={busy}
+            aria-busy={saving > 0}
             placeholder={t('projects.board.addPlaceholder')}
             {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
             onChange={(event) => {

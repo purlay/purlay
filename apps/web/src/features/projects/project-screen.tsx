@@ -318,7 +318,8 @@ const NewItem = ({
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
   const reasonId = useId();
-  const [busy, setBusy] = useState(false);
+  // How many of its items are on their way: the row stays open to the next title meanwhile.
+  const [saving, setSaving] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const type = types.find((each) => each.id === typeId);
   const glyph = type?.contains === true ? 'flag' : 'task';
@@ -332,26 +333,26 @@ const NewItem = ({
         )}
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy || !title.tryToSend()) return;
-          const asked = title.title.trim();
-          setBusy(true);
+          const asked = title.take();
+          if (asked === null) return;
+          setSaving((was) => was + 1);
           api
             .createWorkItem(
               workspace.id,
               projectId === null ? { title: asked } : { title: asked, projectId, typeId },
             )
             .then(async () => {
-              title.clear();
               await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
             })
             .catch((failure: unknown) => {
+              title.giveBack(asked);
               show({
                 tone: 'error',
                 message: `${t('projects.items.new.failed')} ${describe(failure)}`,
               });
             })
             .finally(() => {
-              setBusy(false);
+              setSaving((was) => was - 1);
             });
         }}
       >
@@ -399,7 +400,7 @@ const NewItem = ({
             autoFocus
             value={title.title}
             autoComplete="off"
-            aria-busy={busy}
+            aria-busy={saving > 0}
             placeholder={t('projects.work.newItem.placeholder')}
             {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
             onChange={(event) => {

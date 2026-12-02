@@ -612,7 +612,8 @@ const SubItems = ({
   const title = useNewTitle(t);
   const reasonId = useId();
   const said = title.reason !== null;
-  const [busy, setBusy] = useState(false);
+  // How many of its sub-items are on their way: the line stays open to the next title meanwhile.
+  const [saving, setSaving] = useState(0);
   const addButton = useRef<HTMLButtonElement>(null);
   const children = work.items.filter((each) => each.parentId === item.id);
   const done = children.filter((child) => child.state === 'done').length;
@@ -724,16 +725,16 @@ const SubItems = ({
             )}
             onSubmit={(event) => {
               event.preventDefault();
-              if (busy || !title.tryToSend()) return;
-              setBusy(true);
+              const asked = title.take();
+              if (asked === null) return;
+              setSaving((was) => was + 1);
               api
                 .createWorkItem(workspace.id, {
-                  title: title.title.trim(),
+                  title: asked,
                   projectId: work.project.id,
                   parentId: item.id,
                 })
                 .then(async (made) => {
-                  title.clear();
                   const row = snapshotItemOf(made);
                   if (row !== null) patchSnapshot(client, workspace.id, work.project.id, row);
                   await client.invalidateQueries({
@@ -741,12 +742,13 @@ const SubItems = ({
                   });
                 })
                 .catch((failure: unknown) => {
+                  title.giveBack(asked);
                   show({
                     message: `${t('projects.items.new.failed')} ${refusalWords(t, describe, failure, work.project, work.items, item)}`,
                   });
                 })
                 .finally(() => {
-                  setBusy(false);
+                  setSaving((was) => was - 1);
                 });
             }}
           >
@@ -758,7 +760,7 @@ const SubItems = ({
                 autoFocus
                 value={title.title}
                 autoComplete="off"
-                aria-busy={busy}
+                aria-busy={saving > 0}
                 placeholder={t('projects.panel.addChild.placeholder')}
                 {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
                 onChange={(event) => {

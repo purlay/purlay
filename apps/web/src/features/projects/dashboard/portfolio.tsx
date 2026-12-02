@@ -81,9 +81,7 @@ const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element =
           ? t('projects.dashboard.att.daysLate', { count: daysFrom(next.dueOn, today) })
           : t('projects.dashboard.att.due', { date: shortDay(locale, next.dueOn) });
   const tail = [
-    ...(next === null || next.assigneeId === null
-      ? []
-      : [nameOf(next.assigneeId).split(' ')[0] ?? '']),
+    ...(next?.assigneeId == null ? [] : [nameOf(next.assigneeId).split(' ')[0] ?? '']),
     ...(nextNote === '' ? [] : [nextNote]),
   ];
   return (

@@ -3986,7 +3986,7 @@
 
 /*
  * Printing the Overview's dashboard or Weekly review (G0b fix: the printout stopped after one page). The page that prints marks
- * the document (`data-print="dashboard"`, set before printing and taken off after), so no other screen, chat's included, is
+ * the document (`data-print="dashboard"`, while the dashboard is on screen), so no other screen, chat's included, is
  * touched. Every box between the document and the dashboard lets its content run on (no scroll box, no fixed height), and
  * what is around the page's own content (the rail, the sidebars, the toasts) is not printed.
  */

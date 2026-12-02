@@ -112,8 +112,9 @@ export const ChartTips = ({
       ref={tip}
       role="tooltip"
       data-on={place === null ? undefined : ''}
-      style={place === null ? { left: 0, top: 0 } : place}
-      className="work-type pointer-events-none fixed z-popover max-w-tip rounded-chip bg-toast-bg px-2 py-1-5 text-fine text-toast-ink opacity-0 transition-[opacity,translate] duration-dash-cross ease-standard translate-y-0-5 data-on:translate-y-0 data-on:opacity-100 motion-reduce:transition-none"
+      style={place ?? { left: 0, top: 0 }}
+      // Unseen until it is placed beside its mark, so it never shows for a frame at the corner.
+      className="work-type pointer-events-none invisible fixed z-popover max-w-tip rounded-chip bg-toast-bg px-2 py-1-5 text-fine text-toast-ink data-on:visible"
     >
       {shown.text}
     </div>,

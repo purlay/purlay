@@ -287,6 +287,16 @@ describe('the dashboard', () => {
     expect(view.queryByText(/Nobody has an overdue item/)).toBeNull();
   });
 
+  test('with a Type chosen and the counts failed, the strip still counts the projects, never zeros', async () => {
+    const view = await visit(
+      '/w/acme/projects?type=staged-delivery',
+      serving({ projectDashboard: () => Promise.reject(new Error('down')) }),
+    );
+    await settle();
+    expect(kpi(view, /^Active projects 2/).textContent).toContain('2');
+    expect(kpi(view, /^Late 1/).textContent).toContain('1');
+  });
+
   test('a refetch that fails keeps the numbers it had and says so', async () => {
     let fail = false;
     const view = await visit(

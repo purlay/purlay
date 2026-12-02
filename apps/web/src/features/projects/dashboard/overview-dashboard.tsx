@@ -136,7 +136,13 @@ const OverviewDashboard = ({
     [members, people, query.data],
   );
   const state = filtersIn(search);
-  const filters: DashboardFilters = { health: state.health, lead: state.lead, type: state.type };
+  // A project's Type is the dashboard's to say: without its answer (loading, or failed) the Type filter cannot narrow, and
+  // would otherwise leave nothing (every project unknown), so the strip counts as if no Type were chosen.
+  const filters: DashboardFilters = {
+    health: state.health,
+    lead: state.lead,
+    type: query.data === undefined ? null : state.type,
+  };
   const joined = useMemo(() => joinRows(rows, query.data), [rows, query.data]);
   const copy = useWorkCopier();
   const root = useRef<HTMLDivElement>(null);
@@ -294,21 +300,13 @@ const OverviewDashboard = ({
     spot,
   };
 
-  // The printout is the dashboard's (or the review's) whole length, its own content only: the document is marked while it
-  // prints, from the menu or the browser's own Print alike (the stylesheet's `data-print`).
+  // The printout is the dashboard's (or the review's) whole length, its own content only: the document carries the mark the
+  // print stylesheet reads (`data-print`) while the dashboard is on screen, so the menu's Print and the browser's own print
+  // alike. The rules it switches on are print-only: the screen is untouched.
   useEffect(() => {
-    const mark = (): void => {
-      document.documentElement.dataset['print'] = 'dashboard';
-    };
-    const unmark = (): void => {
-      delete document.documentElement.dataset['print'];
-    };
-    window.addEventListener('beforeprint', mark);
-    window.addEventListener('afterprint', unmark);
+    document.documentElement.dataset['print'] = 'dashboard';
     return (): void => {
-      window.removeEventListener('beforeprint', mark);
-      window.removeEventListener('afterprint', unmark);
-      unmark();
+      delete document.documentElement.dataset['print'];
     };
   }, []);
 

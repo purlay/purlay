@@ -495,8 +495,9 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
               actionLabel: t('projects.board.undo'),
               onAction: (): void => {
                 const now = latestItems.current.find((each) => each.id === item.id) ?? item;
-                // Moved on since, from elsewhere: this Undo no longer says where the card is, so it takes nothing back.
-                if (now.statusId !== to.id) return;
+                // Moved on since, from elsewhere (the List, the panel): this Undo no longer says where the card is, so it takes
+                // nothing back.
+                if (now !== item && now.statusId !== to.id) return;
                 work.change(
                   { ...now, statusId: to.id, state: to.category },
                   { statusId: was.id, state: was.category },

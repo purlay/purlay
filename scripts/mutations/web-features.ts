@@ -1087,8 +1087,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'release-window-does-not-celebrate',
     why: 'a new version opens its notes without confetti',
     file: 'apps/web/src/features/about/release-notes-dialog.tsx',
-    find: 'if (open) celebrate();',
-    replace: 'if (open) celebrate;',
+    find: '    celebrate();',
+    replace: '    celebrate;',
     tests: ['apps/web/src/features/about/release-notes-once.test.tsx'],
   },
   {

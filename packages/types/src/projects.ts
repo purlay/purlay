@@ -69,6 +69,8 @@ export const PROJECTS_NOTIFICATION_KINDS = [
   { type: 'work_item_mentioned', needsYou: true, pushed: true, mailed: false },
   { type: 'work_item_commented', needsYou: false, pushed: false, mailed: false },
   { type: 'work_item_status_changed', needsYou: false, pushed: false, mailed: false },
+  // D-373: the lead is told when somebody else moves the project's due date, as a line in their inbox.
+  { type: 'project_due_changed', needsYou: false, pushed: false, mailed: false },
 ] as const;
 
 /** Open or done: what every derived rule reads. A status in a project has one of the two as its category. */

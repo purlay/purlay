@@ -983,12 +983,21 @@ export const AUDIT_ACTIONS = [
   'comment.deleted',
   /**
    * A project made or deleted, put away or brought back (`from`, `to`: `true` or `false`), or given another lead (`from`,
-   * `to`: user ids, empty for nobody): by id, never by its name (D-364).
+   * `to`: user ids, empty for nobody) (D-364). A deleted project is named on its entry, with its key and how many items went
+   * with it (`name`, `key`, `items`, `open`), since its id then names nothing (D-373).
    */
   'project.created',
   'project.deleted',
   'project.archived',
   'project.lead_changed',
+  /**
+   * A project's name, key, statuses or types changed (D-373): `from` and `to`, the names as they were and became, a list's
+   * names joined by a comma and a space in their order. A project's own words, as a channel's rename is recorded.
+   */
+  'project.renamed',
+  'project.key_changed',
+  'project.statuses_changed',
+  'project.types_changed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -1103,6 +1112,10 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'project.deleted',
   'project.archived',
   'project.lead_changed',
+  'project.renamed',
+  'project.key_changed',
+  'project.statuses_changed',
+  'project.types_changed',
 ] as const satisfies readonly AuditAction[];
 
 export const PROJECTS_HISTORICAL_AUDIT_ACTIONS = [

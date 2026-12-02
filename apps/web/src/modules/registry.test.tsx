@@ -254,6 +254,7 @@ describe('every module’s notices (D-286)', () => {
       'work_item_mentioned',
       'work_item_commented',
       'work_item_status_changed',
+      'project_due_changed',
     ]);
     expect(Object.keys(noticesOf([]))).toEqual([]);
   });

@@ -560,12 +560,12 @@ describe('integration: a project’s key (design §6.26)', () => {
     });
   });
 
-  test('changed by any member to one no other project holds; the same key again changes nothing; the items keep their numbers', async () => {
+  test('changed by its creator to one no other project holds; the same key again changes nothing; the items keep their numbers', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
       const w = await aWorkspace(db, { ada: 'owner', cleo: 'member' });
       const [ada, cleo] = [person(w, 'ada'), person(w, 'cleo')];
-      const project = await aProject(call, w, ada, { name: 'Launch' });
+      const project = await aProject(call, w, cleo, { name: 'Launch' });
       const neighbour = await aProject(call, w, ada, { name: 'Website' });
       const item = await anItemIn(db, w, project, project.statuses[0]?.id ?? '');
       const renamed = await call('PATCH', `${w.path}/${project.id}`, cleo, { key: 'LNC' });
@@ -954,12 +954,12 @@ describe('integration: how a project’s words are measured', () => {
 });
 
 describe('integration: changing a project', () => {
-  test('any member changes its words, dates and archive mark; a repeated change records nothing more', async () => {
+  test('its creator changes its words, dates and archive mark; a repeated change records nothing more', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
       const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
       const bob = person(w, 'bob');
-      const project = await aProject(call, w, person(w, 'ada'), { startsOn: '2026-12-01' });
+      const project = await aProject(call, w, bob, { startsOn: '2026-12-01' });
       const path = `${w.path}/${project.id}`;
       const change = {
         name: 'Ofis taşıma',
@@ -999,6 +999,161 @@ describe('integration: changing a project', () => {
           actor: bob.userId,
           target: project.id,
           metadata: { from: 'true', to: 'false' },
+        },
+      ]);
+    });
+  });
+
+  test('any member changes its words and dates; its key and its archive mark only its creator, its lead or an owner or admin (D-373)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, {
+        olga: 'owner',
+        adam: 'admin',
+        cleo: 'member',
+        lena: 'member',
+        bob: 'member',
+      });
+      const [adam, cleo, lena, bob] = ['adam', 'cleo', 'lena', 'bob'].map((name) =>
+        person(w, name),
+      );
+      if (adam === undefined || cleo === undefined || lena === undefined || bob === undefined)
+        throw new Error('people missing');
+      const project = await aProject(call, w, cleo, { name: 'Launch', leadId: lena.userId });
+      const path = `${w.path}/${project.id}`;
+      const refused = async (body: Record<string, unknown>): Promise<unknown> => {
+        const answer = await call('PATCH', path, bob, body);
+        return { status: answer.status, code: code(answer) };
+      };
+      const forbidden = { status: 403, code: 'FORBIDDEN' };
+      expect(
+        (await call('PATCH', path, bob, { name: 'Launch 2', dueOn: '2027-01-31' })).status,
+      ).toBe(200);
+      expect(await refused({ key: 'LNX' })).toEqual(forbidden);
+      expect(await refused({ archived: true })).toEqual(forbidden);
+      // A save of what it holds is no change of either.
+      expect((await call('PATCH', path, bob, { key: project.key, archived: false })).status).toBe(
+        200,
+      );
+      expect((await call('PATCH', path, cleo, { key: 'LNC' })).status).toBe(200);
+      expect((await call('PATCH', path, lena, { key: 'LNL' })).status).toBe(200);
+      expect((await call('PATCH', path, adam, { key: 'LNA' })).status).toBe(200);
+      expect((await call('PATCH', path, lena, { archived: true })).status).toBe(200);
+      // Archived: a member's restore is refused for who they are, a change of words for the project's state (D-371).
+      expect(await refused({ archived: false })).toEqual(forbidden);
+      expect(await refused({ name: 'Launch 3' })).toEqual({
+        status: 409,
+        code: 'PROJECT_ARCHIVED',
+      });
+      expect((await call('PATCH', path, adam, { archived: false })).status).toBe(200);
+      const row = await db
+        .selectFrom('projects')
+        .select(['key', 'archived_at'])
+        .where('id', '=', project.id)
+        .executeTakeFirstOrThrow();
+      expect(row).toEqual({ key: 'LNA', archived_at: null });
+    });
+  });
+
+  test('a new name, a new key and a new list of statuses or types are on the trail, from what to what (G0c IT-Y3)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      const project = await aProject(call, w, ada, { name: 'Launch', templateId: 'simple-list' });
+      const path = `${w.path}/${project.id}`;
+      await call('PATCH', path, ada, { name: 'Lansman', key: 'LNS' });
+      await call('PUT', `${path}/statuses`, ada, {
+        statuses: [
+          ...project.statuses.map((status) => ({
+            id: status.id,
+            name: status.name,
+            category: status.category,
+          })),
+          { name: 'Not needed', category: 'done' },
+        ],
+      });
+      await call('PUT', `${path}/types`, ada, {
+        types: [
+          ...project.types.map((type) => ({
+            id: type.id,
+            name: type.name,
+            glyph: type.glyph,
+            contains: type.contains,
+          })),
+          { name: 'Bug', glyph: 'bug', contains: false },
+        ],
+      });
+      // A rename and a new key in one request are written at one instant, in no order the trail promises: compared by action.
+      const byAction = <Entry extends { readonly action: string }>(
+        entries: readonly Entry[],
+      ): Entry[] => entries.toSorted((a, b) => a.action.localeCompare(b.action));
+      const trail = (await trailOf(db, w.id)).filter((entry) => entry.action !== 'project.created');
+      expect(byAction(trail)).toEqual(
+        byAction([
+          {
+            action: 'project.renamed',
+            actor: ada.userId,
+            target: project.id,
+            metadata: { from: 'Launch', to: 'Lansman' },
+          },
+          {
+            action: 'project.key_changed',
+            actor: ada.userId,
+            target: project.id,
+            metadata: { from: project.key, to: 'LNS' },
+          },
+          {
+            action: 'project.statuses_changed',
+            actor: ada.userId,
+            target: project.id,
+            metadata: {
+              from: project.statuses.map((status) => status.name).join(', '),
+              to: [...project.statuses.map((status) => status.name), 'Not needed'].join(', '),
+            },
+          },
+          {
+            action: 'project.types_changed',
+            actor: ada.userId,
+            target: project.id,
+            metadata: {
+              from: project.types.map((type) => type.name).join(', '),
+              to: [...project.types.map((type) => type.name), 'Bug'].join(', '),
+            },
+          },
+        ]),
+      );
+    });
+  });
+
+  test('a due date moved by another tells the lead in their inbox; the lead’s own move, or no lead, tells nobody (D-373)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', lena: 'member', bob: 'member' });
+      const [lena, bob] = [person(w, 'lena'), person(w, 'bob')];
+      const led = await aProject(call, w, bob, {
+        name: 'Açılış',
+        leadId: lena.userId,
+        dueOn: '2027-01-15',
+      });
+      const unled = await aProject(call, w, bob, { name: 'Sayım', dueOn: '2027-01-15' });
+      await call('PATCH', `${w.path}/${led.id}`, bob, { dueOn: '2027-02-01' });
+      await call('PATCH', `${w.path}/${led.id}`, lena, { dueOn: '2027-02-08' });
+      await call('PATCH', `${w.path}/${led.id}`, bob, { name: 'Açılış günü' });
+      await call('PATCH', `${w.path}/${unled.id}`, bob, { dueOn: '2027-02-01' });
+      const told = await db
+        .selectFrom('inbox_entries')
+        .select(['user_id', 'kind', 'subject_type', 'subject_id', 'params'])
+        .where('workspace_id', '=', w.id)
+        .where('kind', '=', 'project_due_changed')
+        .execute();
+      expect(told).toEqual([
+        {
+          user_id: lena.userId,
+          kind: 'project_due_changed',
+          subject_type: 'project',
+          subject_id: led.id,
+          params: { title: 'Açılış', from: '2027-01-15', to: '2027-02-01' },
         },
       ]);
     });
@@ -1406,14 +1561,19 @@ describe('integration: deleting a project', () => {
         .where('project_id', 'in', [byCreator.id, byLead.id, byAdmin.id])
         .execute();
       expect(shapes).toEqual([]);
+      // What went is named, since the id then names nothing (G0c IT-Y2): its name and key, and how many items went with it.
       expect(
         (await trailOf(db, w.id))
           .filter((entry) => entry.action === 'project.deleted')
-          .map((entry) => [entry.actor, entry.target]),
+          .map((entry) => [entry.actor, entry.target, entry.metadata]),
       ).toEqual([
-        [cleo.userId, byCreator.id],
-        [lena.userId, byLead.id],
-        [adam.userId, byAdmin.id],
+        [
+          cleo.userId,
+          byCreator.id,
+          { name: byCreator.name, key: byCreator.key, items: '1', open: '1' },
+        ],
+        [lena.userId, byLead.id, { name: byLead.name, key: byLead.key, items: '0', open: '0' }],
+        [adam.userId, byAdmin.id, { name: byAdmin.name, key: byAdmin.key, items: '0', open: '0' }],
       ]);
     });
   });

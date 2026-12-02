@@ -35,9 +35,11 @@ import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
+import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { whoReachTheItem } from './followers';
 import { lockItems, lockWorkspace } from './lock-order';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import {
@@ -230,10 +232,22 @@ const detailOf = async (executor: ProjectsDb, row: ProjectRow): Promise<ProjectD
   people: await peopleOf(executor, row.id),
 });
 
-/** What the trail says of a project: who, what, which one, and for a change from what to what — never its name. */
+/**
+ * What the trail says of a project: who, what, which one, and for a change from what to what. Its own words only where the
+ * entry is about them (a new name, key, status or type list) or where its id names nothing any more (a delete), as a
+ * channel's rename and removal are recorded (D-373); never what was written in it.
+ */
 const audit = (
   context: WorkspaceContext,
-  action: 'project.created' | 'project.deleted' | 'project.archived' | 'project.lead_changed',
+  action:
+    | 'project.created'
+    | 'project.deleted'
+    | 'project.archived'
+    | 'project.lead_changed'
+    | 'project.renamed'
+    | 'project.key_changed'
+    | 'project.statuses_changed'
+    | 'project.types_changed',
   projectId: string,
   metadata: Readonly<Record<string, string>> = {},
 ): AuditEntry => ({
@@ -462,14 +476,18 @@ const lockedProject = async (
   return row;
 };
 
+/** The notice the lead is sent when somebody else moves the project's due date (D-373). */
+const DUE_CHANGED = 'project_due_changed';
+
 export const updateProject = async (
   transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
   permissions: PermissionTable,
+  inbox: NotificationSink,
   projectId: string,
   input: UpdateProjectRequest,
-): Promise<ProjectDetail> => {
+): Promise<{ readonly project: ProjectDetail; readonly told: readonly WrittenNotice[] }> => {
   requireWriter(context);
   // In the one order (`lock-order.ts`): whether the lead may lead, under the person's lock, as a make asks it of an assignee
   // before the workspace's row; the workspace's row, under which keys are compared; then the project's row. The lead was asked
@@ -520,7 +538,17 @@ export const updateProject = async (
       : { archived_at: input.archived ? now : null }),
   };
   // A save of what is already there is answered with the project as it is: its time of change stays, and the trail has nothing.
-  if (Object.keys(changes).length === 0) return await detailOf(transaction, before);
+  if (Object.keys(changes).length === 0)
+    return { project: await detailOf(transaction, before), told: [] };
+  // Its key, which every item's key and every link to one is made of, and its archive mark, which freezes it for everybody,
+  // are its maker's, its lead's and an owner's or admin's to change (D-373). Asked before the archived refusal: a member's
+  // restore is refused for who they are, their change of an archived project's words for the project's state (D-371).
+  const archiveChanges = 'archived_at' in changes;
+  if ((keyChanges || archiveChanges) && !mayGovern(permissions, context, before)) {
+    throw forbidden(
+      'Only the one who made a project, its lead, or an owner or an admin, can change its key or archive it.',
+    );
+  }
   // An archived project changes only by its restore (D-371): archived again, it keeps what it holds.
   if (wasArchived && input.archived !== false) throw projectArchived();
   const row = await transaction
@@ -551,11 +579,57 @@ export const updateProject = async (
       }),
     );
   }
-  return await detailOf(transaction, row);
+  if (row.name !== before.name) {
+    await recordAudit(
+      transaction,
+      clock,
+      audit(context, 'project.renamed', row.id, { from: before.name, to: row.name }),
+    );
+  }
+  if (keyChanges) {
+    await recordAudit(
+      transaction,
+      clock,
+      audit(context, 'project.key_changed', row.id, { from: before.key, to: row.key }),
+    );
+  }
+  return {
+    project: await detailOf(transaction, row),
+    told: await tellLeadOfDue(transaction, inbox, context, before, row),
+  };
 };
 
-/** Whether the caller may delete a project: the one who made it, its lead, or whoever holds the permission to delete any. */
-const mayDelete = (
+/**
+ * The lead told, as a line in their inbox, that somebody else moved the project's due date (D-373): from what day to what
+ * day, with the project's name as it is now. Nobody when the lead moved it, when there is none, or when the lead no longer
+ * reaches projects (a guest whose access changed, an erased account).
+ */
+const tellLeadOfDue = async (
+  transaction: ProjectsTx,
+  inbox: NotificationSink,
+  context: WorkspaceContext,
+  before: ProjectRow,
+  row: ProjectRow,
+): Promise<readonly WrittenNotice[]> => {
+  const from = dayOf(before.due_on);
+  const to = dayOf(row.due_on);
+  if (from === to || row.lead_id === null || row.lead_id === context.userId) return [];
+  const [lead] = await whoReachTheItem(transaction, context.workspaceId, [row.lead_id]);
+  if (lead === undefined) return [];
+  const written = await inbox.notify(transaction, context, {
+    kind: DUE_CHANGED,
+    recipientId: lead,
+    subject: { type: 'project', id: row.id },
+    params: { title: row.name, from: from ?? '', to: to ?? '' },
+  });
+  return written === undefined ? [] : [written];
+};
+
+/**
+ * Whether the caller governs a project — deletes it, changes its key, archives or restores it (D-373): the one who made it,
+ * its lead, or whoever holds the permission to delete any (an owner or an admin).
+ */
+const mayGovern = (
   permissions: PermissionTable,
   context: WorkspaceContext,
   project: ProjectRow,
@@ -580,7 +654,7 @@ export const deleteProject = async (
   // waited on the delete while the delete's cascade waited on it, and one of the two failed.
   await lockWorkspace(transaction, context);
   const project = await lockedProject(transaction, context, projectId);
-  if (!mayDelete(permissions, context, project)) {
+  if (!mayGovern(permissions, context, project)) {
     throw forbidden(
       'Only the one who made a project, its lead, or an owner or an admin, can delete it.',
     );
@@ -589,9 +663,27 @@ export const deleteProject = async (
     workspaceId: context.workspaceId,
     projectId: project.id,
   });
+  // Counted before they go: the trail says what was deleted, since the id then names nothing (D-373).
+  const counted = await transaction
+    .selectFrom('work_items')
+    .select((builder) => [
+      builder.fn.countAll<string>().as('all'),
+      builder.fn.countAll<string>().filterWhere('state', '=', 'open').as('allOpen'),
+    ])
+    .where('project_id', '=', project.id)
+    .executeTakeFirstOrThrow();
   // Its items, types and statuses go with it, by their keys.
   await transaction.deleteFrom('projects').where('id', '=', project.id).execute();
-  await recordAudit(transaction, clock, audit(context, 'project.deleted', project.id));
+  await recordAudit(
+    transaction,
+    clock,
+    audit(context, 'project.deleted', project.id, {
+      name: project.name,
+      key: project.key,
+      items: counted.all,
+      open: counted.allOpen,
+    }),
+  );
 };
 
 const refused = (refusal: ShapeRefusal): AppError =>
@@ -657,6 +749,15 @@ const trimmedName = <Row extends { readonly name: string }>(row: Row): Row => ({
   name: row.name.trim(),
 });
 
+/** A list's names before and after its change, in their order, for the trail (D-373). */
+const namesFromTo = (
+  before: readonly { readonly name: string }[],
+  after: readonly { readonly name: string }[],
+): Readonly<Record<string, string>> => ({
+  from: before.map((row) => row.name).join(', '),
+  to: after.map((row) => row.name).join(', '),
+});
+
 export const replaceProjectTypes = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -672,6 +773,11 @@ export const replaceProjectTypes = async (
   // A save of what is already there is answered with the project as it is: its time of change stays.
   if (changesNothing(current, plan)) return await detailOf(transaction, project);
   const now = clock.now();
+  await recordAudit(
+    transaction,
+    clock,
+    audit(context, 'project.types_changed', project.id, namesFromTo(current, plan.rows)),
+  );
   if (plan.removed.length > 0)
     await transaction.deleteFrom('project_types').where('id', 'in', plan.removed).execute();
   for (const { id, ...type } of plan.rows) {
@@ -717,6 +823,11 @@ export const replaceProjectStatuses = async (
   // A save of what is already there is answered with the project as it is: its time of change stays.
   if (changesNothing(current, plan)) return await detailOf(transaction, project);
   const now = clock.now();
+  await recordAudit(
+    transaction,
+    clock,
+    audit(context, 'project.statuses_changed', project.id, namesFromTo(current, plan.rows)),
+  );
   if (plan.removed.length > 0)
     await transaction.deleteFrom('project_statuses').where('id', 'in', plan.removed).execute();
   for (const { id, ...status } of plan.rows) {

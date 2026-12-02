@@ -1244,6 +1244,13 @@ export const en = {
   'audit.action.project.deleted': '{actor} deleted a project',
   'audit.action.project.archived': '{actor} archived a project',
   'audit.action.project.restored': '{actor} brought a project back from the archive',
+  'audit.action.project.deletedNamed':
+    '{actor} deleted the project {name} ({key}); items it held: {items}, open: {open}',
+  'audit.action.project.renamed': '{actor} renamed the project {from} to {to}',
+  'audit.action.project.key_changed': '{actor} changed a project’s key from {from} to {to}',
+  'audit.action.project.statuses_changed':
+    '{actor} changed a project’s statuses from {from} to {to}',
+  'audit.action.project.types_changed': '{actor} changed a project’s types from {from} to {to}',
   'audit.action.project.lead_changed': '{actor} changed a project’s lead',
   'audit.kind.issue.created': 'Issue made',
   'audit.kind.issue.status_changed': 'Issue finished or opened again',
@@ -1259,6 +1266,10 @@ export const en = {
   'audit.kind.project.created': 'Project made',
   'audit.kind.project.deleted': 'Project deleted',
   'audit.kind.project.archived': 'Project archived or brought back',
+  'audit.kind.project.renamed': 'Project renamed',
+  'audit.kind.project.key_changed': 'Project key changed',
+  'audit.kind.project.statuses_changed': 'Project statuses changed',
+  'audit.kind.project.types_changed': 'Project types changed',
   'audit.kind.project.lead_changed': 'Project lead changed',
   'audit.action.member.role_changed': '{actor} changed {target}’s role from {from} to {to}',
   'audit.action.member.guest_access_changed': '{actor} changed {target}’s guest access',
@@ -2192,6 +2203,8 @@ export const en = {
   'projects.newProject.guest':
     'Guests can see projects but can’t create them. Ask a member of the workspace to create one.',
   'projects.newProject.guestBack': 'Back to projects',
+  'projects.notice.dueChanged': '{name} moved the due date of a project you lead',
+  'projects.notice.dueChangedTitled': '{name} moved the due date of “{title}”',
   'projects.items.notice.assigned': '{name} assigned an item to you',
   'projects.items.notice.assignedTitled': '{name} assigned you “{title}”',
   'projects.items.notice.mentioned': '{name} mentioned you on an item',

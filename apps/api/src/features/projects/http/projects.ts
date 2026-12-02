@@ -90,7 +90,7 @@ const marksArchive = (body: unknown): boolean =>
 
 /** `PATCH /api/workspaces/:workspaceId/projects/:projectId` — the project as it is now. */
 export const patchProject = async (
-  { auth, database, clock, permissions }: ModuleRouteDependencies<ProjectsDb>,
+  { auth, database, clock, inbox, permissions }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   projectId: string,
@@ -99,12 +99,14 @@ export const patchProject = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  return await atomicallyOn(database)(async (transaction) => {
+  const { project, told } = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
     if (!marksArchive(body)) await requireProjectInUse(transaction, context, projectId);
     const input = validated(UpdateProjectRequest, body, IN_CHARACTERS);
-    return await updateProject(transaction, clock, context, permissions, projectId, input);
+    return await updateProject(transaction, clock, context, permissions, inbox, projectId, input);
   });
+  await inbox.announce(told);
+  return project;
 };
 
 /** `DELETE /api/workspaces/:workspaceId/projects/:projectId` — `204`, with its items. */

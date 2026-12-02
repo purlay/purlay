@@ -5,7 +5,7 @@
  */
 import { PROJECTS_AUDIT_ACTIONS, PROJECTS_HISTORICAL_AUDIT_ACTIONS } from '@purlay/types';
 import { defineModule, shortcut, type ModuleScreens } from '../../modules/manifest';
-import { itemPath } from '../../router/project-addresses';
+import { itemPath, projectPath } from '../../router/project-addresses';
 
 const routes = {
   projectsOverview: '/w/:slug/projects',
@@ -86,6 +86,12 @@ export const projects = defineModule({
           },
         },
       },
+    },
+    // D-373: the lead is told when somebody else moves the project's due date.
+    project_due_changed: {
+      words: 'projects.notice.dueChanged',
+      titled: 'projects.notice.dueChangedTitled',
+      path: projectPath,
     },
   },
 });

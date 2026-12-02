@@ -17,6 +17,13 @@ export const itemPath = (itemId: string): string =>
 export const itemHref = (slug: string, itemId: string): string => `/w/${slug}/${itemPath(itemId)}`;
 
 /**
+ * The Overview with one project marked and in view, relative to the workspace, as a notice spells a place (D-373's due notice:
+ * its row says the new due date and the health it gives).
+ */
+export const projectPath = (projectId: string): string =>
+  `projects?${PROJECT_PARAM}=${encodeURIComponent(projectId)}`;
+
+/**
  * The project the items in no project are drawn as (`features/projects/no-project.ts`): never a server's id. Its item's link
  * is the place for those items, not a project's.
  */

@@ -462,13 +462,31 @@ export const AuditPage = (): React.JSX.Element => {
       case 'project.created':
         return t('audit.action.project.created', { actor });
       case 'project.deleted':
-        return t('audit.action.project.deleted', { actor });
+        // Named since D-373; an older entry carries nothing and is said as before.
+        return entry.metadata['name'] === undefined
+          ? t('audit.action.project.deleted', { actor })
+          : t('audit.action.project.deletedNamed', {
+              actor,
+              name: entry.metadata['name'],
+              key: entry.metadata['key'] ?? '',
+              items: Number(entry.metadata['items'] ?? 0),
+              open: Number(entry.metadata['open'] ?? 0),
+            });
       case 'project.archived':
         return entry.metadata['to'] === 'false'
           ? t('audit.action.project.restored', { actor })
           : t('audit.action.project.archived', { actor });
       case 'project.lead_changed':
         return t('audit.action.project.lead_changed', { actor });
+      case 'project.renamed':
+      case 'project.key_changed':
+      case 'project.statuses_changed':
+      case 'project.types_changed':
+        return t(`audit.action.${action}`, {
+          actor,
+          from: entry.metadata['from'] ?? '',
+          to: entry.metadata['to'] ?? '',
+        });
       case undefined:
         return t('audit.unknown', { actor, action: entry.action });
     }

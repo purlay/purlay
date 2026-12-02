@@ -76,7 +76,7 @@ import {
   refusalLines,
   stageType,
   typesToAdd,
-  useCanDeleteProject,
+  useCanGovernProject,
   useProject,
   workCountOf,
   useWorkRights,
@@ -199,7 +199,7 @@ const ProjectHeader = memo(function ProjectHeader({
   const describe = useDescribeWorkFailure();
   const [asking, setAsking] = useState(false);
   const canEdit = useCanEditProjects();
-  const canDelete = useCanDeleteProject(project);
+  const canGovern = useCanGovernProject(project);
   const archived = project.archivedAt !== null;
   // Counted when the delete asks, not on every change of 5 000 items for a dialog that is closed; kept while the dialog leaves,
   // so its words do not change under it.
@@ -227,21 +227,25 @@ const ProjectHeader = memo(function ProjectHeader({
               <WorkMenuItem glyph="edit" onSelect={onEdit}>
                 {t('projects.work.edit')}
               </WorkMenuItem>
-              <WorkMenuSeparator />
-              <WorkMenuItem
-                glyph="archive"
-                onSelect={() => {
-                  void api
-                    .updateProject(workspace.id, project.id, { archived: !archived })
-                    .then(refresh)
-                    .catch((failure: unknown) => {
-                      show({ message: `${t('projects.work.archiveFailed')} ${describe(failure)}` });
-                    });
-                }}
-              >
-                {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
-              </WorkMenuItem>
-              {canDelete && (
+              {canGovern && <WorkMenuSeparator />}
+              {canGovern && (
+                <WorkMenuItem
+                  glyph="archive"
+                  onSelect={() => {
+                    void api
+                      .updateProject(workspace.id, project.id, { archived: !archived })
+                      .then(refresh)
+                      .catch((failure: unknown) => {
+                        show({
+                          message: `${t('projects.work.archiveFailed')} ${describe(failure)}`,
+                        });
+                      });
+                  }}
+                >
+                  {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
+                </WorkMenuItem>
+              )}
+              {canGovern && (
                 <WorkMenuItem
                   glyph="trash"
                   danger

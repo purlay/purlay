@@ -799,6 +799,46 @@ describe('the audit log', () => {
     view.unmount();
   });
 
+  test('a deleted project is named with its key and what went with it; a rename, a new key and new statuses or types say from what to what (D-373)', async () => {
+    const project = { targetType: 'project', targetId: entryId(62) } as const;
+    const entries = page([
+      anEntry(5, {
+        action: 'project.renamed',
+        ...project,
+        metadata: { from: 'Launch', to: 'Lansman' },
+      }),
+      anEntry(4, {
+        action: 'project.key_changed',
+        ...project,
+        metadata: { from: 'LA', to: 'LNS' },
+      }),
+      anEntry(3, {
+        action: 'project.statuses_changed',
+        ...project,
+        metadata: { from: 'To do, Done', to: 'To do, Done, Not needed' },
+      }),
+      anEntry(2, {
+        action: 'project.types_changed',
+        ...project,
+        metadata: { from: 'Task', to: 'Task, Bug' },
+      }),
+      anEntry(1, {
+        action: 'project.deleted',
+        ...project,
+        metadata: { name: 'Lansman', key: 'LNS', items: '12', open: '3' },
+      }),
+    ]);
+    const view = await openPage({ audit: () => Promise.resolve(entries) });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} renamed the project Launch to Lansman`,
+      `${ME.displayName} changed a project’s key from LA to LNS`,
+      `${ME.displayName} changed a project’s statuses from To do, Done to To do, Done, Not needed`,
+      `${ME.displayName} changed a project’s types from Task to Task, Bug`,
+      `${ME.displayName} deleted the project Lansman (LNS); items it held: 12, open: 3`,
+    ]);
+    view.unmount();
+  });
+
   test('the issues module’s actions, history since projects absorbed it, are still said by who did them and to what, never by words, in English and in Turkish (D-254, D-364)', async () => {
     const entries = page([
       anEntry(6, { action: 'issue.created', targetType: 'issue', targetId: entryId(60) }),

@@ -1439,10 +1439,11 @@ describe('the project’s menu', () => {
     await leave(world);
   });
 
-  test('a member who neither made nor leads the project is not offered its delete; one who made it is (G0a B1)', async () => {
+  test('a member who neither made nor leads the project is offered neither its archive nor its delete; one who made it is (G0a B1, D-373)', async () => {
     const theirs = await open({ role: 'member', project: { ...PROJECT, createdBy: IDS.alice } });
     await person().click(within(theirs.main()).getByRole('button', { name: 'Project actions' }));
-    expect(await theirs.view.findByRole('menuitem', { name: 'Archive' })).toBeDefined();
+    expect(await theirs.view.findByRole('menuitem', { name: 'Edit project' })).toBeDefined();
+    expect(theirs.view.queryByRole('menuitem', { name: 'Archive' })).toBeNull();
     expect(theirs.view.queryByRole('menuitem', { name: 'Delete project' })).toBeNull();
     await person().keyboard('{Escape}');
     await leave(theirs);

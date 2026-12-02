@@ -54,10 +54,11 @@ export const useWorkRights = (
 };
 
 /**
- * Whether Delete project is offered: to the one who made it, its lead, and the workspace's owners and admins, the rule the
- * server holds (`projects.ts`, `mayDelete`); anyone else is not shown it, as an item's Delete is not.
+ * Whether the project's Archive, Restore and Delete are offered (and a change of its key would be taken): to the one who made
+ * it, its lead, and the workspace's owners and admins, the rule the server holds (`projects.ts`, `mayGovern`, D-373); anyone
+ * else is not shown them, as an item's Delete is not.
  */
-export const useCanDeleteProject = (
+export const useCanGovernProject = (
   project: Pick<ProjectDetail, 'createdBy' | 'leadId'>,
 ): boolean => {
   const { role } = useWorkspace();

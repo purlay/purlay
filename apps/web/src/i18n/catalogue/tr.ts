@@ -1252,6 +1252,14 @@ export const tr = {
   'audit.action.project.deleted': '{actor} bir projeyi sildi',
   'audit.action.project.archived': '{actor} bir projeyi arşivledi',
   'audit.action.project.restored': '{actor} bir projeyi arşivden çıkardı',
+  'audit.action.project.deletedNamed':
+    '{actor}, {name} ({key}) projesini sildi; içindeki iş: {items}, açık olan: {open}',
+  'audit.action.project.renamed': '{actor}, {from} projesinin adını {to} yaptı',
+  'audit.action.project.key_changed': '{actor} bir projenin anahtarını {from} yerine {to} yaptı',
+  'audit.action.project.statuses_changed':
+    '{actor} bir projenin durumlarını değiştirdi: {from} yerine {to}',
+  'audit.action.project.types_changed':
+    '{actor} bir projenin türlerini değiştirdi: {from} yerine {to}',
   'audit.action.project.lead_changed': '{actor} bir projenin sorumlusunu değiştirdi',
   'audit.kind.issue.created': 'Sorun açıldı',
   'audit.kind.issue.status_changed': 'Sorun bitirildi ya da yeniden açıldı',
@@ -1267,6 +1275,10 @@ export const tr = {
   'audit.kind.project.created': 'Proje açıldı',
   'audit.kind.project.deleted': 'Proje silindi',
   'audit.kind.project.archived': 'Proje arşivlendi ya da arşivden çıkarıldı',
+  'audit.kind.project.renamed': 'Projenin adı değişti',
+  'audit.kind.project.key_changed': 'Projenin anahtarı değişti',
+  'audit.kind.project.statuses_changed': 'Projenin durumları değişti',
+  'audit.kind.project.types_changed': 'Projenin türleri değişti',
   'audit.kind.project.lead_changed': 'Projenin sorumlusu değişti',
   'audit.action.member.role_changed': '{actor}, {target} rolünü {from} yerine {to} yaptı',
   'audit.action.member.guest_access_changed': '{actor}, {target} için misafir erişimini değiştirdi',
@@ -2159,6 +2171,8 @@ export const tr = {
   'projects.newProject.guest':
     'Misafirler projeleri görebilir ama oluşturamaz. Çalışma alanının bir üyesinden oluşturmasını isteyin.',
   'projects.newProject.guestBack': 'Projelere dön',
+  'projects.notice.dueChanged': '{name}, sorumlusu olduğunuz bir projenin son tarihini değiştirdi',
+  'projects.notice.dueChangedTitled': '{name}, “{title}” projesinin son tarihini değiştirdi',
   'projects.items.notice.assigned': '{name} size bir iş atadı',
   'projects.items.notice.assignedTitled': '{name} size bir iş atadı: “{title}”',
   'projects.items.notice.mentioned': '{name} bir işte sizden bahsetti',

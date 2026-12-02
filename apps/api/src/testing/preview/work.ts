@@ -5,8 +5,11 @@
  * - *Müşteri kurulumu* from Staged delivery, started on the seed's day: five dated stages, the owner its lead; under *Plan*, two
  *   tasks with sub-tasks (three levels), assigned to members; comments on a task mentioning a member, who answers.
  * - *Mobil uygulama* from Software team: an epic with a task and its sub-tasks, and a bug.
- * - *Orta boy proje* (300 items over three levels) and *Büyük proje* (5 000, the cap), made by SQL as the tests' worlds are
- *   (`testing/projects-volume.ts`), the owner their lead, so a list and a board are seen at the size the frame budget holds.
+ * - *Orta boy proje* (300 items over three levels), made by SQL as the tests' worlds are (`testing/projects-volume.ts`), the
+ *   owner its lead, so a list and a board are seen at a working team's size. Its items were made and finished over the last
+ *   twelve weeks, a few a day, so the Overview's dashboard reads a portfolio's pace and calendar, not one bulk day (G0b.5).
+ *   The 5 000-item project lives in the volume tests' worlds only: in the preview it was one day of 2 345 finishes that every
+ *   chart drew as the portfolio's history.
  *
  * Every date is relative to the seed's day. Requests go through the routes as people, so the gates, depths, follows and notices
  * are the product's own.
@@ -24,6 +27,10 @@ import { aProjectWorld, PROJECT_WORLDS, VOLUME_DAY_ZERO } from '../projects-volu
 import type { PreviewContext, PreviewSeeder } from './context';
 import { VIEWER, type PreviewUsername } from './people';
 import { WORKSPACE_PLANS } from './workspaces';
+
+/** The days back over which the typical project's done items were finished, and its open ones made (G0b.5). */
+const FINISHED_SPREAD_DAYS = 70;
+const MADE_SPREAD_DAYS = 84;
 
 /** The day the seed runs on, in the server's terms: every date here counts from it. */
 const today = (): string => systemClock.now().toISOString().slice(0, 10);
@@ -154,10 +161,7 @@ export const seedWork: PreviewSeeder = async (context) => {
       .orderBy('user_id')
       .execute()
   ).map((row) => row.user_id);
-  for (const [shape, name] of [
-    [PROJECT_WORLDS.typical, 'Orta boy proje — üç düzey'],
-    [PROJECT_WORLDS.large, 'Büyük proje — 5 000 iş'],
-  ] as const) {
+  for (const [shape, name] of [[PROJECT_WORLDS.typical, 'Orta boy proje — üç düzey']] as const) {
     const world = await aProjectWorld(context.database, shape, {
       workspaceId: workspace.id,
       ownerId: owner.userId,
@@ -191,6 +195,27 @@ export const seedWork: PreviewSeeder = async (context) => {
     // The worlds are dated from a fixed day; here every date counts from the seed's, as the rest of the preview's do.
     await sql`update work_items set due_on = due_on + (${start}::date - ${VOLUME_DAY_ZERO}::date)
               where project_id = ${world.projectId} and due_on is not null`.execute(
+      context.database,
+    );
+    // Made and finished as a team works, not in one statement's instant: each done item finished on one of the last ten
+    // weeks' days, made one to fourteen days before; each open one made on one of the last twelve weeks' days. The spread is
+    // the item's number's, so every seed draws the same history.
+    await sql`update work_items
+              set completed_at = ${start}::date - ((number * 37) % ${FINISHED_SPREAD_DAYS}) * interval '1 day'
+                                 + interval '13 hours 30 minutes',
+                  created_at = ${start}::date - ((number * 37) % ${FINISHED_SPREAD_DAYS}) * interval '1 day'
+                               - (1 + number % 14) * interval '1 day' + interval '9 hours',
+                  updated_at = ${start}::date - ((number * 37) % ${FINISHED_SPREAD_DAYS}) * interval '1 day'
+                               + interval '13 hours 30 minutes'
+              where project_id = ${world.projectId} and completed_at is not null`.execute(
+      context.database,
+    );
+    await sql`update work_items
+              set created_at = ${start}::date - ((number * 29) % ${MADE_SPREAD_DAYS}) * interval '1 day'
+                               + interval '9 hours',
+                  updated_at = ${start}::date - ((number * 29) % ${MADE_SPREAD_DAYS}) * interval '1 day'
+                               + interval '9 hours'
+              where project_id = ${world.projectId} and completed_at is null`.execute(
       context.database,
     );
   }

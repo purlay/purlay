@@ -15,8 +15,8 @@ import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { Tooltip } from '../../ui/tooltip';
 import { VisuallyHidden } from '../../ui/visually-hidden';
-import { useCopier } from '../content/content-ports';
 import { useWorkspace } from '../shell/workspace';
+import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
 import { useProjectOverview } from './overview-query';
 import { DensitySwitch, segmentLook } from './parts/density-switch';
@@ -151,7 +151,7 @@ export const ProjectHead = ({
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
-  const copy = useCopier();
+  const copy = useWorkCopier();
   const overview = useProjectOverview();
   const row = overview.data?.rows.find((each) => each.projectId === project.id);
   const lead = members.find((member) => member.user.id === project.leadId)?.user;

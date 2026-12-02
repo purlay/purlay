@@ -1268,11 +1268,17 @@ describe('the project’s menu', () => {
     await leave(world);
   });
 
-  test('Share copies the project’s address', async () => {
+  test('Share copies the project’s address and says so in the Projects toast, as the rest of Projects does (G0a audit B1)', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'Share' }));
     await settle();
-    expect(world.main()).toBeDefined();
+    // The person's clipboard is the test's (user-event's): what was put on it is read back.
+    expect(await navigator.clipboard.readText()).toBe(
+      `${window.location.origin}/w/acme/projects/p/${PROJECT_ID}`,
+    );
+    const said = await world.view.findByText('Link copied');
+    // The dark Projects toast at the foot of the work area, not chat's.
+    expect(said.closest('.work-inverse')).not.toBeNull();
     await leave(world);
   });
 });

@@ -5,11 +5,13 @@
  * made as chat's is (`createToastStore`), drawn by `WorkToaster`, which the Projects page mounts; it loads with the module,
  * so the shell carries none of it.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
 import { createToastStore, type Toast } from '../../../ui/toast';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { useContentPorts } from '../../content/content-ports';
 import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -56,6 +58,30 @@ export const useWorkToast = (): WorkToast => {
       });
     },
   };
+};
+
+/**
+ * Puts text on the clipboard and says so in the Projects toast, as every other thing done in Projects is said (G0a audit B1):
+ * "Link copied", or that the browser refused, so the person selects it by hand. The clipboard is the content ports' (a test
+ * passes one that records); the words and the toast are Projects'.
+ */
+export const useWorkCopier = (): ((text: string, copied: string) => void) => {
+  const { copy } = useContentPorts();
+  const { t } = useI18n();
+  return useCallback(
+    (text: string, copied: string): void => {
+      const { show } = workStore.getState();
+      copy(text).then(
+        () => {
+          show({ message: copied, lead: <WorkGlyph name="link" /> });
+        },
+        () => {
+          show({ message: t('failure.copy'), tone: 'error', lead: <WorkGlyph name="alert" /> });
+        },
+      );
+    },
+    [copy, t],
+  );
 };
 
 /** At most three at once: the oldest goes when a fourth comes. */

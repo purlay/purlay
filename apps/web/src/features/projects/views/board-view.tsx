@@ -18,10 +18,9 @@ import { cn } from '../../../ui/cn';
 import { layoutMotion, playFlip } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { useWorkToast } from '../parts/work-toast';
+import { useWorkToast, useWorkCopier } from '../parts/work-toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
-import { useCopier } from '../../content/content-ports';
 import { useWorkspace } from '../../shell/workspace';
 import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
@@ -132,7 +131,7 @@ const CardMenu = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const copy = useCopier();
+  const copy = useWorkCopier();
   return (
     <WorkMenu
       align="end"

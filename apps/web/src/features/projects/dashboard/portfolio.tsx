@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import type { OverviewRow } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { Translate } from '../../../i18n/types';
+import type { Locale, Translate } from '../../../i18n/types';
 import { percentOf } from './days';
 import { HEALTH_WORD } from '../health';
 import { daysFrom, reasonWords, shortDay } from '../health-words';
@@ -25,6 +25,7 @@ import {
   type DashRow,
   type HealthFilter,
   type RingHealth,
+  type StageSegment,
 } from './model';
 import {
   CountUp,
@@ -79,6 +80,12 @@ const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element =
         : next.dueOn < today
           ? t('projects.dashboard.att.daysLate', { count: daysFrom(next.dueOn, today) })
           : t('projects.dashboard.att.due', { date: shortDay(locale, next.dueOn) });
+  const tail = [
+    ...(next === null || next.assigneeId === null
+      ? []
+      : [nameOf(next.assigneeId).split(' ')[0] ?? '']),
+    ...(nextNote === '' ? [] : [nextNote]),
+  ];
   return (
     <li>
       <div data-d="att-row">
@@ -120,9 +127,10 @@ const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element =
                   }}
                 >
                   <span data-d="key">{next.key}</span> <b>{next.title}</b>
+                  {/* The comma after the title stays on its line: outside the button it could wrap alone. */}
+                  {tail.length === 0 ? null : <span aria-hidden="true">,</span>}
                 </button>
-                {next.assigneeId === null ? '' : `, ${nameOf(next.assigneeId).split(' ')[0] ?? ''}`}
-                {nextNote === '' ? '' : `, ${nextNote}`}
+                {tail.length === 0 ? null : ` ${tail.join(', ')}`}
               </span>
             </div>
           )}
@@ -548,6 +556,51 @@ const LEGEND: Readonly<Record<'closed' | 'current' | 'toCome', React.CSSProperti
   },
 };
 
+/** Where a project is among its stages, on one line that ends in an ellipsis rather than cross the card's edge. */
+const StagePlace = ({
+  current,
+  late,
+}: {
+  readonly current: NonNullable<ReturnType<typeof currentStageOf>>;
+  readonly late: boolean;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const text =
+    current.stage.dueOn === null
+      ? t('projects.dashboard.att.stageOf', { at: current.index + 1, of: current.of })
+      : t(late ? 'projects.dashboard.att.stageWasDue' : 'projects.dashboard.att.stageDue', {
+          at: current.index + 1,
+          of: current.of,
+          date: shortDay(locale, current.stage.dueOn),
+        });
+  return (
+    <span data-d={dd('b', late && 'late')} title={text}>
+      {text}
+    </span>
+  );
+};
+
+/** What a stage's segment says on hover: its name and where it stands, as the design's tip does. */
+const stageTip = (
+  t: Translate,
+  locale: Locale,
+  stage: DashRow['counts']['stages'][number] | undefined,
+  segment: StageSegment,
+  late: boolean,
+): string => {
+  if (stage === undefined) return '';
+  if (segment === 'closed') return t('projects.dashboard.stage.tipClosed', { stage: stage.title });
+  if (segment === 'to_come') return t('projects.dashboard.stage.tipToCome', { stage: stage.title });
+  if (stage.dueOn === null) return t('projects.dashboard.stage.tipCurrent', { stage: stage.title });
+  return t(
+    late ? 'projects.dashboard.stage.tipCurrentLate' : 'projects.dashboard.stage.tipCurrentDue',
+    {
+      stage: stage.title,
+      date: shortDay(locale, stage.dueOn),
+    },
+  );
+};
+
 export const StageProgress = (): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { rows, filters, today, openProject } = useDashboard();
@@ -629,7 +682,8 @@ export const StageProgress = (): React.JSX.Element => {
                             segment === 'current' && `cur ${health} grow`,
                           )}
                           style={{ ['--i' as string]: rowIndex }}
-                          title={counts.stages[index]?.title}
+                          data-tip={stageTip(t, locale, counts.stages[index], segment, late)}
+                          data-tip-fast=""
                         />
                       ))}
                     </div>
@@ -637,25 +691,7 @@ export const StageProgress = (): React.JSX.Element => {
                       <span data-d="a">
                         {current?.stage.title ?? t('projects.dashboard.stage.allClosed')}
                       </span>
-                      {current === null ? null : (
-                        <span data-d={dd('b', late && 'late')}>
-                          {current.stage.dueOn === null
-                            ? t('projects.dashboard.att.stageOf', {
-                                at: current.index + 1,
-                                of: current.of,
-                              })
-                            : t(
-                                late
-                                  ? 'projects.dashboard.att.stageWasDue'
-                                  : 'projects.dashboard.att.stageDue',
-                                {
-                                  at: current.index + 1,
-                                  of: current.of,
-                                  date: shortDay(locale, current.stage.dueOn),
-                                },
-                              )}
-                        </span>
-                      )}
+                      {current === null ? null : <StagePlace current={current} late={late} />}
                     </div>
                   </>
                 )}

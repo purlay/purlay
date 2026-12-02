@@ -1,6 +1,6 @@
 /**
  * Genel bakış panosunun Türkçesi (G0b, onaylı tasarım v1.5), `tr.ts`ye yayılır. Terimler tasarımın sözlüğündendir: Gidişat,
- * Gecikmiş, Riskte, Yolunda, Bitti, Aşama, İş, Sorumlu.
+ * Gecikmiş, Riskte, Yolunda, Bitti, Aşama, İş, Proje sorumlusu (glossary: the lead stands alone as Proje sorumlusu).
  */
 import type { dashboardEn } from './dashboard-en';
 
@@ -57,9 +57,9 @@ export const dashboardTr: Words = {
   'projects.dashboard.noneForFilters': 'Bu filtrelere uyan proje yok.',
   'projects.dashboard.leadsNone': '{name} hiçbir projenin sorumlusu değil',
   'projects.dashboard.leadsNoneBody':
-    'Sorumlu her projede ayrı seçilir. Başka birini seçin ya da tüm portföyü görmek için filtreyi temizleyin.',
+    'Proje sorumlusu her projede ayrı seçilir. Başka birini seçin ya da tüm portföyü görmek için filtreyi temizleyin.',
   'projects.dashboard.filters.label': 'Filtreler',
-  'projects.dashboard.filters.lead': 'Sorumlu',
+  'projects.dashboard.filters.lead': 'Proje sorumlusu',
   'projects.dashboard.filters.leadMenu': 'Proje sorumlusu',
   'projects.dashboard.filters.anyone': 'Herkes',
   'projects.dashboard.filters.type': 'Tür',
@@ -78,7 +78,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.trend.weeks': { other: 'Son {count} hafta' },
   'projects.dashboard.trend.wk': { other: '{count} hf' },
   'projects.dashboard.trend.note':
-    'Biten işler grafiği bitiş tarihlerini okur. Bir hafta önceki gidişat geçmiş ister; bu henüz tutulmuyor.',
+    'Biten işler grafiği bitiş tarihlerini okur. Bir hafta önceki gidişatı göstermek için günlük kayıt gerekir; bu henüz tutulmuyor.',
   'projects.dashboard.saved.view': 'Görünüm',
   'projects.dashboard.saved.menu': 'Kayıtlı görünümler',
   'projects.dashboard.saved.weekly': 'Haftalık',
@@ -90,15 +90,18 @@ export const dashboardTr: Words = {
   'projects.dashboard.widget.link': 'Bu bileşenin bağlantısını kopyala',
   'projects.dashboard.widget.copied': 'Bileşenin bağlantısı kopyalandı',
   'projects.dashboard.widget.about': 'Bu sayılar nereden geliyor',
+  'projects.dashboard.widget.hidden': '{title} panonuzdan gizlendi',
+  'projects.dashboard.widget.hiddenDetail':
+    'Görünüm menüsündeki Gizli parçaları göster ile geri getirebilirsiniz.',
   'projects.dashboard.widget.hide': 'Panomdan gizle',
   'projects.dashboard.source.week':
     'Biten işler bitiş tarihlerinden; gecikmiş işler son tarih ve sorumlulardan; tarihler aşama ve projelerden.',
   'projects.dashboard.source.att':
     'Her projenin gidişatı ve nedeni, bugüne göre tarihlerden çıkarılır.',
   'projects.dashboard.source.health':
-    'Her projenin bugünkü gidişatı. Geçen haftaki günlük kayıt ister; bu henüz tutulmuyor.',
+    'Her projenin bugünkü gidişatı. Geçen haftayla karşılaştırmak için günlük kayıt gerekir; bu henüz tutulmuyor.',
   'projects.dashboard.source.chg':
-    'Yalnızca tarihlerin gösterdiği: gecikmeye düşen ve biten projeler. Riskte geçişleri geçmiş ister.',
+    'Yalnızca tarihlerin gösterebildikleri: gecikmeye düşen ve biten projeler. Riske giriş ve çıkışlar için geçmiş kaydı gerekir.',
   'projects.dashboard.source.blk': 'İşler arasındaki bağımlılıklar; G2 ile gelir.',
   'projects.dashboard.source.burn':
     'Biten bitiş tarihlerinden, kapsam oluşturma tarihlerinden. Silinen ya da taşınan iş iz bırakmaz; yaklaşıktır.',
@@ -110,7 +113,7 @@ export const dashboardTr: Words = {
     'Tarihsiz işler, projesinden sonra biten aşamalar, aşamasından sonra biten işler.',
   'projects.dashboard.source.load': 'Tahminler ve kişi başı kapasite; G3’te zaman takibiyle gelir.',
   'projects.dashboard.source.act':
-    'İş, aşama ve projelerin bitiş tarihleri. Hareket akışı iş geçmişi ister (G4).',
+    'İş, aşama ve projelerin bitiş tarihleri. Hareket akışı için iş geçmişi gerekir (G4).',
   'projects.dashboard.source.stage': 'Her projenin aşamaları: kapanan, şu anki ve sıradakiler.',
   'projects.dashboard.kpi.label': 'Portföy sayıları. Gidişat kutuları panoyu süzer',
   'projects.dashboard.kpi.active': 'Etkin projeler',
@@ -121,11 +124,11 @@ export const dashboardTr: Words = {
   'projects.dashboard.kpi.noneYet': 'Henüz yok',
   'projects.dashboard.kpi.overdue': 'Gecikmiş işler',
   'projects.dashboard.kpi.overdueAria': { other: 'Gecikmiş işler {count}. Tabloyu aç' },
-  'projects.dashboard.kpi.activeEmpty': { other: '{count} tanesinde henüz iş yok' },
+  'projects.dashboard.kpi.activeEmpty': { other: '{count} projede iş yok' },
   'projects.dashboard.kpi.overdueIn': 'Gösterilen projelerde',
-  'projects.dashboard.kpi.blocked': 'Engelli işler',
+  'projects.dashboard.kpi.blocked': 'Engellenen işler',
   'projects.dashboard.kpi.blockedAria':
-    'Engelli işler: henüz izlenmiyor. Bağımlılıklar G2 ile gelir',
+    'Engellenen işler: henüz izlenmiyor. Bağımlılıklar G2 ile gelir',
   'projects.dashboard.week.title': 'Bu hafta',
   'projects.dashboard.week.since': '{date} gününden bugüne',
   'projects.dashboard.week.startReview': 'Haftalık değerlendirmeyi başlat',
@@ -134,7 +137,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.week.finishedOne': 'iş bitti',
   'projects.dashboard.week.noMoves': 'Hiçbir projenin gidişatı değişmedi.',
   'projects.dashboard.week.movesNote':
-    'Yalnızca tarihlerin gösterdiği. Riskte geçişleri geçmiş ister.',
+    'Yalnızca tarihlerin gösterebildikleri. Riske giriş ve çıkışlar için geçmiş kaydı gerekir.',
   'projects.dashboard.week.overdue': 'Kimin gecikmiş işi var',
   'projects.dashboard.week.noOverdue': 'Kimsenin gecikmiş işi yok.',
   'projects.dashboard.week.personAria': { other: '{name}: {count} gecikmiş. Göster' },
@@ -145,7 +148,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.week.nextProject': { other: 'Proje son tarihi {date}: {count} açık' },
   'projects.dashboard.move.late': 'Gecikmeye düştü',
   'projects.dashboard.move.done': 'Bitti',
-  'projects.dashboard.att.title': 'İlgi bekleyenler',
+  'projects.dashboard.att.title': 'Dikkat isteyenler',
   'projects.dashboard.att.sub': 'En kötüsü önce: gecikme günü, sonra en yakın tarih',
   'projects.dashboard.att.review': 'Toplantı sırasıyla değerlendir',
   'projects.dashboard.att.startWith': 'Önce şununla başla',
@@ -195,13 +198,13 @@ export const dashboardTr: Words = {
   'projects.dashboard.chg.more': { other: '{count} tane daha göster' },
   'projects.dashboard.chg.fewer': 'Daha az göster',
   'projects.dashboard.chg.note':
-    'Yalnızca tarihlerin gösterdiği: gecikmeye düşen ve biten projeler. Riskte’ye giriş ve çıkışlar günlük kayıt ister; bu henüz tutulmuyor.',
-  'projects.dashboard.blk.title': 'Engelliler',
+    'Yalnızca tarihlerin gösterdiği: gecikmeye düşen ve biten projeler. Riske giriş ve çıkışlar için günlük kayıt gerekir; bu henüz tutulmuyor.',
+  'projects.dashboard.blk.title': 'Engellenen işler',
   'projects.dashboard.blk.body':
-    'Neyin neyi beklediği işler arasındaki bağımlılıkları ister; bunlar G2 ile gelir. Burada başlık ya da yorumlardan tahmin yürütülmez.',
+    'Neyin neyi beklediğini göstermek için işler arasındaki bağımlılıklar gerekir; bunlar G2 ile gelir. Burada başlıktan ya da yorumlardan tahmin yürütülmez.',
   'projects.dashboard.load.title': 'İş yükü',
   'projects.dashboard.load.body':
-    'Kişi başına saat, toplanmış tahminler ve üye başına kapasite ister; bunlar G3’te zaman takibiyle gelir. O zamana kadar burası tahmin yürütmek yerine boş kalır. Kişi başına gecikmiş işler Bu hafta’da.',
+    'Kişi başına saat, toplanmış tahminler ve üye başına kapasite gerekir; bunlar G3’te zaman takibiyle gelir. O zamana kadar burası tahmin yürütmek yerine boş kalır. Kişi başına gecikmiş işler Bu hafta bölümünde.',
   'projects.dashboard.burn.title': 'Biten işler ve kapsam',
   'projects.dashboard.burn.sub': { other: 'Son {count} hafta, her {day}' },
   'projects.dashboard.burn.roleDescription': 'grafik',
@@ -247,7 +250,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.status.flowLabel': 'Bu hafta ilerleyenler',
   'projects.dashboard.status.finished': 'bitti',
   'projects.dashboard.status.note':
-    'Başlayan, incelemeye giden ve incelemede kalma süresi iş geçmişi ister (G4).',
+    'Başlayan ve incelemeye giden işler ile incelemede kalma süresi için iş geçmişi gerekir (G4).',
   'projects.dashboard.due.title': { other: 'Önümüzdeki {count} gün' },
   'projects.dashboard.due.sub': { other: '{count} projede {dates} tarih, önce gecikmişler' },
   'projects.dashboard.due.none': {
@@ -263,10 +266,10 @@ export const dashboardTr: Words = {
   'projects.dashboard.due.legendStage': 'Aşama tarihi',
   'projects.dashboard.due.legendProject': 'Proje son tarihi',
   'projects.dashboard.due.weekends': 'Hafta sonları gölgeli',
-  'projects.dashboard.heat.title': 'Önümüzdeki 6 haftada bitecek işler',
+  'projects.dashboard.heat.title': 'Önümüzdeki 6 haftada son tarihi gelen işler',
   'projects.dashboard.heat.busiest': { other: 'En yoğun: {date}, {count} iş' },
-  'projects.dashboard.heat.nothing': 'Önümüzdeki 6 haftada bitecek iş yok',
-  'projects.dashboard.heat.label': 'Bugünden {date} tarihine kadar günlük bitecek işler',
+  'projects.dashboard.heat.nothing': 'Önümüzdeki 6 haftada son tarihi gelen iş yok',
+  'projects.dashboard.heat.label': 'Bugünden {date} tarihine kadar her gün son tarihi gelen işler',
   'projects.dashboard.heat.due': { other: '{count} işin son günü' },
   'projects.dashboard.heat.fewer': 'Az',
   'projects.dashboard.heat.more': 'Çok',
@@ -294,6 +297,11 @@ export const dashboardTr: Words = {
   'projects.dashboard.stage.sub': { other: 'Her proje nerede, {count} proje' },
   'projects.dashboard.stage.closed': 'Kapandı',
   'projects.dashboard.stage.current': 'Şu anki, gidişat renginde',
+  'projects.dashboard.stage.tipClosed': '{stage}: kapandı',
+  'projects.dashboard.stage.tipToCome': '{stage}: sırada',
+  'projects.dashboard.stage.tipCurrent': '{stage}: şu anki aşama',
+  'projects.dashboard.stage.tipCurrentDue': '{stage}: şu anki aşama, son tarih {date}',
+  'projects.dashboard.stage.tipCurrentLate': '{stage}: şu anki aşama, {date} bitmeliydi',
   'projects.dashboard.stage.toCome': 'Sırada',
   'projects.dashboard.stage.none': 'Henüz aşama yok',
   'projects.dashboard.stage.allClosed': 'Tüm aşamalar kapandı',
@@ -310,7 +318,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.act.stageClosed': '{project} projesinde {stage} aşaması kapandı',
   'projects.dashboard.act.recent': 'Son hareketler',
   'projects.dashboard.act.recentNote':
-    'Henüz izlenmiyor. Projeler arası akış iş geçmişi ister; bu G4’te gelir. Yukarıdaki bitenler bitiş tarihlerinden gelir ve günceldir.',
+    'Henüz izlenmiyor. Projeler arası akış için iş geçmişi gerekir; bu G4’te gelir. Yukarıdaki bitenler bitiş tarihlerinden gelir ve günceldir.',
   'projects.dashboard.drill.overdue': 'Gecikmiş işler',
   'projects.dashboard.drill.overdueSub': 'Son tarihi geçmiş ve hâlâ açık, en uzun gecikme önce',
   'projects.dashboard.drill.person': '{name}: gecikmiş işler',
@@ -353,10 +361,11 @@ export const dashboardTr: Words = {
   'projects.dashboard.review.progress': { other: '{count} projeden {done} konuşuldu' },
   'projects.dashboard.review.order': 'Önce gecikenler, sonra en yakın tarih',
   'projects.dashboard.review.note': 'Toplantı notu',
-  'projects.dashboard.review.placeholder': 'Karar, sorumlu, yeni tarih',
+  'projects.dashboard.review.deviceOnly': 'Yalnızca bu cihazda saklanır',
+  'projects.dashboard.review.placeholder': 'Karar, kim yapacak, yeni tarih',
   'projects.dashboard.review.discussed': 'Konuşuldu',
   'projects.dashboard.review.since':
-    'Geçen haftadan bu yana nasıl gittiği günlük kayıt ister; bu henüz tutulmuyor.',
+    'Geçen haftadan bu yana gidişatı göstermek için günlük kayıt gerekir; bu henüz tutulmuyor.',
   'projects.dashboard.review.emptyTitle': 'Bu hafta değerlendirilecek bir şey yok',
   'projects.dashboard.review.emptyBody': 'Bu filtrelerde gecikmiş ya da riskte proje yok.',
 };

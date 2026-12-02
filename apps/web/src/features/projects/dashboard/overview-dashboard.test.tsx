@@ -268,7 +268,7 @@ describe('the dashboard', () => {
     const view = await visit('/w/acme/projects', serving(), 'tr');
     expect(headTab(view, 'Pano')).toBeTruthy();
     expect(kpi(view, /^Etkin projeler 2/)).toBeTruthy();
-    expect(view.getByRole('heading', { name: 'İlgi bekleyenler' })).toBeTruthy();
+    expect(view.getByRole('heading', { name: 'Dikkat isteyenler' })).toBeTruthy();
     expect(view.getByRole('heading', { name: 'Duruma göre açık işler' })).toBeTruthy();
   });
 
@@ -329,7 +329,7 @@ describe('the dashboard', () => {
       within(health).getByRole('img', { name: /1 Late, 0 At risk, 1 On track, 1 No work yet/ }),
     ).toBeTruthy();
     expect(within(health).getByRole('button', { name: 'No work yet' })).toBeTruthy();
-    expect(kpi(view, /^Active projects 3/).textContent).toContain('Including 1 with no work yet');
+    expect(kpi(view, /^Active projects 3/).textContent).toContain('1 with no work yet');
   });
 
   test('a drill list counts each project from the dashboard, past the first page of rows', async () => {

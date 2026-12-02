@@ -948,7 +948,6 @@
   --dash-track-title: -0.006em;
   --dash-cell: 46px;
   --dash-fig-col: 76px;
-  --dash-move-col: 34px;
   --dash-person-bar: 72px;
   --dash-kpi-min: 108px;
   --dash-att-stage: 184px;
@@ -956,7 +955,7 @@
   --dash-tl-label-narrow: 156px;
   --dash-tl-od: 88px;
   --dash-stage-name: 200px;
-  --dash-stage-cur: 168px;
+  --dash-stage-cur: 208px;
   --dash-stage-cur-phone: 128px;
   --dash-tip-min: 180px;
   --dash-heat-side: 220px;
@@ -1523,9 +1522,10 @@
   & [data-d~='chg'] li + li {
     border-top: var(--space-hair) solid var(--table-divider);
   }
+  /* The move's glyph is one dot now (no from › to without history): its column is the dot's own width. */
   & [data-d~='chg'] button {
     display: grid;
-    grid-template-columns: var(--space-10) minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--space-2-5);
     align-items: start;
     width: 100%;
@@ -1844,9 +1844,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* Never past the card's edge, in any language: an ellipsis, the whole line in its title. */
   & [data-d~='sp-cur'] [data-d~='b'] {
     color: var(--ink-tertiary);
     font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   & [data-d~='sp-cur'] [data-d~='b'][data-d~='late'] {
@@ -2023,6 +2026,14 @@
   & [data-d~='wr-side'] label {
     font-size: var(--text-fine-size);
     font-weight: var(--weight-medium);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='wr-where'] {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: calc(var(--space-1) * -1) 0 0;
+    font-size: var(--text-fine-size);
     color: var(--ink-tertiary);
   }
   & [data-d~='wr-chk'] {
@@ -2320,6 +2331,11 @@
       grid-row: 3;
       margin: var(--space-1-5) 0 0;
     }
+    /* On a phone the stage's name wraps rather than lose its words ("Kira v…"). */
+    & [data-d~='att-stage'] [data-d~='st-name'] {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     & [data-d~='att-lead'] {
       display: none;
     }
@@ -2471,7 +2487,7 @@
   }
   & [data-d~='wk-move'] {
     display: grid;
-    grid-template-columns: var(--dash-move-col) minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-2);
     min-height: var(--space-8);
@@ -3947,6 +3963,14 @@
 
   /* Print, the meeting's paper copy: only the content, every widget whole, At risk hatched. */
   @media print {
+    /* The marks are their fills: printed as drawn, not dropped as backgrounds. */
+    & {
+      print-color-adjust: exact;
+    }
+    & [data-d~='w']:focus,
+    & [data-d~='w'][data-d~='spot'] {
+      outline: none;
+    }
     & [data-d~='fbar'],
     & [data-d~='w-act'],
     & [data-d~='dash-tools'],
@@ -3969,6 +3993,24 @@
         transparent var(--stroke-icon) var(--space-1-25)
       );
     }
+  }
+}
+
+/*
+ * Printing the Overview's dashboard or Weekly review (G0b fix: the printout stopped after one page). The page that prints marks
+ * the document (`data-print="dashboard"`, set before printing and taken off after), so no other screen, chat's included, is
+ * touched. Every box between the document and the dashboard lets its content run on (no scroll box, no fixed height), and
+ * what is around the page's own content (the rail, the sidebars, the toasts) is not printed.
+ */
+@media print {
+  html[data-print='dashboard'] :is(html, body, *:has(.work-dash)) {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+  }
+  html[data-print='dashboard'] body *:not(:has(main), main, main *) {
+    display: none !important;
   }
 }
 

@@ -41,17 +41,19 @@ their platform does. The word is the same.
 | Project, template | Project, Template | Proje, Şablon | *Şablon olarak kaydet* |
 | Stage | Stage | Aşama | The Overview's word for a container; a template may name its type otherwise |
 | Overview, My work | Overview, My work | Genel bakış, İşlerim | Sidebar entries |
-| Lead (of a project), due date | Lead, Due | Sorumlu, Son tarih | *Sorumlu* is only the project's lead; *Proje sorumlusu* where it stands alone. Never *Bitiş* for a due date |
+| Lead (of a project), due date | Lead, Due | Proje sorumlusu, Son tarih | *Proje sorumlusu* as a label (a filter, a column, a field), so it is never read as the person doing an item; *Sorumlu* only inside a sentence about the project. Never *Bitiş* for a due date |
 | Assignee (of an item) | Assignee | Atanan kişi | Who an item is given to. Never *Sorumlu*, which is the project's lead |
 | Status (of an item) | Status | Durum | Set by a person |
 | Key (of a project, an item) | Key | Anahtar | `IZM`, `IZM-14`: capitals and digits, the same in both languages (design §6.26) |
 | Priority | Priority: Urgent, High, Medium, Low, None | Öncelik: Acil, Yüksek, Orta, Düşük, Yok | Set by a person; *None* is every item's until then (design §6.26) |
 | Health (of a project) | Health | Gidişat | Derived; never *Durum* |
+| Needs attention | Needs attention | Dikkat isteyenler | The Overview's late and at-risk projects; never *İlgi bekleyenler* |
+| Items due (on a day) | Items due | Son tarihi gelen işler | Counted by due date; never *bitecek işler*, which forecasts a finish |
 | Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |
 | Board, List, Calendar | Board, List, Calendar | Pano, Liste, Takvim | A project's views |
 | Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
 | Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |
-| Blocks, Blocked by, Related | Blocks, Blocked by, Related | Engelliyor, Engelleniyor, İlişkili | *Engelli* as the state word |
+| Blocks, Blocked by, Related | Blocks, Blocked by, Related | Engelliyor, Engelleniyor, İlişkili | *Engellendi* as the state word, *Engellenen işler* for the items; never *Engelli*, which means disabled (a person) |
 | Finish anyway | Finish anyway | Yine de bitir | Finishing a blocked item, by the lead or an admin, with a reason (D-366) |
 | Start, Estimate, Logged, Remaining | Start, Estimate, Logged, Remaining | Başlangıç, Tahmin, Harcanan, Kalan | Hours and minutes as *3 sa 30 dk* |
 | Timer | Timer | Sayaç | *Sayacı başlat*, *Sayacı durdur* |

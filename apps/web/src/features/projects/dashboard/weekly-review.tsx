@@ -148,12 +148,19 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
                   </label>
                   <textarea
                     id={`note-${row.projectId}`}
+                    aria-describedby={`note-where-${row.projectId}`}
                     placeholder={t('projects.dashboard.review.placeholder')}
                     value={notes[row.projectId] ?? ''}
                     onChange={(event) => {
                       setNote(row.projectId, event.target.value);
                     }}
                   />
+                  {/* Notes are kept in this browser until they have a place on the server: said, so nobody expects to
+                      find them on another device or see a colleague's. */}
+                  <p data-d="wr-where" id={`note-where-${row.projectId}`}>
+                    <Icon name="info" />
+                    {t('projects.dashboard.review.deviceOnly')}
+                  </p>
                   <button
                     type="button"
                     data-d="wr-chk"

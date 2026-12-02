@@ -591,14 +591,14 @@ The first draft's three tabs follow; decisions 11–15 add the tree, the Timelin
 | Work item | Item | İş | *Yeni iş*. Never *görev* (a type name some templates use) |
 | Stage | Stage | Aşama | The overview's word for a container; a template may name its type otherwise |
 | Overview, My work, No project | Overview, My work, No project | Genel bakış, İşlerim, Projesiz | Sidebar entries |
-| Lead, due date | Lead, Due | Sorumlu, Son tarih | |
+| Lead, due date | Lead, Due | Proje sorumlusu, Son tarih | *Sorumlu* only inside a sentence (G0b fix, 2026-12-02) |
 | Status (of an item) | Status | Durum | Hand-set |
 | Health (of a project) | Health | Gidişat | Derived; never *Durum* |
 | Late / At risk / On track / Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | *Bitti* as D-348 has it for issues |
 | Board / List / Calendar | Board, List, Calendar | Pano, Liste, Takvim | |
 | Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
 | Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |
-| Blocks / Blocked by / Related | Blocks, Blocked by, Related | Engelliyor, Engelleniyor, İlişkili | *Engelli* as the state word |
+| Blocks / Blocked by / Related | Blocks, Blocked by, Related | Engelliyor, Engelleniyor, İlişkili | *Engellendi* as the state word; never *Engelli* (disabled) |
 | Finish anyway | Finish anyway | Yine de bitir | The override of §6.12 |
 | Start, Estimate, Logged, Remaining | Start, Estimate, Logged, Remaining | Başlangıç, Tahmin, Harcanan, Kalan | Hours and minutes as *3 sa 30 dk* |
 | Timer | Timer | Sayaç | *Sayacı başlat / durdur* |
@@ -606,7 +606,7 @@ The first draft's three tabs follow; decisions 11–15 add the tree, the Timelin
 | Comment, Follow | Comment, Follow | Yorum, Takip et | |
 | Timeline, Workload, Saved view | Timeline, Workload, Saved view | Zaman çizelgesi, İş yükü, Kayıtlı görünüm | |
 | Manual order (2026-12-01) | Manual order | Elle sıralama | The sort a person sets by dragging rows (§6.28) |
-| Blocked (state of an item) | Blocked | Engelli | The chip on a row, a card, a sub-item |
+| Blocked (state of an item) | Blocked | Engellendi | The chip on a row, a card, a sub-item; *Engellenen işler* for a count of them |
 | Log time, Time entry | Log time, Time entry | Süre gir, Süre kaydı | *Kaydedilen süre* in sentences |
 | Logged / estimate | Logged / est. | Harcanan / tahmin | The List's column head |
 | Mentions | Mentions | Bahsedilenler | The rail's place (§6.34) |

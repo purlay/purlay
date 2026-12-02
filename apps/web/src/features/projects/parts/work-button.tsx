@@ -96,6 +96,15 @@ const ICON_SIZE = {
   xs: 'size-6',
 } as const;
 
+/** Whether an element's focus came from the keyboard; where the browser cannot say, it is taken to have. */
+const keyboardFocus = (element: Element): boolean => {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+};
+
 export interface WorkIconButtonProps extends Omit<
   React.ComponentPropsWithoutRef<'button'>,
   'children' | 'aria-label'
@@ -121,6 +130,7 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
       glyphSize = 'md',
       type = 'button',
       className,
+      onFocus,
       ...rest
     },
     ref,
@@ -136,6 +146,12 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
         ref={ref}
         type={type}
         aria-label={label}
+        // Its tip shows on the keyboard's focus only: a button focused by script after a click (the drill list's Close)
+        // would otherwise open its tip over what the click opened. Preventing the event's default skips the tip's opening.
+        onFocus={(event) => {
+          if (!keyboardFocus(event.currentTarget)) event.preventDefault();
+          onFocus?.(event);
+        }}
         className={cn(
           // A finger's 44 on a phone, whatever its size at a desk (polish v5.2).
           'press-icon inline-grid shrink-0 place-items-center rounded-md text-ink-secondary max-phone:size-touch',

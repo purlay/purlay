@@ -10,7 +10,7 @@
  *
  * A chunk of its own: only the Overview's Dashboard view asks for it.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { OverviewRow, User } from '@purlay/types';
 import { addDays } from '@purlay/types';
 import { useMembers } from '../../../data/queries';
@@ -23,7 +23,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { knownPeople } from '../projects-api';
 import { useToday } from '../today';
 import { HEALTH_WORD } from '../health';
-import { useWorkCopier } from '../parts/work-toast';
+import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkButton } from '../parts/work-button';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import { Face } from '../parts/face';
@@ -53,6 +53,7 @@ import { useProjectDashboard, type Drill } from './queries';
 import { KpiStrip, ThisWeek } from './summary';
 import { WeeklyReview } from './weekly-review';
 import { DashboardSkeleton } from './skeleton';
+import { ChartTips } from './chart-tips';
 import { WorkError } from '../parts/work-states';
 import { readStored, writeStored } from './stored';
 import { markMomentPlayed, momentPlayed } from './moment';
@@ -75,6 +76,22 @@ const TEMPLATE_WORD = {
 } as const;
 /** How long the load moment lasts before the draw-ins are switched off (spec v1.5 §5). */
 const LOAD_MOMENT_MS = 1400;
+
+/** How long a widget pointed at stays outlined. */
+const SPOT_MS = 1600;
+
+const reducedMotion = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The page's title takes the focus once the screen it names is drawn: entering or leaving the Weekly review swaps the whole
+ * page, and the keyboard's place would otherwise fall to the document (G0b fix).
+ */
+const focusTitle = (): void => {
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('main h1[tabindex="-1"]')?.focus();
+  });
+};
 
 const filtersIn = (
   search: string,
@@ -122,6 +139,7 @@ const OverviewDashboard = ({
   const filters: DashboardFilters = { health: state.health, lead: state.lead, type: state.type };
   const joined = useMemo(() => joinRows(rows, query.data), [rows, query.data]);
   const copy = useWorkCopier();
+  const root = useRef<HTMLDivElement>(null);
   const openOverdueTable = useCallback((): void => {
     onTable('overdue');
   }, [onTable]);
@@ -154,9 +172,11 @@ const OverviewDashboard = ({
   const [discussed, setDiscussed] = useState<ReadonlySet<string>>(
     () => new Set(readStored<string[]>(`${storeKey}.discussed`, [])),
   );
+  const hiddenKey = `purlay.projects.dashboard.hidden.${user.id}`;
   const [hidden, setHidden] = useState<ReadonlySet<string>>(
-    () => new Set(readStored<string[]>(`purlay.projects.dashboard.hidden.${user.id}`, [])),
+    () => new Set(readStored<string[]>(hiddenKey, [])),
   );
+  const toast = useWorkToast();
   const [drill, setDrill] = useState<OpenDrill | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
 
@@ -217,23 +237,38 @@ const OverviewDashboard = ({
     },
     spotlight: (widget) => {
       setSpot(widget);
-      document
-        .getElementById(`w-${widget}`)
-        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const target = document.getElementById(`w-${widget}`);
+      // At once under reduced motion; and the keyboard's place moves with the eye, to the widget pointed at.
+      target?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      target?.focus({ preventScroll: true });
       setTimeout(() => {
         setSpot(null);
-      }, 1600);
+      }, SPOT_MS);
     },
     openTable: (focus) => {
       onTable(focus);
     },
     startReview: () => {
       setParams({ [PARAM.review]: '1' });
+      focusTitle();
     },
-    hide: (widget) => {
+    hide: (widget, title) => {
+      const was = hidden;
       const next = new Set(hidden).add(widget);
       setHidden(next);
-      writeStored(`purlay.projects.dashboard.hidden.${user.id}`, [...next]);
+      writeStored(hiddenKey, [...next]);
+      // A widget hidden by a slip comes back with one press (spec v1.5: the design's Undo toast).
+      toast.show({
+        message: t('projects.dashboard.widget.hidden', { title }),
+        detail: t('projects.dashboard.widget.hiddenDetail'),
+        glyph: 'eye-off',
+        actionLabel: t('common.undo'),
+        onAction: () => {
+          setHidden(was);
+          writeStored(hiddenKey, [...was]);
+        },
+        tag: 'dashboard-hide',
+      });
     },
     copyLink: (widget) => {
       copy(
@@ -258,6 +293,48 @@ const OverviewDashboard = ({
     range: state.range,
     spot,
   };
+
+  // The printout is the dashboard's (or the review's) whole length, its own content only: the document is marked while it
+  // prints, from the menu or the browser's own Print alike (the stylesheet's `data-print`).
+  useEffect(() => {
+    const mark = (): void => {
+      document.documentElement.dataset['print'] = 'dashboard';
+    };
+    const unmark = (): void => {
+      delete document.documentElement.dataset['print'];
+    };
+    window.addEventListener('beforeprint', mark);
+    window.addEventListener('afterprint', unmark);
+    return (): void => {
+      window.removeEventListener('beforeprint', mark);
+      window.removeEventListener('afterprint', unmark);
+      unmark();
+    };
+  }, []);
+
+  // Esc leaves the Weekly review, unless a field, a menu or the drill list has it.
+  const reviewing = state.review;
+  const drillOpen = drill !== null;
+  useEffect(() => {
+    if (!reviewing || drillOpen) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, [role="menu"]') !== null
+      )
+        return;
+      if (document.querySelector('[role="menu"]') !== null) return;
+      event.preventDefault();
+      setParams({ [PARAM.review]: null });
+      focusTitle();
+    };
+    document.addEventListener('keydown', onKey);
+    return (): void => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [reviewing, drillOpen, setParams]);
 
   const leads = useMemo(() => {
     const counts = new Map<string, number>();
@@ -466,7 +543,7 @@ const OverviewDashboard = ({
               shortcut={String(hidden.size)}
               onSelect={() => {
                 setHidden(new Set());
-                writeStored(`purlay.projects.dashboard.hidden.${user.id}`, []);
+                writeStored(hiddenKey, []);
               }}
             >
               {t('projects.dashboard.saved.showHidden')}
@@ -622,12 +699,14 @@ const OverviewDashboard = ({
   return (
     <DashboardProvider value={context}>
       <div
+        ref={root}
         className="work-dash"
         data-d={dd('dash', anim && loaded && 'anim', state.review && 'weekly')}
       >
         {filterBar}
         {body}
         <DrillSheet open={drill} onClose={closeDrill} />
+        <ChartTips root={root} />
       </div>
     </DashboardProvider>
   );

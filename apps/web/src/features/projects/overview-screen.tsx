@@ -338,11 +338,13 @@ export const OverviewScreen = (): React.JSX.Element => {
   /** The Weekly review switch and the Dashboard | Table tabs: in the head beside the title, on a phone in a row of their own under it. */
   const viewControls = (place: 'head' | 'phone'): React.JSX.Element => (
     <span
-      className={
+      className={cn(
         place === 'head'
           ? 'flex items-center gap-2 max-phone:hidden'
-          : 'mt-3 hidden flex-wrap items-center gap-2 max-phone:flex'
-      }
+          : 'mt-3 hidden flex-wrap items-center gap-2 max-phone:flex',
+        // Controls are not printed: the paper copy is the content.
+        'print:hidden',
+      )}
     >
       <button
         type="button"
@@ -411,7 +413,7 @@ export const OverviewScreen = (): React.JSX.Element => {
               <Link
                 to="projectsNew"
                 params={{ slug: workspace.slug }}
-                className={workButtonLinkClasses}
+                className={cn(workButtonLinkClasses, 'print:hidden')}
               >
                 <WorkGlyph name="plus" />
                 <span>{t('projects.newProject.title')}</span>

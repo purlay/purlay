@@ -354,7 +354,7 @@ describe('the table', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent.trim()),
-    ).toEqual(['Proje', 'Gidişat', 'Son tarih', 'Sorumlu', 'Açık işler', 'Neden']);
+    ).toEqual(['Proje', 'Gidişat', 'Son tarih', 'Proje sorumlusu', 'Açık işler', 'Neden']);
     const [late, lateByDate, soon, overdueItems, onTrack, empty] = rowsOf(view).map(cellsOf);
     expect(late?.[0]).toBe('Yeni şube açılışıAşama: Kira ve tadilat');
     expect(late?.[1]).toBe('Gecikmiş: Aşama 9 gün gecikti');

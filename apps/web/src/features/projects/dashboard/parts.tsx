@@ -31,7 +31,8 @@ export interface DashboardContextValue {
   /** To the table; `overdue`: on its "With overdue items" filter. */
   readonly openTable: (focus?: 'overdue') => void;
   readonly startReview: () => void;
-  readonly hide: (widget: string) => void;
+  /** Hides a widget, with an Undo: `title` is said in the toast. */
+  readonly hide: (widget: string, title: string) => void;
   readonly copyLink: (widget: string) => void;
   /** The weekly review's notes and what was discussed, kept on this device for the week. */
   readonly notes: Readonly<Record<string, string>>;
@@ -198,7 +199,7 @@ export const WidgetHead = ({
             <WorkMenuItem
               glyph="eye-off"
               onSelect={() => {
-                hide(id);
+                hide(id, title);
               }}
             >
               {t('projects.dashboard.widget.hide')}
@@ -234,6 +235,8 @@ export const Widget = ({
       id={`w-${id}`}
       data-d={dd('w', span, `wid-${id}`, spot === id && 'spot')}
       aria-labelledby={`h-${id}`}
+      // Focusable by script only, so a click that points at it moves the keyboard's place there too.
+      tabIndex={-1}
       className={className}
     >
       {children}

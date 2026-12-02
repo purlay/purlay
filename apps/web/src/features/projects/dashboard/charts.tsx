@@ -495,12 +495,13 @@ export const StatusWidget = (): React.JSX.Element => {
             type="button"
             data-d={dd(STATUS_CLASS[each.kind], 'grow')}
             style={{ flex: `${String(totals[each.kind])} 1 0`, ['--i' as string]: index }}
-            title={t('projects.dashboard.status.tip', {
+            data-tip={t('projects.dashboard.status.tip', {
               status: t(each.key),
               count: totals[each.kind],
               total,
               share: percentOf(format, total === 0 ? 0 : totals[each.kind] / total),
             })}
+            data-tip-fast=""
             aria-label={t('projects.dashboard.status.segmentAria', {
               status: t(each.key),
               count: totals[each.kind],
@@ -675,7 +676,8 @@ export const DueTimeline = ({ range }: { readonly range: DueRange }): React.JSX.
                           type="button"
                           data-d="tl-ev"
                           style={overdueMarkAt(gridRow)}
-                          title={tip}
+                          data-tip={tip}
+                          data-tip-fast=""
                           aria-label={tip}
                           onClick={() => {
                             openProject(projectId);
@@ -702,7 +704,8 @@ export const DueTimeline = ({ range }: { readonly range: DueRange }): React.JSX.
                             ? `${String(Math.max(3, start - 3))} / ${String(start + 1)}`
                             : `${String(start)} / span ${String(room)}`,
                         }}
-                        title={tip}
+                        data-tip={tip}
+                        data-tip-fast=""
                         aria-label={tip}
                         onClick={() => {
                           openProject(projectId);
@@ -864,7 +867,8 @@ export const DueHeat = ({ selected }: { readonly selected: string | null }): Rea
                         selected === cell.day && 'sel',
                       )}
                       style={{ ['--i' as string]: week * 7 + index }}
-                      title={text}
+                      data-tip={text}
+                      data-tip-fast=""
                       aria-label={text}
                       onClick={(event) => {
                         openDrill({ kind: 'due', due: cell.day }, cell.count, event.currentTarget);

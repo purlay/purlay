@@ -2030,7 +2030,7 @@ export const tr = {
   'projects.overview.column.project': 'Proje',
   'projects.overview.column.health': 'Gidişat',
   'projects.overview.column.due': 'Son tarih',
-  'projects.overview.column.lead': 'Sorumlu',
+  'projects.overview.column.lead': 'Proje sorumlusu',
   'projects.overview.column.open': 'Açık işler',
   'projects.overview.column.why': 'Neden',
   'projects.overview.days.stageLate': { other: 'Aşama {count} gün gecikti' },

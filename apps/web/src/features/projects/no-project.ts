@@ -25,7 +25,7 @@ import { NO_PROJECT_ID } from '../../router/project-addresses';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { useWorkspace } from '../shell/workspace';
 import { optimisticChanges, type OptimisticChanges } from './optimistic-change';
-import { projectSnapshotKey } from './project-store';
+import { projectSnapshotKey, useRefetchOnWindowFocus } from './project-store';
 import { useProjectsApi } from './projects-api';
 
 export { NO_PROJECT_ID };
@@ -135,7 +135,7 @@ export const noProjectDetail = (
 export const useNoProjectSnapshot = (): UseQueryResult<ProjectSnapshot> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
-  return useQuery({
+  const snapshot = useQuery({
     queryKey: projectSnapshotKey(workspace.id, NO_PROJECT_ID),
     queryFn: async ({ signal }): Promise<ProjectSnapshot> => {
       const items: SnapshotItem[] = [];
@@ -160,6 +160,8 @@ export const useNoProjectSnapshot = (): UseQueryResult<ProjectSnapshot> => {
     },
     refetchOnWindowFocus: 'always',
   });
+  useRefetchOnWindowFocus(snapshot.refetch);
+  return snapshot;
 };
 
 /** The changes of an item here, shown at once as a project's are: sent as the server takes them, answered as drawn here. */

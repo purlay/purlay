@@ -93,6 +93,38 @@ describe('a project’s items in a screen', () => {
     expect(reads).toBe(2);
   });
 
+  test('are read again when the window itself takes the focus back, the tab never hidden: another window was in front (G0c CO-P9)', async () => {
+    let reads = 0;
+    const Probe = (): React.JSX.Element => {
+      const { data } = useProjectSnapshot(PROJECT);
+      return <p>{data?.items[0]?.title ?? 'loading'}</p>;
+    };
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+          <Probe />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          projectSnapshot: () => {
+            reads += 1;
+            return Promise.resolve(snapshot);
+          },
+        }),
+      },
+    );
+    await settle();
+    expect(reads).toBe(1);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await settle();
+    expect(reads).toBe(2);
+    view.unmount();
+  });
+
   test('a refused change is put back at once, and no move is played under reduced motion', async () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,

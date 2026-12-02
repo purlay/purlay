@@ -12,7 +12,7 @@ import {
   type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
@@ -20,6 +20,25 @@ import { useProjectsApi } from './projects-api';
 
 export const projectSnapshotKey = (workspaceId: string, projectId: string) =>
   [...keys.workItems(workspaceId), 'snapshot', projectId] as const;
+
+/**
+ * Reads a query again when the window itself takes the focus back (G0c CO-P9). The query's own `refetchOnWindowFocus` hears
+ * only a tab shown again (`visibilitychange`); a person who comes back from another window in front of the browser, the tab
+ * never hidden, was shown the list as it was. A read already on its way is not asked twice.
+ */
+export const useRefetchOnWindowFocus = (refetch: UseQueryResult['refetch']): void => {
+  const latest = useRef(refetch);
+  latest.current = refetch;
+  useEffect(() => {
+    const again = (): void => {
+      void latest.current({ cancelRefetch: false });
+    };
+    window.addEventListener('focus', again);
+    return (): void => {
+      window.removeEventListener('focus', again);
+    };
+  }, []);
+};
 
 /** The project's items, read again whenever the window comes back into focus: a `304` while nothing changed. */
 export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSnapshot> => {
@@ -34,6 +53,7 @@ export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSna
     // the last one. A read from the server is shared as usual, so a `304`'s rows stay the objects drawn.
     structuralSharing: (held, next) => (isPatched(next) ? next : replaceEqualDeep(held, next)),
   });
+  useRefetchOnWindowFocus(snapshot.refetch);
   // The rows' places are found once the snapshot is read, while the page is idle, not by the first change made in it.
   const items = snapshot.data?.items;
   useEffect(() => {

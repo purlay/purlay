@@ -3,7 +3,8 @@
  *
  * - over a slow network (every write waits 300 ms), titles typed one after another into a quick-add line all arrive whole,
  *   in the item panel's sub-item line and in a Board column (CO-P1);
- * - the header's progress follows a status changed in the List (PM-9).
+ * - the header's progress follows a status changed in the List (PM-9);
+ * - a stage with items still open closes by marking the rest Not needed, a sub-task before its task (UX-H5).
  */
 import type { Page } from '@playwright/test';
 import type { WorkItem } from '@purlay/types';
@@ -109,5 +110,54 @@ test.describe('projects, as four people used them (G0c)', () => {
       .click();
     await page.getByRole('menuitemradio', { name: /Done/ }).click();
     await expect(progress).toHaveAttribute('aria-valuenow', '25');
+  });
+
+  test('a stage with items open closes by marking the rest Not needed, a sub-task before its task (UX-H5)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Kalanlar');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stage');
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf montajı', {
+      parentId: plan.id,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Vida sayımı', {
+      parentId: task.id,
+    });
+    const notNeeded = made.detail.statuses.find((status) => status.name === 'Not needed');
+    if (notNeeded === undefined) throw new Error('Staged delivery has no Not needed');
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    await projectReady(page, name);
+    const stage = page
+      .getByRole('main')
+      .locator('[data-stage-row]')
+      .filter({ hasText: 'Plan' })
+      .first();
+    await stage.hover();
+    await stage.getByRole('button', { name: 'Close stage' }).click();
+    await page
+      .getByRole('dialog', { name: 'Close “Plan”?' })
+      .getByRole('button', { name: 'Mark the rest “Not needed” and close' })
+      .click();
+    await expect
+      .poll(async () =>
+        (await snapshotOf(owner, tenant.workspaceId, made.detail.id))
+          .filter((item) => item.id === plan.id || item.parentId !== null)
+          .map((item) => [item.title, item.state, item.statusId === notNeeded.id]),
+      )
+      .toEqual([
+        ['Plan', 'done', false],
+        ['Raf montajı', 'done', true],
+        ['Vida sayımı', 'done', true],
+      ]);
+    await expect(page.getByText('Closed Plan')).toBeVisible();
   });
 });

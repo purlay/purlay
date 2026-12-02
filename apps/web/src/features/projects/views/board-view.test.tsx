@@ -349,8 +349,7 @@ describe('the board', () => {
       await Promise.resolve();
     });
     await settle();
-    expect(view.getByRole<HTMLInputElement>('textbox', { name: 'New item title' }).value).toBe(
-      'Teklif',
-    );
+    const field = view.getByRole('textbox', { name: 'New item title' }) as HTMLInputElement;
+    expect(field.value).toBe('Teklif');
   });
 });

@@ -76,6 +76,7 @@ const NOT_A_METRIC = new Set([
   'purlay_demo',
   'purlay_e2e',
   'purlay_fold',
+  'purlay_fold_bare',
   'purlay_invite',
   'purlay_oauth_state',
   'purlay_restore',

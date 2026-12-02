@@ -728,6 +728,10 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
   // most 400 ms whole, 20 ms unchanged, D-366).
   const projectId = await aProjectAtTheCap(scene);
   const snapshotPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/projects/${projectId}/items`;
+  // The Overview's dashboard over the same workspace, the cap's project in it (design §6.36, G0b): read whole, and asked
+  // again with its validator, as a dashboard left open asks on every return to the window.
+  const today = new Date().toISOString().slice(0, 10);
+  const dashboardPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/project-dashboard?today=${today}&zone=UTC`;
   for (let n = 0; n < ITEMS_LISTED; n += 1) {
     const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/work-items`, {
       method: 'POST',
@@ -746,8 +750,11 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
     const timed: number[] = [];
     const whole: number[] = [];
     const unchanged: number[] = [];
+    const dashboard: number[] = [];
+    const dashboardUnchanged: number[] = [];
     const tally = { answered: 0, refused: 0 };
     let etag = '';
+    let dashboardTag = '';
     for (let n = 0; n < count; n += 1) {
       const started = performance.now();
       const response = await fetch(
@@ -773,9 +780,34 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
       unchanged.push(performance.now() - asked);
       if (same.status !== 304)
         throw new Error(`an unchanged snapshot answered ${String(same.status)}`);
+      if (n % 4 === 0) {
+        const read = performance.now();
+        const answer = await fetch(dashboardPath, { headers });
+        await answer.arrayBuffer();
+        dashboard.push(performance.now() - read);
+        if (answer.status !== 200)
+          throw new Error(`the dashboard answered ${String(answer.status)}`);
+        dashboardTag = answer.headers.get('etag') ?? '';
+      }
+      const again = performance.now();
+      const kept = await fetch(dashboardPath, {
+        headers: { ...headers, 'if-none-match': dashboardTag },
+      });
+      await kept.arrayBuffer();
+      dashboardUnchanged.push(performance.now() - again);
+      if (kept.status !== 304)
+        throw new Error(`an unchanged dashboard answered ${String(kept.status)}`);
       await Bun.sleep(READ_PACE_MS);
     }
-    return { samples: { list: timed, snapshot: whole, snapshotUnchanged: unchanged } };
+    return {
+      samples: {
+        list: timed,
+        snapshot: whole,
+        snapshotUnchanged: unchanged,
+        dashboard,
+        dashboardUnchanged,
+      },
+    };
   };
 };
 

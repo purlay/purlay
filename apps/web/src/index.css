@@ -210,7 +210,7 @@
     ):focus-visible {
     outline-style: none;
   }
-  .work-type .border-hairline:is(input, textarea, select):focus {
+  .work-type .border-hairline:is(input, textarea, select):is(:focus, :focus-within) {
     box-shadow: inset 0 0 0 var(--stroke-hairline) var(--focus-ring);
   }
 
@@ -893,14 +893,19 @@
  * the error colour, thickened the same way. Under forced colours a shadow is not drawn, so the field takes a real outline.
  */
 .work-type
-  :is(
-    input,
-    textarea,
-    select,
-    [contenteditable]:not([contenteditable='false'])
-  ).border-hairline:focus,
+  :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])).border-hairline:is(
+    :focus,
+    :focus-within
+  ),
 .work-type .border-hairline:has(> :is(textarea, input, [contenteditable]):focus) {
   border-color: var(--focus-ring);
+}
+/*
+ * A date field's calendar button takes the keyboard inside the field (`:focus-within` above): the field's own edge says so,
+ * and the browser's square ring on the button is not drawn (G0a audit B7b).
+ */
+.work-type input::-webkit-calendar-picker-indicator {
+  outline: none;
 }
 .work-type :is(input, textarea, select).border-hairline[aria-invalid='true'],
 .work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {
@@ -910,7 +915,11 @@
   box-shadow: inset 0 0 0 var(--stroke-hairline) var(--pill-red-dot);
 }
 @media (forced-colors: active) {
-  .work-type :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])):focus {
+  .work-type
+    :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])):is(
+      :focus,
+      :focus-within
+    ) {
     outline: var(--stroke-focus) solid Highlight;
     outline-offset: calc(var(--stroke-focus) * -1);
   }

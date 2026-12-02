@@ -10,7 +10,7 @@ import { WorkGlyph } from './work-glyph';
 export const fieldLabelClasses = 'mt-5 mb-2 block text-control font-medium text-ink';
 
 export const fieldClasses =
-  'h-input w-full rounded-lg border-hairline border-table-border bg-field px-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-pill-red-dot';
+  'h-input w-full rounded-lg border-hairline border-table-border bg-field px-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot';
 
 /** What is wrong with a field, under it: an alert glyph and the words, in red. */
 export const FieldError = ({

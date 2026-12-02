@@ -87,7 +87,17 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
 };
 
 const BYTE_ORDER_MARK = '﻿';
-const quoted = (value: string | number): string => `"${String(value).replaceAll('"', '""')}"`;
+/** What a spreadsheet reads as the start of a formula, in a cell of text (CWE-1236). */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+/**
+ * A cell, quoted with its quotes doubled. Text a person wrote (a project's name, a note) that begins as a formula would is
+ * written after an apostrophe, so the spreadsheet shows it as text and never runs it; a number stays a number.
+ */
+const quoted = (value: string | number): string => {
+  const text = typeof value === 'string' && FORMULA_START.test(value) ? `'${value}` : String(value);
+  return `"${text.replaceAll('"', '""')}"`;
+};
 
 export const exportCsv = (rows: readonly ExportRow[], words: ExportWords): string =>
   BYTE_ORDER_MARK +

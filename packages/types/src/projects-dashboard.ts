@@ -160,6 +160,14 @@ export const DashboardProject = /* @__PURE__ */ Type.Object({
     /* @__PURE__ */ Type.String(),
     /* @__PURE__ */ Type.Null(),
   ]),
+  /**
+   * The shipped template's key that name belongs to, in either language (`simple-list`…), so one template is one Type
+   * whatever language a project was made in; `null` with no template or a name no shipped template has.
+   */
+  templateId: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.String(),
+    /* @__PURE__ */ Type.Null(),
+  ]),
   /** Tasks done now, by the viewer's day they were finished on, from `window.from` to today. */
   finished: /* @__PURE__ */ Type.Array(DayCount),
   /** Tasks there now, by the viewer's day they were made on, from `window.from` to today: the scope's history, approximate. */

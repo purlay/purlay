@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { templateDefinitionProblems } from '@purlay/types';
-import { shippedTemplate, SHIPPED_TEMPLATE_IDS } from './shipped-templates';
+import { shippedTemplate, shippedTemplateNamed, SHIPPED_TEMPLATE_IDS } from './shipped-templates';
 import { rowsFromTemplate } from './template-copy';
 
 const counting = (): (() => string) => {
@@ -97,5 +97,15 @@ describe('the shipped templates (design §6.2, D-366)', () => {
       'Bitti',
       'Gerekmiyor',
     ]);
+  });
+});
+
+describe('the template a project was made from, by the name it kept', () => {
+  test('one template in either language, and nothing for a name no shipped template has', () => {
+    expect(shippedTemplateNamed('Staged delivery')).toBe('staged-delivery');
+    expect(shippedTemplateNamed('Aşamalı teslim')).toBe('staged-delivery');
+    expect(shippedTemplateNamed('Basit liste')).toBe('simple-list');
+    expect(shippedTemplateNamed('Branch opening')).toBeNull();
+    expect(shippedTemplateNamed(null)).toBeNull();
   });
 });

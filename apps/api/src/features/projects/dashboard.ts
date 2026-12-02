@@ -21,6 +21,7 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { shippedTemplateNamed } from './shipped-templates';
 import type { ProjectsDb } from './schema';
 
 /** The pattern a day is written in, `YYYY-MM-DD`, read in the database so the driver's own zone never takes part. */
@@ -287,6 +288,7 @@ export const dashboardOf = async (
     projects: [...drafts.values()].map((draft): DashboardProject => ({
       projectId: draft.projectId,
       templateName: draft.templateName,
+      templateId: shippedTemplateNamed(draft.templateName),
       finished: daysOf(draft.finished),
       created: daysOf(draft.created),
       due: daysOf(draft.due),

@@ -324,6 +324,8 @@ describe('integration: the dashboard', () => {
 
       const main = projectOf(dashboard, world.main);
       expect(main.templateName).toBe('Branch opening');
+      // A name no shipped template has, in either language, is no shipped template's.
+      expect(main.templateId).toBeNull();
       // Open tasks: Overdue A (to do), Overdue B (review), After its stage (doing), Undated (doing), Overdue nobody (to do),
       // Due today (doing), Due later (to do).
       expect(main.status).toEqual({ todo: 3, doing: 3, review: 1 });

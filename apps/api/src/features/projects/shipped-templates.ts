@@ -208,3 +208,14 @@ export const SHIPPED_TEMPLATE_IDS: readonly string[] = SHIPPED_TEMPLATES.map(
 
 export const shippedTemplate = (id: string): ShippedTemplate | undefined =>
   SHIPPED_TEMPLATES.find((template) => template.id === id);
+
+/**
+ * The key of the shipped template a project was made from, by the name it kept: a project keeps its template's name in the
+ * words of the one who made it, so "Staged delivery" and "Aşamalı teslim" are the same template. `null` for no template, or a
+ * name no shipped template has in any language.
+ */
+export const shippedTemplateNamed = (name: string | null): string | null =>
+  name === null
+    ? null
+    : (SHIPPED_TEMPLATES.find((template) => Object.values(template.name).includes(name))?.id ??
+      null);

@@ -14,6 +14,7 @@
  * Kullanıcıların birbirine yazdıkları asla çevrilmez.
  */
 import type { Catalogue } from '../types';
+import { dashboardTr } from './dashboard-tr';
 
 export const tr = {
   'settings.directory.nav': 'Şirket dizini',
@@ -4768,4 +4769,5 @@ export const tr = {
   'failure.channelGroupLimit': 'Yeni kanal grubu eklemek için önce birini kaldırın.',
   'channelGroups.save': 'Grubu kaydet',
   'channelGroups.section': 'Kanal grubu: {name}',
+  ...dashboardTr,
 } as const satisfies Catalogue;

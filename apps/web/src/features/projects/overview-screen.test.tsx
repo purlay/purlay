@@ -174,18 +174,23 @@ const serving = (api: Partial<Api> = {}): Api =>
     ...api,
   });
 
+/** The view the person chose last on this device: these tests read the table, the dashboard's own tests the default. */
+const VIEW_KEY = 'purlay.projects.overview.view';
+
 const visit = async (
   path = '/w/acme/projects',
   api: Api = serving(),
   locale?: 'tr',
+  view: 'table' | 'dashboard' = 'table',
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
-  const view = await renderApp(<Outlet />, {
+  localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  const rendered = await renderApp(<Outlet />, {
     path,
     api,
     ...(locale === undefined ? {} : { locale }),
   });
   await settle();
-  return view;
+  return rendered;
 };
 
 type View = Awaited<ReturnType<typeof renderApp>>;

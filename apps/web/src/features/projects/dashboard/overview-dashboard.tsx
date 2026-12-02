@@ -1,0 +1,580 @@
+/**
+ * The Overview as a dashboard (G0b, approved design v1.5): the filters, the KPI strip, This week, Needs attention beside the
+ * portfolio's health and what changed, done against scope beside the open items by status, the next fortnight, the due
+ * calendar beside the plan checks, workload and activity, stage progress; and the Weekly review in place of the grid when it is
+ * on. Every widget reads the overview's rows the screen holds and the dashboard's counts, narrowed by one set of filters kept
+ * in the address, so the Table one switch away shows the same projects.
+ *
+ * Widgets whose data arrives later say "Not tracked yet" with the milestone that brings it: Blocked (G2), Workload (G3), the
+ * activity feed (G4). Nothing is drawn from data that does not exist.
+ *
+ * A chunk of its own: only the Overview's Dashboard view asks for it.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { OverviewRow, User } from '@purlay/types';
+import { addDays } from '@purlay/types';
+import { useMembers } from '../../../data/queries';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { projectItemHref } from '../../../router/project-addresses';
+import { href } from '../../../router/routes';
+import { useRoute } from '../../../router/router-provider';
+import { useSession } from '../../session/session';
+import { useWorkspace } from '../../shell/workspace';
+import { knownPeople } from '../projects-api';
+import { useToday } from '../today';
+import { HEALTH_WORD } from '../health';
+import { useWorkCopier } from '../parts/work-toast';
+import { WorkButton } from '../parts/work-button';
+import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { Face } from '../parts/face';
+import { BurnUpWidget, DueHeat, DueTimeline, PlanChecks, StatusWidget } from './charts';
+import { DrillSheet, type OpenDrill } from './drill-sheet';
+import {
+  DUE_RANGES,
+  TREND_WEEKS,
+  joinRows,
+  type DashboardFilters,
+  type DueRange,
+  type HealthFilter,
+  type TrendWeeks,
+} from './model';
+import {
+  DashboardProvider,
+  Glyph,
+  Icon,
+  NotTracked,
+  type DashboardContextValue,
+  type WidgetId,
+  dd,
+} from './parts';
+import { Activity, Changes, NeedsAttention, PortfolioHealth, StageProgress } from './portfolio';
+import { useProjectDashboard, type Drill } from './queries';
+import { KpiStrip, ThisWeek } from './summary';
+import { WeeklyReview } from './weekly-review';
+import { DashboardSkeleton } from './skeleton';
+import { readStored, writeStored } from './stored';
+
+/** The address's words for the dashboard's state, beside the table's `health`. */
+const PARAM = {
+  health: 'health',
+  lead: 'lead',
+  type: 'type',
+  range: 'range',
+  trend: 'trend',
+  review: 'review',
+} as const;
+const HEALTH_FILTERS: readonly HealthFilter[] = ['late', 'at_risk', 'on_track', 'empty', 'done'];
+/** How long the load moment lasts before the draw-ins are switched off (spec v1.5 §5). */
+const LOAD_MOMENT_MS = 1400;
+
+const filtersIn = (
+  search: string,
+): DashboardFilters & { range: DueRange; trend: TrendWeeks; review: boolean } => {
+  const params = new URLSearchParams(search);
+  const health = params.get(PARAM.health);
+  const range = Number(params.get(PARAM.range));
+  const trend = Number(params.get(PARAM.trend));
+  return {
+    health: HEALTH_FILTERS.find((each) => each === health) ?? null,
+    lead: params.get(PARAM.lead),
+    type: params.get(PARAM.type),
+    range: DUE_RANGES.find((each) => each === range) ?? 14,
+    trend: TREND_WEEKS.find((each) => each === trend) ?? 8,
+    review: params.get(PARAM.review) === '1',
+  };
+};
+
+export interface OverviewDashboardProps {
+  readonly rows: readonly OverviewRow[];
+  /** The leads the overview names, beside the members. */
+  readonly people: readonly User[] | undefined;
+  /** To the Table, in the same filters. */
+  readonly onTable: () => void;
+}
+
+const OverviewDashboard = ({
+  rows,
+  people,
+  onTable,
+}: OverviewDashboardProps): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const { search, navigate } = useRoute();
+  const { workspace } = useWorkspace();
+  const { user } = useSession();
+  const today = useToday();
+  const since = addDays(today, -7);
+  const query = useProjectDashboard();
+  const members = useMembers(workspace.id).data;
+  const known = useMemo(
+    () => knownPeople(members, [...(people ?? []), ...(query.data?.people ?? [])]),
+    [members, people, query.data],
+  );
+  const state = filtersIn(search);
+  const filters: DashboardFilters = { health: state.health, lead: state.lead, type: state.type };
+  const joined = useMemo(() => joinRows(rows, query.data), [rows, query.data]);
+  const copy = useWorkCopier();
+
+  // The load moment: on the first answer, and on a change of the trend range; never on a filter.
+  const [anim, setAnim] = useState(false);
+  const loaded = query.data !== undefined;
+  const lastTrend = useRef<TrendWeeks | null>(null);
+  useEffect(() => {
+    if (!loaded) return;
+    if (lastTrend.current === state.trend) return;
+    lastTrend.current = state.trend;
+    setAnim(true);
+    const timer = setTimeout(() => {
+      setAnim(false);
+    }, LOAD_MOMENT_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [loaded, state.trend]);
+
+  const storeKey = `purlay.projects.review.${workspace.id}.${since}`;
+  const [notes, setNotes] = useState<Record<string, string>>(() =>
+    readStored(`${storeKey}.notes`, {}),
+  );
+  const [discussed, setDiscussed] = useState<ReadonlySet<string>>(
+    () => new Set(readStored<string[]>(`${storeKey}.discussed`, [])),
+  );
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(
+    () => new Set(readStored<string[]>(`purlay.projects.dashboard.hidden.${user.id}`, [])),
+  );
+  const [drill, setDrill] = useState<OpenDrill | null>(null);
+  const [spot, setSpot] = useState<string | null>(null);
+
+  const setParams = useCallback(
+    (change: Readonly<Record<string, string | null>>): void => {
+      const params = new URLSearchParams(search);
+      for (const [name, value] of Object.entries(change)) {
+        if (value === null) params.delete(name);
+        else params.set(name, value);
+      }
+      const path = href('projectsOverview', { slug: workspace.slug });
+      const text = params.toString();
+      navigate(text === '' ? path : `${path}?${text}`);
+    },
+    [search, navigate, workspace.slug],
+  );
+
+  const nameOf = useCallback(
+    (userId: string | null): string =>
+      userId === null
+        ? t('projects.dashboard.nobody')
+        : (known?.find((each) => each.id === userId)?.displayName ??
+          t('projects.overview.lead.former')),
+    [known, t],
+  );
+  const personOf = useCallback(
+    (userId: string | null): User | undefined =>
+      userId === null ? undefined : known?.find((each) => each.id === userId),
+    [known],
+  );
+  const closeDrill = useCallback((): void => {
+    setDrill((open) => {
+      if (open?.trigger?.isConnected === true) open.trigger.focus();
+      return null;
+    });
+  }, []);
+
+  const context: DashboardContextValue = {
+    today,
+    since,
+    filters,
+    setHealth: (health) => {
+      setParams({ [PARAM.health]: health });
+    },
+    anim,
+    rows: joined,
+    nameOf,
+    personOf,
+    openProject: (projectId) => {
+      navigate(href('project', { slug: workspace.slug, projectId }));
+    },
+    openItem: (projectId, itemId) => {
+      navigate(projectItemHref(workspace.slug, projectId, itemId));
+    },
+    openDrill: (next: Drill, count, trigger) => {
+      setDrill({ drill: next, count, trigger });
+    },
+    spotlight: (widget) => {
+      setSpot(widget);
+      document
+        .getElementById(`w-${widget}`)
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      setTimeout(() => {
+        setSpot(null);
+      }, 1600);
+    },
+    openTable: onTable,
+    startReview: () => {
+      setParams({ [PARAM.review]: '1' });
+    },
+    hide: (widget) => {
+      const next = new Set(hidden).add(widget);
+      setHidden(next);
+      writeStored(`purlay.projects.dashboard.hidden.${user.id}`, [...next]);
+    },
+    copyLink: (widget) => {
+      copy(
+        `${window.location.href.split('#')[0] ?? ''}#w-${widget}`,
+        t('projects.dashboard.widget.copied'),
+      );
+    },
+    notes,
+    discussed,
+    setNote: (projectId, note) => {
+      const next = { ...notes, [projectId]: note };
+      setNotes(next);
+      writeStored(`${storeKey}.notes`, next);
+    },
+    toggleDiscussed: (projectId) => {
+      const next = new Set(discussed);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      setDiscussed(next);
+      writeStored(`${storeKey}.discussed`, [...next]);
+    },
+    range: state.range,
+    spot,
+  };
+
+  const leads = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows)
+      if (row.leadId !== null) counts.set(row.leadId, (counts.get(row.leadId) ?? 0) + 1);
+    const collator = new Intl.Collator(locale);
+    return [...counts].toSorted((a, b) => collator.compare(nameOf(a[0]), nameOf(b[0])));
+  }, [rows, nameOf, locale]);
+  const types = useMemo(
+    () =>
+      [
+        ...new Set(
+          (query.data?.projects ?? []).flatMap((each) =>
+            each.templateName === null ? [] : [each.templateName],
+          ),
+        ),
+      ].toSorted(new Intl.Collator(locale).compare),
+    [query.data, locale],
+  );
+  const saved =
+    state.lead === user.id && state.type === null
+      ? 'mine'
+      : state.lead === null && state.type === null
+        ? 'weekly'
+        : 'custom';
+  const shown = (id: WidgetId): boolean => !hidden.has(id);
+
+  const filterBar = (
+    <div data-d="fbar" role="group" aria-label={t('projects.dashboard.filters.label')}>
+      <WorkMenu
+        label={t('projects.dashboard.filters.leadMenu')}
+        trigger={
+          <WorkButton glyph="user">
+            {t('projects.dashboard.filters.lead')}{' '}
+            <span data-d="val">
+              {state.lead === null ? t('projects.dashboard.filters.anyone') : nameOf(state.lead)}
+            </span>
+            <Icon name="chevron" />
+          </WorkButton>
+        }
+      >
+        <WorkMenuLabel>{t('projects.dashboard.filters.leadMenu')}</WorkMenuLabel>
+        <WorkMenuChoice
+          checked={state.lead === null}
+          onSelect={() => {
+            setParams({ [PARAM.lead]: null });
+          }}
+        >
+          {t('projects.dashboard.filters.anyone')}
+        </WorkMenuChoice>
+        {leads.map(([leadId, count]) => {
+          const person = personOf(leadId);
+          return (
+            <WorkMenuChoice
+              key={leadId}
+              checked={state.lead === leadId}
+              shortcut={String(count)}
+              mark={
+                person === undefined ? undefined : (
+                  <Face name={person.displayName} username={person.username} size="xs" />
+                )
+              }
+              onSelect={() => {
+                setParams({ [PARAM.lead]: leadId });
+              }}
+            >
+              {nameOf(leadId)}
+            </WorkMenuChoice>
+          );
+        })}
+      </WorkMenu>
+      <WorkMenu
+        label={t('projects.dashboard.filters.typeMenu')}
+        trigger={
+          <WorkButton glyph="folder">
+            {t('projects.dashboard.filters.type')}{' '}
+            <span data-d="val">{state.type ?? t('projects.dashboard.filters.allTypes')}</span>
+            <Icon name="chevron" />
+          </WorkButton>
+        }
+      >
+        <WorkMenuLabel>{t('projects.dashboard.filters.typeMenu')}</WorkMenuLabel>
+        <WorkMenuChoice
+          checked={state.type === null}
+          onSelect={() => {
+            setParams({ [PARAM.type]: null });
+          }}
+        >
+          {t('projects.dashboard.filters.allTypes')}
+        </WorkMenuChoice>
+        {types.map((type) => (
+          <WorkMenuChoice
+            key={type}
+            checked={state.type === type}
+            onSelect={() => {
+              setParams({ [PARAM.type]: type });
+            }}
+          >
+            {type}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenu>
+      <WorkMenu
+        label={t('projects.dashboard.filters.datesMenu')}
+        trigger={
+          <WorkButton glyph="calendar">
+            {t('projects.dashboard.filters.dates')}{' '}
+            <span data-d="val">{t('projects.dashboard.filters.next', { count: state.range })}</span>
+            <Icon name="chevron" />
+          </WorkButton>
+        }
+      >
+        <WorkMenuLabel>{t('projects.dashboard.filters.datesMenu')}</WorkMenuLabel>
+        {DUE_RANGES.map((range) => (
+          <WorkMenuChoice
+            key={range}
+            checked={state.range === range}
+            onSelect={() => {
+              setParams({ [PARAM.range]: String(range) });
+            }}
+          >
+            {t('projects.dashboard.filters.next', { count: range })}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenu>
+      {state.review ? null : (
+        <WorkMenu
+          label={t('projects.dashboard.trend.menu')}
+          trigger={
+            <WorkButton glyph="timeline">
+              {t('projects.dashboard.trend.short')}{' '}
+              <span data-d="val">{t('projects.dashboard.trend.last', { count: state.trend })}</span>
+              <Icon name="chevron" />
+            </WorkButton>
+          }
+        >
+          <WorkMenuLabel>{t('projects.dashboard.trend.menu')}</WorkMenuLabel>
+          {TREND_WEEKS.map((weeks) => (
+            <WorkMenuChoice
+              key={weeks}
+              checked={state.trend === weeks}
+              onSelect={() => {
+                setParams({ [PARAM.trend]: String(weeks) });
+              }}
+            >
+              {t('projects.dashboard.trend.last', { count: weeks })}
+            </WorkMenuChoice>
+          ))}
+          <WorkMenuSeparator />
+          <p data-d="m-note">{t('projects.dashboard.trend.note')}</p>
+        </WorkMenu>
+      )}
+      <span data-d="tb-sep" aria-hidden="true" />
+      <WorkMenu
+        label={t('projects.dashboard.saved.menu')}
+        trigger={
+          <WorkButton tier="ghost" glyph="bookmark">
+            {t('projects.dashboard.saved.view')}{' '}
+            <span data-d="val">{t(`projects.dashboard.saved.${saved}`)}</span>
+            <Icon name="chevron" />
+          </WorkButton>
+        }
+      >
+        <WorkMenuLabel>{t('projects.dashboard.saved.menu')}</WorkMenuLabel>
+        <WorkMenuChoice
+          checked={saved === 'weekly'}
+          onSelect={() => {
+            setParams({
+              [PARAM.lead]: null,
+              [PARAM.type]: null,
+              [PARAM.health]: null,
+              [PARAM.range]: null,
+            });
+          }}
+        >
+          {t('projects.dashboard.saved.weekly')}
+        </WorkMenuChoice>
+        <WorkMenuChoice
+          checked={saved === 'mine'}
+          onSelect={() => {
+            setParams({ [PARAM.lead]: user.id, [PARAM.type]: null, [PARAM.health]: null });
+          }}
+        >
+          {t('projects.dashboard.saved.mine')}
+        </WorkMenuChoice>
+        {hidden.size > 0 ? (
+          <>
+            <WorkMenuSeparator />
+            <WorkMenuChoice
+              checked={false}
+              shortcut={String(hidden.size)}
+              onSelect={() => {
+                setHidden(new Set());
+                writeStored(`purlay.projects.dashboard.hidden.${user.id}`, []);
+              }}
+            >
+              {t('projects.dashboard.saved.showHidden')}
+            </WorkMenuChoice>
+          </>
+        ) : null}
+      </WorkMenu>
+      {filters.health === null ? null : (
+        <span data-d="fchip">
+          <Glyph health={filters.health} />
+          {t('projects.dashboard.filters.only', {
+            health:
+              filters.health === 'empty'
+                ? t('projects.health.empty')
+                : t(HEALTH_WORD[filters.health]),
+          })}
+          <button
+            type="button"
+            aria-label={t('projects.dashboard.filters.everyHealth')}
+            onClick={() => {
+              setParams({ [PARAM.health]: null });
+            }}
+          >
+            <Icon name="close" />
+          </button>
+        </span>
+      )}
+      {state.lead === null && state.type === null ? null : (
+        <WorkButton
+          tier="ghost"
+          height="small"
+          onClick={() => {
+            setParams({ [PARAM.lead]: null, [PARAM.type]: null });
+          }}
+        >
+          {t('projects.dashboard.filters.clear')}
+        </WorkButton>
+      )}
+    </div>
+  );
+
+  let body: React.ReactNode;
+  if (query.isPending) {
+    body = <DashboardSkeleton />;
+  } else if (state.lead !== null && !rows.some((row) => row.leadId === state.lead)) {
+    body = (
+      <div data-d="w top">
+        <div data-d="calm">
+          <span data-d="art">
+            <Icon name="user" />
+          </span>
+          <div>
+            <h4>{t('projects.dashboard.leadsNone', { name: nameOf(state.lead) })}</h4>
+            <p>{t('projects.dashboard.leadsNoneBody')}</p>
+            <WorkButton
+              tier="primary"
+              height="control"
+              onClick={() => {
+                setParams({ [PARAM.lead]: null, [PARAM.type]: null });
+              }}
+            >
+              {t('projects.dashboard.filters.clear')}
+            </WorkButton>
+          </div>
+        </div>
+      </div>
+    );
+  } else if (state.review) {
+    body = <WeeklyReview range={state.range} />;
+  } else {
+    body = (
+      <>
+        {query.isError ? (
+          <div data-d="stale" role="status">
+            <Icon name="alert" />
+            {t('projects.dashboard.error')}
+            <WorkButton
+              height="small"
+              glyph="refresh"
+              onClick={() => {
+                void query.refetch();
+              }}
+            >
+              {t('common.retry')}
+            </WorkButton>
+          </div>
+        ) : null}
+        <KpiStrip onOverdue={onTable} />
+        <div data-d="dgrid">
+          {shown('week') ? <ThisWeek /> : null}
+          {shown('att') ? <NeedsAttention /> : null}
+          <div data-d="w-stack">
+            {shown('health') ? <PortfolioHealth /> : null}
+            {shown('chg') ? <Changes /> : null}
+            {shown('blk') ? (
+              <NotTracked
+                id="blk"
+                title={t('projects.dashboard.blk.title')}
+                milestone="G2"
+                body={t('projects.dashboard.blk.body')}
+              />
+            ) : null}
+          </div>
+          {shown('burn') ? (
+            <BurnUpWidget
+              weeks={state.trend}
+              onWeeks={(weeks) => {
+                setParams({ [PARAM.trend]: String(weeks) });
+              }}
+            />
+          ) : null}
+          <div data-d="w-stack solo">{shown('status') ? <StatusWidget /> : null}</div>
+          {shown('due') ? <DueTimeline range={state.range} /> : null}
+          {shown('heat') ? (
+            <DueHeat selected={drill?.drill.kind === 'due' ? drill.drill.due : null} />
+          ) : null}
+          <div data-d="w-stack solo">{shown('plan') ? <PlanChecks /> : null}</div>
+          {shown('load') ? (
+            <NotTracked
+              id="load"
+              span="s7"
+              title={t('projects.dashboard.load.title')}
+              milestone="G3"
+              body={t('projects.dashboard.load.body')}
+            />
+          ) : null}
+          {shown('act') ? <Activity /> : null}
+          {shown('stage') ? <StageProgress /> : null}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <DashboardProvider value={context}>
+      <div className="work-dash" data-d={dd('dash', anim && 'anim', state.review && 'weekly')}>
+        {filterBar}
+        {body}
+        <DrillSheet open={drill} onClose={closeDrill} />
+      </div>
+    </DashboardProvider>
+  );
+};
+
+export default OverviewDashboard;

@@ -1,9 +1,11 @@
 /**
- * `/w/:slug/projects` — the Overview (design §6.5), the module's front door: which projects are late, which are at risk and
- * why, in the table (`overview-table.tsx`, its own chunk), against the viewer's own day, and the line to the items with no
- * project. With no project in use, the overview's empty state.
+ * `/w/:slug/projects` — the Overview (design §6.5, G0b), the module's front door: how the projects are doing, at a glance. It
+ * opens as the dashboard (`dashboard/overview-dashboard.tsx`, the approved v1.5); the grouped table (`overview-table.tsx`) is
+ * one switch away, *Dashboard | Table*, in the address (`view=table`) and remembered for the person on this device. Both read
+ * the overview against the viewer's own day, with one set of filters. With no project in use, the overview's empty state.
  */
 import { lazy, Suspense, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useMembers } from '../../data/queries';
 import { itemInSearch, projectInSearch } from '../../router/project-addresses';
@@ -27,14 +29,49 @@ import { WorkButton, workButtonClasses } from './parts/work-button';
 /** New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button. */
 const workButtonLinkClasses = workButtonClasses('primary');
 import { WorkGlyph } from './parts/work-glyph';
+import { segmentLook } from './parts/density-switch';
 import { PageHead, WorkPage, pageTitleClasses } from './parts/work-page';
+import { readStored, writeStored } from './dashboard/stored';
+import { cn } from '../../ui/cn';
 import { useToday } from './today';
 import { shortDay } from './health-words';
+import { weekdayDay } from './dashboard/days';
+import { addDays } from '@purlay/types';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
 // Its own chunk: only the Overview with projects in use asks for it.
 const OverviewTable = lazy(() => import('./overview-table'));
+// Its own chunk: only the Overview's Dashboard view asks for it.
+const OverviewDashboard = lazy(() => import('./dashboard/overview-dashboard'));
+
+type OverviewView = 'dashboard' | 'table';
+const VIEW_PARAM = 'view';
+const REVIEW_PARAM = 'review';
+const VIEW_KEY = 'purlay.projects.overview.view';
+
+/** The view the address names, else the one the person chose last on this device, else the dashboard. */
+const viewIn = (search: string): OverviewView => {
+  const named = new URLSearchParams(search).get(VIEW_PARAM);
+  if (named === 'table' || named === 'dashboard') return named;
+  return readStored<OverviewView>(VIEW_KEY, 'dashboard') === 'table' ? 'table' : 'dashboard';
+};
+
+/** A change of view as one movement: each project's name flies to its place, the rest crossfades; at once when motion is reduced. */
+const morph = (update: () => void): void => {
+  const reduced =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const viewing = document as Document & {
+    startViewTransition?: (this: Document, callback: () => void) => unknown;
+  };
+  if (reduced || typeof viewing.startViewTransition !== 'function') {
+    update();
+    return;
+  }
+  viewing.startViewTransition(() => {
+    flushSync(update);
+  });
+};
 // Its own chunk, as on No project: only an address that opens an item in a project asks for it.
 const OpenedItem = lazy(() => import('./opened-item'));
 
@@ -58,7 +95,7 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
 };
 
 export const OverviewScreen = (): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t, locale, format } = useI18n();
   const { search, navigate } = useRoute();
   const { workspace } = useWorkspace();
   const opened = projectInSearch(search);
@@ -115,6 +152,33 @@ export const OverviewScreen = (): React.JSX.Element => {
     }
     document.getElementById(ARCHIVED_TOGGLE_ID)?.focus();
   };
+
+  const view = viewIn(search);
+  const review = new URLSearchParams(search).get(REVIEW_PARAM) === '1';
+  const goTo = (params: URLSearchParams): void => {
+    const path = href('projectsOverview', { slug: workspace.slug });
+    const query = params.toString();
+    navigate(query === '' ? path : `${path}?${query}`);
+  };
+  const setView = (next: OverviewView): void => {
+    writeStored(VIEW_KEY, next);
+    const params = new URLSearchParams(search);
+    params.set(VIEW_PARAM, next);
+    params.delete(REVIEW_PARAM);
+    morph(() => {
+      goTo(params);
+    });
+    requestAnimationFrame(() => document.getElementById(`overview-view-${next}`)?.focus());
+  };
+  const setReview = (on: boolean): void => {
+    const params = new URLSearchParams(search);
+    if (on) params.set(REVIEW_PARAM, '1');
+    else params.delete(REVIEW_PARAM);
+    goTo(params);
+  };
+  const checkedAt =
+    overview.dataUpdatedAt === 0 ? null : format.clock(new Date(overview.dataUpdatedAt));
+  const activeCount = rows.filter((row) => row.health !== 'done').length;
 
   let body: React.JSX.Element;
   if (overview.isPending) {
@@ -177,12 +241,24 @@ export const OverviewScreen = (): React.JSX.Element => {
         <Suspense
           fallback={<SkeletonRows label={t('projects.overview.loading')} className="mt-6" />}
         >
-          <OverviewTable
-            rows={rows}
-            openedId={markedProject}
-            // The item takes focus when one is opened; the project's row is only marked beside it.
-            focusOpened={openedItem === null}
-          />
+          {view === 'table' && !review ? (
+            <OverviewTable
+              rows={rows}
+              openedId={markedProject}
+              // The item takes focus when one is opened; the project's row is only marked beside it.
+              focusOpened={openedItem === null}
+            />
+          ) : (
+            <div className="mt-5">
+              <OverviewDashboard
+                rows={rows}
+                people={overview.data.people}
+                onTable={() => {
+                  setView('table');
+                }}
+              />
+            </div>
+          )}
         </Suspense>
         {archivedCount === undefined || archivedCount === 0 ? null : (
           <p className="mt-6 flex items-center gap-2 text-control font-normal text-ink-tertiary">
@@ -214,7 +290,58 @@ export const OverviewScreen = (): React.JSX.Element => {
       <PageHead
         actions={
           <>
-            <DensitySwitch className="max-phone:hidden" />
+            {rows.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={review}
+                  data-d="switch"
+                  className="work-dash-switch"
+                  onClick={() => {
+                    setReview(!review);
+                  }}
+                >
+                  <span data-d="track" aria-hidden="true" />
+                  {t('projects.dashboard.head.review')}
+                </button>
+                <div
+                  role="tablist"
+                  aria-label={t('projects.dashboard.head.views')}
+                  className="inline-flex shrink-0 rounded-primary bg-surface-well p-0-5"
+                >
+                  {(['dashboard', 'table'] as const).map((each) => (
+                    <button
+                      key={each}
+                      id={`overview-view-${each}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={view === each && !review}
+                      tabIndex={view === each ? 0 : -1}
+                      onClick={() => {
+                        if (review) setReview(false);
+                        if (view !== each) setView(each);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                        event.preventDefault();
+                        setView(each === 'dashboard' ? 'table' : 'dashboard');
+                      }}
+                      className={cn(
+                        segmentLook(view === each && !review, 'control'),
+                        'max-phone:h-10',
+                      )}
+                    >
+                      <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
+                      {each === 'dashboard'
+                        ? t('projects.dashboard.head.dashboard')
+                        : t('projects.dashboard.head.table')}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+            {view === 'table' && !review ? <DensitySwitch className="max-phone:hidden" /> : null}
             {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
             {canEdit && (
               <Link
@@ -230,14 +357,26 @@ export const OverviewScreen = (): React.JSX.Element => {
         }
       >
         <h1 ref={heading} tabIndex={-1} className={pageTitleClasses}>
-          {t('projects.overview.title')}
+          {review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title')}
         </h1>
         {rows.length > 0 && (
           // Pretty wrapping: a phone never leaves the day's number alone on the last line (G0a audit B6).
           <div className="mt-1 text-control font-normal text-pretty text-ink-tertiary">
-            {t('projects.overview.week', { count: rows.length, date: shortDay(locale, monday) })}
+            {view === 'table' && !review
+              ? t('projects.dashboard.head.tableLine', { count: rows.length })
+              : t('projects.dashboard.head.line', {
+                  count: activeCount,
+                  date: shortDay(locale, monday),
+                  since: weekdayDay(locale, addDays(today, -7)),
+                })}
           </div>
         )}
+        {rows.length > 0 && checkedAt !== null ? (
+          <div className="mt-0-5 flex items-center gap-1 text-nav-count text-ink-tertiary">
+            <WorkGlyph name="clock" size="xs" />
+            {t('projects.dashboard.head.asOf', { time: checkedAt })}
+          </div>
+        ) : null}
       </PageHead>
       {body}
     </WorkPage>

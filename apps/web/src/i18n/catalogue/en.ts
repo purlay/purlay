@@ -12,6 +12,7 @@
  * placeholder `{count}`.
  */
 import type { Message } from '../types';
+import { dashboardEn } from './dashboard-en';
 
 export const en = {
   'settings.directory.nav': 'Company directory',
@@ -4830,4 +4831,5 @@ export const en = {
   'failure.channelGroupLimit': 'Remove a channel group before adding another.',
   'channelGroups.save': 'Save group',
   'channelGroups.section': 'Channel group: {name}',
+  ...dashboardEn,
 } as const satisfies Record<string, Message>;

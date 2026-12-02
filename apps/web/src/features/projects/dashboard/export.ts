@@ -52,9 +52,39 @@ export const summaryText = (rows: readonly ExportRow[], words: ExportWords): str
   return `${words.title}\n\n${lines.join('\n\n')}\n`;
 };
 
+/** What Markdown reads as markup anywhere in a line: a link, emphasis, code, a tag, a heading mark, a table cell. */
+const MARKUP = /[\\`*_[\]()<>#|~!]/g;
+
+/** One line of text a person wrote, as text: its markup escaped, and a list mark or a number at its start too. */
+const textLine = (line: string): string =>
+  line
+    .replace(MARKUP, '\\$&')
+    .replace(/^(\s*)([-+])/, '$1\\$2')
+    .replace(/^(\s*\d+)\./, '$1\\.');
+
+/** Text for a bullet: each of its lines escaped, a line break kept inside the bullet (a hard break, indented under it). */
+const mdText = (text: string): string => text.split(/\r\n|\r|\n/).map(textLine).join('  \n  ');
+
+/** Text for a heading, which is one line: its breaks become spaces. */
+const mdLine = (text: string): string => textLine(text.replace(/[\r\n]+/g, ' '));
+
+/** A row with every text a person wrote made safe for Markdown (CWE-79 where the file is rendered: no live link, no tag). */
+const mdRow = (row: ExportRow): ExportRow => ({
+  ...row,
+  health: mdLine(row.health),
+  project: mdLine(row.project),
+  lead: mdText(row.lead),
+  due: mdText(row.due),
+  stage: mdText(row.stage),
+  why: mdText(row.why),
+  start: mdText(row.start),
+  note: mdText(row.note),
+});
+
 export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): string => {
   const need = rows
     .filter((row) => row.needsMeeting)
+    .map(mdRow)
     .map((row) =>
       [
         `## ${row.health}: ${row.project}`,
@@ -68,7 +98,8 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
       ].join('\n'),
     )
     .join('\n');
-  const list = (items: readonly string[]): string => items.map((item) => `- ${item}`).join('\n');
+  const list = (items: readonly string[]): string =>
+    items.map((item) => `- ${mdText(item)}`).join('\n');
   return [
     `# ${words.title}`,
     '',

@@ -100,3 +100,25 @@ describe('the summary and the Markdown', () => {
     expect(exportMarkdown(rows, WORDS)).toContain('## Late: Yeni şube açılışı');
   });
 });
+
+describe('the Markdown file', () => {
+  test('text a person wrote is text: no live link, no heading, no list broken by a line break', () => {
+    const md = exportMarkdown(
+      [
+        row({
+          project: '# Ofis [taşıma](http://evil.example)',
+          lead: '*Ayşe*',
+          note: 'first line\n- not a bullet\n<img src=x onerror=alert(1)>',
+        }),
+      ],
+      { ...WORDS, changes: ['[x](http://evil.example): became late'] },
+    );
+    expect(md).not.toContain('](http');
+    expect(md).toContain('## Late: \\# Ofis \\[taşıma\\]\\(http://evil.example\\)');
+    expect(md).toContain('Lead: \\*Ayşe\\*');
+    expect(md).not.toMatch(/(^|[^\\])<img/);
+    // The note's lines stay inside its bullet: each is indented under it, and none starts a list of its own.
+    expect(md).toContain('- Note: first line  \n  \\- not a bullet  \n  \\<img');
+    expect(md).not.toMatch(/^- not a bullet/m);
+  });
+});

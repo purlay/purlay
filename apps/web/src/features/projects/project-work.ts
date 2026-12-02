@@ -53,6 +53,25 @@ export const useWorkRights = (
   return useMemo(() => ({ edit, containers: edit && leads }), [edit, leads]);
 };
 
+/**
+ * Whether Delete project is offered: to the one who made it, its lead, and the workspace's owners and admins, the rule the
+ * server holds (`projects.ts`, `mayDelete`); anyone else is not shown it, as an item's Delete is not.
+ */
+export const useCanDeleteProject = (
+  project: Pick<ProjectDetail, 'createdBy' | 'leadId'>,
+): boolean => {
+  const { role } = useWorkspace();
+  const { user } = useSession();
+  const member = useCanEditProjects();
+  return (
+    member &&
+    (role === 'owner' ||
+      role === 'admin' ||
+      project.createdBy === user.id ||
+      project.leadId === user.id)
+  );
+};
+
 /** The types a new item may take: no container at all for one who may not add one, and only at the project's top. */
 export const typesToAdd = (project: ProjectDetail, rights: WorkRights): ProjectDetail['types'] =>
   rights.edit ? project.types.filter((type) => !type.contains || rights.containers) : [];

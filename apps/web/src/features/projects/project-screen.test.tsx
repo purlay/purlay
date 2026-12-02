@@ -1081,8 +1081,27 @@ describe('the project’s menu', () => {
     const ask = await world.view.findByRole('dialog', { name: 'Delete this project?' });
     await person().click(within(ask).getByRole('button', { name: 'Delete project' }));
     await settle();
-    expect(await world.view.findByText(/^The project was not deleted\./)).toBeDefined();
+    // A refusal of the person's right says so, never that the project is gone while it is on the screen (G0a B1).
+    expect(
+      await world.view.findByText(
+        'The project was not deleted. You don’t have permission to do this here.',
+      ),
+    ).toBeDefined();
     await leave(world);
+  });
+
+  test('a member who neither made nor leads the project is not offered its delete; one who made it is (G0a B1)', async () => {
+    const theirs = await open({ role: 'member', project: { ...PROJECT, createdBy: IDS.alice } });
+    await person().click(within(theirs.main()).getByRole('button', { name: 'Project actions' }));
+    expect(await theirs.view.findByRole('menuitem', { name: 'Archive' })).toBeDefined();
+    expect(theirs.view.queryByRole('menuitem', { name: 'Delete project' })).toBeNull();
+    await person().keyboard('{Escape}');
+    await leave(theirs);
+    const mine = await open({ role: 'member' });
+    await person().click(within(mine.main()).getByRole('button', { name: 'Project actions' }));
+    expect(await mine.view.findByRole('menuitem', { name: 'Delete project' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await leave(mine);
   });
 
   test('an archived project says so, offers to bring it back, and adds nothing', async () => {

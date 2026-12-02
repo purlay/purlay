@@ -65,10 +65,16 @@ import {
   refusalLines,
   stageType,
   typesToAdd,
+  useCanDeleteProject,
   useProject,
   useWorkRights,
 } from './project-work';
-import { knownPeople, useCanEditProjects, useProjectsApi } from './projects-api';
+import {
+  knownPeople,
+  useCanEditProjects,
+  useDescribeWorkFailure,
+  useProjectsApi,
+} from './projects-api';
 import { useToday } from './today';
 import { titleProblem } from './work-item-text';
 import {
@@ -154,9 +160,11 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
   const client = useQueryClient();
   const { navigate } = useRoute();
   const { show } = useWorkToast();
-  const describe = useDescribeFailure();
+  // A refusal here is of the person's right, said as one, never as the project being gone while it is on the screen.
+  const describe = useDescribeWorkFailure();
   const [asking, setAsking] = useState(false);
   const canEdit = useCanEditProjects();
+  const canDelete = useCanDeleteProject(project);
   const archived = project.archivedAt !== null;
   const top = items.filter((item) => item.depth === 1).length;
   const below = items.length - top;
@@ -192,15 +200,17 @@ const ProjectHeader = ({ project, items, members, onEdit }: HeaderProps): React.
               >
                 {t(archived ? 'projects.work.unarchive' : 'projects.work.archive')}
               </WorkMenuItem>
-              <WorkMenuItem
-                glyph="trash"
-                danger
-                onSelect={() => {
-                  setAsking(true);
-                }}
-              >
-                {t('projects.work.delete')}
-              </WorkMenuItem>
+              {canDelete && (
+                <WorkMenuItem
+                  glyph="trash"
+                  danger
+                  onSelect={() => {
+                    setAsking(true);
+                  }}
+                >
+                  {t('projects.work.delete')}
+                </WorkMenuItem>
+              )}
             </>
           )
         }

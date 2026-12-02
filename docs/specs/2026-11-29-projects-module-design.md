@@ -1656,6 +1656,31 @@ the grouped table of §6.5 stays as its **Table** view, one switch away (*Dashbo
 - This brings forward the first draft's "portfolio" work: the meeting view becomes the Weekly review, workload's numbers a
   widget; the Workload screen and the portfolio timeline stay with the planning views.
 
+**Amended 2026-12-02: G0b as built** (approved design v1.5, its G0b mode; the fix pass after its audits).
+
+- **The read.** Not `project-overview?detail=dashboard`: a read of its own, `GET project-dashboard?today=&zone=` (`ProjectDashboard`,
+  weak content `ETag`, `304` with no body), beside the overview's rows the screen already holds, and `GET project-dashboard/items`
+  for the lists behind its numbers, keyset pages of 200. Each project names its shipped template by key (`templateId`), so the
+  Type filter is one entry a template in either language. No migration. Timed by `budget-latency` and on §6.23's volume world.
+- **The widgets, and what G0b draws in each.** KPI strip (Active, Late, At risk, On track, Done this month, Overdue items live;
+  Blocked items *Not tracked yet*, G2; deltas *No history yet*). This week (finished, the moves the dates show, who has overdue
+  items, what is due next, Export). Needs attention (worst first, the Why, stage, Start with). Portfolio health (a ring of the
+  active projects: late, at risk, on track and no work yet, which add up to its centre and to Active; Done beside it, not
+  active). Changed in the last 7 days (became late, finished). Blocked (*Not tracked yet*, G2). Items done against scope (a
+  burn-up, approximate from creation and finish dates; its pace is always the last four weeks', whatever range is drawn, and no
+  projection is drawn when one week holds most of what finished). Open items by status. Due in the next 7/14 days. Items due,
+  next 6 weeks (a calendar, with Overdue now and No due date). Plan checks. Workload (*Not tracked yet*, G3). Finished and recent
+  activity (the feed *Not tracked yet*, G4). Stage progress. A drill list behind every number, whose per-project counts come
+  from the answer, never from the pages read.
+- **Freshness.** Both reads are asked again whenever the window takes the focus back (a `304` while nothing changed).
+- **Motion.** One load moment (≤ 1 s, UX §9's exception), once a session, never on a return from the Table, a filter or a
+  refetch; a change of the trend range redraws the burn-up alone.
+- **Table.** §6.5's table, one switch away: Project, Progress, Health and why, Lead and Due by default, Open items in a Columns
+  menu kept per person; comfortable rows, Compact that works; group heads that show each project's progress. The dashboard's
+  Overdue tile opens it on "With overdue items", without making it the remembered view.
+- **Kept on the device for now:** the Weekly review's notes and Discussed, said as such on the screen; on the server is the owner's
+  call (a task of its own).
+
 ## 7. Migration of existing issues
 
 **Shape.** **Call: the `issues` table is renamed in place, not copied.** A copy would leave a second table of personal data

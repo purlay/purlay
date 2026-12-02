@@ -8,6 +8,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  STAGED_DELIVERY_STAGE_DUE_DAYS,
   PROJECT_KEY_PATTERN,
   PROJECT_NAME_MAX,
   projectKeyFrom,
@@ -33,6 +34,7 @@ import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
 import { useProjectOverview } from './overview-query';
 import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
+import { shortDay } from './health-words';
 import { useToday } from './today';
 import { characters, titleProblem } from './work-item-text';
 
@@ -121,6 +123,10 @@ export const nameReason = (t: Translate, name: string, tried: boolean): string |
 };
 
 type FieldName = 'name' | 'key' | 'leadId' | 'startsOn' | 'dueOn' | 'templateId';
+
+/** The day `days` after `day`, both ISO dates, counted in whole UTC days so no clock change moves it. */
+const dayAfter = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** A template as a radio card: its drawing, its name, its line; the chosen one edged in the accent, with a tick. */
 const TemplateCard = ({
@@ -239,7 +245,7 @@ export const LeadPicker = ({
 };
 
 const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
   const today = useToday();
@@ -284,6 +290,15 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
     start !== '' && due !== '' && due < start ? t('projects.newProject.dueBeforeStart') : null;
   const ready = nameReason(t, name, true) === null && keySaid === null && datesSaid === null;
   const chosen = TEMPLATES.find((each) => each.id === template) ?? TEMPLATES[0];
+  // Staged delivery's stages fall due at fixed days from the start: said before the project is made when some would fall after
+  // its due date, silently past it otherwise, the project green while its plan cannot be met (G0c UX-H3).
+  const lateStages =
+    template !== 'staged-delivery' || start === '' || due === '' || datesSaid !== null
+      ? []
+      : STAGED_DELIVERY_STAGE_DUE_DAYS.map((days) => dayAfter(start, days)).filter(
+          (stageDue) => stageDue > due,
+        );
+  const lastLate = lateStages.at(-1);
 
   const create = (): void => {
     setTried(true);
@@ -466,6 +481,18 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
             ) : null}
           </div>
         </div>
+        {lastLate === undefined ? null : (
+          <p
+            role="status"
+            className="mt-4 flex items-start gap-2 rounded-lg bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink"
+          >
+            <WorkGlyph name="calendar" size="sm" className="mt-hair shrink-0" />
+            {t('projects.newProject.stagesAfterDue', {
+              count: lateStages.length,
+              date: shortDay(locale, lastLate),
+            })}
+          </p>
+        )}
         {refused !== null &&
           refused.field !== 'name' &&
           refused.field !== 'key' &&

@@ -141,6 +141,24 @@ describe('the New project dialog', () => {
     expect(create.hasAttribute('disabled')).toBe(true);
   });
 
+  test('says when Staged delivery’s stages would fall after the due date, and how many (G0c UX-H3)', async () => {
+    const view = await open();
+    const dialog = within(dialogOf(view));
+    await person().clear(dialog.getByLabelText('Start'));
+    await person().type(dialog.getByLabelText('Start'), '2026-12-02');
+    await person().clear(dialog.getByLabelText('Due'));
+    await person().type(dialog.getByLabelText('Due'), '2027-02-15');
+    // Stages fall due 14, 42, 70, 84 and 98 days from the start: Feb 24 and Mar 10 pass Feb 15.
+    expect(
+      dialog.getByText(
+        '2 stages would be due after the project’s due date, the last on Mar 10. Move the due date, or the stages’ dates once it is made.',
+      ),
+    ).toBeDefined();
+    await person().clear(dialog.getByLabelText('Due'));
+    await person().type(dialog.getByLabelText('Due'), '2027-03-10');
+    expect(dialog.queryByText(/would be due after the project’s due date/)).toBeNull();
+  });
+
   test('sends the template, the name and the lead; the key only when the person wrote it', async () => {
     const asked: CreateProjectRequest[] = [];
     const view = await open(asked);

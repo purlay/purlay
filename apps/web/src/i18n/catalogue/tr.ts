@@ -2512,6 +2512,10 @@ export const tr = {
   'projects.newProject.keyTaken':
     'Bu çalışma alanındaki başka bir projenin anahtarı bu: başka bir anahtar seçin.',
   'projects.newProject.you': '(siz)',
+  'projects.newProject.stagesAfterDue': {
+    other:
+      '{count} aşama projenin son tarihinden sonraya düşüyor, sonuncusu {date}. Son tarihi kaydırın ya da proje açılınca aşamaların tarihlerini değiştirin.',
+  },
   'projects.newProject.stagesNote':
     'Aşama tarihleri başlangıçtan sayılır: 2., 6., 10., 12. ve 14. hafta.',
   'projects.template.creates.stages': { other: '{count} aşama oluşturur:' },

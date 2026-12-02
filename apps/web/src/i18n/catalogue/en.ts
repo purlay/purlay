@@ -2554,6 +2554,11 @@ export const en = {
   'projects.newProject.keyInvalid': 'A key is 2 to 10 capital letters or digits, a letter first.',
   'projects.newProject.keyTaken': 'Another project of this workspace has this key: choose another.',
   'projects.newProject.you': '(you)',
+  'projects.newProject.stagesAfterDue': {
+    one: '{count} stage would be due after the project’s due date, on {date}. Move the due date, or the stage’s date once it is made.',
+    other:
+      '{count} stages would be due after the project’s due date, the last on {date}. Move the due date, or the stages’ dates once it is made.',
+  },
   'projects.newProject.stagesNote': 'Stage dates count from the start: 2, 6, 10, 12 and 14 weeks.',
   'projects.template.creates.stages': {
     one: 'Creates {count} stage:',

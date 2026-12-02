@@ -38,6 +38,13 @@ export const TEMPLATE_ITEMS_MAX = 300;
 /** A template's definition, in octets of its JSON. */
 export const TEMPLATE_DEFINITION_MAX_BYTES = 65_536;
 
+/**
+ * Staged delivery's five stages fall due this many days after the project's start (2, 6, 10, 12 and 14 weeks), each starting
+ * where the one before is due: the shipped template's dates (`shipped-templates.ts`), and what New project checks against the
+ * due date before a project is made (G0c UX-H3).
+ */
+export const STAGED_DELIVERY_STAGE_DUE_DAYS = [14, 42, 70, 84, 98] as const;
+
 /** The longest title of a work item: one line, as a list shows it. */
 export const WORK_ITEM_TITLE_MAX = 200;
 /** The longest body, in characters: text as long as a long message. */

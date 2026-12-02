@@ -3,7 +3,7 @@
  * from one has its type and status names in the words of the one who made it. Generic by design: nothing in them names a
  * company, an industry or a way of working that is not everyone's.
  */
-import type { PushLocale } from '@purlay/types';
+import { STAGED_DELIVERY_STAGE_DUE_DAYS, type PushLocale } from '@purlay/types';
 import type { CopiedDefinition } from './template-copy';
 
 export interface ShippedTemplate {
@@ -108,6 +108,9 @@ const SOFTWARE_TEAM: ShippedTemplate = {
 };
 
 /** Work delivered in stages, each a gate its lead signs off: five of them, dated from the project's start. */
+/** The stages' days from the start, shared with New project's check against the due date. */
+const STAGE_DUE = STAGED_DELIVERY_STAGE_DUE_DAYS;
+
 const STAGED_DELIVERY: ShippedTemplate = {
   id: 'staged-delivery',
   name: { en: 'Staged delivery', tr: 'Aşamalı teslim' },
@@ -162,30 +165,35 @@ const STAGED_DELIVERY: ShippedTemplate = {
     ],
     // Due 14, 42, 70, 84 and 98 days from the start; each stage starts where the one before is due.
     items: [
-      { key: 'plan', title: { en: 'Plan', tr: 'Planlama' }, startOffsetDays: 0, dueOffsetDays: 14 },
+      {
+        key: 'plan',
+        title: { en: 'Plan', tr: 'Planlama' },
+        startOffsetDays: 0,
+        dueOffsetDays: STAGE_DUE[0],
+      },
       {
         key: 'prepare',
         title: { en: 'Prepare', tr: 'Hazırlık' },
-        startOffsetDays: 14,
-        dueOffsetDays: 42,
+        startOffsetDays: STAGE_DUE[0],
+        dueOffsetDays: STAGE_DUE[1],
       },
       {
         key: 'trial',
         title: { en: 'Trial', tr: 'Deneme' },
-        startOffsetDays: 42,
-        dueOffsetDays: 70,
+        startOffsetDays: STAGE_DUE[1],
+        dueOffsetDays: STAGE_DUE[2],
       },
       {
         key: 'approval',
         title: { en: 'Approval', tr: 'Onay' },
-        startOffsetDays: 70,
-        dueOffsetDays: 84,
+        startOffsetDays: STAGE_DUE[2],
+        dueOffsetDays: STAGE_DUE[3],
       },
       {
         key: 'handover',
         title: { en: 'Handover', tr: 'Teslim' },
-        startOffsetDays: 84,
-        dueOffsetDays: 98,
+        startOffsetDays: STAGE_DUE[3],
+        dueOffsetDays: STAGE_DUE[4],
       },
     ].map((stage) => ({ ...stage, typeKey: 'stage' })),
   },

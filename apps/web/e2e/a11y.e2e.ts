@@ -182,7 +182,8 @@ test.describe('the projects screens', () => {
 
   test('the Overview', async ({ page, signIn, api, tenant, expectNoAxe }) => {
     const { name } = await aProject({ signIn, api, tenant });
-    await page.goto(`/w/${tenant.slug}/projects`);
+    // The table, one switch from the dashboard the Overview opens as (the dashboard's own sweep is in the AA tests).
+    await page.goto(`/w/${tenant.slug}/projects?view=table`);
     await shellReady(page);
     await expect(
       page.getByRole('main').locator('[data-project-row]', { hasText: name }),

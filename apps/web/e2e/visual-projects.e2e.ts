@@ -1,6 +1,6 @@
 /**
  * The projects' screens photographed as the approved design draws them (2026-11-30), in the light and the dark theme: the
- * Overview, a project's List, its Board, an item's panel over the List, and the New project dialog.
+ * Overview (its table and its dashboard), a project's List, its Board, an item's panel over the List, and the New project dialog.
  *
  * A picture must hold only what the test put there, so each test is a newcomer with a fixed name (`nameAs`) in a workspace
  * of their own, with one project of fixed words and no date that moves with the day (`populate`); the one line that does —
@@ -73,6 +73,33 @@ test.describe('the projects screens, photographed', () => {
     await still(page);
     // The week the Overview is read in moves with the day, the time its health was read with the clock.
     await snap(main, 'overview.png', [main.locator('h1 + div'), main.getByText(/^Health as of/)]);
+  });
+
+  test('the Overview’s dashboard', async ({ newcomer, world }) => {
+    const { page, slug } = await aWorld(newcomer, world.database, 'ayse-dashboard');
+    await page.goto(`/w/${slug}/projects?view=dashboard`);
+    const main = page.getByRole('main');
+    await expect(main.locator('#w-att')).toContainText(PROJECT);
+    await expect(main.locator('[data-d~="burn-fig"] svg')).toBeVisible();
+    await still(page);
+    // What moves with the day is masked: the week's dates, the clock, every date a widget prints, and the charts drawn along
+    // the calendar (the burn-up's axis, the fortnight, the six weeks). The rest — the strip, the hero, the ring, the status,
+    // the plan checks, the cards' frames and the layout — is the picture.
+    await snap(main, 'dashboard.png', [
+      main.locator('h1 + div'),
+      main.getByText(/^Health as of/),
+      main.locator('[data-d~="w-sub"]'),
+      main.locator('time'),
+      main.locator('[data-d~="att-next"]'),
+      main.locator('[data-d~="st-sub"]'),
+      main.locator('[data-d~="fig"]'),
+      main.locator('[data-d~="wk-next"]'),
+      main.locator('[data-d~="burn-fig"]'),
+      main.locator('#w-due'),
+      main.locator('[data-d~="heat"]'),
+      main.locator('#w-stage [data-d~="sp-cur"]'),
+      main.locator('[data-d~="pc-list"]'),
+    ]);
   });
 
   test('a project’s List', async ({ newcomer, world }) => {

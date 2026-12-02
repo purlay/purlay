@@ -487,12 +487,16 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       show({
         glyph: 'check',
         message: t('projects.board.movedTo', { key, status: to.name }),
+        // One toast a card: a later move takes the earlier one's place, so no Undo says one move and takes back two (G0a B3).
+        tag: `move:${item.id}`,
         ...(was === undefined
           ? {}
           : {
               actionLabel: t('projects.board.undo'),
               onAction: (): void => {
                 const now = latestItems.current.find((each) => each.id === item.id) ?? item;
+                // Moved on since, from elsewhere: this Undo no longer says where the card is, so it takes nothing back.
+                if (now.statusId !== to.id) return;
                 work.change(
                   { ...now, statusId: to.id, state: to.category },
                   { statusId: was.id, state: was.category },

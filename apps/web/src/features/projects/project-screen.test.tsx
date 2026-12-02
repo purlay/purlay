@@ -1009,6 +1009,30 @@ describe('the toolbar', () => {
 });
 
 describe('the Board', () => {
+  test('a card moved twice keeps one toast, saying its last move, whose Undo takes back that move alone (G0a B3)', async () => {
+    const world = await open({ path: '?view=board' });
+    const focusCard = (): void => {
+      act(() => {
+        within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' }).focus();
+      });
+    };
+    focusCard();
+    await person().keyboard('2');
+    await settle();
+    expect(await world.view.findByText('Moved IZM-6 to In progress')).toBeDefined();
+    focusCard();
+    await person().keyboard('3');
+    await settle();
+    expect(await world.view.findByText('Moved IZM-6 to Done')).toBeDefined();
+    // The earlier move's toast is gone: its Undo would have taken back both moves while it said one.
+    expect(world.view.queryByText('Moved IZM-6 to In progress')).toBeNull();
+    expect(world.view.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.updated.map((each) => each.request.status)).toEqual([DOING, DONE, DOING]);
+    await leave(world);
+  });
+
   test('is reached by its tab and kept in the address; its cards walk by the arrows, open by Enter and move by a number', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('tab', { name: 'Board' }));

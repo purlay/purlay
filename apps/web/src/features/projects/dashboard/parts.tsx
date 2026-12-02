@@ -85,7 +85,8 @@ const useCountUp = (target: number, run: boolean): number => {
     const start = performance.now();
     let frame = 0;
     const step = (now: number): void => {
-      const k = Math.min(1, (now - start) / COUNT_MS);
+      // A frame's time can be a moment before the effect ran: never count below zero.
+      const k = Math.min(1, Math.max(0, (now - start) / COUNT_MS));
       setShown(Math.round(target * (1 - (1 - k) ** 3)));
       if (k < 1) frame = requestAnimationFrame(step);
     };

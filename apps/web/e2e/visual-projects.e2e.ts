@@ -66,7 +66,8 @@ test.describe('the projects screens, photographed', () => {
 
   test('the Overview', async ({ newcomer, world }) => {
     const { page, slug } = await aWorld(newcomer, world.database, 'ayse-overview');
-    await page.goto(`/w/${slug}/projects`);
+    // The grouped table, one switch from the dashboard the Overview opens as.
+    await page.goto(`/w/${slug}/projects?view=table`);
     const main = page.getByRole('main');
     await expect(main.locator('[data-project-row]', { hasText: PROJECT })).toBeVisible();
     await still(page);

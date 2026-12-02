@@ -255,7 +255,8 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       // The Overview: its page, its names, its health pills, its column labels.
-      await page.goto(`/w/${tenant.slug}/projects`);
+      // The grouped table: the Overview opens as the dashboard, the table one switch away.
+      await page.goto(`/w/${tenant.slug}/projects?view=table`);
       await shellReady(page);
       await expect(page.locator('[data-project-row]', { hasText: name })).toBeVisible();
       await setTheme(page, theme);
@@ -410,7 +411,16 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     const { busy } = await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
     await signIn();
     const screens = [
-      { name: 'Overview', path: `/w/${tenant.slug}/projects`, ready: '[data-project-row]' },
+      {
+        name: 'Overview',
+        path: `/w/${tenant.slug}/projects?view=table`,
+        ready: '[data-project-row]',
+      },
+      {
+        name: 'Dashboard',
+        path: `/w/${tenant.slug}/projects`,
+        ready: "[data-d~='burn-fig'] svg path",
+      },
       { name: 'List', path: made.path, ready: '[data-item-row]' },
       {
         name: 'Board',

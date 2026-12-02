@@ -1014,10 +1014,16 @@ describe('integration: changing a project', () => {
         lena: 'member',
         bob: 'member',
       });
-      const [adam, cleo, lena, bob] = ['adam', 'cleo', 'lena', 'bob'].map((name) =>
+      const [olga, adam, cleo, lena, bob] = ['olga', 'adam', 'cleo', 'lena', 'bob'].map((name) =>
         person(w, name),
       );
-      if (adam === undefined || cleo === undefined || lena === undefined || bob === undefined)
+      if (
+        olga === undefined ||
+        adam === undefined ||
+        cleo === undefined ||
+        lena === undefined ||
+        bob === undefined
+      )
         throw new Error('people missing');
       const project = await aProject(call, w, cleo, { name: 'Launch', leadId: lena.userId });
       const path = `${w.path}/${project.id}`;
@@ -1037,6 +1043,7 @@ describe('integration: changing a project', () => {
       );
       expect((await call('PATCH', path, cleo, { key: 'LNC' })).status).toBe(200);
       expect((await call('PATCH', path, lena, { key: 'LNL' })).status).toBe(200);
+      expect((await call('PATCH', path, olga, { key: 'LNO' })).status).toBe(200);
       expect((await call('PATCH', path, adam, { key: 'LNA' })).status).toBe(200);
       expect((await call('PATCH', path, lena, { archived: true })).status).toBe(200);
       // Archived: a member's restore is refused for who they are, a change of words for the project's state (D-371).

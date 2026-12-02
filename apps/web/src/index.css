@@ -978,6 +978,9 @@
   & {
     container-type: inline-size;
     container-name: dash;
+    /* The design's body: 14 on 20, which every part that sets no size of its own reads. */
+    font-size: var(--text-row-size);
+    line-height: var(--space-5);
   }
   & [data-d~='dash-head'] {
     display: flex;

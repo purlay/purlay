@@ -58,7 +58,8 @@ export const DrillSheet = ({
   useEffect(() => {
     if (open === null) return;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      // A menu open over the page takes its own Escape; a tip's does not stop the sheet closing.
+      if (event.key === 'Escape' && document.querySelector('[role="menu"]') === null) {
         event.preventDefault();
         onClose();
       }

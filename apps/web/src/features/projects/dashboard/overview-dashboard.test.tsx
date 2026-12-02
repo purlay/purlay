@@ -5,7 +5,12 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
-import type { DashboardItemPage, MeResponse, ProjectDashboard, ProjectOverview } from '@purlay/types';
+import type {
+  DashboardItemPage,
+  MeResponse,
+  ProjectDashboard,
+  ProjectOverview,
+} from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
@@ -110,7 +115,8 @@ const VIEW_KEY = 'purlay.projects.overview.view';
 
 const serving = (api: Partial<Api> = {}): Api =>
   aSignedInApi({
-    me: (): Promise<MeResponse> => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
+    me: (): Promise<MeResponse> =>
+      Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
     projectOverview: () => Promise.resolve(OVERVIEW),
     projectDashboard: () => Promise.resolve(DASHBOARD),
     ...api,
@@ -121,7 +127,11 @@ const visit = async (
   api: Api = serving(),
   locale?: 'tr',
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
-  const view = await renderApp(<Outlet />, { path, api, ...(locale === undefined ? {} : { locale }) });
+  const view = await renderApp(<Outlet />, {
+    path,
+    api,
+    ...(locale === undefined ? {} : { locale }),
+  });
   await settle();
   return view;
 };
@@ -138,7 +148,10 @@ afterEach(() => {
 });
 
 const kpi = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElement =>
-  within(view.getByRole('group', { name: /Portfolio numbers|Portföy sayıları/ })).getByRole('button', { name });
+  within(view.getByRole('group', { name: /Portfolio numbers|Portföy sayıları/ })).getByRole(
+    'button',
+    { name },
+  );
 
 describe('the dashboard', () => {
   test('opens first, its numbers drawn from the answers: active, each health, overdue, the people, the status', async () => {
@@ -212,6 +225,11 @@ describe('the dashboard', () => {
     expect(within(sheet).getByRole('heading', { name: 'Overdue items' })).toBeTruthy();
     expect(within(sheet).getByText('Tadilat firması seçimi')).toBeTruthy();
     expect(within(sheet).getByText('3 days late')).toBeTruthy();
+    // Esc closes it, even with the close button's tip showing, and focus goes back to the tile that opened it.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await settle();
+    expect(sheet.getAttribute('aria-hidden')).toBe('true');
+    expect(document.activeElement?.textContent).toContain('Overdue now');
   });
 
   test('Table is one switch away, and the choice is remembered on this device', async () => {

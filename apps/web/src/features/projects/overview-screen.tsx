@@ -318,6 +318,17 @@ export const OverviewScreen = (): React.JSX.Element => {
                       role="tab"
                       aria-selected={view === each && !review}
                       tabIndex={view === each ? 0 : -1}
+                      // The other view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
+                      onPointerEnter={() => {
+                        void (each === 'table'
+                          ? import('./overview-table')
+                          : import('./dashboard/overview-dashboard'));
+                      }}
+                      onFocus={() => {
+                        void (each === 'table'
+                          ? import('./overview-table')
+                          : import('./dashboard/overview-dashboard'));
+                      }}
                       onClick={() => {
                         if (review) setReview(false);
                         if (view !== each) setView(each);

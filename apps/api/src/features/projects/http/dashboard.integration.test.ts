@@ -369,6 +369,13 @@ describe('integration: the dashboard', () => {
           openTasks: 0,
         },
       ]);
+      // The open task due first: Overdue A, on Sep 1.
+      expect(main.next).toMatchObject({
+        key: 'RLL-5',
+        title: 'Overdue A',
+        assigneeId: world.ada,
+        dueOn: '2026-09-01',
+      });
       expect(main.lateForStage.count).toBe(1);
       expect(main.lateForStage.first).toMatchObject({
         key: 'RLL-7',

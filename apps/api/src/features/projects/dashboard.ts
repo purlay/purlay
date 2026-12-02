@@ -60,6 +60,7 @@ interface Draft {
   readonly status: Record<DashboardStatusKind, number>;
   readonly overdue: Map<string | null, number>;
   readonly stages: DashboardStage[];
+  next: DashboardProject['next'];
   lateForStage: DashboardProject['lateForStage'];
 }
 
@@ -95,6 +96,7 @@ export const dashboardOf = async (
         status: { todo: 0, doing: 0, review: 0 },
         overdue: new Map(),
         stages: [],
+        next: null,
         lateForStage: { count: 0, first: null },
       },
     ]),
@@ -241,10 +243,40 @@ export const dashboardOf = async (
   await addStages(executor, context, zone, drafts);
   await addLateForStage(executor, context, drafts);
 
+  const next = await tasks
+    .distinctOn('work_items.project_id')
+    .select([
+      'work_items.id',
+      'work_items.project_id as projectId',
+      'work_items.number',
+      'work_items.title',
+      'work_items.assignee_id as assigneeId',
+      'work_items.due_on as dueOn',
+    ])
+    .where('work_items.state', '=', 'open')
+    .orderBy('work_items.project_id')
+    .orderBy('work_items.due_on', (order) => order.asc().nullsLast())
+    .orderBy('work_items.number')
+    .$narrowType<{ projectId: string }>()
+    .execute();
+  for (const task of next) {
+    const draft = drafts.get(task.projectId);
+    if (draft === undefined) continue;
+    draft.next = {
+      id: task.id,
+      key: `${draft.key}-${String(task.number ?? 0)}`,
+      title: task.title,
+      assigneeId: task.assigneeId,
+      dueOn: dayOf(task.dueOn),
+    };
+  }
+
   const assignees = [
     ...new Set(
       [...drafts.values()].flatMap((draft) =>
-        [...draft.overdue.keys()].filter((id): id is string => id !== null),
+        [...draft.overdue.keys(), draft.next?.assigneeId ?? null].filter(
+          (id): id is string => id !== null,
+        ),
       ),
     ),
   ];
@@ -264,6 +296,7 @@ export const dashboardOf = async (
         .toSorted(([a], [b]) => byText(a ?? '', b ?? ''))
         .map(([assigneeId, count]) => ({ assigneeId, count })),
       stages: draft.stages,
+      next: draft.next,
       lateForStage: draft.lateForStage,
     })),
     people: await membersAmong(executor, context, assignees),

@@ -142,6 +142,16 @@ export const DashboardLateForStage = /* @__PURE__ */ Type.Object({
 });
 export type DashboardLateForStage = Static<typeof DashboardLateForStage>;
 
+/** The open task a project's meeting starts with: the one due first, the undated after every dated one, then by number. */
+export const DashboardNextTask = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  key: /* @__PURE__ */ Type.String(),
+  title: /* @__PURE__ */ Type.String(),
+  assigneeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+});
+export type DashboardNextTask = Static<typeof DashboardNextTask>;
+
 /** One project's part of the dashboard. A project with no tasks has empty lists and zeros, never a missing field. */
 export const DashboardProject = /* @__PURE__ */ Type.Object({
   projectId: Uuid,
@@ -173,6 +183,8 @@ export const DashboardProject = /* @__PURE__ */ Type.Object({
   ),
   /** Every stage, open and closed, by number. */
   stages: /* @__PURE__ */ Type.Array(DashboardStage),
+  /** Its open task due first, which Needs attention says to start with; `null` with no open task. */
+  next: /* @__PURE__ */ Type.Union([DashboardNextTask, /* @__PURE__ */ Type.Null()]),
   /** Open tasks due after their stage: how many, and the one due latest past it. */
   lateForStage: /* @__PURE__ */ Type.Object({
     count: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
@@ -183,7 +195,7 @@ export type DashboardProject = Static<typeof DashboardProject>;
 
 /**
  * The dashboard's answer: the days it was read against, and every project in use, in no order the browser relies on (it
- * follows the overview's rows). `people`: the assignees named in `overdue` who are current members.
+ * follows the overview's rows). `people`: the assignees named in `overdue` and `next` who are current members.
  */
 export const ProjectDashboard = /* @__PURE__ */ Type.Object({
   today: Day,

@@ -185,9 +185,16 @@
     color: var(--ink-tertiary);
   }
   & [data-d~='nomatch'] [data-d~='near'] button {
+    position: relative;
     border-radius: var(--radius-sm);
     font-weight: var(--weight-medium);
     color: var(--accent-text);
+  }
+  /* A finger's room round each link, 24 high, short of the next one's even when they wrap. */
+  & [data-d~='nomatch'] [data-d~='near'] button::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--space-0-5) * -1);
   }
   & [data-d~='nomatch'] [data-d~='near'] button:hover {
     text-decoration: underline;

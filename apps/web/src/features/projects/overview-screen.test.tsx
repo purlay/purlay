@@ -624,6 +624,15 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
     );
   });
 
+  test('while a Type waits on the counts the Table shows its skeleton, never a card that gains a chip a moment later', async () => {
+    const view = await visit(
+      `/w/acme/projects?view=table&lead=${LEFT_THE_WORKSPACE}x&type=software-team`,
+      serving({ projectDashboard: () => new Promise<never>(() => undefined) }),
+    );
+    expect(view.container.querySelector('[data-d~="nomatch"]')).toBeNull();
+    expect(within(view.getByRole('main')).queryByRole('table')).toBeNull();
+  });
+
   test('in Turkish the Table’s card names the lead, her projects and the Type none of them has', async () => {
     const view = await visit(
       `/w/acme/projects?view=table&lead=${IDS.alice}&type=software-team`,

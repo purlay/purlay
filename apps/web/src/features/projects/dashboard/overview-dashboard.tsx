@@ -772,8 +772,10 @@ const OverviewDashboard = ({
   let body: React.ReactNode;
   if (table !== null) {
     // The Table lists from the overview's rows alone: it never waits on the dashboard's counts (a Type waits in the screen).
-    // When the Lead and Type keep nothing, the card takes the tabs' and the table's place (spec v1.7 §3).
-    body = noMatch?.place === 'whole' ? noMatchCard : table.node;
+    // When the Lead and Type keep nothing, the card takes the tabs' and the table's place (spec v1.7 §3); while a Type waits
+    // on the counts, the screen's skeleton stays, never a card that gains its Type chip a moment later.
+    const typeWaits = state.type !== null && query.data === undefined && !query.isError;
+    body = noMatch?.place === 'whole' && !typeWaits ? noMatchCard : table.node;
   } else if (query.isPending) {
     body = <DashboardSkeleton />;
   } else if (noMatch?.place === 'whole') {

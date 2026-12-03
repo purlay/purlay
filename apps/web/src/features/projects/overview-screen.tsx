@@ -451,7 +451,8 @@ export const OverviewScreen = (): React.JSX.Element => {
         </div>
         <div data-d="head-actions">
           {headFull ? viewControls : null}
-          {headFull && dashboardShown ? (
+          {/* The Weekly review offers its own ways out, never Export (its stand-in neither). */}
+          {headFull && dashboardShown && !review ? (
             <>
               <span data-d="slot" ref={setHeadActions} />
               {/* Export's place while the dashboard is not drawn yet; the dashboard's own takes it (`index.css`). */}

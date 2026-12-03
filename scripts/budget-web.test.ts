@@ -346,6 +346,7 @@ describe("where each module's code is", () => {
       'features/projects/opened-item.tsx',
       'features/projects/opened-project.tsx',
       'features/projects/optimistic-change.ts',
+      'features/projects/overview-filter.ts',
       'features/projects/overview-query.ts',
       'features/projects/overview-screen.tsx',
       'features/projects/overview-table.tsx',

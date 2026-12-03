@@ -1226,13 +1226,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4-5);
-    margin-top: calc(var(--space-4) - var(--size-focus-offset-filled));
+    margin-top: var(--space-4);
     font-size: var(--text-row-size);
     max-height: calc(100dvh - var(--dash-xd-chrome));
     overflow-y: auto;
-    /* Room inside the scroll box for the widest ring in it: a checkbox's, 2px drawn 1px off the box. */
-    margin-inline: calc((var(--stroke-focus) + var(--size-focus-offset-filled)) * -1);
-    padding: calc(var(--stroke-focus) + var(--size-focus-offset-filled));
+    /* Room inside the scroll box for a ring drawn on its control, 2px outside it; the margins keep everything where it was. */
+    margin-inline: calc(var(--stroke-focus) * -1);
+    padding: var(--stroke-focus);
   }
   @media (max-width: 720px) {
     &[data-d~='body'] {
@@ -1345,8 +1345,9 @@
   & [data-d~='chk'] > span:has(> input) {
     margin-top: 0;
   }
+  /* A checked box is filled, and its ring still sits on it, no gap (owner, 2026-12-03). */
   & [data-d~='chk'] input:focus-visible {
-    outline-offset: var(--size-focus-offset-filled);
+    outline-offset: 0;
   }
   & [data-d~='prev'] {
     overflow: auto;

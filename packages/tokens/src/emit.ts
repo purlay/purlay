@@ -62,8 +62,6 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-icon-md': '--size-icon-md',
   'size-icon-lg': '--size-icon-lg',
   'size-focus-offset': '--outline-offset-focus',
-  // A filled control's keyboard outline keeps a pixel of the page between it and the fill (Projects polish v5.2).
-  'size-focus-offset-filled': '--outline-offset-filled',
   'size-rail-item': '--size-rail-item',
   'size-row': '--height-row',
   'size-card-row': '--height-card-row',

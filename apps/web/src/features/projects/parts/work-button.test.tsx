@@ -43,12 +43,10 @@ describe('a Projects button', () => {
     ]);
   });
 
-  test('a filled button keeps a pixel between it and the keyboard’s outline; the others let the outline sit on them', () => {
+  test('every tier lets the keyboard’s outline sit on it, a filled one too: no gap (owner, 2026-12-03)', () => {
     for (const tier of TIERS) {
-      const filled = tier === 'primary' || tier === 'danger';
-      expect(workButtonClasses(tier).includes('focus-visible:outline-offset-filled'), tier).toBe(
-        filled,
-      );
+      // No tier sets an offset of its own: each takes the screens' one rule, the outline on it (`index.css`).
+      expect(workButtonClasses(tier).includes('outline-offset'), tier).toBe(false);
     }
   });
 

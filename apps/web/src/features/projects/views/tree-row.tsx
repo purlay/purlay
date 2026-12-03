@@ -142,7 +142,7 @@ export const RowBody = memo(function RowBody({
               // The box is 16; the press it takes is 26, over the row's own padding (polish v5.2: no target under 24).
               'relative inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard after:absolute after:-inset-1-25 focus-visible:opacity-100',
               isChosen
-                ? 'border-accent bg-accent opacity-100 focus-visible:outline-offset-filled'
+                ? 'border-accent bg-accent opacity-100'
                 : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
               anySelected && 'opacity-100',
             )}

@@ -6,8 +6,8 @@
  * - a place to type draws no outline at all: its border turns the focus colour and an inset of one more pixel thickens it,
  *   a shadow with no blur and no spread outward;
  * - both hold 3:1 against the ground they are drawn on;
- * - a filled button (the primary) keeps one pixel of the page between it and its outline, and the toolbar's buttons, its
- *   primary too, are the toolbar's height; a target drawn smaller than 24 takes a press of at least 24 (polish v5.2);
+ * - a filled button (the primary) takes its outline on it too, with no gap (owner, 2026-12-03), and the toolbar's buttons,
+ *   its primary too, are the toolbar's height; a target drawn smaller than 24 takes a press of at least 24 (polish v5.2);
  * - a date field's calendar button, reached from the keyboard, is said by the field's own edge, not by the browser's ring; and
  *   the List's View options, a phone's 40px button, is not drawn at a desk (G0a).
  */
@@ -340,7 +340,7 @@ test.describe('projects focus', () => {
     }
   });
 
-  test('a secondary’s outline sits on it and a filled primary keeps a pixel of the page; the toolbar is one height; a small target takes a full press', async ({
+  test('a secondary’s outline sits on it and a filled primary’s too, with no gap; the toolbar is one height; a small target takes a full press', async ({
     page,
     signIn,
     api,
@@ -371,7 +371,7 @@ test.describe('projects focus', () => {
       await setTheme(page, theme);
       for (const [button, offset, what] of [
         [filter, '0px', 'Filter, a secondary'],
-        [newItem, '1px', 'New item, the primary'],
+        [newItem, '0px', 'New item, the primary'],
       ] as const) {
         await search.focus();
         await button.focus();

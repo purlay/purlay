@@ -250,7 +250,6 @@
   --height-attachment-preview: var(--size-attachment-preview);
   --container-toast: var(--size-toast);
   --outline-offset-focus: var(--size-focus-offset);
-  --outline-offset-filled: var(--size-focus-offset-filled);
   --height-row: var(--size-row);
   --height-card-row: var(--size-card-row);
   --container-board-column: var(--size-board-column);

@@ -1091,8 +1091,7 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
 - **Room for the ring** (owner, 2026-12-03): the ring stays on the control and is never moved inward to escape a box that
   clips. A control the keyboard scrolls into view stops 8px short of its scroller's top or bottom (`scroll-margin-block`: the
   page, a dialog's body); a box that clips while not scrolled — a sideways row of chips, a line clipped for its ellipsis —
-  gives its controls 2px of room inside its edge (padding, cancelled by a negative margin so nothing moves). A box holding a
-  filled control or a checkbox, whose ring sits 1px off it, gives 3px.
+  gives its controls 2px of room inside its edge (padding, cancelled by a negative margin so nothing moves).
 - **A place to type** — inputs, textareas, selects, search fields, contenteditable, the comment box — draws no outer ring:
   its own border turns `work-focus` and an inset of one more pixel thickens it (1px at rest, 2px focused), so nothing
   shifts. A borderless field (an item's title, the inline add line) draws a 2px inset edge instead. An invalid field
@@ -1100,13 +1099,13 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
 - **Forced colours**: shadows are not drawn there, so a focused field takes a real 2px `Highlight` outline, inset.
 
 `apps/web/e2e/projects-focus.e2e.ts` holds it in light and dark: the outline on keyboard focus and none after a click,
-the field's border and its unblurred inset edge, 3:1 for both, a filled button's one-pixel gap
+the field's border and its unblurred inset edge, 3:1 for both, a filled button's ring on it with no gap
 and the toolbar's one height; and a Tab walk of the Overview, its export dialog and its Table at 1440, 1280 and 390 that
 fails when any box that clips cuts a ring.
 
-A filled control — the primary, a destructive button, a checked checkbox — keeps one pixel of the page between it and the
-outline (`outline-offset-filled`, `size-focus-offset-filled`): a blue line on a blue fill at no gap would only read as a
-bigger button. Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
+A filled control — the primary, a destructive button, a checked checkbox, a status bar's segment, a calendar day — takes
+the outline on it too, with no gap (owner, 2026-12-03: "on the control, no gap, and never spilling onto a neighbour or
+clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
 
 **Projects' finish** (polish v5.2, approved by the owner 2026-12-01; the archive's `v5.2-20261201-2307.html` and
 `polish-spec-20261201-1945.md`), in the tokens and nowhere else:

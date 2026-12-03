@@ -40,6 +40,7 @@ export * from './projects';
 export * from './projects-dashboard';
 export * from './projects-health';
 export * from './projects-keys';
+export * from './projects-rank';
 export * from './projects-tree';
 export * from './find';
 export * from './releases';

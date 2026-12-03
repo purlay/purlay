@@ -108,7 +108,6 @@ const VIEW_TAB_STOP =
 const focusLost = (): boolean =>
   focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
 
-/** A sub-menu's card, as the design's menu draws it. */
 /** What Tab stops on inside the panel: its enabled controls and whatever joined the order by its own `tabindex`. */
 const TAB_STOPS =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -139,6 +138,7 @@ const keepTabInside = (event: React.KeyboardEvent<HTMLElement>): void => {
   around.focus();
 };
 
+/** A sub-menu's card, as the design's menu draws it. */
 const subContentClasses =
   'work-type work-surface z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 const subItemClasses =

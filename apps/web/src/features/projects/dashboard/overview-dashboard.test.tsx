@@ -322,6 +322,8 @@ describe('the dashboard', () => {
     }
     expect(view.queryByText(/Nobody has an overdue item/)).toBeNull();
     expect(view.container.querySelector('#w-tiles')).toBeNull();
+    // Nothing exported or copied from counts that did not come: no Export in the head, none in the review.
+    expect(view.container.querySelector('.work-dash-head [data-d~="slot"] button')).toBeNull();
   });
 
   test('with a Type chosen and the counts failed, the strip still counts the projects, never zeros', async () => {
@@ -506,5 +508,43 @@ describe('the dashboard', () => {
     expect(choices.filter((each) => /Staged delivery|Aşamalı teslim/.test(each))).toEqual([
       'Staged delivery',
     ]);
+  });
+
+  test('with its counts failed, the Weekly review offers no summary or file to take away', async () => {
+    const view = await visit(
+      '/w/acme/projects?review=1',
+      serving({ projectDashboard: () => Promise.reject(new Error('down')) }),
+    );
+    await settle();
+    expect(view.getByRole('heading', { name: 'Summary, last 7 days' })).toBeTruthy();
+    expect(view.getByText('Item numbers couldn’t load.')).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Copy summary' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Export' })).toBeNull();
+  });
+
+  test('the due calendar is one tab stop: the arrows walk the days, Home and End go to the ends', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [{ ...counts(id(1)), due: [{ day: daysAgo(-3), count: 4 }] }, counts(id(2))],
+          }),
+      }),
+    );
+    const days = within(part(view, '#w-heat')).getAllByRole('button', { name: /items? due/ });
+    const first = days[0];
+    if (first === undefined) throw new Error('no day');
+    expect(days.filter((day) => day.tabIndex === 0)).toHaveLength(1);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    fireEvent.keyDown(document.activeElement ?? first, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(days[8] ?? null);
+    fireEvent.keyDown(document.activeElement ?? first, { key: 'End' });
+    expect(document.activeElement).toBe(days.at(-1) ?? null);
+    fireEvent.keyDown(document.activeElement ?? first, { key: 'Home' });
+    expect(document.activeElement).toBe(first);
+    expect(days.filter((day) => day.tabIndex === 0)).toEqual([first]);
   });
 });

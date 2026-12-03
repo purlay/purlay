@@ -83,6 +83,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
     personOf,
     openProject,
     openExport,
+    failed,
   } = useDashboard();
   const { run } = useExport();
   const list = narrowed(rows, filters).filter(
@@ -109,22 +110,27 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
         </span>
         <span>{t('projects.dashboard.review.order')}</span>
         <span data-d="spacer" />
-        <WorkButton
-          glyph="copy"
-          onClick={() => {
-            run('copy');
-          }}
-        >
-          {t('projects.dashboard.export.copy')}
-        </WorkButton>
-        <WorkButton
-          glyph="copy"
-          onClick={() => {
-            openExport('csv');
-          }}
-        >
-          {t('projects.dashboard.export.button')}
-        </WorkButton>
+        {/* Without the counts the summary and the files would carry zeros as facts: not offered until they load. */}
+        {failed ? null : (
+          <>
+            <WorkButton
+              glyph="copy"
+              onClick={() => {
+                run('copy');
+              }}
+            >
+              {t('projects.dashboard.export.copy')}
+            </WorkButton>
+            <WorkButton
+              glyph="copy"
+              onClick={() => {
+                openExport('csv');
+              }}
+            >
+              {t('projects.dashboard.export.button')}
+            </WorkButton>
+          </>
+        )}
       </div>
       {list.length === 0 ? (
         <div data-d="w top">

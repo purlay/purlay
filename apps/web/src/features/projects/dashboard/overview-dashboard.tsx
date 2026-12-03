@@ -792,7 +792,8 @@ const OverviewDashboard = ({
         )}
       </div>
       {headLine === null ? null : createPortal(line, headLine)}
-      {headActions === null || state.review
+      {/* The export says what the counts say: without them (loading, or failed) it is not offered, never a file of zeros. */}
+      {headActions === null || state.review || query.data === undefined
         ? null
         : createPortal(
             <span data-d="icon-phone">

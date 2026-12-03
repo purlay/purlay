@@ -203,7 +203,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.due.weekends': 'Hafta sonları gölgeli',
   'projects.dashboard.heat.title': 'Önümüzdeki 6 haftada son günü gelen işler',
   'projects.dashboard.heat.busiest': { other: 'En yoğun: {date}, {count} iş' },
-  'projects.dashboard.heat.label': 'Bugünden {date} tarihine kadar her gün son tarihi gelen işler',
+  'projects.dashboard.heat.label': 'Bugünden {date} tarihine kadar her gün son günü gelen işler',
   'projects.dashboard.heat.due': { other: '{count} işin son günü' },
   'projects.dashboard.heat.key': 'Hafta sonları taralı, bugün çerçeveli',
   'projects.dashboard.heat.overdue': 'Şu an gecikmiş',

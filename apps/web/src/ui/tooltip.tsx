@@ -12,6 +12,7 @@
  */
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { useRef, useState } from 'react';
+import { cn } from './cn';
 import { Kbd } from './kbd';
 
 /** Long enough that moving across a toolbar does not light every tip; short enough to feel answered. */
@@ -62,6 +63,11 @@ interface TooltipProps {
    * raised card.
    */
   readonly look?: 'card' | 'slip';
+  /**
+   * The layer it opens in: over the page, or over a Projects dialog, whose scrim sits above the page's popovers; a tip of a
+   * control inside such a dialog would otherwise open under it, unseen.
+   */
+  readonly layer?: 'page' | 'dialog';
 }
 
 const slipClasses =
@@ -73,6 +79,7 @@ export const Tooltip = ({
   children,
   side = 'top',
   look = 'card',
+  layer = 'page',
 }: TooltipProps): React.JSX.Element => {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -96,7 +103,10 @@ export const Tooltip = ({
       </RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content
-          className={look === 'slip' ? slipClasses : contentClasses}
+          className={cn(
+            look === 'slip' ? slipClasses : contentClasses,
+            layer === 'dialog' && 'z-toast',
+          )}
           side={side}
           sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4}
           collisionPadding={8}

@@ -7,7 +7,7 @@
  * Heights are one choice per button, never two classes for the stylesheet's order to settle: a page's head primary is 36, a
  * toolbar's (its primary too) and a field row's 32, a dialog's footer 36 for both its buttons, a small one 28.
  */
-import { forwardRef } from 'react';
+import { createContext, forwardRef, useContext } from 'react';
 import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -105,6 +105,9 @@ const keyboardFocus = (element: Element): boolean => {
   }
 };
 
+/** Whether a button is inside a Projects dialog (`WorkDialog`): its tip then opens over the dialog, never under it. */
+export const InWorkDialog = createContext(false);
+
 export interface WorkIconButtonProps extends Omit<
   React.ComponentPropsWithoutRef<'button'>,
   'children' | 'aria-label'
@@ -139,6 +142,7 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
       look="slip"
       side="bottom"
       content={label}
+      layer={useContext(InWorkDialog) ? 'dialog' : 'page'}
       {...(shortcut === undefined ? {} : { shortcut })}
     >
       <button

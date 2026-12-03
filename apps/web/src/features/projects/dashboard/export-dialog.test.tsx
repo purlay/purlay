@@ -271,6 +271,22 @@ describe('the export dialog', () => {
     expectFocusOn(view.getByRole('button', { name: 'Export' }));
   });
 
+  test('with its Close named by its tip, one Escape still closes it; the tip opens over the dialog', async () => {
+    const view = await open('md');
+    const close = within(dialogOf(view)).getByRole('button', { name: 'Close' });
+    act(() => {
+      close.focus();
+    });
+    await settle();
+    const tip = document.querySelector('[role="tooltip"]');
+    expect(tip?.textContent).toBe('Close');
+    // Its slip opens in the toast's layer, over the dialog's scrim, never under it.
+    expect(tip?.closest('[class*="z-toast"]')).not.toBeNull();
+    fireEvent.keyDown(close, { key: 'Escape' });
+    await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+  });
+
   test('reads correctly to assistive technology, in every format', async () => {
     const view = await open('csv');
     await expectNoAxeViolations(dialogOf(view));

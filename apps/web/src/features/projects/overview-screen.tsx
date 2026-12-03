@@ -436,9 +436,12 @@ export const OverviewScreen = (): React.JSX.Element => {
             className={segmentLook(view === each, 'control')}
           >
             <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
-            {each === 'dashboard'
-              ? t('projects.dashboard.head.dashboard')
-              : t('projects.dashboard.head.table')}
+            {/* On a phone the tab is its glyph alone (spec v1.7 decision 2): its name stays its accessible name. */}
+            <span data-d="vl">
+              {each === 'dashboard'
+                ? t('projects.dashboard.head.dashboard')
+                : t('projects.dashboard.head.table')}
+            </span>
           </button>
         ))}
       </div>

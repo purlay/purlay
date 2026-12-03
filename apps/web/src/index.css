@@ -1020,7 +1020,7 @@
  */
 @utility work-dash-head {
   --dash-head-title: 28px;
-  --dash-head-icon: 36px;
+  --dash-head-icon: 40px;
   --dash-head-basis: 300px;
   --dash-head-track: -0.02em;
   display: flex;
@@ -1097,9 +1097,19 @@
       flex-wrap: nowrap;
       gap: var(--space-1-5);
     }
-    /* One row on a phone: the tabs say their names without their glyphs. */
-    & [role='tablist'] svg {
-      display: none;
+    /* One row on a phone (spec v1.7 decision 2): the tabs are their glyphs, 40 wide, their names read to a screen reader. */
+    & [role='tablist'] [role='tab'] {
+      width: var(--dash-head-icon);
+      padding: 0;
+      justify-content: center;
+    }
+    & [role='tablist'] [data-d~='vl'] {
+      position: absolute;
+      width: var(--space-hair);
+      height: var(--space-hair);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     & [data-d~='icon-phone'] > * {
       width: var(--dash-head-icon);

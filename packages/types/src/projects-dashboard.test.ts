@@ -77,11 +77,12 @@ describe('isTimeZone', () => {
 });
 
 describe('dashboardWindow', () => {
-  test('history starts twelve weeks back, the week a week back, the calendar runs to the sixth Sunday', () => {
-    // 2026-12-01 is a Tuesday: its Monday is Nov 30, six weeks of it end on Sunday Jan 10.
+  test('history starts twelve weeks back, the week is seven days with today, the calendar runs to the sixth Sunday', () => {
+    // 2026-12-01 is a Tuesday: its Monday is Nov 30, six weeks of it end on Sunday Jan 10. "Last 7 days" is Nov 25 to Dec 1,
+    // seven calendar days with today (from Nov 24 it would be eight).
     expect(dashboardWindow('2026-12-01')).toEqual({
       from: '2026-09-08',
-      since: '2026-11-24',
+      since: '2026-11-25',
       dueTo: '2027-01-10',
     });
     expect(DASHBOARD_HISTORY_WEEKS).toBe(12);

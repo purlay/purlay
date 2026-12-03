@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { OverviewRow, User } from '@purlay/types';
-import { addDays } from '@purlay/types';
+import { dashboardWindow } from '@purlay/types';
 import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { projectItemHref } from '../../../router/project-addresses';
@@ -139,7 +139,7 @@ const OverviewDashboard = ({
   const { workspace } = useWorkspace();
   const { user } = useSession();
   const today = useToday();
-  const since = addDays(today, -7);
+  const since = dashboardWindow(today).since;
   const query = useProjectDashboard();
   const members = useMembers(workspace.id).data;
   const known = useMemo(

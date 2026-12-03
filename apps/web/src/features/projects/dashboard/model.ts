@@ -299,7 +299,7 @@ const countFrom = (days: readonly { day: string; count: number }[], from: string
     (each) => each.count,
   );
 
-/** Tasks finished in the week reviewed: since the start of the viewer's day seven days ago. */
+/** Tasks finished in the week reviewed: from the start of the viewer's day `since`, the first of the last seven. */
 export const finishedSince = (rows: readonly DashRow[], since: string): number =>
   sum(rows, ({ counts }) => countFrom(counts.finished, since));
 

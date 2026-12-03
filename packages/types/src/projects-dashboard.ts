@@ -18,7 +18,7 @@ const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 
 /** How far back the done-against-scope history reads: the dashboard's longest trend range. */
 export const DASHBOARD_HISTORY_WEEKS = 12;
-/** The week the dashboard reviews: since this many days before today. */
+/** The week the dashboard reviews: this many calendar days, today the last of them. */
 export const DASHBOARD_WEEK_DAYS = 7;
 /** The due-date calendar's length: six weeks from the Monday of today's week. */
 export const DASHBOARD_CALENDAR_WEEKS = 6;
@@ -54,14 +54,15 @@ export const mondayOf = (day: string): string => {
 };
 
 /**
- * The days the dashboard reads against `today`: history `from` (twelve weeks back), the week reviewed `since` (seven days
- * back, the day "last week" means), and the due calendar's last day `dueTo` (the sixth Sunday from today's Monday).
+ * The days the dashboard reads against `today`: history `from` (twelve weeks back), the week reviewed `since` (the first of
+ * the last seven days, today the seventh: "Last 7 days" counts seven calendar days, never eight), and the due calendar's last
+ * day `dueTo` (the sixth Sunday from today's Monday).
  */
 export const dashboardWindow = (
   today: string,
 ): { readonly from: string; readonly since: string; readonly dueTo: string } => ({
   from: addDays(today, -DASHBOARD_HISTORY_WEEKS * DASHBOARD_WEEK_DAYS),
-  since: addDays(today, -DASHBOARD_WEEK_DAYS),
+  since: addDays(today, 1 - DASHBOARD_WEEK_DAYS),
   dueTo: addDays(mondayOf(today), DASHBOARD_CALENDAR_WEEKS * 7 - 1),
 });
 

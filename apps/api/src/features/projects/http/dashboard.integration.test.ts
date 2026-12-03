@@ -315,7 +315,7 @@ describe('integration: the dashboard', () => {
       const dashboard = answer.body as ProjectDashboard;
       expect(dashboard.window).toEqual({
         from: '2026-06-17',
-        since: '2026-09-02',
+        since: '2026-09-03',
         dueTo: '2026-10-18',
       });
       expect(dashboard.projects.map((project) => project.projectId).toSorted()).toEqual(

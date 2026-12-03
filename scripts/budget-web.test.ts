@@ -313,6 +313,7 @@ describe("where each module's code is", () => {
     expect(sources['projects']).toEqual([
       'features/projects/comment-drafts.ts',
       'features/projects/conflict.ts',
+      'features/projects/dashboard/changes.ts',
       'features/projects/dashboard/chart-tips.tsx',
       'features/projects/dashboard/charts.tsx',
       'features/projects/dashboard/dashboard.css',
@@ -327,6 +328,7 @@ describe("where each module's code is", () => {
       'features/projects/dashboard/parts.tsx',
       'features/projects/dashboard/portfolio.tsx',
       'features/projects/dashboard/queries.ts',
+      'features/projects/dashboard/recorded-week.tsx',
       'features/projects/dashboard/skeleton.tsx',
       'features/projects/dashboard/stored.ts',
       'features/projects/dashboard/summary.tsx',

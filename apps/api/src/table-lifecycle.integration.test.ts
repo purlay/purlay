@@ -1821,10 +1821,12 @@ const SWEEPS = {
   },
   // The projects module's daily date check sweeps its recorded lines past thirteen months (D-375), workspace by workspace.
   'worker:date-check': async (db: Transaction) => {
+    // The workspaces of the probe's own two lines, the one past its time and the one inside it.
     const recorded = await db
       .selectFrom('project_events')
       .select('workspace_id')
       .distinct()
+      .where('id', 'in', [EXPIRED.id, KEPT.id])
       .execute();
     for (const { workspace_id } of recorded) await checkDates(db, clock, workspace_id);
   },

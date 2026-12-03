@@ -51,7 +51,8 @@ import {
   type WidgetId,
   dd,
 } from './parts';
-import { PortfolioHero, healthWord } from './hero';
+import { PortfolioHero } from './hero';
+import { healthWord, typeName as typeNameOf } from './export';
 import { NeedsAttention, StageProgress } from './portfolio';
 import { useProjectDashboard, type Drill } from './queries';
 import { ThisWeek } from './summary';
@@ -72,12 +73,6 @@ const PARAM = {
   review: 'review',
 } as const;
 const HEALTH_FILTERS: readonly HealthFilter[] = ['late', 'at_risk', 'on_track', 'empty', 'done'];
-/** The shipped templates' names, by the key the Type filter keeps (`typeOf`). */
-const TEMPLATE_WORD = {
-  'simple-list': 'projects.template.simple-list',
-  'software-team': 'projects.template.software-team',
-  'staged-delivery': 'projects.template.staged-delivery',
-} as const;
 /** How long the load moment lasts before the draw-ins are switched off (spec v1.5 §5). */
 const LOAD_MOMENT_MS = 1400;
 
@@ -407,14 +402,7 @@ const OverviewDashboard = ({
   }, [rows, nameOf, locale]);
   // One Type a template, whatever language its projects were made in, named in the reader's language; a name no shipped
   // template has is its own Type, as it was written.
-  const typeName = useCallback(
-    (type: string): string => {
-      return Object.hasOwn(TEMPLATE_WORD, type)
-        ? t(TEMPLATE_WORD[type as keyof typeof TEMPLATE_WORD])
-        : type;
-    },
-    [t],
-  );
+  const typeName = useCallback((type: string): string => typeNameOf(t, type), [t]);
   const types = useMemo(
     () =>
       [

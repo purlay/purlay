@@ -37,7 +37,7 @@ import {
   useDashboard,
   dd,
 } from './parts';
-import { healthWord } from './hero';
+import { healthWord } from './export';
 
 /** The word under a figure: the figure is drawn beside it, so the word carries no number of its own. */
 const figureUnit = (t: Translate, figure: AttentionFigure): string => {

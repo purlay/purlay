@@ -8,8 +8,6 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { Translate } from '../../../i18n/types';
-import { HEALTH_WORD } from '../health';
 import {
   dueWithin,
   finishedSince,
@@ -22,6 +20,7 @@ import {
   type RingHealth,
 } from './model';
 import { CountUp, Glyph, Icon, Widget, WidgetHead, dd, useDashboard } from './parts';
+import { healthWord } from './export';
 
 const VIZ: Readonly<Record<RingHealth | 'done', string>> = {
   late: 'var(--dash-viz-late)',
@@ -37,10 +36,6 @@ const ARC_GAP = 2.5;
 /** An arc moves from its old place to its new one when a filter changes the counts (spec v1.6 §3), on the motion tokens. */
 const motionToken = (node: Element, name: string): string =>
   getComputedStyle(node).getPropertyValue(name).trim();
-
-/** A health's word, no work yet among them, as the table's group says it. */
-export const healthWord = (t: Translate, health: HealthFilter): string =>
-  health === 'empty' ? t('projects.overview.group.noWork') : t(HEALTH_WORD[health]);
 
 const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

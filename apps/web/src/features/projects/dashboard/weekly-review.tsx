@@ -14,7 +14,7 @@ import { finishedSince, healthMoves, healthRing, kpis, narrowed, scoped } from '
 import { Changes, Figure, StartWith } from './portfolio';
 import { DueTimeline } from './charts';
 import { Glyph, Icon, useDashboard, dd } from './parts';
-import { healthWord } from './hero';
+import { healthWord } from './export';
 import type { DueRange } from './model';
 
 /** The week in one block (spec v1.6 §1.10): the health counts, then what the items did. Copy summary starts with the same line. */

@@ -10,7 +10,13 @@ import type {
   ProjectEventProject,
 } from '@purlay/types';
 import { daysFrom, type DayOfInstant } from '../health-words';
-import type { DashboardFilters } from './model';
+import {
+  groupOf as healthGroupOf,
+  type DashboardFilters,
+  type DashRow,
+  type Delivered,
+  type HealthFilter,
+} from './model';
 
 /** What a line says, as the card counts and the sheet's chips filter it. */
 export type ChangeGroup = 'worse' | 'better' | 'fin' | 'date';
@@ -87,4 +93,36 @@ export const recordedFrom = (
 ): string | null => {
   const day = dayOf(page.recordedSince);
   return day > since ? day : null;
+};
+
+/**
+ * The projects the week delivered (dashboard v1.7 §2), one row a project at its newest finish, newest first: what the hero's
+ * "Finished, last 7 days", This week's big figure and the Finished list all count, so each says the same number. The changes
+ * already keep the Lead and Type filters; a health filter keeps a project whose health now is the one filtered (a project
+ * reopened since is no longer done), and an archived one, whose health the overview no longer holds, only with no health filter.
+ */
+export const deliveredOf = (
+  changes: readonly Change[],
+  rows: readonly DashRow[],
+  health: HealthFilter | null,
+): readonly Delivered[] => {
+  const known = new Map(rows.map(({ row }) => [row.projectId, row]));
+  const seen = new Set<string>();
+  return changes.flatMap((change): Delivered[] => {
+    if (change.group !== 'fin' || seen.has(change.project.id)) return [];
+    seen.add(change.project.id);
+    const row = known.get(change.project.id);
+    if (health !== null && (row === undefined || healthGroupOf(row) !== health)) return [];
+    return [
+      {
+        projectId: change.project.id,
+        name: change.project.name,
+        day: change.day,
+        dueOn: change.event.toDate,
+        lateDays: change.lateDays,
+        items: row?.totalItems ?? null,
+        leadId: change.project.leadId,
+      },
+    ];
+  });
 };

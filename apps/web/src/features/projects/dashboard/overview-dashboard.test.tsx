@@ -1114,3 +1114,185 @@ describe('the filter line (spec v1.7 §0 item 9)', () => {
     expect(twelve.getAttribute('aria-pressed')).toBe('true');
   });
 });
+
+describe('the lists behind Finished, Done this month and Due in 7 days', () => {
+  const item = (
+    n: number,
+    projectId: string,
+    given: Partial<DashboardItemPage['data'][number]>,
+  ): DashboardItemPage['data'][number] => ({
+    id: id(100 + n),
+    projectId,
+    key: `IZM-${String(n)}`,
+    title: `Task ${String(n)}`,
+    assigneeId: null,
+    status: 'To do',
+    kind: 'todo',
+    dueOn: null,
+    completedOn: null,
+    ...given,
+  });
+  const pageOf = (data: DashboardItemPage['data']): DashboardItemPage => ({
+    data,
+    nextCursor: null,
+    people: [],
+  });
+  const sheetOf = (view: Awaited<ReturnType<typeof visit>>): HTMLElement =>
+    part(view, '[data-d~="drill"]');
+  const footOf = (view: Awaited<ReturnType<typeof visit>>): string =>
+    part(view, '[data-d~="drill-f"]').textContent;
+
+  test('Finished lists the projects the week delivered, then the tasks, newest first; the figure, the list and its count agree', async () => {
+    const asked: string[] = [];
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                projectId: id(2),
+                occurredAt: `${daysAgo(1)}T09:00:00.000Z`,
+                kind: 'finished',
+                fromHealth: 'on_track',
+                toHealth: 'done',
+                cause: 'items_done',
+                toDate: daysAgo(4),
+              },
+            ]),
+          ),
+        projectDashboardItems: (_workspace, query) => {
+          asked.push(`${query.kind}:${query.zone ?? ''}`);
+          return Promise.resolve(
+            pageOf([
+              item(1, id(1), { completedOn: TODAY }),
+              item(2, id(1), { completedOn: daysAgo(1) }),
+            ]),
+          );
+        },
+      }),
+    );
+    const fin = figure(view, /^Finished in the last 7 days 2 items and 1 project/);
+    expect(fin.textContent).toContain('items, 1 project');
+    fireEvent.click(fin);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^finished:./);
+    const sheet = sheetOf(view);
+    expect(within(sheet).getByRole('heading', { name: 'Finished, last 7 days' })).toBeTruthy();
+    expect(within(sheet).getByText(/^2 items and 1 project, /)).toBeTruthy();
+    const delivered = within(sheet).getByRole('button', { name: /Website redesign/ });
+    expect(delivered.textContent).toContain('3 days late');
+    expect(delivered.textContent).toMatch(/\. 3 items\. Lead /);
+    const rows = part(view, '[data-d~="drill-list"]');
+    expect(within(rows).getByText('Finished today')).toBeTruthy();
+    expect(within(rows).getAllByText(/^Finished \w{3}, /)).toHaveLength(1);
+    expect(footOf(view)).toContain('2 items');
+
+    // Under Late only the delivered on-track project leaves the figure and the list alike.
+    fireEvent.click(legend(view, /^Late/));
+    await settle();
+    expect(within(sheet).queryByRole('button', { name: /Website redesign/ })).toBeNull();
+    expect(within(sheet).getByText(/^2 items and 0 projects, /)).toBeTruthy();
+    expect(figure(view, /^Finished in the last 7 days 2 items and 0 projects/)).toBeTruthy();
+  });
+
+  test('This week’s big figure opens the same list', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({ projectDashboardItems: () => Promise.resolve(pageOf([])) }),
+    );
+    fireEvent.click(within(part(view, '#w-week')).getByRole('button', { name: /items finished/ }));
+    await settle();
+    expect(
+      within(sheetOf(view)).getByRole('heading', { name: 'Finished, last 7 days' }),
+    ).toBeTruthy();
+  });
+
+  test('Due in 7 days lists that week’s stage and project dates, then the tasks soonest first', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [
+              {
+                ...counts(id(1)),
+                due: [{ day: TODAY, count: 1 }],
+                stages: [
+                  {
+                    id: id(50),
+                    number: 1,
+                    title: 'Kira ve tadilat',
+                    dueOn: daysAgo(-2),
+                    closedOn: null,
+                    tasks: 2,
+                    doneTasks: 0,
+                    openTasks: 2,
+                  },
+                ],
+              },
+              counts(id(2)),
+            ],
+          }),
+        projectDashboardItems: (_workspace, query) =>
+          Promise.resolve(
+            query.kind === 'due7' ? pageOf([item(3, id(1), { dueOn: TODAY })]) : pageOf([]),
+          ),
+      }),
+    );
+    fireEvent.click(figure(view, /^Due in the next 7 days 1 item/));
+    await settle();
+    const sheet = sheetOf(view);
+    expect(within(sheet).getByRole('heading', { name: 'Due in the next 7 days' })).toBeTruthy();
+    expect(within(sheet).getByText(/^1 item, today to /)).toBeTruthy();
+    const stage = within(sheet).getByRole('button', { name: /Kira ve tadilat/ });
+    expect(stage.textContent).toContain('Yeni şube açılışı, 2 open');
+    expect(within(sheet).getByText('Due today')).toBeTruthy();
+    expect(footOf(view)).toContain('1 item');
+  });
+
+  test('Done this month lists the projects delivered and the stages closed since the 1st, with the note', async () => {
+    const done = {
+      ...rowAt(1),
+      health: 'done' as const,
+      reason: { code: 'all_done' as const },
+      dueOn: TODAY,
+      openItems: 0,
+      doneItems: 3,
+      finishedAt: `${TODAY}T08:00:00.000Z`,
+    };
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [rowAt(0), done] }),
+      }),
+    );
+    fireEvent.click(legend(view, /^Delivered this month 1 project/));
+    await settle();
+    const sheet = sheetOf(view);
+    expect(within(sheet).getByRole('heading', { name: 'Done this month' })).toBeTruthy();
+    expect(within(sheet).getByText(/^1 project delivered and 0 stages closed since /)).toBeTruthy();
+    const row = within(sheet).getByRole('button', { name: /Website redesign/ });
+    expect(row.textContent).toContain('On time');
+    expect(row.textContent).toContain('Finished today, due ');
+    expect(within(sheet).getByText('No stage closed yet this month.')).toBeTruthy();
+    expect(within(sheet).getByText(/Earlier finishes are in Finished, last 7 days\./)).toBeTruthy();
+    expect(view.container.querySelector('[data-d~="drill-f"]')).toBeNull();
+  });
+
+  test('under a health filter the overdue list keeps to it, as its tile does', async () => {
+    const view = await visit(
+      '/w/acme/projects?health=on_track',
+      serving({
+        projectDashboardItems: () =>
+          Promise.resolve(pageOf([item(4, id(1), { dueOn: daysAgo(3) })])),
+      }),
+    );
+    fireEvent.click(figure(view, /^Overdue items 0/));
+    await settle();
+    expect(within(sheetOf(view)).queryByText('Task 4')).toBeNull();
+    expect(footOf(view)).toContain('0 items');
+  });
+});

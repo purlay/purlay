@@ -231,6 +231,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
             status: query.status,
             due: query.due,
             person: query.person,
+            zone: query.zone,
             after: query.after,
           },
         },

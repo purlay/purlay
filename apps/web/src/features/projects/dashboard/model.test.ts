@@ -17,6 +17,7 @@ import {
   horizonOf,
   attentionFigure,
   dueWithin,
+  deliveredThisMonth,
   joinRows,
   kpis,
   narrowed,
@@ -390,6 +391,71 @@ describe('a drill list by project', () => {
       ['izm', 3],
       ['anf', 1],
     ]);
+  });
+
+  test('Finished and Due in 7 days count what the hero counts, project by project', () => {
+    const finished = drillByProject(JOINED, { kind: 'finished', since: SINCE });
+    // İzmir's Nov 10 is before the week; Nov 24 is its first day.
+    expect(finished).toEqual([
+      ['izm', 2],
+      ['anf', 2],
+      ['kim', 2],
+    ]);
+    expect(finished.reduce((total, [, count]) => total + count, 0)).toBe(
+      finishedSince(JOINED, SINCE),
+    );
+    const due = drillByProject(JOINED, { kind: 'due7', today: TODAY });
+    // Ofis's Dec 12 is past the seventh day, Dec 7.
+    expect(due).toEqual([
+      ['izm', 5],
+      ['anf', 1],
+    ]);
+    expect(due.reduce((total, [, count]) => total + count, 0)).toBe(dueWithin(JOINED, TODAY, 7));
+    expect(drillByProject(JOINED, { kind: 'month' })).toEqual([]);
+  });
+});
+
+describe('done this month', () => {
+  test('the projects finished since the 1st on the viewer’s day, newest first, late by the one rule; the legend counts the list', () => {
+    const late = joinRows(
+      [
+        ...ROWS,
+        row({
+          projectId: 'bro',
+          name: 'Broşür',
+          leadId: 'elif',
+          health: 'done',
+          reason: { code: 'all_done' },
+          dueOn: '2026-11-26',
+          totalItems: 14,
+          doneItems: 14,
+          finishedAt: '2026-11-30T08:00:00.000Z',
+        }),
+      ],
+      DASHBOARD,
+    );
+    expect(deliveredThisMonth(late, '2026-11-30', dayOf)).toEqual([
+      {
+        projectId: 'bro',
+        name: 'Broşür',
+        day: '2026-11-30',
+        dueOn: '2026-11-26',
+        lateDays: 4,
+        items: 14,
+        leadId: 'elif',
+      },
+      {
+        projectId: 'kim',
+        name: 'Kimlik',
+        day: '2026-11-28',
+        dueOn: null,
+        lateDays: null,
+        items: 6,
+        leadId: null,
+      },
+    ]);
+    expect(kpis(late, '2026-11-30', dayOf).doneThisMonth).toBe(2);
+    expect(deliveredThisMonth(late, TODAY, dayOf)).toEqual([]);
   });
 });
 

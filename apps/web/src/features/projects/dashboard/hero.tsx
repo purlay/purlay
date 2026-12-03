@@ -8,7 +8,9 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { deliveredOf } from './changes';
 import {
+  DUE_WEEK_DAYS,
   dueWithin,
   finishedSince,
   healthRing,
@@ -46,8 +48,7 @@ interface ArcShape {
 
 export const PortfolioHero = (): React.JSX.Element => {
   const { t, format } = useI18n();
-  const { rows, filters, setHealth, today, since, anim, failed, openDrill, spotlight, week } =
-    useDashboard();
+  const { rows, filters, setHealth, today, since, anim, failed, openDrill, week } = useDashboard();
   const ring = healthRing(scoped(rows, filters));
   const doneThisMonth = kpis(scoped(rows, filters), today, (instant) =>
     format.isoDay(instant),
@@ -56,10 +57,10 @@ export const PortfolioHero = (): React.JSX.Element => {
   const need = (ring.parts[0]?.count ?? 0) + (ring.parts[1]?.count ?? 0);
   const overdue = shown.reduce((total, { row }) => total + row.overdueItems, 0);
   const overdueProjects = shown.filter(({ row }) => row.overdueItems > 0).length;
-  const due = dueWithin(shown, today, 7);
+  const due = dueWithin(shown, today, DUE_WEEK_DAYS);
   const finished = finishedSince(shown, since);
-  // The projects delivered as the week recorded them (D-375): the same count This week says.
-  const finishedProjects = week.changes.filter((change) => change.group === 'fin').length;
+  // The projects delivered as the week recorded them (D-375): the count This week and the Finished list say too.
+  const finishedProjects = deliveredOf(week.changes, rows, filters.health).length;
   const [hot, setHot] = useState<RingHealth | null>(null);
   const pick = (health: HealthFilter): void => {
     setHealth(filters.health === health ? null : health);
@@ -156,8 +157,8 @@ export const PortfolioHero = (): React.JSX.Element => {
         type="button"
         data-d="hfig"
         aria-label={t('projects.dashboard.hero.dueAria', { count: due })}
-        onClick={() => {
-          spotlight('heat');
+        onClick={(event) => {
+          openDrill({ kind: 'due7', today }, due, event.currentTarget);
         }}
       >
         <span data-d="l">
@@ -177,9 +178,12 @@ export const PortfolioHero = (): React.JSX.Element => {
       <button
         type="button"
         data-d="hfig"
-        aria-label={t('projects.dashboard.hero.finAria', { count: finished })}
-        onClick={() => {
-          spotlight('week');
+        aria-label={t('projects.dashboard.hero.finAria', {
+          count: finished,
+          projects: t('projects.dashboard.drill.projects', { count: finishedProjects }),
+        })}
+        onClick={(event) => {
+          openDrill({ kind: 'finished', since }, finished, event.currentTarget);
         }}
       >
         <span data-d="l">
@@ -310,8 +314,8 @@ export const PortfolioHero = (): React.JSX.Element => {
           <button
             type="button"
             aria-label={t('projects.dashboard.health.doneRow', { count: doneThisMonth })}
-            onClick={() => {
-              spotlight('week');
+            onClick={(event) => {
+              openDrill({ kind: 'month' }, doneThisMonth, event.currentTarget);
             }}
           >
             <span data-d="sw" style={{ background: VIZ.done }} aria-hidden="true" />

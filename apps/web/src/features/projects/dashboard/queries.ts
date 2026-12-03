@@ -78,13 +78,25 @@ export const drillKey = (drill: Drill): string => {
       return `status:${drill.status}`;
     case 'due':
       return `due:${drill.due}`;
+    case 'finished':
+      return `finished:${drill.since}`;
+    case 'due7':
+      return `due7:${drill.today}`;
     case 'overdue':
     case 'no_due':
+    case 'month':
       return drill.kind;
   }
 };
 
-const queryOf = (drill: Drill, today: string): Omit<DashboardItemsQuery, 'limit'> => {
+/** A drill that lists tasks, read a page at a time; the month's list is drawn from the counts the screen holds. */
+export type TaskDrill = Exclude<Drill, { readonly kind: 'month' }>;
+
+const queryOf = (
+  drill: TaskDrill,
+  today: string,
+  zone: string,
+): Omit<DashboardItemsQuery, 'limit'> => {
   switch (drill.kind) {
     case 'person':
       return { today, kind: 'person', person: drill.person ?? 'none' };
@@ -92,6 +104,9 @@ const queryOf = (drill: Drill, today: string): Omit<DashboardItemsQuery, 'limit'
       return { today, kind: 'status', status: drill.status };
     case 'due':
       return { today, kind: 'due', due: drill.due };
+    case 'finished':
+      return { today, kind: 'finished', zone };
+    case 'due7':
     case 'overdue':
     case 'no_due':
       return { today, kind: drill.kind };
@@ -99,22 +114,25 @@ const queryOf = (drill: Drill, today: string): Omit<DashboardItemsQuery, 'limit'
 };
 
 export const useDashboardItems = (
-  drill: Drill | null,
+  drill: TaskDrill | null,
 ): UseInfiniteQueryResult<InfiniteData<DashboardItemPage, string | undefined>> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
+  const { format } = useI18n();
   const today = useToday();
+  // A finish is put on its day where the viewer is: another zone is another list.
+  const key = drill === null ? '' : drillKey(drill);
   return useInfiniteQuery({
     queryKey: keys.projectDashboardItems(
       workspace.id,
       today,
-      drill === null ? '' : drillKey(drill),
+      drill?.kind === 'finished' ? `${key}@${format.zone}` : key,
     ),
     queryFn: ({ pageParam, signal }) =>
       api.projectDashboardItems(
         workspace.id,
         {
-          ...queryOf(drill ?? { kind: 'overdue' }, today),
+          ...queryOf(drill ?? { kind: 'overdue' }, today, format.zone),
           ...(pageParam === undefined ? {} : { after: pageParam }),
         },
         signal,

@@ -2087,6 +2087,86 @@
     color: var(--ink-tertiary);
     font-size: var(--text-control-size);
   }
+  /* Above a task list (v1.7 §2): the projects delivered, or the week's stage and project dates, then the list's own heading. */
+  & [data-d~='dtop'] {
+    padding: var(--space-3) var(--space-5) var(--space-1);
+    border-bottom: var(--space-hair) solid var(--table-divider);
+  }
+  & [data-d~='dtop'] h3 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    font-weight: var(--weight-medium);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='dtop'] h3[data-d~='list-h'] {
+    margin: var(--space-3) 0 0;
+  }
+  & [data-d~='dtop'] + [data-d~='drill-chips'] {
+    border-top: 0;
+  }
+  & [data-d~='dproj'] {
+    display: grid;
+    grid-template-columns: var(--space-2-5) minmax(0, 1fr) auto;
+    gap: var(--space-0-5) var(--space-2-5);
+    align-items: center;
+    width: calc(100% + var(--space-4));
+    margin: 0 calc(var(--space-2) * -1);
+    padding: var(--space-2);
+    border-radius: var(--radius-md);
+    text-align: left;
+    transition: background-color var(--duration-hover) var(--easing-standard);
+  }
+  & button[data-d~='dproj']:hover {
+    background: var(--table-hover);
+  }
+  & [data-d~='dproj']:focus-visible {
+    outline-offset: calc(var(--space-0-5) * -1);
+  }
+  & [data-d~='dproj'] [data-d~='t'] {
+    font-size: var(--text-control-size);
+    line-height: var(--space-4-5);
+    color: var(--ink);
+    font-weight: var(--weight-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & [data-d~='dproj'] [data-d~='m'] {
+    grid-column: 2 / 4;
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='dproj'] [data-d~='tag'] {
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    font-weight: var(--weight-medium);
+    padding: var(--space-0-5) var(--space-2);
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+    background: var(--pill-neutral-bg);
+    color: var(--pill-neutral-ink);
+  }
+  & [data-d~='dproj'] [data-d~='tag'][data-d~='ok'] {
+    background: var(--pill-green-bg);
+    color: var(--pill-green-ink);
+  }
+  & [data-d~='dproj'] [data-d~='tag'][data-d~='late'] {
+    background: var(--pill-red-bg);
+    color: var(--pill-red-ink);
+  }
+  & [data-d~='dproj'] > svg {
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='drow'] [data-d~='m'] [data-d~='fin'] {
+    color: var(--pill-green-ink);
+    font-weight: var(--weight-medium);
+  }
+  & [data-d~='drow'] [data-d~='m'] [data-d~='dd'] {
+    color: var(--ink-secondary);
+    font-weight: var(--weight-medium);
+  }
   & [data-d~='st-flow'] {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2918,6 +2998,21 @@
   }
   & [data-d~='wk1'] [data-d~='wk-big'] span {
     font-size: var(--text-control-size);
+  }
+  /* The big figure is a button that opens the Finished list (v1.7 §1.1): a row wide, its ring inside it. */
+  & [data-d~='wk1'] button[data-d~='wk-big'] {
+    width: calc(100% + var(--space-4));
+    margin: 0 calc(var(--space-2) * -1) var(--space-1);
+    padding: var(--space-0-5) var(--space-2);
+    border-radius: var(--radius-md);
+    text-align: left;
+    transition: background-color var(--duration-hover) var(--easing-standard);
+  }
+  & button[data-d~='wk-big']:hover {
+    background: var(--table-hover);
+  }
+  & button[data-d~='wk-big']:focus-visible {
+    outline-offset: calc(var(--space-0-5) * -1);
   }
   & [data-d~='wk-ch'] {
     display: grid;

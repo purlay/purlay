@@ -5,7 +5,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 import type { ProjectEvent, ProjectEventPage } from '@purlay/types';
-import { changeCounts, changesOf, recordedFrom } from './changes';
+import type { DashboardProject, OverviewRow } from '@purlay/types';
+import { changeCounts, changesOf, deliveredOf, recordedFrom } from './changes';
+import type { DashRow } from './model';
 
 const PROJECT = '0199155c-a001-7b7f-8c11-2a4d3f9e1b70';
 const OTHER = '0199155c-a002-7b7f-8c11-2a4d3f9e1b70';
@@ -127,5 +129,96 @@ describe('the recorded week', () => {
       recordedFrom({ ...page([]), recordedSince: '2026-11-30T08:00:00.000Z' }, '2026-11-25', dayOf),
     ).toBe('2026-11-30');
     expect(recordedFrom(page([]), '2026-11-25', dayOf)).toBeNull();
+  });
+});
+
+describe('the projects delivered in the week', () => {
+  const finish = (n: number, given: Partial<ProjectEvent>): ProjectEvent =>
+    line(n, {
+      kind: 'finished',
+      fromHealth: 'on_track',
+      toHealth: 'done',
+      cause: 'items_done',
+      ...given,
+    });
+  const known = (health: OverviewRow['health']): readonly DashRow[] => [
+    {
+      row: {
+        projectId: PROJECT,
+        name: 'Kurulum',
+        leadId: LEAD,
+        health,
+        reason: null,
+        stage: null,
+        stageDueOn: null,
+        dueOn: '2026-11-26',
+        date: null,
+        daysOver: null,
+        openItems: 0,
+        overdueItems: 0,
+        totalItems: 14,
+        doneItems: 14,
+        containerItems: 0,
+        finishedAt: '2026-11-30T08:00:00.000Z',
+      },
+      counts: {
+        projectId: PROJECT,
+        templateName: null,
+        templateId: null,
+        finished: [],
+        created: [],
+        due: [],
+        noDue: 0,
+        status: { todo: 0, doing: 0, review: 0 },
+        overdue: [],
+        stages: [],
+        next: null,
+        lateForStage: { count: 0, first: null },
+      } satisfies DashboardProject,
+    },
+  ];
+  const week = changesOf(
+    page([
+      finish(3, { occurredAt: '2026-11-30T08:00:00.000Z', toDate: '2026-11-26' }),
+      line(2, { kind: 'reopened', fromHealth: 'done', toHealth: 'on_track', cause: null }),
+      finish(1, { occurredAt: '2026-11-28T08:00:00.000Z', toDate: '2026-11-26' }),
+      finish(0, { projectId: OTHER, occurredAt: '2026-11-27T08:00:00.000Z', toDate: null }),
+    ]),
+    ALL,
+    () => null,
+    dayOf,
+  );
+
+  test('one row a project, its newest finish, on time or days late; an archived one without its item count', () => {
+    expect(deliveredOf(week, known('done'), null)).toEqual([
+      {
+        projectId: PROJECT,
+        name: 'Kurulum',
+        day: '2026-11-30',
+        dueOn: '2026-11-26',
+        lateDays: 4,
+        items: 14,
+        leadId: LEAD,
+      },
+      {
+        projectId: OTHER,
+        name: 'Eski',
+        day: '2026-11-27',
+        dueOn: null,
+        lateDays: null,
+        items: null,
+        leadId: null,
+      },
+    ]);
+  });
+
+  test('the health filter keeps a project whose health now is the one filtered, so the count and the list agree', () => {
+    expect(deliveredOf(week, known('done'), 'done').map((each) => each.projectId)).toEqual([
+      PROJECT,
+    ]);
+    expect(deliveredOf(week, known('done'), 'at_risk')).toEqual([]);
+    expect(deliveredOf(week, known('at_risk'), 'at_risk').map((each) => each.projectId)).toEqual([
+      PROJECT,
+    ]);
   });
 });

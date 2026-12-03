@@ -53,6 +53,7 @@ their platform does. The word is the same.
 | What changed (the recorded week) | What changed, as recorded; Got worse, Back on track, Finished, Dates moved | Ne değişti, kayda göre; Kötüleşen, Yoluna dönen, Biten, Tarihi değişen | A project's changes of health, finishes and moved dates, each written when it happened and never rebuilt (D-375) |
 | Daily date check | Daily date check | Günlük tarih kontrolü | The server's daily pass that records what the calendar moved: a date passed, a stage came within 7 days (D-375) |
 | Delivered (a project) | Delivered, On time, N days late | Teslim edildi, Zamanında, N gün geç | A project finished, against the due date it had then |
+| The Overview's lists of finished and due work | Finished, last 7 days; Projects delivered; Items finished; Done this month; Stages closed; Due in the next 7 days | Son 7 günde biten; Teslim edilen projeler; Biten işler; Bu ay biten; Kapanan aşamalar; 7 gün içinde son günü gelen | The drill lists behind the hero's figures and the legend's Done row: each lists exactly what its number counts (dashboard v1.7 §2) |
 | Needs attention | Needs attention | Dikkat isteyenler | The Overview's late and at-risk projects; never *İlgi bekleyenler* |
 | Items due (on a day) | Items due | Son tarihi gelen işler | Counted by due date; never *bitecek işler*, which forecasts a finish |
 | Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |

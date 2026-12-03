@@ -87,8 +87,7 @@ export const typeOf = (counts: DashboardProject): string | null =>
 export const scoped = (rows: readonly DashRow[], filters: DashboardFilters): readonly DashRow[] =>
   rows.filter(
     ({ row, counts }) =>
-      leadKept(row, filters.lead) &&
-      (filters.type === null || typeOf(counts) === filters.type),
+      leadKept(row, filters.lead) && (filters.type === null || typeOf(counts) === filters.type),
   );
 
 /** And the health filter: what every other widget reads. */
@@ -194,16 +193,21 @@ export const attentionFigure = (row: OverviewRow, today: string): AttentionFigur
   return null;
 };
 
-/** Open tasks due from today through the `days` days that start with it: the hero's "Due in the next 7 days". */
-export const dueWithin = (rows: readonly DashRow[], today: string, days: number): number => {
+/** The days the hero's "Due in the next 7 days" reads, today the first. */
+export const DUE_WEEK_DAYS = 7;
+
+/** One project's open tasks due from today through the `days` days that start with it. */
+const dueCountWithin = (counts: DashboardProject, today: string, days: number): number => {
   const last = addDays(today, days - 1);
-  return sum(rows, ({ counts }) =>
-    sum(
-      counts.due.filter((each) => each.day >= today && each.day <= last),
-      (each) => each.count,
-    ),
+  return sum(
+    counts.due.filter((each) => each.day >= today && each.day <= last),
+    (each) => each.count,
   );
 };
+
+/** Open tasks due from today through the `days` days that start with it: the hero's "Due in the next 7 days". */
+export const dueWithin = (rows: readonly DashRow[], today: string, days: number): number =>
+  sum(rows, ({ counts }) => dueCountWithin(counts, today, days));
 
 /**
  * The head's count (spec v1.6 "3 of 18 active projects, late only"): the projects the filters show, out of every active
@@ -228,7 +232,13 @@ export type Drill =
   | { readonly kind: 'no_due' }
   | { readonly kind: 'person'; readonly person: string | null }
   | { readonly kind: 'status'; readonly status: DashboardStatusKind }
-  | { readonly kind: 'due'; readonly due: string };
+  | { readonly kind: 'due'; readonly due: string }
+  /** The hero's "Finished, last 7 days": tasks finished from the viewer's day `since`. */
+  | { readonly kind: 'finished'; readonly since: string }
+  /** The hero's "Due in the next 7 days": open tasks due from `today` through the six days after it. */
+  | { readonly kind: 'due7'; readonly today: string }
+  /** The legend's "Done this month": the projects delivered and stages closed since the 1st, no task list. */
+  | { readonly kind: 'month' };
 
 /** How many of one project's tasks a drill lists, from the dashboard's own counts. */
 const drillCountOf = (counts: DashboardProject, drill: Drill): number => {
@@ -249,6 +259,12 @@ const drillCountOf = (counts: DashboardProject, drill: Drill): number => {
         counts.due.filter((each) => each.day === drill.due),
         (each) => each.count,
       );
+    case 'finished':
+      return countFrom(counts.finished, drill.since);
+    case 'due7':
+      return dueCountWithin(counts, drill.today, DUE_WEEK_DAYS);
+    case 'month':
+      return 0;
   }
 };
 
@@ -274,22 +290,67 @@ export interface Kpis {
   readonly overdue: number;
 }
 
+/**
+ * A project delivered, as the drill lists draw it (dashboard v1.7 §2): its name, the viewer's day it finished on, the due date it
+ * was judged against and the days it finished after it (`null` on time or with no date), its tasks (`null` for an archived
+ * project the overview no longer holds) and its lead.
+ */
+export interface Delivered {
+  readonly projectId: string;
+  readonly name: string;
+  readonly day: string;
+  readonly dueOn: string | null;
+  readonly lateDays: number | null;
+  readonly items: number | null;
+  readonly leadId: string | null;
+}
+
+/** The days after its due date a project finished on `day`; `null` on time, early or with no due date. */
+export const lateBy = (dueOn: string | null, day: string): number | null => {
+  if (dueOn === null) return null;
+  const late = daysFrom(dueOn, day);
+  return late > 0 ? late : null;
+};
+
+/**
+ * The projects finished in the viewer's month, newest first: what the legend's "Done this month" counts and its list draws. Read
+ * from the overview's rows, so a finish before the recorded week began is still in it.
+ */
+export const deliveredThisMonth = (
+  rows: readonly DashRow[],
+  today: string,
+  dayOf: DayOfInstant,
+): readonly Delivered[] => {
+  const month = today.slice(0, 7);
+  return rows
+    .flatMap(({ row }): Delivered[] => {
+      if (row.health !== 'done' || row.finishedAt === null) return [];
+      const day = dayOf(row.finishedAt);
+      if (day.slice(0, 7) !== month) return [];
+      return [
+        {
+          projectId: row.projectId,
+          name: row.name,
+          day,
+          dueOn: row.dueOn,
+          lateDays: lateBy(row.dueOn, day),
+          items: row.totalItems,
+          leadId: row.leadId,
+        },
+      ];
+    })
+    .toSorted((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+};
+
 export const kpis = (rows: readonly DashRow[], today: string, dayOf: DayOfInstant): Kpis => {
   const health = healthCounts(rows);
-  const month = today.slice(0, 7);
-  const finished = rows
-    .flatMap(({ row }) =>
-      row.health === 'done' && row.finishedAt !== null
-        ? [{ name: row.name, day: dayOf(row.finishedAt) }]
-        : [],
-    )
-    .filter((each) => each.day.slice(0, 7) === month)
-    .toSorted((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  const finished = deliveredThisMonth(rows, today, dayOf);
+  const last = finished[0];
   return {
     active: rows.length - health.done,
     health,
     doneThisMonth: finished.length,
-    lastDone: finished[0] ?? null,
+    lastDone: last === undefined ? null : { name: last.name, day: last.day },
     overdue: sum(rows, ({ row }) => row.overdueItems),
   };
 };

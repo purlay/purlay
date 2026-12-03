@@ -7,6 +7,7 @@ import { addDays } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Face } from '../parts/face';
 import { weekday, weekdayDay } from './days';
+import { deliveredOf } from './changes';
 import { dueEvents, finishedSince, narrowed, overdueByPerson } from './model';
 import { ChangeLines, ChangeSummary, RecordedNote } from './recorded-week';
 import { CountUp, Glyph, Icon, LocalError, Widget, WidgetHead, dd, useDashboard } from './parts';
@@ -57,7 +58,7 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
   const list = narrowed(rows, filters);
   const changes = week.changes;
   const finished = finishedSince(list, since);
-  const delivered = changes.filter((change) => change.group === 'fin').length;
+  const delivered = deliveredOf(changes, rows, filters.health).length;
   const changeLimit = phone ? CHANGES_PHONE : CHANGES;
   const people = overdueByPerson(list, nameOf, new Intl.Collator(locale));
   const peopleLimit = phone ? PEOPLE_PHONE : PEOPLE;
@@ -83,7 +84,14 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
             {t('projects.dashboard.week.changed')}
             <span data-d="n">{t('projects.dashboard.ev.count', { count: changes.length })}</span>
           </h3>
-          <div data-d="wk-big">
+          {/* The big figure opens the Finished list, as the hero's figure does (v1.7 §1.1). */}
+          <button
+            type="button"
+            data-d="wk-big"
+            onClick={(event) => {
+              openDrill({ kind: 'finished', since }, finished, event.currentTarget);
+            }}
+          >
             <b>
               <CountUp value={finished} roll />
             </b>
@@ -93,7 +101,7 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
                 : t('projects.dashboard.week.finished')}
               {delivered === 0 ? null : t('projects.dashboard.ev.delivered', { count: delivered })}
             </span>
-          </div>
+          </button>
           <RecordedNote from={week.from} />
           {week.failed ? (
             <p data-d="wk-equal">{t('projects.dashboard.ev.failed')}</p>

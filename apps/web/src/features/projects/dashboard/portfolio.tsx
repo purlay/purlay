@@ -8,7 +8,7 @@ import type { OverviewRow } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { HEALTH_WORD } from '../health';
-import { reasonWords, shortDay } from '../health-words';
+import { reasonWords, shortDay, type DayOfInstant } from '../health-words';
 import { Face } from '../parts/face';
 import { HEALTH_HUE } from '../parts/health-pill';
 import { Pill } from '../parts/pill';
@@ -157,7 +157,7 @@ const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element =
               {row.name}
             </button>
           </div>
-          <div data-d="att-why">{reasonWords(t, locale, row)}</div>
+          <div data-d="att-why">{reasonWords(t, locale, row, format.isoDay)}</div>
           {failed ? null : <StartWith item={item} />}
         </div>
         <div data-d="att-stage">
@@ -379,7 +379,13 @@ export const NeedsAttention = ({
 };
 
 /** The reason a date gives for a move, in one sentence (spec v1.6 §1.5): a missed date, a window entered, all done. */
-const moveWords = (t: Translate, locale: Locale, row: OverviewRow, move: HealthMove): string => {
+const moveWords = (
+  t: Translate,
+  locale: Locale,
+  row: OverviewRow,
+  move: HealthMove,
+  dayOf: DayOfInstant,
+): string => {
   const reason = row.reason;
   if (move.kind === 'done') {
     // A finish after the due date says by how much, as the export's Why does.
@@ -416,7 +422,7 @@ const moveWords = (t: Translate, locale: Locale, row: OverviewRow, move: HealthM
       return t('projects.dashboard.chg.projectSoon', { count: reason.open });
     case 'all_done':
     case undefined:
-      return reasonWords(t, locale, row);
+      return reasonWords(t, locale, row, dayOf);
   }
 };
 
@@ -428,7 +434,7 @@ export const ChangeRows = ({
   readonly moves: readonly HealthMove[];
   readonly list: readonly DashRow[];
 }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t, locale, format } = useI18n();
   const { today, openProject } = useDashboard();
   return (
     <>
@@ -453,7 +459,7 @@ export const ChangeRows = ({
             </time>
             <span data-d="t2">
               <b>{moveWord(t, move.kind, daysFinishedLate(row, move) !== null)}.</b>{' '}
-              {moveWords(t, locale, row, move)}
+              {moveWords(t, locale, row, move, format.isoDay)}
             </span>
           </button>
         );

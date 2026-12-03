@@ -127,10 +127,10 @@ const ProjectRow = ({
   const today = useToday();
   const density = useDensity();
   const compact = density === 'compact';
-  const reason = reasonWords(t, locale, row);
+  const reason = reasonWords(t, locale, row, format.isoDay);
   const reasonId = useId();
   const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
-  const dueLine = dueWords(t, row, today);
+  const dueLine = dueWords(t, row, today, format.isoDay);
   const overdue = row.health !== 'done' && row.dueOn !== null && row.dueOn < today;
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
@@ -140,7 +140,7 @@ const ProjectRow = ({
     compact ? 'h-row-overview-compact py-1-5' : 'h-row-overview py-3',
   );
   const share = shareOf(row);
-  const words = healthWords(t, locale, row);
+  const words = healthWords(t, locale, row, format.isoDay);
   const plainHealth = words === t(HEALTH_WORD[row.health]);
   const cells: Readonly<Record<ColumnKey, React.ReactNode>> = {
     progress: (
@@ -293,10 +293,10 @@ const ProjectCard = ({
   readonly row: OverviewRow;
   readonly people: readonly User[] | undefined;
 }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
   const lead = row.leadId === null ? undefined : people?.find((user) => user.id === row.leadId);
-  const reason = reasonWords(t, locale, row);
+  const reason = reasonWords(t, locale, row, format.isoDay);
   return (
     <Link
       to="project"

@@ -26,13 +26,13 @@ export const HealthPill = ({
   readonly row: OverviewRow;
   readonly small?: boolean;
 }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t, locale, format } = useI18n();
   const shape = healthShapeOf(row);
   return (
     <Pill hue={shape === 'empty' ? 'neutral' : HEALTH_HUE[row.health]} size={small ? 'sm' : 'md'}>
       <HealthGlyph health={shape} size="sm" />
       <VisuallyHidden>{`${t(noWorkWord(row) ?? HEALTH_WORD[row.health])}: `}</VisuallyHidden>
-      {healthWords(t, locale, row)}
+      {healthWords(t, locale, row, format.isoDay)}
     </Pill>
   );
 };

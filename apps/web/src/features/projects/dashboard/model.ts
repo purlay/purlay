@@ -19,7 +19,7 @@ import {
   type OverviewRow,
   type ProjectDashboard,
 } from '@purlay/types';
-import { daysFrom } from '../health-words';
+import { daysFrom, type DayOfInstant } from '../health-words';
 
 /** The health a filter narrows to: a health, or the projects with no work yet, as the table groups them. */
 export type HealthFilter = 'late' | 'at_risk' | 'on_track' | 'empty' | 'done';
@@ -263,9 +263,6 @@ export const drillByProject = (
     .map(({ row, counts }) => [row.projectId, drillCountOf(counts, drill)] as const)
     .filter(([, count]) => count > 0)
     .toSorted((a, b) => b[1] - a[1]);
-
-/** The calendar day of an instant in the viewer's zone (`format.isoDay`). */
-export type DayOfInstant = (instant: string) => string;
 
 export interface Kpis {
   readonly active: number;

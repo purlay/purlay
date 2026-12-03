@@ -9,7 +9,7 @@
 import type { OverviewRow } from '@purlay/types';
 import type { Locale, Translate } from '../../../i18n/types';
 import { HEALTH_WORD } from '../health';
-import { daysFrom } from '../health-words';
+import { daysFrom, type DayOfInstant } from '../health-words';
 import {
   finishedSince,
   kpis,
@@ -17,7 +17,6 @@ import {
   scoped,
   type DashboardFilters,
   type DashRow,
-  type DayOfInstant,
   type HealthFilter,
   type HealthMove,
 } from './model';

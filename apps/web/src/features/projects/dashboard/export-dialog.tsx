@@ -109,7 +109,7 @@ export const useExport = (): {
       group,
       health: healthWord(t, group),
       project: row.name,
-      why: reasonWords(t, locale, row),
+      why: reasonWords(t, locale, row, format.isoDay),
       lead: row.leadId === null ? t('projects.overview.lead.none') : nameOf(row.leadId),
       stage: row.stage ?? '',
       stageDue: row.stageDueOn ?? '',

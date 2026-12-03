@@ -186,7 +186,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
                       </span>
                     )}
                   </div>
-                  <div data-d="att-why">{reasonWords(t, locale, row)}</div>
+                  <div data-d="att-why">{reasonWords(t, locale, row, format.isoDay)}</div>
                   <StartWith item={item} />
                   <div data-d="wr-since">
                     <Icon name="clock" />

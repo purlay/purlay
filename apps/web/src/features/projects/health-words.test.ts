@@ -6,12 +6,16 @@ import { describe, expect, test } from 'bun:test';
 import type { OverviewRow } from '@purlay/types';
 import { en } from '../../i18n/catalogue/en';
 import { tr } from '../../i18n/catalogue/tr';
+import { createFormatters } from '../../i18n/format';
 import { createTranslate } from '../../i18n/translate';
+import { daysFinishedLate } from './dashboard/model';
 import { dueWords, healthWords, reasonIsQuiet, reasonWords } from './health-words';
 import { healthShapeOf } from './projects-sidebar';
 
 const EN = createTranslate('en', en);
 const TR = createTranslate('tr', tr);
+/** The day of a finish as a reader in UTC has it; the fixtures finish at noon, so no zone near it moves them. */
+const UTC_DAY = createFormatters('en', 'UTC').isoDay;
 
 const row = (given: Partial<OverviewRow>): OverviewRow => ({
   projectId: '0199155c-8100-7b7f-8c11-2a4d3f9e1b70',
@@ -45,12 +49,12 @@ describe('a project with no work', () => {
   const bare = row({});
 
   test('with stages and no task (as Staged delivery is made) says it has no tasks yet, never "on track with five open"', () => {
-    expect(healthWords(EN, 'en', staged)).toBe('No tasks yet');
-    expect(healthWords(TR, 'tr', staged)).toBe('Henüz görev yok');
-    expect(reasonWords(EN, 'en', staged)).toBe(
+    expect(healthWords(EN, 'en', staged, UTC_DAY)).toBe('No tasks yet');
+    expect(healthWords(TR, 'tr', staged, UTC_DAY)).toBe('Henüz görev yok');
+    expect(reasonWords(EN, 'en', staged, UTC_DAY)).toBe(
       'Add the first task to see how this project is going',
     );
-    expect(reasonWords(TR, 'tr', staged)).toBe(
+    expect(reasonWords(TR, 'tr', staged, UTC_DAY)).toBe(
       'Projenin nasıl gittiğini görmek için ilk görevi ekleyin',
     );
     expect(reasonIsQuiet(staged)).toBe(true);
@@ -67,8 +71,8 @@ describe('a project with no work', () => {
       daysOver: 16,
       containerItems: 5,
     });
-    expect(healthWords(EN, 'en', late)).toBe('Stage 16 days late');
-    expect(reasonWords(EN, 'en', late)).toBe(
+    expect(healthWords(EN, 'en', late, UTC_DAY)).toBe('Stage 16 days late');
+    expect(reasonWords(EN, 'en', late, UTC_DAY)).toBe(
       'Stage “Planlama” was due on Nov 15 with 0 items open',
     );
     expect(reasonIsQuiet(late)).toBe(false);
@@ -76,9 +80,11 @@ describe('a project with no work', () => {
   });
 
   test('with nothing at all says it has no items yet, as the approved design words it', () => {
-    expect(healthWords(EN, 'en', bare)).toBe('No items yet');
-    expect(healthWords(TR, 'tr', bare)).toBe('Henüz iş yok');
-    expect(reasonWords(EN, 'en', bare)).toBe('Add the first item to see how this project is going');
+    expect(healthWords(EN, 'en', bare, UTC_DAY)).toBe('No items yet');
+    expect(healthWords(TR, 'tr', bare, UTC_DAY)).toBe('Henüz iş yok');
+    expect(reasonWords(EN, 'en', bare, UTC_DAY)).toBe(
+      'Add the first item to see how this project is going',
+    );
     expect(healthShapeOf(bare)).toBe('empty');
   });
 });
@@ -93,7 +99,7 @@ describe('the counts a sentence says are the row’s counts of work', () => {
       doneItems: 3,
       containerItems: 0,
     });
-    expect(reasonWords(EN, 'en', stageLate)).toBe(
+    expect(reasonWords(EN, 'en', stageLate, UTC_DAY)).toBe(
       'Stage “Salon” was due on Nov 21 with 3 items open',
     );
     const projectLate = row({
@@ -104,7 +110,7 @@ describe('the counts a sentence says are the row’s counts of work', () => {
       doneItems: 3,
       containerItems: 0,
     });
-    expect(reasonWords(TR, 'tr', projectLate)).toBe(
+    expect(reasonWords(TR, 'tr', projectLate, UTC_DAY)).toBe(
       'Proje 21 Kas tarihinde bitmeliydi, 4 iş hâlâ açık',
     );
   });
@@ -119,7 +125,7 @@ describe('the counts a sentence says are the row’s counts of work', () => {
       finishedAt: '2026-11-20T10:00:00.000Z',
     });
     expect(healthShapeOf(done)).toBe('done');
-    expect(reasonWords(EN, 'en', done)).toContain('7');
+    expect(reasonWords(EN, 'en', done, UTC_DAY)).toContain('7');
   });
 });
 
@@ -135,40 +141,66 @@ describe('a finished project, and dates near or past', () => {
     });
 
   test('its pill says when it finished, or only that it is done when that is not known', () => {
-    expect(healthWords(EN, 'en', finished('2026-11-20T12:00:00.000Z', '2026-11-25'))).toBe(
+    expect(healthWords(EN, 'en', finished('2026-11-20T12:00:00.000Z', '2026-11-25'), UTC_DAY)).toBe(
       'Finished Nov 20',
     );
-    expect(healthWords(EN, 'en', finished(null, null))).toBe(EN('projects.health.done'));
+    expect(healthWords(EN, 'en', finished(null, null), UTC_DAY)).toBe(EN('projects.health.done'));
   });
 
   test('its Due says how the finish met the date: early, on time, late, or nothing without a finish', () => {
-    expect(dueWords(EN, finished('2026-11-20T12:00:00.000Z', '2026-11-25'), '2026-12-01')).toBe(
-      'finished early',
-    );
-    expect(dueWords(EN, finished('2026-11-25T12:00:00.000Z', '2026-11-25'), '2026-12-01')).toBe(
-      'finished on time',
-    );
-    expect(dueWords(EN, finished('2026-11-28T12:00:00.000Z', '2026-11-25'), '2026-12-01')).toBe(
-      'finished late',
-    );
-    expect(dueWords(EN, finished(null, '2026-11-25'), '2026-12-01')).toBeNull();
-    expect(dueWords(EN, row({ dueOn: null }), '2026-12-01')).toBeNull();
+    expect(
+      dueWords(EN, finished('2026-11-20T12:00:00.000Z', '2026-11-25'), '2026-12-01', UTC_DAY),
+    ).toBe('finished early');
+    expect(
+      dueWords(EN, finished('2026-11-25T12:00:00.000Z', '2026-11-25'), '2026-12-01', UTC_DAY),
+    ).toBe('finished on time');
+    expect(
+      dueWords(EN, finished('2026-11-28T12:00:00.000Z', '2026-11-25'), '2026-12-01', UTC_DAY),
+    ).toBe('finished late');
+    expect(dueWords(EN, finished(null, '2026-11-25'), '2026-12-01', UTC_DAY)).toBeNull();
+    expect(dueWords(EN, row({ dueOn: null }), '2026-12-01', UTC_DAY)).toBeNull();
+  });
+
+  test('a finish near midnight falls on the day of the person’s own zone, the same on the screen and in the export', () => {
+    // 22:30 UTC on Dec 1 is still Dec 1 in UTC and already Dec 2 in Istanbul, whatever zone the device itself is in.
+    const finishedAt = '2026-12-01T22:30:00.000Z';
+    const project = finished(finishedAt, '2026-12-01');
+    for (const [zone, late] of [
+      ['UTC', null],
+      ['Europe/Istanbul', 1],
+    ] as const) {
+      const dayOf = createFormatters('en', zone).isoDay;
+      // What changed (the screen and the Markdown) dates the finish by the zone; the Why, the pill and the Due must agree.
+      const move = { projectId: project.projectId, kind: 'done', day: dayOf(finishedAt) } as const;
+      expect(daysFinishedLate(project, move)).toBe(late);
+      expect(reasonWords(EN, 'en', project, dayOf)).toBe(
+        late === null
+          ? 'All 6 items done, on the due date'
+          : 'All 6 items done, 1 day after the due date',
+      );
+      expect(dueWords(EN, project, '2026-12-03', dayOf)).toBe(
+        late === null ? 'finished on time' : 'finished late',
+      );
+      expect(healthWords(EN, 'en', project, dayOf)).toBe(
+        late === null ? 'Finished Dec 1' : 'Finished Dec 2',
+      );
+    }
   });
 
   test('its Why counts what was done and how far from the date, in each language', () => {
-    expect(reasonWords(EN, 'en', finished('2026-11-20T12:00:00.000Z', '2026-11-25'))).toBe(
+    expect(reasonWords(EN, 'en', finished('2026-11-20T12:00:00.000Z', '2026-11-25'), UTC_DAY)).toBe(
       'All 6 items done, 5 days before the due date',
     );
-    expect(reasonWords(EN, 'en', finished('2026-11-25T12:00:00.000Z', '2026-11-25'))).toBe(
+    expect(reasonWords(EN, 'en', finished('2026-11-25T12:00:00.000Z', '2026-11-25'), UTC_DAY)).toBe(
       'All 6 items done, on the due date',
     );
-    expect(reasonWords(EN, 'en', finished('2026-11-26T12:00:00.000Z', '2026-11-25'))).toBe(
+    expect(reasonWords(EN, 'en', finished('2026-11-26T12:00:00.000Z', '2026-11-25'), UTC_DAY)).toBe(
       'All 6 items done, 1 day after the due date',
     );
-    expect(reasonWords(EN, 'en', finished('2026-11-26T12:00:00.000Z', null))).toBe(
+    expect(reasonWords(EN, 'en', finished('2026-11-26T12:00:00.000Z', null), UTC_DAY)).toBe(
       'All 6 items done',
     );
-    expect(reasonWords(TR, 'tr', finished('2026-11-20T12:00:00.000Z', '2026-11-25'))).toBe(
+    expect(reasonWords(TR, 'tr', finished('2026-11-20T12:00:00.000Z', '2026-11-25'), UTC_DAY)).toBe(
       TR('projects.overview.reason.finishedEarly', { items: 6, count: 5 }),
     );
   });
@@ -183,13 +215,14 @@ describe('a finished project, and dates near or past', () => {
           totalItems: 4,
           reason: { code: 'items_overdue', count: 2, date: '2026-11-20', title: null },
         }),
+        UTC_DAY,
       ),
     ).toBe('2 items are past their due date');
   });
 
   test('a stage or the project due today, due soon, or due on its day, says which and how many are open', () => {
     const soon = (reason: OverviewRow['reason'], given: Partial<OverviewRow> = {}): string =>
-      reasonWords(EN, 'en', row({ health: 'at_risk', totalItems: 5, reason, ...given }));
+      reasonWords(EN, 'en', row({ health: 'at_risk', totalItems: 5, reason, ...given }), UTC_DAY);
     expect(soon({ code: 'stage_due_soon', stage: 'Onay', days: 0, open: 1 })).toBe(
       'Stage “Onay” is due today with 1 item open',
     );
@@ -219,6 +252,7 @@ describe('a finished project, and dates near or past', () => {
         EN,
         'en',
         row({ health: 'late', totalItems: 3, daysOver: 2, ...given, reason: null }),
+        UTC_DAY,
       );
     expect(late({ date: '2026-11-29', stageDueOn: '2026-11-29' })).toBe('Stage 2 days late');
     expect(late({ date: '2026-11-29', stageDueOn: '2026-12-10' })).toBe(
@@ -228,14 +262,14 @@ describe('a finished project, and dates near or past', () => {
 
   test('an open project’s Due says how far the date is: in days, today, or days ago', () => {
     const due = row({ dueOn: '2026-12-04', totalItems: 2 });
-    expect(dueWords(EN, due, '2026-12-01')).toBe('in 3 days');
-    expect(dueWords(EN, due, '2026-12-04')).toBe('today');
-    expect(dueWords(EN, due, '2026-12-05')).toBe('1 day ago');
+    expect(dueWords(EN, due, '2026-12-01', UTC_DAY)).toBe('in 3 days');
+    expect(dueWords(EN, due, '2026-12-04', UTC_DAY)).toBe('today');
+    expect(dueWords(EN, due, '2026-12-05', UTC_DAY)).toBe('1 day ago');
   });
 
   test('on track with no reason names the next stage and its date, else its open work and due date; an item late is named', () => {
     const track = (given: Partial<OverviewRow>): string =>
-      reasonWords(EN, 'en', row({ totalItems: 4, ...given }));
+      reasonWords(EN, 'en', row({ totalItems: 4, ...given }), UTC_DAY);
     expect(track({ stage: 'Deneme', stageDueOn: '2026-12-08' })).toBe(
       'Next stage, “Deneme”, is due on Dec 8',
     );
@@ -260,6 +294,7 @@ describe('a finished project, and dates near or past', () => {
           totalItems: 4,
           reason: { code: 'items_overdue', count: 2, date: '2026-11-20', title: null },
         }),
+        UTC_DAY,
       ),
     ).toBe('2 items overdue');
   });
@@ -270,6 +305,7 @@ describe('a finished project, and dates near or past', () => {
         EN,
         'en',
         row({ health: 'at_risk', totalItems: 3, daysOver, reason: null, date: '2026-12-01' }),
+        UTC_DAY,
       );
     expect(days(0)).toBe('Project due today');
     expect(days(-4)).toBe(EN('projects.overview.days.projectLeft', { count: 4 }));

@@ -55,12 +55,11 @@ export const daysFrom = (from: string, to: string): number => {
   return Math.round((at(to) - at(from)) / 86_400_000);
 };
 
-/** The calendar day of an instant, as the viewer's zone has it: what "finished on" means to the person reading it. */
-const dayOf = (instant: string): string => {
-  const at = new Date(instant);
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${String(at.getFullYear())}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-};
+/**
+ * The calendar day of an instant in the person's own zone (`format.isoDay`, their profile's): what "finished on" means to the
+ * person reading it. Every word about a finish takes it, so the screen, the Table and the export date a finish one way.
+ */
+export type DayOfInstant = (instant: string) => string;
 
 /** The days beside the health, naming whose date they count from, so they never read against the project's Due. */
 const daysWords = (t: Translate, row: OverviewRow): string => {
@@ -89,7 +88,12 @@ export const noWorkWord = (
  * The health's pill, in words (approved design, 2026-11-30): a project with no items says so; a finished one says when;
  * items past their dates say how many; otherwise the days against the date that set it, or the health's own word.
  */
-export const healthWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
+export const healthWords = (
+  t: Translate,
+  locale: Locale,
+  row: OverviewRow,
+  dayOf: DayOfInstant,
+): string => {
   const noWork = noWorkWord(row);
   if (noWork !== null) return t(noWork);
   if (row.health === 'done') {
@@ -105,7 +109,12 @@ export const healthWords = (t: Translate, locale: Locale, row: OverviewRow): str
 };
 
 /** The line under the project's Due: how far it is from today, or how a finished project met it. */
-export const dueWords = (t: Translate, row: OverviewRow, today: string): string | null => {
+export const dueWords = (
+  t: Translate,
+  row: OverviewRow,
+  today: string,
+  dayOf: DayOfInstant,
+): string | null => {
   if (row.dueOn === null) return null;
   if (row.health === 'done') {
     if (row.finishedAt === null) return null;
@@ -124,7 +133,12 @@ export const dueWords = (t: Translate, row: OverviewRow, today: string): string 
  * The reason the health function gave, in words (design §6.4, approved design's Why): which stage or item, its date and how
  * many are open; on track, the next stage's date; done, how the finish met the due date; an empty project, what to do.
  */
-export const reasonWords = (t: Translate, locale: Locale, row: OverviewRow): string => {
+export const reasonWords = (
+  t: Translate,
+  locale: Locale,
+  row: OverviewRow,
+  dayOf: DayOfInstant,
+): string => {
   const reason = row.reason;
   const noWork = noWorkWord(row);
   if (noWork !== null) {

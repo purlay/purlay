@@ -18,7 +18,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { makeProject, populate } from './projects-world';
+import { deliveriesWorld, makeProject, populate } from './projects-world';
 import { skipReleaseNotes, uniqueName } from './support';
 
 interface Box {
@@ -978,5 +978,184 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await own.reload();
     await ready(own);
     await atEverySize(own, 'one project and one with no work');
+  });
+});
+
+/** A sheet's parts, each box as `[top, height, right]` in px, read while it is open. */
+interface SheetBoxes {
+  readonly sheet: { readonly left: number; readonly right: number };
+  readonly head: number[];
+  readonly top: number[] | null;
+  readonly headings: number[][];
+  readonly projects: number[][];
+  readonly tags: number[][];
+  readonly rows: number[][];
+  readonly note: number[] | null;
+  /** Anything inside the sheet reaching past its right edge, or a row's text past its row. */
+  readonly crossing: readonly string[];
+}
+
+const sheetOf = (page: Page): Promise<SheetBoxes> =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('[data-d~="drill"][data-d~="on"]');
+    if (sheet === null) throw new Error('no sheet open');
+    const edge = sheet.getBoundingClientRect();
+    const box = (node: Element): number[] => {
+      const at = node.getBoundingClientRect();
+      return [Math.round(at.top), Math.round(at.height), Math.round(at.right)];
+    };
+    const all = (selector: string): number[][] => [...sheet.querySelectorAll(selector)].map(box);
+    const one = (selector: string): number[] | null => {
+      const found = sheet.querySelector(selector);
+      return found === null ? null : box(found);
+    };
+    const crossing = [...sheet.querySelectorAll('*')]
+      .filter((node) => {
+        const at = node.getBoundingClientRect();
+        return at.width > 0 && at.right > edge.right + 0.5;
+      })
+      .map((node) => node.getAttribute('data-d') ?? node.tagName);
+    for (const row of sheet.querySelectorAll('[data-d~="dproj"]'))
+      for (const part of row.children)
+        if (part.getBoundingClientRect().right > row.getBoundingClientRect().right + 0.5)
+          crossing.push(`dproj ${part.getAttribute('data-d') ?? part.tagName}`);
+    return {
+      sheet: { left: Math.round(edge.left), right: Math.round(edge.right) },
+      head: box(sheet.querySelector('[data-d~="drill-h"]') ?? sheet),
+      top: one('[data-d~="dtop"]'),
+      headings: all('h3'),
+      projects: all('[data-d~="dproj"]'),
+      tags: all('[data-d~="tag"]'),
+      rows: all('[data-d~="drow"]').slice(0, 3),
+      note: one('[data-d~="note17"]'),
+      crossing,
+    };
+  });
+
+/** Opens one of the hero's lists and waits for its rows (or its empty line). */
+const openList = async (page: Page, name: RegExp): Promise<void> => {
+  await page.locator('#w-health').getByRole('button', { name }).click();
+  const sheet = page.locator('[data-d~="drill"][data-d~="on"]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-d~="drill-list"][aria-busy="true"]')).toHaveCount(0);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+};
+
+const closeList = async (page: Page): Promise<void> => {
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-d~="drill"][data-d~="on"]')).toHaveCount(0);
+};
+
+test.describe('the lists behind Finished, Done this month and Due in 7 days line up (v1.7 §2)', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test.describe.configure({ timeout: 240_000 });
+
+  test('full and empty, at a desk and on a phone, as the prototype measures them', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('lists');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Liste Atölyesi',
+      slug: `liste-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    await deliveriesWorld(person.api, workspace, person.userId);
+    const own = await person.page();
+    await own.goto(`/w/${workspace.slug}/projects?view=dashboard`);
+    await ready(own);
+
+    for (const size of [SIZES[0], SIZES.at(-1)]) {
+      if (size === undefined) continue;
+      await own.setViewportSize(size);
+      const where = String(size.width);
+
+      // Finished: the delivered project first, then the tasks. The prototype at 1440: the head 71 tall, the block's first
+      // heading 12 below it, each project 54 tall from 4 under the heading, the list's heading 12 under the last project, and
+      // the block's edge 4 under that heading.
+      await openList(own, /^Finished in the last 7 days 3 items and 1 project/);
+      let boxes = await sheetOf(own);
+      expect(boxes.crossing, `${where} Finished: nothing crosses the sheet`).toEqual([]);
+      // At a desk the head is one line of sub; on a phone the sub wraps, as the prototype's does.
+      if (size.width > 600) expect(boxes.head[1], `${where} Finished: the head`).toBe(71);
+      expect(
+        boxes.projects.map((each) => each[1]),
+        `${where} Finished: a project row`,
+      ).toEqual([54]);
+      const [first, list] = boxes.headings;
+      if (boxes.top === null || first === undefined || list === undefined)
+        throw new Error('no block above the list');
+      const [topY = 0, topH = 0] = boxes.top;
+      const [rowY = 0, rowH = 0] = boxes.projects[0] ?? [];
+      expect(first[0], `${where} Finished: the first heading`).toBe(topY + 12);
+      expect(rowY, `${where} Finished: the project under its heading`).toBe(
+        (first[0] ?? 0) + 16 + 4,
+      );
+      expect(list[0], `${where} Finished: the list's heading`).toBe(rowY + rowH + 12);
+      expect(topY + topH, `${where} Finished: the block's edge`).toBe((list[0] ?? 0) + 16 + 4 + 1);
+      expect(
+        [...new Set(boxes.rows.map((each) => each[1]))],
+        `${where} Finished: a task row`,
+      ).toEqual([56]);
+      await expect(own.locator('[data-d~="dproj"] [data-d~="tag"]')).toHaveText('3 days late');
+      await closeList(own);
+
+      // Done this month: the delivered project and the stage closed today, then the note. The prototype: the first heading 18
+      // under the head, the second 14 under the one project.
+      await openList(own, /^Delivered this month 1 project/);
+      boxes = await sheetOf(own);
+      expect(boxes.crossing, `${where} Done this month: nothing crosses the sheet`).toEqual([]);
+      expect(
+        boxes.headings.map((each) => (each[0] ?? 0) - (boxes.head[0] ?? 0) - (boxes.head[1] ?? 0)),
+        `${where} Done this month: its two headings, under the head`,
+      ).toEqual([18, 104]);
+      expect(boxes.projects.map((each) => each[1])).toEqual([54, 54]);
+      expect(boxes.note, `${where} Done this month: the note`).not.toBeNull();
+      await closeList(own);
+
+      // Due in 7 days: that week's dates first (the stage of the two tasks is not dated, so none), then the tasks.
+      await openList(own, /^Due in the next 7 days 2 items/);
+      boxes = await sheetOf(own);
+      expect(boxes.crossing, `${where} Due in 7 days: nothing crosses the sheet`).toEqual([]);
+      expect([...new Set(boxes.rows.map((each) => each[1]))]).toEqual([56]);
+      await expect(own.locator('[data-d~="drow"] [data-d~="dd"]').first()).toHaveText('Due today');
+      await closeList(own);
+    }
+
+    // Empty: a workspace with one project and nothing finished, due or closed. No block above the list; Done this month
+    // says so in its two lines.
+    const empty = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Boş Atölye',
+      slug: `bos-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    await makeProject(person.api, empty, 'Henüz boş proje', {
+      templateId: 'simple-list',
+      leadId: person.userId,
+    });
+    await own.goto(`/w/${empty.slug}/projects?view=dashboard`);
+    await ready(own);
+    for (const size of [SIZES[0], SIZES.at(-1)]) {
+      if (size === undefined) continue;
+      await own.setViewportSize(size);
+      const where = `empty ${String(size.width)}`;
+      await openList(own, /^Finished in the last 7 days 0 items and 0 projects/);
+      let boxes = await sheetOf(own);
+      expect(boxes.top, `${where} Finished: no block above an empty list`).toBeNull();
+      expect(boxes.crossing).toEqual([]);
+      await expect(own.locator('[data-d~="drill-empty"]')).toHaveText('Nothing here.');
+      await closeList(own);
+      await openList(own, /^Delivered this month 0 projects/);
+      boxes = await sheetOf(own);
+      expect(boxes.crossing).toEqual([]);
+      await expect(own.locator('[data-d~="dstatic"] [data-d~="wk-equal"]')).toHaveText([
+        'None yet.',
+        'No stage closed yet this month.',
+      ]);
+      await closeList(own);
+      await openList(own, /^Due in the next 7 days 0 items/);
+      boxes = await sheetOf(own);
+      expect(boxes.top).toBeNull();
+      await closeList(own);
+    }
   });
 });

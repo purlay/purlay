@@ -13,7 +13,14 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test, type Newcomer } from './fixtures';
-import { addItem, itemRow, makeProject, populate, projectReady } from './projects-world';
+import {
+  addItem,
+  deliveriesWorld,
+  itemRow,
+  makeProject,
+  populate,
+  projectReady,
+} from './projects-world';
 import { isNarrow, shellReady, uniqueName } from './support';
 
 const THEMES = ['light', 'dark'] as const;
@@ -664,6 +671,46 @@ test.describe('projects focus', () => {
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveAttribute('aria-hidden', 'true');
         await expect(more).toBeFocused();
+      }
+    expect(cut, 'every ring is drawn whole').toEqual([]);
+  });
+
+  test('in the lists behind Finished, Done this month and Due in 7 days no keyboard ring is cut, at 1440 and 390, light and dark (v1.7 §2)', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(180_000);
+    const person = await newcomer('lists');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Liste Halkası',
+      slug: `liste-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    await deliveriesWorld(person.api, workspace, person.userId);
+    const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects?view=dashboard`);
+    await expect(page.locator('#w-health')).toBeVisible();
+    const cut: string[] = [];
+    for (const size of [RING_SIZES[0], RING_SIZES.at(-1)])
+      for (const theme of THEMES) {
+        if (size === undefined) continue;
+        await page.setViewportSize(size);
+        await setTheme(page, theme);
+        for (const name of [
+          /^Finished in the last 7 days/,
+          /^Delivered this month/,
+          /^Due in the next 7 days/,
+        ]) {
+          const opener = page.locator('#w-health').getByRole('button', { name });
+          await opener.click();
+          const sheet = page.locator('[data-d~="drill"][data-d~="on"]');
+          await expect(sheet).toBeVisible();
+          await expect(sheet.locator('[aria-busy="true"]')).toHaveCount(0);
+          cut.push(
+            ...(await ringWalk(page, `${String(name)}, ${theme}, ${String(size.width)}`, 30)).cut,
+          );
+          await page.keyboard.press('Escape');
+          await expect(sheet).toHaveCount(0);
+          await expect(opener).toBeFocused();
+        }
       }
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });

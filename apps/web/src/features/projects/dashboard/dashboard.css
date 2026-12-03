@@ -1948,9 +1948,14 @@
     line-height: var(--space-5-5);
     font-weight: var(--weight-semibold);
   }
+  /* The close button keeps to the sheet's right edge, however short the title beside it (the prototype's `margin-left: auto`). */
+  & [data-d~='drill-h'] > :last-child {
+    margin-left: auto;
+    flex: none;
+  }
   & [data-d~='drill-h'] [data-d~='sub'] {
     color: var(--ink-tertiary);
-    font-size: var(--text-nav-count-size);
+    font-size: var(--text-control-size);
     margin-top: var(--space-0-5);
     line-height: var(--space-4-5);
   }

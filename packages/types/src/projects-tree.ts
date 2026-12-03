@@ -371,3 +371,51 @@ export const groupItems = (
     .sort(([a], [b]) => placeOf(a) - placeOf(b) || byText(a ?? '', b ?? ''))
     .map(([key, grouped]) => ({ key, items: grouped.toSorted(compare) }));
 };
+
+/** When an item is due, as More filters asks it: before a day, between two days (both kept), or with no due date at all. */
+export type DueClause =
+  | { readonly kind: 'before'; readonly day: string }
+  | { readonly kind: 'between'; readonly from: string; readonly to: string }
+  | { readonly kind: 'none' };
+
+/**
+ * What More filters keeps (design §6.34): each clause any of its values, every clause given at once. A clause absent, or a list
+ * left empty, keeps every item. `null` among the assignees is an item given to nobody; `hideFinished` leaves out what is done.
+ */
+export interface ItemFilter {
+  readonly statuses?: readonly string[];
+  readonly assignees?: readonly (string | null)[];
+  readonly priorities?: readonly WorkItemPriority[];
+  readonly types?: readonly string[];
+  readonly due?: DueClause;
+  readonly hideFinished?: boolean;
+}
+
+const asked = <Value>(values: readonly Value[] | undefined): values is readonly Value[] =>
+  values !== undefined && values.length > 0;
+
+const dueMatches = (dueOn: string | null, due: DueClause): boolean => {
+  if (due.kind === 'none') return dueOn === null;
+  if (dueOn === null) return false;
+  return due.kind === 'before' ? dueOn < due.day : dueOn >= due.from && dueOn <= due.to;
+};
+
+/** Whether an item passes every clause of a filter: one pass over a 5 000-item snapshot is well within a frame. */
+export const matchesFilter = (item: SnapshotItem, filter: ItemFilter): boolean =>
+  (filter.hideFinished !== true || item.state !== 'done') &&
+  (!asked(filter.statuses) || filter.statuses.includes(item.statusId)) &&
+  (!asked(filter.assignees) || filter.assignees.includes(item.assigneeId)) &&
+  (!asked(filter.priorities) || filter.priorities.includes(item.priority)) &&
+  (!asked(filter.types) || filter.types.includes(item.typeId)) &&
+  (filter.due === undefined || dueMatches(item.dueOn, filter.due));
+
+/** How many clauses a filter holds: what the Filter button counts. */
+export const filterClauses = (filter: ItemFilter): number =>
+  [
+    filter.hideFinished === true,
+    asked(filter.statuses),
+    asked(filter.assignees),
+    asked(filter.priorities),
+    asked(filter.types),
+    filter.due !== undefined,
+  ].filter(Boolean).length;

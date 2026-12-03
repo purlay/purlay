@@ -3,11 +3,14 @@ import type { SnapshotItem } from './projects';
 import {
   buildTree,
   compareBy,
+  filterClauses,
   flattenTree,
+  matchesFilter,
   groupItems,
   overdueBelow,
   remainingOf,
   updateTree,
+  type ItemFilter,
   type TreeSort,
 } from './projects-tree';
 
@@ -425,5 +428,100 @@ describe('a tree drawn again after a change', () => {
   test('nothing changed is the same tree', () => {
     const was = buildTree(before, 'created', turkish);
     expect(updateTree({ items: before, tree: was }, before, 'created', turkish)).toBe(was);
+  });
+});
+
+describe('More filters: every field of an item, pure (design §6.34)', () => {
+  const ADA = 'user-ada';
+  const BOB = 'user-bob';
+  const ITEMS = [
+    item(1, {
+      statusId: 'status-to-do',
+      assigneeId: ADA,
+      priority: 'urgent',
+      typeId: 'type-task',
+      dueOn: '2026-12-01',
+    }),
+    item(2, {
+      statusId: 'status-doing',
+      assigneeId: BOB,
+      priority: 'high',
+      typeId: 'type-bug',
+      dueOn: '2026-12-10',
+    }),
+    item(3, {
+      statusId: 'status-done',
+      state: 'done',
+      assigneeId: null,
+      priority: 'none',
+      typeId: 'type-task',
+      dueOn: null,
+    }),
+    item(4, {
+      statusId: 'status-to-do',
+      assigneeId: ADA,
+      priority: 'low',
+      typeId: 'type-bug',
+      dueOn: '2026-12-20',
+    }),
+  ];
+  const kept = (filter: ItemFilter): number[] =>
+    ITEMS.filter((one) => matchesFilter(one, filter)).map((one) => one.number);
+
+  test('no clause keeps every item', () => {
+    expect(kept({})).toEqual([1, 2, 3, 4]);
+    expect(filterClauses({})).toBe(0);
+  });
+
+  test('each clause alone: any of its values', () => {
+    expect(kept({ statuses: ['status-to-do'] })).toEqual([1, 4]);
+    expect(kept({ statuses: ['status-to-do', 'status-done'] })).toEqual([1, 3, 4]);
+    expect(kept({ assignees: [BOB] })).toEqual([2]);
+    expect(kept({ assignees: [null] })).toEqual([3]);
+    expect(kept({ assignees: [ADA, null] })).toEqual([1, 3, 4]);
+    expect(kept({ priorities: ['urgent', 'high'] })).toEqual([1, 2]);
+    expect(kept({ types: ['type-bug'] })).toEqual([2, 4]);
+    expect(kept({ due: { kind: 'before', day: '2026-12-10' } })).toEqual([1]);
+    expect(kept({ due: { kind: 'between', from: '2026-12-10', to: '2026-12-20' } })).toEqual([
+      2, 4,
+    ]);
+    expect(kept({ due: { kind: 'none' } })).toEqual([3]);
+    expect(kept({ hideFinished: true })).toEqual([1, 2, 4]);
+  });
+
+  test('clauses together: every one of them', () => {
+    const filter: ItemFilter = {
+      statuses: ['status-to-do', 'status-doing'],
+      assignees: [ADA],
+      types: ['type-bug'],
+      hideFinished: true,
+    };
+    expect(kept(filter)).toEqual([4]);
+    expect(filterClauses(filter)).toBe(4);
+    expect(filterClauses({ due: { kind: 'none' }, priorities: [] })).toBe(1);
+  });
+
+  test('five thousand items filtered well within a frame', () => {
+    const many = Array.from({ length: 5_000 }, (_, at) =>
+      item(at + 1, {
+        statusId: at % 3 === 0 ? 'status-done' : 'status-to-do',
+        state: at % 3 === 0 ? 'done' : 'open',
+        assigneeId: at % 2 === 0 ? ADA : BOB,
+        priority: (['none', 'low', 'medium', 'high', 'urgent'] as const)[at % 5],
+        dueOn: at % 7 === 0 ? null : `2026-12-${String((at % 28) + 1).padStart(2, '0')}`,
+      }),
+    );
+    const filter: ItemFilter = {
+      statuses: ['status-to-do'],
+      assignees: [ADA, null],
+      priorities: ['high', 'urgent'],
+      due: { kind: 'between', from: '2026-12-05', to: '2026-12-20' },
+      hideFinished: true,
+    };
+    const started = performance.now();
+    const shown = many.filter((one) => matchesFilter(one, filter));
+    const took = performance.now() - started;
+    expect(shown.length).toBeGreaterThan(0);
+    expect(took).toBeLessThan(8);
   });
 });

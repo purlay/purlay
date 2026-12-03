@@ -107,7 +107,7 @@ export interface Progress {
  * (G0c PM-9): the project's own counts are read once and were not read again after a change. The same rule as the server's
  * `itemCounts`; the header is given the two numbers, so it is drawn again only when one of them changes.
  */
-export const progressOf = (
+const progressOf = (
   project: Pick<ProjectDetail, 'types'>,
   items: readonly SnapshotItem[],
 ): Progress => {

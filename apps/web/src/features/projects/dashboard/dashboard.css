@@ -2440,8 +2440,7 @@
     & [data-d~='proj'],
     & [data-d~='end-lbl'],
     & [data-d~='hc'],
-    & [data-d~='grow'],
-    & [data-d~='xfade'] {
+    & [data-d~='grow'] {
       animation: none;
     }
     & [data-d~='drill'] {
@@ -2451,7 +2450,6 @@
 
   /* Windows contrast themes: the marks keep their own fills, At risk is hatched, a cell keeps its edge. */
   @media (forced-colors: active) {
-    & [data-d~='hseg'],
     & [data-d~='mk'],
     & [data-d~='cur'],
     & [data-d~='hc'],
@@ -2459,7 +2457,6 @@
     & [data-d~='ring'] [data-d~='arc'] {
       forced-color-adjust: none;
     }
-    & [data-d~='hseg'][data-d~='risk'],
     & [data-d~='mk'][data-d~='risk'],
     & [data-d~='sp-seg'][data-d~='cur'][data-d~='risk'] {
       background-image: repeating-linear-gradient(
@@ -3653,7 +3650,6 @@
     }
     & [data-d~='fbar'],
     & [data-d~='w-act'],
-    & [data-d~='dash-tools'],
     & [data-d~='drill-frame'],
     & [data-d~='drill'],
     & [data-d~='rng'],
@@ -3728,7 +3724,6 @@
       height: auto;
       min-height: var(--space-10);
     }
-    & [data-d~='hseg'][data-d~='risk'],
     & [data-d~='mk'][data-d~='risk'],
     & [data-d~='sp-seg'][data-d~='cur'][data-d~='risk'] {
       background-image: repeating-linear-gradient(

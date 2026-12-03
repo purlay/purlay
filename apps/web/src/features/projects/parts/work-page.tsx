@@ -64,22 +64,6 @@ export const WorkPage = forwardRef<
 ));
 WorkPage.displayName = 'WorkPage';
 
-/** The page's head: its title and the line under it on the left, its actions on the right. */
-export const PageHead = ({
-  children,
-  actions,
-}: {
-  readonly children: React.ReactNode;
-  readonly actions?: React.ReactNode;
-}): React.JSX.Element => (
-  <div className="flex items-start gap-4">
-    <div className="min-w-0 flex-1">{children}</div>
-    {actions === undefined ? null : (
-      <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
-    )}
-  </div>
-);
-
 /** The page's title: 24/32 semibold, 20/28 on a phone. */
 export const pageTitleClasses =
   'm-0 text-page-title text-balance text-ink outline-none max-phone:text-page-title-narrow';

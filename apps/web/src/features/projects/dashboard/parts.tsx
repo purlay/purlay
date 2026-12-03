@@ -3,7 +3,7 @@
  * widget's own error, a count that counts up once with the load moment and rolls from its old value on a filter, the reader's
  * day and names, and the context every widget reads its filters, its people and its one load moment from.
  */
-import { Fragment, createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { OverviewRow, User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
@@ -318,20 +318,3 @@ export const Icon = ({
 }): React.JSX.Element => (
   <WorkGlyph name={name} size="xs" {...(className === undefined ? {} : { className })} />
 );
-
-/** Stand-ins for the parts of a sentence drawn as elements: the words around them are the language's own order. */
-export const MARK = {
-  project: '\u0001project\u0001',
-  stage: '\u0001stage\u0001',
-  person: '\u0001person\u0001',
-} as const;
-
-/** A translated sentence with some of its parts drawn as elements (`MARK`), in the order the language puts them. */
-export const rich = (
-  text: string,
-  parts: Readonly<Record<string, React.ReactNode>>,
-): React.ReactNode[] =>
-  text
-    .split(/(\u0001\w+\u0001)/)
-    .filter((piece) => piece !== '')
-    .map((piece, index) => <Fragment key={index}>{parts[piece] ?? piece}</Fragment>);

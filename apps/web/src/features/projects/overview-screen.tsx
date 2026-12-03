@@ -33,12 +33,8 @@ import { segmentLook } from './parts/density-switch';
 import { preloadable } from './parts/preloadable';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
-import { cn } from '../../ui/cn';
-import { useToday } from './today';
 import { useRefetchOnWindowFocus } from './project-store';
 import { useProjectDashboardQuery } from './dashboard/queries';
-import { shortDay } from './health-words';
-import { addDays } from '@purlay/types';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
@@ -102,7 +98,7 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
 };
 
 export const OverviewScreen = (): React.JSX.Element => {
-  const { t, locale, format } = useI18n();
+  const { t, format } = useI18n();
   const { search, navigate } = useRoute();
   const { workspace } = useWorkspace();
   const opened = projectInSearch(search);
@@ -158,7 +154,6 @@ export const OverviewScreen = (): React.JSX.Element => {
   const allArchived = none && (archivedFirst?.data.length ?? 0) > 0;
   const archivedCount =
     archivedFirst !== undefined && !archive.hasNextPage ? archivedFirst.data.length : undefined;
-  const today = useToday();
   const nav = useNav();
   /** To the sidebar's archive: open where the sidebar is an overlay, then focus on its Archived section. */
   const showArchived = (): void => {
@@ -227,7 +222,6 @@ export const OverviewScreen = (): React.JSX.Element => {
   }, [hasRows, view, queryClient]);
   const checkedAt =
     overview.dataUpdatedAt === 0 ? null : format.clock(new Date(overview.dataUpdatedAt));
-  const activeCount = rows.filter((row) => row.health !== 'done').length;
 
   let body: React.JSX.Element;
   if (overview.isPending) {
@@ -404,17 +398,8 @@ export const OverviewScreen = (): React.JSX.Element => {
           {rows.length === 0 ? null : dashboardShown ? (
             <div data-d="sub" ref={setHeadLine} />
           ) : (
-            <div data-d="sub">
-              <b>{t('projects.dashboard.head.count', { count: activeCount })}</b>.{' '}
-              {checkedAt === null
-                ? t('projects.dashboard.head.weekNoTime', {
-                    date: shortDay(locale, addDays(today, -7)),
-                  })
-                : t('projects.dashboard.head.week', {
-                    date: shortDay(locale, addDays(today, -7)),
-                    time: checkedAt,
-                  })}
-            </div>
+            // The table keeps the line the owner asked for (G0b, Overview clarity): what it is and how it is grouped.
+            <div data-d="sub">{t('projects.dashboard.head.tableLine', { count: rows.length })}</div>
           )}
         </div>
         <div data-d="head-actions">

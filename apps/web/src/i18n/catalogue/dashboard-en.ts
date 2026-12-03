@@ -467,7 +467,7 @@ export const dashboardEn = {
   'projects.dashboard.failed.numbers':
     'These numbers couldn’t load. Nothing is shown rather than a wrong zero.',
   'projects.dashboard.failed.banner':
-    'Some numbers couldn’t load. Health and dates are current; the parts that failed say so instead of showing zeros.',
+    'Some numbers couldn’t load. Health and its reasons are current; the parts that failed say so instead of showing zeros.',
   'projects.dashboard.later.title': 'Coming later.',
   'projects.dashboard.later.body':
     'Blocked items, team workload and an activity feed appear here once dependencies, time estimates and item history are tracked.',

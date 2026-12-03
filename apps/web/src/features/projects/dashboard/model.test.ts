@@ -28,6 +28,7 @@ import {
   statusTotals,
   undatedByProject,
   type DashboardFilters,
+  type DashRow,
 } from './model';
 
 /** Tuesday, as the design's own example. */
@@ -443,7 +444,7 @@ describe('dates and changes', () => {
       { projectId: 'ofs', kind: 'at_risk', day: '2026-11-27' },
     ]);
     // An item overdue since Nov 26 put its project at risk the day after; one overdue since long before is not a move.
-    const overdue = (projectId: string, date: string) =>
+    const overdue = (projectId: string, date: string): OverviewRow =>
       row({
         projectId,
         health: 'at_risk',
@@ -504,7 +505,7 @@ describe('plan checks and stages', () => {
 });
 
 describe('the v1.6 overview', () => {
-  const ring = (late: number, risk: number, on: number, empty: number) =>
+  const ring = (late: number, risk: number, on: number, empty: number): readonly DashRow[] =>
     joinRows(
       [
         ...Array.from({ length: late }, (_, index) =>

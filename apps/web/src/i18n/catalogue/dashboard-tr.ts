@@ -425,7 +425,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.failed.numbers':
     'Bu sayılar yüklenemedi. Yanlış bir sıfır yerine hiçbir şey gösterilmiyor.',
   'projects.dashboard.failed.banner':
-    'Bazı sayılar yüklenemedi. Gidişat ve tarihler güncel; yüklenemeyen bölümler sıfır göstermek yerine bunu söylüyor.',
+    'Bazı sayılar yüklenemedi. Gidişat ve nedenleri güncel; yüklenemeyen bölümler sıfır göstermek yerine bunu söylüyor.',
   'projects.dashboard.later.title': 'Daha sonra gelecek.',
   'projects.dashboard.later.body':
     'Engellenen işler, ekip iş yükü ve hareket akışı; bağımlılıklar, süre tahminleri ve iş geçmişi tutulmaya başlayınca burada görünür.',

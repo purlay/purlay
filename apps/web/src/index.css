@@ -5281,12 +5281,25 @@
  * 0ms when motion is reduced.
  */
 @utility work-dash-export {
+  /* The dialog's head and its buttons around the body: the body scrolls, the buttons stay in view (spec v1.6 §3). */
+  --dash-xd-chrome: 248px;
+  --dash-xd-chrome-phone: 200px;
   &[data-d~='body'] {
     display: flex;
     flex-direction: column;
     gap: var(--space-4-5);
     margin-top: var(--space-4);
     font-size: var(--text-row-size);
+    max-height: calc(100dvh - var(--dash-xd-chrome));
+    overflow-y: auto;
+    /* Room for a focused tile's outline inside the scroll box. */
+    margin-inline: calc(var(--space-0-5) * -1);
+    padding: var(--space-0-5);
+  }
+  @media (max-width: 720px) {
+    &[data-d~='body'] {
+      max-height: calc(92dvh - var(--dash-xd-chrome-phone));
+    }
   }
   & fieldset {
     border: 0;

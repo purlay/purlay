@@ -40,7 +40,7 @@ import {
 import { healthWord } from './hero';
 
 /** The word under a figure: the figure is drawn beside it, so the word carries no number of its own. */
-export const figureUnit = (t: Translate, figure: AttentionFigure): string => {
+const figureUnit = (t: Translate, figure: AttentionFigure): string => {
   const one = figure.n === 1;
   switch (figure.unit) {
     case 'late':
@@ -322,12 +322,7 @@ export const NeedsAttention = ({
 };
 
 /** The reason a date gives for a move, in one sentence (spec v1.6 §1.5): a missed date, a window entered, all done. */
-export const moveWords = (
-  t: Translate,
-  locale: Locale,
-  row: OverviewRow,
-  move: HealthMove,
-): string => {
+const moveWords = (t: Translate, locale: Locale, row: OverviewRow, move: HealthMove): string => {
   const reason = row.reason;
   if (move.kind === 'done') return t('projects.dashboard.chg.allDone', { count: row.totalItems });
   switch (reason?.code) {

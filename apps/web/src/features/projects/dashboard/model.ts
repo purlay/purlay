@@ -306,7 +306,7 @@ export interface Delivered {
 }
 
 /** The days after its due date a project finished on `day`; `null` on time, early or with no due date. */
-export const lateBy = (dueOn: string | null, day: string): number | null => {
+const lateBy = (dueOn: string | null, day: string): number | null => {
   if (dueOn === null) return null;
   const late = daysFrom(dueOn, day);
   return late > 0 ? late : null;

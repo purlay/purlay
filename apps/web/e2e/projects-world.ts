@@ -180,9 +180,15 @@ export const nameAs = (
   if (ran.status !== 0) throw new Error(`naming ${username} failed: ${ran.stdout}\n${ran.stderr}`);
 };
 
-/** A day `days` after today (before when negative), in UTC as the browser tests' zone has it. */
-const dayFromToday = (days: number): string =>
-  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+/** Today as the page reads it (the browser tests' zone is UTC): its navigation's own clock, not this process's. */
+export const todayOf = async (page: Page): Promise<string> =>
+  new Date(await page.evaluate(() => performance.timeOrigin + performance.now()))
+    .toISOString()
+    .slice(0, 10);
+
+/** A day `days` after `day` (before when negative). */
+const dayAfter = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * A portfolio with something behind each of the hero's lists (dashboard v1.7 §2): a populated project with two tasks done today
@@ -193,6 +199,7 @@ export const deliveriesWorld = async (
   client: ApiClient,
   workspace: { readonly id: string; readonly slug: string },
   leadId: string,
+  today: string,
 ): Promise<{ readonly delivered: MadeProject }> => {
   const depot = await makeProject(client, workspace, 'Depo açılışı — İzmir', { leadId });
   await populate(client, workspace.id, depot, leadId);
@@ -200,12 +207,12 @@ export const deliveriesWorld = async (
   if (prepare === undefined) throw new Error('the project has no second stage');
   await addItem(client, workspace.id, depot.detail.id, 'Tabela onayı', {
     parentId: prepare.id,
-    dueOn: dayFromToday(0),
+    dueOn: today,
     assigneeId: leadId,
   });
   await addItem(client, workspace.id, depot.detail.id, 'Raf kontrolü', {
     parentId: prepare.id,
-    dueOn: dayFromToday(2),
+    dueOn: dayAfter(today, 2),
   });
   const identity = await makeProject(client, workspace, 'Kurumsal kimlik yenileme', { leadId });
   const plan = identity.stages[0];
@@ -214,7 +221,7 @@ export const deliveriesWorld = async (
   const delivered = await makeProject(client, workspace, 'Bayi broşürü 2027', {
     templateId: 'simple-list',
     leadId,
-    dueOn: dayFromToday(-3),
+    dueOn: dayAfter(today, -3),
   });
   const print = await addItem(client, workspace.id, delivered.detail.id, 'Baskı onayı');
   await client.patch(`/api/workspaces/${workspace.id}/work-items/${print.id}`, { state: 'done' });

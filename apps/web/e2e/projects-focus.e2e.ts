@@ -16,6 +16,7 @@ import { expect, test, type Newcomer } from './fixtures';
 import {
   addItem,
   deliveriesWorld,
+  todayOf,
   itemRow,
   makeProject,
   populate,
@@ -684,8 +685,9 @@ test.describe('projects focus', () => {
       name: 'Liste Halkası',
       slug: `liste-${crypto.randomUUID().slice(0, 8)}`,
     });
-    await deliveriesWorld(person.api, workspace, person.userId);
     const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects`);
+    await deliveriesWorld(person.api, workspace, person.userId, await todayOf(page));
     await page.goto(`/w/${workspace.slug}/projects?view=dashboard`);
     await expect(page.locator('#w-health')).toBeVisible();
     const cut: string[] = [];

@@ -18,7 +18,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { deliveriesWorld, makeProject, populate } from './projects-world';
+import { deliveriesWorld, todayOf, makeProject, populate } from './projects-world';
 import { skipReleaseNotes, uniqueName } from './support';
 
 interface Box {
@@ -1060,8 +1060,9 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
       name: 'Liste Atölyesi',
       slug: `liste-${crypto.randomUUID().slice(0, 8)}`,
     });
-    await deliveriesWorld(person.api, workspace, person.userId);
     const own = await person.page();
+    await own.goto(`/w/${workspace.slug}/projects`);
+    await deliveriesWorld(person.api, workspace, person.userId, await todayOf(own));
     await own.goto(`/w/${workspace.slug}/projects?view=dashboard`);
     await ready(own);
 

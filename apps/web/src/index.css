@@ -1122,12 +1122,18 @@
   }
 }
 
-/* Dashboard ⇄ Table (spec v1.6 §1.7): the head holds still, names fly at their own size, and the two layouts barely overlap. */
+/*
+ * Dashboard ⇄ Table (spec v1.6 §1.7, motion C of v1.7 §6): the head and the filter line are the same in both views, so they
+ * hold still at full ink, out of the crossfade; names fly at their own size; only the content below fades.
+ */
 ::view-transition-group(vt-head),
-::view-transition-new(vt-head) {
+::view-transition-new(vt-head),
+::view-transition-group(vt-fbar),
+::view-transition-new(vt-fbar) {
   animation: none;
 }
-::view-transition-old(vt-head) {
+::view-transition-old(vt-head),
+::view-transition-old(vt-fbar) {
   display: none;
 }
 ::view-transition-old(.pn),
@@ -1137,12 +1143,13 @@
   object-fit: none;
   object-position: left top;
 }
+/* The old view out in 0–90ms, the new one in over 50–230ms: a short dip, and 40ms where both show. */
 ::view-transition-old(root) {
-  animation: dash-morph-out var(--duration-hover) var(--easing-standard) both;
+  animation: dash-morph-out var(--duration-dash-swap-out) var(--easing-standard) both;
 }
 ::view-transition-new(root) {
-  animation: dash-morph-in var(--duration-step) var(--duration-dash-cross) var(--easing-standard)
-    both;
+  animation: dash-morph-in var(--duration-dash-swap-in) var(--duration-dash-swap-delay)
+    var(--easing-enter) both;
 }
 @keyframes dash-morph-out {
   to {
@@ -1194,7 +1201,7 @@
 
 /*
  * Dashboard ⇄ Table: each project's name moves to its new place in the morph's length; the rest crossfades in the root's own
- * lengths above (out in 120ms, in from 90ms), so the two layouts overlap for 30ms, never 190 (U2-H1).
+ * lengths above (out in 90ms, in from 50ms), so the two layouts overlap for 40ms, never 190 (U2-H1).
  */
 ::view-transition-group(*) {
   animation-duration: var(--duration-dash-morph);

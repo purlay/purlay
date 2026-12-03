@@ -351,6 +351,9 @@
   --transition-duration-dash-morph: var(--duration-dash-morph);
   --transition-duration-dash-sheet: var(--duration-dash-sheet);
   --transition-duration-dash-cross: var(--duration-dash-cross);
+  --transition-duration-dash-swap-out: var(--duration-dash-swap-out);
+  --transition-duration-dash-swap-delay: var(--duration-dash-swap-delay);
+  --transition-duration-dash-swap-in: var(--duration-dash-swap-in);
   --transition-duration-reveal-stagger: var(--duration-reveal-stagger);
   --transition-duration-reveal-stagger-ring: var(--duration-reveal-stagger-ring);
   --transition-duration-reveal-stagger-cell: var(--duration-reveal-stagger-cell);

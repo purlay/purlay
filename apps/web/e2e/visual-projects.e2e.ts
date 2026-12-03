@@ -80,21 +80,20 @@ test.describe('the projects screens, photographed', () => {
     await page.goto(`/w/${slug}/projects?view=dashboard`);
     const main = page.getByRole('main');
     await expect(main.locator('#w-att')).toContainText(PROJECT);
-    await expect(main.locator('[data-d~="burn-fig"] svg')).toBeVisible();
+    await expect(main.locator('#w-burn')).toBeVisible();
     await still(page);
-    // What moves with the day is masked: the week's dates, the clock, every date a widget prints, and the charts drawn along
-    // the calendar (the burn-up's axis, the fortnight, the six weeks). The rest — the strip, the hero, the ring, the status,
-    // the plan checks, the cards' frames and the layout — is the picture.
+    // What moves with the day is masked: the head's week and clock, every date a widget prints, and the charts drawn along
+    // the calendar (the burn-up, the fortnight, the six weeks). The rest — the hero's ring, legend and figures, Needs
+    // attention, This week, the status, the plan checks, the cards' frames and the layout — is the picture.
     await snap(main, 'dashboard.png', [
-      main.locator('h1 + div'),
-      main.getByText(/^Health as of/),
+      page.locator('.work-dash-head [data-d~="sub"]'),
       main.locator('[data-d~="w-sub"]'),
       main.locator('time'),
       main.locator('[data-d~="att-next"]'),
       main.locator('[data-d~="st-sub"]'),
       main.locator('[data-d~="fig"]'),
       main.locator('[data-d~="wk-next"]'),
-      main.locator('[data-d~="burn-fig"]'),
+      main.locator('#w-burn'),
       main.locator('#w-due'),
       main.locator('[data-d~="heat"]'),
       main.locator('#w-stage [data-d~="sp-cur"]'),

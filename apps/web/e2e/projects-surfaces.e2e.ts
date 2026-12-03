@@ -419,7 +419,8 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
       {
         name: 'Dashboard',
         path: `/w/${tenant.slug}/projects`,
-        ready: "[data-d~='burn-fig'] svg path",
+        // The burn-up draws once two weeks have finished work; a fresh world says so instead: the card is the sign.
+        ready: '#w-burn',
       },
       { name: 'List', path: made.path, ready: '[data-item-row]' },
       {
@@ -489,7 +490,7 @@ test.describe('the Overview’s dashboard on paper', () => {
     await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
     await signIn();
     await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
-    await expect(page.locator("[data-d~='burn-fig'] svg path").first()).toBeVisible();
+    await expect(page.locator('#w-burn')).toBeVisible();
     await page.emulateMedia({ media: 'print' });
     // The page's own content runs on, so it is taller than the window it was scrolled in (G0b fix: one page was printed).
     const printed = await page.evaluate(() => ({

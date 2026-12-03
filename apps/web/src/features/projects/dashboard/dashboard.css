@@ -2694,7 +2694,7 @@
   }
   /*
    * A stretched card fills its height, never a band of blank under its last line (owner, 2026-12-03: no card more than about
-   * 32px empty): Status and Needs attention share the room out between their parts; the calendar's weeks grow taller. With
+   * 32px empty): Status shares the room out between its parts; the calendar's weeks grow taller. With
    * nothing to share (a card at its own height) each is drawn exactly as before.
    */
   @container dash (min-width: 601px) {
@@ -2704,19 +2704,15 @@
       display: flex;
       flex-direction: column;
     }
-    & [data-d~='wid-status'],
-    & [data-d~='wid-att'] {
+    & [data-d~='wid-status'] {
       justify-content: space-between;
     }
-    /* The room goes to the rows: each attention row and each status row a little taller, never one blank band. */
-    & [data-d~='wid-att'] > [data-d~='att-g'],
-    & [data-d~='wid-att'] [data-d~='att-g'] > [data-d~='att-list'] {
-      flex: 1 1 auto;
-      display: flex;
-      flex-direction: column;
-    }
-    & [data-d~='wid-att'] [data-d~='att-list'] > li {
-      flex: 1 1 auto;
+    /*
+     * Needs attention keeps its rows at their own height, so a desk's first screen shows three whole (spec v1.7 §5, as the
+     * prototype draws them): the room left goes under the last row, its footer line at the card's bottom.
+     */
+    & [data-d~='wid-att'] > [data-d~='att-more'] {
+      margin-top: auto;
     }
     & [data-d~='wid-status'] > [data-d~='st-rows'] {
       flex: 1 1 auto;

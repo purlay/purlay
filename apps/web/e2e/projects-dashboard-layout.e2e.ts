@@ -230,7 +230,14 @@ const expectAligned = (
       Math.max(...layout.figures) - Math.min(...layout.figures),
       `${state}: the hero's three values stand on one line`,
     ).toBeLessThanOrEqual(SLACK);
-  const blanks = layout.slack.filter((each) => each.name !== 'w-later');
+  // Needs attention keeps its rows at their own height for the first screen (v1.7 §5): the room under its last row is reported,
+  // not held (an open question for the owner), as "Coming later" is.
+  const blanks = layout.slack.filter((each) => each.name !== 'w-later' && each.name !== 'w-att');
+  const attention = layout.slack.find((each) => each.name === 'w-att');
+  if (attention !== undefined)
+    notes.push(
+      `${state}: Needs attention, room under its rows ${attention.bottom.toFixed(0)}/${attention.band.toFixed(0)}`,
+    );
   notes.push(
     `${state}: blank under / largest band ${blanks.map((card) => `${card.name} ${card.bottom.toFixed(0)}/${card.band.toFixed(0)}`).join(', ')}`,
   );

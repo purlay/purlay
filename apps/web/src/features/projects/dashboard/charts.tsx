@@ -15,6 +15,7 @@ import {
   burnUp,
   dueEvents,
   finishedSince,
+  heatBins,
   heatCells,
   narrowed,
   planChecks,
@@ -26,7 +27,9 @@ import {
   PACE_WEEKS,
   TREND_WEEKS,
 } from './model';
-import { CountUp, Glyph, Icon, Widget, WidgetHead, useDashboard, dd } from './parts';
+import { CountUp, Glyph, Icon, LocalError, Widget, WidgetHead, useDashboard, dd } from './parts';
+import { WorkButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
 import { weekday, weekdayDay } from './days';
 
 /** The burn-up's figure height, as drawn (spec v1.5 §3: 248, 232 at ≤600). */
@@ -99,15 +102,35 @@ const TrendControl = ({
 /** How long a redraw of the burn-up runs, as the load moment does. */
 const REDRAW_MS = 1400;
 
-export const BurnUpWidget = ({
+/** The burn-up, or its own error when the counts failed (spec v1.6 §1.13): a compact card with no number in it. */
+export const BurnUpWidget = (props: {
+  readonly weeks: TrendWeeks;
+  readonly run: number;
+  readonly onWeeks: (weeks: TrendWeeks) => void;
+  readonly full?: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { failed } = useDashboard();
+  if (!failed) return <BurnUp {...props} />;
+  return (
+    <Widget id="burn" span={props.full === true ? undefined : 's8'} mini>
+      <WidgetHead id="burn" title={t('projects.dashboard.burn.title')} />
+      <LocalError text={t('projects.dashboard.failed.numbers')} />
+    </Widget>
+  );
+};
+
+const BurnUp = ({
   weeks,
   run,
   onWeeks,
+  full = false,
 }: {
   readonly weeks: TrendWeeks;
   /** Counts the changes of the trend range: each one redraws the burn-up from its start, however soon after the last. */
   readonly run: number;
   readonly onWeeks: (weeks: TrendWeeks) => void;
+  readonly full?: boolean;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { rows, filters, today, anim } = useDashboard();
@@ -149,6 +172,8 @@ export const BurnUpWidget = ({
   const first = points[0];
   const filtered = filters.lead !== null || filters.type !== null || filters.health !== null;
   const nothingFinished = (last?.done ?? 0) === 0;
+  // The line needs two weeks with finished work to be a line at all (spec v1.6 "Not enough history yet").
+  const noHistory = points.filter((point) => point.done > 0).length < 2;
   // A pace from a burst week is no pace: no projection, no label, no legend entry, and a sentence says why.
   const projected = nothingFinished ? null : burn.projected;
   const dayLabel = (point: BurnPoint, index: number): string =>
@@ -298,14 +323,21 @@ export const BurnUpWidget = ({
     geometry === null || hovered === null ? 0 : Math.max(0, geometry.y(hovered.done) - 70);
 
   return (
-    <Widget id="burn" span="s8">
+    <Widget id="burn" span={full ? undefined : 's8'}>
       <WidgetHead
         id="burn"
         title={t('projects.dashboard.burn.title')}
         sub={t('projects.dashboard.burn.sub', { count: weeks, day: weekday(locale, today) })}
         actions={<TrendControl weeks={weeks} onChange={onWeeks} />}
       />
+      {noHistory ? (
+        <div data-d="nodata">
+          <WorkGlyph name="timeline" size="md" />
+          <span>{t('projects.dashboard.burn.noHistory')}</span>
+        </div>
+      ) : null}
       <div
+        hidden={noHistory}
         ref={figure}
         data-d={dd('burn-fig', hovered !== null && 'hover', redraw && 'redraw')}
         tabIndex={0}
@@ -391,72 +423,74 @@ export const BurnUpWidget = ({
           {spoken}
         </span>
       </div>
-      {nothingFinished ? (
-        <p data-d="feed-nt">
-          <Icon name="info" />
-          <span>{t('projects.dashboard.burn.nothing', { count: last?.scope ?? 0 })}</span>
-        </p>
-      ) : projected === null ? (
-        <p data-d="feed-nt">
-          <Icon name="info" />
-          <span>{t('projects.dashboard.burn.burst', { count: PACE_WEEKS })}</span>
-        </p>
-      ) : null}
-      <div data-d="burn-legend">
-        <span>
-          <i />
-          {t('projects.dashboard.burn.done')}
-        </span>
-        <span>
-          <i data-d="scope" />
-          {t('projects.dashboard.burn.scope')}
-        </span>
-        {projected === null ? null : (
-          <span>
-            <i data-d="proj" />
-            {t('projects.dashboard.burn.pace', { count: PACE_WEEKS })}
-          </span>
-        )}
-        <span>{t('projects.dashboard.burn.hint')}</span>
-        <span data-d="spacer" />
-        {filtered ? (
-          <span>
+      {noHistory ? null : (
+        <>
+          <div data-d="burn-legend">
+            <span>
+              <i />
+              {t('projects.dashboard.burn.done')}
+            </span>
+            <span>
+              <i data-d="scope" />
+              {t('projects.dashboard.burn.scope')}
+            </span>
+            {projected === null ? null : (
+              <span>
+                <i data-d="proj" />
+                {t('projects.dashboard.burn.paceAbout', { count: burn.pace })}
+              </span>
+            )}
+            <span data-d="spacer" />
+            {filtered ? (
+              <span>
+                <Icon name="info" />
+                {t('projects.dashboard.burn.filtered')}
+              </span>
+            ) : null}
+          </div>
+          <p data-d="burn-note">
             <Icon name="info" />
-            {t('projects.dashboard.burn.filtered')}
-          </span>
-        ) : null}
-      </div>
-      <p data-d="feed-nt">
-        <Icon name="info" />
-        <span>{t('projects.dashboard.burn.approximate')}</span>
-      </p>
-      <details data-d="as-table">
-        <summary aria-controls={tableId}>{t('projects.dashboard.burn.asTable')}</summary>
-        <div data-d="scrollx" id={tableId}>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('projects.dashboard.burn.weekOf')}</th>
-                <th>{t('projects.dashboard.burn.done')}</th>
-                <th>{t('projects.dashboard.burn.scopeShort')}</th>
-                <th>{t('projects.dashboard.health.column.share')}</th>
-                <th>{t('projects.dashboard.burn.finished')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {points.map((point) => (
-                <tr key={point.day}>
-                  <td>{weekdayDay(locale, point.day)}</td>
-                  <td>{format.number(point.done)}</td>
-                  <td>{format.number(point.scope)}</td>
-                  <td>{percentOf(format, point.scope === 0 ? 0 : point.done / point.scope)}</td>
-                  <td>{point.finished === null ? '—' : format.number(point.finished)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+            <span>
+              {burn.burst !== null
+                ? t('projects.dashboard.burn.burstWeek', {
+                    date: shortDay(locale, burn.burst.week),
+                    share: percentOf(format, burn.burst.share),
+                    count: PACE_WEEKS,
+                  })
+                : nothingFinished
+                  ? t('projects.dashboard.burn.nothing', { count: last?.scope ?? 0 })
+                  : t('projects.dashboard.burn.paceNote', { count: PACE_WEEKS })}
+            </span>
+          </p>
+          <details data-d="as-table">
+            <summary aria-controls={tableId}>{t('projects.dashboard.burn.asTable')}</summary>
+            <div data-d="scrollx" id={tableId}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t('projects.dashboard.burn.weekOf')}</th>
+                    <th>{t('projects.dashboard.burn.done')}</th>
+                    <th>{t('projects.dashboard.burn.scopeShort')}</th>
+                    <th>{t('projects.dashboard.health.column.share')}</th>
+                    <th>{t('projects.dashboard.burn.finished')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {points.map((point) => (
+                    <tr key={point.day}>
+                      <td>{weekdayDay(locale, point.day)}</td>
+                      <td>{format.number(point.done)}</td>
+                      <td>{format.number(point.scope)}</td>
+                      <td>{percentOf(format, point.scope === 0 ? 0 : point.done / point.scope)}</td>
+                      <td>{point.finished === null ? '—' : format.number(point.finished)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      )}
     </Widget>
   );
 };
@@ -469,6 +503,18 @@ const STATUS_ROWS = [
 const STATUS_CLASS = { todo: 'sb-todo', doing: 'sb-prog', review: 'sb-review' } as const;
 
 export const StatusWidget = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const { failed } = useDashboard();
+  if (!failed) return <Status />;
+  return (
+    <Widget id="status" mini>
+      <WidgetHead id="status" title={t('projects.dashboard.status.title')} />
+      <LocalError text={t('projects.dashboard.failed.local')} />
+    </Widget>
+  );
+};
+
+const Status = (): React.JSX.Element => {
   const { t, format } = useI18n();
   const { rows, filters, since, openDrill } = useDashboard();
   const list = narrowed(rows, filters);
@@ -572,9 +618,26 @@ const Mark = ({
   );
 };
 
+/** The dates ahead, or their own error: without the counts the stages' dates are not known, and half a list would mislead. */
 export const DueTimeline = ({ range }: { readonly range: DueRange }): React.JSX.Element => {
+  const { t } = useI18n();
+  const { failed } = useDashboard();
+  if (!failed) return <Timeline range={range} />;
+  return (
+    <Widget id="due" mini>
+      <WidgetHead id="due" title={t('projects.dashboard.due.title', { count: range })} />
+      <LocalError text={t('projects.dashboard.failed.local')} />
+    </Widget>
+  );
+};
+
+/** The phone's agenda shows this many dates, then "Show all N dates" (spec v1.6 §1.11). */
+const AGENDA_DAYS = 5;
+
+const Timeline = ({ range }: { readonly range: DueRange }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { rows, filters, today, openProject } = useDashboard();
+  const [allDays, setAllDays] = useState(false);
   const list = narrowed(rows, filters);
   const events = dueEvents(list, today, range);
   const lanes = [...new Set(events.map((event) => event.projectId))];
@@ -730,7 +793,7 @@ export const DueTimeline = ({ range }: { readonly range: DueRange }): React.JSX.
               }}
             />
           </div>
-          <ul data-d="agenda">
+          <ul data-d={dd('agenda', allDays && 'all')}>
             {[...byDay].map(([key, list]) => (
               <li key={key}>
                 <div data-d={dd('day', key === 'overdue' && 'od')}>
@@ -759,6 +822,21 @@ export const DueTimeline = ({ range }: { readonly range: DueRange }): React.JSX.
               </li>
             ))}
           </ul>
+          {byDay.size > AGENDA_DAYS ? (
+            <div data-d="due-all">
+              <WorkButton
+                height="small"
+                aria-expanded={allDays}
+                onClick={() => {
+                  setAllDays((open) => !open);
+                }}
+              >
+                {allDays
+                  ? t('projects.dashboard.due.fewer')
+                  : t('projects.dashboard.due.showAll', { count: byDay.size })}
+              </WorkButton>
+            </div>
+          ) : null}
           <div data-d="w-foot tl-legend">
             <span>
               <Mark kind="stage" health="on_track" />
@@ -798,37 +876,84 @@ const MONDAY_FIRST = [
   '2026-12-06',
 ];
 
+/** The calendar's days that are buttons: today and after, in order; the arrow keys walk them. */
+const HEAT_STEP: Readonly<Record<string, number>> = {
+  ArrowRight: 1,
+  ArrowLeft: -1,
+  ArrowDown: 7,
+  ArrowUp: -7,
+};
+
+/** The due calendar, or its own error when the counts failed (spec v1.6 §1.13). */
 export const DueHeat = ({ selected }: { readonly selected: string | null }): React.JSX.Element => {
+  const { t } = useI18n();
+  const { failed } = useDashboard();
+  if (!failed) return <Heat selected={selected} />;
+  return (
+    <Widget id="heat" span="s8" mini>
+      <WidgetHead id="heat" title={t('projects.dashboard.heat.title')} />
+      <LocalError text={t('projects.dashboard.failed.numbers')} />
+    </Widget>
+  );
+};
+
+/**
+ * Items due, next 6 weeks (spec v1.6 §1.6): five shades on a log scale of the window's own busiest day, the numbers in the key;
+ * one tab stop, the arrow keys walk the days and weeks, Home and End go to the first and last day (spec v1.6 §1.14).
+ */
+const Heat = ({ selected }: { readonly selected: string | null }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { rows, filters, today, openDrill } = useDashboard();
   const list = narrowed(rows, filters);
   const cells = heatCells(list, today);
+  const days = cells.filter((cell) => !cell.past);
   const busiest = busiestDay(cells);
-  const overdue = list.reduce((total, { row }) => total + row.overdueItems, 0);
-  const undated = list.reduce((total, { counts }) => total + counts.noDue, 0);
+  const bins = heatBins(days.map((cell) => cell.count));
+  const max = Math.max(0, ...days.map((cell) => cell.count));
+  const [focused, setFocused] = useState(0);
+  const grid = useRef<HTMLDivElement>(null);
   const label = (day: string, count: number): string =>
     `${weekdayDay(locale, day)}${day === today ? `, ${t('projects.dashboard.todayLower')}` : ''}: ${t('projects.dashboard.heat.due', { count })}`;
   const lastDay = cells.at(-1)?.day ?? today;
+  const ranges = [
+    [1, bins[0]],
+    [bins[0] + 1, bins[1]],
+    [bins[1] + 1, bins[2]],
+    [bins[2] + 1, bins[3]],
+    [bins[3] + 1, max],
+  ] as const;
+  const empty = max === 0;
+  const move = (to: number): void => {
+    const next = Math.max(0, Math.min(days.length - 1, to));
+    setFocused(next);
+    grid.current?.querySelector<HTMLElement>(`[data-hidx="${String(next)}"]`)?.focus();
+  };
   return (
     <Widget id="heat" span="s8">
       <WidgetHead
         id="heat"
         title={t('projects.dashboard.heat.title')}
-        sub={
-          busiest === null
-            ? t('projects.dashboard.heat.nothing')
-            : t('projects.dashboard.heat.busiest', {
+        {...(busiest === null
+          ? {}
+          : {
+              sub: t('projects.dashboard.heat.busiest', {
                 date: weekdayDay(locale, busiest.day),
                 count: busiest.count,
-              })
-        }
+              }),
+            })}
       />
-      <div data-d="heat-wrap">
-        <div>
+      {empty ? (
+        <div data-d="nodata">
+          <WorkGlyph name="calendar" size="md" />
+          <span>{t('projects.dashboard.heat.empty')}</span>
+        </div>
+      ) : (
+        <>
           <div
+            ref={grid}
             data-d="heat"
             role="group"
-            aria-label={t('projects.dashboard.heat.label', { date: shortDay(locale, lastDay) })}
+            aria-label={`${t('projects.dashboard.heat.label', { date: shortDay(locale, lastDay) })}. ${t('projects.dashboard.heat.keys')}`}
           >
             <div data-d="hh" aria-hidden="true" />
             {MONDAY_FIRST.map((day, index) => (
@@ -853,11 +978,14 @@ export const DueHeat = ({ selected }: { readonly selected: string | null }): Rea
                         <span data-d="dn">{dayText}</span>
                       </div>
                     );
+                  const at = days.indexOf(cell);
                   const text = label(cell.day, cell.count);
                   return (
                     <button
                       key={cell.day}
                       type="button"
+                      data-hidx={at}
+                      tabIndex={at === focused ? 0 : -1}
                       data-d={dd(
                         'hc',
                         `l${String(cell.level)}`,
@@ -870,6 +998,23 @@ export const DueHeat = ({ selected }: { readonly selected: string | null }): Rea
                       data-tip={text}
                       data-tip-fast=""
                       aria-label={text}
+                      onFocus={() => {
+                        setFocused(at);
+                      }}
+                      onKeyDown={(event) => {
+                        const step = HEAT_STEP[event.key];
+                        const to =
+                          step !== undefined
+                            ? at + step
+                            : event.key === 'Home'
+                              ? 0
+                              : event.key === 'End'
+                                ? days.length - 1
+                                : null;
+                        if (to === null) return;
+                        event.preventDefault();
+                        move(to);
+                      }}
                       onClick={(event) => {
                         openDrill({ kind: 'due', due: cell.day }, cell.count, event.currentTarget);
                       }}
@@ -883,50 +1028,83 @@ export const DueHeat = ({ selected }: { readonly selected: string | null }): Rea
             })}
           </div>
           <div data-d="heat-key" aria-hidden="true">
-            {t('projects.dashboard.heat.fewer')}
-            {[1, 2, 3, 4, 5].map((level) => (
-              <i key={level} style={{ background: `var(--dash-heat-${String(level)})` }} />
-            ))}
-            {t('projects.dashboard.heat.more')}
-            <span data-d="push">{t('projects.dashboard.heat.key')}</span>
+            {ranges.map(([from, to], index) =>
+              from > to ? null : (
+                <span key={index} data-d="kb">
+                  <i style={{ background: `var(--dash-heat-${String(index + 1)})` }} />
+                  {from === to
+                    ? format.number(from)
+                    : `${format.number(from)}–${format.number(to)}`}
+                </span>
+              ),
+            )}
+            <span data-d="push">{t('projects.dashboard.heat.scale')}</span>
           </div>
-        </div>
-        <div data-d="heat-side">
-          <button
-            type="button"
-            data-d="heat-tile od"
-            onClick={(event) => {
-              openDrill({ kind: 'overdue' }, overdue, event.currentTarget);
-            }}
-          >
-            <span data-d="l">
-              <Glyph health="late" />
-              {t('projects.dashboard.heat.overdue')}
-            </span>
-            <span data-d="v">{format.number(overdue)}</span>
-            <span data-d="s">{t('projects.dashboard.heat.overdueNote')}</span>
-          </button>
-          <button
-            type="button"
-            data-d="heat-tile nd"
-            onClick={(event) => {
-              openDrill({ kind: 'no_due' }, undated, event.currentTarget);
-            }}
-          >
-            <span data-d="l">
-              <Icon name="calendar" />
-              {t('projects.dashboard.heat.noDate')}
-            </span>
-            <span data-d="v">{format.number(undated)}</span>
-            <span data-d="s">{t('projects.dashboard.heat.noDateNote')}</span>
-          </button>
-        </div>
-      </div>
+        </>
+      )}
     </Widget>
   );
 };
 
+/**
+ * Overdue now and No due date (spec v1.6 §1.6): the calendar's two tiles, at the top of the column beside it, above Plan checks.
+ * Not drawn when the counts failed: the column's widgets say so.
+ */
+export const HeatTiles = (): React.JSX.Element | null => {
+  const { t, format } = useI18n();
+  const { rows, filters, openDrill, failed } = useDashboard();
+  if (failed) return null;
+  const list = narrowed(rows, filters);
+  const overdue = list.reduce((total, { row }) => total + row.overdueItems, 0);
+  const undated = list.reduce((total, { counts }) => total + counts.noDue, 0);
+  return (
+    <section id="w-tiles" data-d="w heat-tiles" aria-label={t('projects.dashboard.heat.tiles')}>
+      <button
+        type="button"
+        data-d="heat-tile od"
+        onClick={(event) => {
+          openDrill({ kind: 'overdue' }, overdue, event.currentTarget);
+        }}
+      >
+        <span data-d="l">
+          <Glyph health="late" />
+          {t('projects.dashboard.heat.overdue')}
+        </span>
+        <span data-d="v">{format.number(overdue)}</span>
+        <span data-d="s">{t('projects.dashboard.heat.overdueNote')}</span>
+      </button>
+      <button
+        type="button"
+        data-d="heat-tile nd"
+        onClick={(event) => {
+          openDrill({ kind: 'no_due' }, undated, event.currentTarget);
+        }}
+      >
+        <span data-d="l">
+          <Icon name="calendar" />
+          {t('projects.dashboard.heat.noDate')}
+        </span>
+        <span data-d="v">{format.number(undated)}</span>
+        <span data-d="s">{t('projects.dashboard.heat.noDateNote')}</span>
+      </button>
+    </section>
+  );
+};
+
+/** Plan checks, or its own error when the counts failed. */
 export const PlanChecks = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const { failed } = useDashboard();
+  if (!failed) return <Plan />;
+  return (
+    <Widget id="plan" mini>
+      <WidgetHead id="plan" title={t('projects.dashboard.plan.title')} />
+      <LocalError text={t('projects.dashboard.failed.local')} />
+    </Widget>
+  );
+};
+
+const Plan = (): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { rows, filters, openDrill, openProject } = useDashboard();
   const list = narrowed(rows, filters);

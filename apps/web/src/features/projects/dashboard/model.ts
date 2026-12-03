@@ -469,16 +469,14 @@ export const heatCells = (rows: readonly DashRow[], today: string): readonly Hea
     return { day, index, past, count: past ? 0 : (byDay.get(day) ?? 0) };
   });
   const bins = heatBins(days.map((each) => each.count));
-  return days.map(
-    ({ day, index, past, count }): HeatCell => ({
-      day,
-      past,
-      today: day === today,
-      weekend: index % 7 >= 5,
-      count,
-      level: heatLevel(count, bins),
-    }),
-  );
+  return days.map(({ day, index, past, count }): HeatCell => ({
+    day,
+    past,
+    today: day === today,
+    weekend: index % 7 >= 5,
+    count,
+    level: heatLevel(count, bins),
+  }));
 };
 
 /** The busiest day ahead, the first of equals; `null` when nothing is due. */

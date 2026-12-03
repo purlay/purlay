@@ -31,14 +31,13 @@ const workButtonLinkClasses = workButtonClasses('primary');
 import { WorkGlyph } from './parts/work-glyph';
 import { segmentLook } from './parts/density-switch';
 import { preloadable } from './parts/preloadable';
-import { PageHead, WorkPage, pageTitleClasses } from './parts/work-page';
+import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
 import { cn } from '../../ui/cn';
 import { useToday } from './today';
 import { useRefetchOnWindowFocus } from './project-store';
 import { useProjectDashboardQuery } from './dashboard/queries';
 import { shortDay } from './health-words';
-import { weekdayDay } from './dashboard/days';
 import { addDays } from '@purlay/types';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
@@ -127,6 +126,9 @@ export const OverviewScreen = (): React.JSX.Element => {
   const dashboardRead = useRef(dashboardQuery);
   dashboardRead.current = dashboardQuery;
   const rows = overview.data?.rows ?? [];
+  // The head's line and Export are the dashboard's to draw (they name its filters): the places it draws them into.
+  const [headLine, setHeadLine] = useState<HTMLElement | null>(null);
+  const [headActions, setHeadActions] = useState<HTMLElement | null>(null);
 
   const itemSection =
     openedItem === null ? null : (
@@ -296,10 +298,13 @@ export const OverviewScreen = (): React.JSX.Element => {
               focusOpened={openedItem === null}
             />
           ) : (
-            <div className="mt-5">
+            <div className="mt-4">
               <OverviewDashboard
                 rows={rows}
                 people={overview.data.people}
+                headLine={headLine}
+                headActions={headActions}
+                checkedAt={checkedAt}
                 onTable={(focus) => {
                   setView('table', { remember: false, overdue: focus === 'overdue' });
                 }}
@@ -324,25 +329,12 @@ export const OverviewScreen = (): React.JSX.Element => {
     );
   }
 
-  // The week the overview is read in: the Monday of the viewer's own day.
-  const monday = ((): string => {
-    const [year = 1970, month = 1, date = 1] = today.split('-').map(Number);
-    const at = new Date(Date.UTC(year, month - 1, date));
-    at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
-    return at.toISOString().slice(0, 10);
-  })();
-
-  /** The Weekly review switch and the Dashboard | Table tabs: in the head beside the title, on a phone in a row of their own under it. */
-  const viewControls = (place: 'head' | 'phone'): React.JSX.Element => (
-    <span
-      className={cn(
-        place === 'head'
-          ? 'flex items-center gap-2 max-phone:hidden'
-          : 'mt-3 hidden flex-wrap items-center gap-2 max-phone:flex',
-        // Controls are not printed: the paper copy is the content.
-        'print:hidden',
-      )}
-    >
+  /**
+   * The Weekly review switch and the Dashboard | Table tabs, in the head's one row of actions (spec v1.6 §1.11: on a phone
+   * too, under the line, with the switch's short name and Export and New project as icons).
+   */
+  const viewControls = (
+    <>
       <button
         type="button"
         role="switch"
@@ -354,7 +346,8 @@ export const OverviewScreen = (): React.JSX.Element => {
         }}
       >
         <span data-d="track" aria-hidden="true" />
-        {t('projects.dashboard.head.review')}
+        <span data-d="long">{t('projects.dashboard.head.review')}</span>
+        <span data-d="short">{t('projects.dashboard.head.reviewShort')}</span>
       </button>
       <div
         role="tablist"
@@ -364,7 +357,7 @@ export const OverviewScreen = (): React.JSX.Element => {
         {(['dashboard', 'table'] as const).map((each) => (
           <button
             key={each}
-            id={place === 'head' ? `overview-view-${each}` : undefined}
+            id={`overview-view-${each}`}
             data-view-tab={each}
             type="button"
             role="tab"
@@ -386,7 +379,7 @@ export const OverviewScreen = (): React.JSX.Element => {
               event.preventDefault();
               setView(each === 'dashboard' ? 'table' : 'dashboard');
             }}
-            className={cn(segmentLook(view === each && !review, 'control'), 'max-phone:h-10')}
+            className={segmentLook(view === each && !review, 'control')}
           >
             <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
             {each === 'dashboard'
@@ -395,52 +388,54 @@ export const OverviewScreen = (): React.JSX.Element => {
           </button>
         ))}
       </div>
-    </span>
+    </>
   );
+  const dashboardShown = view !== 'table' || review;
 
   return (
     <WorkPage title={t('projects.overview.title')}>
-      <PageHead
-        actions={
-          <>
-            {rows.length > 0 ? viewControls('head') : null}
-            {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
-            {canEdit && (
+      {/* The Overview's head (spec v1.6 §2): the title, one line that names the filters and the week, and one row of actions. It
+          holds still while the views morph. */}
+      <div className="work-dash-head" data-d={dashboardShown ? 'dash-head dash' : 'dash-head'}>
+        <div data-d="head-text">
+          <h1 ref={heading} tabIndex={-1} className={pageTitleClasses}>
+            {review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title')}
+          </h1>
+          {rows.length === 0 ? null : dashboardShown ? (
+            <div data-d="sub" ref={setHeadLine} />
+          ) : (
+            <div data-d="sub">
+              <b>{t('projects.dashboard.head.count', { count: activeCount })}</b>.{' '}
+              {checkedAt === null
+                ? t('projects.dashboard.head.weekNoTime', {
+                    date: shortDay(locale, addDays(today, -7)),
+                  })
+                : t('projects.dashboard.head.week', {
+                    date: shortDay(locale, addDays(today, -7)),
+                    time: checkedAt,
+                  })}
+            </div>
+          )}
+        </div>
+        <div data-d="head-actions">
+          {rows.length > 0 ? viewControls : null}
+          {rows.length > 0 && dashboardShown ? <span data-d="slot" ref={setHeadActions} /> : null}
+          {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
+          {canEdit && (
+            <span data-d="icon-phone">
               <Link
                 to="projectsNew"
                 params={{ slug: workspace.slug }}
-                className={cn(workButtonLinkClasses, 'print:hidden')}
+                aria-label={t('projects.newProject.title')}
+                className={workButtonLinkClasses}
               >
                 <WorkGlyph name="plus" />
                 <span>{t('projects.newProject.title')}</span>
               </Link>
-            )}
-          </>
-        }
-      >
-        <h1 ref={heading} tabIndex={-1} className={pageTitleClasses}>
-          {review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title')}
-        </h1>
-        {rows.length > 0 && (
-          // Pretty wrapping: a phone never leaves the day's number alone on the last line (G0a audit B6).
-          <div className="mt-1 text-control font-normal text-pretty text-ink-tertiary">
-            {view === 'table' && !review
-              ? t('projects.dashboard.head.tableLine', { count: rows.length })
-              : t('projects.dashboard.head.line', {
-                  count: activeCount,
-                  date: shortDay(locale, monday),
-                  since: weekdayDay(locale, addDays(today, -7)),
-                })}
-          </div>
-        )}
-        {rows.length > 0 && checkedAt !== null ? (
-          <div className="mt-0-5 flex items-center gap-1 text-nav-count text-ink-tertiary">
-            <WorkGlyph name="clock" size="xs" />
-            {t('projects.dashboard.head.asOf', { time: checkedAt })}
-          </div>
-        ) : null}
-      </PageHead>
-      {rows.length > 0 ? viewControls('phone') : null}
+            </span>
+          )}
+        </div>
+      </div>
       {body}
     </WorkPage>
   );

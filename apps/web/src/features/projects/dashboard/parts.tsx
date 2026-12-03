@@ -1,7 +1,7 @@
 /**
- * What the dashboard's widgets share (approved design v1.5): their frame and head with its menu, the "Not tracked yet" state, a
- * count that counts up once with the load moment, the reader's day and names, and the context every widget reads its filters,
- * its people and its one load moment from.
+ * What the dashboard's widgets share (approved design v1.6): their frame and head with its menu, the one "Coming later" line, a
+ * widget's own error, a count that counts up once with the load moment and rolls from its old value on a filter, the reader's
+ * day and names, and the context every widget reads its filters, its people and its one load moment from.
  */
 import { Fragment, createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { OverviewRow, User } from '@purlay/types';
@@ -42,6 +42,16 @@ export interface DashboardContextValue {
   readonly range: number;
   /** The widget a click points at, outlined for a moment. */
   readonly spot: string | null;
+  /** The dashboard is phone width (its container at most 600px): lists show fewer rows (spec v1.6 §1.11). */
+  readonly phone: boolean;
+  /**
+   * The dashboard's counts could not be read: every widget that needs them says so and shows no number; what the overview's
+   * rows alone answer (health, the reasons) stays.
+   */
+  readonly failed: boolean;
+  readonly retry: () => void;
+  /** Opens the Export dialog on a format (the head's Export, the Weekly review's buttons). */
+  readonly openExport: (format: 'csv' | 'md' | 'copy' | 'print') => void;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
@@ -69,72 +79,76 @@ const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const COUNT_MS = 600;
+/** How long a number rolls from its old value to its new one when a filter changes it (spec v1.6 §1.7). */
+const ROLL_MS = 420;
 
 /**
- * A number that counts up from zero once, with the load moment, ease-out over 600ms; at once under reduced motion, and never
- * again on a filter, since a count that moves on every click reads as a change (spec v1.5 §5).
+ * A number that counts up from zero once, with the load moment, ease-out over 600ms; at once under reduced motion. With `roll`,
+ * a later change (a filter) rolls it from the value on screen to the new one in 420ms; without, it is drawn at once, since a
+ * count that moves on every click reads as a change (spec v1.5 §5).
  */
-const useCountUp = (target: number, run: boolean): number => {
+const useCountUp = (target: number, run: boolean, roll: boolean): number => {
   // Under the load moment the first frame is already zero, so the count never shows its end before it starts.
   const [shown, setShown] = useState(() => (run && !reducedMotion() ? 0 : target));
   const ran = useRef(false);
+  const onScreen = useRef(shown);
+  onScreen.current = shown;
   useEffect(() => {
-    if (!run || ran.current || reducedMotion() || typeof requestAnimationFrame !== 'function') {
+    const first = run && !ran.current;
+    const from = first ? 0 : onScreen.current;
+    if (
+      (!first && (!roll || from === target)) ||
+      reducedMotion() ||
+      typeof requestAnimationFrame !== 'function'
+    ) {
+      ran.current ||= run;
       setShown(target);
       return;
     }
     ran.current = true;
+    const length = first ? COUNT_MS : ROLL_MS;
     const start = performance.now();
     let frame = 0;
     const step = (now: number): void => {
       // A frame's time can be a moment before the effect ran: never count below zero.
-      const k = Math.min(1, Math.max(0, (now - start) / COUNT_MS));
-      setShown(Math.round(target * (1 - (1 - k) ** 3)));
+      const k = Math.min(1, Math.max(0, (now - start) / length));
+      setShown(Math.max(0, Math.round(from + (target - from) * (1 - (1 - k) ** 3))));
       if (k < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return (): void => {
       cancelAnimationFrame(frame);
     };
-  }, [target, run]);
+  }, [target, run, roll]);
   return shown;
 };
 
-export const CountUp = ({ value }: { readonly value: number }): React.JSX.Element => {
+export const CountUp = ({
+  value,
+  roll = false,
+}: {
+  readonly value: number;
+  readonly roll?: boolean;
+}): React.JSX.Element => {
   const { anim } = useDashboard();
   const { format } = useI18n();
-  return <>{format.number(useCountUp(value, anim))}</>;
+  return <>{format.number(useCountUp(value, anim, roll))}</>;
 };
 
 /** What each widget's menu says its numbers come from, in one sentence. */
 export type WidgetId =
-  | 'week'
-  | 'att'
-  | 'health'
-  | 'chg'
-  | 'blk'
-  | 'burn'
-  | 'status'
-  | 'due'
-  | 'heat'
-  | 'plan'
-  | 'load'
-  | 'act'
-  | 'stage';
+  'week' | 'att' | 'health' | 'chg' | 'burn' | 'status' | 'due' | 'heat' | 'plan' | 'stage';
 
 const SOURCE: Readonly<Record<WidgetId, (t: Translate) => string>> = {
   week: (t) => t('projects.dashboard.source.week'),
   att: (t) => t('projects.dashboard.source.att'),
   health: (t) => t('projects.dashboard.source.health'),
   chg: (t) => t('projects.dashboard.source.chg'),
-  blk: (t) => t('projects.dashboard.source.blk'),
   burn: (t) => t('projects.dashboard.source.burn'),
   status: (t) => t('projects.dashboard.source.status'),
   due: (t) => t('projects.dashboard.source.due'),
   heat: (t) => t('projects.dashboard.source.heat'),
   plan: (t) => t('projects.dashboard.source.plan'),
-  load: (t) => t('projects.dashboard.source.load'),
-  act: (t) => t('projects.dashboard.source.act'),
   stage: (t) => t('projects.dashboard.source.stage'),
 };
 
@@ -222,18 +236,24 @@ export const Widget = ({
   id,
   span,
   className,
+  part,
+  mini = false,
   children,
 }: {
   readonly id: WidgetId;
-  readonly span?: 's8' | 's7' | 's5';
+  readonly span?: 's8' | 's4' | undefined;
   readonly className?: string;
+  /** Its own part name for the stylesheet (`hero`, `att-w`, `wk-w`). */
+  readonly part?: string;
+  /** A widget that only says its numbers failed: a compact card (spec v1.6 "w-mini"). */
+  readonly mini?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { spot } = useDashboard();
   return (
     <section
       id={`w-${id}`}
-      data-d={dd('w', span, `wid-${id}`, spot === id && 'spot')}
+      data-d={dd('w', span, part, `wid-${id}`, mini && 'w-mini', spot === id && 'spot')}
       aria-labelledby={`h-${id}`}
       // Focusable by script only, so a click that points at it moves the keyboard's place there too.
       tabIndex={-1}
@@ -244,60 +264,47 @@ export const Widget = ({
   );
 };
 
-/** The ghost lines' lengths under a widget not tracked yet: they carry no numbers. */
-const GHOST_LINES = ['72%', '54%', '63%'] as const;
-
 /**
- * "Not tracked yet" (spec v1.5 §3, 11): a widget whose data arrives in a later milestone says what brings it, in one sentence,
- * over ghost lines that carry no numbers. Never empty, never guessed.
+ * What is not tracked yet, said once in one slim line instead of a card each (spec v1.6 §1.3): blocked items (G2), workload
+ * (G3) and the activity feed (G4). "What each needs" says it in one more sentence.
  */
-export const NotTracked = ({
-  id,
-  title,
-  milestone,
-  body,
-  span,
-}: {
-  readonly id: WidgetId;
-  readonly title: string;
-  readonly milestone: 'G2' | 'G3' | 'G4';
-  readonly body: string;
-  readonly span?: 's7';
-}): React.JSX.Element => {
+export const ComingLater = (): React.JSX.Element => {
   const { t } = useI18n();
-  const [about, setAbout] = useState(false);
+  const [open, setOpen] = useState(false);
   return (
-    <Widget id={id} {...(span === undefined ? {} : { span })}>
-      <WidgetHead id={id} title={title} />
-      <div data-d="nt">
-        <span data-d="art">
-          <WorkGlyph name="clock" />
-        </span>
-        <div>
-          <h3>
-            {t('projects.dashboard.notTracked')}
-            <span data-d="ms">{milestone}</span>
-          </h3>
-          <p>{body}</p>
-          <WorkButton
-            height="small"
-            glyph="signal"
-            aria-expanded={about}
-            onClick={() => {
-              setAbout((open) => !open);
-            }}
-          >
-            {t('projects.dashboard.whatItNeeds')}
-          </WorkButton>
-          {about ? <p data-d="nt-needs">{t('projects.dashboard.needs', { milestone })}</p> : null}
-        </div>
-      </div>
-      <div data-d="nt-ghost" aria-hidden="true">
-        {GHOST_LINES.map((width) => (
-          <span key={width} style={{ width }} />
-        ))}
-      </div>
-    </Widget>
+    <div id="w-later" data-d="later" role="note">
+      <WorkGlyph name="clock" size="sm" />
+      <span>
+        <b>{t('projects.dashboard.later.title')}</b> {t('projects.dashboard.later.body')}
+        {open ? <span data-d="later-needs">{t('projects.dashboard.later.needs')}</span> : null}
+      </span>
+      <button
+        type="button"
+        data-d="link"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((was) => !was);
+        }}
+      >
+        {t('projects.dashboard.later.what')}
+      </button>
+    </div>
+  );
+};
+
+/** A widget's own error (spec v1.6 §1.13): what failed in one sentence and Retry, never a zero standing in for a number. */
+export const LocalError = ({ text }: { readonly text: string }): React.JSX.Element => {
+  const { t } = useI18n();
+  const { retry } = useDashboard();
+  return (
+    <div data-d="lerr" role="status">
+      <WorkGlyph name="alert" size="sm" />
+      <span>{text}</span>
+      <span data-d="spacer" />
+      <WorkButton height="small" glyph="refresh" onClick={retry}>
+        {t('common.retry')}
+      </WorkButton>
+    </div>
   );
 };
 

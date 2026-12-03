@@ -13,6 +13,7 @@
  */
 import type { Message } from '../types';
 import { dashboardEn } from './dashboard-en';
+import { dashboardExportEn } from './dashboard-export-en';
 
 export const en = {
   'settings.directory.nav': 'Company directory',
@@ -4834,4 +4835,5 @@ export const en = {
   'channelGroups.save': 'Save group',
   'channelGroups.section': 'Channel group: {name}',
   ...dashboardEn,
+  ...dashboardExportEn,
 } as const satisfies Record<string, Message>;

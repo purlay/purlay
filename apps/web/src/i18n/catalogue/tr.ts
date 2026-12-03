@@ -15,6 +15,7 @@
  */
 import type { Catalogue } from '../types';
 import { dashboardTr } from './dashboard-tr';
+import { dashboardExportTr } from './dashboard-export-tr';
 
 export const tr = {
   'settings.directory.nav': 'Şirket dizini',
@@ -4773,4 +4774,5 @@ export const tr = {
   'channelGroups.save': 'Grubu kaydet',
   'channelGroups.section': 'Kanal grubu: {name}',
   ...dashboardTr,
+  ...dashboardExportTr,
 } as const satisfies Catalogue;

@@ -410,8 +410,8 @@ describe('the due calendar', () => {
     expect(heatBins([0, 9])).toEqual([1, 2, 3, 5]);
     // The design's one bulk week: only the days near its peak reach the darkest step.
     const bulk = [
-      1, 1, 2, 1, 2, 26, 48, 53, 53, 57, 59, 57, 30, 8, 2, 0, 1, 0, 3, 1, 0, 2, 0, 1, 4, 0, 0, 1, 2, 0, 0,
-      0, 1, 0, 0, 2, 1, 0, 0, 1, 0,
+      1, 1, 2, 1, 2, 26, 48, 53, 53, 57, 59, 57, 30, 8, 2, 0, 1, 0, 3, 1, 0, 2, 0, 1, 4, 0, 0, 1, 2,
+      0, 0, 0, 1, 0, 0, 2, 1, 0, 0, 1, 0,
     ];
     const bins = heatBins(bulk);
     expect(bins).toEqual([2, 5, 11, 26]);
@@ -522,7 +522,9 @@ describe('the v1.6 overview', () => {
     );
 
   test('the legend’s shares are whole percents that always add up to 100 (largest remainder)', () => {
-    expect(healthRing(ring(3, 4, 9, 2)).parts.map((part) => part.percent)).toEqual([17, 22, 50, 11]);
+    expect(healthRing(ring(3, 4, 9, 2)).parts.map((part) => part.percent)).toEqual([
+      17, 22, 50, 11,
+    ]);
     expect(healthRing(ring(1, 1, 1, 0)).parts.map((part) => part.percent)).toEqual([34, 33, 33, 0]);
     expect(healthRing([]).parts.map((part) => part.percent)).toEqual([0, 0, 0, 0]);
   });

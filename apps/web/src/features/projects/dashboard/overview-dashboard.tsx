@@ -1,16 +1,17 @@
 /**
- * The Overview as a dashboard (G0b, approved design v1.5): the filters, the KPI strip, This week, Needs attention beside the
- * portfolio's health and what changed, done against scope beside the open items by status, the next fortnight, the due
- * calendar beside the plan checks, workload and activity, stage progress; and the Weekly review in place of the grid when it is
- * on. Every widget reads the overview's rows the screen holds and the dashboard's counts, narrowed by one set of filters kept
- * in the address, so the Table one switch away shows the same projects.
+ * The Overview as a dashboard (approved design v1.6): the filters, then Portfolio health — the ring, its legend as the health
+ * filter and three figures — Needs attention beside This week, done against scope beside the open items by status, the next
+ * fortnight, the due calendar beside its two tiles and the plan checks, stage progress, and one "Coming later" line; the Weekly
+ * review in place of the grid when it is on. Every widget reads the overview's rows the screen holds and the dashboard's
+ * counts, narrowed by one set of filters kept in the address, so the Table one switch away shows the same projects.
  *
- * Widgets whose data arrives later say "Not tracked yet" with the milestone that brings it: Blocked (G2), Workload (G3), the
- * activity feed (G4). Nothing is drawn from data that does not exist.
+ * What arrives later — blocked items (G2), workload (G3), the activity feed (G4) — is said once, in the Coming later line.
+ * When the counts fail, each widget that needs them says so and shows no number; health and the reasons stay.
  *
  * A chunk of its own: only the Overview's Dashboard view asks for it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { OverviewRow, User } from '@purlay/types';
 import { addDays } from '@purlay/types';
 import { useMembers } from '../../../data/queries';
@@ -23,15 +24,17 @@ import { useWorkspace } from '../../shell/workspace';
 import { knownPeople } from '../projects-api';
 import { useToday } from '../today';
 import { HEALTH_WORD } from '../health';
+import { shortDay } from '../health-words';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkButton } from '../parts/work-button';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import { Face } from '../parts/face';
-import { BurnUpWidget, DueHeat, DueTimeline, PlanChecks, StatusWidget } from './charts';
+import { BurnUpWidget, DueHeat, DueTimeline, HeatTiles, PlanChecks, StatusWidget } from './charts';
 import { DrillSheet, type OpenDrill } from './drill-sheet';
 import {
   DUE_RANGES,
   TREND_WEEKS,
+  headCounts,
   joinRows,
   typeOf,
   type DashboardFilters,
@@ -40,21 +43,22 @@ import {
   type TrendWeeks,
 } from './model';
 import {
+  ComingLater,
   DashboardProvider,
   Glyph,
   Icon,
-  NotTracked,
   type DashboardContextValue,
   type WidgetId,
   dd,
 } from './parts';
-import { Activity, Changes, NeedsAttention, PortfolioHealth, StageProgress } from './portfolio';
+import { PortfolioHero, healthWord } from './hero';
+import { NeedsAttention, StageProgress } from './portfolio';
 import { useProjectDashboard, type Drill } from './queries';
-import { KpiStrip, ThisWeek } from './summary';
+import { ThisWeek } from './summary';
 import { WeeklyReview } from './weekly-review';
 import { DashboardSkeleton } from './skeleton';
 import { ChartTips } from './chart-tips';
-import { WorkError } from '../parts/work-states';
+import { ExportDialog } from './export-dialog';
 import { readStored, writeStored } from './stored';
 import { markMomentPlayed, momentPlayed } from './moment';
 
@@ -79,6 +83,10 @@ const LOAD_MOMENT_MS = 1400;
 
 /** How long a widget pointed at stays outlined. */
 const SPOT_MS = 1600;
+/** The dashboard's container at most this wide is a phone's (the stylesheet's `@container dash (max-width: 600px)`). */
+const PHONE_MAX = 600;
+
+type ExportFormat = 'csv' | 'md' | 'copy' | 'print';
 
 const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -116,12 +124,20 @@ interface OverviewDashboardProps {
   readonly people: readonly User[] | undefined;
   /** To the Table, in the same filters; `overdue`: on its "With overdue items" filter (spec v1.5 §6). */
   readonly onTable: (focus?: 'overdue') => void;
+  /** The head's line and its Export button are the dashboard's to draw (they name its filters): drawn into these places. */
+  readonly headLine: HTMLElement | null;
+  readonly headActions: HTMLElement | null;
+  /** When the overview was read, for the head's "as of". */
+  readonly checkedAt: string | null;
 }
 
 const OverviewDashboard = ({
   rows,
   people,
   onTable,
+  headLine,
+  headActions,
+  checkedAt,
 }: OverviewDashboardProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { search, navigate } = useRoute();
@@ -146,9 +162,6 @@ const OverviewDashboard = ({
   const joined = useMemo(() => joinRows(rows, query.data), [rows, query.data]);
   const copy = useWorkCopier();
   const root = useRef<HTMLDivElement>(null);
-  const openOverdueTable = useCallback((): void => {
-    onTable('overdue');
-  }, [onTable]);
 
   // The load moment (owner, 2026-12-02: the UX §9 exception stays): once a session, on the first answer; never again on a
   // return from the Table, a filter or a refetch. It is on from the first painted frame of the answer (never a frame of
@@ -185,6 +198,23 @@ const OverviewDashboard = ({
   const toast = useWorkToast();
   const [drill, setDrill] = useState<OpenDrill | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [phone, setPhone] = useState(false);
+  // Lists show fewer rows at the stylesheet's phone width, read from the dashboard's own box as its container queries are.
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (node === null) return;
+    const measure = (): void => {
+      setPhone(node.clientWidth > 0 && node.clientWidth <= PHONE_MAX);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return (): void => {
+      observer.disconnect();
+    };
+  }, []);
 
   const setParams = useCallback(
     (change: Readonly<Record<string, string | null>>): void => {
@@ -213,12 +243,28 @@ const OverviewDashboard = ({
       userId === null ? undefined : known?.find((each) => each.id === userId),
     [known],
   );
+  // The drill list is a step in the history (spec v1.6 §1.14): Back closes it; closing it any other way steps back over it.
   const closeDrill = useCallback((): void => {
     setDrill((open) => {
       if (open?.trigger?.isConnected === true) open.trigger.focus();
       return null;
     });
+    if (readDrillMark()) window.history.back();
   }, []);
+  useEffect(() => {
+    if (drill === null) return;
+    const onPop = (): void => {
+      if (readDrillMark()) return;
+      setDrill((open) => {
+        if (open?.trigger?.isConnected === true) open.trigger.focus();
+        return null;
+      });
+    };
+    window.addEventListener('popstate', onPop);
+    return (): void => {
+      window.removeEventListener('popstate', onPop);
+    };
+  }, [drill]);
 
   const context: DashboardContextValue = {
     today,
@@ -239,6 +285,7 @@ const OverviewDashboard = ({
       navigate(projectItemHref(workspace.slug, projectId, itemId));
     },
     openDrill: (next: Drill, count, trigger) => {
+      if (!readDrillMark()) window.history.pushState({ ...readState(), [DRILL_MARK]: true }, '');
       setDrill({ drill: next, count, trigger });
     },
     spotlight: (widget) => {
@@ -252,6 +299,9 @@ const OverviewDashboard = ({
       }, SPOT_MS);
     },
     openTable: (focus) => {
+      // From the drill list, the table takes the drill's step in the history: Back from the table returns to the dashboard,
+      // never to a drill list that bounces back to the table.
+      if (readDrillMark()) window.history.replaceState(withoutDrillMark(), '');
       onTable(focus);
     },
     startReview: () => {
@@ -298,6 +348,14 @@ const OverviewDashboard = ({
     },
     range: state.range,
     spot,
+    phone,
+    failed: query.isError && query.data === undefined,
+    retry: () => {
+      void query.refetch();
+    },
+    openExport: (format) => {
+      setExporting(format);
+    },
   };
 
   // The printout is the dashboard's (or the review's) whole length, its own content only: the document carries the mark the
@@ -583,6 +641,14 @@ const OverviewDashboard = ({
     </div>
   );
 
+  const failed = context.failed;
+  const pair = (left: boolean, right: boolean): { left: boolean; right: boolean } => ({
+    left: left && !right,
+    right: right && !left,
+  });
+  // A widget hidden from the dashboard leaves no hole: the other of its pair takes the whole row.
+  const firstPair = pair(shown('att'), shown('week'));
+  const secondPair = pair(shown('burn'), shown('status'));
   let body: React.ReactNode;
   if (query.isPending) {
     body = <DashboardSkeleton />;
@@ -609,33 +675,18 @@ const OverviewDashboard = ({
         </div>
       </div>
     );
-  } else if (query.isError && query.data === undefined) {
-    // Without the dashboard's counts, a widget would draw zeros as if they were facts: only the strip, which reads the
-    // overview's rows, is drawn, and the rest says what failed and offers Retry (G0b fix: never zeros on an error).
-    body = (
-      <>
-        <KpiStrip onOverdue={openOverdueTable} />
-        <div data-d="w top">
-          <WorkError
-            title={t('projects.dashboard.failed.title')}
-            body={t('projects.dashboard.failed.body')}
-            retryLabel={t('common.retry')}
-            onRetry={() => {
-              void query.refetch();
-            }}
-          />
-        </div>
-      </>
-    );
   } else if (state.review) {
     body = <WeeklyReview range={state.range} />;
   } else {
     body = (
       <>
         {query.isError ? (
-          <div data-d="stale" role="status">
+          <div data-d="stale" role="alert">
             <Icon name="alert" />
-            {t('projects.dashboard.error')}
+            <span>
+              {t(failed ? 'projects.dashboard.failed.banner' : 'projects.dashboard.error')}
+            </span>
+            <span data-d="spacer" />
             <WorkButton
               height="small"
               glyph="refresh"
@@ -647,52 +698,77 @@ const OverviewDashboard = ({
             </WorkButton>
           </div>
         ) : null}
-        <KpiStrip onOverdue={openOverdueTable} />
         <div data-d="dgrid">
-          {shown('week') ? <ThisWeek /> : null}
-          {shown('att') ? <NeedsAttention /> : null}
-          <div data-d="w-stack">
-            {shown('health') ? <PortfolioHealth /> : null}
-            {shown('chg') ? <Changes /> : null}
-            {shown('blk') ? (
-              <NotTracked
-                id="blk"
-                title={t('projects.dashboard.blk.title')}
-                milestone="G2"
-                body={t('projects.dashboard.blk.body')}
-              />
-            ) : null}
-          </div>
+          {shown('health') ? <PortfolioHero /> : null}
+          {shown('att') ? <NeedsAttention full={firstPair.left} /> : null}
+          {shown('week') ? <ThisWeek full={firstPair.right} /> : null}
           {shown('burn') ? (
             <BurnUpWidget
               weeks={state.trend}
               run={trendRun}
+              full={secondPair.left}
               onWeeks={(weeks) => {
                 changeTrend(weeks);
               }}
             />
           ) : null}
-          <div data-d="w-stack solo">{shown('status') ? <StatusWidget /> : null}</div>
+          {shown('status') ? (
+            <div data-d={dd('w-stack solo', !secondPair.right && 's4')}>
+              <StatusWidget />
+            </div>
+          ) : null}
           {shown('due') ? <DueTimeline range={state.range} /> : null}
           {shown('heat') ? (
             <DueHeat selected={drill?.drill.kind === 'due' ? drill.drill.due : null} />
           ) : null}
-          <div data-d="w-stack solo">{shown('plan') ? <PlanChecks /> : null}</div>
-          {shown('load') ? (
-            <NotTracked
-              id="load"
-              span="s7"
-              title={t('projects.dashboard.load.title')}
-              milestone="G3"
-              body={t('projects.dashboard.load.body')}
-            />
-          ) : null}
-          {shown('act') ? <Activity /> : null}
+          <div data-d={dd('w-stack solo', !shown('heat') && 'wide')}>
+            <HeatTiles />
+            {shown('plan') ? <PlanChecks /> : null}
+          </div>
           {shown('stage') ? <StageProgress /> : null}
+          <ComingLater />
         </div>
       </>
     );
   }
+
+  const { shown: shownProjects, all: allProjects } = headCounts(joined, filters);
+  const named = [
+    ...(state.lead === null
+      ? []
+      : [t('projects.dashboard.head.byLead', { name: nameOf(state.lead) })]),
+    ...(filters.type === null
+      ? []
+      : [t('projects.dashboard.head.byType', { type: typeName(filters.type) })]),
+    ...(filters.health === null
+      ? []
+      : [
+          t('projects.dashboard.head.byHealth', {
+            health: healthWord(t, filters.health).toLocaleLowerCase(locale),
+          }),
+        ]),
+  ];
+  const weekFrom = shortDay(locale, since);
+  const line = (
+    <>
+      <b>
+        {named.length === 0
+          ? t('projects.dashboard.head.count', { count: allProjects })
+          : t('projects.dashboard.head.countOf', { shown: shownProjects, all: allProjects })}
+      </b>
+      {named.length === 0 ? null : `, ${named.join(', ')}`}.{' '}
+      <span data-d="long">
+        {checkedAt === null
+          ? t('projects.dashboard.head.weekNoTime', { date: weekFrom })
+          : t('projects.dashboard.head.week', { date: weekFrom, time: checkedAt })}
+      </span>
+      <span data-d="short">
+        {checkedAt === null
+          ? t('projects.dashboard.head.weekNoTime', { date: weekFrom })
+          : t('projects.dashboard.head.weekShort', { time: checkedAt })}
+      </span>
+    </>
+  );
 
   return (
     <DashboardProvider value={context}>
@@ -705,9 +781,44 @@ const OverviewDashboard = ({
         {body}
         <DrillSheet open={drill} onClose={closeDrill} />
         <ChartTips root={root} />
+        {exporting === null ? null : (
+          <ExportDialog
+            format={exporting}
+            onClose={() => {
+              setExporting(null);
+            }}
+          />
+        )}
       </div>
+      {headLine === null ? null : createPortal(line, headLine)}
+      {headActions === null || state.review
+        ? null
+        : createPortal(
+            <span data-d="icon-phone">
+              <WorkButton
+                glyph="copy"
+                aria-label={t('projects.dashboard.export.button')}
+                onClick={() => {
+                  setExporting('csv');
+                }}
+              >
+                <span>{t('projects.dashboard.export.button')}</span>
+              </WorkButton>
+            </span>,
+            headActions,
+          )}
     </DashboardProvider>
   );
 };
+
+/** The history entry's mark that a drill list is open on it. */
+const DRILL_MARK = 'dashboardDrill';
+const readState = (): Record<string, unknown> => {
+  const value: unknown = window.history.state;
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+};
+const readDrillMark = (): boolean => readState()[DRILL_MARK] === true;
+const withoutDrillMark = (): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(readState()).filter(([key]) => key !== DRILL_MARK));
 
 export default OverviewDashboard;

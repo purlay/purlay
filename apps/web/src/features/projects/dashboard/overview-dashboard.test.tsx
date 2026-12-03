@@ -1,7 +1,7 @@
 /**
- * The Overview as a dashboard, through the screen (G0b): it opens first; each widget draws the answer it reads, in both
- * languages; a health tile narrows every widget and is kept in the address; the widgets whose data arrives later say so; a
- * number opens the list it counts; and the Table is one switch away and remembered.
+ * The Overview as a dashboard, through the screen (G0b, v1.6): it opens first; each widget draws the answer it reads, in both
+ * languages; a legend row narrows every widget, is kept in the address and named in the head; what arrives later is said once;
+ * a number opens the list it counts, kept in the history; and the Table is one switch away and remembered.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
@@ -157,19 +157,29 @@ afterEach(() => {
   localStorage.removeItem(VIEW_KEY);
 });
 
-const kpi = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElement =>
-  within(view.getByRole('group', { name: /Portfolio numbers|Portföy sayıları/ })).getByRole(
-    'button',
-    { name },
-  );
+/** A row of the health legend, which is the health filter. */
+const legend = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElement =>
+  within(part(view, '#w-health')).getByRole('button', { name });
+
+/** One of the hero's three figures. */
+const figure = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElement =>
+  within(view.getByRole('group', { name: /Work numbers|İş sayıları/ })).getByRole('button', {
+    name,
+  });
 
 describe('the dashboard', () => {
   test('opens first, its numbers drawn from the answers: active, each health, overdue, the people, the status', async () => {
     const view = await visit();
     expect(headTab(view, 'Dashboard').getAttribute('aria-selected')).toBe('true');
-    expect(kpi(view, /^Active projects 2/).getAttribute('aria-pressed')).toBe('true');
-    expect(kpi(view, /^Late 1/)).toBeTruthy();
-    expect(kpi(view, /^Overdue items 3/)).toBeTruthy();
+    expect(legend(view, /^Late 1, 50%/).getAttribute('aria-pressed')).toBe('false');
+    expect(
+      within(part(view, '#w-health')).getByRole('img', { name: /1 late, 0 at risk, 1 on track/ }),
+    ).toBeTruthy();
+    expect(figure(view, /^Overdue items 3, in 1 project/)).toBeTruthy();
+    // The head names the count and the week, no filter.
+    expect(view.container.querySelector('[data-d~="sub"]')?.textContent).toMatch(
+      /^2 active projects\. Last 7 days/,
+    );
     // The people rows add up to the Overdue tile, nobody among them.
     const week = part(view, '#w-week');
     expect(within(week).getByRole('button', { name: /Nobody: 1 overdue/ })).toBeTruthy();
@@ -186,31 +196,39 @@ describe('the dashboard', () => {
       }),
     );
     await expectNoAxeViolations(view.getByRole('main'));
-    fireEvent.click(within(part(view, '#w-heat')).getByRole('button', { name: /No due date/ }));
+    fireEvent.click(within(part(view, '#w-tiles')).getByRole('button', { name: /No due date/ }));
     await settle();
     await expectNoAxeViolations(view.getByRole('main'));
   });
 
-  test('the widgets whose data arrives later say so, with their milestone, and draw no numbers', async () => {
+  test('what arrives later is said once, in one line, and draws no card', async () => {
     const view = await visit();
-    for (const [widget, milestone] of [
-      ['#w-blk', 'G2'],
-      ['#w-load', 'G3'],
-    ] as const) {
-      const section = part(view, widget);
-      expect(within(section).getByText('Not tracked yet')).toBeTruthy();
-      expect(within(section).getByText(milestone)).toBeTruthy();
-    }
-    expect(kpi(view, /Blocked items: not tracked yet/).textContent).toContain('—');
+    expect(view.container.querySelector('#w-blk')).toBeNull();
+    expect(view.container.querySelector('#w-load')).toBeNull();
+    expect(view.container.querySelector('#w-act')).toBeNull();
+    const later = view.getByRole('note');
+    expect(later.textContent).toContain('Coming later.');
+    const what = within(later).getByRole('button', { name: 'What each needs' });
+    fireEvent.click(what);
+    expect(what.getAttribute('aria-expanded')).toBe('true');
+    expect(later.textContent).toContain('(G2)');
+    // "No history yet" is said once.
+    expect(
+      view.getAllByText(/No history yet, so nothing here is compared with last week/),
+    ).toHaveLength(2);
   });
 
-  test('a health tile narrows the dashboard and is kept in the address, as the table’s filter is', async () => {
+  test('a legend row narrows the dashboard, is kept in the address and named in the head', async () => {
     const view = await visit();
-    fireEvent.click(kpi(view, /^Late 1/));
+    fireEvent.click(legend(view, /^Late 1/));
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?health=late');
     const status = part(view, '#w-status');
     expect(within(status).getByText('5 open')).toBeTruthy();
+    expect(legend(view, /^Late 1/).getAttribute('aria-pressed')).toBe('true');
+    expect(view.container.querySelector('[data-d~="sub"]')?.textContent).toMatch(
+      /^1 of 2 active projects, late only\./,
+    );
   });
 
   test('the overdue tile opens the list of exactly what it counts', async () => {
@@ -240,10 +258,11 @@ describe('the dashboard', () => {
         },
       }),
     );
-    const heat = part(view, '#w-heat');
-    fireEvent.click(within(heat).getByRole('button', { name: /Overdue now/ }));
+    fireEvent.click(figure(view, /^Overdue items 3/));
     await settle();
     expect(asked).toEqual(['overdue']);
+    // The drill list is a step in the history.
+    expect(window.history.state).toMatchObject({ dashboardDrill: true });
     const sheet = part(view, '[data-d~="drill"]');
     expect(within(sheet).getByRole('heading', { name: 'Overdue items' })).toBeTruthy();
     expect(within(sheet).getByText('Tadilat firması seçimi')).toBeTruthy();
@@ -252,7 +271,7 @@ describe('the dashboard', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     await settle();
     expect(sheet.getAttribute('aria-hidden')).toBe('true');
-    expect(document.activeElement?.textContent).toContain('Overdue now');
+    expect(document.activeElement?.textContent).toContain('Overdue items');
   });
 
   test('Table is one switch away, and the choice is remembered on this device', async () => {
@@ -267,7 +286,11 @@ describe('the dashboard', () => {
   test('in Turkish: the head, the tiles and the widgets speak Turkish', async () => {
     const view = await visit('/w/acme/projects', serving(), 'tr');
     expect(headTab(view, 'Pano')).toBeTruthy();
-    expect(kpi(view, /^Etkin projeler 2/)).toBeTruthy();
+    expect(view.getByRole('heading', { name: 'Portföy gidişatı' })).toBeTruthy();
+    expect(legend(view, /^Gecikmiş 1, %50/)).toBeTruthy();
+    expect(view.container.querySelector('[data-d~="sub"]')?.textContent).toMatch(
+      /^2 etkin proje\. Son 7 gün/,
+    );
     expect(view.getByRole('heading', { name: 'Dikkat isteyenler' })).toBeTruthy();
     expect(view.getByRole('heading', { name: 'Duruma göre açık işler' })).toBeTruthy();
   });
@@ -278,13 +301,27 @@ describe('the dashboard', () => {
       serving({ projectDashboard: () => Promise.reject(new Error('down')) }),
     );
     await settle();
-    expect(view.getByRole('button', { name: 'Retry' })).toBeTruthy();
-    expect(kpi(view, /^Late 1/).textContent).toContain('1');
-    expect(kpi(view, /^Active projects 2/).textContent).toContain('2');
-    // The widgets that need the counts are not drawn: no "0 items finished", no "Nobody has an overdue item".
-    expect(view.container.querySelector('#w-week')).toBeNull();
-    expect(view.container.querySelector('#w-att')).toBeNull();
+    expect(view.getByRole('alert').textContent).toContain('Some numbers couldn’t load');
+    // Health and the reasons come from the overview's rows: they stay.
+    expect(legend(view, /^Late 1/).textContent).toContain('1');
+    expect(within(part(view, '#w-att')).getByText('Yeni şube açılışı')).toBeTruthy();
+    expect(within(part(view, '#w-health')).getAllByText('Couldn’t load')).toHaveLength(3);
+    // Every widget that needs the counts says so and draws no digit: no "0 items finished", no "Nobody has an overdue item".
+    for (const widget of [
+      '#w-week',
+      '#w-burn',
+      '#w-status',
+      '#w-heat',
+      '#w-plan',
+      '#w-stage',
+      '#w-due',
+    ]) {
+      const section = part(view, widget);
+      expect(within(section).getByRole('button', { name: 'Retry' })).toBeTruthy();
+      expect(section.querySelector('[data-d~="lerr"]')?.textContent).not.toMatch(/\d/);
+    }
     expect(view.queryByText(/Nobody has an overdue item/)).toBeNull();
+    expect(view.container.querySelector('#w-tiles')).toBeNull();
   });
 
   test('with a Type chosen and the counts failed, the strip still counts the projects, never zeros', async () => {
@@ -293,8 +330,10 @@ describe('the dashboard', () => {
       serving({ projectDashboard: () => Promise.reject(new Error('down')) }),
     );
     await settle();
-    expect(kpi(view, /^Active projects 2/).textContent).toContain('2');
-    expect(kpi(view, /^Late 1/).textContent).toContain('1');
+    expect(
+      within(part(view, '#w-health')).getByRole('img', { name: /1 late, 0 at risk, 1 on track/ }),
+    ).toBeTruthy();
+    expect(legend(view, /^Late 1/).textContent).toContain('1');
   });
 
   test('a refetch that fails keeps the numbers it had and says so', async () => {
@@ -309,9 +348,7 @@ describe('the dashboard', () => {
     fail = true;
     window.dispatchEvent(new Event('focus'));
     await settle();
-    expect(
-      view.getAllByRole('status').some((each) => each.textContent.includes('could not be loaded')),
-    ).toBe(true);
+    expect(view.getByRole('alert').textContent).toContain('could not be loaded');
     expect(within(part(view, '#w-status')).getByText('7 open')).toBeTruthy();
   });
 
@@ -336,10 +373,13 @@ describe('the dashboard', () => {
     );
     const health = part(view, '#w-health');
     expect(
-      within(health).getByRole('img', { name: /1 Late, 0 At risk, 1 On track, 1 No work yet/ }),
+      within(health).getByRole('img', { name: /1 late, 0 at risk, 1 on track, 1 no work yet/ }),
     ).toBeTruthy();
-    expect(within(health).getByRole('button', { name: 'No work yet' })).toBeTruthy();
-    expect(kpi(view, /^Active projects 3/).textContent).toContain('1 with no work yet');
+    // One denominator: the parts add up to the centre, their shares to 100.
+    expect(legend(view, /^Late 1, 34%/)).toBeTruthy();
+    expect(legend(view, /^On track 1, 33%/)).toBeTruthy();
+    expect(legend(view, /^No work yet 1, 33%/)).toBeTruthy();
+    expect(health.querySelector('[data-d~="mid"] b')?.textContent).toBe('3');
   });
 
   test('a drill list counts each project from the dashboard, past the first page of rows', async () => {
@@ -386,8 +426,17 @@ describe('the dashboard', () => {
   });
 
   test('a number that opens the table does not make it the default view, and lands on With overdue items', async () => {
-    const view = await visit();
-    fireEvent.click(kpi(view, /^Overdue items 3/));
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboardItems: () => Promise.resolve({ data: [], nextCursor: null, people: [] }),
+      }),
+    );
+    fireEvent.click(figure(view, /^Overdue items 3/));
+    await settle();
+    fireEvent.click(
+      within(part(view, '[data-d~="drill"]')).getByRole('button', { name: /Open in the table/ }),
+    );
     await settle();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?view=table&overdue=1');
     expect(localStorage.getItem(VIEW_KEY)).toBeNull();
@@ -400,7 +449,7 @@ describe('the dashboard', () => {
 
   test('under a health filter the Overdue tile counts what the filter shows, as the widgets do', async () => {
     const view = await visit('/w/acme/projects?health=on_track');
-    expect(kpi(view, /^Overdue items 0/)).toBeTruthy();
+    expect(figure(view, /^Overdue items 0/)).toBeTruthy();
     expect(within(part(view, '#w-week')).getByText('0 items')).toBeTruthy();
   });
 
@@ -434,7 +483,7 @@ describe('the dashboard', () => {
     fireEvent.click(headTab(view, 'Dashboard'));
     await settle();
     expect(part(view, '.work-dash').getAttribute('data-d')).not.toContain('anim');
-    expect(kpi(view, /^Active projects 2/).textContent).toContain('2');
+    expect(part(view, '#w-health [data-d~="mid"] b').textContent).toBe('2');
   });
 
   test('one template is one Type, in whichever language its projects were made', async () => {

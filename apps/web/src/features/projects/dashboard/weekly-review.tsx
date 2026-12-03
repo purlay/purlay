@@ -1,6 +1,7 @@
 /**
- * Weekly review (plan G0b.4, spec v1.2 + v1.5): the late and at-risk projects in meeting order, each with its Why, where to
- * start, a meeting note and Discussed; the progress of the meeting; what changed and what is due; and the export.
+ * Weekly review (plan G0b.4, spec v1.2, v1.5 + v1.6): a summary of the week first — the health counts, items finished, newly
+ * late, items overdue — then the late and at-risk projects in meeting order, each with its Why, where to start, a meeting note
+ * and Discussed; the progress of the meeting; what changed and what is due; and the export.
  */
 import { useI18n } from '../../../i18n/i18n-provider';
 import { reasonWords } from '../health-words';
@@ -8,12 +9,67 @@ import { Face } from '../parts/face';
 import { HealthPill } from '../parts/health-pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { ExportMenu, useExport } from './export-menu';
-import { narrowed } from './model';
-import { Changes, figureOf, figureUnit } from './portfolio';
+import { useExport } from './export-dialog';
+import { finishedSince, healthMoves, healthRing, kpis, narrowed, scoped } from './model';
+import { Changes, Figure, StartWith } from './portfolio';
 import { DueTimeline } from './charts';
-import { Icon, useDashboard, dd } from './parts';
+import { Glyph, Icon, useDashboard, dd } from './parts';
+import { healthWord } from './hero';
 import type { DueRange } from './model';
+
+/** The week in one block (spec v1.6 §1.10): the health counts, then what the items did. Copy summary starts with the same line. */
+const Summary = (): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
+  const { rows, filters, today, since, failed } = useDashboard();
+  const inScope = scoped(rows, filters);
+  const ring = healthRing(inScope);
+  const doneThisMonth = kpis(inScope, today, (instant) => format.isoDay(instant)).doneThisMonth;
+  const list = narrowed(rows, filters);
+  const finished = finishedSince(list, since);
+  const newlyLate = healthMoves(list, today, since, (instant) => format.isoDay(instant)).filter(
+    (move) => move.kind === 'late',
+  ).length;
+  const overdue = list.reduce((total, { row }) => total + row.overdueItems, 0);
+  return (
+    <section data-d="wr-sum" aria-labelledby="wr-sum-title">
+      <h2 id="wr-sum-title">{t('projects.dashboard.review.summary')}</h2>
+      <div data-d="hl">
+        {ring.parts.map((part) => (
+          <span key={part.health}>
+            <Glyph health={part.health} />
+            <b>{format.number(part.count)}</b>
+            {healthWord(t, part.health).toLocaleLowerCase(locale)}
+          </span>
+        ))}
+        <span>
+          <Glyph health="done" />
+          <b>{format.number(doneThisMonth)}</b>
+          {t('projects.dashboard.review.doneMonth')}
+        </span>
+      </div>
+      <div data-d="wf">
+        {failed ? (
+          <span>{t('projects.dashboard.review.itemsFailed')}</span>
+        ) : (
+          <>
+            <span>
+              <b>{format.number(finished)}</b>
+              {t('projects.dashboard.week.finished')}
+            </span>
+            <span>
+              <b>{format.number(newlyLate)}</b>
+              {t('projects.dashboard.review.newlyLate')}
+            </span>
+            <span data-d="od">
+              <b>{format.number(overdue)}</b>
+              {t('projects.dashboard.review.itemsOverdue')}
+            </span>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};
 
 export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
@@ -26,7 +82,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
     toggleDiscussed,
     personOf,
     openProject,
-    openItem,
+    openExport,
   } = useDashboard();
   const { run } = useExport();
   const list = narrowed(rows, filters).filter(
@@ -36,6 +92,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
   const share = list.length === 0 ? 0 : Math.round((done / list.length) * 100);
   return (
     <>
+      <Summary />
       <div data-d="wr-bar" role="status">
         <span data-d="prog">
           <span
@@ -61,14 +118,13 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
           {t('projects.dashboard.export.copy')}
         </WorkButton>
         <WorkButton
-          glyph="print"
+          glyph="copy"
           onClick={() => {
-            run('print');
+            openExport('csv');
           }}
         >
-          {t('projects.dashboard.export.print')}
+          {t('projects.dashboard.export.button')}
         </WorkButton>
-        <ExportMenu height="control" />
       </div>
       {list.length === 0 ? (
         <div data-d="w top">
@@ -84,22 +140,13 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
         </div>
       ) : (
         <ol data-d="wr-list">
-          {list.map(({ row, counts }) => {
+          {list.map((item) => {
+            const { row } = item;
             const lead = personOf(row.leadId);
             const checked = discussed.has(row.projectId);
-            const next = counts.next;
-            const fig = figureOf(row);
-            const figure = fig === null ? null : { n: fig.n, unit: figureUnit(t, fig.unit, fig.n) };
             return (
               <li key={row.projectId} data-d={dd('wr', checked && 'discussed')}>
-                <div data-d={dd('fig', row.health === 'late' ? 'late' : 'risk')}>
-                  {figure === null ? null : (
-                    <>
-                      <span data-d="n">{format.number(figure.n)}</span>
-                      <span data-d="u">{figure.unit}</span>
-                    </>
-                  )}
-                </div>
+                <Figure row={row} count={false} />
                 <div data-d="min0">
                   <div data-d="att-name">
                     <button
@@ -120,23 +167,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
                     )}
                   </div>
                   <div data-d="att-why">{reasonWords(t, locale, row)}</div>
-                  {next === null ? null : (
-                    <div data-d="att-next">
-                      <Icon name="arrow-right" />
-                      <span>
-                        {t('projects.dashboard.att.startWith')}{' '}
-                        <button
-                          type="button"
-                          data-d="nx"
-                          onClick={() => {
-                            openItem(row.projectId, next.id);
-                          }}
-                        >
-                          <span data-d="key">{next.key}</span> <b>{next.title}</b>
-                        </button>
-                      </span>
-                    </div>
-                  )}
+                  <StartWith item={item} />
                   <div data-d="wr-since">
                     <Icon name="clock" />
                     <span>{t('projects.dashboard.review.since')}</span>

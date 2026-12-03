@@ -1,0 +1,524 @@
+/**
+ * The Overview's export dialog (approved design v1.6, spec §3), through what a person sees: it opens on the format asked for
+ * with the focus there, the CSV choices go away for Markdown, a sheet never loses its last column, the preview names the filter,
+ * a Turkish reader's file is split by semicolons, and Escape closes it and gives the focus back.
+ */
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { act, fireEvent, within } from '@testing-library/react';
+import { useState } from 'react';
+import type { OverviewRow } from '@purlay/types';
+import { ContentPortsContext, type ContentPorts } from '../../content/content-ports';
+import { browserHighlighter } from '../../content/highlight';
+import { expectNoAxeViolations } from '../../../testing/axe';
+import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
+import { IDS } from '../../../testing/fixtures';
+import { renderApp } from '../../../testing/render';
+import { ExportDialog } from './export-dialog';
+import type { ExportFormat } from './export';
+import type { DashboardFilters, DashRow } from './model';
+import { DashboardProvider, type DashboardContextValue } from './parts';
+import { WorkToaster } from '../parts/work-toast';
+
+installDom();
+
+const TODAY = '2026-12-01';
+
+const overviewRow = (given: Partial<OverviewRow>): OverviewRow => ({
+  projectId: '0199155c-7301-7b7f-8c11-2a4d3f9e1b70',
+  name: 'Yeni şube açılışı',
+  leadId: IDS.alice,
+  health: 'late',
+  reason: { code: 'project_overdue', date: '2026-11-21' },
+  stage: null,
+  stageDueOn: null,
+  dueOn: '2026-11-21',
+  date: '2026-11-21',
+  daysOver: 10,
+  openItems: 5,
+  overdueItems: 3,
+  totalItems: 9,
+  doneItems: 4,
+  containerItems: 0,
+  finishedAt: null,
+  ...given,
+});
+
+const counts = (projectId: string): DashRow['counts'] => ({
+  projectId,
+  templateName: null,
+  templateId: null,
+  finished: [],
+  created: [],
+  due: [],
+  noDue: 0,
+  status: { todo: 0, doing: 0, review: 0 },
+  overdue: [],
+  stages: [],
+  next: null,
+  lateForStage: { count: 0, first: null },
+});
+
+const dashRow = (row: OverviewRow, given: Partial<DashRow['counts']> = {}): DashRow => ({
+  row,
+  counts: { ...counts(row.projectId), ...given },
+});
+
+/**
+ * Five projects, one of each group: late ten days (a staged delivery), late since today with a stage due ahead, on track, no
+ * work yet, and done today.
+ */
+const ROWS: readonly DashRow[] = [
+  dashRow(overviewRow({}), { templateId: 'staged-delivery' }),
+  dashRow(
+    overviewRow({
+      projectId: '0199155c-7303-7b7f-8c11-2a4d3f9e1b70',
+      name: 'Depo taşıma',
+      leadId: IDS.bob,
+      reason: { code: 'project_overdue', date: '2026-11-30' },
+      dueOn: '2026-11-30',
+      date: '2026-11-30',
+      daysOver: 1,
+      overdueItems: 2,
+    }),
+    {
+      stages: [
+        {
+          id: '0199155c-7311-7b7f-8c11-2a4d3f9e1b70',
+          number: 1,
+          title: 'Kurulum',
+          dueOn: '2026-12-05',
+          closedOn: null,
+          tasks: 3,
+          doneTasks: 1,
+          openTasks: 2,
+        },
+      ],
+    },
+  ),
+  dashRow(
+    overviewRow({
+      projectId: '0199155c-7302-7b7f-8c11-2a4d3f9e1b70',
+      name: 'Website redesign',
+      leadId: IDS.bob,
+      health: 'on_track',
+      reason: null,
+      dueOn: null,
+      date: null,
+      daysOver: null,
+      overdueItems: 0,
+    }),
+  ),
+  dashRow(
+    overviewRow({
+      projectId: '0199155c-7304-7b7f-8c11-2a4d3f9e1b70',
+      name: 'Yeni proje',
+      leadId: IDS.bob,
+      health: 'on_track',
+      reason: null,
+      dueOn: null,
+      date: null,
+      daysOver: null,
+      openItems: 0,
+      overdueItems: 0,
+      totalItems: 0,
+      doneItems: 0,
+    }),
+  ),
+  dashRow(
+    overviewRow({
+      projectId: '0199155c-7305-7b7f-8c11-2a4d3f9e1b70',
+      name: 'Eski site',
+      leadId: IDS.bob,
+      health: 'done',
+      reason: { code: 'all_done' },
+      dueOn: null,
+      date: null,
+      daysOver: null,
+      openItems: 0,
+      overdueItems: 0,
+      totalItems: 5,
+      doneItems: 5,
+      finishedAt: '2026-12-01T08:00:00.000Z',
+    }),
+  ),
+];
+
+const NO_FILTER: DashboardFilters = { lead: null, type: null, health: null };
+
+const nothing = (): void => undefined;
+
+const dashboard = (filters: DashboardFilters): DashboardContextValue => ({
+  today: TODAY,
+  since: '2026-11-24',
+  filters,
+  setHealth: nothing,
+  anim: false,
+  rows: ROWS,
+  nameOf: (userId) => (userId === IDS.alice ? 'Ayşe Kaya' : 'Bob'),
+  personOf: () => undefined,
+  openProject: nothing,
+  openItem: nothing,
+  openDrill: nothing,
+  spotlight: nothing,
+  openTable: nothing,
+  startReview: nothing,
+  hide: nothing,
+  copyLink: nothing,
+  notes: {},
+  discussed: new Set(),
+  setNote: nothing,
+  toggleDiscussed: nothing,
+  range: 14,
+  spot: null,
+  phone: false,
+  failed: false,
+  retry: nothing,
+  openExport: nothing,
+});
+
+/** An opener and the dialog it opens, as the Overview's head has them. */
+const Opener = ({ format }: { readonly format: ExportFormat }): React.JSX.Element => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Export
+      </button>
+      {open ? (
+        <ExportDialog
+          format={format}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+};
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 4; turn++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+};
+
+/** The clipboard, recording what was put on it. */
+const copied: string[] = [];
+const PORTS: ContentPorts = {
+  highlight: browserHighlighter,
+  copy: (text) => {
+    copied.push(text);
+    return Promise.resolve();
+  },
+};
+
+const open = async (
+  format: ExportFormat,
+  {
+    filters = NO_FILTER,
+    locale,
+    ports = PORTS,
+  }: { filters?: DashboardFilters; locale?: 'tr'; ports?: ContentPorts } = {},
+): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  const view = await renderApp(
+    <ContentPortsContext.Provider value={ports}>
+      <DashboardProvider value={dashboard(filters)}>
+        <Opener format={format} />
+      </DashboardProvider>
+      <WorkToaster />
+    </ContentPortsContext.Provider>,
+    locale === undefined ? {} : { locale },
+  );
+  const opener = view.getByRole('button', { name: 'Export' });
+  opener.focus();
+  fireEvent.click(opener);
+  await settle();
+  return view;
+};
+
+const dialogOf = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement =>
+  view.getByRole('dialog', { name: /Export the overview|Genel bakışı dışa aktar/ });
+
+describe('the export dialog', () => {
+  test('opens on the format asked for, with the focus on it; Escape closes it and gives the focus back', async () => {
+    const view = await open('md');
+    const dialog = dialogOf(view);
+    const markdown = within(dialog).getByRole('radio', { name: /Markdown/ });
+    expect(markdown).toHaveProperty('checked', true);
+    expectFocusOn(markdown);
+    expect(within(dialog).getByRole('button', { name: 'Download .md' })).toBeTruthy();
+
+    fireEvent.keyDown(markdown, { key: 'Escape' });
+    await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'Export' }));
+  });
+
+  test('reads correctly to assistive technology, in every format', async () => {
+    const view = await open('csv');
+    await expectNoAxeViolations(dialogOf(view));
+    fireEvent.click(within(dialogOf(view)).getByRole('radio', { name: /Markdown/ }));
+    await settle();
+    await expectNoAxeViolations(dialogOf(view));
+  });
+
+  test('the separator and the columns are for the spreadsheet: Markdown hides them, keeps Include', async () => {
+    const view = await open('csv');
+    const dialog = dialogOf(view);
+    expect(within(dialog).getByRole('group', { name: 'Separator' })).toBeTruthy();
+    expect(within(dialog).getByRole('group', { name: 'Columns' })).toBeTruthy();
+    expect(
+      within(dialog).getByText('Cells that start with = + − @ are written as text.'),
+    ).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Markdown/ }));
+    await settle();
+    expect(within(dialog).queryByRole('group', { name: 'Separator' })).toBeNull();
+    expect(within(dialog).queryByRole('group', { name: 'Columns' })).toBeNull();
+    expect(within(dialog).getByRole('group', { name: 'Include' })).toBeTruthy();
+    expect(
+      within(dialog).queryByText('Cells that start with = + − @ are written as text.'),
+    ).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Download .md' })).toBeTruthy();
+  });
+
+  test('unchecking every column leaves Project checked', async () => {
+    const view = await open('csv');
+    const columns = within(within(dialogOf(view)).getByRole('group', { name: 'Columns' }));
+    for (const box of columns.getAllByRole('checkbox')) {
+      if ((box as HTMLInputElement).checked) fireEvent.click(box);
+    }
+    await settle();
+    const checked = columns
+      .getAllByRole('checkbox')
+      .filter((box) => (box as HTMLInputElement).checked);
+    expect(checked).toHaveLength(1);
+    expect(columns.getByRole('checkbox', { name: 'Project' })).toHaveProperty('checked', true);
+  });
+
+  test('the subtitle and the preview’s first line name the filter', async () => {
+    const view = await open('csv', { filters: { lead: IDS.alice, type: null, health: null } });
+    const dialog = dialogOf(view);
+    expect(dialog.textContent).toContain(
+      'Filtered: Lead = Ayşe Kaya, 1 project. The file says so in its first line.',
+    );
+    const preview = within(dialog).getByRole('region', { name: 'Preview' });
+    expect(
+      within(preview).getByText('Purlay overview , 2026-12-01 , Filter: Lead = Ayşe Kaya'),
+    ).toBeTruthy();
+    // Numbers stay numbers in the preview too: the late project is ten days late.
+    expect(
+      within(preview)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toContain('-10');
+  });
+
+  test('no filter: every project, said so', async () => {
+    const view = await open('csv');
+    const preview = within(dialogOf(view)).getByRole('region', { name: 'Preview' });
+    expect(
+      within(preview).getByText('Purlay overview , 2026-12-01 , No filter: every project'),
+    ).toBeTruthy();
+  });
+
+  test('a Type and a Health filter are named in the reader’s words', async () => {
+    const view = await open('md', {
+      filters: { lead: null, type: 'staged-delivery', health: 'late' },
+    });
+    expect(dialogOf(view).textContent).toContain(
+      'Filtered: Type = Staged delivery, Health = Late, 1 project. The file says so in its first line.',
+    );
+  });
+
+  test('a Turkish reader’s file is split by semicolons, and Proje sorumlusu is the lead’s column', async () => {
+    const view = await open('csv', { locale: 'tr' });
+    const dialog = dialogOf(view);
+    expect(within(dialog).getByRole('radio', { name: /Noktalı virgül/ })).toHaveProperty(
+      'checked',
+      true,
+    );
+    const preview = within(dialog).getByRole('region', { name: 'Önizleme' });
+    expect(
+      within(preview).getByText('Purlay genel bakış ; 2026-12-01 ; Filtre yok: tüm projeler'),
+    ).toBeTruthy();
+    expect(within(preview).getByRole('columnheader', { name: 'Proje sorumlusu' })).toBeTruthy();
+  });
+
+  test('English defaults to the comma; the tab is shown as a tab mark', async () => {
+    const view = await open('csv');
+    const dialog = dialogOf(view);
+    expect(within(dialog).getByRole('radio', { name: /Comma/ })).toHaveProperty('checked', true);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Tab/ }));
+    await settle();
+    expect(
+      within(dialog).getByText('Purlay overview ⇥ 2026-12-01 ⇥ No filter: every project'),
+    ).toBeTruthy();
+  });
+
+  describe('the action', () => {
+    const created: Blob[] = [];
+    const named: string[] = [];
+    const restore: (() => void)[] = [];
+    afterEach(() => {
+      for (const undo of restore.splice(0)) undo();
+      created.length = 0;
+      named.length = 0;
+      copied.length = 0;
+    });
+    // Caught once the DOM is there: it is registered before the first test, not when the file loads.
+    const catchDownloads = (): void => {
+      const objectUrl = spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+        if (blob instanceof Blob) created.push(blob);
+        return 'blob:purlay.test/export';
+      });
+      const click = spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        named.push(this.download);
+      });
+      restore.push(() => {
+        objectUrl.mockRestore();
+        click.mockRestore();
+      });
+    };
+    /** Counts the prints; a test DOM may have no `print` of its own, so it is put back as it was. */
+    const catchPrints = (): { readonly count: () => number } => {
+      let printed = 0;
+      const before = Object.getOwnPropertyDescriptor(window, 'print');
+      Object.defineProperty(window, 'print', {
+        configurable: true,
+        writable: true,
+        value: (): void => {
+          printed += 1;
+        },
+      });
+      restore.push(() => {
+        if (before === undefined) Reflect.deleteProperty(window, 'print');
+        else Object.defineProperty(window, 'print', before);
+      });
+      return { count: () => printed };
+    };
+
+    test('Download .csv makes the file the preview showed, named for today and the filter, and closes', async () => {
+      catchDownloads();
+      const view = await open('csv', {
+        filters: { lead: IDS.alice, type: null, health: null },
+        locale: 'tr',
+      });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: '.csv indir' }));
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      expect(named).toEqual(['purlay-genel-bakis-2026-12-01-filtreli.csv']);
+      const text = await (created[0] ?? new Blob()).text();
+      const lines = text.replace(/^\uFEFF/, '').split('\r\n');
+      expect(text.startsWith('\uFEFF')).toBe(true);
+      expect(lines[0]).toBe('Purlay genel bakış;2026-12-01;Filtre: Proje sorumlusu = Ayşe Kaya');
+      expect(lines[1]).toBe('');
+      expect(lines[2]?.split(';')[0]).toBe('Proje');
+      expect(lines[3]).toContain(';-10;');
+    });
+
+    test('Download .md holds every project, what changed and what is due, and says so in a toast', async () => {
+      catchDownloads();
+      const view = await open('md');
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      expect(named).toEqual(['purlay-overview-2026-12-01.md']);
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text).toContain('## Late: Yeni şube açılışı');
+      expect(text).toContain('## On track: Website redesign');
+      expect(text).toContain('## No work yet: Yeni proje');
+      expect(text).toContain('## Done: Eski site');
+      expect(text).toContain('- Depo taşıma: became late \\(Dec 1\\)');
+      expect(text).toContain('- Eski site: finished \\(Dec 1\\)');
+      expect(text).toContain(
+        '## Due in the next 14 days\n\n- 2026-12-05: Depo taşıma, stage Kurulum',
+      );
+      expect(view.getByText('Downloaded purlay-overview-2026-12-01.md')).toBeTruthy();
+      expect(view.getByText('5 projects, late first.')).toBeTruthy();
+    });
+
+    test('done projects and projects with no work yet can be left out: the count and the file follow', async () => {
+      catchDownloads();
+      const view = await open('md');
+      const dialog = dialogOf(view);
+      expect(dialog.textContent).toContain('Every project, 5 rows in meeting order: late first.');
+      fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Done projects' }));
+      await settle();
+      expect(dialog.textContent).toContain('Every project, 4 rows in meeting order: late first.');
+      fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Projects with no work yet' }));
+      await settle();
+      expect(dialog.textContent).toContain('Every project, 3 rows in meeting order: late first.');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text).not.toContain('## Done: Eski site');
+      expect(text).not.toContain('## No work yet: Yeni proje');
+      expect(text).toContain('## Late: Depo taşıma');
+    });
+
+    test('a download the browser refuses says so, and points to the other ways', async () => {
+      const objectUrl = spyOn(URL, 'createObjectURL').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      restore.push(() => {
+        objectUrl.mockRestore();
+      });
+      const view = await open('csv');
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .csv' }));
+      await settle();
+      expect(view.getByText('Couldn’t download: the browser blocked it')).toBeTruthy();
+      expect(view.getByText('Copy the summary or print instead.')).toBeTruthy();
+    });
+
+    test('Copy summary puts the title and the summary line first, then what needs a decision', async () => {
+      const view = await open('copy');
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Copy summary' }));
+      await settle();
+      const [first, line] = (copied[0] ?? '').split('\n');
+      expect(first).toBe('Weekly review, Nov 24 to Dec 1');
+      expect(line).toBe(
+        '2 late, 0 at risk, 1 on track, 1 with no work yet, 1 done this month. 0 items finished, 5 items overdue.',
+      );
+      expect(copied[0]).toContain('LATE  Yeni şube açılışı  (Ayşe Kaya)');
+      expect(copied[0]).toContain('LATE  Depo taşıma  (Bob)');
+      expect(copied[0]).not.toContain('Website redesign');
+      expect(view.getByText('Copied the summary')).toBeTruthy();
+      expect(view.getByText('Every count, then the 2 projects that need a decision.')).toBeTruthy();
+    });
+
+    test('a clipboard the browser refuses says so', async () => {
+      const view = await open('copy', {
+        ports: { highlight: browserHighlighter, copy: () => Promise.reject(new Error('denied')) },
+      });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Copy summary' }));
+      await settle();
+      expect(view.getByText('Couldn’t copy: the browser blocked the clipboard')).toBeTruthy();
+      expect(view.getByText('Download it as Markdown instead.')).toBeTruthy();
+    });
+
+    test('Print closes the dialog first, then prints', async () => {
+      const prints = catchPrints();
+      const view = await open('print');
+      const dialog = dialogOf(view);
+      expect(within(dialog).queryByRole('group', { name: 'Include' })).toBeNull();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }));
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      expect(prints.count()).toBe(0);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      expect(prints.count()).toBe(1);
+    });
+  });
+});

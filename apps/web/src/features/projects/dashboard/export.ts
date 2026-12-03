@@ -1,30 +1,227 @@
 /**
- * What the weekly meeting takes away (spec v1.5 §3 "Export"): the projects that are not done, in meeting order, as a short
- * summary to paste, a Markdown file and a spreadsheet. Made in the browser from what is on screen, in the reader's language;
- * the spreadsheet starts with a byte-order mark and quotes every cell, so Excel opens Turkish letters as they are.
+ * What the Overview exports (approved design v1.6, spec §1 row 9 and §3 "Export dialog"): a spreadsheet, a Markdown file and a
+ * summary to paste, of the projects on screen in meeting order. Made in the browser, in the reader's language. Pure: the hook
+ * in `export-dialog.tsx` gives it the rows and the words.
+ *
+ * The spreadsheet starts with a byte-order mark, so Excel opens Turkish letters as they are, then a line naming the day and the
+ * filter, so a file passed on says what it holds. Dates are ISO, so every spreadsheet sorts them; numbers stay numbers.
  */
+import type { OverviewRow } from '@purlay/types';
+import type { Locale, Translate } from '../../../i18n/types';
+import { HEALTH_WORD } from '../health';
+import { daysFrom } from '../health-words';
+import {
+  finishedSince,
+  kpis,
+  narrowed,
+  scoped,
+  type DashboardFilters,
+  type DashRow,
+  type DayOfInstant,
+  type HealthFilter,
+} from './model';
 
+export type ExportFormat = 'csv' | 'md' | 'copy' | 'print';
+export type Separator = ';' | ',' | 'tab';
+
+/** The spreadsheet's columns, in the order they are written (design `XCOLS`). */
+export const EXPORT_COLUMNS = [
+  'project',
+  'health',
+  'why',
+  'lead',
+  'stage',
+  'stage_due',
+  'days',
+  'done',
+  'total',
+  'pct',
+  'open',
+  'overdue',
+  'start',
+  'due',
+  'note',
+  'discussed',
+] as const;
+export type ExportColumn = (typeof EXPORT_COLUMNS)[number];
+
+/** The meeting's own words stay on this device unless asked for: off at first. */
+const OFF_AT_FIRST: ReadonlySet<ExportColumn> = new Set(['note', 'discussed']);
+export const DEFAULT_COLUMNS: readonly ExportColumn[] = EXPORT_COLUMNS.filter(
+  (column) => !OFF_AT_FIRST.has(column),
+);
+
+/** A column switched on or off, the order kept; a sheet with no column is never made, so the last one off leaves Project. */
+export const toggleColumn = (
+  columns: readonly ExportColumn[],
+  column: ExportColumn,
+  on: boolean,
+): readonly ExportColumn[] => {
+  const next = EXPORT_COLUMNS.filter((each) => (each === column ? on : columns.includes(each)));
+  return next.length === 0 ? ['project'] : next;
+};
+
+/** Turkish Excel reads the comma as the decimal mark, so a Turkish reader's file is split by semicolons. */
+export const defaultSeparator = (locale: Locale): Separator => (locale === 'tr' ? ';' : ',');
+
+/** One project as it is exported: its words in the reader's language, its dates ISO, its counts numbers. */
 export interface ExportRow {
+  readonly group: HealthFilter;
   readonly health: string;
   readonly project: string;
+  readonly why: string;
+  readonly lead: string;
+  readonly stage: string;
+  /** ISO, empty without one. */
+  readonly stageDue: string;
+  /** Days left, minus when late; `null` when no date says. */
+  readonly days: number | null;
+  readonly done: number;
+  readonly total: number;
+  readonly open: number;
+  readonly overdue: number;
+  readonly start: string;
+  /** The project's own due date, ISO, empty without one. */
+  readonly due: string;
+  readonly note: string;
+  readonly discussed: boolean;
+}
+
+/** Late and at risk need the meeting: the summary lists only those. */
+const needsMeeting = (row: ExportRow): boolean => row.group === 'late' || row.group === 'at_risk';
+
+export interface Include {
+  readonly done: boolean;
+  readonly empty: boolean;
+}
+
+const MEETING_ORDER: Readonly<Record<HealthFilter, number>> = {
+  late: 0,
+  at_risk: 1,
+  on_track: 2,
+  empty: 3,
+  done: 4,
+};
+
+/** The rows an export holds, in meeting order: late first, done last. */
+export const included = (rows: readonly ExportRow[], include: Include): readonly ExportRow[] =>
+  rows
+    .filter(
+      (row) => (include.done || row.group !== 'done') && (include.empty || row.group !== 'empty'),
+    )
+    .toSorted((a, b) => MEETING_ORDER[a.group] - MEETING_ORDER[b.group]);
+
+/**
+ * The days column: minus the days late; for items overdue, minus the days since the earliest missed one; the days left when a
+ * date is near or set; `null` when no date says.
+ */
+export const daysLeft = (row: OverviewRow, today: string): number | null => {
+  if (row.health === 'late' && row.daysOver !== null) return -row.daysOver;
+  const reason = row.reason;
+  if (reason?.code === 'items_overdue') return -daysFrom(reason.date, today);
+  if (reason?.code === 'stage_due_soon' || reason?.code === 'project_due_soon') return reason.days;
+  return row.daysOver === null ? null : -row.daysOver;
+};
+
+/** A health as the table and the ring say it: no work yet is its own word, never On track. */
+export const healthWord = (t: Translate, group: HealthFilter): string =>
+  group === 'empty' ? t('projects.overview.group.noWork') : t(HEALTH_WORD[group]);
+
+/** The shipped templates' names, by the key the Type filter keeps (`typeOf`). */
+const TEMPLATE_WORD = {
+  'simple-list': 'projects.template.simple-list',
+  'software-team': 'projects.template.software-team',
+  'staged-delivery': 'projects.template.staged-delivery',
+} as const;
+
+/** A Type in the reader's language: a shipped template by its key, any other name as it was written. */
+export const typeName = (t: Translate, type: string): string =>
+  Object.hasOwn(TEMPLATE_WORD, type) ? t(TEMPLATE_WORD[type as keyof typeof TEMPLATE_WORD]) : type;
+
+/** The filters on, named ("Lead = Ayşe Kaya, Type = Staged delivery"); empty with none. */
+export const filterLabel = (
+  filters: DashboardFilters,
+  names: {
+    readonly lead: (userId: string) => string;
+    readonly type: (type: string) => string;
+    readonly health: (health: HealthFilter) => string;
+  },
+  t: Translate,
+): string =>
+  [
+    filters.lead === null
+      ? null
+      : t('projects.dashboard.xd.filter.lead', { name: names.lead(filters.lead) }),
+    filters.type === null
+      ? null
+      : t('projects.dashboard.xd.filter.type', { name: names.type(filters.type) }),
+    filters.health === null
+      ? null
+      : t('projects.dashboard.xd.filter.health', { name: names.health(filters.health) }),
+  ]
+    .filter((part): part is string => part !== null)
+    .join(', ');
+
+/** A file's name: what it is and today, and a word that says a filter narrowed it. */
+export const exportFileName = (base: string, today: string, filtered: string | null): string =>
+  `${base}-${today}${filtered ?? ''}`;
+
+export interface SummaryCounts {
+  readonly late: number;
+  readonly risk: number;
+  readonly onTrack: number;
+  readonly empty: number;
+  readonly doneThisMonth: number;
+  readonly finished: number;
+  readonly overdue: number;
+}
+
+/**
+ * The counts the summary line says: the healths of the projects the lead and type keep (as the ring counts them), the items
+ * finished and overdue of those the health filter keeps too (as the figures count them).
+ */
+export const summaryCounts = (
+  rows: readonly DashRow[],
+  filters: DashboardFilters,
+  today: string,
+  since: string,
+  dayOf: DayOfInstant,
+): SummaryCounts => {
+  const scope = kpis(scoped(rows, filters), today, dayOf);
+  const list = narrowed(rows, filters);
+  return {
+    late: scope.health.late,
+    risk: scope.health.at_risk,
+    onTrack: scope.health.on_track,
+    empty: scope.health.empty,
+    doneThisMonth: scope.doneThisMonth,
+    finished: finishedSince(list, since),
+    overdue: kpis(list, today, dayOf).overdue,
+  };
+};
+
+/** The one line every export and the Weekly review start with: every health, then the items finished and overdue. */
+export const summaryLine = (counts: SummaryCounts, t: Translate): string =>
+  `${t('projects.dashboard.xd.summary.health', {
+    late: counts.late,
+    risk: counts.risk,
+    onTrack: counts.onTrack,
+    empty: counts.empty,
+    done: counts.doneThisMonth,
+  })} ${t('projects.dashboard.xd.summary.finished', { count: counts.finished })}, ${t(
+    'projects.dashboard.xd.summary.overdue',
+    { count: counts.overdue },
+  )}.`;
+
+export interface ExportWords {
+  readonly locale: Locale;
+  readonly title: string;
+  /** "Filter: Lead = …", or empty with none. */
+  readonly filter: string;
+  readonly summary: string;
   readonly lead: string;
   readonly due: string;
   readonly stage: string;
-  readonly open: number;
-  readonly overdue: number;
-  readonly why: string;
-  readonly start: string;
-  readonly note: string;
-  readonly discussed: boolean;
-  /** Late and at risk need the meeting; on track is listed in the spreadsheet only. */
-  readonly needsMeeting: boolean;
-}
-
-export interface ExportWords {
-  readonly title: string;
-  readonly lead: string;
-  readonly summary: string;
-  readonly leadLine: (row: ExportRow) => string;
   readonly why: string;
   readonly start: string;
   readonly note: string;
@@ -33,126 +230,151 @@ export interface ExportWords {
   readonly changes: readonly string[];
   readonly dueTitle: string;
   readonly dues: readonly string[];
-  readonly columns: readonly string[];
-  readonly yes: string;
 }
 
+/** Plain text to paste: the title and the summary line, then each project that needs the meeting. */
 export const summaryText = (rows: readonly ExportRow[], words: ExportWords): string => {
   const lines = rows
-    .filter((row) => row.needsMeeting)
+    .filter(needsMeeting)
     .map((row) =>
       [
-        `${row.health.toLocaleUpperCase()}  ${row.project}  (${row.lead})`,
+        `${row.health.toLocaleUpperCase(words.locale)}  ${row.project}  (${row.lead})`,
         `  ${row.why}`,
         ...(row.start === '' ? [] : [`  ${words.start}: ${row.start}`]),
-        ...(row.note === '' ? [] : [`  ${words.note}: ${row.note}`]),
+        ...(row.note === ''
+          ? []
+          : [`  ${words.note}: ${row.note.replace(/\s*[\r\n]+\s*/g, ' / ')}`]),
         ...(row.discussed ? [`  ${words.discussed}`] : []),
       ].join('\n'),
     );
-  return `${words.title}\n\n${lines.join('\n\n')}\n`;
+  return `${words.title}\n${words.summary}\n\n${lines.join('\n\n')}\n`;
 };
 
 /** What Markdown reads as markup anywhere in a line: a link, emphasis, code, a tag, a heading mark, a table cell. */
 const MARKUP = /[\\`*_[\]()<>#|~!]/g;
 
-/** One line of text a person wrote, as text: its markup escaped, and a list mark or a number at its start too. */
-const textLine = (line: string): string =>
-  line
+/**
+ * Text a person wrote, as one line of text (CWE-79 where the file is rendered: no live link, no tag): its breaks become
+ * spaces, so nothing in it starts a list or a heading of its own; its markup escaped, and a list mark or a number at its start.
+ */
+const mdLine = (text: string): string =>
+  text
+    .replace(/\s*[\r\n]+\s*/g, ' ')
     .replace(MARKUP, '\\$&')
     .replace(/^(\s*)([-+])/, '$1\\$2')
     .replace(/^(\s*\d+)\./, '$1\\.');
 
-/** Text for a bullet: each of its lines escaped, a line break kept inside the bullet (a hard break, indented under it). */
-const mdText = (text: string): string =>
-  text
-    .split(/\r\n|\r|\n/)
-    .map(textLine)
-    .join('  \n  ');
+const mdList = (items: readonly string[]): string =>
+  items.length === 0 ? '-' : items.map((item) => `- ${mdLine(item)}`).join('\n');
 
-/** Text for a heading, which is one line: its breaks become spaces. */
-const mdLine = (text: string): string => textLine(text.replace(/[\r\n]+/g, ' '));
-
-/** A row with every text a person wrote made safe for Markdown (CWE-79 where the file is rendered: no live link, no tag). */
-const mdRow = (row: ExportRow): ExportRow => ({
-  ...row,
-  health: mdLine(row.health),
-  project: mdLine(row.project),
-  lead: mdText(row.lead),
-  due: mdText(row.due),
-  stage: mdText(row.stage),
-  why: mdText(row.why),
-  start: mdText(row.start),
-  note: mdText(row.note),
-});
-
+/** A Markdown file: the title, the filter, the summary line, every project included, then what changed and what is due. */
 export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): string => {
-  const need = rows
-    .filter((row) => row.needsMeeting)
-    .map(mdRow)
-    .map((row) =>
-      [
-        `## ${row.health}: ${row.project}`,
-        '',
-        `- ${words.leadLine(row)}`,
-        `- ${words.why}: ${row.why}`,
-        ...(row.start === '' ? [] : [`- ${words.start}: ${row.start}`]),
-        ...(row.note === '' ? [] : [`- ${words.note}: ${row.note}`]),
-        ...(row.discussed ? [`- ${words.discussed}`] : []),
-        '',
-      ].join('\n'),
-    )
-    .join('\n');
-  const list = (items: readonly string[]): string =>
-    items.map((item) => `- ${mdText(item)}`).join('\n');
+  const projects = rows.map((row) =>
+    [
+      `## ${mdLine(row.health)}: ${mdLine(row.project)}`,
+      '',
+      `- ${words.lead}: ${mdLine(row.lead)}${row.due === '' ? '' : `, ${words.due} ${row.due}`}${
+        row.stage === '' ? '' : `, ${words.stage} ${mdLine(row.stage)}`
+      }`,
+      `- ${words.why}: ${mdLine(row.why)}`,
+      ...(row.start === '' ? [] : [`- ${words.start}: ${mdLine(row.start)}`]),
+      ...(row.note === '' ? [] : [`- ${words.note}: ${mdLine(row.note)}`]),
+      ...(row.discussed ? [`- ${words.discussed}`] : []),
+      '',
+    ].join('\n'),
+  );
   return [
-    `# ${words.title}`,
+    `# ${mdLine(words.title)}`,
     '',
+    ...(words.filter === '' ? [] : [mdLine(words.filter), '']),
     words.summary,
     '',
-    need,
+    ...projects,
     `## ${words.changedTitle}`,
     '',
-    list(words.changes),
+    mdList(words.changes),
     '',
     `## ${words.dueTitle}`,
     '',
-    list(words.dues),
+    mdList(words.dues),
     '',
   ].join('\n');
 };
 
+/** One sheet: its separator and columns, its first line (title, day, filter), its column names. */
+export interface Sheet {
+  readonly separator: Separator;
+  readonly columns: readonly ExportColumn[];
+  readonly meta: readonly string[];
+  readonly names: Readonly<Record<ExportColumn, string>>;
+  readonly yes: string;
+}
+
 const BYTE_ORDER_MARK = '﻿';
+const SEPARATOR_CHARACTER: Readonly<Record<Separator, string>> = { ';': ';', ',': ',', tab: '\t' };
 /** What a spreadsheet reads as the start of a formula, in a cell of text (CWE-1236). */
 const FORMULA_START = /^[=+\-@\t\r]/;
+/** What a cell holding it must be quoted for, whichever separator: a reader may open the file with another one. */
+const NEEDS_QUOTES = /["\r\n;,\t]/;
 
-/**
- * A cell, quoted with its quotes doubled. Text a person wrote (a project's name, a note) that begins as a formula would is
- * written after an apostrophe, so the spreadsheet shows it as text and never runs it; a number stays a number.
- */
-const quoted = (value: string | number): string => {
-  const text = typeof value === 'string' && FORMULA_START.test(value) ? `'${value}` : String(value);
-  return `"${text.replaceAll('"', '""')}"`;
+/** A cell's value: words, an ISO day, a number, or empty. */
+export const cellOf = (row: ExportRow, column: ExportColumn, yes: string): string | number => {
+  switch (column) {
+    case 'project':
+      return row.project;
+    case 'health':
+      return row.health;
+    case 'why':
+      return row.why;
+    case 'lead':
+      return row.lead;
+    case 'stage':
+      return row.stage;
+    case 'stage_due':
+      return row.stageDue;
+    case 'days':
+      return row.days ?? '';
+    case 'done':
+      return row.done;
+    case 'total':
+      return row.total;
+    case 'pct':
+      return row.total === 0 ? '' : Math.round((row.done / row.total) * 100);
+    case 'open':
+      return row.open;
+    case 'overdue':
+      return row.overdue;
+    case 'start':
+      return row.start;
+    case 'due':
+      return row.due;
+    case 'note':
+      return row.note;
+    case 'discussed':
+      return row.discussed ? yes : '';
+  }
 };
 
-export const exportCsv = (rows: readonly ExportRow[], words: ExportWords): string =>
-  BYTE_ORDER_MARK +
-  [
-    words.columns.map(quoted).join(','),
-    ...rows.map((row) =>
-      [
-        row.health,
-        row.project,
-        row.lead,
-        row.due,
-        row.stage,
-        row.open,
-        row.overdue,
-        row.why,
-        row.start,
-        row.note,
-        row.discussed ? words.yes : '',
-      ]
-        .map(quoted)
-        .join(','),
-    ),
-  ].join('\r\n');
+/**
+ * A cell as text. Text a person wrote (a project's name, a note) that begins as a formula would is written after an
+ * apostrophe, so the spreadsheet shows it as text and never runs it; a number stays a number, a negative one too.
+ */
+export const asText = (value: string | number): string =>
+  typeof value === 'string' && FORMULA_START.test(value) ? `'${value}` : String(value);
+
+/** A cell as the file writes it: quoted, its quotes doubled, only when it holds a quote, a break or a separator. */
+const csvCell = (value: string | number): string => {
+  const text = asText(value);
+  return NEEDS_QUOTES.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+
+export const exportCsv = (rows: readonly ExportRow[], sheet: Sheet): string => {
+  const separator = SEPARATOR_CHARACTER[sheet.separator];
+  const line = (cells: readonly (string | number)[]): string => cells.map(csvCell).join(separator);
+  return `${BYTE_ORDER_MARK}${[
+    line(sheet.meta),
+    '',
+    line(sheet.columns.map((column) => sheet.names[column])),
+    ...rows.map((row) => line(sheet.columns.map((column) => cellOf(row, column, sheet.yes)))),
+  ].join('\r\n')}\r\n`;
+};

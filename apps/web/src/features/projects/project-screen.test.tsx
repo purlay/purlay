@@ -1076,6 +1076,58 @@ describe('a change that moves no row (D-369)', () => {
   });
 });
 
+describe('a status change, and what it moves besides its row', () => {
+  const statusTo = async (world: World, title: string, status: RegExp): Promise<void> => {
+    await person().click(
+      within(rowOf(world, title)).getByRole('button', { name: new RegExp(`^Status of ${title}`) }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: status }));
+    await settle();
+  };
+
+  test("a sub-item done moves its parent's count and its stage's progress", async () => {
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    const world = await open();
+    await person().click(
+      within(rowOf(world, 'Tadilat firması seçimi')).getByRole('button', {
+        name: 'Show what is under Tadilat firması seçimi',
+      }),
+    );
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('0/1');
+    expect(stageOf(world, 'Plan').textContent).toContain('1/3 done');
+    await statusTo(world, 'Açılış daveti', /Done/);
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('1/1');
+    expect(stageOf(world, 'Plan').textContent).toContain('2/3 done');
+    await leave(world);
+  });
+
+  test('a late task done leaves the overdue count, and the Overdue filter lets its row go', async () => {
+    const world = await open();
+    await statusTo(world, 'Raf montajı', /Done/);
+    await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
+    expect((await world.view.findByRole('menuitemradio', { name: /Overdue/ })).textContent).toBe(
+      'Overdue1',
+    );
+    await leave(world);
+    const filtered = await open({ path: '?only=overdue' });
+    await statusTo(filtered, 'Tadilat firması seçimi', /Done/);
+    expect(
+      [...filtered.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('Raf montajı') as unknown as string]);
+    await leave(filtered);
+  });
+
+  test('grouped by status, a row changed moves to its new status’s group', async () => {
+    const world = await open({ path: '?group=status' });
+    await statusTo(world, 'Raf montajı', /Done/);
+    const headings = [
+      ...world.main().querySelectorAll('[role="row"][aria-level="1"]:not([data-item-row])'),
+    ].map((row) => row.textContent);
+    expect(headings).toEqual(['To do1', 'In progress1', 'Done2']);
+    await leave(world);
+  });
+});
+
 describe('what counts is work, never a stage (G0 M2)', () => {
   test('grouped by status, the stages are no rows and no part of a count', async () => {
     const world = await open({ path: '?group=status' });

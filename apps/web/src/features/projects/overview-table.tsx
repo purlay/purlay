@@ -1219,7 +1219,7 @@ const OverviewTable = ({
             ))}
             {grouped ? null : (
               // Its first card's top line lies on the filter line's: one line, never two.
-              <div className="-mt-px">
+              <div className="-mt-hair">
                 {listed.map((row) => (
                   <ProjectCard key={row.projectId} row={row} people={people} />
                 ))}

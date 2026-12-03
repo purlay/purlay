@@ -3214,7 +3214,7 @@
   }
   & [data-d~='e17'] [data-d~='mv'] s {
     color: var(--ink-tertiary);
-    text-decoration-thickness: 1px;
+    text-decoration-thickness: var(--stroke-hairline);
   }
   & [data-d~='e17'] [data-d~='arch'] {
     font-weight: var(--weight-normal);
@@ -3222,8 +3222,8 @@
   }
   & [data-d~='sr'] {
     position: absolute;
-    width: 1px;
-    height: 1px;
+    width: var(--space-hair);
+    height: var(--space-hair);
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;

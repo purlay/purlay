@@ -861,3 +861,76 @@ describe('the words say what the numbers are', () => {
     expect(words.filter((each) => /\bG\d/.test(each))).toEqual([]);
   });
 });
+
+describe('the words stay true under a filter and through the screen', () => {
+  test('Late only over an at-risk project: Needs attention says none is late, and claims nothing else', async () => {
+    const risky = {
+      ...rowAt(0),
+      health: 'at_risk' as const,
+      reason: { code: 'items_overdue' as const, count: 1, date: daysAgo(1), title: null },
+    };
+    const view = await visit('/w/acme/projects?health=late', only([risky]));
+    const attention = part(view, '#w-att');
+    expect(within(attention).getByRole('heading', { name: 'No project is late.' })).toBeTruthy();
+    expect(attention.textContent).not.toContain('Nothing is late or at risk');
+    expect(attention.textContent).not.toContain('Every project here is done');
+    expect(attention.textContent).toContain('Not listed: 1 at risk.');
+  });
+
+  test('one project under a lead is one project in the Table’s line', async () => {
+    const view = await visit(`/w/acme/projects?view=table&lead=${IDS.alice}`, only([rowAt(0)]));
+    expect(view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent).toBe(
+      '1 of 1 project, led by Alice, grouped by health',
+    );
+  });
+
+  test('the Weekly review’s Export starts with the meeting’s columns and is titled the review; the Overview’s is not', async () => {
+    const review = await visit('/w/acme/projects?review=1');
+    fireEvent.click(enabledButton(review, 'Export'));
+    await settle();
+    const dialog = review.getByRole('dialog');
+    expect(within(dialog).getByRole('checkbox', { name: 'Meeting note' })).toHaveProperty(
+      'checked',
+      true,
+    );
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Markdown/ }));
+    await settle();
+    expect(within(dialog).getByRole('region', { name: 'Preview' }).textContent).toMatch(
+      /^# Weekly review, /,
+    );
+    review.unmount();
+
+    const overview = await visit('/w/acme/projects');
+    fireEvent.click(enabledButton(overview, 'Export'));
+    await settle();
+    const plain = overview.getByRole('dialog');
+    expect(within(plain).getByRole('checkbox', { name: 'Meeting note' })).toHaveProperty(
+      'checked',
+      false,
+    );
+    fireEvent.click(within(plain).getByRole('radio', { name: /Markdown/ }));
+    await settle();
+    expect(within(plain).getByRole('region', { name: 'Preview' }).textContent).toMatch(
+      /^# Purlay overview, /,
+    );
+  });
+
+  test('a Type on the Table waits for the counts that know it: no rows of every project meanwhile', async () => {
+    const view = await visit(
+      '/w/acme/projects?view=table&type=staged-delivery',
+      serving({ projectDashboard: () => new Promise<ProjectDashboard>(() => undefined) }),
+    );
+    expect(view.queryByRole('table')).toBeNull();
+    expect(view.container.querySelector('[data-project-row]')).toBeNull();
+    expect(view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent).toBe(' ');
+  });
+});
+
+/** The first enabled button of that name: the head's Export, or the Weekly review's. */
+const enabledButton = (view: Awaited<ReturnType<typeof visit>>, name: string): HTMLElement => {
+  const found = view
+    .getAllByRole('button', { name })
+    .find((each) => !(each as HTMLButtonElement).disabled);
+  if (found === undefined) throw new Error(`no enabled ${name}`);
+  return found;
+};

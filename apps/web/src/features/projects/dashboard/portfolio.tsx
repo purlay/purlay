@@ -258,6 +258,36 @@ export const NeedsAttention = ({
     )
     .toSorted((a, b) => ((a.dueOn ?? '') < (b.dueOn ?? '') ? -1 : 1))[0];
   const more = list.length - visible.length;
+  // Late only with at-risk projects hidden (or the other way round): only that is true, and the footnote names the rest.
+  const hiddenNeed = hiddenByFilter !== null && hiddenByFilter.count > 0 ? hiddenByFilter : null;
+  const calmTitle =
+    calmFilter !== null
+      ? t('projects.dashboard.att.inTable', { health: healthWord(t, calmFilter) })
+      : hiddenNeed === null
+        ? t('projects.dashboard.att.calmTitle')
+        : t(
+            filters.health === 'late'
+              ? 'projects.overview.filter.empty.late'
+              : 'projects.overview.filter.empty.atRisk',
+          );
+  // Each sentence only when it holds: never "every project is on track" over none, or "done" over none done.
+  const calmBody =
+    calmFilter !== null
+      ? t('projects.dashboard.att.calmFilteredBody')
+      : hiddenNeed !== null
+        ? null
+        : nextDate?.dueOn != null
+          ? t('projects.dashboard.att.nextDate', {
+              label: nextDate.name,
+              date: shortDay(locale, nextDate.dueOn),
+            })
+          : counts.empty > 0
+            ? t('projects.dashboard.att.calmNoWork')
+            : counts.on_track > 0
+              ? t('projects.dashboard.att.calmBody')
+              : counts.done > 0
+                ? t('projects.dashboard.att.calmAllDone')
+                : null;
   return (
     <Widget id="att" span={full ? undefined : 's8'} part="att-w">
       <WidgetHead
@@ -276,25 +306,8 @@ export const NeedsAttention = ({
             <Icon name="check" />
           </span>
           <div>
-            <h3>
-              {calmFilter === null
-                ? t('projects.dashboard.att.calmTitle')
-                : t('projects.dashboard.att.inTable', { health: healthWord(t, calmFilter) })}
-            </h3>
-            <p>
-              {calmFilter !== null
-                ? t('projects.dashboard.att.calmFilteredBody')
-                : nextDate?.dueOn == null
-                  ? counts.empty > 0
-                    ? t('projects.dashboard.att.calmNoWork')
-                    : counts.on_track > 0
-                      ? t('projects.dashboard.att.calmBody')
-                      : t('projects.dashboard.att.calmAllDone')
-                  : t('projects.dashboard.att.nextDate', {
-                      label: nextDate.name,
-                      date: shortDay(locale, nextDate.dueOn),
-                    })}
-            </p>
+            <h3>{calmTitle}</h3>
+            {calmBody === null ? null : <p>{calmBody}</p>}
             {calmFilter === null ? null : (
               <WorkButton
                 glyph="list"

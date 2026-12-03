@@ -30,6 +30,7 @@ export const dashboardEn = {
     other: 'Projects, how each is going and why: {shown} of {count}, grouped by health',
   },
   'projects.dashboard.head.tableLineNamed': {
+    one: '{shown} of {count} project, {filters}, grouped by health',
     other: '{shown} of {count} projects, {filters}, grouped by health',
   },
   'projects.dashboard.head.tableNone':

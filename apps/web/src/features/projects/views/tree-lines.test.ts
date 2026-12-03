@@ -146,6 +146,28 @@ describe('the List ungrouped', () => {
     ]);
   });
 
+  test('the heading of the items in no stage counts their work, sub-tasks too, open or folded', () => {
+    const withSubs = [
+      ...items,
+      item('loose-sub-1', 'loose-1', 9, { depth: 2 }),
+      item('loose-sub-2', 'loose-1', 10, { depth: 2 }),
+    ];
+    const subTree = buildTree(withSubs, 'created', compare);
+    for (const open of [new Set<string>(), new Set(['loose-1'])]) {
+      const heading = linesOf(
+        workOf(withSubs),
+        ungrouped,
+        subTree,
+        open,
+        compare,
+        words,
+        true,
+        'me',
+      ).find((line) => line.kind === 'group');
+      expect(heading?.kind === 'group' ? heading.count : null).toBe(4);
+    }
+  });
+
   test("a stage's refusal is a line under its heading", () => {
     const notes = new Map([
       ['stage-a', { words: 'Kapatılamadı', more: 'Önce bitirin', refused: true }],

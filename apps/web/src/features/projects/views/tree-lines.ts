@@ -38,6 +38,13 @@ export type Line =
 export const keyOfLine = (line: Line): string =>
   line.kind === 'item' || line.kind === 'stage' ? line.item.id : line.key;
 
+/** How many items are under an item, at every level below it. */
+const itemsBelow = (tree: ItemTree, id: string): number => {
+  let count = 0;
+  for (const child of tree.children.get(id) ?? []) count += 1 + itemsBelow(tree, child.id);
+  return count;
+};
+
 /** The rows the tree or the groups show, in order: a stage's heading, its items, its add line. */
 export const linesOf = (
   work: ProjectWork,
@@ -82,8 +89,10 @@ export const linesOf = (
             glyph: null,
           });
         }
+        // Its work, the sub-tasks under it too, whether its branch is open or folded: what a count says is never what is drawn.
         const heading = lines[loose];
-        if (heading?.kind === 'group') lines[loose] = { ...heading, count: heading.count + 1 };
+        if (heading?.kind === 'group')
+          lines[loose] = { ...heading, count: heading.count + 1 + itemsBelow(tree, row.item.id) };
       }
       if (container) {
         lines.push({ kind: 'stage', ...row });

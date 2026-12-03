@@ -60,13 +60,12 @@ const workOf = (items: readonly SnapshotItem[], over: Partial<ProjectWork> = {})
     members: [],
     rights: { edit: true, containers: true },
     today: '2026-12-03',
-    grouping: null,
-    sort: 'created',
-    openId: null,
     notes: new Map(),
     movingBack: new Set(),
     ...over,
   }) as unknown as ProjectWork;
+
+const ungrouped = { grouping: null, sort: 'created', addStage: false } as const;
 
 const shapeOf = (lines: readonly Line[]): string[] =>
   lines.map((line) =>
@@ -95,7 +94,7 @@ const everyBranch = new Set(['stage-a', 'task-1', 'stage-b']);
 
 describe('the List ungrouped', () => {
   test('a stage heads its items, indented under it; an open stage ends with its add line', () => {
-    const lines = linesOf(workOf(items), tree, everyBranch, compare, words, true, 'me');
+    const lines = linesOf(workOf(items), ungrouped, tree, everyBranch, compare, words, true, 'me');
     expect(shapeOf(lines)).toEqual([
       'stage:stage-a',
       'item:task-1:1',
@@ -111,10 +110,20 @@ describe('the List ungrouped', () => {
   });
 
   test('without the right to add, no add line; with Add stage, its line ends the List', () => {
-    const reader = linesOf(workOf(items), tree, everyBranch, compare, words, false, 'me');
+    const reader = linesOf(
+      workOf(items),
+      ungrouped,
+      tree,
+      everyBranch,
+      compare,
+      words,
+      false,
+      'me',
+    );
     expect(reader.some((line) => line.kind === 'add')).toBe(false);
     const lead = linesOf(
-      workOf(items, { addContainer: () => undefined }),
+      workOf(items),
+      { ...ungrouped, addStage: true },
       tree,
       everyBranch,
       compare,
@@ -126,7 +135,7 @@ describe('the List ungrouped', () => {
   });
 
   test('a closed branch hides what is under it, and a closed stage keeps no add line', () => {
-    const lines = linesOf(workOf(items), tree, new Set(), compare, words, true, 'me');
+    const lines = linesOf(workOf(items), ungrouped, tree, new Set(), compare, words, true, 'me');
     expect(shapeOf(lines)).toEqual([
       'stage:stage-a',
       'stage:stage-b',
@@ -140,7 +149,16 @@ describe('the List ungrouped', () => {
     const notes = new Map([
       ['stage-a', { words: 'Kapatılamadı', more: 'Önce bitirin', refused: true }],
     ]);
-    const lines = linesOf(workOf(items, { notes }), tree, new Set(), compare, words, true, 'me');
+    const lines = linesOf(
+      workOf(items, { notes }),
+      ungrouped,
+      tree,
+      new Set(),
+      compare,
+      words,
+      true,
+      'me',
+    );
     expect(lines[1]).toMatchObject({
       kind: 'refusal',
       words: 'Kapatılamadı',
@@ -152,7 +170,8 @@ describe('the List ungrouped', () => {
 describe('the List grouped by status', () => {
   test('a heading per status with its work and its count; a stage is never a row', () => {
     const lines = linesOf(
-      workOf(items, { grouping: 'status' }),
+      workOf(items),
+      { ...ungrouped, grouping: 'status' },
       tree,
       everyBranch,
       compare,

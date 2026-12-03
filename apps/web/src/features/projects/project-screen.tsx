@@ -102,6 +102,8 @@ import {
   type Note,
   type ProjectViewProps,
   type ProjectWork,
+  type WorkActions,
+  type WorkView,
 } from './views/project-views';
 import { VIEW_PARAM, viewIn } from './views/item-views';
 import { componentOf, preloadView } from './views/view-tabs';
@@ -691,55 +693,48 @@ const WorkScreen = ({
             allItems: allItems ?? items,
             members: people ?? [],
             today,
-            grouping,
-            sort,
-            openId,
-            open: (itemId): void => {
-              go({ [ITEM_PARAM]: itemId });
-            },
-            change,
             rights,
-            ...(containerType === undefined
-              ? {}
-              : {
-                  addContainer: (): void => {
-                    setAdding(containerType.id);
-                  },
-                }),
             notes,
             movingBack,
-            dismissNote: (itemId): void => {
-              note(itemId, null);
-            },
-            movedBack: (itemId): void => {
-              setMovingBack((was) => {
-                const next = new Set(was);
-                next.delete(itemId);
-                return next;
-              });
-            },
-            focusItem,
-            revealItem,
             ...(noProject ? { noProject: { changes } } : {}),
           },
-    [
-      shape,
-      items,
-      allItems,
-      people,
-      today,
-      grouping,
-      sort,
-      openId,
-      go,
-      change,
-      rights,
-      containerType,
-      notes,
-      movingBack,
-      note,
-      noProject,
-    ],
+    [shape, items, allItems, people, today, rights, notes, movingBack, noProject, changes],
+  );
+  const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);
+  // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
+  const latestActions = useRef({ go, change, containerType });
+  latestActions.current = { go, change, containerType };
+  const addsContainer = containerType !== undefined;
+  const actions: WorkActions = useMemo(
+    () => ({
+      open: (itemId): void => {
+        latestActions.current.go({ [ITEM_PARAM]: itemId });
+      },
+      change: (item, shownFields, request, then): void => {
+        latestActions.current.change(item, shownFields, request, then);
+      },
+      dismissNote: (itemId): void => {
+        note(itemId, null);
+      },
+      movedBack: (itemId): void => {
+        setMovingBack((was) => {
+          const next = new Set(was);
+          next.delete(itemId);
+          return next;
+        });
+      },
+      ...(addsContainer
+        ? {
+            addContainer: (): void => {
+              const type = latestActions.current.containerType;
+              if (type !== undefined) setAdding(type.id);
+            },
+          }
+        : {}),
+      focusItem,
+      revealItem,
+    }),
+    [addsContainer, note],
   );
 
   // The tab names the project (QC m3e minor 11), not only the workspace.
@@ -943,7 +938,13 @@ const WorkScreen = ({
         <>
           {openId !== null && work !== null && !absent && (
             <Suspense fallback={null}>
-              <ItemPanel key={openId} itemId={openId} work={work} onClose={closePanel} />
+              <ItemPanel
+                key={openId}
+                itemId={openId}
+                work={work}
+                actions={actions}
+                onClose={closePanel}
+              />
             </Suspense>
           )}
           {editing && (
@@ -1048,7 +1049,13 @@ const WorkScreen = ({
             </p>
           ) : (
             <Suspense fallback={<ProjectSkeleton />}>
-              <View work={work} items={work.items} label={shape.name} />
+              <View
+                work={work}
+                view={shown}
+                actions={actions}
+                items={work.items}
+                label={shape.name}
+              />
             </Suspense>
           )}
         </div>

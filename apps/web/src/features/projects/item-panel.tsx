@@ -68,7 +68,7 @@ import {
   useProjectsApi,
 } from './projects-api';
 import { PersonPicker } from './parts/person-picker';
-import type { ProjectWork } from './views/project-views';
+import type { ProjectWork, WorkActions } from './views/project-views';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
 import {
@@ -173,10 +173,12 @@ interface Conflict {
 const ItemPanel = ({
   itemId,
   work,
+  actions,
   onClose,
 }: {
   readonly itemId: string;
   readonly work: ProjectWork;
+  readonly actions: WorkActions;
   readonly onClose: () => void;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -239,7 +241,7 @@ const ItemPanel = ({
       await frame();
       for (const candidate of candidates) {
         if (!focusLost()) return;
-        work.focusItem.current?.(candidate);
+        actions.focusItem.current?.(candidate);
         await frame();
       }
       if (focusLost()) document.querySelector<HTMLElement>(VIEW_TAB_STOP)?.focus();
@@ -679,7 +681,7 @@ const ItemPanel = ({
             <Skeleton />
           </div>
         )}
-        <SubItems work={work} item={row} people={people} canEdit={canEdit} />
+        <SubItems work={work} item={row} people={people} canEdit={canEdit} onOpen={actions.open} />
         <section aria-labelledby={`activity-${row.id}`} className="mt-8">
           <div className="mb-2-5 flex items-center gap-2">
             <h3 id={`activity-${row.id}`} className="m-0 text-row font-semibold text-ink">
@@ -771,7 +773,7 @@ const ItemPanel = ({
     // Said moved, with its Undo, once the server has taken it: a refused move is said only as the refusal (G0 M3).
     change(item, { parentId: parent?.id ?? null }, { parentId: parent?.id ?? null }, () => {
       // The List opens down to where it went, so it does not vanish into a folded stage (G0c CO-P7).
-      work.revealItem?.current?.(item.id);
+      actions.revealItem?.current?.(item.id);
       show({
         glyph: 'check',
         // A stage is named by its words, never by its key (UX-M4).
@@ -833,7 +835,7 @@ const ItemPanel = ({
               <button
                 type="button"
                 onClick={() => {
-                  work.open(stage.id);
+                  actions.open(stage.id);
                 }}
                 className="-my-1 min-w-0 truncate py-1 hover:text-ink max-phone:hidden"
               >
@@ -847,7 +849,7 @@ const ItemPanel = ({
               <button
                 type="button"
                 onClick={() => {
-                  work.open(parent.id);
+                  actions.open(parent.id);
                 }}
                 className="relative shrink-0 tabular-nums after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:hidden"
               >

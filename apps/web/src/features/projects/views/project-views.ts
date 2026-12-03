@@ -38,7 +38,7 @@ export interface Note {
   readonly refused: boolean;
 }
 
-/** What every view of a project shares, from the screen. */
+/** The project's items and what is drawn around them, from the screen: what every view of a project draws from. */
 export interface ProjectWork {
   readonly project: ProjectDetail;
   readonly items: readonly SnapshotItem[];
@@ -50,16 +50,8 @@ export interface ProjectWork {
   readonly members: readonly WorkspaceMember[];
   /** What the viewer may change here: a guest and an archived project see the views without their edit controls. */
   readonly rights: WorkRights;
-  /** Opens the add row at the project's top for its stage (the design's Add stage); absent where the viewer may not add one. */
-  readonly addContainer?: () => void;
   /** The viewer's own day, which overdue is judged against. */
   readonly today: string;
-  readonly grouping: TreeGrouping | null;
-  readonly sort: TreeSort;
-  /** The item open in the panel, if one is. */
-  readonly openId: string | null;
-  readonly open: (itemId: string) => void;
-  readonly change: ItemChange;
   /**
    * What is said beside an item's row: why a change of it was refused, or that somebody changed it meanwhile; a container's
    * refusal has a second line, what to do then.
@@ -67,13 +59,6 @@ export interface ProjectWork {
   readonly notes: ReadonlyMap<string, Note>;
   /** Items whose refused change is moving back now: a view plays `move-back` on their row once. */
   readonly movingBack: ReadonlySet<string>;
-  readonly movedBack: (itemId: string) => void;
-  /** Takes away what is said beside an item: a refusal the person has read and dismissed. */
-  readonly dismissNote: (itemId: string) => void;
-  /** Where the view puts focus on an item's row or card when the panel closes; set by the view while it is drawn. */
-  readonly focusItem: { current: ((itemId: string) => void) | null };
-  /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
-  readonly revealItem?: { current: ((itemId: string) => void) | null };
   /**
    * The items in no project, drawn as a project (`no-project.ts`): nothing sits under another, and the panel sends its changes
    * through `changes`, which speak to the server as it takes them for those items. Absent for a project.
@@ -81,8 +66,36 @@ export interface ProjectWork {
   readonly noProject?: { readonly changes: OptimisticChanges };
 }
 
+/** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */
+export interface WorkView {
+  readonly grouping: TreeGrouping | null;
+  readonly sort: TreeSort;
+  /** The item open in the panel, if one is. */
+  readonly openId: string | null;
+}
+
+/**
+ * What a view and the panel do to the project's items, through the screen: one object for as long as the screen shows the
+ * project, so a row that holds it is never drawn again because of it.
+ */
+export interface WorkActions {
+  readonly open: (itemId: string) => void;
+  readonly change: ItemChange;
+  readonly movedBack: (itemId: string) => void;
+  /** Takes away what is said beside an item: a refusal the person has read and dismissed. */
+  readonly dismissNote: (itemId: string) => void;
+  /** Opens the add row at the project's top for its stage (the design's Add stage); absent where the viewer may not add one. */
+  readonly addContainer?: () => void;
+  /** Where the view puts focus on an item's row or card when the panel closes; set by the view once it is drawn. */
+  readonly focusItem: { current: ((itemId: string) => void) | null };
+  /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
+  readonly revealItem?: { current: ((itemId: string) => void) | null };
+}
+
 export interface ProjectViewProps {
   readonly work: ProjectWork;
+  readonly view: WorkView;
+  readonly actions: WorkActions;
   /** The same items as `work.items`: what tells the switch these are a view's props. */
   readonly items: readonly SnapshotItem[];
   /** What the view is, for a screen reader: the project's name. */

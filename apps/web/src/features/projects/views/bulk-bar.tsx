@@ -5,16 +5,18 @@ import { Face } from '../parts/face';
 import { DOT_TEXT, StatusGlyph, hueOfTone } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
-import type { ProjectWork } from './project-views';
+import type { ItemChange, ProjectWork } from './project-views';
 
 /** The bar the chosen items share: how many, their status, their assignee, deleting them, letting them go. */
 export const BulkBar = ({
   work,
+  change,
   selected,
   onClear,
   onDelete,
 }: {
   readonly work: ProjectWork;
+  readonly change: ItemChange;
   readonly selected: ReadonlySet<string>;
   readonly onClear: () => void;
   readonly onDelete: () => void;
@@ -53,7 +55,7 @@ export const BulkBar = ({
             onSelect={() => {
               for (const item of items) {
                 if (item.statusId !== status.id) {
-                  work.change(
+                  change(
                     item,
                     { statusId: status.id, state: status.category },
                     { status: status.id },
@@ -83,7 +85,7 @@ export const BulkBar = ({
             onSelect={() => {
               for (const item of items) {
                 if (item.assigneeId !== member.user.id) {
-                  work.change(item, { assigneeId: member.user.id }, { assigneeId: member.user.id });
+                  change(item, { assigneeId: member.user.id }, { assigneeId: member.user.id });
                 }
               }
             }}

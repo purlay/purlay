@@ -122,11 +122,13 @@ const CardMenu = ({
   work,
   item,
   facts,
+  onOpen,
   onMove,
 }: {
   readonly work: ProjectWork;
   readonly item: SnapshotItem;
   readonly facts: CardFacts;
+  readonly onOpen: (itemId: string) => void;
   readonly onMove: (to: ProjectStatus) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -156,7 +158,7 @@ const CardMenu = ({
         glyph="arrow-right"
         shortcut="↵"
         onSelect={() => {
-          work.open(item.id);
+          onOpen(item.id);
         }}
       >
         {t('projects.board.open')}
@@ -412,7 +414,7 @@ const Column = ({
   );
 };
 
-const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
+const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t } = useI18n();
   const { show } = useWorkToast();
   const reduced = useReducedMotion();
@@ -465,7 +467,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           message: note.words,
           ...(note.more === undefined ? {} : { detail: note.more }),
         });
-      if (reduced) work.movedBack(itemId);
+      if (reduced) actions.movedBack(itemId);
     }
     for (const itemId of told.current)
       if (!work.movingBack.has(itemId)) told.current.delete(itemId);
@@ -483,7 +485,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     setSettling(item.id);
     const key = itemKeyOf(work.project.key, item.number);
     // Said moved, with its Undo, once the server has taken it: a refused move is told only as the refusal (G0 M3).
-    work.change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
+    actions.change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
       if (end !== 'accepted') {
         // Refused: the card is back where it was, and a later render must not take the focus to it.
         if (following.current?.itemId === item.id) following.current = null;
@@ -503,7 +505,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                 // Moved on since, from elsewhere (the List, the panel): this Undo no longer says where the card is, so it takes
                 // nothing back.
                 if (now !== item && now.statusId !== to.id) return;
-                work.change(
+                actions.change(
                   { ...now, statusId: to.id, state: to.category },
                   { statusId: was.id, state: was.category },
                   { status: was.id },
@@ -514,17 +516,20 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     });
   };
 
-  work.focusItem.current = (itemId): void => {
-    const item = work.items.find((each) => each.id === itemId);
-    if (item === undefined) return;
-    const column = columns.get(item.statusId) ?? [];
-    if (column.length >= WINDOW_ALL_BELOW) {
-      handles.current.get(item.statusId)?.focusRow(column.indexOf(item));
-      return;
-    }
-    setFocused(itemId);
-    cards.current.get(itemId)?.focus();
-  };
+  // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
+  useLayoutEffect(() => {
+    actions.focusItem.current = (itemId): void => {
+      const item = work.items.find((each) => each.id === itemId);
+      if (item === undefined) return;
+      const column = columns.get(item.statusId) ?? [];
+      if (column.length >= WINDOW_ALL_BELOW) {
+        handles.current.get(item.statusId)?.focusRow(column.indexOf(item));
+        return;
+      }
+      setFocused(itemId);
+      cards.current.get(itemId)?.focus();
+    };
+  });
 
   // A card moved from the keyboard is drawn anew in its new column: the focus follows it there, so the keys carry on from it.
   // Held until a render draws it in that column: one drawn before the move reaches the board must not spend it.
@@ -535,7 +540,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const drawn = columns.get(moved.statusId)?.some((card) => card.id === moved.itemId) ?? false;
     if (!drawn) return;
     following.current = null;
-    work.focusItem.current?.(moved.itemId);
+    actions.focusItem.current?.(moved.itemId);
   });
 
   // The roving tab stop: the focused card, or the first card of the board.
@@ -563,7 +568,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const index = (columns.get(item.statusId) ?? []).indexOf(item);
     if (event.key === 'Enter') {
       event.preventDefault();
-      work.open(item.id);
+      actions.open(item.id);
       return;
     }
     const step: Readonly<Record<string, () => void>> = {
@@ -691,7 +696,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         today={work.today}
         fixed={fixed}
         compact={density === 'compact'}
-        chosen={work.openId === card.id}
+        chosen={view.openId === card.id}
         note={work.notes.get(card.id)}
         {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
         onFocus={() => {
@@ -721,10 +726,10 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             dragged.current = false;
             return;
           }
-          work.open(card.id);
+          actions.open(card.id);
         }}
         onAnimationEnd={() => {
-          if (movingBack) work.movedBack(card.id);
+          if (movingBack) actions.movedBack(card.id);
           if (settling === card.id) setSettling(null);
         }}
         className={cn(
@@ -737,6 +742,7 @@ const BoardView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
             work={work}
             item={card}
             facts={cardFacts}
+            onOpen={actions.open}
             onMove={(to) => {
               move(card, to);
             }}

@@ -17,7 +17,7 @@ import {
 } from '../parts/pill';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
-import type { ProjectWork } from './project-views';
+import type { ItemChange, ProjectWork } from './project-views';
 
 /** A pixel length from a token on the root (`--size-row`): the windows are arithmetic on it, so it is read, not written. */
 export const tokenPixels = (name: string): number =>
@@ -47,11 +47,13 @@ export const lookOf = (
  */
 export const StatusMenu = ({
   work,
+  change,
   item,
   tabIndex,
   onBeforeChange,
 }: {
   readonly work: ProjectWork;
+  readonly change: ItemChange;
   readonly item: SnapshotItem;
   readonly tabIndex: 0 | -1;
   /** Told before the change is shown, so a view can measure what will move. */
@@ -76,7 +78,7 @@ export const StatusMenu = ({
     if (chosen === undefined || chosen.id === item.statusId) return;
     setLeaving(item.statusId);
     onBeforeChange?.();
-    work.change(item, { statusId, state: chosen.category }, { status: statusId });
+    change(item, { statusId, state: chosen.category }, { status: statusId });
   };
   const chooseNow = useRef(choose);
   chooseNow.current = choose;

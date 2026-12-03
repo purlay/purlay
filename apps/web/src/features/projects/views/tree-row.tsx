@@ -11,7 +11,7 @@ import { PriorityMark, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
-import type { Note, ProjectWork } from './project-views';
+import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
 
@@ -28,8 +28,10 @@ const phoneOff = 'max-phone:hidden';
 
 /** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
 export interface RowContext {
-  /** The work as every row reads it alike: its shape, people, day and rights; its changes are the screen's latest. */
+  /** The work as every row reads it alike: its shape, people, day and rights. */
   readonly work: ProjectWork;
+  readonly actions: WorkActions;
+  readonly grouping: WorkView['grouping'];
   /**
    * The workspace the rows' snapshot is held under. Given here, not read from the workspace's context, whose value is made anew
    * on every navigation and would draw every row again with it.
@@ -95,7 +97,7 @@ export const RowBody = memo(function RowBody({
   ctx,
 }: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
-  const { work, reduced, inner, choose, open, measure, keyOf } = ctx;
+  const { work, actions, reduced, inner, choose, open, measure, keyOf } = ctx;
   // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
   const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
@@ -110,7 +112,7 @@ export const RowBody = memo(function RowBody({
         else inner.current.set(item.id, element);
       }}
       onAnimationEnd={() => {
-        if (movingBack) work.movedBack(item.id);
+        if (movingBack) actions.movedBack(item.id);
       }}
       className={cn(
         'relative flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard max-phone:items-start max-phone:py-2-5',
@@ -301,7 +303,7 @@ export const RowBody = memo(function RowBody({
               shortcut="Enter"
               onClick={(event) => {
                 event.stopPropagation();
-                work.open(item.id);
+                actions.open(item.id);
               }}
             />
             <WorkIconButton
@@ -333,7 +335,7 @@ export const RowBody = memo(function RowBody({
                 glyph="arrow-right"
                 shortcut="↵"
                 onSelect={() => {
-                  work.open(item.id);
+                  actions.open(item.id);
                 }}
               >
                 {t('projects.list.open')}
@@ -343,7 +345,7 @@ export const RowBody = memo(function RowBody({
                   glyph="user"
                   disabled={item.assigneeId === ctx.me}
                   onSelect={() => {
-                    work.change(item, { assigneeId: ctx.me }, { assigneeId: ctx.me });
+                    actions.change(item, { assigneeId: ctx.me }, { assigneeId: ctx.me });
                   }}
                 >
                   {t('projects.list.assignMe')}
@@ -381,11 +383,12 @@ export const RowBody = memo(function RowBody({
       >
         <StatusMenu
           work={work}
+          change={actions.change}
           item={item}
           tabIndex={stop}
           // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
           // happen forces the page's layout in the change's own task (D-366's budget).
-          {...(work.grouping === 'status' ? { onBeforeChange: measure } : {})}
+          {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
         />
       </div>
       <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>

@@ -9,7 +9,7 @@ import {
 } from '@purlay/types';
 import type { Hue } from '../parts/pill';
 import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
-import type { ProjectWork } from './project-views';
+import type { ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
 
 export type Line =
@@ -41,6 +41,8 @@ export const keyOfLine = (line: Line): string =>
 /** The rows the tree or the groups show, in order: a stage's heading, its items, its add line. */
 export const linesOf = (
   work: ProjectWork,
+  /** How the address shows the items, and whether the List ends with the design's Add stage. */
+  view: Pick<WorkView, 'grouping' | 'sort'> & { readonly addStage: boolean },
   tree: ItemTree,
   expanded: ReadonlySet<string>,
   compare: (a: string, b: string) => number,
@@ -48,7 +50,7 @@ export const linesOf = (
   adding: boolean,
   me: string,
 ): Line[] => {
-  if (work.grouping === null) {
+  if (view.grouping === null) {
     const rows = flattenTree(tree, expanded, work.today);
     const lines: Line[] = [];
     let stage: SnapshotItem | null = null;
@@ -109,10 +111,10 @@ export const linesOf = (
     });
     closeStage();
     // The design's Add stage, after the last stage, for one who may add one.
-    if (work.addContainer !== undefined) lines.push({ kind: 'add-stage', key: 'add-stage' });
+    if (view.addStage) lines.push({ kind: 'add-stage', key: 'add-stage' });
     return lines;
   }
-  const grouping = work.grouping;
+  const grouping = view.grouping;
   // The people as a person looks for them: themself first, then everyone by name in the screen's language; nobody last.
   const people = work.members
     .map((member) => member.user)
@@ -130,7 +132,7 @@ export const linesOf = (
   const workItems =
     grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
   const groups = groupItems(workItems, grouping, {
-    sort: work.sort,
+    sort: view.sort,
     compareTitles: compare,
     order,
     isStage: (item) => isContainer(work.project, item),
@@ -178,7 +180,7 @@ export interface Drawn {
 }
 
 /** Whether a change of an item leaves it where it was in an ungrouped tree under this sort: its parent and its sort key. */
-const staysPut = (was: SnapshotItem, now: SnapshotItem, sort: ProjectWork['sort']): boolean =>
+const staysPut = (was: SnapshotItem, now: SnapshotItem, sort: WorkView['sort']): boolean =>
   was.id === now.id &&
   was.parentId === now.parentId &&
   was.number === now.number &&
@@ -198,17 +200,18 @@ export const patchedLines = (
   tree: ItemTree,
   items: readonly SnapshotItem[],
   work: ProjectWork,
+  view: Pick<WorkView, 'grouping' | 'sort'>,
   /** The rows replaced in place since `drawn.items`, where the snapshot told them: then the items are not walked. */
   told?: readonly { readonly was: SnapshotItem; readonly now: SnapshotItem }[],
 ): Line[] | null => {
-  if (work.grouping !== null || items.length !== drawn.items.length) return null;
+  if (view.grouping !== null || items.length !== drawn.items.length) return null;
   const changed: SnapshotItem[] = [];
   // The items whose lateness changed: only above those does a row's overdue count move, so a stage of thousands is not
   // counted again for a status change between two open statuses.
   const late = (item: SnapshotItem): boolean => isOverdue(item, work.today);
   const lateChanged = new Set<string>();
   const weigh = (was: SnapshotItem, item: SnapshotItem): boolean => {
-    if (!staysPut(was, item, work.sort) || isContainer(work.project, item)) return false;
+    if (!staysPut(was, item, view.sort) || isContainer(work.project, item)) return false;
     changed.push(item);
     if (late(was) !== late(item)) lateChanged.add(item.id);
     return true;

@@ -43,11 +43,14 @@ export const SubItems = ({
   item,
   people,
   canEdit,
+  onOpen,
 }: {
   readonly work: ProjectWork;
   readonly people: readonly User[];
   readonly item: SnapshotItem;
   readonly canEdit: boolean;
+  /** Opens a sub-item in the panel. */
+  readonly onOpen: (itemId: string) => void;
 }): React.JSX.Element | null => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -120,7 +123,7 @@ export const SubItems = ({
                     type="button"
                     data-sub-item=""
                     onClick={() => {
-                      work.open(child.id);
+                      onOpen(child.id);
                     }}
                     className="flex min-h-10 w-full items-center gap-2-5 border-b-hairline border-table-divider px-1 text-left text-row font-normal transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus"
                   >

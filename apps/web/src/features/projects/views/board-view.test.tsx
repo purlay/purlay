@@ -16,7 +16,7 @@ import { WorkspaceScopeProvider } from '../../shell/workspace';
 import BoardView from './board-view';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
-import type { ChangeEnd, ProjectWork } from './project-views';
+import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
 
 installDom();
 
@@ -137,9 +137,11 @@ const draw = async (
     ] as unknown as ProjectWork['members'],
     today: '2026-11-30',
     rights: { edit: true, containers: true },
-    grouping: null,
-    sort: 'created',
-    openId: null,
+    notes: new Map(),
+    movingBack: new Set(),
+    ...over,
+  };
+  const actions: WorkActions = {
     open: (itemId) => {
       opened.push(itemId);
     },
@@ -147,17 +149,20 @@ const draw = async (
       changes.push(request);
       ends.push(then ?? ((): void => undefined));
     },
-    notes: new Map(),
-    movingBack: new Set(),
     movedBack: () => undefined,
     dismissNote: () => undefined,
     focusItem: { current: null },
-    ...over,
   };
   const view = await renderApp(
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
-        <BoardView work={work} items={work.items} label="Yeni şube açılışı" />
+        <BoardView
+          work={work}
+          view={{ grouping: null, sort: 'created', openId: null }}
+          actions={actions}
+          items={work.items}
+          label="Yeni şube açılışı"
+        />
         <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,

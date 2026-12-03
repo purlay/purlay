@@ -31,7 +31,7 @@ import { WorkspaceScopeProvider, useWorkspace } from '../shell/workspace';
 import ItemPanel from './item-panel';
 import { WorkToaster } from './parts/work-toast';
 import { projectSnapshotKey } from './project-store';
-import type { ProjectWork } from './views/project-views';
+import type { ProjectWork, WorkActions } from './views/project-views';
 
 installDom();
 
@@ -150,13 +150,12 @@ const Harness = ({
     items: snapshot.data.items,
     members: MEMBERS,
     today: '2026-11-30',
-    grouping: null,
-    sort: 'created',
-    openId,
-    open: onOpen,
-    change: () => undefined,
     notes: new Map(),
     movingBack: new Set(),
+  };
+  const actions: WorkActions = {
+    open: onOpen,
+    change: () => undefined,
     movedBack: () => undefined,
     dismissNote: () => undefined,
     focusItem: {
@@ -180,6 +179,7 @@ const Harness = ({
         <ItemPanel
           itemId={openId}
           work={{ ...work, ...rights }}
+          actions={actions}
           onClose={() => {
             setOpen(false);
             onClose();

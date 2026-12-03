@@ -42,7 +42,7 @@ import {
 } from '../project-work';
 import { rowChangesBetween } from '../project-store';
 import { useProjectsApi } from '../projects-api';
-import type { ProjectViewProps, ProjectWork } from './project-views';
+import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
 import { lookOf, tokenPixels } from './row-parts';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
@@ -67,7 +67,7 @@ const BATCH_EVERY_MS = 1_000;
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
 
-const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
+const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
@@ -84,25 +84,25 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   // change at 5 000 items sorts nothing again. Kept beside the items it was built from, for the next change to compare with.
   const built = useRef<{
     readonly items: readonly SnapshotItem[];
-    readonly sort: typeof work.sort;
+    readonly sort: typeof view.sort;
     readonly compare: Intl.Collator['compare'];
     readonly tree: ItemTree;
   } | null>(null);
   const tree = useMemo(() => {
     const was = built.current;
     const next =
-      was !== null && was.sort === work.sort && was.compare === collator.compare
+      was !== null && was.sort === view.sort && was.compare === collator.compare
         ? updateTree(
             was,
             work.items,
-            work.sort,
+            view.sort,
             collator.compare,
             rowChangesBetween(was.items, work.items),
           )
-        : buildTree(work.items, work.sort, collator.compare);
-    built.current = { items: work.items, sort: work.sort, compare: collator.compare, tree: next };
+        : buildTree(work.items, view.sort, collator.compare);
+    built.current = { items: work.items, sort: view.sort, compare: collator.compare, tree: next };
     return inPlanOrder(next, (item) => isContainer(work.project, item));
-  }, [work.items, work.sort, collator, work.project]);
+  }, [work.items, view.sort, collator, work.project]);
   // A stage's numbers count every item of the project, so a search or a filter never makes a stage read as one with nothing
   // done (G0 minor 3); with nothing filtered the tree holds them all and is counted as it is drawn.
   const filteredProgress = useMemo(
@@ -123,14 +123,14 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const drawn = useRef<Drawn | null>(null);
   const { lines, index: lineIndex } = useMemo(() => {
     const shape = [
-      work.grouping,
-      work.sort,
+      view.grouping,
+      view.sort,
       work.project,
       work.members,
       work.rights,
       work.today,
       work.notes,
-      work.addContainer === undefined,
+      actions.addContainer === undefined,
       collator,
       t,
       user.id,
@@ -143,12 +143,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       was.shape.every((each, at) => each === shape[at]);
     if (sameShape && was.tree === tree) return was;
     const patched = sameShape
-      ? patchedLines(was, tree, work.items, work, rowChangesBetween(was.items, work.items))
+      ? patchedLines(was, tree, work.items, work, view, rowChangesBetween(was.items, work.items))
       : null;
     const next =
       patched ??
       linesOf(
         work,
+        { grouping: view.grouping, sort: view.sort, addStage: actions.addContainer !== undefined },
         tree,
         expanded,
         collator.compare,
@@ -169,7 +170,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           );
     drawn.current = { tree, items: work.items, expanded, shape, lines: next, index };
     return drawn.current;
-  }, [work, tree, expanded, collator, t, locale, user.id]);
+  }, [work, view, actions, tree, expanded, collator, t, locale, user.id]);
   // The heights are the tokens', read once: the window's arithmetic needs them in pixels (design §3, sizes row/stage/refusal).
   const sizes = useMemo(
     () => ({
@@ -247,7 +248,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const still = new Map([...first].filter(([element]) => element.isConnected));
     playFlip(still, layoutMotion(reduced));
   });
-  const shownAs = `${work.grouping ?? ''}:${work.sort}`;
+  const shownAs = `${view.grouping ?? ''}:${view.sort}`;
   const lastShownAs = useRef(shownAs);
   if (lastShownAs.current !== shownAs) {
     lastShownAs.current = shownAs;
@@ -257,13 +258,16 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const handle = useRef<WindowedRowsHandle>(null);
   const indexOf = useRef<ReadonlyMap<string, number>>(lineIndex);
   indexOf.current = lineIndex;
-  work.focusItem.current = (itemId): void => {
-    const at = indexOf.current.get(itemId);
-    if (at !== undefined) handle.current?.focusRow(at);
-  };
-  if (work.revealItem !== undefined) {
-    // An item moved elsewhere is shown where it went: every branch above it opens (G0c CO-P7).
-    work.revealItem.current = (itemId): void => {
+  // The screen's handles to this view, set once it is drawn: focus a row as the panel closes, and unfold down to an item that
+  // moved (G0c CO-P7).
+  useLayoutEffect(() => {
+    actions.focusItem.current = (itemId): void => {
+      const at = indexOf.current.get(itemId);
+      if (at !== undefined) handle.current?.focusRow(at);
+    };
+    if (actions.revealItem === undefined) return;
+    // An item moved elsewhere is shown where it went: every branch above it opens.
+    actions.revealItem.current = (itemId): void => {
       const all = work.allItems ?? work.items;
       let parentId = all.find((each) => each.id === itemId)?.parentId ?? null;
       const closed: string[] = [];
@@ -276,7 +280,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       measure();
       for (const id of closed) toggle(id, true);
     };
-  }
+  });
 
   const open = (line: Line & { kind: 'item' | 'stage' }, to: boolean): void => {
     if (!line.hasChildren || line.expanded === to) return;
@@ -307,7 +311,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const status = to === 'done' ? doneStatus : reopenStatus;
     const back = to === 'done' ? reopenStatus : doneStatus;
     if (status === undefined) return;
-    work.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
+    actions.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
       if (end !== 'accepted') return;
       show({
         glyph: to === 'done' ? 'check' : 'refresh',
@@ -322,7 +326,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                 const now = (latest.current.work.allItems ?? latest.current.work.items).find(
                   (each) => each.id === stage.id,
                 );
-                latest.current.work.change(
+                actions.change(
                   now ?? { ...stage, statusId: status.id, state: to },
                   { statusId: back.id, state: back.category },
                   { status: back.id },
@@ -343,11 +347,11 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   /** A change, as a promise of whether the server took it. */
   const changed = (
     item: SnapshotItem,
-    shown: Parameters<ProjectWork['change']>[1],
-    request: Parameters<ProjectWork['change']>[2],
+    shown: Parameters<ItemChange>[1],
+    request: Parameters<ItemChange>[2],
   ): Promise<boolean> =>
     new Promise((resolve) => {
-      work.change(item, shown, request, (end) => {
+      actions.change(item, shown, request, (end) => {
         resolve(end === 'accepted');
       });
     });
@@ -422,7 +426,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const first = open[0];
     if (first !== undefined) {
       window.requestAnimationFrame(() => {
-        work.focusItem.current?.(first.id);
+        actions.focusItem.current?.(first.id);
       });
     }
   };
@@ -465,25 +469,16 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     }),
     [],
   );
+  // What a row reads of the work, and nothing else, draws the rows again.
   const rowWork = useMemo(
-    (): ProjectWork => ({
-      ...latest.current.work,
-      change: (item, shown, request): void => {
-        latest.current.work.change(item, shown, request);
-      },
-      open: (itemId): void => {
-        latest.current.work.open(itemId);
-      },
-      movedBack: (itemId): void => {
-        latest.current.work.movedBack(itemId);
-      },
-    }),
-    // What a row reads of the work, and nothing else, draws the rows again.
+    (): ProjectWork => latest.current.work,
     [work.project, work.members, work.today, work.rights],
   );
   const rowContext = useMemo(
     (): RowContext => ({
       work: rowWork,
+      actions,
+      grouping: view.grouping,
       workspaceId: workspace.id,
       reduced,
       me: user.id,
@@ -509,7 +504,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         setDeleting(true);
       },
     }),
-    [rowWork, workspace.id, reduced, user.id],
+    [rowWork, actions, view.grouping, workspace.id, reduced, user.id],
   );
 
   const [deleting, setDeleting] = useState(false);
@@ -534,7 +529,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       </div>
       <div className="min-h-0 flex-1">
         <WindowedRows
-          role={work.grouping === null ? 'treegrid' : 'grid'}
+          role={view.grouping === null ? 'treegrid' : 'grid'}
           label={label}
           rows={lines}
           rowHeight={rowHeight}
@@ -544,7 +539,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
           rowKey={keyOfLine}
           moveFrom={(key, at) => {
             const line = lines[at];
-            if ((line?.kind !== 'item' && line?.kind !== 'stage') || work.grouping !== null)
+            if ((line?.kind !== 'item' && line?.kind !== 'stage') || view.grouping !== null)
               return null;
             if (key === 'ArrowRight') {
               if (!line.hasChildren) return null;
@@ -622,7 +617,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                         label={t('common.close')}
                         className="text-pill-red-ink hover:bg-refusal-hover hover:text-pill-red-ink"
                         onClick={() => {
-                          work.dismissNote(line.stage.id);
+                          actions.dismissNote(line.stage.id);
                         }}
                       />
                     </div>
@@ -631,7 +626,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
               );
             }
             if (line.kind === 'add-stage') {
-              const addStage = work.addContainer;
+              const addStage = actions.addContainer;
               return (
                 <div
                   {...attributes}
@@ -716,7 +711,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                     // Enter on a stage's heading opens the stage in the panel, as on any item's row.
                     if (event.target !== event.currentTarget || event.key !== 'Enter') return;
                     event.preventDefault();
-                    work.open(item.id);
+                    actions.open(item.id);
                   }}
                   className={cn(attributes.className, 'group focus-visible:-outline-offset-focus')}
                 >
@@ -738,7 +733,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
               );
             }
             const { item } = line;
-            const opened = work.openId === item.id;
+            const opened = view.openId === item.id;
             const isChosen = selected.has(item.id);
             const stop = attributes.tabIndex;
             return (
@@ -752,13 +747,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
                 onClick={(event) => {
                   // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
                   if (!event.currentTarget.contains(event.target as Node)) return;
-                  work.open(item.id);
+                  actions.open(item.id);
                 }}
                 onKeyDown={(event) => {
                   if (event.target !== event.currentTarget) return;
                   if (event.key === 'Enter') {
                     event.preventDefault();
-                    work.open(item.id);
+                    actions.open(item.id);
                   } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
                     choose(item.id);
@@ -788,6 +783,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       {selected.size > 0 && work.rights.edit && (
         <BulkBar
           work={work}
+          change={actions.change}
           selected={selected}
           onClear={() => {
             setChosen(new Set());
@@ -860,7 +856,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
               }
               setChosen(new Set());
               await refresh();
-              if (next !== undefined) latest.current.work.focusItem.current?.(next.item.id);
+              if (next !== undefined) actions.focusItem.current?.(next.item.id);
             },
           );
         }}

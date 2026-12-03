@@ -465,6 +465,75 @@ describe('integration: the dashboard', () => {
     });
   });
 
+  test('the validator is read before the answer: whatever the answer is made of, changed, is a new one; a save of nothing is not', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const world = await aWorld(db);
+      const cem = person(world.w, 'cem');
+      const first = (await call(dashboardPath(world.w), cem)).etag ?? '';
+      const asked = async (path = dashboardPath(world.w)): Promise<Answer> =>
+        await call(path, cem, { 'if-none-match': first });
+      // Another day and another zone are other answers.
+      expect((await asked(dashboardPath(world.w, ZONE, '2026-09-10'))).status).toBe(200);
+      expect((await asked(dashboardPath(world.w, 'America/New_York'))).status).toBe(200);
+      // A save that changes no column is still the same answer.
+      await db
+        .updateTable('work_items')
+        .set((eb) => ({ title: eb.ref('title') }))
+        .where('project_id', '=', world.main.projectId)
+        .execute();
+      expect((await asked()).status).toBe(304);
+      const changes: readonly (() => Promise<unknown>)[] = [
+        () =>
+          db
+            .updateTable('projects')
+            .set({ key: 'RLX' })
+            .where('id', '=', world.main.projectId)
+            .execute(),
+        () =>
+          db
+            .updateTable('project_statuses')
+            .set({ category: 'done' })
+            .where('project_id', '=', world.main.projectId)
+            .where('category', '=', 'open')
+            .where('position', '=', 1)
+            .execute(),
+        () =>
+          db
+            .updateTable('users')
+            .set({ display_name: 'Ada Yeni' })
+            .where('id', '=', world.ada)
+            .execute(),
+        () =>
+          db
+            .updateTable('work_items')
+            .set({ assignee_id: world.bob })
+            .where('project_id', '=', world.plain.projectId)
+            .execute(),
+        () =>
+          db
+            .updateTable('projects')
+            .set({ archived_at: NOW.toISOString() })
+            .where('id', '=', world.plain.projectId)
+            .execute(),
+        () =>
+          db
+            .deleteFrom('work_items')
+            .where('project_id', '=', world.main.projectId)
+            .where('title', '=', 'Undated')
+            .execute(),
+      ];
+      let held = first;
+      for (const [at, change] of changes.entries()) {
+        await change();
+        const answer = await call(dashboardPath(world.w), cem, { 'if-none-match': held });
+        expect(answer.status, `change ${String(at)}`).toBe(200);
+        expect(answer.etag).not.toBe(held);
+        held = answer.etag ?? '';
+      }
+    });
+  });
+
   test('a zone that is not one, none, and a today far from the server’s are refused', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

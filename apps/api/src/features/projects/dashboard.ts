@@ -19,7 +19,9 @@ import {
   type ProjectDashboard,
   type User,
 } from '@purlay/types';
+import type { AliasableExpression, Expression } from '@purlay/db';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import manifest from '../../../../../package.json' with { type: 'json' };
 import { dayOf } from './dates';
 import { shippedTemplateNamed } from './shipped-templates';
 import type { ProjectsDb } from './schema';
@@ -456,8 +458,107 @@ export const membersAmong = async (
 };
 
 /**
- * The answer's validator: a hash of exactly what is sent, so it changes when the answer would, and a read whose rows did not
- * change is answered `304`. The answer is built in one order, so its JSON is the same text for the same rows.
+ * The answer's validator, read before the answer (design §6.20's rule, as the snapshot's): one statement over exactly what the
+ * answer is made of — the workspace's projects, statuses, types and work items, each row's hash of the columns read here, summed
+ * with the count, and its members' names — with the day, the zone and the release's version (the root manifest's, D-185), which
+ * a change to how the answer is made ships with. While none of it changed the reader's copy is the answer, and the twelve statements that
+ * would make it again are not run. A save that changes no column leaves it as it was.
  */
-export const dashboardValidator = (answer: unknown): string =>
-  createHash('sha256').update(JSON.stringify(answer)).digest('base64url').slice(0, 32);
+export const dashboardVersion = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  today: string,
+  zone: string,
+): Promise<string> => {
+  const workspaceId = context.workspaceId;
+  const read = await executor
+    .selectNoFrom((eb) => {
+      const hashOf = (columns: readonly Expression<unknown>[]): AliasableExpression<string> =>
+        eb.fn<string>('concat', [
+          eb.fn.countAll(),
+          eb.cast(eb.val(':'), 'text'),
+          eb.fn.sum(eb.fn('hash_record_extended', [eb.fn('row', [...columns]), eb.lit(0)])),
+        ]);
+      return [
+        eb
+          .selectFrom('projects')
+          .select((inner) =>
+            hashOf([
+              inner.ref('id'),
+              inner.ref('key'),
+              inner.ref('template_name'),
+              inner.ref('archived_at'),
+            ]).as('hash'),
+          )
+          .where('workspace_id', '=', workspaceId)
+          .as('projects'),
+        eb
+          .selectFrom('project_statuses')
+          .select((inner) =>
+            hashOf([
+              inner.ref('id'),
+              inner.ref('project_id'),
+              inner.ref('position'),
+              inner.ref('category'),
+            ]).as('hash'),
+          )
+          .where('workspace_id', '=', workspaceId)
+          .as('statuses'),
+        eb
+          .selectFrom('project_types')
+          .select((inner) => hashOf([inner.ref('id'), inner.ref('contains')]).as('hash'))
+          .where('workspace_id', '=', workspaceId)
+          .as('types'),
+        eb
+          .selectFrom('work_items')
+          .select((inner) =>
+            hashOf([
+              inner.ref('id'),
+              inner.ref('project_id'),
+              inner.ref('type_id'),
+              inner.ref('parent_id'),
+              inner.ref('number'),
+              inner.ref('title'),
+              inner.ref('state'),
+              inner.ref('status_id'),
+              inner.ref('assignee_id'),
+              inner.ref('due_on'),
+              inner.ref('completed_at'),
+              inner.ref('created_at'),
+            ]).as('hash'),
+          )
+          .where('workspace_id', '=', workspaceId)
+          .as('items'),
+        eb
+          .selectFrom('workspace_members')
+          .innerJoin('users', 'users.id', 'workspace_members.user_id')
+          .select((inner) =>
+            hashOf([
+              inner.ref('users.id'),
+              inner.ref('users.username'),
+              inner.ref('users.display_name'),
+              inner.ref('users.avatar_url'),
+              inner.ref('users.deleted_at'),
+            ]).as('hash'),
+          )
+          .where('workspace_members.workspace_id', '=', workspaceId)
+          .as('people'),
+      ];
+    })
+    .executeTakeFirstOrThrow();
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        manifest.version,
+        today,
+        zone,
+        read.projects,
+        read.statuses,
+        read.types,
+        read.items,
+        read.people,
+      ]),
+    )
+    .digest('base64url')
+    .slice(0, 32);
+};

@@ -117,8 +117,11 @@ interface OverviewDashboardProps {
   readonly rows: readonly OverviewRow[];
   /** The leads the overview names, beside the members. */
   readonly people: readonly User[] | undefined;
-  /** To the Table, in the same filters; `overdue`: on its "With overdue items" filter (spec v1.5 §6). */
-  readonly onTable: (focus?: 'overdue') => void;
+  /**
+   * To the Table, in the same filters; `overdue`: on its "With overdue items" filter (spec v1.5 §6); `project`: that project's
+   * row marked.
+   */
+  readonly onTable: (focus?: 'overdue', project?: string) => void;
   /** The head's line and its Export button are the dashboard's to draw (they name its filters): drawn into these places. */
   readonly headLine: HTMLElement | null;
   readonly headActions: HTMLElement | null;
@@ -299,11 +302,11 @@ const OverviewDashboard = ({
         setSpot(null);
       }, SPOT_MS);
     },
-    openTable: (focus) => {
+    openTable: (focus, project) => {
       // From the drill list, the table takes the drill's step in the history: Back from the table returns to the dashboard,
       // never to a drill list that bounces back to the table.
       leaveDrill();
-      onTable(focus);
+      onTable(focus, project);
     },
     startReview: () => {
       setParams({ [PARAM.review]: '1' });

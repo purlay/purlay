@@ -29,7 +29,8 @@ export interface DashboardContextValue {
   readonly openDrill: (drill: Drill, count: number, trigger: HTMLElement) => void;
   readonly spotlight: (widget: string) => void;
   /** To the table; `overdue`: on its "With overdue items" filter. */
-  readonly openTable: (focus?: 'overdue') => void;
+  /** To the Table, in the same filters; `overdue` on With overdue items; `project` its row marked. */
+  readonly openTable: (focus?: 'overdue', project?: string) => void;
   readonly startReview: () => void;
   /** Hides a widget, with an Undo: `title` is said in the toast. */
   readonly hide: (widget: string, title: string) => void;

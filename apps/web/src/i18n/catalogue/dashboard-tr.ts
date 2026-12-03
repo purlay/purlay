@@ -33,6 +33,9 @@ export const dashboardTr: Words = {
   'projects.dashboard.head.tableLine': {
     other: 'Tüm projelerin durumu ve nedeni: {count} proje, gidişata göre gruplu',
   },
+  'projects.dashboard.head.tableLineOf': {
+    other: 'Projelerin durumu ve nedeni: {count} projeden {shown}, gidişata göre gruplu',
+  },
   'projects.dashboard.loading': 'Pano yükleniyor',
   'projects.dashboard.error': 'Panonun bazı sayıları yüklenemedi. Yukarıdaki gidişat günceldir.',
   'projects.dashboard.today': 'Bugün',

@@ -26,6 +26,9 @@ export const dashboardEn = {
     one: 'Every project, how it is going and why: {count} project, grouped by health',
     other: 'Every project, how it is going and why: {count} projects, grouped by health',
   },
+  'projects.dashboard.head.tableLineOf': {
+    other: 'Projects, how each is going and why: {shown} of {count}, grouped by health',
+  },
   'projects.dashboard.loading': 'Loading the dashboard',
   'projects.dashboard.error':
     'Some of the dashboard’s numbers could not be loaded. The health above is current.',

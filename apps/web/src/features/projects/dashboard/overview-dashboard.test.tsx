@@ -455,6 +455,57 @@ describe('the dashboard', () => {
     // Only the late project has overdue items.
     expect(view.getByRole('table').textContent).toContain('Yeni şube açılışı');
     expect(view.getByRole('table').textContent).not.toContain('Website redesign');
+    // The head counts what the table shows, never every project while one is listed.
+    expect(view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent).toBe(
+      'Projects, how each is going and why: 1 of 2, grouped by health',
+    );
+  });
+
+  test('Open in the table from a list narrowed to one project marks that project in the table', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        // Two projects in the list, so it offers a chip for each.
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [
+              DASHBOARD.projects[0] ?? counts(id(1)),
+              { ...counts(id(2)), overdue: [{ assigneeId: null, count: 1 }] },
+            ],
+          }),
+        projectDashboardItems: () =>
+          Promise.resolve({
+            data: [
+              {
+                id: id(10),
+                projectId: id(1),
+                key: 'IZM-4',
+                title: 'Tadilat firması seçimi',
+                assigneeId: null,
+                status: 'İncelemede',
+                kind: 'review',
+                dueOn: daysAgo(3),
+              },
+            ],
+            nextCursor: null,
+            people: [],
+          }),
+      }),
+    );
+    fireEvent.click(figure(view, /^Overdue items 3/));
+    await settle();
+    const sheet = part(view, '[data-d~="drill"]');
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Yeni şube açılışı/ }));
+    await settle();
+    fireEvent.click(within(sheet).getByRole('button', { name: /Open in the table/ }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(
+      `/w/acme/projects?view=table&overdue=1&project=${id(1)}`,
+    );
+    expect(view.getByRole('table').querySelector('[aria-current="true"]')?.textContent).toContain(
+      'Yeni şube açılışı',
+    );
   });
 
   test('under a health filter the Overdue tile counts what the filter shows, as the widgets do', async () => {

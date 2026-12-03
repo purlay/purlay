@@ -306,7 +306,7 @@ export const DrillSheet = ({
             onClick={() => {
               const overdue = open?.drill.kind === 'overdue' || open?.drill.kind === 'person';
               onClose();
-              openTable(overdue ? 'overdue' : undefined);
+              openTable(overdue ? 'overdue' : undefined, project ?? undefined);
             }}
           >
             {t('projects.dashboard.drill.table')}

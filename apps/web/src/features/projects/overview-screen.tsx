@@ -9,7 +9,7 @@ import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useMembers } from '../../data/queries';
-import { itemInSearch, projectInSearch } from '../../router/project-addresses';
+import { PROJECT_PARAM, itemInSearch, projectInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { useNav } from '../shell/nav';
@@ -35,6 +35,7 @@ import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
 import { useRefetchOnWindowFocus } from './project-store';
 import { useProjectDashboardQuery } from './dashboard/queries';
+import { OVERDUE_PARAM, listedIn } from './overview-filter';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
@@ -48,7 +49,6 @@ const OverviewDashboard = dashboardView.Component;
 type OverviewView = 'dashboard' | 'table';
 const VIEW_PARAM = 'view';
 const REVIEW_PARAM = 'review';
-const OVERDUE_PARAM = 'overdue';
 const VIEW_KEY = 'purlay.projects.overview.view';
 /** How long after the Overview settles the other view's chunk is fetched. */
 const IDLE_PRELOAD_MS = 1500;
@@ -178,7 +178,11 @@ export const OverviewScreen = (): React.JSX.Element => {
    */
   const setView = (
     next: OverviewView,
-    { remember = true, overdue = false }: { remember?: boolean; overdue?: boolean } = {},
+    {
+      remember = true,
+      overdue = false,
+      project = null,
+    }: { remember?: boolean; overdue?: boolean; project?: string | null } = {},
   ): void => {
     if (remember) writeStored(VIEW_KEY, next);
     const params = new URLSearchParams(search);
@@ -186,6 +190,8 @@ export const OverviewScreen = (): React.JSX.Element => {
     params.delete(REVIEW_PARAM);
     if (overdue) params.set(OVERDUE_PARAM, '1');
     else params.delete(OVERDUE_PARAM);
+    // A list narrowed to one project opens the table on that project's row, marked (C-M4).
+    if (project !== null) params.set(PROJECT_PARAM, project);
     // Never a morph into a skeleton: with the dashboard's counts not read yet, the view changes at once.
     const ready =
       next === 'table' || queryClient.getQueryData(dashboardQuery.queryKey) !== undefined;
@@ -299,8 +305,12 @@ export const OverviewScreen = (): React.JSX.Element => {
                 headLine={headLine}
                 headActions={headActions}
                 checkedAt={checkedAt}
-                onTable={(focus) => {
-                  setView('table', { remember: false, overdue: focus === 'overdue' });
+                onTable={(focus, project) => {
+                  setView('table', {
+                    remember: false,
+                    overdue: focus === 'overdue',
+                    project: project ?? null,
+                  });
                 }}
               />
             </div>
@@ -385,6 +395,8 @@ export const OverviewScreen = (): React.JSX.Element => {
     </>
   );
   const dashboardShown = view !== 'table' || review;
+  // The table's line counts what its filters list (C-M4): never every project while four are shown.
+  const tableListed = listedIn(rows, search).length;
 
   return (
     <WorkPage title={t('projects.overview.title')}>
@@ -401,7 +413,12 @@ export const OverviewScreen = (): React.JSX.Element => {
           ) : (
             // The table keeps the line the owner asked for (G0b, Overview clarity): what it is and how it is grouped.
             <div key="table-line" data-d="sub">
-              {t('projects.dashboard.head.tableLine', { count: rows.length })}
+              {tableListed === rows.length
+                ? t('projects.dashboard.head.tableLine', { count: rows.length })
+                : t('projects.dashboard.head.tableLineOf', {
+                    shown: tableListed,
+                    count: rows.length,
+                  })}
             </div>
           )}
         </div>

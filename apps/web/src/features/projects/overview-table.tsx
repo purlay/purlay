@@ -24,7 +24,7 @@ import { Link, useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
-import { HEALTH_WORD, type Health } from './health';
+import { HEALTH_WORD } from './health';
 import {
   dueWords,
   healthWords,
@@ -47,29 +47,16 @@ import { useProjectOverview } from './overview-query';
 import { knownPeople } from './projects-api';
 import { WorkGlyph } from './parts/work-glyph';
 import { useToday } from './today';
-
-const HEALTH_PARAM = 'health';
-/** The "With overdue items" filter (spec v1.5 §6), where the dashboard's Overdue tile lands. */
-const OVERDUE_PARAM = 'overdue';
-
-/** Whether the address asks for the projects with overdue items only. */
-const overdueIn = (search: string): boolean =>
-  new URLSearchParams(search).get(OVERDUE_PARAM) === '1';
-
-/**
- * The table's groups: the four healths, and the projects with no work yet apart from them, after On track. A project with
- * nothing to do is not on track, though the health function calls it so: it is neither counted under On track nor filtered
- * by it (G0 minor 13), and its own pill already says "No items yet".
- */
-type Group = Health | 'empty';
-const GROUPS: readonly Group[] = ['late', 'at_risk', 'on_track', 'empty', 'done'];
-const groupOf = (row: OverviewRow): Group => (noWorkWord(row) === null ? row.health : 'empty');
-
-/** The group an address filters by (a health, or `empty` for no work yet), or null for all of them; anything else is all. */
-export const healthIn = (search: string): Group | null => {
-  const named = new URLSearchParams(search).get(HEALTH_PARAM);
-  return GROUPS.find((group) => group === named) ?? null;
-};
+import {
+  GROUPS,
+  HEALTH_PARAM,
+  OVERDUE_PARAM,
+  groupOf,
+  healthIn,
+  overdueIn,
+  withOverdueItems,
+  type Group,
+} from './overview-filter';
 
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
 const Lead = ({
@@ -716,7 +703,7 @@ const OverviewTable = ({
   // The filter wins: a project the find opened is marked when it is among the rows the health shows, never shown in spite of it.
   const chosen = healthIn(search);
   const overdue = overdueIn(search);
-  const withOverdue = rows.filter((row) => row.health !== 'done' && row.overdueItems > 0);
+  const withOverdue = withOverdueItems(rows);
   // With overdue items narrows every group and every count above them, so the tabs still add up to All.
   const listed = overdue ? withOverdue : rows;
   // Done is the meeting's least concern: folded until asked for, or until it holds the project the find opened.

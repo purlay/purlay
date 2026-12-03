@@ -5,6 +5,7 @@
  * nothing is offered under another item, as the server holds. Its old addresses still land here, and an item a link names
  * opens in its own project when it is in one. The module's absence asks and draws nothing.
  */
+import { itemHref } from '../../router/project-addresses';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type {
@@ -327,6 +328,17 @@ describe('the items with no project, drawn as a project', () => {
     await person().keyboard('1');
     await settle();
     expect(here.updated.at(-1)).toEqual({ itemId: anItem(1).id, request: { state: 'open' } });
+    view.unmount();
+  });
+
+  test('a row’s Copy link copies the item’s own address, as its card and its panel do', async () => {
+    const here = world([anItem(1)]);
+    const view = await visit(here.api);
+    await person().click(within(rowOf(view, 'Item 1')).getByRole('button', { name: 'Copy link' }));
+    await settle();
+    expect(await navigator.clipboard.readText()).toBe(
+      `${window.location.origin}${itemHref('acme', anItem(1).id)}`,
+    );
     view.unmount();
   });
 

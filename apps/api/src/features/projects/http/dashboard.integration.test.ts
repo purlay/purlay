@@ -522,6 +522,16 @@ describe('integration: the dashboard', () => {
             .where('project_id', '=', world.main.projectId)
             .where('title', '=', 'Undated')
             .execute(),
+        (): Promise<unknown> =>
+          db
+            .updateTable('work_items')
+            .set({ title: 'Overdue A, renamed' })
+            .where('project_id', '=', world.main.projectId)
+            .where('title', '=', 'Overdue A')
+            .execute(),
+        (): Promise<unknown> => aProject(db, world.w, 'Yeni', { opens: 1, key: 'YNI' }),
+        (): Promise<unknown> =>
+          db.deleteFrom('workspace_members').where('user_id', '=', world.bob).execute(),
       ];
       let held = first;
       for (const [at, change] of changes.entries()) {

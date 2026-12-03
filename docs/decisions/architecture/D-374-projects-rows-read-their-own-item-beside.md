@@ -33,8 +33,8 @@ before the engine had optimised them.
   must still move it in the same render.
 - **Deferring the screen with `useDeferredValue` alone.** The four walks stay, only later.
 - **Telling the screen on the cache's own timer, the row alone in the change's turn.** Measured: a Board drop's card reached
-  its column a task later (drop to frame 13 → 24 ms at 1×), and a frame could paint it back in its first column; a grouped
-  List's row would show its new status in its old group first.
+  its column a task later (drop to frame 13 → 24 ms at 1×), and a grouped List's row would show its new status in its old
+  group first.
 - **A store separate from the cache.** That is a second source of truth beside the snapshot's `ETag` and `304`.
 
 **Cost of reversing.** Read `line.item` in `RowBody`, take the row readers out of `patchSnapshot`, and drop the `told`

@@ -4,6 +4,11 @@
  * twelve requests and never one refused for the pace. What the server or the rules refuse is listed with its reason where it is
  * known; the rest are kept. One toast says what was done, with one Undo, which puts back what each kept item had before.
  *
+ * A run longer than one batch says how far it is in that toast's place ("Changing 20 of 48 items…"), and while any run is still
+ * sending, leaving or reloading the page is warned against (r3 M9): a run belongs to the module, not to the bar or the List, so
+ * leaving the List for another screen lets it go on to its end. A reload that is let go stops what was not yet sent; nothing is
+ * sent again by itself after a reload, since what the person sees then is what the server has.
+ *
  * No endpoint changes many items: each is its own `PATCH`, and so its own lock path (workspace → project → items).
  */
 import { useRef } from 'react';
@@ -17,9 +22,17 @@ const WRITES_PER_BATCH = 10;
 const BATCH_EVERY_MS = 1_000;
 /** How many refused items the toast names before it counts the rest. */
 const NAMED_MAX = 3;
+/** How long the progress toast stays without news: each batch shows it again, the end takes its place. */
+const PROGRESS_SHOWN_MS = 30_000;
 
 type Shown = Parameters<ItemChange>[1];
 type Request = Parameters<ItemChange>[2];
+
+/** What puts an item back: as it was planned, or worked out when Undo is pressed from the items as they are then. */
+export interface BulkBack {
+  readonly shown: Shown;
+  readonly request: Request;
+}
 
 /** What one item is to become, and what puts it back; or why it is not changed at all. */
 export type BulkStep =
@@ -27,30 +40,101 @@ export type BulkStep =
       readonly kind: 'change';
       readonly shown: Shown;
       readonly request: Request;
-      readonly back: { readonly shown: Shown; readonly request: Request };
+      readonly back: BulkBack | ((itemsNow: readonly SnapshotItem[]) => BulkBack);
     }
   | { readonly kind: 'skip' }
   | { readonly kind: 'refuse'; readonly reason: string };
 
-/** Sends `send` for each item, ten at a time, a batch a second at most; resolves with whether each was taken. */
+/** Runs still sending, module-wide: while any is, the browser asks before the page is left. */
+let sending = 0;
+const askBeforeLeaving = (event: BeforeUnloadEvent): void => {
+  event.preventDefault();
+};
+const runStarts = (): void => {
+  sending += 1;
+  if (sending === 1) window.addEventListener('beforeunload', askBeforeLeaving);
+};
+const runEnds = (): void => {
+  sending -= 1;
+  if (sending === 0) window.removeEventListener('beforeunload', askBeforeLeaving);
+};
+
+/**
+ * Sends `send` for each item, ten at a time, a batch a second at most; resolves with whether each was taken. `inOrder` sends one
+ * after another within a batch, where each depends on the one before (a place after the item put back just before). `onBatch`
+ * hears how many are done after each batch but the last.
+ */
 const paced = async <T>(
   items: readonly T[],
   send: (item: T) => Promise<boolean>,
-  wait: (ms: number) => Promise<void> = (ms) =>
+  {
+    inOrder = false,
+    onBatch,
+  }: { readonly inOrder?: boolean; readonly onBatch?: (done: number) => void },
+): Promise<readonly boolean[]> => {
+  const wait = (ms: number): Promise<void> =>
     new Promise((resolve) => {
       window.setTimeout(resolve, ms);
-    }),
-): Promise<readonly boolean[]> => {
+    });
   const taken: boolean[] = [];
-  for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
-    const turn = wait(BATCH_EVERY_MS);
-    taken.push(...(await Promise.all(items.slice(at, at + WRITES_PER_BATCH).map(send))));
-    if (at + WRITES_PER_BATCH < items.length) await turn;
+  runStarts();
+  try {
+    for (let at = 0; at < items.length; at += WRITES_PER_BATCH) {
+      const turn = wait(BATCH_EVERY_MS);
+      const batch = items.slice(at, at + WRITES_PER_BATCH);
+      if (inOrder) for (const each of batch) taken.push(await send(each));
+      else taken.push(...(await Promise.all(batch.map(send))));
+      if (at + WRITES_PER_BATCH < items.length) {
+        onBatch?.(taken.length);
+        await turn;
+      }
+    }
+  } finally {
+    runEnds();
   }
   return taken;
 };
 
-/** The bar's way of changing the chosen items, said once with one Undo. */
+/** A run's own toast tag: its progress, then what it did, in one place. */
+let runs = 0;
+
+/**
+ * Sends one request per item at the server's pace, with the run's progress said in a toast while it lasts and the page guarded
+ * against being left; the progress toast goes when the run ends, for the caller to say what was done. For a run with no toast of
+ * its own at the end (a delete, said only where it fails), and under `useBulkChange`.
+ */
+export const usePacedRun = (): (<T>(
+  items: readonly T[],
+  send: (item: T) => Promise<boolean>,
+  options?: { readonly inOrder?: boolean; readonly tag?: string },
+) => Promise<readonly boolean[]>) => {
+  const { t } = useI18n();
+  const { show, dismiss } = useWorkToast();
+  return async (items, send, { inOrder = false, tag } = {}) => {
+    runs += 1;
+    const said = tag ?? `bulk:${String(runs)}`;
+    // The progress toast, once a batch has been said.
+    const progress: number[] = [];
+    const taken = await paced(items, send, {
+      inOrder,
+      onBatch: (done) => {
+        progress[0] = show({
+          message: t('projects.bulk.progress', { done, total: items.length }),
+          tag: said,
+          durationMs: PROGRESS_SHOWN_MS,
+        });
+      },
+    });
+    const shown = progress[0];
+    if (shown !== undefined && tag === undefined) dismiss(shown);
+    return taken;
+  };
+};
+
+/**
+ * The bar's way of changing the chosen items, said once with one Undo. `undoInOrder` puts them back one after another, in the
+ * order given: a move's Undo, where each item goes back after the one before it.
+ */
 export const useBulkChange = (
   work: ProjectWork,
   actions: WorkActions,
@@ -58,9 +142,11 @@ export const useBulkChange = (
   items: readonly SnapshotItem[],
   step: (item: SnapshotItem) => BulkStep,
   said: (count: number) => string,
+  options?: { readonly undoInOrder?: boolean },
 ) => Promise<void>) => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
+  const run = usePacedRun();
   // The project as it is when Undo is pressed, which may be long after the change.
   const latest = useRef(work);
   latest.current = work;
@@ -71,13 +157,17 @@ export const useBulkChange = (
       });
     });
   const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
-  return async (items, step, said) => {
+  return async (items, step, said, { undoInOrder = false } = {}) => {
+    runs += 1;
+    const tag = `bulk:${String(runs)}`;
     const planned = items.map((item) => ({ item, step: step(item) }));
     const sent = planned.flatMap((each) =>
       each.step.kind === 'change' ? [{ item: each.item, step: each.step }] : [],
     );
-    const taken = await paced(sent, (each) =>
-      changed(each.item, each.step.shown, each.step.request),
+    const taken = await run(
+      sent,
+      (each) => changed(each.item, each.step.shown, each.step.request),
+      { tag },
     );
     const kept = sent.filter((_, at) => taken[at] === true);
     const refused = [
@@ -97,7 +187,9 @@ export const useBulkChange = (
           ]
         : refused,
     );
+    const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
     show({
+      tag,
       ...(kept.length === 0 ? { tone: 'error' as const } : { glyph: 'check' as const }),
       message: kept.length === 0 ? t('projects.bulk.noneChanged') : said(kept.length),
       ...(refused.length === 0 ? {} : { detail: t('projects.bulk.refused', { items: named }) }),
@@ -106,18 +198,43 @@ export const useBulkChange = (
         : {
             actionLabel: t('projects.board.undo'),
             onAction: (): void => {
-              const now = latest.current;
-              const all = new Map((now.allItems ?? now.items).map((each) => [each.id, each]));
-              void paced(kept, (each) =>
-                changed(
-                  // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
-                  { ...(all.get(each.item.id) ?? each.item), ...each.step.shown },
-                  each.step.back.shown,
-                  each.step.back.request,
-                ),
+              void run(
+                kept,
+                (each) => {
+                  const now = itemsNow();
+                  const back =
+                    typeof each.step.back === 'function' ? each.step.back(now) : each.step.back;
+                  return changed(
+                    // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
+                    {
+                      ...(now.find((one) => one.id === each.item.id) ?? each.item),
+                      ...each.step.shown,
+                    },
+                    back.shown,
+                    back.request,
+                  );
+                },
+                { inOrder: undoInOrder },
               );
             },
           }),
     });
   };
+};
+
+/**
+ * The chosen items that no other chosen item holds (r3 M7, M16): a task chosen with its sub-items moves, or is deleted, as one
+ * branch, by the task alone. Sent for each, a sub-item would leave its parent on a move, and be gone already on a delete.
+ */
+export const outermostChosen = (
+  all: readonly SnapshotItem[],
+  chosen: ReadonlySet<string>,
+): readonly SnapshotItem[] => {
+  const byId = new Map(all.map((each) => [each.id, each]));
+  const heldByChosen = (item: SnapshotItem): boolean => {
+    for (let up = item.parentId; up !== null; up = byId.get(up)?.parentId ?? null)
+      if (chosen.has(up)) return true;
+    return false;
+  };
+  return all.filter((each) => chosen.has(each.id) && !heldByChosen(each));
 };

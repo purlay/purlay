@@ -50,6 +50,7 @@ import { lookOf, tokenPixels } from './row-parts';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
+import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
 import { AddItem } from './tree-add-item';
 import {
@@ -80,6 +81,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const client = useQueryClient();
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
+  const pacedRun = usePacedRun();
   const copyLink = useCopyItemLink(work.project.id);
   const reduced = useReducedMotion();
   const density = useDensity();
@@ -974,7 +976,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         confirmLabel={t('projects.list.delete')}
         confirmGlyph="trash"
         onConfirm={() => {
-          const ids = [...selected];
+          // A sub-item goes with its chosen parent: sent alone too, it would be gone already and said as a failure (r3 M16).
+          const ids = outermostChosen(work.allItems ?? work.items, selected).map((each) => each.id);
           // Focus goes to the first row after the deleted ones that stays, else the last before them (G0 minor 9): never to the
           // page's start.
           const gone = (line: Line): boolean =>
@@ -986,20 +989,27 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             line !== undefined && (line.kind === 'item' || line.kind === 'stage') && !gone(line);
           const next =
             lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
-          void Promise.allSettled(ids.map((id) => api.deleteWorkItem(workspace.id, id))).then(
-            async (results) => {
-              const failed = results.find((result) => result.status === 'rejected');
-              if (failed !== undefined) {
-                show({
-                  message: `${t('projects.list.deleteFailed')} ${describe(failed.reason)}`,
-                  ...requestDetail(t, failed.reason),
-                });
-              }
-              setChosen(new Set());
-              await refresh();
-              if (next !== undefined) actions.focusItem.current?.(next.item.id);
-            },
-          );
+          // At the server's pace, as every change of many is (`bulk-changes.ts`); the first failure is said.
+          let failure: { readonly reason: unknown } | null = null;
+          void pacedRun(ids, (id) =>
+            api.deleteWorkItem(workspace.id, id).then(
+              () => true,
+              (reason: unknown) => {
+                failure ??= { reason };
+                return false;
+              },
+            ),
+          ).then(async () => {
+            if (failure !== null) {
+              show({
+                message: `${t('projects.list.deleteFailed')} ${describe(failure.reason)}`,
+                ...requestDetail(t, failure.reason),
+              });
+            }
+            setChosen(new Set());
+            await refresh();
+            if (next !== undefined) actions.focusItem.current?.(next.item.id);
+          });
         }}
       />
     </div>

@@ -2377,6 +2377,7 @@ export const tr = {
   'projects.bulk.refusedOne': '{key} ({reason})',
   'projects.bulk.more': '{count} tane daha',
   'projects.bulk.noneChanged': 'Hiçbir şey değişmedi',
+  'projects.bulk.progress': '{total} işten {done} tanesi değiştirildi…',
   'projects.bulk.startsAfter': 'o günden sonra başlıyor',
   'projects.bulk.stageStays': 'aşamalar en üstte kalır',
   'projects.bulk.underItself': 'o yer bu işin altında',

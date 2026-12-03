@@ -2,6 +2,12 @@
  * The List's bar for the chosen items (`tree-view.tsx`, design §6.34): how many, their status, their assignee, their due date,
  * where they go, deleting them, letting them go. Each change is one per item, paced to the server's writes (`bulk-changes.ts`),
  * said once with one Undo; what is refused is listed with its reason, the rest kept. Escape lets the chosen rows go.
+ *
+ * - **A branch moves whole** (r3 M7): a sub-item chosen with the item above it goes with it, not on its own; a move's Undo puts
+ *   each back in its place among its siblings, one after another (r3 M8).
+ * - **Delete is offered as the item menu offers it** (r3 M16): only where every chosen item is the person's to delete, a stage
+ *   only to its lead or an admin.
+ * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
  */
 import * as Popover from '@radix-ui/react-popover';
 import { useMemo, useRef, useState } from 'react';
@@ -11,8 +17,10 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Face } from '../parts/face';
 import { DOT_TEXT, StatusGlyph, hueOfTone } from '../parts/pill';
+import { useCanDelete } from '../item-change';
 import { PlacePicker } from '../parts/place-picker';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
+import { useToastsAboveBar } from '../parts/work-toast';
 import {
   WorkMenu,
   WorkMenuChoice,
@@ -29,7 +37,8 @@ import {
   statusOfKey,
   type Place,
 } from '../project-work';
-import { useBulkChange, type BulkStep } from './bulk-changes';
+import { outermostChosen, useBulkChange, type BulkBack, type BulkStep } from './bulk-changes';
+import { inManualOrder, placeBack, siblingBefore } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
@@ -52,6 +61,12 @@ export const BulkBar = ({
   const all = work.allItems ?? work.items;
   const items = all.filter((item) => selected.has(item.id));
   const bulk = useBulkChange(work, actions);
+  useToastsAboveBar();
+  const canDelete = useCanDelete();
+  // As the item menu offers it: every chosen item the person's to delete, and a stage only to its lead or an admin.
+  const mayDelete = items.every(
+    (item) => canDelete(item) && (work.rights.containers || !isContainer(work.project, item)),
+  );
   const [statusOpen, setStatusOpen] = useState(false);
   const setStatus = (status: ProjectStatus): void => {
     void bulk(
@@ -105,8 +120,17 @@ export const BulkBar = ({
   const moveUnder = (parentId: string | null): void => {
     const parent = parentId === null ? null : (all.find((each) => each.id === parentId) ?? null);
     const placeWords = parent === null ? outLabel : parent.title;
+    // A stage stays where it is, so what is under a chosen stage moves on its own; under a chosen item, it goes with that item.
+    const branchHeads = new Set(
+      items.filter((item) => !isContainer(work.project, item)).map((item) => item.id),
+    );
+    const heads = new Set(outermostChosen(all, branchHeads).map((item) => item.id));
+    const moved = inManualOrder(
+      items.filter((item) => heads.has(item.id) || isContainer(work.project, item)),
+    );
+    const movedIds = new Set(moved.map((item) => item.id));
     void bulk(
-      items,
+      moved,
       (item): BulkStep => {
         if (item.parentId === parentId) return { kind: 'skip' };
         if (isContainer(work.project, item))
@@ -120,16 +144,32 @@ export const BulkBar = ({
                 ? t('projects.bulk.placeDone')
                 : t('projects.bulk.tooDeep'),
           };
+        const was = item.parentId;
+        const before = siblingBefore(all, item);
         return {
           kind: 'change',
           shown: { parentId },
           request: { parentId },
-          back: { shown: { parentId: item.parentId }, request: { parentId: item.parentId } },
+          // Back after the sibling it followed: one moved with it is put back first, as Undo goes in this order.
+          back: (itemsNow): BulkBack => {
+            const place =
+              before !== null && movedIds.has(before)
+                ? { after: before, rank: null }
+                : placeBack(itemsNow, item.id, was, before);
+            return {
+              shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
+              request: {
+                parentId: was,
+                ...(place.after === undefined ? {} : { after: place.after }),
+              },
+            };
+          },
         };
       },
       (count) => t('projects.bulk.movedUnder', { count, place: placeWords }),
+      { undoInOrder: true },
     ).then(() => {
-      if (parentId !== null) actions.revealItem?.current?.(items[0]?.id ?? parentId);
+      if (parentId !== null) actions.revealItem?.current?.(moved[0]?.id ?? parentId);
     });
   };
   return (
@@ -239,9 +279,11 @@ export const BulkBar = ({
           }
         />
       ) : null}
-      <WorkButton tier="quiet" glyph="trash" onClick={onDelete} className="max-phone:hidden">
-        {t('projects.list.delete')}
-      </WorkButton>
+      {mayDelete ? (
+        <WorkButton tier="quiet" glyph="trash" onClick={onDelete} className="max-phone:hidden">
+          {t('projects.list.delete')}
+        </WorkButton>
+      ) : null}
       <span aria-hidden="true" className="mx-1 h-5 w-hair bg-table-divider" />
       <WorkIconButton glyph="close" label={t('projects.list.clearSelection')} onClick={onClear} />
       <VisuallyHidden>

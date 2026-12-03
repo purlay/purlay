@@ -62,3 +62,45 @@ export const stepItem = (
   change(item, target.rank === null ? {} : { rank: target.rank }, { after: target.after });
   return true;
 };
+
+/**
+ * The sibling right before an item where it is, `null` when it is the first: what a move remembers, so its Undo puts the item
+ * back in its place (r3 M8) rather than last, where the server puts an item that comes into a set.
+ */
+export const siblingBefore = (
+  items: readonly SnapshotItem[],
+  item: SnapshotItem,
+): string | null => {
+  const siblings = items.filter((each) => each.parentId === item.parentId).toSorted(byRank);
+  const at = siblings.findIndex((each) => each.id === item.id);
+  return at <= 0 ? null : (siblings[at - 1]?.id ?? null);
+};
+
+/**
+ * Where an item goes back to under `parentId`, right after `after` (`null`: first): the place to ask for, and the key shown at
+ * once, or `null` where the neighbours tie or the key would pass the bound (the server settles it). An `after` no longer under
+ * that parent asks for no place: the item goes last, as any move does, rather than being refused.
+ */
+export const placeBack = (
+  items: readonly SnapshotItem[],
+  itemId: string,
+  parentId: string | null,
+  after: string | null,
+): { readonly after?: string | null; readonly rank: string | null } => {
+  const siblings = items
+    .filter((each) => each.parentId === parentId && each.id !== itemId)
+    .toSorted(byRank);
+  const at = after === null ? -1 : siblings.findIndex((each) => each.id === after);
+  if (after !== null && at === -1) return { rank: null };
+  const low = siblings[at]?.rank ?? null;
+  const high = siblings[at + 1]?.rank ?? null;
+  const rank = low !== null && high !== null && low >= high ? null : rankBetween(low, high);
+  return { after, rank: rank !== null && rankFits(rank) ? rank : null };
+};
+
+/** Items in the manual order within each sibling set, the sets one after another: an order to put many back in (r3 M8). */
+export const inManualOrder = (items: readonly SnapshotItem[]): readonly SnapshotItem[] =>
+  items.toSorted((a, b) => {
+    const set = (a.parentId ?? '').localeCompare(b.parentId ?? '');
+    return set === 0 ? byRank(a, b) : set;
+  });

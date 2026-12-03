@@ -6,8 +6,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
+import { IDS } from '../../../testing/fixtures';
 import {
   ITEMS,
+  STAGE,
   clearToasts,
   id,
   item,
@@ -137,6 +139,156 @@ describe('the bar', () => {
     // Raf montajı is To do already: one item changed.
     expect(world.updated).toHaveLength(1);
     expect(await world.view.findByText('Moved 1 item to To do')).toBeDefined();
+    await leave(world);
+  });
+});
+
+describe('the bar, round 3', () => {
+  /** Opens Tadilat firması seçimi's branch, which starts closed, to show Açılış daveti under it. */
+  const openBranch = async (world: World): Promise<void> => {
+    act(() => {
+      rowOf(world, 'Tadilat firması seçimi').focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    await settle();
+  };
+
+  /** Twenty-five tasks under one stage, chosen all by Ctrl A. */
+  const twentyFive = async (): Promise<World> => {
+    const world = await open({
+      items: [
+        item(1, { typeId: STAGE, title: 'Plan' }),
+        ...Array.from({ length: 25 }, (_, at) =>
+          item(10 + at, { parentId: id(1), depth: 2, title: `Görev ${String(10 + at)}` }),
+        ),
+      ],
+    });
+    act(() => {
+      rowOf(world, 'Görev 10').focus();
+    });
+    await person().keyboard('{Control>}a{/Control}');
+    await settle();
+    return world;
+  };
+
+  test('moves a task with its sub-items as one branch: only the task is sent, its sub-item stays under it (M7)', async () => {
+    const world = await open();
+    await openBranch(world);
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    await person().click(box(world, 'Açılış daveti'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Hazırlık' }));
+    await settle();
+    expect(world.updated).toMatchObject([{ itemId: id(4), request: { parentId: id(2) } }]);
+    expect(world.updated).toHaveLength(1);
+    expect(await world.view.findByText('Moved 1 item to Hazırlık')).toBeDefined();
+    await leave(world);
+  });
+
+  test('Delete is offered to a member only where every chosen item is theirs to delete, as the item menu does (M16)', async () => {
+    const world = await open({
+      role: 'member',
+      items: ITEMS.map((each) => (each.id === id(6) ? { ...each, createdBy: IDS.alice } : each)),
+    });
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    expect(within(bar(world)).queryAllByRole('button', { name: 'Delete' })).toHaveLength(1);
+    await person().click(box(world, 'Raf montajı'));
+    expect(within(bar(world)).queryAllByRole('button', { name: 'Delete' })).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('deletes a task with its sub-item once, the branch going with it, and paces many to the server’s writes (M16)', async () => {
+    const world = await open();
+    await openBranch(world);
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    await person().click(box(world, 'Açılış daveti'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Delete' }));
+    await person().click(
+      within(await world.view.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+    await settle();
+    expect(world.deleted).toEqual([id(4)]);
+    await leave(world);
+
+    const many = await twentyFive();
+    await person().click(within(bar(many)).getByRole('button', { name: 'Delete' }));
+    await person().click(
+      within(await many.view.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+    await settle();
+    // Ten writes a second: the first ten at once, the rest after.
+    expect(many.deleted).toHaveLength(10);
+    await waitFor(
+      () => {
+        expect(many.deleted).toHaveLength(25);
+      },
+      { timeout: 4000 },
+    );
+    await leave(many);
+  });
+
+  test('a long change shows how far it is, warns before the page is left, and goes on to the end when the List is left (M9)', async () => {
+    const world = await twentyFive();
+    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /^In progress/ }));
+    await settle();
+    expect(await world.view.findByText('Changing 10 of 25 items…')).toBeDefined();
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    // Left mid-run: the rest is still sent.
+    world.view.unmount();
+    await waitFor(
+      () => {
+        expect(world.updated).toHaveLength(25);
+      },
+      { timeout: 4000 },
+    );
+    await settle();
+    const after = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+    await clearToasts();
+  });
+
+  test('Undo of a move puts the chosen back in their places and order, one after another (M8)', async () => {
+    const five = ['B', 'D', 'F', 'H', 'K'].map((rank, at) =>
+      item(20 + at, { parentId: id(1), depth: 2, rank, title: `Sıra ${String(at + 1)}` }),
+    );
+    const world = await open({
+      items: [
+        item(1, { typeId: STAGE, title: 'Plan' }),
+        item(2, { typeId: STAGE, title: 'Hazırlık' }),
+        ...five,
+      ],
+    });
+    await person().click(box(world, 'Sıra 2'));
+    await person().click(box(world, 'Sıra 3'));
+    await person().click(box(world, 'Sıra 4'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Hazırlık' }));
+    await settle();
+    expect(world.updated).toHaveLength(3);
+    await person().click(
+      world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
+    );
+    await waitFor(
+      () => {
+        expect(world.updated).toHaveLength(6);
+      },
+      { timeout: 3000 },
+    );
+    expect(world.updated.slice(3)).toMatchObject([
+      { itemId: id(21), request: { parentId: id(1), after: id(20) } },
+      { itemId: id(22), request: { parentId: id(1), after: id(21) } },
+      { itemId: id(23), request: { parentId: id(1), after: id(22) } },
+    ]);
+    const order = [...world.main().querySelectorAll('[data-item-row]')]
+      .map((row) => /Sıra \d/.exec(row.textContent)?.[0])
+      .filter((title) => title !== undefined);
+    expect(order).toEqual(['Sıra 1', 'Sıra 2', 'Sıra 3', 'Sıra 4', 'Sıra 5']);
     await leave(world);
   });
 });

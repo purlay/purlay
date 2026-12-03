@@ -29,6 +29,13 @@ const stageTitles = (page: Page): Promise<string[]> =>
     .locator('[data-stage-row] button[aria-expanded]')
     .evaluateAll((buttons) => buttons.map((button) => button.textContent.replace(/\s*\d+$/, '')));
 
+/**
+ * How many Tab presses the walk allows to reach the List's first row. The path is fixed chrome (rail, header, toolbar: about 30
+ * stops) plus one stop for every project the sidebar lists, and the specs share one world and make projects in parallel, so the
+ * sidebar held 33 when it measured 61. The test asserts that the List is reachable by keyboard, not how long the way is.
+ */
+const TABS_TO_THE_LIST = 150;
+
 /** The panel of the item that is open. */
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 
@@ -507,7 +514,7 @@ test.describe('work inside a project', () => {
     };
 
     // The List is one stop: Tab reaches its first row, past the rail, the sidebar, the head and the toolbar.
-    await tabTo(page, stage, 60);
+    await tabTo(page, stage, TABS_TO_THE_LIST);
     await expect(stage).toHaveAttribute('aria-expanded', 'true');
     // ↓ to the task; → opens it, → again goes to its first child; ← back to the parent, ← again closes it.
     await press('ArrowDown', one);

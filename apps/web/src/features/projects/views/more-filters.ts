@@ -16,8 +16,7 @@ import {
 import { isDay } from '../../../ui/calendar-month';
 
 /** The parameters More filters owns, each written or cleared as one. */
-const FILTER_PARAMS = ['status', 'assignee', 'priority', 'type', 'due', 'done'] as const;
-type FilterParam = (typeof FILTER_PARAMS)[number];
+type FilterParam = 'status' | 'assignee' | 'priority' | 'type' | 'due' | 'done';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** An item given to nobody, as the address says it. */

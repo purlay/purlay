@@ -462,7 +462,33 @@ const OverviewDashboard = ({
   const shown = (id: WidgetId): boolean => !hidden.has(id);
 
   const filterBar = (
-    <div data-d="fbar" role="group" aria-label={t('projects.dashboard.filters.label')}>
+    <div
+      data-d="fbar"
+      role="group"
+      aria-label={t('projects.dashboard.filters.label')}
+      // On a phone the bar scrolls sideways, and a browser leaves a control already partly in it where it is: the one the
+      // keyboard reaches is brought whole into view, its ring too (at once under reduced motion).
+      onFocus={(event) => {
+        const bar = event.currentTarget;
+        const control = event.target;
+        if (!(control instanceof HTMLElement) || !control.matches(':focus-visible')) return;
+        const look = getComputedStyle(control);
+        const ring = Math.max(
+          0,
+          parseFloat(look.outlineWidth) + parseFloat(look.outlineOffset) || 0,
+        );
+        const edge = bar.getBoundingClientRect();
+        const box = control.getBoundingClientRect();
+        const past =
+          box.right + ring > edge.right
+            ? box.right + ring - edge.right
+            : box.left - ring < edge.left
+              ? box.left - ring - edge.left
+              : 0;
+        if (past === 0) return;
+        bar.scrollBy({ left: past, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      }}
+    >
       <WorkMenu
         label={t('projects.dashboard.filters.leadMenu')}
         trigger={

@@ -1416,7 +1416,7 @@ test.describe('a filter that keeps nothing gives one card (v1.7 §4)', () => {
   test.use({ reducedMotion: 'reduce' });
   test.describe.configure({ timeout: 240_000 });
 
-  test('in place of the dashboard, under the hero and in the Table, at a desk and on a phone, as the prototype measures it', async ({
+  test('in place of the dashboard, under the hero and in the Table, at a desk and on a phone, as the prototype measures it but for the gap under the hero', async ({
     newcomer,
   }) => {
     const person = await newcomer('nomatch');
@@ -1470,7 +1470,8 @@ test.describe('a filter that keeps nothing gives one card (v1.7 §4)', () => {
         expect(read.widgets, `${where}: no card of zeros`).toBe(0);
         expect(read.hero, `${where}: the hero`).toBe(state === 'under the hero');
         expect(read.table || read.tabs, `${where}: no tabs, no table`).toBe(false);
-        // The prototype: 24 under the filter bar; under the hero the grid's own gap (24 at a desk, 16 on a phone).
+        // 24 under the filter bar, as the prototype. Under the hero the grid's own gap, 24 at a desk and 16 on a phone: the
+        // prototype adds its card margin to the grid's gap there (48 and 40), which no other card does; an owner question.
         expect(read.gap, `${where}: the gap above`).toBe(
           state === 'under the hero' && !desk ? 16 : 24,
         );

@@ -23,6 +23,7 @@ import {
 } from 'react';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
+  filterClauses,
   itemKeyOf,
   type ProjectDetail,
   type ProjectSnapshot,
@@ -95,6 +96,7 @@ import { useToday } from './today';
 import { useNewTitle, useCreateItem } from './item-change';
 import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
+import { filterAddress, filterIn, knownFilter } from './views/more-filters';
 import {
   ONLY_PARAM,
   PROJECT_VIEWS,
@@ -577,6 +579,19 @@ const WorkScreen = ({
   const allItems = snapshot.data?.items;
   const shape = project.data;
   const { user } = useSession();
+  // More filters and the finished hidden, from the address, with only what the project still holds (design §6.34).
+  const filterAsked = useMemo(() => filterIn(search), [search]);
+  const { filter, dropped } = useMemo(
+    () =>
+      shape === undefined
+        ? { filter: filterAsked, dropped: false }
+        : knownFilter(filterAsked, {
+            statuses: new Set(shape.statuses.map((status) => status.id)),
+            types: new Set(shape.types.map((type) => type.id)),
+            people: members === undefined ? null : new Set(members.map((member) => member.user.id)),
+          }),
+    [filterAsked, shape, members],
+  );
   // What the search and the filter leave: the items that match, with every container above them, so the tree still reads.
   const items = useMemo(
     () =>
@@ -585,12 +600,13 @@ const WorkScreen = ({
         : itemsShown(allItems, {
             query,
             only,
+            filter,
             me: user.id,
             today,
             keyOf: (item) => itemKeyOf(shape.key, item.number),
             isWork: (item) => isWork(shape, item),
           }),
-    [allItems, shape, query, only, user.id, today],
+    [allItems, shape, query, only, filter, user.id, today],
   );
   // Counted from the last count on a change, where only the changed rows are weighed again (D-369).
   const overdueKept = useRef<OverdueCount | null>(null);
@@ -790,6 +806,12 @@ const WorkScreen = ({
   const missing = absent && (!noProject || !askable || elsewhere === 'gone');
   const namedView = new URLSearchParams(search).get(VIEW_PARAM);
   const unknownView = namedView !== null && !PROJECT_VIEWS.some((each) => each.id === namedView);
+  // An address kept from before a status, a type or a person left the project is said, and put right.
+  useEffect(() => {
+    if (!dropped) return;
+    show({ tone: 'error', message: t('projects.toolbar.filterDropped') });
+    go(filterAddress(filter), true);
+  }, [dropped, filter, show, t, go]);
   useEffect(() => {
     if (!missing && !unknownView) return;
     if (missing) show({ tone: 'error', message: t('projects.work.itemMissing') });
@@ -886,6 +908,14 @@ const WorkScreen = ({
       onOnly: (next): void => {
         go({ [ONLY_PARAM]: next }, true);
       },
+      hideFinished: filter.hideFinished === true,
+      onHideFinished: (hide): void => {
+        go(filterAddress({ ...filter, hideFinished: hide }), true);
+      },
+      filterCount: (only === null ? 0 : 1) + filterClauses(filter),
+      onClearFilters: (): void => {
+        go({ [ONLY_PARAM]: null, ...filterAddress({}) }, true);
+      },
       grouping,
       onGrouping: (next): void => {
         go({ group: next }, true);
@@ -910,6 +940,7 @@ const WorkScreen = ({
       empty,
       query,
       only,
+      filter,
       overdueCount,
       grouping,
       sort,

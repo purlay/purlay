@@ -7,7 +7,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   WORK_ITEM_DEPTH_MAX,
+  filterClauses,
   itemKeyOf,
+  matchesFilter,
+  type ItemFilter,
   type ProjectDetail,
   type SnapshotItem,
 } from '@purlay/types';
@@ -489,6 +492,8 @@ export const itemsShown = (
   asked: {
     readonly query: string;
     readonly only: Only | null;
+    /** More filters, and the finished hidden (design §6.34); absent or empty, nothing is narrowed by it. */
+    readonly filter?: ItemFilter;
     readonly me: string;
     readonly today: string;
     readonly keyOf: (item: SnapshotItem) => string;
@@ -505,9 +510,12 @@ export const itemsShown = (
       .normalize('NFD')
       .replace(/\p{Mn}/gu, '');
   const words = fold(asked.query.trim());
-  if (words === '' && asked.only === null) return items;
+  const filter = asked.filter ?? {};
+  const filtering = asked.only !== null || filterClauses(filter) > 0;
+  if (words === '' && !filtering) return items;
   const passes = (item: SnapshotItem): boolean => {
-    if (asked.only !== null && !asked.isWork(item)) return false;
+    if (filtering && !asked.isWork(item)) return false;
+    if (!matchesFilter(item, filter)) return false;
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
     if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;

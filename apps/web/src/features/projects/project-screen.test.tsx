@@ -1064,6 +1064,71 @@ describe('the toolbar', () => {
     await leave(world);
   });
 
+  test('Hide finished keeps the finished out, in the address, counted on Filter with any other filter; Show everything lets both go', async () => {
+    const world = await open();
+    await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Hide finished/ }));
+    await settle();
+    expect(world.here()).toContain('done=hide');
+    expect(world.main().querySelector('[data-item-row]')).not.toBeNull();
+    expect(world.main().textContent).not.toContain('Kira sözleşmesi');
+    const filter = within(world.main()).getByRole('button', { name: /^Filter/ });
+    expect(filter.textContent).toBe('FilterHide finished');
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    await person().click(filter);
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Assigned to me/ }));
+    await settle();
+    expect(within(world.main()).getByRole('button', { name: /^Filter/ }).textContent).toBe(
+      'Filter2',
+    );
+    await person().click(within(world.main()).getByRole('button', { name: /^Filter/ }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Show everything' }));
+    await settle();
+    expect(world.here()).not.toContain('done=');
+    expect(world.here()).not.toContain('only=');
+    expect(rowOf(world, 'Kira sözleşmesi')).toBeDefined();
+    await leave(world);
+  });
+
+  test('More filters read from the address narrow the List, and a status the project no longer has is left out and said', async () => {
+    const gone = '0199155c-a3e7-7b7f-8c11-2a4d3f9e1b70';
+    const world = await open({ path: `?status=${DOING},${gone}&priority=none` });
+    await settle();
+    expect(
+      await world.view.findByText(
+        'A filter in the address named a status, a type or a person this project no longer has. It was left out.',
+      ),
+    ).toBeDefined();
+    expect(world.here()).toContain(`status=${DOING}`);
+    expect(world.here()).not.toContain(gone);
+    expect(
+      [...world.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('Tadilat firması seçimi') as unknown as string]);
+    expect(within(world.main()).getByRole('button', { name: /^Filter/ }).textContent).toBe(
+      'Filter2',
+    );
+    await leave(world);
+  });
+
+  test('a search shows what it finds inside a folded stage and a folded parent; cleared, they are folded again', async () => {
+    localStorage.setItem(`purlay.projects.expanded.${PROJECT_ID}`, JSON.stringify([]));
+    const world = await open();
+    expect(world.main().textContent).not.toContain('Açılış daveti');
+    const search = within(world.main()).getByRole('searchbox', { name: 'Search items' });
+    await person().type(search, 'davet');
+    await settle();
+    expect(rowOf(world, 'Açılış daveti')).toBeDefined();
+    expect(rowOf(world, 'Tadilat firması seçimi')).toBeDefined();
+    // The stage keeps its whole progress, counted over everything it holds.
+    expect(stageOf(world, 'Plan').textContent).toContain('1/3 done');
+    await person().type(search, '{Backspace>5/}');
+    await settle();
+    expect(stageOf(world, 'Hazırlık')).toBeDefined();
+    expect(world.main().textContent).not.toContain('Açılış daveti');
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    await leave(world);
+  });
+
   test('on a phone one View options button holds the filter, the grouping and the sort, each still kept in the address (G0a O9)', async () => {
     const world = await open();
     const options = within(world.main()).getByRole('button', { name: 'View options' });

@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'bun:test';
+import { filterAddress, filterIn, knownFilter, type KnownValues } from './more-filters';
+
+const STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b01';
+const GONE_STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b02';
+const TYPE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b03';
+const ADA = '0199155c-8100-7b7f-8c11-2a4d3f9e1b04';
+
+const KNOWN: KnownValues = {
+  statuses: new Set([STATUS]),
+  types: new Set([TYPE]),
+  people: new Set([ADA]),
+};
+
+describe('More filters in the address (design §6.34)', () => {
+  test('nothing asked is no filter', () => {
+    expect(filterIn('')).toEqual({});
+    expect(filterIn('?view=board&sort=due')).toEqual({});
+  });
+
+  test('every clause read from the address, and written back the same', () => {
+    const search = `?status=${STATUS},${GONE_STATUS}&assignee=${ADA},none&priority=urgent,high&type=${TYPE}&due=between:2026-12-01..2026-12-20&done=hide`;
+    const filter = filterIn(search);
+    expect(filter).toEqual({
+      statuses: [STATUS, GONE_STATUS],
+      assignees: [ADA, null],
+      priorities: ['urgent', 'high'],
+      types: [TYPE],
+      due: { kind: 'between', from: '2026-12-01', to: '2026-12-20' },
+      hideFinished: true,
+    });
+    const written = filterAddress(filter);
+    const params = new URLSearchParams();
+    for (const [name, value] of Object.entries(written))
+      if (value !== null) params.set(name, value);
+    expect(filterIn(`?${params.toString()}`)).toEqual(filter);
+  });
+
+  test('due before a day, and with none', () => {
+    expect(filterIn('?due=before:2026-12-10').due).toEqual({ kind: 'before', day: '2026-12-10' });
+    expect(filterIn('?due=none').due).toEqual({ kind: 'none' });
+  });
+
+  test('what is not a value of its clause is not read: a day that does not exist, a priority there is not, a range back to front', () => {
+    expect(filterIn('?due=before:2026-02-30')).toEqual({});
+    expect(filterIn('?due=between:2026-12-20..2026-12-01')).toEqual({});
+    expect(filterIn('?priority=critical,high')).toEqual({ priorities: ['high'] });
+    expect(filterIn('?done=show')).toEqual({});
+    expect(filterIn('?status=not-an-id')).toEqual({});
+  });
+
+  test('an empty filter clears every parameter it owns', () => {
+    expect(filterAddress({})).toEqual({
+      status: null,
+      assignee: null,
+      priority: null,
+      type: null,
+      due: null,
+      done: null,
+    });
+  });
+
+  test('a status, a type or a person the project no longer has is dropped, and said', () => {
+    const whole = filterIn(`?status=${STATUS}&assignee=${ADA},none&type=${TYPE}`);
+    expect(knownFilter(whole, KNOWN)).toEqual({ filter: whole, dropped: false });
+    const partly = knownFilter(filterIn(`?status=${STATUS},${GONE_STATUS}`), KNOWN);
+    expect(partly).toEqual({ filter: { statuses: [STATUS] }, dropped: true });
+    const gone = knownFilter(filterIn(`?status=${GONE_STATUS}&type=${TYPE}`), KNOWN);
+    expect(gone).toEqual({ filter: { types: [TYPE] }, dropped: true });
+    const nobody = knownFilter(filterIn('?assignee=0199155c-8100-7b7f-8c11-2a4d3f9e1b99'), KNOWN);
+    expect(nobody).toEqual({ filter: {}, dropped: true });
+  });
+
+  test('the people are not judged before they are read', () => {
+    const asked = filterIn('?assignee=0199155c-8100-7b7f-8c11-2a4d3f9e1b99');
+    expect(knownFilter(asked, { ...KNOWN, people: null })).toEqual({
+      filter: asked,
+      dropped: false,
+    });
+  });
+});

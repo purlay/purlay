@@ -9,7 +9,8 @@
 import { memo, useMemo, useRef } from 'react';
 import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { PlainKey } from '../../i18n/types';
+import type { Formatters } from '../../i18n/format';
+import type { PlainKey, Translate } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
@@ -353,6 +354,13 @@ export interface Toolbar {
   readonly only: 'mine' | 'overdue' | null;
   readonly overdueCount: number;
   readonly onOnly: (only: 'mine' | 'overdue' | null) => void;
+  /** Whether the finished items are hidden (the address's `done=hide`), which a stand-up of hundreds of rows asks for. */
+  readonly hideFinished: boolean;
+  readonly onHideFinished: (hide: boolean) => void;
+  /** How many filters hold, `only` and the finished hidden among them: what the Filter button counts (design §6.34). */
+  readonly filterCount: number;
+  /** Takes every filter away: `only`, the finished hidden and More filters' clauses. */
+  readonly onClearFilters: () => void;
   readonly grouping: TreeGrouping | null;
   readonly onGrouping: (grouping: TreeGrouping | null) => void;
   readonly sort: TreeSort;
@@ -407,6 +415,23 @@ const groupWord = (grouping: TreeGrouping | null, staged: boolean): PlainKey =>
  * The views' bar (memoised): drawn again when what it shows changes, never for a change of an item that leaves its toolbar
  * as it was, as a status change does (D-369: its three menus and its tips were drawn again for every status change).
  */
+/**
+ * What the Filter button says beside its name: the one filter that holds, in its words, or how many hold when there are more
+ * (design §6.34: counted on the Filter button).
+ */
+const filterWord = (
+  toolbar: Pick<Toolbar, 'only' | 'hideFinished' | 'filterCount'>,
+  t: Translate,
+  format: Formatters,
+): string => {
+  if (toolbar.filterCount > 1) return format.number(toolbar.filterCount);
+  if (toolbar.only !== null)
+    return t(toolbar.only === 'mine' ? 'projects.toolbar.mine' : 'projects.toolbar.overdue');
+  return toolbar.hideFinished
+    ? t('projects.toolbar.hideFinished')
+    : format.number(toolbar.filterCount);
+};
+
 export const ViewRow = memo(function ViewRow({
   toolbar,
   onView,
@@ -438,13 +463,23 @@ export const ViewRow = memo(function ViewRow({
       >
         {t('projects.toolbar.overdue')}
       </WorkMenuChoice>
-      {toolbar.only === null ? null : (
+      <WorkMenuSeparator />
+      <WorkMenuChoice
+        checked={toolbar.hideFinished}
+        mark={<WorkGlyph name="eye-off" className="text-ink-tertiary" />}
+        onSelect={() => {
+          toolbar.onHideFinished(!toolbar.hideFinished);
+        }}
+      >
+        {t('projects.toolbar.hideFinished')}
+      </WorkMenuChoice>
+      {toolbar.filterCount === 0 ? null : (
         <>
           <WorkMenuSeparator />
           <WorkMenuItem
             glyph="close"
             onSelect={() => {
-              toolbar.onOnly(null);
+              toolbar.onClearFilters();
             }}
           >
             {t('projects.toolbar.clearFilter')}
@@ -557,16 +592,12 @@ export const ViewRow = memo(function ViewRow({
               <WorkButton
                 glyph="filter"
                 className="max-phone:hidden"
-                aria-pressed={toolbar.only !== null}
+                aria-pressed={toolbar.filterCount > 0}
               >
                 {t('projects.toolbar.filter')}
-                {toolbar.only === null ? null : (
+                {toolbar.filterCount === 0 ? null : (
                   <span className="font-normal text-ink-tertiary">
-                    {t(
-                      toolbar.only === 'mine'
-                        ? 'projects.toolbar.mine'
-                        : 'projects.toolbar.overdue',
-                    )}
+                    {filterWord(toolbar, t, format)}
                   </span>
                 )}
               </WorkButton>
@@ -625,7 +656,7 @@ export const ViewRow = memo(function ViewRow({
               <WorkButton
                 glyph="filter"
                 aria-label={t('projects.toolbar.viewOptions')}
-                aria-pressed={toolbar.only !== null}
+                aria-pressed={toolbar.filterCount > 0}
                 className="w-10 px-0 phone:hidden aria-pressed:border-accent aria-pressed:text-accent-text"
               >
                 {null}

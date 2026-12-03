@@ -2309,6 +2309,9 @@ export const en = {
   'projects.toolbar.mine': 'Assigned to me',
   'projects.toolbar.overdue': 'Overdue',
   'projects.toolbar.clearFilter': 'Show everything',
+  'projects.toolbar.hideFinished': 'Hide finished',
+  'projects.toolbar.filterDropped':
+    'A filter in the address named a status, a type or a person this project no longer has. It was left out.',
   'projects.toolbar.group': 'Group',
   'projects.toolbar.groupLabel': 'Group by',
   'projects.toolbar.groupStage': 'Stage',
@@ -2608,11 +2611,11 @@ export const en = {
   'projects.newProject.dueBeforeStart': 'Due must be on or after the start date.',
   'projects.template.simple-list': 'Simple list',
   'projects.template.simple-list.about': 'One list of things to do, open or done.',
+  'projects.template.blank': 'Blank',
+  'projects.template.blank.about': 'Four statuses and nothing else.',
   'projects.template.software-team': 'Software team',
   'projects.template.software-team.about':
     'Epics and milestones over tasks and bugs, from backlog to done.',
-  'projects.template.blank': 'Blank',
-  'projects.template.blank.about': 'Four statuses and nothing else.',
   'projects.template.staged-delivery': 'Staged delivery',
   'projects.template.staged-delivery.about':
     'Five dated stages from plan to handover, each closed by the lead.',
@@ -2636,11 +2639,11 @@ export const en = {
     one: 'Creates {count} status:',
     other: 'Creates {count} statuses:',
   },
+  'projects.template.blank.preview':
+    'Creates an empty project with To do, In progress, In review and Done.',
   'projects.template.simple-list.preview': 'Creates an empty list with To do and Done.',
   'projects.template.staged-delivery.stage1': 'Plan',
   'projects.template.staged-delivery.stage2': 'Prepare',
-  'projects.template.blank.preview':
-    'Creates an empty project with To do, In progress, In review and Done.',
   'projects.template.staged-delivery.stage3': 'Trial',
   'projects.template.staged-delivery.stage4': 'Approval',
   'projects.template.staged-delivery.stage5': 'Handover',

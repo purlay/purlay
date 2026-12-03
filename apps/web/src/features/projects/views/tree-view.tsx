@@ -61,6 +61,7 @@ import {
   type Drawn,
   type Line,
 } from './tree-lines';
+import { useRevealed } from './revealed';
 import { COL, NO_ITEMS, RowBody, type RowContext } from './tree-row';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
@@ -115,10 +116,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         : stageProgress(work.project, work.allItems),
     [work.items, work.allItems, work.project],
   );
-  const { expanded, toggle } = useExpanded(work.project.id, () =>
+  const stored = useExpanded(work.project.id, () =>
     work.items.length > OPEN_AT_FIRST_UP_TO
       ? []
       : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
+  );
+  // While a search or a filter narrows the List, what it found is shown inside folded branches too.
+  const { expanded, toggle } = useRevealed(
+    stored,
+    tree,
+    work.allItems !== undefined && work.items !== work.allItems,
   );
   // The rows, drawn again only from what they are drawn from: an item opened in the panel or a note beside another row leaves
   // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not

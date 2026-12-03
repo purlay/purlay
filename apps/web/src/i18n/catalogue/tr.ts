@@ -2274,6 +2274,9 @@ export const tr = {
   'projects.toolbar.mine': 'Bana atananlar',
   'projects.toolbar.overdue': 'Gecikmiş',
   'projects.toolbar.clearFilter': 'Tümünü göster',
+  'projects.toolbar.hideFinished': 'Bitti olanları gizle',
+  'projects.toolbar.filterDropped':
+    'Adresteki bir filtre bu projede artık olmayan bir durumu, türü ya da kişiyi gösteriyordu. Çıkarıldı.',
   'projects.toolbar.group': 'Grupla',
   'projects.toolbar.groupLabel': 'Gruplama',
   'projects.toolbar.groupStage': 'Aşama',
@@ -2566,11 +2569,11 @@ export const tr = {
   'projects.newProject.dueBeforeStart': 'Son tarih, başlangıçla aynı gün ya da ondan sonra olmalı.',
   'projects.template.simple-list': 'Basit liste',
   'projects.template.simple-list.about': 'Yapılacakların tek listesi: açık ya da bitti.',
+  'projects.template.blank': 'Boş',
+  'projects.template.blank.about': 'Dört durum, başka hiçbir şey.',
   'projects.template.software-team': 'Yazılım ekibi',
   'projects.template.software-team.about':
     'Görevler ve hatalar üstünde epikler ve kilometre taşları; bekleme listesinden bitene.',
-  'projects.template.blank': 'Boş',
-  'projects.template.blank.about': 'Dört durum, başka hiçbir şey.',
   'projects.template.staged-delivery': 'Aşamalı teslim',
   'projects.template.staged-delivery.about':
     'Planlamadan teslime tarihli beş aşama; her birini sorumlu kapatır.',
@@ -2589,11 +2592,11 @@ export const tr = {
     'Aşama tarihleri başlangıçtan sayılır: 2., 6., 10., 12. ve 14. hafta.',
   'projects.template.creates.stages': { other: '{count} aşama oluşturur:' },
   'projects.template.creates.statuses': { other: '{count} durum oluşturur:' },
+  'projects.template.blank.preview':
+    'Yapılacak, Sürüyor, İncelemede ve Bitti durumlarıyla boş bir proje oluşturur.',
   'projects.template.simple-list.preview':
     'Yapılacak ve Bitti durumlarıyla boş bir liste oluşturur.',
   'projects.template.staged-delivery.stage1': 'Planlama',
-  'projects.template.blank.preview':
-    'Yapılacak, Sürüyor, İncelemede ve Bitti durumlarıyla boş bir proje oluşturur.',
   'projects.template.staged-delivery.stage2': 'Hazırlık',
   'projects.template.staged-delivery.stage3': 'Deneme',
   'projects.template.staged-delivery.stage4': 'Onay',

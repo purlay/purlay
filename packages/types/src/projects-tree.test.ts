@@ -507,7 +507,7 @@ describe('More filters: every field of an item, pure (design §6.34)', () => {
         statusId: at % 3 === 0 ? 'status-done' : 'status-to-do',
         state: at % 3 === 0 ? 'done' : 'open',
         assigneeId: at % 2 === 0 ? ADA : BOB,
-        priority: (['none', 'low', 'medium', 'high', 'urgent'] as const)[at % 5],
+        priority: (['none', 'low', 'medium', 'high', 'urgent'] as const)[at % 5] ?? 'none',
         dueOn: at % 7 === 0 ? null : `2026-12-${String((at % 28) + 1).padStart(2, '0')}`,
       }),
     );

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
-import type { ProjectDetail, SnapshotItem } from '@purlay/types';
+import type { ItemFilter, ProjectDetail, SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import {
   allowedParents,
@@ -219,7 +219,7 @@ describe('a refusal in words', () => {
 describe('what the search and the filter leave', () => {
   const keyed = (each: SnapshotItem): string => `IZM-${String(each.number)}`;
   const shown = (
-    over: Partial<{ query: string; only: 'mine' | 'overdue' | null }>,
+    over: Partial<{ query: string; only: 'mine' | 'overdue' | null; filter: ItemFilter }>,
     list: readonly SnapshotItem[] = items,
   ): string[] =>
     itemsShown(list, {
@@ -270,6 +270,28 @@ describe('what the search and the filter leave', () => {
     ];
     expect(shown({ only: 'mine' }, list)).toEqual(['stage-a', 'task-1']);
     expect(shown({ only: 'overdue' }, list)).toEqual(['stage-a', 'task-2']);
+  });
+
+  test('More filters and the finished hidden: the work that passes, with its containers; a search inside them too', () => {
+    const list = [
+      item('stage-a', null, 1),
+      item('task-1', 'stage-a', 2, { priority: 'urgent', title: 'Kira' }),
+      item('sub-1', 'task-1', 3, { state: 'done', title: 'Kira ödendi' }),
+      item('task-2', 'stage-a', 2, { state: 'done', priority: 'urgent' }),
+      item('stage-b', null, 1, { state: 'done' }),
+      item('task-3', 'stage-b', 2, { state: 'done' }),
+    ];
+    expect(shown({ filter: { hideFinished: true } }, list)).toEqual(['stage-a', 'task-1']);
+    expect(shown({ filter: { priorities: ['urgent'] } }, list)).toEqual([
+      'stage-a',
+      'task-1',
+      'task-2',
+    ]);
+    expect(shown({ query: 'kira', filter: { hideFinished: true } }, list)).toEqual([
+      'stage-a',
+      'task-1',
+    ]);
+    expect(shown({ only: 'mine', filter: { hideFinished: true } }, list)).toEqual([]);
   });
 
   test('a stage is never what a filter finds: an overdue stage with no overdue task in it is not shown', () => {

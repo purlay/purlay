@@ -558,7 +558,8 @@ test.describe('at a phone’s width', () => {
         await page.keyboard.press(key);
         const away = await page.evaluate(() => {
           const focused = document.activeElement;
-          if (focused === null || focused.closest('[data-item-panel]') !== null) return null;
+          if (focused === null) return null;
+          if (focused.closest('[data-item-panel]') !== null) return null;
           return `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent.trim().slice(0, 40)}`;
         });
         if (away !== null) outside.push(away);

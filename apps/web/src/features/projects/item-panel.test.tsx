@@ -1134,9 +1134,7 @@ describe('a comment being written (r2 M2)', () => {
     forgetCommentDrafts();
   });
   const OTHER: SnapshotItem = { ...ROW, id: id(15), number: 15, title: 'Kira sözleşmesi' };
-  const commentOf = async (
-    view: Awaited<ReturnType<typeof renderApp>>,
-  ): Promise<HTMLTextAreaElement> =>
+  const commentOf = (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLTextAreaElement> =>
     within(panelOf(view)).findByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' });
 
   test('Escape leaves a box that holds words, not the panel, focus staying in it; the next Escape closes it', async () => {

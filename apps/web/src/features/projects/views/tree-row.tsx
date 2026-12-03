@@ -10,7 +10,8 @@ import { useSnapshotRow } from '../project-store';
 import { PriorityMark, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
+import { AssignToMeEntry, CopyLinkEntry, DeleteEntry, OpenEntry } from '../parts/item-menu';
+import { WorkMenu, WorkMenuSeparator } from '../parts/work-menu';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
@@ -331,46 +332,32 @@ export const RowBody = memo(function RowBody({
                 />
               }
             >
-              <WorkMenuItem
-                glyph="arrow-right"
-                shortcut="↵"
+              <OpenEntry
                 onSelect={() => {
                   actions.open(item.id);
                 }}
-              >
-                {t('projects.list.open')}
-              </WorkMenuItem>
+              />
               {!work.rights.edit ? null : (
-                <WorkMenuItem
-                  glyph="user"
+                <AssignToMeEntry
                   disabled={item.assigneeId === ctx.me}
                   onSelect={() => {
                     actions.change(item, { assigneeId: ctx.me }, { assigneeId: ctx.me });
                   }}
-                >
-                  {t('projects.list.assignMe')}
-                </WorkMenuItem>
+                />
               )}
-              <WorkMenuItem
-                glyph="link"
+              <CopyLinkEntry
                 onSelect={() => {
                   ctx.copyLink(item);
                 }}
-              >
-                {t('projects.list.copyLink')}
-              </WorkMenuItem>
+              />
               {!work.rights.edit ? null : (
                 <>
                   <WorkMenuSeparator />
-                  <WorkMenuItem
-                    glyph="trash"
-                    danger
+                  <DeleteEntry
                     onSelect={() => {
                       ctx.askDelete(item.id);
                     }}
-                  >
-                    {t('projects.list.delete')}
-                  </WorkMenuItem>
+                  />
                 </>
               )}
             </WorkMenu>

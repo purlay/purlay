@@ -11,27 +11,20 @@ import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { itemKeyOf } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { projectItemHref } from '../../../router/project-addresses';
 import { cn } from '../../../ui/cn';
 import { layoutMotion, playFlip } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { useWorkToast, useWorkCopier } from '../parts/work-toast';
+import { useWorkToast } from '../parts/work-toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
-import { useWorkspace } from '../../shell/workspace';
 import { useDensity } from '../parts/density';
 import { BoardCard, type CardFacts } from '../parts/board-card';
 import { StatusGlyph, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import {
-  WorkMenu,
-  WorkMenuChoice,
-  WorkMenuItem,
-  WorkMenuLabel,
-  WorkMenuSeparator,
-} from '../parts/work-menu';
+import { CopyLinkEntry, OpenEntry, useCopyItemLink } from '../parts/item-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import { currentStageOf, isContainer } from '../project-work';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
@@ -129,8 +122,7 @@ const CardMenu = ({
   readonly onMove: (to: ProjectStatus) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const copy = useWorkCopier();
+  const copyLink = useCopyItemLink(work.project.id);
   return (
     <WorkMenu
       align="end"
@@ -151,29 +143,16 @@ const CardMenu = ({
         />
       }
     >
-      <WorkMenuItem
-        glyph="arrow-right"
-        shortcut="↵"
+      <OpenEntry
         onSelect={() => {
           onOpen(item.id);
         }}
-      >
-        {t('projects.board.open')}
-      </WorkMenuItem>
-      <WorkMenuItem
-        glyph="link"
+      />
+      <CopyLinkEntry
         onSelect={() => {
-          copy(
-            new URL(
-              projectItemHref(workspace.slug, work.project.id, item.id),
-              window.location.origin,
-            ).href,
-            t('rowMenu.linkCopied'),
-          );
+          copyLink(item.id);
         }}
-      >
-        {t('rowMenu.copyLink')}
-      </WorkMenuItem>
+      />
       {!work.rights.edit ? null : <WorkMenuSeparator />}
       {!work.rights.edit ? null : <WorkMenuLabel>{t('projects.board.moveTo')}</WorkMenuLabel>}
       {(work.rights.edit ? work.project.statuses : []).map((status, index) => {

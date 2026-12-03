@@ -20,11 +20,11 @@ import { buildTree, itemKeyOf, type ItemTree, type SnapshotItem, updateTree } fr
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { href } from '../../../router/routes';
 import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { useWorkToast, useWorkCopier } from '../parts/work-toast';
+import { useCopyItemLink } from '../parts/item-menu';
+import { useWorkToast } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
@@ -75,7 +75,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const client = useQueryClient();
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
-  const copy = useWorkCopier();
+  const copyLink = useCopyItemLink(work.project.id);
   const reduced = useReducedMotion();
   const density = useDensity();
   const phone = usePhone();
@@ -287,11 +287,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     measure();
     toggle(line.item.id, to);
   };
-  const linkOf = (item: SnapshotItem): string =>
-    new URL(
-      `${href('project', { slug: workspace.slug, projectId: work.project.id })}?item=${encodeURIComponent(item.id)}`,
-      window.location.origin,
-    ).href;
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
   // A stage reopened starts again at the first open status, as a new item does.
   const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
@@ -443,8 +438,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data
   // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
   // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
-  const latest = useRef({ choose, open, measure, copy, linkOf, t, work });
-  latest.current = { choose, open, measure, copy, linkOf, t, work };
+  const latest = useRef({ choose, open, measure, copyLink, work });
+  latest.current = { choose, open, measure, copyLink, work };
   const stageLatest = useRef({ open, reopen, measure, toggle });
   stageLatest.current = { open, reopen, measure, toggle };
   const stageActions = useMemo(
@@ -493,10 +488,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         latest.current.measure();
       },
       copyLink: (item): void => {
-        latest.current.copy(
-          latest.current.linkOf(item),
-          latest.current.t('projects.head.linkCopied'),
-        );
+        latest.current.copyLink(item.id);
       },
       keyOf: (item) => itemKeyOf(rowWork.project.key, item.number),
       askDelete: (id): void => {

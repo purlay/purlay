@@ -2446,7 +2446,6 @@ export const en = {
   'projects.board.addPlaceholder': 'Item title, then Enter',
   'projects.board.addFailed': 'The item couldn’t be added.',
   'projects.board.cardMenu': 'More for {key}',
-  'projects.board.open': 'Open',
   'projects.board.moveTo': 'Move to',
   'projects.board.subDone': {
     one: '{done} of {count} sub-item done',
@@ -2484,8 +2483,6 @@ export const en = {
     other:
       '“{title}” and the {count} items under it are deleted for everybody and cannot be brought back.',
   },
-  'projects.panel.copyLink': 'Copy link',
-  'projects.panel.linkCopied': 'Link copied',
   'projects.panel.more': 'More',
   'projects.panel.assignee': 'Assignee',
   'projects.panel.estimate': 'Estimate',

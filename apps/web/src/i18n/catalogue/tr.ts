@@ -2405,7 +2405,6 @@ export const tr = {
   'projects.board.addPlaceholder': 'İşin başlığı, sonra Enter',
   'projects.board.addFailed': 'İş eklenemedi.',
   'projects.board.cardMenu': '{key} için diğer işlemler',
-  'projects.board.open': 'Aç',
   'projects.board.moveTo': 'Şuraya taşı',
   'projects.board.subDone': { other: '{count} alt işin {done} tanesi bitti' },
   'projects.board.comments': { other: '{count} yorum' },
@@ -2438,8 +2437,6 @@ export const tr = {
   'projects.panel.deleteBranch': {
     other: '“{title}” ve altındaki {count} iş herkes için silinir; geri getirilemez.',
   },
-  'projects.panel.copyLink': 'Bağlantıyı kopyala',
-  'projects.panel.linkCopied': 'Bağlantı kopyalandı',
   'projects.panel.more': 'Diğer',
   'projects.panel.assignee': 'Atanan kişi',
   'projects.panel.estimate': 'Tahmin',

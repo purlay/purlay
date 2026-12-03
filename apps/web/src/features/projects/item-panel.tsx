@@ -25,12 +25,11 @@ import { codeOf, failureKey } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
-import { projectItemHref } from '../../router/project-addresses';
 import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { useWorkToast, useWorkCopier } from './parts/work-toast';
+import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
@@ -70,6 +69,7 @@ import {
 import { PersonPicker } from './parts/person-picker';
 import type { ProjectWork, WorkActions } from './views/project-views';
 import { WorkConfirmDialog } from './parts/work-dialog';
+import { CopyLinkEntry, DeleteEntry, useCopyItemLink } from './parts/item-menu';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
 import {
   ChangedChip,
@@ -191,7 +191,6 @@ const ItemPanel = ({
   const canEdit = useCanEditProjects() && work.project.archivedAt === null;
   const canDelete = useCanDelete();
   const { user } = useSession();
-  const copy = useWorkCopier();
   const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
@@ -795,12 +794,9 @@ const ItemPanel = ({
       });
     });
   };
+  const copyLink = useCopyItemLink(work.project.id);
   const link = (): void => {
-    copy(
-      new URL(projectItemHref(workspace.slug, work.project.id, itemId), window.location.origin)
-        .href,
-      t('projects.panel.linkCopied'),
-    );
+    copyLink(itemId);
   };
 
   return (
@@ -871,7 +867,7 @@ const ItemPanel = ({
         <span className="flex-1" />
         {/* Following is a read (a guest follows too), but nothing of an archived project is followed (D-371). */}
         {row !== undefined && work.project.archivedAt === null && <FollowButton itemId={row.id} />}
-        <WorkIconButton glyph="link" label={t('projects.panel.copyLink')} onClick={link} />
+        <WorkIconButton glyph="link" label={t('projects.list.copyLink')} onClick={link} />
         {row !== undefined && (
           <PlacePicker
             label={t('projects.panel.moveUnder')}
@@ -891,9 +887,7 @@ const ItemPanel = ({
                 label={t('projects.panel.more')}
                 trigger={<WorkIconButton glyph="more" label={t('projects.panel.more')} />}
               >
-                <WorkMenuItem glyph="link" onSelect={link}>
-                  {t('projects.panel.copyLink')}
-                </WorkMenuItem>
+                <CopyLinkEntry onSelect={link} />
                 {canEdit && <WorkMenuSeparator />}
                 {canEdit && parents.length > 0 && (
                   <WorkMenuItem
@@ -926,15 +920,11 @@ const ItemPanel = ({
                 {canEdit && full.data !== undefined && canDelete(full.data) && (
                   <>
                     <WorkMenuSeparator />
-                    <WorkMenuItem
-                      glyph="trash"
-                      danger
+                    <DeleteEntry
                       onSelect={() => {
                         setAsking(true);
                       }}
-                    >
-                      {t('projects.items.delete')}
-                    </WorkMenuItem>
+                    />
                   </>
                 )}
               </WorkMenu>

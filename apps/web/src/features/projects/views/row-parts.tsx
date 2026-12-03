@@ -2,7 +2,7 @@
  * What a project's views draw alike (D-366): a type's glyph, the status pill whose menu moves an item between statuses, the
  * assignee's face, and a row's height read from its token, since a window's arithmetic needs it in pixels.
  */
-import { startTransition, useMemo, useState } from 'react';
+import { startTransition, useMemo, useRef, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -67,13 +67,46 @@ export const StatusMenu = ({
       setOpen(false);
     });
   };
+  // The status the menu was left on, held while it closes: the row draws the chosen status at once, and the menu's choices,
+  // which are leaving, are not drawn again with it (D-369's budget).
+  const [leaving, setLeaving] = useState<string | null>(null);
   const look = lookOf(work, item.statusId);
   const choose = (statusId: string): void => {
     const chosen = work.project.statuses.find((each) => each.id === statusId);
     if (chosen === undefined || chosen.id === item.statusId) return;
+    setLeaving(item.statusId);
     onBeforeChange?.();
     work.change(item, { statusId, state: chosen.category }, { status: statusId });
   };
+  const chooseNow = useRef(choose);
+  chooseNow.current = choose;
+  const checkedId = leaving ?? item.statusId;
+  const statuses = work.project.statuses;
+  const choices = useMemo(
+    () => (
+      <>
+        <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
+        {statuses.map((each, at) => (
+          <WorkMenuChoice
+            key={each.id}
+            checked={each.id === checkedId}
+            shortcut={String(at + 1)}
+            mark={
+              <span className={DOT_TEXT[hueOfTone(each.tone)]}>
+                <StatusGlyph shape={each.glyph} size="sm" />
+              </span>
+            }
+            onSelect={() => {
+              chooseNow.current(each.id);
+            }}
+          >
+            {each.name}
+          </WorkMenuChoice>
+        ))}
+      </>
+    ),
+    [checkedId, statuses, t],
+  );
   // One who may change nothing here sees the status as a pill, not a menu.
   if (!work.rights.edit)
     return (
@@ -87,8 +120,10 @@ export const StatusMenu = ({
       align="start"
       open={open}
       onOpenChange={(next) => {
-        if (next) setOpen(true);
-        else close();
+        if (next) {
+          setLeaving(null);
+          setOpen(true);
+        } else close();
       }}
       // Not modal: a modal menu locks the page's scroll and pointer on the body, and lifting that as it closes restyles the
       // whole page in the same task as the change it carries (measured at 5 000 items, D-366's budget). The menu still
@@ -125,24 +160,7 @@ export const StatusMenu = ({
         </button>
       }
     >
-      <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
-      {work.project.statuses.map((each, at) => (
-        <WorkMenuChoice
-          key={each.id}
-          checked={each.id === item.statusId}
-          shortcut={String(at + 1)}
-          mark={
-            <span className={DOT_TEXT[hueOfTone(each.tone)]}>
-              <StatusGlyph shape={each.glyph} size="sm" />
-            </span>
-          }
-          onSelect={() => {
-            choose(each.id);
-          }}
-        >
-          {each.name}
-        </WorkMenuChoice>
-      ))}
+      {choices}
     </WorkMenu>
   );
 };

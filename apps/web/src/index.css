@@ -3466,6 +3466,15 @@
       height: auto;
       min-height: var(--dash-cell);
     }
+    /* A compact card beside a taller one (Retry wrapped under its message in Turkish): its error box takes the height. */
+    & [data-d~='w'][data-d~='w-mini'] {
+      display: flex;
+      flex-direction: column;
+    }
+    & [data-d~='w-mini'] > [data-d~='lerr'] {
+      flex: 1 1 auto;
+      align-content: center;
+    }
   }
   & [data-d~='w'] {
     padding: var(--space-4) var(--space-6) var(--space-5);

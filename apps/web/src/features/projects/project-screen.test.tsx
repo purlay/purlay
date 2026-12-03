@@ -1117,6 +1117,48 @@ describe('a status change, and what it moves besides its row', () => {
     await leave(filtered);
   });
 
+  test('shown before the server answers, it moves the head’s progress, the overdue count, its stage and a folded parent', async () => {
+    const late = ITEMS.map((each) => (each.id === id(5) ? { ...each, dueOn: '2026-11-21' } : each));
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    // The server never answers: what is seen is the change shown at once, worked out from the row it told.
+    const world = await open({
+      items: late,
+      over: { updateWorkItem: () => new Promise<never>(() => undefined) },
+    });
+    const progress = (): string | null =>
+      within(world.main())
+        .getByRole('progressbar', { name: 'Progress' })
+        .getAttribute('aria-valuenow');
+    expect(progress()).toBe('25');
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('1 overdue below');
+    await statusTo(world, 'Raf montajı', /Done/);
+    expect(progress()).toBe('50');
+    expect(stageOf(world, 'Hazırlık').textContent).toContain('1/1 done');
+    await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
+    expect((await world.view.findByRole('menuitemradio', { name: /Overdue/ })).textContent).toBe(
+      'Overdue2',
+    );
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await settle();
+    // The folded parent's late sub-item, done from its own panel: the parent says nothing is late below it.
+    await person().click(
+      within(rowOf(world, 'Tadilat firması seçimi')).getByRole('button', {
+        name: 'Show what is under Tadilat firması seçimi',
+      }),
+    );
+    await statusTo(world, 'Açılış daveti', /Done/);
+    await person().click(
+      within(rowOf(world, 'Tadilat firması seçimi')).getByRole('button', {
+        name: 'Hide what is under Tadilat firması seçimi',
+      }),
+    );
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).not.toContain('overdue below');
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain('1/1');
+    expect(stageOf(world, 'Plan').textContent).toContain('2/3 done');
+    expect(progress()).toBe('75');
+    await leave(world);
+  });
+
   test('grouped by status, a row changed moves to its new status’s group', async () => {
     const world = await open({ path: '?group=status' });
     await statusTo(world, 'Raf montajı', /Done/);

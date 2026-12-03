@@ -330,6 +330,32 @@ describe('what counts as work (tasks and sub-tasks, never a container)', () => {
     expect(overdueCountOf(first, project, izmir.toReversed(), '2026-12-01').count).toBe(2);
   });
 
+  test('the overdue count from the rows a patch told is the count made whole', () => {
+    const first = overdueCountOf(null, project, izmir, '2026-12-01');
+    const late = izmir.findIndex(
+      (each) =>
+        each.state === 'open' &&
+        each.dueOn !== null &&
+        each.dueOn < '2026-12-01' &&
+        isWork(project, each),
+    );
+    const was = izmir[late]!;
+    for (const now of [
+      { ...was, state: 'done' as const },
+      { ...was, dueOn: '2027-01-01' },
+      { ...was, title: 'Yeni ad' },
+    ]) {
+      const next = izmir.with(late, now);
+      const told = overdueCountOf(first, project, next, '2026-12-01', [{ was, now }]);
+      expect(told.count).toBe(overdueWork(project, next, '2026-12-01'));
+    }
+    // Told rows of another day are not trusted: counted whole.
+    const next = izmir.with(late, { ...was, state: 'done' });
+    expect(
+      overdueCountOf(first, project, next, '2027-06-01', [{ was, now: next[late]! }]).count,
+    ).toBe(overdueWork(project, next, '2027-06-01'));
+  });
+
   test('a stage’s progress counts every task and sub-task under it, whatever the List shows', () => {
     const progress = stageProgress(project, izmir);
     expect(progress.get('stage-a')).toEqual({ total: 3, done: 1, share: 33 });

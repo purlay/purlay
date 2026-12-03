@@ -3,9 +3,9 @@
  * line while it is open; the items in no stage under a heading of their own; and, grouped, a heading per status with its work.
  */
 import { describe, expect, test } from 'bun:test';
-import { buildTree, type ProjectDetail, type SnapshotItem } from '@purlay/types';
+import { buildTree, updateTree, type ProjectDetail, type SnapshotItem } from '@purlay/types';
 import type { ProjectWork } from './project-views';
-import { inPlanOrder, keyOfLine, linesOf, stageCount, type Line } from './tree-lines';
+import { inPlanOrder, keyOfLine, linesOf, patchedLines, stageCount, type Line } from './tree-lines';
 
 const STAGE = 'type-stage';
 const TASK = 'type-task';
@@ -164,6 +164,73 @@ describe('the List ungrouped', () => {
       words: 'Kapatılamadı',
       more: 'Önce bitirin',
     });
+  });
+});
+
+describe('the List after a change that moves nothing', () => {
+  test('the rows a patch told give the same lines as the List drawn anew', () => {
+    const late = items.map((each) =>
+      each.id === 'sub-1'
+        ? { ...each, state: 'open' as const, statusId: 'todo', dueOn: '2026-11-01' }
+        : each,
+    );
+    const lateTree = buildTree(late, 'created', compare);
+    const lines = linesOf(
+      workOf(late),
+      ungrouped,
+      lateTree,
+      new Set(['stage-a']),
+      compare,
+      words,
+      true,
+      'me',
+    );
+    const index = new Map(
+      lines.flatMap((line, at) =>
+        line.kind === 'item' || line.kind === 'stage' ? [[line.item.id, at] as const] : [],
+      ),
+    );
+    const drawn = {
+      tree: lateTree,
+      items: late,
+      expanded: new Set(['stage-a']),
+      shape: [],
+      lines,
+      index,
+    };
+    const at = late.findIndex((each) => each.id === 'sub-1');
+    const was = late[at]!;
+    for (const now of [
+      { ...was, state: 'done' as const, statusId: 'done' },
+      { ...was, title: 'Başka' },
+    ]) {
+      const next = late.with(at, now);
+      const nextTree = updateTree({ items: late, tree: lateTree }, next, 'created', compare, [
+        { was, now },
+      ]);
+      const patched = patchedLines(drawn, nextTree, next, workOf(next), ungrouped, [{ was, now }]);
+      expect(patched).toEqual(
+        linesOf(
+          workOf(next),
+          ungrouped,
+          nextTree,
+          new Set(['stage-a']),
+          compare,
+          words,
+          true,
+          'me',
+        ),
+      );
+      // The walk finds the same.
+      expect(patchedLines(drawn, nextTree, next, workOf(next), ungrouped)).toEqual(patched);
+    }
+    // A change of a parent can move rows: not patched.
+    const moved = { ...was, parentId: 'task-2' };
+    expect(
+      patchedLines(drawn, lateTree, late.with(at, moved), workOf(late), ungrouped, [
+        { was, now: moved },
+      ]),
+    ).toBeNull();
   });
 });
 

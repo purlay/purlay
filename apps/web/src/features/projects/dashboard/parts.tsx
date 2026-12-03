@@ -3,7 +3,7 @@
  * widget's own error, a count that counts up once with the load moment and rolls from its old value on a filter, the reader's
  * day and names, and the context every widget reads its filters, its people and its one load moment from.
  */
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { OverviewRow, User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
@@ -170,9 +170,11 @@ export const WidgetHead = ({
   const { t } = useI18n();
   const { openTable, copyLink, hide } = useDashboard();
   const [about, setAbout] = useState(false);
+  const head = useRef<HTMLDivElement>(null);
+  const wrap = useSubWrap(head, sub);
   return (
     <>
-      <div data-d="w-h">
+      <div ref={head} data-d={dd('w-h', wrap && 'sub-wrap')}>
         <h2 id={`h-${id}`}>{title}</h2>
         {sub === undefined ? null : <span data-d="w-sub">{sub}</span>}
         <div data-d="w-act">
@@ -232,6 +234,50 @@ export const WidgetHead = ({
       ) : null}
     </>
   );
+};
+
+/**
+ * Whether a head's line goes under its title (U1-M2): beside the title it is ellipsized where the card is narrow, which once cut
+ * "210 open" to "2…"; a count is never cut, so a line that does not fit beside the title and the actions takes its own line.
+ * Read before paint and again whenever the head's width changes.
+ */
+const useSubWrap = (
+  head: React.RefObject<HTMLDivElement | null>,
+  sub: string | undefined,
+): boolean => {
+  const [wrap, setWrap] = useState(false);
+  useLayoutEffect(() => {
+    const node = head.current;
+    if (node === null || sub === undefined) return;
+    const measure = (): void => {
+      const line = node.querySelector<HTMLElement>('[data-d~="w-sub"]');
+      const title = node.querySelector<HTMLElement>('h2');
+      const actions = node.querySelector<HTMLElement>('[data-d~="w-act"]');
+      if (line === null || title === null) return;
+      if (!node.dataset['d']?.split(' ').includes('sub-wrap')) {
+        if (line.scrollWidth > line.clientWidth + 1) setWrap(true);
+        return;
+      }
+      // On its own line: back beside the title once the line, unbroken, fits between the title and the actions.
+      const text = document.createRange();
+      text.selectNodeContents(line);
+      const gap = Number.parseFloat(getComputedStyle(node).columnGap) || 0;
+      const need =
+        title.offsetWidth +
+        text.getBoundingClientRect().width +
+        (actions?.offsetWidth ?? 0) +
+        2 * gap;
+      if (text.getClientRects().length <= 1 && need <= node.clientWidth) setWrap(false);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return (): void => {
+      observer.disconnect();
+    };
+  }, [head, sub]);
+  return sub !== undefined && wrap;
 };
 
 /** A widget's frame: its id for the spotlight and a link, its width in the grid. */

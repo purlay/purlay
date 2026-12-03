@@ -1100,6 +1100,16 @@
     text-overflow: ellipsis;
     min-width: 0;
   }
+  /* A line that does not fit beside the title takes its own line under it, whole (U1-M2): a count is never cut. */
+  & [data-d~='w-h'][data-d~='sub-wrap'] {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  & [data-d~='sub-wrap'] > [data-d~='w-sub'] {
+    flex-basis: 100%;
+    order: 3;
+    white-space: normal;
+  }
   /* A widget's actions keep to its card: on a narrow card (a phone, a long Turkish link) they wrap, never past its edge. */
   & [data-d~='w-act'] {
     margin-left: auto;
@@ -3040,7 +3050,8 @@
       height: var(--space-24);
     }
     & [data-d~='heat'] {
-      grid-template-columns: var(--space-10) repeat(7, minmax(0, 1fr));
+      /* The week's label ("Nov 30", 42px) within its column. */
+      grid-template-columns: var(--space-11) repeat(7, minmax(0, 1fr));
       gap: var(--space-0-5);
     }
     & [data-d~='hc'] {
@@ -3565,17 +3576,24 @@
     font-weight: var(--weight-normal);
     color: var(--ink-secondary);
   }
+  /*
+   * The three figures share their rows (label, value, unit): a label that takes two lines moves every value down with it, so
+   * the values stand on one line at every width and in either language (owner, 2026-12-03).
+   */
   & [data-d~='hfigs'] {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
     align-self: center;
     border-left: var(--space-hair) solid var(--table-divider);
   }
   & [data-d~='hfig'] {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: var(--space-1);
+    align-content: start;
     min-width: 0;
     padding: var(--space-3) var(--space-2) var(--space-3) var(--space-5);
     text-align: left;
@@ -4246,7 +4264,8 @@
       padding: var(--space-3-5) var(--space-4) var(--space-4);
       border-radius: var(--radius-2xl);
     }
-    & {
+    /* On its grid, not on the dashboard: a container query never styles its own container, so a rule on it never applied. */
+    & [data-d~='dgrid'] {
       --dash-gap: var(--space-4);
     }
     & [data-d~='w-h'] {
@@ -4273,7 +4292,8 @@
       line-height: var(--space-6);
     }
     & [data-d~='hleg2'] button {
-      grid-template-columns: var(--space-2-5) minmax(0, 1fr) var(--space-6) var(--space-8);
+      /* The share's column holds "100%" and "%100" (38px), never spilling past it. */
+      grid-template-columns: var(--space-2-5) minmax(0, 1fr) var(--space-6) var(--space-10);
       gap: var(--space-1-5);
       height: var(--space-7);
       font-size: var(--text-control-size);
@@ -4328,6 +4348,10 @@
     & [data-d~='fig'] [data-d~='n'] {
       font-size: var(--text-page-title-narrow-size);
       line-height: var(--space-6);
+    }
+    /* A word in the figure's place ("Bugün", "Today") within its 56px column. */
+    & [data-d~='fig'] [data-d~='n'][data-d~='word'] {
+      font-size: var(--text-title-size);
     }
     & [data-d~='att-stage'] {
       grid-column: 2;

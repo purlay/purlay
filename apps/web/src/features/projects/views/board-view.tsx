@@ -23,12 +23,20 @@ import { BoardCard, type CardFacts } from '../parts/board-card';
 import { StatusGlyph, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { CopyLinkEntry, OpenEntry, useCopyItemLink } from '../parts/item-menu';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
-import { currentStageOf, isContainer, statusOfKey } from '../project-work';
+import { ItemMenu, useCopyItemLink } from '../parts/item-menu';
+import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { branchOf, currentStageOf, isContainer, statusOfKey } from '../project-work';
+import { screenParentChange, useMoveUnder } from '../item-moves';
+import { removeFromSnapshot } from '../project-store';
+import { useProjectsApi } from '../projects-api';
+import { WorkConfirmDialog } from '../parts/work-dialog';
+import { keys } from '../../../data/keys';
+import { useSession } from '../../session/session';
+import { useWorkspace } from '../../shell/workspace';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
-import type { ProjectViewProps, ProjectWork } from './project-views';
+import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 import { lookOf, useRowHeight } from './row-parts';
 
 /** Cards by due day, the undated last, then in the order they were made. */
@@ -107,25 +115,38 @@ const useFacts = (work: ProjectWork): ((item: SnapshotItem) => CardFacts) => {
   }, [work.items, work.members, work.project, t]);
 };
 
-/** A card's menu: open it, copy its link, and the statuses it can move to, each with its number key. */
+/**
+ * A card's menu: the item's one menu (`item-menu.tsx`), then the statuses it can move to, each with its number key — how touch
+ * moves a card, the Board's drag being the pointer's.
+ */
 const CardMenu = ({
   work,
+  actions,
   item,
   facts,
-  onOpen,
+  me,
   onMove,
+  onMoveUnder,
+  onDelete,
 }: {
   readonly work: ProjectWork;
+  readonly actions: WorkActions;
   readonly item: SnapshotItem;
   readonly facts: CardFacts;
-  readonly onOpen: (itemId: string) => void;
+  readonly me: string;
   readonly onMove: (to: ProjectStatus) => void;
+  readonly onMoveUnder: (parent: SnapshotItem | null) => void;
+  readonly onDelete: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const copyLink = useCopyItemLink(work.project.id);
   return (
-    <WorkMenu
-      align="end"
+    <ItemMenu
+      work={work}
+      actions={actions}
+      item={item}
+      place="card"
+      me={me}
       label={t('projects.board.cardMenu', { key: facts.key })}
       trigger={
         <WorkIconButton
@@ -142,17 +163,12 @@ const CardMenu = ({
           }}
         />
       }
+      onCopyLink={() => {
+        copyLink(item.id);
+      }}
+      onMove={onMoveUnder}
+      onDelete={onDelete}
     >
-      <OpenEntry
-        onSelect={() => {
-          onOpen(item.id);
-        }}
-      />
-      <CopyLinkEntry
-        onSelect={() => {
-          copyLink(item.id);
-        }}
-      />
       {!work.rights.edit ? null : <WorkMenuSeparator />}
       {!work.rights.edit ? null : <WorkMenuLabel>{t('projects.board.moveTo')}</WorkMenuLabel>}
       {(work.rights.edit ? work.project.statuses : []).map((status, index) => {
@@ -171,7 +187,7 @@ const CardMenu = ({
           </WorkMenuChoice>
         );
       })}
-    </WorkMenu>
+    </ItemMenu>
   );
 };
 
@@ -382,6 +398,14 @@ const Column = ({
 const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const { user } = useSession();
+  const { workspace } = useWorkspace();
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const describe = useDescribeFailure();
+  const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
+  // The card whose Delete is being asked about.
+  const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
   const reduced = useReducedMotion();
   const density = useDensity();
   const facts = useFacts(work);
@@ -713,11 +737,18 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         menu={
           <CardMenu
             work={work}
+            actions={actions}
             item={card}
             facts={cardFacts}
-            onOpen={actions.open}
+            me={user.id}
             onMove={(to) => {
               move(card, to);
+            }}
+            onMoveUnder={(parent) => {
+              moveUnder(card, parent);
+            }}
+            onDelete={() => {
+              setDeleting(card);
             }}
           />
         }
@@ -726,6 +757,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   };
 
   const lifted = drag === null ? undefined : work.items.find((item) => item.id === drag.itemId);
+  // What a card's Delete takes with it: its sub-items, named in the question where it has any.
+  const deletingUnder =
+    deleting === null ? 0 : branchOf(work.allItems ?? work.items, deleting.id).size - 1;
 
   return (
     <div
@@ -774,6 +808,38 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           />
         </div>
       ) : null}
+      <WorkConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        title={t('projects.items.deleteTitle')}
+        description={
+          deletingUnder === 0
+            ? t('projects.items.deleteBody', { title: deleting?.title ?? '' })
+            : t('projects.panel.deleteBranch', {
+                title: deleting?.title ?? '',
+                count: deletingUnder,
+              })
+        }
+        confirmLabel={t('projects.items.delete')}
+        confirmGlyph="trash"
+        onConfirm={() => {
+          if (deleting === null) return;
+          const gone = [...branchOf(work.allItems ?? work.items, deleting.id)];
+          void api
+            .deleteWorkItem(workspace.id, deleting.id)
+            .then(async () => {
+              for (const id of gone) removeFromSnapshot(client, workspace.id, work.project.id, id);
+              await client.invalidateQueries({
+                queryKey: [...keys.workItems(workspace.id), 'overview'],
+              });
+            })
+            .catch((failure: unknown) => {
+              show({ message: `${t('projects.items.deleteFailed')} ${describe(failure)}` });
+            });
+        }}
+      />
     </div>
   );
 };

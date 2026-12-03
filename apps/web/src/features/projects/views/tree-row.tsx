@@ -10,8 +10,7 @@ import { useSnapshotRow } from '../project-store';
 import { PriorityMark, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { AssignToMeEntry, CopyLinkEntry, DeleteEntry, OpenEntry } from '../parts/item-menu';
-import { WorkMenu, WorkMenuSeparator } from '../parts/work-menu';
+import { ItemMenu } from '../parts/item-menu';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
@@ -47,6 +46,10 @@ export interface RowContext {
   readonly copyLink: (item: SnapshotItem) => void;
   readonly keyOf: (item: SnapshotItem) => string;
   readonly askDelete: (id: string) => void;
+  /** Moves an item under a place, said as every move is (`item-moves.ts`). */
+  readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
+  /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
+  readonly itemsNow: () => readonly SnapshotItem[];
 }
 
 export const NO_ITEMS: readonly SnapshotItem[] = [];
@@ -317,9 +320,14 @@ export const RowBody = memo(function RowBody({
                 ctx.copyLink(item);
               }}
             />
-            <WorkMenu
-              align="end"
+            <ItemMenu
+              work={work}
+              actions={actions}
+              item={item}
+              place="row"
+              me={ctx.me}
               label={t('projects.list.more')}
+              itemsNow={ctx.itemsNow}
               trigger={
                 <WorkIconButton
                   glyph="more"
@@ -331,36 +339,16 @@ export const RowBody = memo(function RowBody({
                   }}
                 />
               }
-            >
-              <OpenEntry
-                onSelect={() => {
-                  actions.open(item.id);
-                }}
-              />
-              {!work.rights.edit ? null : (
-                <AssignToMeEntry
-                  disabled={item.assigneeId === ctx.me}
-                  onSelect={() => {
-                    actions.change(item, { assigneeId: ctx.me }, { assigneeId: ctx.me });
-                  }}
-                />
-              )}
-              <CopyLinkEntry
-                onSelect={() => {
-                  ctx.copyLink(item);
-                }}
-              />
-              {!work.rights.edit ? null : (
-                <>
-                  <WorkMenuSeparator />
-                  <DeleteEntry
-                    onSelect={() => {
-                      ctx.askDelete(item.id);
-                    }}
-                  />
-                </>
-              )}
-            </WorkMenu>
+              onCopyLink={() => {
+                ctx.copyLink(item);
+              }}
+              onMove={(parent) => {
+                ctx.moveUnder(item, parent);
+              }}
+              onDelete={() => {
+                ctx.askDelete(item.id);
+              }}
+            />
           </div>
         )}
       </div>

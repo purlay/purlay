@@ -100,6 +100,7 @@ import {
   sortIn,
   type ItemChange,
   type Note,
+  type PanelAsk,
   type ProjectViewProps,
   type ProjectWork,
   type WorkActions,
@@ -483,6 +484,9 @@ const WorkScreen = ({
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
   const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(new Set());
+  // What the panel was asked to open on with its item (the item menu's Change due date, Add sub-item; D), and when.
+  const [ask, setAsk] = useState<{ readonly what: PanelAsk; readonly at: number } | null>(null);
+  const asks = useRef(0);
   const [said, setSaid] = useState('');
   const focusItem = useRef<((itemId: string) => void) | null>(null);
   const revealItem = useRef<((itemId: string) => void) | null>(null);
@@ -693,7 +697,9 @@ const WorkScreen = ({
   const addsContainer = containerType !== undefined;
   const actions: WorkActions = useMemo(
     () => ({
-      open: (itemId): void => {
+      open: (itemId, what): void => {
+        asks.current += 1;
+        setAsk(what === undefined ? null : { what, at: asks.current });
         latestActions.current.go({ [ITEM_PARAM]: itemId });
       },
       change: (item, shownFields, request, then): void => {
@@ -930,6 +936,7 @@ const WorkScreen = ({
                 work={work}
                 actions={actions}
                 onClose={closePanel}
+                ask={ask}
               />
             </Suspense>
           )}

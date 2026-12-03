@@ -1,5 +1,5 @@
 /** The item panel's property fields (`item-panel.tsx`): a property's row, the title, a day, an estimate. */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
@@ -124,6 +124,9 @@ const usePropEditor = (): {
   const [editing, setEditing] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
+  const open = useCallback((): void => {
+    setEditing(true);
+  }, []);
   useEffect(() => {
     if (editing || !returning.current) return;
     returning.current = false;
@@ -132,9 +135,7 @@ const usePropEditor = (): {
   }, [editing]);
   return {
     editing,
-    open: (): void => {
-      setEditing(true);
-    },
+    open,
     close: (): void => {
       returning.current = true;
       setEditing(false);
@@ -151,6 +152,7 @@ export const DayField = ({
   late,
   after,
   onChange,
+  asked,
 }: {
   readonly label: string;
   readonly day: string | null;
@@ -158,9 +160,15 @@ export const DayField = ({
   readonly late: boolean;
   readonly after: React.ReactNode;
   readonly onChange: (day: string | null) => void;
+  /** When the field was asked for from elsewhere (the item menu's Change due date, D): it opens then, once each time. */
+  readonly asked?: number;
 }): React.JSX.Element => {
   const { locale } = useI18n();
   const editor = usePropEditor();
+  const { open } = editor;
+  useEffect(() => {
+    if (asked !== undefined && !readOnly) open();
+  }, [asked, readOnly, open]);
   const words = day === null ? '—' : shortDay(locale, day);
   if (readOnly)
     return (

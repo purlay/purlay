@@ -1,0 +1,177 @@
+/**
+ * An item's one menu (design §6.34, G1.2) on a project's screen: the same entries in the same order on a List row, a Board card
+ * and the panel; what the person may not do absent; Change due date and Add sub-item opening the panel on them; Move to stage…
+ * over the stages in the plan's order, said with the stage's words and Undo; a card's Delete asking first.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { within } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
+import { person } from '../../../testing/user';
+import {
+  ITEMS,
+  STAGE,
+  TASK,
+  clearToasts,
+  id,
+  item,
+  leave,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+  type World,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+/** The names of the open menu's entries, in order, without the keys drawn at their ends. */
+const entries = async (world: World): Promise<string[]> => {
+  const menu = await world.view.findByRole('menu');
+  return [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) =>
+    entry.textContent.replace(/(↵|[A-Z0-9])$/, '').trim(),
+  );
+};
+
+const rowMore = (world: World, title: string): HTMLElement =>
+  within(within(rowOf(world, title)).getByRole('group', { name: 'Quick actions' })).getByRole(
+    'button',
+    { name: 'More' },
+  );
+
+const panelOf = (world: World): HTMLElement => {
+  const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');
+  if (panel === null) throw new Error('no panel');
+  return panel;
+};
+
+const SHARED = [
+  'Assign to me',
+  'Change due date',
+  'Copy link',
+  'Add sub-item',
+  'Move to stage…',
+  'Delete',
+];
+
+describe('one item menu', () => {
+  test('a row, a card and the panel offer the same entries in the same order, Open where the item is not open already', async () => {
+    const world = await open();
+    await person().click(rowMore(world, 'Raf montajı'));
+    expect(await entries(world)).toEqual(['Open', ...SHARED]);
+    await leave(world);
+
+    const board = await open({ path: '?view=board' });
+    await person().click(board.view.getByRole('button', { name: /^More for IZM-6/ }));
+    const card = await entries(board);
+    // The card keeps its statuses after the shared entries: how touch moves it.
+    expect(card.slice(0, SHARED.length + 1)).toEqual(['Open', ...SHARED]);
+    expect(card.slice(SHARED.length + 1)).toEqual(['To do', 'In progress', 'Done']);
+    await leave(board);
+
+    const panel = await open({ path: `?item=${id(6)}` });
+    await person().click(within(panelOf(panel)).getByRole('button', { name: 'More' }));
+    const inPanel = await entries(panel);
+    expect(inPanel.slice(0, SHARED.length)).toEqual(SHARED);
+    await leave(panel);
+  });
+
+  test('a guest is offered Open and Copy link alone', async () => {
+    const world = await open({ guest: true });
+    await person().click(rowMore(world, 'Raf montajı'));
+    expect(await entries(world)).toEqual(['Open', 'Copy link']);
+    await leave(world);
+  });
+
+  test('a stage is moved and deleted by its lead or an admin alone: a member is not offered either', async () => {
+    const world = await open({ role: 'member', path: `?item=${id(2)}` });
+    await person().click(within(panelOf(world)).getByRole('button', { name: 'More' }));
+    const offered = await entries(world);
+    expect(offered).not.toContain('Delete');
+    expect(offered).not.toContain('Move to stage…');
+    expect(offered).toContain('Add sub-item');
+    await leave(world);
+  });
+
+  test('a done item and one at the third level take no sub-item', async () => {
+    const world = await open();
+    await person().click(rowMore(world, 'Kira sözleşmesi'));
+    expect(await entries(world)).not.toContain('Add sub-item');
+    await leave(world);
+    const deep = await open({ path: `?item=${id(5)}` });
+    await person().click(within(panelOf(deep)).getByRole('button', { name: 'More' }));
+    expect(await entries(deep)).not.toContain('Add sub-item');
+    await leave(deep);
+  });
+
+  test('Change due date opens the item in the panel with its date field open', async () => {
+    const world = await open();
+    await person().click(rowMore(world, 'Raf montajı'));
+    await person().click(await world.view.findByRole('menuitem', { name: /^Change due date/ }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    const field = panelOf(world).querySelector<HTMLInputElement>('input[type="date"]');
+    expect(field?.value).toBe('2026-11-20');
+    expectFocusOn(field);
+    await leave(world);
+  });
+
+  test('Add sub-item opens the item in the panel with its add line open', async () => {
+    const world = await open();
+    await person().click(rowMore(world, 'Raf montajı'));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Add sub-item' }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    expect(document.activeElement?.getAttribute('placeholder')).toBe('Title of the sub-item');
+    await leave(world);
+  });
+
+  test('Move to stage… lists No stage and the stages in the plan’s order; a choice moves it, names the stage and is undone', async () => {
+    const world = await open({
+      items: [
+        ...ITEMS,
+        item(7, { typeId: STAGE, title: 'Açılış' }),
+        item(8, { typeId: TASK, title: 'Serbest' }),
+      ],
+    });
+    await person().click(rowMore(world, 'Raf montajı'));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Move to stage…' }));
+    await settle();
+    const picker = await world.view.findByRole('listbox', { name: 'Move to stage…' });
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No stage', 'Plan', 'Hazırlık', 'Açılış']);
+    await person().click(within(picker).getByRole('option', { name: 'Açılış' }));
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { parentId: id(7) } });
+    const toast = await world.view.findByText('Moved IZM-6 to Açılış');
+    const undo = within(toast.closest('[role="status"], div') ?? document.body).queryByRole(
+      'button',
+      {
+        name: 'Undo',
+      },
+    );
+    await person().click(undo ?? world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { parentId: id(2) } });
+    await leave(world);
+  });
+
+  test('a card’s Delete asks first, then deletes it', async () => {
+    const world = await open({ path: '?view=board' });
+    await person().click(world.view.getByRole('button', { name: /^More for IZM-6/ }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete' }));
+    const asking = await world.view.findByRole('dialog');
+    await person().click(within(asking).getByRole('button', { name: /^Delete$/ }));
+    await settle();
+    expect(world.deleted).toEqual([id(6)]);
+    await leave(world);
+  });
+});

@@ -84,8 +84,12 @@ export interface WorkView {
  * What a view and the panel do to the project's items, through the screen: one object for as long as the screen shows the
  * project, so a row that holds it is never drawn again because of it.
  */
+/** What the panel opens on, asked for with the item: its due date's field (D), or its add line for a sub-item. */
+export type PanelAsk = 'due' | 'sub-item';
+
 export interface WorkActions {
-  readonly open: (itemId: string) => void;
+  /** Opens the item in the panel, with `ask` open there where it is given. */
+  readonly open: (itemId: string, ask?: PanelAsk) => void;
   readonly change: ItemChange;
   readonly movedBack: (itemId: string) => void;
   /** Takes away what is said beside an item: a refusal the person has read and dismissed. */

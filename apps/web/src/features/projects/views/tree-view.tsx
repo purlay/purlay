@@ -23,6 +23,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { useReducedMotion } from '../../../ui/reduced-motion';
+import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
@@ -438,8 +439,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // The rows' shared context: its functions read the latest closures through a ref, so the context only changes with the data
   // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
   // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
-  const latest = useRef({ choose, open, measure, copyLink, work });
-  latest.current = { choose, open, measure, copyLink, work };
+  const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
+  const latest = useRef({ choose, open, measure, copyLink, work, moveUnder });
+  latest.current = { choose, open, measure, copyLink, work, moveUnder };
   const stageLatest = useRef({ open, reopen, measure, toggle });
   stageLatest.current = { open, reopen, measure, toggle };
   const stageActions = useMemo(
@@ -495,6 +497,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         setChosen(new Set([id]));
         setDeleting(true);
       },
+      moveUnder: (item, parent): void => {
+        latest.current.moveUnder(item, parent);
+      },
+      itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
     }),
     [rowWork, actions, view.grouping, workspace.id, reduced, user.id],
   );

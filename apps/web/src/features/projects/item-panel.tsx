@@ -45,13 +45,7 @@ import { DOT_TEXT, PriorityMark, StatusGlyph, pillLook } from './parts/pill';
 import { Face } from './parts/face';
 import { WorkIconButton } from './parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
-import {
-  WorkMenu,
-  WorkMenuChoice,
-  WorkMenuItem,
-  WorkMenuLabel,
-  WorkMenuSeparator,
-} from './parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuItem, WorkMenuLabel } from './parts/work-menu';
 import { daysFrom } from './health-words';
 import { removeFromSnapshot } from './project-store';
 import {
@@ -71,9 +65,10 @@ import {
   useProjectsApi,
 } from './projects-api';
 import { PersonPicker } from './parts/person-picker';
-import type { ProjectWork, WorkActions } from './views/project-views';
+import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { WorkConfirmDialog } from './parts/work-dialog';
-import { CopyLinkEntry, DeleteEntry, useCopyItemLink } from './parts/item-menu';
+import { ItemMenu, useCopyItemLink } from './parts/item-menu';
+import { useMoveUnder } from './item-moves';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
 import {
   ChangedChip,
@@ -209,11 +204,14 @@ const ItemPanel = ({
   work,
   actions,
   onClose,
+  ask = null,
 }: {
   readonly itemId: string;
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly onClose: () => void;
+  /** What the panel was asked to open on (the item menu's Change due date, Add sub-item), and when: each ask opens it once. */
+  readonly ask?: { readonly what: PanelAsk; readonly at: number } | null;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -569,6 +567,7 @@ const ItemPanel = ({
             <DayField
               label={t('projects.panel.due')}
               day={row.dueOn}
+              {...(ask?.what === 'due' ? { asked: ask.at } : {})}
               readOnly={!canEdit}
               late={overdue > 0}
               after={
@@ -713,7 +712,14 @@ const ItemPanel = ({
             <Skeleton />
           </div>
         )}
-        <SubItems work={work} item={row} people={people} canEdit={canEdit} onOpen={actions.open} />
+        <SubItems
+          work={work}
+          item={row}
+          people={people}
+          canEdit={canEdit}
+          onOpen={actions.open}
+          {...(ask?.what === 'sub-item' ? { asked: ask.at } : {})}
+        />
         <section aria-labelledby={`activity-${row.id}`} className="mt-8">
           <div className="mb-2-5 flex items-center gap-2">
             <h3 id={`activity-${row.id}`} className="m-0 text-row font-semibold text-ink">
@@ -801,35 +807,10 @@ const ItemPanel = ({
       }
     })();
   };
-  /** A move under another item (or to the top, `null`), said with Undo, which puts it back where it was. */
-  const moveUnder = (item: SnapshotItem, parent: SnapshotItem | null): void => {
-    const key = itemKeyOf(work.project.key, item.number);
-    const was = item.parentId;
-    // Said moved, with its Undo, once the server has taken it: a refused move is said only as the refusal (G0 M3).
-    change(item, { parentId: parent?.id ?? null }, { parentId: parent?.id ?? null }, () => {
-      // The List opens down to where it went, so it does not vanish into a folded stage (G0c CO-P7).
-      actions.revealItem?.current?.(item.id);
-      show({
-        glyph: 'check',
-        // A stage is named by its words, never by its key (UX-M4).
-        message:
-          parent === null
-            ? staged
-              ? t('projects.work.movedOut', { key, place: outLabel })
-              : t('projects.work.movedTop', { key })
-            : isContainer(work.project, parent)
-              ? t('projects.work.movedToStage', { key, stage: parent.title })
-              : t('projects.work.movedUnder', {
-                  key,
-                  parent: `${itemKeyOf(work.project.key, parent.number)} ${parent.title}`,
-                }),
-        actionLabel: t('projects.board.undo'),
-        onAction: (): void => {
-          change({ ...item, parentId: parent?.id ?? null }, { parentId: was }, { parentId: was });
-        },
-      });
-    });
-  };
+  /** A move under another item (or out of every stage, `null`), said as every move is; a refusal is said here. */
+  const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted) => {
+    change(item, shown, request, accepted);
+  });
   const copyLink = useCopyItemLink(work.project.id);
   const link = (): void => {
     copyLink(itemId);
@@ -938,14 +919,28 @@ const ItemPanel = ({
               moveUnder(row, parentId === null ? null : (placeById(parentId) ?? null));
             }}
             trigger={
-              <WorkMenu
-                align="end"
+              <ItemMenu
+                work={work}
+                actions={actions}
+                item={row}
+                place="panel"
+                me={user.id}
                 label={t('projects.panel.more')}
                 trigger={<WorkIconButton glyph="more" label={t('projects.panel.more')} />}
+                onCopyLink={link}
+                onMove={(parent) => {
+                  moveUnder(row, parent);
+                }}
+                {...(full.data !== undefined && canDelete(full.data)
+                  ? {
+                      onDelete: (): void => {
+                        setAsking(true);
+                      },
+                    }
+                  : {})}
               >
-                <CopyLinkEntry onSelect={link} />
-                {canEdit && <WorkMenuSeparator />}
-                {canEdit && parents.length > 0 && (
+                {/* Under another item, where the shared Move to stage… lists the stages alone. */}
+                {canEdit && staged && parents.length > 0 && (
                   <WorkMenuItem
                     glyph="sub"
                     onSelect={() => {
@@ -973,17 +968,7 @@ const ItemPanel = ({
                     ))}
                   </SubMenu>
                 )}
-                {canEdit && full.data !== undefined && canDelete(full.data) && (
-                  <>
-                    <WorkMenuSeparator />
-                    <DeleteEntry
-                      onSelect={() => {
-                        setAsking(true);
-                      }}
-                    />
-                  </>
-                )}
-              </WorkMenu>
+              </ItemMenu>
             }
           />
         )}

@@ -1,5 +1,5 @@
 /** The item panel's sub-items (`item-panel.tsx`). */
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WORK_ITEM_DEPTH_MAX, itemKeyOf, type SnapshotItem, type User } from '@purlay/types';
 import { keys } from '../../data/keys';
@@ -43,6 +43,7 @@ export const SubItems = ({
   people,
   canEdit,
   onOpen,
+  asked,
 }: {
   readonly work: ProjectWork;
   readonly people: readonly User[];
@@ -50,6 +51,8 @@ export const SubItems = ({
   readonly canEdit: boolean;
   /** Opens a sub-item in the panel. */
   readonly onOpen: (itemId: string) => void;
+  /** When the add line was asked for from elsewhere (the item menu's Add sub-item): it opens then, once each time. */
+  readonly asked?: number;
 }): React.JSX.Element | null => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -72,6 +75,9 @@ export const SubItems = ({
     item.depth < WORK_ITEM_DEPTH_MAX &&
     item.state === 'open' &&
     work.project.archivedAt === null;
+  useEffect(() => {
+    if (asked !== undefined && canAdd) setAdding(true);
+  }, [asked, canAdd]);
   if (children.length === 0 && !canAdd) return null;
   const share = children.length === 0 ? 0 : Math.round((done / children.length) * 100);
   return (

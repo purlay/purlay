@@ -305,7 +305,7 @@ describe('the List', () => {
         within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
       ).getByRole('button', { name: 'More' }),
     );
-    await person().click(await world.view.findByRole('menuitem', { name: 'Assign to me' }));
+    await person().click(await world.view.findByRole('menuitem', { name: /^Assign to me/ }));
     await settle();
     expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: IDS.me } });
     await person().click(

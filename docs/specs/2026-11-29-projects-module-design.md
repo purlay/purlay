@@ -1677,7 +1677,12 @@ the grouped table of §6.5 stays as its **Table** view, one switch away (*Dashbo
   fail, every widget that needs them says so with Retry and shows no digit; health and its reasons stay. A drill list behind
   every number, a step in the history, whose per-project counts come from the answer, never from the pages read. Export is a
   dialog (CSV with ISO dates, a separator choice that defaults to `;` in Turkish, a column picker, the filter in its first line;
-  Markdown; Copy summary; Print). A row's cards end on one line.
+  Markdown; Copy summary; Print). A row's cards end on one line, and a stretched card shares its room out (taller rows, taller
+  calendar weeks) rather than leaving a blank band under its content (owner, 2026-12-03: no card more than about 32px empty).
+  "Last 7 days" is seven calendar days with today; a move is never dated before the project held work; This week's next
+  dates say they are dates beside the hero's items. Printed, every list is expanded, no control is printed, nothing is cut with
+  an ellipsis, and the page is light whatever the theme. Keyboard focus is Projects' one ring, 2px and 2px outside the control
+  (owner, 2026-12-03, as UX §7 now says).
 - **Freshness.** Both reads are asked again whenever the window takes the focus back (a `304` while nothing changed).
 - **Motion.** One load moment (≤ 1 s, UX §9's exception), once a session, never on a return from the Table, a filter or a
   refetch; a change of the trend range redraws the burn-up alone.

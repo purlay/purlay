@@ -2326,6 +2326,10 @@ Mutation `projects-health-short-of-time-convicts`.
 **Amended 2026-12-01:** split in two: G5.1 is the pure function (`projects-health.ts`, its inputs, the two rules, `cause`,
 `WORKDAY_MINUTES`, `workingDays`) and its unit tests; G5.2 is the route and its volume timing. **Size:** M.
 
+**Amended 2026-12-03 (owner, from the dashboard v1.6 review):** overdue *volume* makes a project Late. Today only a stage's or
+the project's own missed date does; a project with 221 items 14 days late read At risk. G5.1 designs the rule (how many items, or
+how many days late, turn At risk into Late, and the reason's words), with its tests first; nothing changes before then.
+
 ### Task G5.2: The overview's two depths, timed
 
 **Order:** After G5.1.

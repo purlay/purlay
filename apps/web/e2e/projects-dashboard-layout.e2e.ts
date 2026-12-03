@@ -1402,7 +1402,16 @@ const foldOf = (page: Page): Promise<Fold> =>
       filtersBottom: box('.work-dash [data-d~="fbar"]').bottom,
       hero: { bottom: hero.bottom, height: hero.height },
       titleRow: box('#w-health > [data-d~="w-h"]').height,
-      note: shown('#w-health > [data-d~="w-h"] [data-d~="hnote"]'),
+      // The words it shows: its long or its short ones, not the whole sentence it says to a reader.
+      note:
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            '#w-health > [data-d~="w-h"] [data-d~="hnote"] > [data-d~="long"], #w-health > [data-d~="w-h"] [data-d~="hnote"] > [data-d~="short"]',
+          ),
+        ]
+          .filter((each) => each.getClientRects().length > 0)
+          .map((each) => each.innerText.trim())
+          .join(' ') || null,
       foot: shown('#w-health > [data-d~="hero-foot"]'),
       ring: box('#w-health [data-d~="ring"]').width,
       legendRows: [...document.querySelectorAll('#w-health [data-d~="hleg2"] button')].map(
@@ -1497,8 +1506,10 @@ test.describe('the first screen is the overview (v1.7 §5)', () => {
           .toBeLessThanOrEqual(fold.viewport);
         expect
           .soft(
-            fold.attention.rows.filter(([, bottom]) => (bottom ?? Infinity) <= fold.viewport)
-              .length,
+            // A row drawn (taller than nothing) and ending above the fold.
+            fold.attention.rows.filter(
+              ([top = 0, bottom = Infinity]) => bottom > top && bottom <= fold.viewport,
+            ).length,
             `${where}: whole Needs attention rows`,
           )
           .toBeGreaterThanOrEqual(size.rows[locale]);

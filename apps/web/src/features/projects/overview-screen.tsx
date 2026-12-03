@@ -411,8 +411,8 @@ export const OverviewScreen = (): React.JSX.Element => {
   }
 
   /**
-   * The Weekly review switch and the Dashboard | Table tabs, in the head's one row of actions (spec v1.6 §1.11: on a phone
-   * too, under the line, with the switch's short name and Export and New project as icons).
+   * The Weekly review switch and the Dashboard | Table tabs, in the head's one row of actions (spec v1.6 §1.11, v1.7 §6: on a
+   * phone its first row, over the line, with the switch's short name and Export and New project as icons).
    */
   const viewControls = (
     <>

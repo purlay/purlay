@@ -8,6 +8,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { deliveredOf } from './changes';
 import {
   DUE_WEEK_DAYS,
@@ -219,8 +220,14 @@ export const PortfolioHero = (): React.JSX.Element => {
         actions={
           <span data-d="hnote" data-tip={t('projects.dashboard.hero.noteTip')}>
             <Icon name="clock" />
-            <span data-d="long">{t('projects.dashboard.hero.note')}</span>
-            <span data-d="short">{t('projects.dashboard.hero.noteShort')}</span>
+            {/* The tip opens to a pointer only: a reader and a keyboard's user are told its whole sentence instead. */}
+            <span data-d="long" aria-hidden="true">
+              {t('projects.dashboard.hero.note')}
+            </span>
+            <span data-d="short" aria-hidden="true">
+              {t('projects.dashboard.hero.noteShort')}
+            </span>
+            <VisuallyHidden>{t('projects.dashboard.hero.noteTip')}</VisuallyHidden>
           </span>
         }
       />

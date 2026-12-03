@@ -38,7 +38,7 @@ import type { PlainKey } from '../../i18n/types';
 import { itemInSearch, projectItemHref } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
-import { useWorkToast } from './parts/work-toast';
+import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useTabPlace } from '../shell/tab-title';
@@ -56,6 +56,7 @@ import {
 } from './parts/work-menu';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
+import { Skeleton } from '../../ui/skeleton';
 import { WorkButton } from './parts/work-button';
 import { ProjectHead, ViewRow, useAssigneeIds, useProgress, type Toolbar } from './project-head';
 import { rowChangesBetween, useProjectSnapshot } from './project-store';
@@ -168,6 +169,15 @@ const ProjectSkeleton = (): React.JSX.Element => {
   return <SkeletonRows label={t('projects.work.loading')} rows={8} />;
 };
 
+/** The head's place while there is no project to draw in it: its crumb, its title and its line, quiet, so nothing moves. */
+const HeadPlace = (): React.JSX.Element => (
+  <div aria-hidden="true" data-head-place="" className="flex flex-col gap-3 pt-1 pb-2">
+    <Skeleton className="w-1/4" />
+    <Skeleton className="h-6 w-1/2" />
+    <Skeleton className="w-1/3" />
+  </div>
+);
+
 interface HeaderProps {
   readonly project: ProjectDetail;
   /** How many of its tasks are done, of how many, as its items are now. */
@@ -243,6 +253,7 @@ const ProjectHeader = memo(function ProjectHeader({
                       .catch((failure: unknown) => {
                         show({
                           message: `${t('projects.work.archiveFailed')} ${describe(failure)}`,
+                          ...requestDetail(t, failure),
                         });
                       });
                   }}
@@ -299,7 +310,10 @@ const ProjectHeader = memo(function ProjectHeader({
               await refresh();
             })
             .catch((failure: unknown) => {
-              show({ message: `${t('projects.work.deleteFailed')} ${describe(failure)}` });
+              show({
+                message: `${t('projects.work.deleteFailed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
+              });
             });
         }}
       />
@@ -365,6 +379,7 @@ const NewItem = ({
               failed: (failure) => ({
                 tone: 'error',
                 message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
               }),
             },
           );
@@ -895,15 +910,19 @@ const WorkScreen = ({
     void project.refetch();
     void snapshot.refetch();
   };
-  // Without the project there is no head to draw: the failure has the page. With it, the head and the views' bar stay and
-  // the failure takes the view's place, as the design's error keeps the view's frame.
+  // Without the project there is no head to draw, but its place is kept, and so is the views' bar: the failure takes the
+  // view's place, as the design's error keeps the view's frame (design §6.34), and Retry is where the items would be.
   if (project.isError) {
     return (
       <WorkPage title={t('projects.title')}>
-        <div data-screen="project">
+        <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
+          <HeadPlace />
+          <ViewRow onView={onView} toolbar={toolbar} />
           <WorkError
+            className="mt-6"
             title={t('projects.work.error.title')}
             body={describe(project.error)}
+            failure={project.error}
             retryLabel={t('common.retry')}
             onRetry={retry}
           />
@@ -1003,6 +1022,7 @@ const WorkScreen = ({
               className="mt-6"
               title={t('projects.work.error.title')}
               body={describe(snapshot.error)}
+              failure={snapshot.error}
               retryLabel={t('common.retry')}
               onRetry={retry}
             />

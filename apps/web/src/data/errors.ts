@@ -31,6 +31,11 @@ export class ApiError extends Error {
   readonly retryAfter: number | null;
   /** How many items under a parent are open when its finish was refused (`STAGE_HAS_OPEN_ITEMS`, D-366); else null. */
   readonly openItems: number | null;
+  /**
+   * The `x-request-id` the server answered with, which names the request in its log: what a person quotes when they report the
+   * failure (design §6.34). Null where no answer carried one (the network's failures).
+   */
+  readonly requestId: string | null;
 
   constructor(
     status: number,
@@ -44,6 +49,7 @@ export class ApiError extends Error {
     reason: string | null = null,
     retryAfter: number | null = null,
     openItems: number | null = null,
+    requestId: string | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -55,6 +61,7 @@ export class ApiError extends Error {
     this.workspaceId = workspaceId;
     this.reason = reason;
     this.retryAfter = retryAfter;
+    this.requestId = requestId;
     this.openItems = openItems;
   }
 }

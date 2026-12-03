@@ -15,7 +15,7 @@ import { cn } from '../../../ui/cn';
 import { layoutMotion, playFlip } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { useWorkToast } from '../parts/work-toast';
+import { useWorkToast, requestDetail } from '../parts/work-toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useDensity } from '../parts/density';
@@ -240,6 +240,7 @@ const AddCard = ({
             {
               failed: (failure) => ({
                 message: `${t('projects.board.addFailed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
               }),
             },
           );
@@ -819,7 +820,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
               });
             })
             .catch((failure: unknown) => {
-              show({ message: `${t('projects.items.deleteFailed')} ${describe(failure)}` });
+              show({
+                message: `${t('projects.items.deleteFailed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
+              });
             });
         }}
       />

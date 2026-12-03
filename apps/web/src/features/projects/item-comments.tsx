@@ -24,7 +24,7 @@ import { useArrivals } from '../../ui/arrival';
 import { cn } from '../../ui/cn';
 import { EXTERNAL_LINK } from '../../ui/external-link';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { useWorkToast } from './parts/work-toast';
+import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
@@ -518,7 +518,10 @@ const CommentRow = ({
                 await reread();
                 return true;
               } catch (failure) {
-                show({ message: `${t('projects.comments.updateFailed')} ${describe(failure)}` });
+                show({
+                  message: `${t('projects.comments.updateFailed')} ${describe(failure)}`,
+                  ...requestDetail(t, failure),
+                });
                 return false;
               }
             }}
@@ -539,7 +542,10 @@ const CommentRow = ({
             .deleteComment(workspace.id, comment.id)
             .then(reread)
             .catch((failure: unknown) => {
-              show({ message: `${t('projects.comments.deleteFailed')} ${describe(failure)}` });
+              show({
+                message: `${t('projects.comments.deleteFailed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
+              });
             });
         }}
       />
@@ -693,7 +699,10 @@ const ItemComments = ({
               });
               return true;
             } catch (failure) {
-              show({ message: `${t('projects.comments.failed')} ${describe(failure)}` });
+              show({
+                message: `${t('projects.comments.failed')} ${describe(failure)}`,
+                ...requestDetail(t, failure),
+              });
               return false;
             }
           }}

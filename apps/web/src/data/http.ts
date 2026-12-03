@@ -144,7 +144,12 @@ const libraryFailureOf = (
 };
 
 /** An error answer, read the same whichever transport carried it. */
-const failureOf = (status: number, text: string, retryAfter: string | null = null): ApiError => {
+const failureOf = (
+  status: number,
+  text: string,
+  retryAfter: string | null = null,
+  requestId: string | null = null,
+): ApiError => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -166,6 +171,7 @@ const failureOf = (status: number, text: string, retryAfter: string | null = nul
     body.code === 'PASSWORD_REJECTED' ? body.details.reason : null,
     waitOf(retryAfter),
     body.code === 'STAGE_HAS_OPEN_ITEMS' ? body.details.open : null,
+    requestId === '' ? null : requestId,
   );
 };
 
@@ -209,8 +215,13 @@ export const createHttp = (
       ? {}
       : { 'x-purlay-active-workspace': workspace };
   };
-  const failure = (status: number, text: string, retryAfter: string | null = null): ApiError => {
-    const error = failureOf(status, text, retryAfter);
+  const failure = (
+    status: number,
+    text: string,
+    retryAfter: string | null = null,
+    requestId: string | null = null,
+  ): ApiError => {
+    const error = failureOf(status, text, retryAfter, requestId);
     onFailure?.(error);
     return error;
   };
@@ -244,7 +255,13 @@ export const createHttp = (
       status,
       text,
       response,
-    ) => failure(status, text, response.headers.get('retry-after')),
+    ) =>
+      failure(
+        status,
+        text,
+        response.headers.get('retry-after'),
+        response.headers.get('x-request-id'),
+      ),
   ): Promise<{ readonly status: number; readonly text: string }> => {
     const hasBody = options.body !== undefined;
     const sent: { type: string; body: BodyInit } | null =

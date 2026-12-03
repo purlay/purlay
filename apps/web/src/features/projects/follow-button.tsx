@@ -8,7 +8,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { workButtonClasses } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
-import { useWorkToast } from './parts/work-toast';
+import { useWorkToast, requestDetail } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 
@@ -35,7 +35,10 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
       });
     },
     onError: (failure) => {
-      show({ message: `${t('projects.follow.failed')} ${describe(failure)}` });
+      show({
+        message: `${t('projects.follow.failed')} ${describe(failure)}`,
+        ...requestDetail(t, failure),
+      });
     },
   });
   const following = follow.data?.following ?? false;

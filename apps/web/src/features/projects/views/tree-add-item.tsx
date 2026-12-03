@@ -1,4 +1,5 @@
 /** A stage's add line in the List (`tree-view.tsx`). */
+import { requestDetail } from '../parts/work-toast';
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
@@ -59,6 +60,7 @@ export const AddItem = ({
           create((asked) => ({ title: asked, projectId, parentId: stage.id }), {
             failed: (failure) => ({
               message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+              ...requestDetail(t, failure),
             }),
           });
         }}

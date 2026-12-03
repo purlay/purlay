@@ -110,6 +110,23 @@ describe('a failure', () => {
     });
   });
 
+  test('keeps the request id the server answered with, which a person can quote; none where none was sent', async () => {
+    const { client } = http(
+      () =>
+        new Response(JSON.stringify({ error: { code: 'INTERNAL', message: 'Something broke.' } }), {
+          status: 500,
+          headers: { 'x-request-id': '7f3a21c9-0b4e-4d2a-9c11-5e6f7a8b9c0d' },
+        }),
+    );
+    const error = await client.request('GET', '/x', Thing).catch((e: unknown) => e);
+    expect(isApiError(error) && error.requestId).toBe('7f3a21c9-0b4e-4d2a-9c11-5e6f7a8b9c0d');
+    const { client: bare } = http(() =>
+      answer(404, { error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found.' } }),
+    );
+    const without = await bare.request('GET', '/x', Thing).catch((e: unknown) => e);
+    expect(isApiError(without) && without.requestId).toBeNull();
+  });
+
   test('a validation failure names its fields', async () => {
     const { client } = http(() =>
       answer(400, {

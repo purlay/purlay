@@ -6,7 +6,7 @@ import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
-import { useWorkToast } from './parts/work-toast';
+import { useWorkToast, requestDetail } from './parts/work-toast';
 import { useWorkspace } from '../shell/workspace';
 import { WorkButton } from './parts/work-button';
 import { patchSnapshot, snapshotItemOf } from './project-store';
@@ -97,12 +97,18 @@ export const Description = ({
           if (!isApiError(failure) || failure.code !== 'WORK_ITEM_CHANGED') {
             // Kept for the panel's next opening, which may be after it closed.
             unsavedDescriptions.set(item.id, { text, against: expected, base });
-            show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
+            show({
+              message: `${t('projects.items.updateFailed')} ${describe(failure)}`,
+              ...requestDetail(t, failure),
+            });
             return;
           }
           const current = await api.workItem(workspace.id, item.id).catch(() => null);
           if (current === null) {
-            show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
+            show({
+              message: `${t('projects.items.updateFailed')} ${describe(failure)}`,
+              ...requestDetail(t, failure),
+            });
             await reread();
             return;
           }

@@ -275,6 +275,7 @@ export const OverviewScreen = (): React.JSX.Element => {
         className="mt-6"
         title={t('projects.overview.error.title')}
         body={failure(overview.error)}
+        failure={overview.error}
         retryLabel={t('common.retry')}
         onRetry={() => {
           void overview.refetch();

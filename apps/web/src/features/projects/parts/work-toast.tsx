@@ -11,6 +11,8 @@ import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
 import { createToastStore, type Toast } from '../../../ui/toast';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { Translate } from '../../../i18n/types';
+import { isApiError } from '../../../data/errors';
 import { useContentPorts } from '../../content/content-ports';
 import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -35,8 +37,29 @@ export interface WorkToast {
   readonly dismiss: (id: number) => void;
 }
 
+/** The request id a failure carries (`ApiError.requestId`), or none. */
+export const requestIdOf = (failure: unknown): string | null =>
+  isApiError(failure) ? failure.requestId : null;
+
+/**
+ * As much of a request id as is drawn (design §6.34): its first nine characters, a hyphen they end on left off (the server's ids
+ * are UUIDs, whose ninth is one); the whole is what is copied.
+ */
+export const shortRequestId = (id: string): string =>
+  id.slice(0, REQUEST_ID_SHOWN).replace(/-$/, '');
+const REQUEST_ID_SHOWN = 9;
+
 /** One store for every Projects screen: a toast outlives the screen that showed it, as a move's Undo must. */
 const workStore = createToastStore(browserSchedule);
+
+/**
+ * The quieter line of a toast that says a failed request: the request's id, for the person to quote (design §6.34); nothing
+ * where the failure carries none. Spread into the toast's input.
+ */
+export const requestDetail = (t: Translate, failure: unknown): { readonly detail?: string } => {
+  const id = requestIdOf(failure);
+  return id === null ? {} : { detail: t('projects.requestId', { id: shortRequestId(id) }) };
+};
 
 export const useWorkToast = (): WorkToast => {
   const { show, dismiss } = workStore.getState();

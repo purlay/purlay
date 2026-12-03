@@ -4,7 +4,7 @@
  * refused as somebody else's.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import type { ChangedWorkItem, SnapshotItem, UpdateWorkItemRequest, WorkItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
@@ -174,6 +174,73 @@ describe('what a change says (design §6.34)', () => {
     const words = toast.textContent.slice(0, 20);
     expect(words.length).toBeGreaterThan(0);
     expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain(words);
+    await leave(world);
+  });
+});
+
+const REQUEST = '7f3a21c9-0b4e-4d2a-9c11-5e6f7a8b9c0d';
+const failedWith = (code: 'INTERNAL' | 'NETWORK'): ApiError =>
+  new ApiError(500, code, 'broke', {}, undefined, [], null, null, null, null, null, REQUEST);
+
+describe('a failure names its request (design §6.34)', () => {
+  test('a List that failed to load says the request’s id beside Retry, and selecting it copies the whole id', async () => {
+    const world = await open({
+      over: { projectSnapshot: () => Promise.reject(failedWith('INTERNAL')) },
+    });
+    const id = await world.view.findByRole('button', { name: /^Request ID 7f3a21c9/ });
+    expect(id.textContent).toBe('Request ID 7f3a21c9');
+    await person().click(id);
+    await settle();
+    expect(await navigator.clipboard.readText()).toBe(REQUEST);
+    expect(world.view.getByRole('button', { name: 'Retry' })).toBeDefined();
+    await leave(world);
+  });
+
+  test('a project that failed to load keeps the head’s place and the view switch, with the error and Retry in the view', async () => {
+    const world = await open({ over: { project: () => Promise.reject(failedWith('INTERNAL')) } });
+    await world.view.findByRole('button', { name: 'Retry' });
+    expect(world.main().querySelector('[data-head-place]')).not.toBeNull();
+    expect(within(world.main()).getByRole('tab', { name: /List/ })).toBeDefined();
+    expect(within(world.main()).getByRole('alert').textContent).toContain('Request ID 7f3a21c9');
+    await leave(world);
+  });
+
+  test('an error toast says the request’s id under its words', async () => {
+    const world = await open({
+      path: `?item=${id(6)}`,
+      over: {
+        itemFollow: () => Promise.resolve({ following: false }),
+        setItemFollow: () => Promise.reject(failedWith('INTERNAL')),
+      },
+    });
+    await person().click(world.view.getByRole('button', { name: 'Follow' }));
+    await settle();
+    const toast = await world.view.findByText(/^Following was not changed\./);
+    expect(toast.parentElement?.textContent).toContain('Request ID 7f3a21c9');
+    await leave(world);
+  });
+});
+
+describe('a change lost to the connection, in the panel', () => {
+  test('is said in the panel while offline, and the words go when the connection comes back', async () => {
+    const world = await open({
+      path: `?item=${id(6)}`,
+      over: {
+        updateWorkItem: () =>
+          Promise.reject(new ApiError(0, 'NETWORK', 'The request did not reach the server.')),
+      },
+    });
+    const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');
+    if (panel === null) throw new Error('no panel');
+    await person().click(within(panel).getByRole('button', { name: /^Status of Raf montajı/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    expect(panel.querySelector('[role="alert"]')?.textContent ?? 'none').not.toBe('none');
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await settle();
+    expect(panel.querySelector('[role="alert"]')?.textContent ?? 'none').toBe('none');
     await leave(world);
   });
 });

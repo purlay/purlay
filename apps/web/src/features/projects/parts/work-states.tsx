@@ -11,6 +11,8 @@ import { LoadingStatus } from '../../../ui/skeleton';
 import { cn } from '../../../ui/cn';
 import { WorkButton } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
+import { requestIdOf, shortRequestId, useWorkCopier } from './work-toast';
+import { useI18n } from '../../../i18n/i18n-provider';
 
 /** One bar of a skeleton: 10px tall, round ends, the shimmer across it. */
 const SkeletonBar = ({ className }: { readonly className?: string }): React.JSX.Element => (
@@ -98,30 +100,60 @@ export const WorkState = ({
   </div>
 );
 
-/** A view that could not load: what failed, why, and Retry. (The client is given no request id to show beside it.) */
+/**
+ * The request a failure names (design §6.34; the approved design's error state): "Request ID" and the first nine characters of
+ * the `x-request-id` the server answered with, quiet beside Retry; selecting it copies the whole id, for the person to quote.
+ */
+export const RequestId = ({ id }: { readonly id: string }): React.JSX.Element => {
+  const { t } = useI18n();
+  const copy = useWorkCopier();
+  return (
+    <button
+      type="button"
+      aria-label={t('projects.requestId.copy', { id: shortRequestId(id) })}
+      onClick={() => {
+        copy(id, t('projects.requestId.copied'));
+      }}
+      className="rounded-check text-fine text-ink-tertiary tabular-nums hover:text-ink-secondary hover:underline"
+    >
+      {t('projects.requestId', { id: shortRequestId(id) })}
+    </button>
+  );
+};
+
+/** A view that could not load: what failed, why, Retry, and the request it names where the server answered with one. */
 export const WorkError = ({
   title,
   body,
   retryLabel,
   onRetry,
+  failure,
   className,
 }: {
   readonly title: string;
   readonly body: string;
   readonly retryLabel: string;
   readonly onRetry: () => void;
+  /** What failed: its request id is shown beside Retry. */
+  readonly failure?: unknown;
   readonly className?: string;
-}): React.JSX.Element => (
-  <WorkState
-    failed
-    glyph="alert"
-    title={title}
-    body={body}
-    {...(className === undefined ? {} : { className })}
-    actions={
-      <WorkButton tier="primary" glyph="refresh" onClick={onRetry}>
-        {retryLabel}
-      </WorkButton>
-    }
-  />
-);
+}): React.JSX.Element => {
+  const id = requestIdOf(failure);
+  return (
+    <WorkState
+      failed
+      glyph="alert"
+      title={title}
+      body={body}
+      {...(className === undefined ? {} : { className })}
+      actions={
+        <>
+          <WorkButton tier="primary" glyph="refresh" onClick={onRetry}>
+            {retryLabel}
+          </WorkButton>
+          {id === null ? null : <RequestId id={id} />}
+        </>
+      }
+    />
+  );
+};

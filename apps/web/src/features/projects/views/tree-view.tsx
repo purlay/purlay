@@ -27,7 +27,7 @@ import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
 import { useStatusMove } from '../status-moves';
 import { useCopyItemLink } from '../parts/item-menu';
-import { useWorkToast } from '../parts/work-toast';
+import { useWorkToast, requestDetail } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
@@ -900,7 +900,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             async (results) => {
               const failed = results.find((result) => result.status === 'rejected');
               if (failed !== undefined) {
-                show({ message: `${t('projects.list.deleteFailed')} ${describe(failed.reason)}` });
+                show({
+                  message: `${t('projects.list.deleteFailed')} ${describe(failed.reason)}`,
+                  ...requestDetail(t, failed.reason),
+                });
               }
               setChosen(new Set());
               await refresh();

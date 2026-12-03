@@ -31,7 +31,7 @@ import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { useWorkToast } from './parts/work-toast';
+import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { NarrowPortContext, usePhone } from '../shell/narrow';
@@ -231,6 +231,19 @@ const ItemPanel = ({
   const [asking, setAsking] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Whether the refusal said is the connection's: once it is back, the words are no longer true and go (as a row's, G0a B6).
+  const offline = useRef(false);
+  useEffect(() => {
+    const back = (): void => {
+      if (!offline.current) return;
+      offline.current = false;
+      setRefusal(null);
+    };
+    window.addEventListener('online', back);
+    return (): void => {
+      window.removeEventListener('online', back);
+    };
+  }, []);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [moved, setMoved] = useState<{ words: string; projectId: string; name: string } | null>(
     null,
@@ -331,10 +344,12 @@ const ItemPanel = ({
     accepted?: () => void,
   ): void => {
     setRefusal(null);
+    offline.current = false;
     void changes.change(item.id, shown, request, true).then((outcome: ChangeOutcome) => {
       if (outcome.kind === 'settled') accepted?.();
       if (outcome.kind === 'refused') {
         setRefusal(refusalWords(t, describe, outcome.failure, work.project, work.items, item));
+        offline.current = failureKey(codeOf(outcome.failure)) === 'failure.network';
       } else if (outcome.kind === 'conflict') {
         const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
         if (both.length === 0) change(outcome.current, shown, request, accepted);
@@ -776,7 +791,10 @@ const ItemPanel = ({
                 });
               })
               .catch((failure: unknown) => {
-                show({ message: `${t('projects.items.deleteFailed')} ${describe(failure)}` });
+                show({
+                  message: `${t('projects.items.deleteFailed')} ${describe(failure)}`,
+                  ...requestDetail(t, failure),
+                });
               });
           }}
         />
@@ -804,7 +822,10 @@ const ItemPanel = ({
         });
         await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
       } catch (failure) {
-        show({ message: `${t('projects.items.updateFailed')} ${describe(failure)}` });
+        show({
+          message: `${t('projects.items.updateFailed')} ${describe(failure)}`,
+          ...requestDetail(t, failure),
+        });
       }
     })();
   };

@@ -19,7 +19,7 @@ import type { ExportFormat } from './export';
 import { changesOf } from './changes';
 import type { DashboardFilters, DashRow } from './model';
 import type { RecordedWeek } from './recorded-week';
-import { DashboardProvider, type DashboardContextValue } from './parts';
+import { DashboardProvider, type DashboardContextValue, type TableScope } from './parts';
 import { WorkToaster } from '../parts/work-toast';
 
 installDom();
@@ -211,12 +211,14 @@ interface Meeting {
   readonly week?: RecordedWeek;
   readonly notes?: Readonly<Record<string, string>>;
   readonly discussed?: ReadonlySet<string>;
+  /** The Table's scope, when the export is the Table's (spec v1.7 §3). */
+  readonly table?: TableScope;
 }
 
 const dashboard = (
   filters: DashboardFilters,
   rows: readonly DashRow[] = ROWS,
-  { review = false, notes = {}, discussed = new Set(), week = NO_CHANGES }: Meeting = {},
+  { review = false, notes = {}, discussed = new Set(), week = NO_CHANGES, table }: Meeting = {},
 ): DashboardContextValue => ({
   today: TODAY,
   since: '2026-11-24',
@@ -248,6 +250,7 @@ const dashboard = (
   review,
   week,
   openChanges: () => undefined,
+  table: table ?? null,
 });
 
 /** An opener and the dialog it opens, as the Overview's head has them. */
@@ -434,6 +437,27 @@ describe('the export dialog', () => {
     expect(dialogOf(view).textContent).toContain(
       'Filtered: Type = Staged delivery, Health = Late, 1 project. The file says so in its first line.',
     );
+  });
+
+  test('from the Table the rows follow its order and its With overdue items, and the filter says so', async () => {
+    const view = await open('csv', {
+      meeting: {
+        table: {
+          order: ['0199155c-7303-7b7f-8c11-2a4d3f9e1b70', '0199155c-7301-7b7f-8c11-2a4d3f9e1b70'],
+          overdue: true,
+        },
+      },
+    });
+    const dialog = dialogOf(view);
+    expect(dialog.textContent).toContain(
+      'Filtered: With overdue items, 2 projects. The file says so in its first line.',
+    );
+    const preview = within(dialog).getByRole('region', { name: 'Preview' });
+    const firstCells = within(preview)
+      .getAllByRole('row')
+      .slice(1)
+      .map((line) => line.querySelector('td')?.textContent);
+    expect(firstCells).toEqual(['Depo taşıma', 'Yeni şube açılışı']);
   });
 
   test('a Turkish reader’s file is split by semicolons, and Proje sorumlusu is the lead’s column', async () => {

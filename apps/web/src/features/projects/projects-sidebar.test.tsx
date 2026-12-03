@@ -543,7 +543,7 @@ describe('the Overview', () => {
     // The healths add up to All; With overdue items is a filter of its own beside them.
     expect(counts).toEqual(['All5', 'Late1', 'At risk1', 'On track2', 'Done1']);
     expect(within(main).getByRole('button', { name: /^With overdue items/ })).toBeDefined();
-    expect(within(main).getByText(/: 5 projects, grouped by health$/)).toBeDefined();
+    expect(within(main).getByText('5 projects')).toBeDefined();
     await expectNoAxeViolations(main);
   });
 
@@ -563,7 +563,7 @@ describe('the Overview', () => {
     fail = false;
     await person().click(within(main).getByRole('button', { name: 'Retry' }));
     await settle();
-    expect(within(main).getByText(/: 5 projects, grouped by health$/)).toBeDefined();
+    expect(within(main).getByText('5 projects')).toBeDefined();
   });
 
   test('a project the find opened that is no longer in use is said so, and where archived ones are', async () => {

@@ -1,6 +1,7 @@
 /**
  * The Overview's table (design §6.5): which projects need the meeting, and why, at a glance. One row a project in the server's
- * order (late by most days over first, then at risk and on track by the soonest date, then done), grouped by health, each
+ * order (late by most days over first, then at risk and on track by the soonest date, then done), grouped by health, or flat
+ * in the order a header sorts it by (spec v1.7 §3: the line under the tabs says which, and how many are shown), each
  * saying in words how it is going, the date that set it, its stage, its lead, its open items and the reason the health
  * function gave. The four health counts above it are its filters, kept in the address; each group opens and closes from its heading, and
  * Done is folded until asked for.
@@ -47,15 +48,26 @@ import { useProjectOverview } from './overview-query';
 import { knownPeople } from './projects-api';
 import { WorkGlyph } from './parts/work-glyph';
 import { useToday } from './today';
+import { typeName } from './dashboard/export';
 import {
   GROUPS,
   HEALTH_PARAM,
+  LEAD_PARAM,
+  NO_LEAD,
   OVERDUE_PARAM,
+  SORT_KEYS,
+  TYPE_PARAM,
   groupOf,
   healthIn,
+  isGrouped,
+  nextSort,
   overdueIn,
+  sortIn,
   withOverdueItems,
+  withSort,
   type Group,
+  type SortKey,
+  type TableSort,
 } from './overview-filter';
 
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
@@ -114,6 +126,7 @@ const ProjectRow = ({
   columns,
   tabStop,
   opened,
+  flat,
   onFocusRow,
 }: {
   readonly row: OverviewRow;
@@ -121,6 +134,8 @@ const ProjectRow = ({
   readonly columns: readonly ColumnKey[];
   readonly tabStop: boolean;
   readonly opened: boolean;
+  /** Listed flat, under no health heading: the row says its health whatever it is. */
+  readonly flat: boolean;
   readonly onFocusRow: () => void;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
@@ -174,8 +189,9 @@ const ProjectRow = ({
       <div className={cn('min-w-0', compact && 'flex items-baseline gap-2')}>
         {/* Its health in words to a screen reader, as the group's heading says it to the eye: never the colour alone. */}
         <VisuallyHidden>{`${t(groupOf(row) === 'empty' ? 'projects.overview.group.noWork' : HEALTH_WORD[row.health])}: `}</VisuallyHidden>
-        {/* The health's own word is the group's heading: a row says only what its heading does not (its days, its items). */}
-        {plainHealth ? null : (
+        {/* The health's own word is the group's heading: a row says only what its heading does not (its days, its items).
+            Listed flat, there is no heading, so every row says its health. */}
+        {plainHealth && !flat ? null : (
           <span
             className={cn(
               'flex min-w-0 items-center gap-1-5 text-note font-medium text-ink',
@@ -510,7 +526,8 @@ const HealthFilter = ({
   };
   return (
     // On a phone the healths take the row and With overdue items the line under it, so neither is squeezed.
-    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider max-phone:flex-wrap max-phone:gap-y-2 max-phone:border-b-transparent">
+    // 2px over the tabs and 1px under them, as the design's (spec v1.7): the line under them then meets the filter line's top.
+    <div className="mt-6 flex items-center gap-3 border-b-hairline border-table-divider pt-0-5 pb-hair max-phone:flex-wrap max-phone:gap-y-2 max-phone:border-b-transparent max-phone:pt-0 max-phone:pb-0">
       <div
         ref={scroller}
         role="group"
@@ -684,12 +701,207 @@ const GroupSummary = ({
   );
 };
 
+/** The names of a part (`data-d`), the truthy ones: the dashboard's stylesheet, which the Table is drawn inside, matches each. */
+const dd = (...names: readonly (string | false)[]): string =>
+  names.filter((name): name is string => name !== false).join(' ');
+
+/** The words of each order: a column's first, then its reverse (spec v1.7 §3). */
+const SORT_WORD = {
+  health: { asc: 'projects.overview.sort.health.asc', desc: 'projects.overview.sort.health.desc' },
+  project: {
+    asc: 'projects.overview.sort.project.asc',
+    desc: 'projects.overview.sort.project.desc',
+  },
+  due: { asc: 'projects.overview.sort.due.asc', desc: 'projects.overview.sort.due.desc' },
+  lead: { asc: 'projects.overview.sort.lead.asc', desc: 'projects.overview.sort.lead.desc' },
+  open: { asc: 'projects.overview.sort.open.asc', desc: 'projects.overview.sort.open.desc' },
+} as const satisfies Readonly<Record<SortKey, Readonly<Record<TableSort['dir'], string>>>>;
+
+/** The column each sort is pressed on: the health is in "Health and why". Progress does not sort. */
+const SORTED_BY: Readonly<Partial<Record<ColumnKey | 'project', SortKey>>> = {
+  project: 'project',
+  why: 'health',
+  lead: 'lead',
+  due: 'due',
+  open: 'open',
+};
+
+/** A sentence with one part of it bold, wherever the language puts it ("Showing **2 of 20**", "**20 projeden 2** gösteriliyor"). */
+const WithBold = ({
+  sentence,
+  bold,
+}: {
+  readonly sentence: string;
+  readonly bold: string;
+}): React.JSX.Element => {
+  const at = sentence.indexOf(bold);
+  if (at === -1) return <>{sentence}</>;
+  return (
+    <>
+      {sentence.slice(0, at)}
+      <b>{bold}</b>
+      {sentence.slice(at + bold.length)}
+    </>
+  );
+};
+
+/** A column's header as the button that sorts by it: its arrow faint until it sorts, then the accent's (spec v1.7 §3). */
+const SortHeader = ({
+  label,
+  sortKey,
+  sort,
+  onSort,
+}: {
+  readonly label: string;
+  readonly sortKey: SortKey;
+  readonly sort: TableSort;
+  readonly onSort: (next: TableSort) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const next = nextSort(sort, sortKey);
+  const on = sort.key === sortKey;
+  return (
+    <button
+      type="button"
+      data-sort-key={sortKey}
+      data-d={dd('sb', on && !isGrouped(sort) && 'on')}
+      aria-label={t('projects.overview.sort.button', {
+        column: label,
+        order: t(SORT_WORD[sortKey][next.dir]),
+      })}
+      onClick={() => {
+        onSort(next);
+      }}
+    >
+      {label}
+      <WorkGlyph name={on && sort.dir === 'desc' ? 'arrow-up' : 'arrow-down'} size="xs" />
+    </button>
+  );
+};
+
+/**
+ * The line under the tabs (spec v1.7 §3): how many projects are shown of all, each filter as a chip to remove and Clear
+ * filters; at its end the order, and Group by health while the order is another. On a phone the order is a native menu.
+ */
+const FilterLine = ({
+  shown,
+  total,
+  narrowed,
+  chips,
+  onClear,
+  sort,
+  onSort,
+}: {
+  readonly shown: number;
+  readonly total: number;
+  /** Whether any filter narrows the list: a chip, a health tab or With overdue items. */
+  readonly narrowed: boolean;
+  readonly chips: readonly {
+    readonly key: string;
+    readonly name: string;
+    readonly value: string;
+    readonly remove: string;
+    readonly onRemove: () => void;
+  }[];
+  readonly onClear: () => void;
+  readonly sort: TableSort;
+  readonly onSort: (next: TableSort, focus?: SortKey) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const grouped = isGrouped(sort);
+  const order = t(SORT_WORD[sort.key][sort.dir]);
+  const part = t('projects.overview.tline.shownOf', { shown, count: total });
+  const count = t('projects.overview.tline.count', { count: total });
+  const sorted = t(
+    grouped ? 'projects.overview.tline.sortedGrouped' : 'projects.overview.tline.sorted',
+    {
+      order,
+    },
+  );
+  return (
+    <div data-d="tline" role="status">
+      {narrowed ? (
+        <span>
+          <WithBold sentence={t('projects.overview.tline.showing', { part })} bold={part} />
+        </span>
+      ) : (
+        <b>{count}</b>
+      )}
+      {chips.map((chip) => (
+        <span key={chip.key} data-d="fchip">
+          <span data-d="k">{chip.name}</span> {chip.value}
+          <button type="button" aria-label={chip.remove} onClick={chip.onRemove}>
+            <WorkGlyph name="close" size="xs" />
+          </button>
+        </span>
+      ))}
+      {chips.length > 0 ? (
+        <button type="button" data-d="lk" onClick={onClear}>
+          {t('projects.dashboard.filters.clear')}
+        </button>
+      ) : null}
+      <span data-d="spacer" />
+      <label data-d="sortsel">
+        <VisuallyHidden>{t('projects.overview.sort.label')}</VisuallyHidden>
+        <WorkGlyph name="sort" size="sm" />
+        <select
+          value={`${sort.key}:${sort.dir}`}
+          onChange={(event) => {
+            const [key, dir] = event.currentTarget.value.split(':');
+            const found = SORT_KEYS.find((each) => each === key);
+            if (found === undefined) return;
+            onSort({ key: found, dir: dir === 'desc' ? 'desc' : 'asc' });
+          }}
+        >
+          {SORT_KEYS.flatMap((key) =>
+            (['asc', 'desc'] as const).map((dir) => (
+              <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
+                {t(SORT_WORD[key][dir])}
+              </option>
+            )),
+          )}
+        </select>
+        <WorkGlyph name="chevron" size="xs" />
+      </label>
+      <span data-d="sortdesc">
+        <WithBold sentence={sorted} bold={order} />
+      </span>
+      {grouped ? null : (
+        <button
+          type="button"
+          data-d="lk sortdesc"
+          onClick={() => {
+            // The link goes with the press: the keyboard's place moves to the Health header, which now sorts.
+            onSort({ key: 'health', dir: 'asc' }, 'health');
+          }}
+        >
+          {t('projects.overview.tline.group')}
+        </button>
+      )}
+    </div>
+  );
+};
+
 const OverviewTable = ({
   rows,
+  listed,
+  total,
+  lead,
+  type,
+  leadName,
   openedId,
   focusOpened,
 }: {
+  /** The projects the Lead and Type filters keep: what the tabs count. */
   readonly rows: readonly OverviewRow[];
+  /** What the table lists, its health tab and With overdue items applied, in its order (`overview-filter.ts`). */
+  readonly listed: readonly OverviewRow[];
+  /** Every project in use, for "Showing 2 of 20 projects". */
+  readonly total: number;
+  /** The Lead and Type that narrow the rows (a Type only once the dashboard's counts know it), each a chip in the line. */
+  readonly lead: string | null;
+  readonly type: string | null;
+  readonly leadName: (leadId: string) => string;
   /** The project the find opened, or the opened item's: its row is marked. */
   readonly openedId: string | null;
   /** Whether the marked row takes focus: not when an opened item above the table has it. */
@@ -705,9 +917,11 @@ const OverviewTable = ({
   // The filter wins: a project the find opened is marked when it is among the rows the health shows, never shown in spite of it.
   const chosen = healthIn(search);
   const overdue = overdueIn(search);
+  const sort = sortIn(search);
+  const grouped = isGrouped(sort);
   const withOverdue = withOverdueItems(rows);
   // With overdue items narrows every group and every count above them, so the tabs still add up to All.
-  const listed = overdue ? withOverdue : rows;
+  const counted = overdue ? withOverdue : rows;
   // Done is the meeting's least concern: folded until asked for, or until it holds the project the find opened.
   // Unasked, it follows the marked row, which may be known only once an opened item is read; asked, it is the person's.
   const [doneAsked, setDoneAsked] = useState<boolean | null>(null);
@@ -720,11 +934,17 @@ const OverviewTable = ({
   const [columns, setColumn] = useColumns();
   const shownColumns = COLUMNS.filter((column) => columns.includes(column.key));
 
-  const groups = GROUPS.filter((health) => chosen === null || chosen === health)
-    .map((health) => ({ health, rows: listed.filter((row) => groupOf(row) === health) }))
-    .filter((group) => group.rows.length > 0);
+  // Grouped by health in the default order; any other lists the projects flat, each row saying its health.
+  const groups = grouped
+    ? GROUPS.map((health) => ({
+        health,
+        rows: listed.filter((row) => groupOf(row) === health),
+      })).filter((group) => group.rows.length > 0)
+    : [];
   const folded = (health: Group): boolean => !isOpen(health);
-  const shown = groups.flatMap((group) => (folded(group.health) ? [] : group.rows));
+  const shown = grouped
+    ? groups.flatMap((group) => (folded(group.health) ? [] : group.rows))
+    : listed;
   const tabStopId = shown.some((row) => row.projectId === focusedId)
     ? focusedId
     : (shown[0]?.projectId ?? null);
@@ -753,6 +973,53 @@ const OverviewTable = ({
     const path = href('projectsOverview', { slug: workspace.slug });
     navigate(query === '' ? path : `${path}?${query}`);
   };
+  const setSort = (next: TableSort, focus?: SortKey): void => {
+    const params = new URLSearchParams(search);
+    withSort(params, next);
+    go(params);
+    if (focus === undefined) return;
+    requestAnimationFrame(() => {
+      table.current?.querySelector<HTMLElement>(`[data-sort-key="${focus}"]`)?.focus();
+    });
+  };
+  const clearFilters = (): void => {
+    const params = new URLSearchParams(search);
+    for (const name of [LEAD_PARAM, TYPE_PARAM, HEALTH_PARAM, OVERDUE_PARAM]) params.delete(name);
+    go(params);
+  };
+  const without = (name: string): void => {
+    const params = new URLSearchParams(search);
+    params.delete(name);
+    go(params);
+  };
+  const chips = [
+    ...(lead === null
+      ? []
+      : [
+          {
+            key: 'lead',
+            name: t('projects.dashboard.filters.lead'),
+            value: lead === NO_LEAD ? t('projects.overview.lead.none') : leadName(lead),
+            remove: t('projects.overview.tline.removeLead'),
+            onRemove: (): void => {
+              without(LEAD_PARAM);
+            },
+          },
+        ]),
+    ...(type === null
+      ? []
+      : [
+          {
+            key: 'type',
+            name: t('projects.dashboard.filters.type'),
+            value: typeName(t, type),
+            remove: t('projects.overview.tline.removeType'),
+            onRemove: (): void => {
+              without(TYPE_PARAM);
+            },
+          },
+        ]),
+  ];
   const setOverdue = (on: boolean): void => {
     const params = new URLSearchParams(search);
     if (on) params.set(OVERDUE_PARAM, '1');
@@ -778,7 +1045,7 @@ const OverviewTable = ({
         <h2 id="projects-overview-table">{t('projects.overview.table.label')}</h2>
       </VisuallyHidden>
       <HealthFilter
-        rows={listed}
+        rows={counted}
         chosen={chosen}
         onChoose={choose}
         overdue={overdue}
@@ -791,9 +1058,18 @@ const OverviewTable = ({
           </>
         }
       />
-      {groups.length === 0 && (chosen !== null || overdue || rows.length === 0) ? (
+      <FilterLine
+        shown={listed.length}
+        total={total}
+        narrowed={chips.length > 0 || chosen !== null || overdue}
+        chips={chips}
+        onClear={clearFilters}
+        sort={sort}
+        onSort={setSort}
+      />
+      {listed.length === 0 ? (
         <p className="py-12 text-center text-row text-ink-tertiary">
-          {/* No row at all: the dashboard's Lead or Type keeps none, and is cleared there (no filter bar here yet). */}
+          {/* No row at all: the Lead or Type keeps none. The no-match card (spec v1.7 §4) is to take this place. */}
           {rows.length === 0
             ? t('projects.dashboard.head.tableNone')
             : chosen === null
@@ -820,23 +1096,48 @@ const OverviewTable = ({
               <tr>
                 {[
                   {
-                    key: 'project',
+                    key: 'project' as const,
                     label: 'projects.overview.column.project' as const,
                     className: 'w-27/100',
                   },
                   ...shownColumns,
-                ].map((column) => (
-                  <th
-                    key={column.key}
-                    scope="col"
-                    className={cn(
-                      'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-secondary',
-                      column.className,
-                    )}
-                  >
-                    {t(column.label)}
-                  </th>
-                ))}
+                ].map((column) => {
+                  const sortKey = SORTED_BY[column.key];
+                  const on = sortKey !== undefined && sort.key === sortKey;
+                  return (
+                    <th
+                      key={column.key}
+                      scope="col"
+                      // The default order is the health's, grouped: an order of its own kind, not up or down (spec v1.7 §3).
+                      aria-sort={
+                        sortKey === undefined
+                          ? undefined
+                          : !on
+                            ? 'none'
+                            : grouped
+                              ? 'other'
+                              : sort.dir === 'asc'
+                                ? 'ascending'
+                                : 'descending'
+                      }
+                      className={cn(
+                        'sticky top-0 z-sticky h-10 border-b-hairline border-table-border bg-table-page px-3 text-fine-loose font-medium whitespace-nowrap text-ink-secondary',
+                        column.className,
+                      )}
+                    >
+                      {sortKey === undefined ? (
+                        t(column.label)
+                      ) : (
+                        <SortHeader
+                          label={t(column.label)}
+                          sortKey={sortKey}
+                          sort={sort}
+                          onSort={setSort}
+                        />
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             {groups.map((group) => (
@@ -867,6 +1168,7 @@ const OverviewTable = ({
                       columns={columns}
                       tabStop={row.projectId === tabStopId}
                       opened={row.projectId === openedId}
+                      flat={false}
                       onFocusRow={() => {
                         setFocusedId(row.projectId);
                       }}
@@ -874,6 +1176,24 @@ const OverviewTable = ({
                   ))}
               </tbody>
             ))}
+            {grouped ? null : (
+              <tbody>
+                {listed.map((row) => (
+                  <ProjectRow
+                    key={row.projectId}
+                    row={row}
+                    people={people}
+                    columns={columns}
+                    tabStop={row.projectId === tabStopId}
+                    opened={row.projectId === openedId}
+                    flat
+                    onFocusRow={() => {
+                      setFocusedId(row.projectId);
+                    }}
+                  />
+                ))}
+              </tbody>
+            )}
           </table>
           <div className="hidden max-phone:block">
             {groups.map((group) => (
@@ -895,6 +1215,14 @@ const OverviewTable = ({
                   ))}
               </div>
             ))}
+            {grouped ? null : (
+              // Its first card's top line lies on the filter line's: one line, never two.
+              <div className="-mt-px">
+                {listed.map((row) => (
+                  <ProjectCard key={row.projectId} row={row} people={people} />
+                ))}
+              </div>
+            )}
           </div>
         </>
       )}

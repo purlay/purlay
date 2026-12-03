@@ -61,6 +61,14 @@ export interface DashboardContextValue {
   readonly review: boolean;
   /** Opens the Export dialog on a format (the head's Export, the Weekly review's buttons). */
   readonly openExport: (format: 'csv' | 'md' | 'copy' | 'print') => void;
+  /** The Table is shown: what it lists, in its order, and whether With overdue items narrows it; null on the Dashboard. */
+  readonly table: TableScope | null;
+}
+
+/** What the Table lists, for its export (spec v1.7 §3): the projects' ids in the table's order, folded groups included. */
+export interface TableScope {
+  readonly order: readonly string[];
+  readonly overdue: boolean;
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);

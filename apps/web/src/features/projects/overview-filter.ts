@@ -121,7 +121,5 @@ export const sortRows = (
 ): readonly OverviewRow[] => {
   const sign = sort.dir === 'asc' ? 1 : -1;
   const compare = FIRST_ORDER[sort.key];
-  return rows.toSorted(
-    (a, b) => sign * compare(a, b, leadName) || healthRank(a) - healthRank(b),
-  );
+  return rows.toSorted((a, b) => sign * compare(a, b, leadName) || healthRank(a) - healthRank(b));
 };

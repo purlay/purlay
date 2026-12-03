@@ -21,7 +21,7 @@ const row = (given: Partial<OverviewRow> & { readonly projectId: string }): Over
   name: given.projectId,
   leadId: null,
   health: 'on_track',
-  reason: 'stage_due_soon',
+  reason: null,
   stage: null,
   stageDueOn: null,
   dueOn: null,
@@ -36,16 +36,61 @@ const row = (given: Partial<OverviewRow> & { readonly projectId: string }): Over
   ...given,
 });
 
-const PEOPLE: Readonly<Record<string, string>> = { u1: 'Zeynep Arslan', u2: 'Çağla Demir', u3: 'Can Öztürk' };
+const PEOPLE: Readonly<Record<string, string>> = {
+  u1: 'Zeynep Arslan',
+  u2: 'Çağla Demir',
+  u3: 'Can Öztürk',
+};
 const nameOf = (leadId: string): string => PEOPLE[leadId] ?? '';
 
 // In the server's order: late, at risk, on track, no work yet, done.
 const ROWS: readonly OverviewRow[] = [
-  row({ projectId: 'late', name: 'Ofis taşıma', health: 'late', leadId: 'u1', dueOn: '2026-11-29', overdueItems: 2, openItems: 3 }),
-  row({ projectId: 'risk', name: 'İzmir şubesi', health: 'at_risk', leadId: null, dueOn: '2026-12-20', overdueItems: 1, openItems: 9 }),
-  row({ projectId: 'on', name: 'Çağrı merkezi', health: 'on_track', leadId: 'u2', dueOn: null, overdueItems: 0, openItems: 4 }),
-  row({ projectId: 'empty', name: 'Boş proje', health: 'on_track', reason: null, totalItems: 0, doneItems: 0, openItems: 0, leadId: 'u3', dueOn: '2026-12-10' }),
-  row({ projectId: 'done', name: 'Annual report', health: 'done', leadId: null, dueOn: '2026-11-01', openItems: 0 }),
+  row({
+    projectId: 'late',
+    name: 'Ofis taşıma',
+    health: 'late',
+    leadId: 'u1',
+    dueOn: '2026-11-29',
+    overdueItems: 2,
+    openItems: 3,
+  }),
+  row({
+    projectId: 'risk',
+    name: 'İzmir şubesi',
+    health: 'at_risk',
+    leadId: null,
+    dueOn: '2026-12-20',
+    overdueItems: 1,
+    openItems: 9,
+  }),
+  row({
+    projectId: 'on',
+    name: 'Çağrı merkezi',
+    health: 'on_track',
+    leadId: 'u2',
+    dueOn: null,
+    overdueItems: 0,
+    openItems: 4,
+  }),
+  row({
+    projectId: 'empty',
+    name: 'Boş proje',
+    health: 'on_track',
+    reason: null,
+    totalItems: 0,
+    doneItems: 0,
+    openItems: 0,
+    leadId: 'u3',
+    dueOn: '2026-12-10',
+  }),
+  row({
+    projectId: 'done',
+    name: 'Annual report',
+    health: 'done',
+    leadId: null,
+    dueOn: '2026-11-01',
+    openItems: 0,
+  }),
 ];
 const ids = (rows: readonly OverviewRow[]): readonly string[] => rows.map((each) => each.projectId);
 const sorted = (sort: TableSort): readonly string[] => ids(sortRows(ROWS, sort, nameOf));
@@ -64,7 +109,13 @@ describe('the order of the Table', () => {
 
   test('project names follow the Turkish alphabet: Ç after C, İ after I, Ö after O', () => {
     expect(sorted({ key: 'project', dir: 'asc' })).toEqual(['done', 'empty', 'on', 'risk', 'late']);
-    expect(sorted({ key: 'project', dir: 'desc' })).toEqual(['late', 'risk', 'on', 'empty', 'done']);
+    expect(sorted({ key: 'project', dir: 'desc' })).toEqual([
+      'late',
+      'risk',
+      'on',
+      'empty',
+      'done',
+    ]);
   });
 
   test('due date soonest first, no date last; reversed, exactly', () => {
@@ -105,7 +156,10 @@ describe('the sort in the address', () => {
     expect(nextSort({ key: 'due', dir: 'desc' }, 'due')).toEqual({ key: 'due', dir: 'asc' });
     expect(nextSort(DEFAULT_SORT, 'health')).toEqual({ key: 'health', dir: 'desc' });
     expect(nextSort({ key: 'health', dir: 'desc' }, 'health')).toEqual(DEFAULT_SORT);
-    expect(nextSort({ key: 'due', dir: 'desc' }, 'project')).toEqual({ key: 'project', dir: 'asc' });
+    expect(nextSort({ key: 'due', dir: 'desc' }, 'project')).toEqual({
+      key: 'project',
+      dir: 'asc',
+    });
   });
 });
 

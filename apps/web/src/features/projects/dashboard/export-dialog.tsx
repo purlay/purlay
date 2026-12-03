@@ -73,6 +73,15 @@ const COLUMN_WORD: Readonly<Record<ExportColumn, PlainKey>> = {
   discussed: 'projects.dashboard.xd.col.discussed',
 };
 
+/** The projects of an order of ids, in it: what the Table lists. */
+const listedFor = (rows: readonly DashRow[], order: readonly string[]): readonly DashRow[] => {
+  const byId = new Map(rows.map((each) => [each.row.projectId, each]));
+  return order.flatMap((projectId) => {
+    const found = byId.get(projectId);
+    return found === undefined ? [] : [found];
+  });
+};
+
 /** How long a download link is kept after its click: long enough for the browser to start the download. */
 const REVOKE_AFTER_MS = 2000;
 
@@ -92,9 +101,10 @@ export const useExport = (): {
   const { t, locale, format } = useI18n();
   const { copy } = useContentPorts();
   const toast = useWorkToast();
-  const { rows, filters, today, since, nameOf, notes, discussed, range, review, week } =
+  const { rows, filters, today, since, nameOf, notes, discussed, range, review, week, table } =
     useDashboard();
-  const list = narrowed(rows, filters);
+  // From the Table, the rows it lists in its order (its health tab and With overdue items included); else the filters'.
+  const list = table === null ? narrowed(rows, filters) : listedFor(rows, table.order);
   const exportRows: readonly ExportRow[] = list.map(({ row, counts }) => {
     const group = groupOf(row);
     const needsMeeting = group === 'late' || group === 'at_risk';
@@ -126,6 +136,7 @@ export const useExport = (): {
       health: (health) => healthWord(t, health),
     },
     t,
+    table?.overdue === true,
   );
   const filterLine = filter === '' ? '' : t('projects.dashboard.xd.filterLine', { filter });
   const dayOf = (instant: string): string => format.isoDay(instant);
@@ -186,7 +197,8 @@ export const useExport = (): {
     columns: startingColumns(meeting),
     include: EVERYTHING,
   };
-  const rowsOf = (include: Include): readonly ExportRow[] => included(exportRows, include);
+  const rowsOf = (include: Include): readonly ExportRow[] =>
+    included(exportRows, include, table === null ? 'meeting' : 'as-listed');
   const sheetOf = (choice: ExportChoice): Sheet => ({
     separator: choice.separator,
     columns: choice.columns,

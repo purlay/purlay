@@ -190,6 +190,10 @@ const visit = async (
     ...(locale === undefined ? {} : { locale }),
   });
   await settle();
+  // The Table is drawn in the dashboard's frame: the first visit waits for both chunks.
+  for (let turn = 0; turn < 20 && rendered.container.querySelector('.work-dash') === null; turn++)
+    await settle();
+  await settle();
   return rendered;
 };
 
@@ -539,16 +543,29 @@ const DASHBOARD: ProjectDashboard = {
   })),
 };
 
-/** The head's line over the table. */
+/** The head's line, one in both views (spec v1.7 §6): what is counted and the filters named, before the week. */
 const headLineOf = (view: View): string =>
-  view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent ?? '';
+  (view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent ?? '').split(
+    '.',
+  )[0] ?? '';
+
+/** The Table's line under its tabs (spec v1.7 §3): how many are shown, the filters as chips, and the order (the phone's menu aside). */
+const tableLineOf = (view: View): string => {
+  const line = view.container.querySelector('[data-d~="tline"]')?.cloneNode(true);
+  if (!(line instanceof HTMLElement)) return '';
+  line.querySelector('[data-d~="sortsel"]')?.remove();
+  return line.textContent;
+};
 
 describe('the dashboard’s Lead and Type filters, kept in the address', () => {
   test('a lead lists only their projects, and the line and the All count say so', async () => {
     const view = await visit(`/w/acme/projects?view=table&lead=${IDS.alice}`);
     expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Anket']);
     expect(filter(view, /^All/).textContent).toContain('2');
-    expect(headLineOf(view)).toBe('2 of 7 projects, led by Alice, grouped by health');
+    expect(headLineOf(view)).toBe('2 of 6 active projects, led by Alice');
+    expect(tableLineOf(view)).toBe(
+      'Showing 2 of 7 projectsLead AliceClear filtersSorted by Health, worst first, grouped',
+    );
   });
 
   test('a health chosen on top of a lead keeps the lead in the address and narrows within it', async () => {
@@ -559,7 +576,8 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
       `/w/acme/projects?view=table&lead=${IDS.alice}&health=late`,
     );
     expect(namesOf(view)).toEqual(['Yeni şube açılışı']);
-    expect(headLineOf(view)).toContain('1 of 7 projects, led by Alice');
+    expect(headLineOf(view)).toBe('1 of 6 active projects, led by Alice, late only');
+    expect(tableLineOf(view)).toContain('Showing 1 of 7 projects');
   });
 
   test('a type lists only its projects, read from the dashboard’s counts', async () => {
@@ -568,7 +586,8 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
       serving({ projectDashboard: () => Promise.resolve(DASHBOARD) }),
     );
     expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Yıl sonu sayımı']);
-    expect(headLineOf(view)).toBe('2 of 7 projects, type Staged delivery, grouped by health');
+    expect(headLineOf(view)).toBe('2 of 6 active projects, type Staged delivery');
+    expect(tableLineOf(view)).toContain('Showing 2 of 7 projectsType Staged delivery');
   });
 
   test('in Turkish the line names the filters in Turkish', async () => {
@@ -578,8 +597,9 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
       'tr',
     );
     expect(namesOf(view)).toEqual(['Yeni şube açılışı']);
-    expect(headLineOf(view)).toBe(
-      '7 projeden 1, sorumlusu Alice, türü Aşamalı teslim, gidişata göre gruplu',
+    expect(headLineOf(view)).toBe('6 etkin projeden 1, sorumlusu Alice, türü Aşamalı teslim');
+    expect(tableLineOf(view)).toBe(
+      '7 projeden 1 gösteriliyorProje sorumlusu AliceTür Aşamalı teslimFiltreleri temizleSıralama: Gidişat, en kötüsü önce, gruplu',
     );
   });
 
@@ -779,5 +799,107 @@ describe('a due date', () => {
     expect(shortDay('tr', '2026-12-01')).toBe('1 Ara');
     process.env.TZ = 'Pacific/Auckland';
     expect(shortDay('en', '2026-11-21')).toBe('Nov 21');
+  });
+});
+
+describe('the Table’s order and its line (spec v1.7 §3)', () => {
+  const headerOf = (view: View, name: string): HTMLElement => {
+    const header = within(tableOf(view))
+      .getAllByRole('columnheader')
+      .find((cell) => cell.textContent.trim() === name);
+    if (header === undefined) throw new Error(`no header ${name}`);
+    return header;
+  };
+  const pause = async (): Promise<void> => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    await settle();
+  };
+
+  test('by default it is grouped by health, worst first; Progress does not sort', async () => {
+    const view = await visit();
+    expect(headerOf(view, 'Health and why').getAttribute('aria-sort')).toBe('other');
+    expect(headerOf(view, 'Project').getAttribute('aria-sort')).toBe('none');
+    expect(headerOf(view, 'Progress').hasAttribute('aria-sort')).toBe(false);
+    expect(tableLineOf(view)).toBe('7 projectsSorted by Health, worst first, grouped');
+  });
+
+  test('a header sorts flat, each row saying its health; pressed again it reverses; Group by health goes back', async () => {
+    const view = await visit();
+    await person().click(
+      within(headerOf(view, 'Due')).getByRole('button', {
+        name: 'Due. Sort: Due date, soonest first',
+      }),
+    );
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?sort=due&dir=asc');
+    expect(headerOf(view, 'Due').getAttribute('aria-sort')).toBe('ascending');
+    expect(headerOf(view, 'Health and why').getAttribute('aria-sort')).toBe('none');
+    // Flat: no group headings, done listed too, no date last.
+    expect(namesOf(view)).toEqual([
+      'Ofis taşıma',
+      'Yeni şube açılışı',
+      'Yıl sonu sayımı',
+      'Anket',
+      'Bülten',
+      'Boş proje',
+      'Bahar kataloğu',
+    ]);
+    expect(within(tableOf(view)).queryAllByRole('rowheader')).toHaveLength(0);
+    const anket = rowsOf(view).find((row) => row.textContent.includes('Anket'));
+    expect(anket === undefined ? '' : cellsOf(anket)[2]).toMatch(/^On track: On track/);
+    expect(tableLineOf(view)).toBe('7 projectsSorted by Due date, soonest firstGroup by health');
+
+    await person().click(
+      within(headerOf(view, 'Due')).getByRole('button', {
+        name: 'Due. Sort: Due date, latest first',
+      }),
+    );
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?sort=due&dir=desc');
+    expect(headerOf(view, 'Due').getAttribute('aria-sort')).toBe('descending');
+    // Reversed exactly, as the design: the projects with no date come first, worst health first among them.
+    expect(namesOf(view)[0]).toBe('Bülten');
+
+    await person().click(view.getByRole('button', { name: 'Group by health' }));
+    await pause();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    expect(headerOf(view, 'Health and why').getAttribute('aria-sort')).toBe('other');
+    // The link goes with the press, so the keyboard's place is the Health header.
+    expectFocusOn(within(headerOf(view, 'Health and why')).getByRole('button'));
+  });
+
+  test('the phone’s menu offers the same ten orders and keeps the choice in the address', async () => {
+    const view = await visit();
+    const menu = within(view.getByRole('main')).getByRole('combobox', {
+      name: 'Sort the projects',
+    });
+    expect(within(menu).getAllByRole('option')).toHaveLength(10);
+    await person().selectOptions(menu, 'lead:desc');
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?sort=lead&dir=desc');
+  });
+
+  test('No lead lists the projects nobody leads, says so, and its chip takes it away', async () => {
+    const view = await visit('/w/acme/projects?view=table&lead=none');
+    expect(namesOf(view)).toEqual(['Bülten', 'Boş proje']);
+    expect(headLineOf(view)).toBe('2 of 6 active projects, with no lead');
+    expect(tableLineOf(view)).toBe(
+      'Showing 2 of 7 projectsLead No leadClear filtersSorted by Health, worst first, grouped',
+    );
+    await person().click(view.getByRole('button', { name: 'Remove the Lead filter' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects?view=table');
+    expect(namesOf(view)).toHaveLength(6);
+  });
+
+  test('Export is in the head in the Table too, where the Dashboard has it', async () => {
+    const view = await visit();
+    // The dashboard's own Export, drawn into the head's slot (its stand-in beside it goes once the slot holds it).
+    const exporter = view.container.querySelector<HTMLElement>(
+      '.work-dash-head [data-d~="slot"] button',
+    );
+    expect(exporter?.getAttribute('aria-label')).toBe('Export');
   });
 });

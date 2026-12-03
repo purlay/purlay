@@ -8,7 +8,10 @@
  * What arrives later — blocked items (G2), workload (G3), the activity feed (G4) — is said once, in the Coming later line.
  * When the counts fail, each widget that needs them says so and shows no number; health and the reasons stay.
  *
- * A chunk of its own: only the Overview's Dashboard view asks for it.
+ * The Table is drawn in its place (spec v1.7 §3, §6): under the same head, filter bar and Export, which hold still while the
+ * view changes; Dates is the Dashboard's alone, and the Export follows the Table's order.
+ *
+ * A chunk of its own: only the Overview with projects in use asks for it.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
@@ -23,7 +26,6 @@ import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { knownPeople } from '../projects-api';
 import { useToday } from '../today';
-import { HEALTH_WORD } from '../health';
 import { shortDay } from '../health-words';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkButton } from '../parts/work-button';
@@ -47,9 +49,9 @@ import {
 import {
   ComingLater,
   DashboardProvider,
-  Glyph,
   Icon,
   type DashboardContextValue,
+  type TableScope,
   type WidgetId,
   dd,
 } from './parts';
@@ -62,13 +64,13 @@ import { WeeklyReview } from './weekly-review';
 import { DashboardSkeleton } from './skeleton';
 import { ChartTips } from './chart-tips';
 import { ExportDialog } from './export-dialog';
-import { LEAD_PARAM, TYPE_PARAM } from '../overview-filter';
+import { HEALTH_PARAM, LEAD_PARAM, NO_LEAD, OVERDUE_PARAM, TYPE_PARAM } from '../overview-filter';
 import { readStored, writeStored } from './stored';
 import { markMomentPlayed, momentPlayed } from './moment';
 
 /** The address's words for the dashboard's state, beside the table's `health`. */
 const PARAM = {
-  health: 'health',
+  health: HEALTH_PARAM,
   lead: LEAD_PARAM,
   type: TYPE_PARAM,
   range: 'range',
@@ -130,6 +132,8 @@ interface OverviewDashboardProps {
   readonly headActions: HTMLElement | null;
   /** When the overview was read, for the head's "as of". */
   readonly checkedAt: string | null;
+  /** The Table, drawn in the dashboard's place under the same head and filters, and what it lists for its export; null on the Dashboard. */
+  readonly table: { readonly node: React.ReactNode; readonly scope: TableScope } | null;
 }
 
 const OverviewDashboard = ({
@@ -139,6 +143,7 @@ const OverviewDashboard = ({
   headLine,
   headActions,
   checkedAt,
+  table,
 }: OverviewDashboardProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { search, navigate } = useRoute();
@@ -173,8 +178,10 @@ const OverviewDashboard = ({
   // finished charts first), and off once its draw-ins have run. A change of the trend range redraws the burn-up alone.
   const [anim, setAnim] = useState(() => !momentPlayed(workspace.id));
   const loaded = query.data !== undefined;
+  // The Table has no draw-ins: the moment waits for the Dashboard.
+  const tableShown = table !== null;
   useEffect(() => {
-    if (!loaded || !anim) return;
+    if (!loaded || !anim || tableShown) return;
     markMomentPlayed(workspace.id);
     const timer = setTimeout(() => {
       setAnim(false);
@@ -182,7 +189,7 @@ const OverviewDashboard = ({
     return (): void => {
       clearTimeout(timer);
     };
-  }, [loaded, anim, workspace.id]);
+  }, [loaded, anim, tableShown, workspace.id]);
   const [trendRun, setTrendRun] = useState(0);
   const changeTrend = (weeks: TrendWeeks): void => {
     setTrendRun((run) => run + 1);
@@ -239,8 +246,10 @@ const OverviewDashboard = ({
     (userId: string | null): string =>
       userId === null
         ? t('projects.dashboard.nobody')
-        : (known?.find((each) => each.id === userId)?.displayName ??
-          t('projects.overview.lead.former')),
+        : userId === NO_LEAD
+          ? t('projects.overview.lead.none')
+          : (known?.find((each) => each.id === userId)?.displayName ??
+            t('projects.overview.lead.former')),
     [known, t],
   );
   const personOf = useCallback(
@@ -408,17 +417,19 @@ const OverviewDashboard = ({
       changesTrigger.current = trigger;
       setChangesOpen(true);
     },
+    table: table?.scope ?? null,
   };
 
   // The printout is the dashboard's (or the review's) whole length, its own content only: the document carries the mark the
   // print stylesheet reads (`data-print`) while the dashboard is on screen, so the menu's Print and the browser's own print
   // alike. The rules it switches on are print-only: the screen is untouched.
   useEffect(() => {
+    if (tableShown) return;
     document.documentElement.dataset['print'] = 'dashboard';
     return (): void => {
       delete document.documentElement.dataset['print'];
     };
-  }, []);
+  }, [tableShown]);
 
   // Esc leaves the Weekly review, unless a field, a menu or the drill list has it.
   const reviewing = state.review;
@@ -451,6 +462,7 @@ const OverviewDashboard = ({
     const collator = new Intl.Collator(locale);
     return [...counts].toSorted((a, b) => collator.compare(nameOf(a[0]), nameOf(b[0])));
   }, [rows, nameOf, locale]);
+  const unled = useMemo(() => rows.filter((row) => row.leadId === null).length, [rows]);
   // One Type a template, whatever language its projects were made in, named in the reader's language; a name no shipped
   // template has is its own Type, as it was written.
   const typeName = useCallback((type: string): string => typeNameOf(t, type), [t]);
@@ -543,6 +555,18 @@ const OverviewDashboard = ({
             </WorkMenuChoice>
           );
         })}
+        {/* After the people, the projects nobody leads (spec v1.7 §3), while there are some or they are the filter. */}
+        {unled > 0 || state.lead === NO_LEAD ? (
+          <WorkMenuChoice
+            checked={state.lead === NO_LEAD}
+            shortcut={String(unled)}
+            onSelect={() => {
+              setParams({ [PARAM.lead]: NO_LEAD });
+            }}
+          >
+            {t('projects.overview.lead.none')}
+          </WorkMenuChoice>
+        ) : null}
       </WorkMenu>
       <WorkMenu
         label={t('projects.dashboard.filters.typeMenu')}
@@ -579,109 +603,103 @@ const OverviewDashboard = ({
           </WorkMenuChoice>
         ))}
       </WorkMenu>
-      <WorkMenu
-        label={t('projects.dashboard.filters.datesMenu')}
-        trigger={
-          <WorkButton glyph="calendar">
-            {t('projects.dashboard.filters.dates')}{' '}
-            <span data-d="val">{t('projects.dashboard.filters.next', { count: state.range })}</span>
-            <Icon name="chevron" />
-          </WorkButton>
-        }
-      >
-        <WorkMenuLabel>{t('projects.dashboard.filters.datesMenu')}</WorkMenuLabel>
-        {DUE_RANGES.map((range) => (
-          <WorkMenuChoice
-            key={range}
-            checked={state.range === range}
-            onSelect={() => {
-              setParams({ [PARAM.range]: String(range) });
-            }}
-          >
-            {t('projects.dashboard.filters.next', { count: range })}
-          </WorkMenuChoice>
-        ))}
-      </WorkMenu>
-      <span data-d="tb-sep" aria-hidden="true" />
-      <WorkMenu
-        label={t('projects.dashboard.saved.menu')}
-        trigger={
-          <WorkButton tier="ghost" glyph="bookmark">
-            {t('projects.dashboard.saved.view')}{' '}
-            <span data-d="val">{t(`projects.dashboard.saved.${saved}`)}</span>
-            <Icon name="chevron" />
-          </WorkButton>
-        }
-      >
-        <WorkMenuLabel>{t('projects.dashboard.saved.menu')}</WorkMenuLabel>
-        <WorkMenuChoice
-          checked={saved === 'weekly'}
-          onSelect={() => {
-            setParams({
-              [PARAM.lead]: null,
-              [PARAM.type]: null,
-              [PARAM.health]: null,
-              [PARAM.range]: null,
-            });
-          }}
+      {/* Dates shapes the dashboard's widgets, not the list of projects: the Table has none (spec v1.7 §3). */}
+      {tableShown ? null : (
+        <WorkMenu
+          label={t('projects.dashboard.filters.datesMenu')}
+          trigger={
+            <WorkButton glyph="calendar">
+              {t('projects.dashboard.filters.dates')}{' '}
+              <span data-d="val">
+                {t('projects.dashboard.filters.next', { count: state.range })}
+              </span>
+              <Icon name="chevron" />
+            </WorkButton>
+          }
         >
-          {t('projects.dashboard.saved.weekly')}
-        </WorkMenuChoice>
-        <WorkMenuChoice
-          checked={saved === 'mine'}
-          onSelect={() => {
-            setParams({ [PARAM.lead]: user.id, [PARAM.type]: null, [PARAM.health]: null });
-          }}
-        >
-          {t('projects.dashboard.saved.mine')}
-        </WorkMenuChoice>
-        {hidden.size > 0 ? (
-          <>
-            <WorkMenuSeparator />
+          <WorkMenuLabel>{t('projects.dashboard.filters.datesMenu')}</WorkMenuLabel>
+          {DUE_RANGES.map((range) => (
             <WorkMenuChoice
-              checked={false}
-              shortcut={String(hidden.size)}
+              key={range}
+              checked={state.range === range}
               onSelect={() => {
-                setHidden(new Set());
-                writeStored(hiddenKey, []);
+                setParams({ [PARAM.range]: String(range) });
               }}
             >
-              {t('projects.dashboard.saved.showHidden')}
+              {t('projects.dashboard.filters.next', { count: range })}
             </WorkMenuChoice>
-          </>
-        ) : null}
-      </WorkMenu>
-      {filters.health === null ? null : (
-        <span data-d="fchip">
-          <Glyph health={filters.health} />
-          {t('projects.dashboard.filters.only', {
-            health:
-              filters.health === 'empty'
-                ? t('projects.health.empty')
-                : t(HEALTH_WORD[filters.health]),
-          })}
-          <button
-            type="button"
-            aria-label={t('projects.dashboard.filters.everyHealth')}
-            onClick={() => {
-              setParams({ [PARAM.health]: null });
-            }}
-          >
-            <Icon name="close" />
-          </button>
-        </span>
+          ))}
+        </WorkMenu>
       )}
-      {state.lead === null && state.type === null ? null : (
+      {/* The health filter is no chip here (spec v1.7 §6): the legend's pressed row, the Table's tab and the head say it. */}
+      {state.lead === null && state.type === null && filters.health === null ? null : (
         <WorkButton
           tier="ghost"
           height="small"
           onClick={() => {
-            setParams({ [PARAM.lead]: null, [PARAM.type]: null });
+            setParams({
+              [PARAM.lead]: null,
+              [PARAM.type]: null,
+              [PARAM.health]: null,
+              [OVERDUE_PARAM]: null,
+            });
           }}
         >
           {t('projects.dashboard.filters.clear')}
         </WorkButton>
       )}
+      {/* View is pinned to the bar's end, so Lead, Type and View never move between the views. */}
+      <span data-d="f-end">
+        <span data-d="tb-sep" aria-hidden="true" />
+        <WorkMenu
+          label={t('projects.dashboard.saved.menu')}
+          trigger={
+            <WorkButton tier="ghost" glyph="bookmark">
+              {t('projects.dashboard.saved.view')}{' '}
+              <span data-d="val">{t(`projects.dashboard.saved.${saved}`)}</span>
+              <Icon name="chevron" />
+            </WorkButton>
+          }
+        >
+          <WorkMenuLabel>{t('projects.dashboard.saved.menu')}</WorkMenuLabel>
+          <WorkMenuChoice
+            checked={saved === 'weekly'}
+            onSelect={() => {
+              setParams({
+                [PARAM.lead]: null,
+                [PARAM.type]: null,
+                [PARAM.health]: null,
+                [PARAM.range]: null,
+              });
+            }}
+          >
+            {t('projects.dashboard.saved.weekly')}
+          </WorkMenuChoice>
+          <WorkMenuChoice
+            checked={saved === 'mine'}
+            onSelect={() => {
+              setParams({ [PARAM.lead]: user.id, [PARAM.type]: null, [PARAM.health]: null });
+            }}
+          >
+            {t('projects.dashboard.saved.mine')}
+          </WorkMenuChoice>
+          {hidden.size > 0 ? (
+            <>
+              <WorkMenuSeparator />
+              <WorkMenuChoice
+                checked={false}
+                shortcut={String(hidden.size)}
+                onSelect={() => {
+                  setHidden(new Set());
+                  writeStored(hiddenKey, []);
+                }}
+              >
+                {t('projects.dashboard.saved.showHidden')}
+              </WorkMenuChoice>
+            </>
+          ) : null}
+        </WorkMenu>
+      </span>
     </div>
   );
 
@@ -697,14 +715,17 @@ const OverviewDashboard = ({
   // The calendar's column holds its tiles (not drawn when the counts failed) and Plan checks: with neither, no column.
   const stackShown = !failed || shown('plan');
   let body: React.ReactNode;
-  if (query.isPending) {
+  if (table !== null) {
+    // The Table lists from the overview's rows alone: it never waits on the dashboard's counts (a Type waits in the screen).
+    body = table.node;
+  } else if (query.isPending) {
     body = <DashboardSkeleton />;
   } else if (
     (filters.lead !== null || filters.type !== null) &&
     scoped(joined, filters).length === 0
   ) {
     // The Lead and Type keep no project: one calm line and the way out, never a page of widgets counting zeros.
-    const leadAlone = filters.lead !== null && filters.type === null;
+    const leadAlone = filters.lead !== null && filters.lead !== NO_LEAD && filters.type === null;
     body = (
       <div data-d="w top">
         <div data-d="calm">
@@ -801,7 +822,9 @@ const OverviewDashboard = ({
   const named = [
     ...(state.lead === null
       ? []
-      : [t('projects.dashboard.head.byLead', { name: nameOf(state.lead) })]),
+      : state.lead === NO_LEAD
+        ? [t('projects.dashboard.head.noLead')]
+        : [t('projects.dashboard.head.byLead', { name: nameOf(state.lead) })]),
     ...(filters.type === null
       ? []
       : [t('projects.dashboard.head.byType', { type: typeName(filters.type) })]),
@@ -866,7 +889,10 @@ const OverviewDashboard = ({
           />
         )}
       </div>
-      {headLine === null ? null : createPortal(line, headLine)}
+      {/* A Type is known only from the counts: until they answer, the line names nothing rather than every project. */}
+      {headLine === null
+        ? null
+        : createPortal(state.type !== null && query.isPending ? ' ' : line, headLine)}
       {/* The export says what the counts say: without them (loading, or failed) it is disabled, never a file of zeros; it stays
           in its place, so the head never reflows when they land (U1-H4). */}
       {headActions === null || state.review

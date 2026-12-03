@@ -499,9 +499,9 @@ describe('the dashboard', () => {
     // Only the late project has overdue items.
     expect(view.getByRole('table').textContent).toContain('Yeni şube açılışı');
     expect(view.getByRole('table').textContent).not.toContain('Website redesign');
-    // The head counts what the table shows, never every project while one is listed.
-    expect(view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent).toBe(
-      'Projects, how each is going and why: 1 of 2, grouped by health',
+    // The Table's line counts what it shows, never every project while one is listed (spec v1.7 §3).
+    expect(view.container.querySelector('[data-d~="tline"]')?.textContent).toContain(
+      'Showing 1 of 2 projects',
     );
   });
 
@@ -936,8 +936,11 @@ describe('the words stay true under a filter and through the screen', () => {
 
   test('one project under a lead is one project in the Table’s line', async () => {
     const view = await visit(`/w/acme/projects?view=table&lead=${IDS.alice}`, only([rowAt(0)]));
-    expect(view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent).toBe(
-      '1 of 1 project, led by Alice, grouped by health',
+    expect(view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent).toMatch(
+      /^1 of 1 active project, led by Alice\./,
+    );
+    expect(view.container.querySelector('[data-d~="tline"]')?.textContent).toContain(
+      'Showing 1 of 1 project',
     );
   });
 

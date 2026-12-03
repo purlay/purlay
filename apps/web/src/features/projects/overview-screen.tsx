@@ -505,7 +505,7 @@ export const OverviewScreen = (): React.JSX.Element => {
               {/* Export's place while the dashboard is not drawn yet; the dashboard's own takes it (`index.css`). */}
               <span data-d="icon-phone x-wait">
                 <WorkButton
-                  glyph="copy"
+                  glyph="export"
                   aria-label={t('projects.dashboard.export.button')}
                   disabled
                 >

@@ -95,6 +95,13 @@ const GLYPHS = {
       <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
     </>
   ),
+  // The Overview's Export (approved design v1.7): out of the box, never Copy's two sheets.
+  export: (
+    <>
+      <path d="M12 14V3M7.5 7.5 12 3l4.5 4.5" />
+      <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" />
+    </>
+  ),
   print: (
     <>
       <path d="M7 9V4h10v5" />

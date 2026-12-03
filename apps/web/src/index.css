@@ -1112,8 +1112,10 @@
     & [data-d~='short'] {
       display: inline;
     }
+    /* At the row's right end, as the approved prototype stands them (v1.7, 390). */
     & [data-d~='head-actions'] {
       gap: var(--space-1-5);
+      justify-content: flex-end;
     }
     /* One row on a phone (spec v1.7 decision 2): the tabs are their glyphs, 40 wide, their names read to a screen reader. */
     & [role='tablist'] [role='tab'] {

@@ -130,7 +130,7 @@ test.describe('projects focus', () => {
       if (keyed === null) return;
       expect(keyed.outlineStyle, say('the tab’s outline')).toBe('solid');
       expect(keyed.outlineWidth, say('the outline’s width')).toBe('2px');
-      expect(keyed.outlineOffset, say('the outline is 2px outside the tab')).toBe('2px');
+      expect(keyed.outlineOffset, say('the outline sits on the tab, with no gap')).toBe('0px');
       expect(
         ratio(keyed.outlineColor, keyed.ground),
         say('the outline against its ground'),
@@ -200,8 +200,8 @@ test.describe('projects focus', () => {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
       for (const [button, offset, what] of [
-        [filter, '2px', 'Filter, a secondary'],
-        [newItem, '2px', 'New item, the primary'],
+        [filter, '0px', 'Filter, a secondary'],
+        [newItem, '1px', 'New item, the primary'],
       ] as const) {
         await search.focus();
         await button.focus();
@@ -268,7 +268,7 @@ test.describe('projects focus', () => {
       await expect(more, say('the keyboard reached the panel’s More')).toBeFocused();
       const drawn = await drawnByFocused(page);
       expect(drawn?.outlineStyle, say('its outline')).toBe('solid');
-      expect(drawn?.outlineOffset, say('the outline is 2px outside it')).toBe('2px');
+      expect(drawn?.outlineOffset, say('the outline sits on it, with no gap')).toBe('0px');
 
       // Sub-items are rows packed edge to edge: outside, the line would land on the next one.
       await subItems.first().focus();

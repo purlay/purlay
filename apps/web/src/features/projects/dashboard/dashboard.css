@@ -965,7 +965,7 @@
   }
   & [data-d~='nm-btn']:focus-visible::after {
     outline: var(--space-0-5) solid var(--work-focus);
-    outline-offset: var(--size-focus-offset);
+    outline-offset: calc(var(--space-0-5) * -1);
   }
   & [data-d~='att-row'] [data-d~='pill'],
   & [data-d~='att-row'] [data-d~='nx'],
@@ -1376,7 +1376,7 @@
   }
   & [data-d~='burn-fig']:focus-visible {
     outline: var(--space-0-5) solid var(--work-focus);
-    outline-offset: var(--size-focus-offset);
+    outline-offset: 0;
     border-radius: var(--space-2);
   }
   & [data-d~='burn-fig'] text {
@@ -1605,7 +1605,7 @@
     opacity: var(--dash-hover-fill);
   }
   & [data-d~='stbar'] button:focus-visible {
-    outline-offset: var(--size-focus-offset);
+    outline-offset: var(--space-hair);
   }
   & [data-d~='sb-todo'] {
     background: var(--dash-st-todo);
@@ -1820,7 +1820,7 @@
       var(--shadow-card);
   }
   & button[data-d~='hc']:focus-visible {
-    outline-offset: var(--size-focus-offset);
+    outline-offset: var(--space-hair);
   }
   & [data-d~='hc'][data-d~='sel'] {
     box-shadow: inset 0 0 0 var(--space-0-5) var(--accent);
@@ -2684,7 +2684,7 @@
     background: var(--table-selected);
   }
   & [data-d~='hleg2'] button:focus-visible {
-    outline-offset: var(--size-focus-offset);
+    outline-offset: calc(var(--space-0-5) * -1);
   }
   & [data-d~='hleg2'] [data-d~='sw'] {
     width: var(--space-2-5);
@@ -2750,7 +2750,7 @@
     background: var(--table-hover);
   }
   & button[data-d~='hfig']:focus-visible {
-    outline-offset: var(--size-focus-offset);
+    outline-offset: calc(var(--space-0-5) * -1);
   }
   & [data-d~='hfig'] [data-d~='l'] {
     font-size: var(--text-control-size);

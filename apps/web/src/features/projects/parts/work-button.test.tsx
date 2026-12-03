@@ -43,9 +43,13 @@ describe('a Projects button', () => {
     ]);
   });
 
-  test('no tier draws a focus gap of its own: every button takes the one 2px gap of Projects’ focus (index.css)', () => {
-    for (const tier of TIERS)
-      expect(workButtonClasses(tier).includes('outline-offset'), tier).toBe(false);
+  test('a filled button keeps a pixel between it and the keyboard’s outline; the others let the outline sit on them', () => {
+    for (const tier of TIERS) {
+      const filled = tier === 'primary' || tier === 'danger';
+      expect(workButtonClasses(tier).includes('focus-visible:outline-offset-filled'), tier).toBe(
+        filled,
+      );
+    }
   });
 
   test('a disabled primary is the primary in half tone; every other tier greys out', () => {

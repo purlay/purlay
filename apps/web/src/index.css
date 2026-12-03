@@ -169,8 +169,8 @@
   }
 
   /*
-   * Projects' focus, once for every control (owner, 2026-12-01, the gap 2026-12-03; UX §7). Something pressed — a button, a
-   * link, a tab, a switch, a box, a chip — shows a crisp 2px outline 2px outside it, following its own corners, only for the
+   * Projects' focus, once for every control (owner, 2026-12-01; UX §7). Something pressed — a button, a
+   * link, a tab, a switch, a box, a chip — shows a crisp 2px outline sitting on it (no gap), following its own corners, only for the
    * keyboard (the rule above keeps it off after a click), never a blur or a glow. What is one of many in a list — a row, a
    * menu item, a cell, an option, and everything in the packed navigation columns — draws it 2px inward instead
    * (`focus-visible:-outline-offset-focus` on the scrollers' rows), where outside it would land on a neighbour or be cut. A
@@ -179,7 +179,7 @@
    * packed column: its buttons and chips take the outline on them like the page's.
    */
   .work-type :focus-visible:not(:where(nav, aside:not([data-item-panel]), [data-composer-card]) *) {
-    outline-offset: var(--size-focus-offset);
+    outline-offset: 0;
   }
   .work-type
     :is(

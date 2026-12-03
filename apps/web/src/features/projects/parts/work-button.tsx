@@ -15,21 +15,21 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 export type Tier = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet';
 export type ButtonHeight = 'small' | 'control' | 'primary';
 
-// The keyboard's outline is drawn 2px outside the button (`index.css`, owner 2026-12-03), a filled one too: the page between
-// them keeps a blue line apart from a blue fill. A disabled primary stays a primary, in half tone.
+// The keyboard's outline sits on the button (offset 0, `index.css`); a filled one keeps a pixel of the page between them, since a
+// blue line on a blue fill at 0 would only read as a bigger button (polish v5.2). A disabled primary stays a primary, in half tone.
 // On a phone every button is a finger's 40 (polish v5.2).
 const BASE =
   'press max-phone:h-10 inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
 
 const TIER: Readonly<Record<Tier, string>> = {
   primary:
-    'border-transparent bg-primary font-semibold text-on-accent shadow-primary hover:bg-primary-hover active:bg-primary-press disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink',
+    'border-transparent bg-primary font-semibold text-on-accent shadow-primary hover:bg-primary-hover focus-visible:outline-offset-filled active:bg-primary-press disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink',
   secondary:
     'border-control-edge bg-table-surface text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   ghost:
     'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   danger:
-    'border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover focus-visible:outline-offset-filled disabled:bg-disabled-bg disabled:text-disabled-ink',
   quiet:
     'border-transparent text-pill-red-ink hover:bg-pill-red-bg disabled:bg-disabled-bg disabled:text-disabled-ink',
 };

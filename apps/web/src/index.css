@@ -3473,6 +3473,15 @@
       flex: 1 1 auto;
       justify-content: space-around;
     }
+    /* This week, when Needs attention beside it is the taller: each of its parts a little taller. */
+    & [data-d~='wid-week'] {
+      display: flex;
+      flex-direction: column;
+    }
+    & [data-d~='wid-week'] > [data-d~='wk1'],
+    & [data-d~='wid-week'] [data-d~='wk1'] > section {
+      flex: 1 1 auto;
+    }
     & [data-d~='wid-heat'] > [data-d~='heat'] {
       flex: 1 1 auto;
       grid-template-rows: auto;

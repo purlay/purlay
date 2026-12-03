@@ -111,10 +111,7 @@ interface Line {
   readonly to: string | null;
 }
 
-const linesOf = async (
-  world: World,
-  projectId: string,
-): Promise<readonly Line[]> =>
+const linesOf = async (world: World, projectId: string): Promise<readonly Line[]> =>
   await world.db
     .selectFrom('project_events')
     .select(['kind', 'from_health', 'to_health', 'cause', 'cause_ref', 'actor_id', 'dedupe_key'])

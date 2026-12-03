@@ -231,6 +231,12 @@ describe('what is included', () => {
       'Empty one',
     );
   });
+
+  test('the Table’s export keeps the Table’s order, sorted or flat (spec v1.7 §3)', () => {
+    expect(
+      included(rows, { done: true, empty: false }, 'as-listed').map((each) => each.project),
+    ).toEqual(['Done one', 'On track', 'At risk', 'Late']);
+  });
 });
 
 describe('the separator', () => {
@@ -271,6 +277,15 @@ describe('the filter and the type', () => {
     );
     expect(filterLabel({ lead: 'u1', type: null, health: null }, names, trT)).toBe(
       'Proje sorumlusu = Ayşe Kaya',
+    );
+  });
+
+  test('the Table’s With overdue items is named too, as it narrows the rows', () => {
+    expect(filterLabel({ lead: null, type: null, health: 'late' }, names, enT, true)).toBe(
+      'Health = Late, With overdue items',
+    );
+    expect(filterLabel({ lead: null, type: null, health: null }, names, trT, true)).toBe(
+      'Gecikmiş işi olan',
     );
   });
 

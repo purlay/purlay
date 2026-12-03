@@ -70,6 +70,7 @@ export const dashboardExportTr: Words = {
   'projects.dashboard.xd.filter.lead': 'Proje sorumlusu = {name}',
   'projects.dashboard.xd.filter.type': 'Tür = {name}',
   'projects.dashboard.xd.filter.health': 'Gidişat = {name}',
+  'projects.dashboard.xd.filter.overdue': 'Gecikmiş işi olan',
   'projects.dashboard.xd.file': 'purlay-genel-bakis',
   'projects.dashboard.xd.fileFiltered': '-filtreli',
   'projects.dashboard.xd.yes': 'evet',

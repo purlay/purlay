@@ -109,13 +109,22 @@ const MEETING_ORDER: Readonly<Record<HealthFilter, number>> = {
   done: 4,
 };
 
-/** The rows an export holds, in meeting order: late first, done last. */
-export const included = (rows: readonly ExportRow[], include: Include): readonly ExportRow[] =>
-  rows
-    .filter(
-      (row) => (include.done || row.group !== 'done') && (include.empty || row.group !== 'empty'),
-    )
-    .toSorted((a, b) => MEETING_ORDER[a.group] - MEETING_ORDER[b.group]);
+/**
+ * The rows an export holds: in meeting order, late first and done last; or, from the Table, in the order it lists them
+ * (spec v1.7 §3: the file follows the table's filter and order).
+ */
+export const included = (
+  rows: readonly ExportRow[],
+  include: Include,
+  order: 'meeting' | 'as-listed' = 'meeting',
+): readonly ExportRow[] => {
+  const kept = rows.filter(
+    (row) => (include.done || row.group !== 'done') && (include.empty || row.group !== 'empty'),
+  );
+  return order === 'as-listed'
+    ? kept
+    : kept.toSorted((a, b) => MEETING_ORDER[a.group] - MEETING_ORDER[b.group]);
+};
 
 /**
  * The days column: minus the days late; for items overdue, minus the days since the earliest missed one; the days left when a
@@ -144,7 +153,10 @@ const TEMPLATE_WORD = {
 export const typeName = (t: Translate, type: string): string =>
   Object.hasOwn(TEMPLATE_WORD, type) ? t(TEMPLATE_WORD[type as keyof typeof TEMPLATE_WORD]) : type;
 
-/** The filters on, named ("Lead = Ayşe Kaya, Type = Staged delivery"); empty with none. */
+/**
+ * The filters on, named ("Lead = Ayşe Kaya, Type = Staged delivery"); empty with none. `overdue`: the Table's With overdue
+ * items, which narrows its rows as much as a filter does.
+ */
 export const filterLabel = (
   filters: DashboardFilters,
   names: {
@@ -153,6 +165,7 @@ export const filterLabel = (
     readonly health: (health: HealthFilter) => string;
   },
   t: Translate,
+  overdue = false,
 ): string =>
   [
     filters.lead === null
@@ -164,6 +177,7 @@ export const filterLabel = (
     filters.health === null
       ? null
       : t('projects.dashboard.xd.filter.health', { name: names.health(filters.health) }),
+    overdue ? t('projects.dashboard.xd.filter.overdue') : null,
   ]
     .filter((part): part is string => part !== null)
     .join(', ');

@@ -64,6 +64,7 @@ export const dashboardExportEn = {
   'projects.dashboard.xd.filter.lead': 'Lead = {name}',
   'projects.dashboard.xd.filter.type': 'Type = {name}',
   'projects.dashboard.xd.filter.health': 'Health = {name}',
+  'projects.dashboard.xd.filter.overdue': 'With overdue items',
   'projects.dashboard.xd.file': 'purlay-overview',
   'projects.dashboard.xd.fileFiltered': '-filtered',
   'projects.dashboard.xd.yes': 'yes',

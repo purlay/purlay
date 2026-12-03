@@ -185,6 +185,92 @@ test.describe('acting on items', () => {
   });
 });
 
+/**
+ * "Move to stage…" as a person reaches it (r3 M1): with the menu's motion on, which the suite turns off everywhere else, and a
+ * pause before the choice, longer than the menu takes to leave. The picker opened while the menu was still sinking away, and the
+ * menu's return of focus to its button at the end of that closed it: a click within 100 ms never saw it.
+ */
+test.describe('Move to stage… with motion on, at a person’s pace', () => {
+  test.use({ reducedMotion: 'no-preference' });
+  /** Longer than the menu's 100 ms exit, with room for a slow machine. */
+  const PAUSE_MS = 1_000;
+
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test(`the picker stays open from the row, the card and the panel, and its choice is taken (${String(width)})`, async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(90_000);
+      const owner = api('dogancan');
+      const name = uniqueName('Yavaş taşıma');
+      const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+      const [plan, prepare, trial, approval] = made.stages;
+      if (
+        plan === undefined ||
+        prepare === undefined ||
+        trial === undefined ||
+        approval === undefined
+      )
+        throw new Error('no stages');
+      const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Şube tabelası', {
+        parentId: plan.id,
+      });
+      const parentNow = async (): Promise<string | null | undefined> =>
+        (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+          (item) => item.id === task.id,
+        )?.parentId;
+      await page.setViewportSize({ width, height });
+      await signIn();
+
+      /** From an open menu: Move to stage…, a person's pause, the picker still there with its field focused, then a stage. */
+      const moveFromMenu = async (stage: {
+        readonly id: string;
+        readonly title: string;
+      }): Promise<void> => {
+        await page.waitForTimeout(PAUSE_MS / 2);
+        await page.getByRole('menuitem', { name: 'Move to stage…' }).click();
+        await page.waitForTimeout(PAUSE_MS);
+        const picker = page.getByRole('listbox', { name: 'Move to stage…' });
+        await expect(picker).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Move to stage…' })).toBeFocused();
+        await picker.getByRole('option', { name: stage.title, exact: true }).click();
+        await expect.poll(parentNow).toBe(stage.id);
+      };
+
+      await page.goto(made.path);
+      await projectReady(page, name);
+      const row = itemRow(page, 'Şube tabelası');
+      if (width > 720) {
+        await row.hover();
+        await row.getByRole('button', { name: 'More' }).click();
+        await moveFromMenu(prepare);
+      }
+
+      await page.goto(`${made.path}?item=${task.id}`);
+      const panel = panelOf(page);
+      await expect(panel).toBeVisible();
+      await panel.getByRole('button', { name: 'More', exact: true }).click();
+      await moveFromMenu(trial);
+
+      await page.goto(`${made.path}?view=board`);
+      await projectReady(page, name);
+      const card = page
+        .getByRole('main')
+        .getByRole('listitem', { name: `${keyOf(made.detail, task)} ${task.title}` });
+      await card.hover();
+      await card
+        .getByRole('button', { name: `More for ${keyOf(made.detail, task)}` })
+        .click({ force: true });
+      await moveFromMenu(approval);
+    });
+  }
+});
+
 test.describe('an item from New item', () => {
   for (const [width, height] of [
     [1440, 900],

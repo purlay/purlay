@@ -37,6 +37,11 @@ interface WorkMenuProps {
   readonly modal?: boolean;
   /** A key inside the open menu: a status menu's number keys. */
   readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  /**
+   * Once the menu has gone, its exit motion ended, before it gives the focus back to its button: what an entry that opens
+   * something else (a picker) needs, to open it then and keep the focus there (`event.preventDefault()`).
+   */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }
 
 export const WorkMenu = ({
@@ -49,6 +54,7 @@ export const WorkMenu = ({
   open,
   modal,
   onKeyDown,
+  onCloseAutoFocus,
 }: WorkMenuProps): React.JSX.Element => (
   <RadixMenu.Root
     {...(onOpenChange === undefined ? {} : { onOpenChange })}
@@ -65,6 +71,7 @@ export const WorkMenu = ({
         collisionPadding={8}
         {...(label === undefined ? {} : { 'aria-label': label })}
         {...(onKeyDown === undefined ? {} : { onKeyDown })}
+        {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
       >
         {children}
       </RadixMenu.Content>

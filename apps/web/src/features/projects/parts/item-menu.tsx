@@ -15,7 +15,7 @@
  * - What a place adds of its own goes after the shared entries (`children`): the card's statuses, how touch moves a card; the
  *   panel's Move under… and Move to project….
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
 import { WORK_ITEM_DEPTH_MAX, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
@@ -136,6 +136,9 @@ export const ItemMenu = ({
 }: ItemMenuProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const [placing, setPlacing] = useState(false);
+  // Move to stage… was chosen: the picker opens once the menu has gone, in place of the menu's return of focus to its button.
+  // Opened sooner, that return (at the end of the menu's exit motion) took the focus from the picker's field and closed it.
+  const placeNext = useRef(false);
   const edit = work.rights.edit;
   const canDelete = useCanDelete();
   const container = isContainer(work.project, item);
@@ -186,7 +189,17 @@ export const ItemMenu = ({
         if (parent !== undefined) onMove(parent);
       }}
       trigger={
-        <WorkMenu align={align} label={label} trigger={trigger}>
+        <WorkMenu
+          align={align}
+          label={label}
+          trigger={trigger}
+          onCloseAutoFocus={(event) => {
+            if (!placeNext.current) return;
+            placeNext.current = false;
+            event.preventDefault();
+            setPlacing(true);
+          }}
+        >
           {place === 'panel' ? null : (
             <WorkMenuItem
               glyph="arrow-right"
@@ -239,10 +252,7 @@ export const ItemMenu = ({
             <WorkMenuItem
               glyph="arrow-right"
               onSelect={() => {
-                // Opened once the menu has gone, so the menu's return of focus does not take it from the picker's field.
-                window.setTimeout(() => {
-                  setPlacing(true);
-                }, 0);
+                placeNext.current = true;
               }}
             >
               {moveLabel}

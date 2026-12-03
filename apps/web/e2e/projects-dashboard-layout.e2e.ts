@@ -1338,3 +1338,177 @@ test.describe('the Table under the Dashboard’s head (v1.7 §3, §6)', () => {
     await expect(page.locator('main th[aria-sort="other"]')).toHaveText(/Health/);
   });
 });
+
+type CardBox = readonly [number, number, number, number];
+interface NoMatchRead {
+  readonly width: number;
+  readonly height: number;
+  readonly gap: number;
+  readonly art: CardBox | null;
+  readonly title: CardBox | null;
+  readonly words: CardBox | null;
+  readonly measure: number;
+  readonly chips: readonly (CardBox | null)[];
+  readonly clear: CardBox | null;
+  readonly near: CardBox | null;
+  readonly links: readonly (CardBox | null)[];
+  readonly crossing: readonly string[];
+  readonly wide: boolean;
+  readonly widgets: number;
+  readonly hero: boolean;
+  readonly table: boolean;
+  readonly tabs: boolean;
+}
+
+/** The no-match card's parts, each box relative to the card's own top left (spec v1.7 §4). */
+const noMatchOf = (page: Page): Promise<NoMatchRead | null> =>
+  page.evaluate((): NoMatchRead | null => {
+    const card = document.querySelector('[data-d~="nomatch"]');
+    if (card === null) return null;
+    const frame = card.getBoundingClientRect();
+    const box = (element: Element | null): CardBox | null => {
+      if (element === null) return null;
+      const each = element.getBoundingClientRect();
+      return [
+        Math.round(each.left - frame.left),
+        Math.round(each.top - frame.top),
+        Math.round(each.width),
+        Math.round(each.height),
+      ];
+    };
+    const inside = [...card.querySelectorAll('*')].filter((each) => {
+      const at = each.getBoundingClientRect();
+      return (
+        at.width > 0 &&
+        (at.left < frame.left - 0.5 ||
+          at.right > frame.right + 0.5 ||
+          at.bottom > frame.bottom + 0.5)
+      );
+    });
+    const above = document.querySelector('[data-d~="nomatch-cell"]')
+      ? document.querySelector('#w-health')
+      : document.querySelector('[data-d~="fbar"]');
+    return {
+      width: Math.round(frame.width),
+      height: Math.round(frame.height),
+      gap: Math.round(frame.top - (above?.getBoundingClientRect().bottom ?? 0)),
+      art: box(card.querySelector('[data-d~="art"]')),
+      title: box(card.querySelector('h2')),
+      words: box(card.querySelector('p')),
+      measure:
+        card.querySelector('p') === null
+          ? 0
+          : Number.parseFloat(getComputedStyle(card.querySelector('p') as Element).maxWidth),
+      chips: [...card.querySelectorAll('[data-d~="fchip"]')].map(box),
+      clear: box(card.querySelector('[data-d~="acts"] button')),
+      near: box(card.querySelector('[data-d~="near"]')),
+      links: [...card.querySelectorAll('[data-d~="near"] button')].map(box),
+      crossing: inside.map((each) => each.tagName.toLowerCase()),
+      wide: document.documentElement.scrollWidth > window.innerWidth,
+      widgets: document.querySelectorAll('#w-att, #w-week, #w-burn, #w-due').length,
+      hero: document.querySelector('#w-health') !== null,
+      table: document.querySelector('main table') !== null,
+      tabs: document.querySelector('[data-d~="tline"]') !== null,
+    };
+  });
+
+test.describe('a filter that keeps nothing gives one card (v1.7 §4)', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test.describe.configure({ timeout: 240_000 });
+
+  test('in place of the dashboard, under the hero and in the Table, at a desk and on a phone, as the prototype measures it', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('nomatch');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Boş Süzgeç',
+      slug: `bos-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const made = await makeProject(person.api, workspace, 'Depo açılışı — İzmir', {
+      leadId: person.userId,
+    });
+    await populate(person.api, workspace.id, made, person.userId);
+    for (const name of ['Ofis taşıma', 'Çağrı merkezi yenileme'])
+      await makeProject(person.api, workspace, name, {
+        templateId: 'simple-list',
+        leadId: person.userId,
+      });
+    const own = await person.page();
+    const base = `/w/${workspace.slug}/projects`;
+    for (const [state, query] of [
+      ['whole', `?view=dashboard&lead=${person.userId}&type=software-team`],
+      ['under the hero', `?view=dashboard&lead=${person.userId}&health=done`],
+      ['table', `?view=table&lead=${person.userId}&type=software-team`],
+    ] as const) {
+      await own.goto(`${base}${query}`);
+      await expect(own.locator('[data-d~="nomatch"] h2')).toHaveText(
+        'No project matches these filters',
+      );
+      await own.evaluate(() => document.fonts.ready);
+      for (const size of [SIZES[0], SIZES[2]]) {
+        await own.setViewportSize(size);
+        const where = `${state}, ${String(size.width)}`;
+        const desk = size.width > 600;
+        await own.evaluate(
+          () =>
+            new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        const read = await noMatchOf(own);
+        if (read === null) throw new Error(`${where}: no card`);
+        const [art, title, words, clear, near] = [
+          read.art,
+          read.title,
+          read.words,
+          read.clear,
+          read.near,
+        ];
+        if (art === null || title === null || words === null || clear === null || near === null)
+          throw new Error(`${where}: a part of the card is missing`);
+        expect(read.wide, `${where}: nothing past the page`).toBe(false);
+        expect(read.crossing, `${where}: nothing crosses the card`).toEqual([]);
+        // What the card replaces: the widgets always; the hero unless the health alone keeps nothing; the Table's tabs and rows.
+        expect(read.widgets, `${where}: no card of zeros`).toBe(0);
+        expect(read.hero, `${where}: the hero`).toBe(state === 'under the hero');
+        expect(read.table || read.tabs, `${where}: no tabs, no table`).toBe(false);
+        // The prototype: 24 under the filter bar; under the hero the grid's own gap (24 at a desk, 16 on a phone).
+        expect(read.gap, `${where}: the gap above`).toBe(
+          state === 'under the hero' && !desk ? 16 : 24,
+        );
+        // The tile 40, 16 down and 24 in at a desk (14 and 16 on a phone), the words beside it at a desk and under it on a phone.
+        expect(art, `${where}: the tile`).toEqual(desk ? [25, 17, 40, 40] : [17, 15, 40, 40]);
+        expect(title.slice(0, 2), `${where}: the title`).toEqual(desk ? [81, 17] : [17, 59]);
+        expect(title[3], `${where}: the title's line`).toBe(22);
+        expect(words[1] - title[1], `${where}: the sentence under the title`).toBe(26);
+        expect(words[3] % 18, `${where}: the sentence's lines are 18`).toBe(0);
+        expect(read.measure, `${where}: the sentence keeps to its measure`).toBeGreaterThan(0);
+        expect(words[2], `${where}: the sentence keeps to its measure`).toBeLessThanOrEqual(
+          read.measure + 1,
+        );
+        const first = read.chips[0];
+        const last = read.chips.at(-1);
+        if (first === null || first === undefined || last === null || last === undefined)
+          throw new Error(`${where}: no chip`);
+        expect(read.chips, `${where}: a chip per filter`).toHaveLength(2);
+        expect(first[1] - (words[1] + words[3]), `${where}: the chips 12 under the sentence`).toBe(
+          12,
+        );
+        expect(
+          read.chips.map((each) => each?.[3]),
+          `${where}: each chip 28 high`,
+        ).toEqual([28, 28]);
+        expect(clear[1] - (last[1] + last[3]), `${where}: Clear filters 16 under the chips`).toBe(
+          16,
+        );
+        // A finger's 40 on a phone (the product's rule for every button); the prototype's 32 at a desk.
+        expect(clear[3], `${where}: Clear filters' height`).toBe(desk ? 32 : 40);
+        expect(
+          near[1] - (clear[1] + clear[3]),
+          `${where}: the hairline 16 under Clear filters`,
+        ).toBe(16);
+        expect(read.links.length, `${where}: one way out that shows something`).toBe(1);
+        expect(read.links[0]?.[1], `${where}: the link 13 under the hairline`).toBe(near[1] + 13);
+        expect(read.height - (near[1] + near[3]), `${where}: the card's foot`).toBe(desk ? 21 : 17);
+      }
+    }
+  });
+});

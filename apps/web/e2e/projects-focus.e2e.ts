@@ -805,6 +805,45 @@ test.describe('projects focus', () => {
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
+  test('the card for a filter that keeps nothing keeps every keyboard ring whole, on the Dashboard, under the hero and in the Table, light and dark', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(300_000);
+    const own = await overviewWorld(newcomer);
+    const page = await own.page();
+    const cut: string[] = [];
+    for (const [state, query] of [
+      ['dashboard', `?view=dashboard&lead=${own.userId}&type=software-team`],
+      ['under the hero', `?view=dashboard&lead=${own.userId}&health=done`],
+      ['table', `?view=table&lead=${own.userId}&type=software-team`],
+    ] as const) {
+      await page.goto(`/w/${own.slug}/projects${query}`);
+      await expect(page.locator('[data-d~="nomatch"]')).toBeVisible();
+      for (const size of [RING_SIZES[0], RING_SIZES[2]])
+        for (const theme of THEMES) {
+          await page.setViewportSize(size);
+          await setTheme(page, theme);
+          cut.push(
+            ...(await ringWalk(page, `no match, ${state}, ${theme}, ${String(size.width)}`)).cut,
+          );
+        }
+    }
+    expect(cut, 'every ring is drawn whole').toEqual([]);
+    // Each control takes the card away: the keyboard's place goes to the filter it named, never to the page's body.
+    await page.setViewportSize(RING_SIZES[0]);
+    await page.goto(`/w/${own.slug}/projects?view=dashboard&lead=${own.userId}&type=software-team`);
+    const card = page.locator('[data-d~="nomatch"]');
+    await card.getByRole('button', { name: 'Remove the Type filter' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('[data-filter="type"]')).toBeFocused();
+    await page.goto(`/w/${own.slug}/projects?view=table&lead=${own.userId}&type=software-team`);
+    await card.getByRole('button', { name: 'Clear filters' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main').getByRole('table')).toBeVisible();
+    await expect(page.locator('[data-filter="lead"]')).toBeFocused();
+  });
+
   test('a date field’s calendar button reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a)', async ({
     page,
     signIn,

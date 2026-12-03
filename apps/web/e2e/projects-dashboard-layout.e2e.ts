@@ -340,6 +340,125 @@ const expectAligned = (
   return notes;
 };
 
+const DAY_MS = 86_400_000;
+const dayAfter = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * Sixteen projects against `today`, as the preview's portfolio is drawn: two late, five at risk, seven on track, two with no
+ * work yet; stages, twelve weeks of finished and made items, items due in the next six weeks, overdue work by person.
+ */
+const fullPortfolio = (
+  today: string,
+): {
+  readonly rows: readonly Record<string, unknown>[];
+  readonly counts: readonly Record<string, unknown>[];
+} => {
+  const healths = [
+    'late',
+    'late',
+    'at_risk',
+    'at_risk',
+    'at_risk',
+    'at_risk',
+    'at_risk',
+    'on_track',
+    'on_track',
+    'on_track',
+    'on_track',
+    'on_track',
+    'on_track',
+    'on_track',
+    'empty',
+    'empty',
+  ] as const;
+  const person = (n: number): string => `0199155c-7400-7b7f-8c11-${String(n).padStart(12, '0')}`;
+  const rows: Record<string, unknown>[] = [];
+  const counts: Record<string, unknown>[] = [];
+  healths.forEach((health, at) => {
+    const projectId = `0199155c-7300-7b7f-8c11-${String(at + 1).padStart(12, '0')}`;
+    const empty = health === 'empty';
+    const total = empty ? 0 : 6 + at;
+    const done = empty ? 0 : Math.floor(total / 3);
+    const overdue = health === 'late' ? 3 : health === 'at_risk' && at % 2 === 0 ? 1 : 0;
+    const stageDue = dayAfter(today, health === 'late' ? -5 - at : 3 + at);
+    rows.push({
+      projectId,
+      name: `Portföy projesi ${String(at + 1)} — ${health === 'late' ? 'İzmir şubesi açılışı' : 'Yıl sonu işleri'}`,
+      leadId: person(at % 5),
+      health: empty ? 'on_track' : health,
+      reason:
+        health === 'late'
+          ? { code: 'stage_overdue', stage: 'Kurulum', date: stageDue, open: total - done }
+          : health === 'at_risk'
+            ? at % 2 === 0
+              ? {
+                  code: 'items_overdue',
+                  count: overdue,
+                  date: dayAfter(today, -2),
+                  title: 'Tedarikçi seçimi',
+                }
+              : { code: 'stage_due_soon', stage: 'Onay', days: 3, open: 2 }
+            : null,
+      stage: empty ? null : 'Kurulum',
+      stageDueOn: empty ? null : stageDue,
+      dueOn: empty ? null : dayAfter(today, 20 + at),
+      date: empty ? null : stageDue,
+      daysOver: health === 'late' ? 5 + at : null,
+      openItems: total - done,
+      overdueItems: overdue,
+      totalItems: total,
+      doneItems: done,
+      containerItems: empty ? 0 : 3,
+      finishedAt: null,
+    });
+    counts.push({
+      projectId,
+      templateName: null,
+      templateId: 'staged-delivery',
+      finished: empty
+        ? []
+        : Array.from({ length: 6 }, (_, week) => ({
+            day: dayAfter(today, -7 * (6 - week)),
+            count: 1 + ((at + week) % 3),
+          })),
+      created: empty ? [] : [{ day: dayAfter(today, -70), count: total }],
+      due: empty
+        ? []
+        : Array.from({ length: 4 }, (_, n) => ({
+            day: dayAfter(today, 2 + n * 9 + (at % 5)),
+            count: 1 + (n % 3),
+          })),
+      noDue: at % 4,
+      status: { todo: Math.max(0, total - done - 2), doing: empty ? 0 : 1, review: empty ? 0 : 1 },
+      overdue: overdue === 0 ? [] : [{ assigneeId: person(at % 5), count: overdue }],
+      stages: empty
+        ? []
+        : [1, 2, 3].map((number) => ({
+            id: `0199155c-7500-7b7f-8c11-${String(at * 10 + number).padStart(12, '0')}`,
+            number,
+            title: ['Planlama', 'Kurulum', 'Açılış'][number - 1],
+            dueOn: dayAfter(stageDue, (number - 2) * 14),
+            closedOn: number === 1 ? dayAfter(today, -20) : null,
+            tasks: 3,
+            doneTasks: number === 1 ? 3 : 1,
+            openTasks: number === 1 ? 0 : 2,
+          })),
+      next: empty
+        ? null
+        : {
+            id: `0199155c-7600-7b7f-8c11-${String(at).padStart(12, '0')}`,
+            key: `PRJ-${String(at)}`,
+            title: 'Tedarikçi seçimi',
+            assigneeId: person(at % 5),
+            dueOn: dayAfter(today, overdue > 0 ? -2 : 4),
+          },
+      lateForStage: { count: 0, first: null },
+    });
+  });
+  return { rows, counts };
+};
+
 /** The widgets a person can hide, by id and title. */
 const WIDGETS = [
   ['health', 'Portfolio health'],
@@ -577,6 +696,43 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await expect(page.getByRole('alert')).toBeVisible();
     await atEverySize(page, 'Turkish, counts failed', { holes: 'hold' });
     await turkish.close();
+  });
+
+  test('with a full portfolio: no stretched card leaves a blank band, at a desk', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    await signIn();
+    // A portfolio as the preview's: sixteen projects of every health, stages, history, dates ahead and overdue work. Both
+    // reads are answered with it, against today, so the rows' fill is held where content can fill them.
+    // Today as the page reads it (the e2e's zone is UTC): its navigation's own clock, not this process's.
+    await page.goto(`/w/${tenant.slug}/projects?view=table`);
+    const now = await page.evaluate(() => performance.timeOrigin + performance.now());
+    const portfolio = fullPortfolio(new Date(now).toISOString().slice(0, 10));
+    await page.route('**/project-overview*', async (route) => {
+      const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+      await route.fulfill({ json: { ...real, rows: portfolio.rows } });
+    });
+    await page.route('**/project-dashboard?*', async (route) => {
+      const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+      await route.fulfill({ json: { ...real, projects: portfolio.counts } });
+    });
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await ready(page);
+    for (const size of SIZES.slice(0, 2)) {
+      await page.setViewportSize(size);
+      await expect
+        .poll(async () => (await layoutOf(page)).wide.join(' | '), { timeout: 5_000 })
+        .toBe('');
+      const notes = expectAligned(
+        await layoutOf(page),
+        `a full portfolio at ${String(size.width)}`,
+        size.width,
+        { holes: 'hold' },
+      );
+      test.info().annotations.push({ type: 'layout', description: notes.join('\n') });
+    }
   });
 
   test('with one project, and with a project that has no work yet', async ({ newcomer }) => {

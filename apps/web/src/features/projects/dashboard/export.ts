@@ -19,6 +19,7 @@ import {
   type DashRow,
   type DayOfInstant,
   type HealthFilter,
+  type HealthMove,
 } from './model';
 
 export type ExportFormat = 'csv' | 'md' | 'copy' | 'print';
@@ -126,6 +127,16 @@ export const daysLeft = (row: OverviewRow, today: string): number | null => {
 /** A health as the table and the ring say it: no work yet is its own word, never On track. */
 export const healthWord = (t: Translate, group: HealthFilter): string =>
   group === 'empty' ? t('projects.overview.group.noWork') : t(HEALTH_WORD[group]);
+
+/** A change of health this week as the dashboard and its files say it: one word a kind, so no file says a move another way. */
+export const moveWord = (t: Translate, kind: HealthMove['kind']): string =>
+  t(
+    kind === 'late'
+      ? 'projects.dashboard.move.late'
+      : kind === 'at_risk'
+        ? 'projects.dashboard.move.risk'
+        : 'projects.dashboard.move.done',
+  );
 
 /** The shipped templates' names, by the key the Type filter keeps (`typeOf`). */
 const TEMPLATE_WORD = {

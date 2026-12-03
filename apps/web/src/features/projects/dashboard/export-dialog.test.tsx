@@ -148,13 +148,16 @@ const NO_FILTER: DashboardFilters = { lead: null, type: null, health: null };
 
 const nothing = (): void => undefined;
 
-const dashboard = (filters: DashboardFilters): DashboardContextValue => ({
+const dashboard = (
+  filters: DashboardFilters,
+  rows: readonly DashRow[] = ROWS,
+): DashboardContextValue => ({
   today: TODAY,
   since: '2026-11-24',
   filters,
   setHealth: nothing,
   anim: false,
-  rows: ROWS,
+  rows,
   nameOf: (userId) => (userId === IDS.alice ? 'Ayşe Kaya' : 'Bob'),
   personOf: () => undefined,
   openProject: nothing,
@@ -226,11 +229,17 @@ const open = async (
     filters = NO_FILTER,
     locale,
     ports = PORTS,
-  }: { filters?: DashboardFilters; locale?: 'tr'; ports?: ContentPorts } = {},
+    rows = ROWS,
+  }: {
+    filters?: DashboardFilters;
+    locale?: 'tr';
+    ports?: ContentPorts;
+    rows?: readonly DashRow[];
+  } = {},
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const view = await renderApp(
     <ContentPortsContext.Provider value={ports}>
-      <DashboardProvider value={dashboard(filters)}>
+      <DashboardProvider value={dashboard(filters, rows)}>
         <Opener format={format} />
       </DashboardProvider>
       <WorkToaster />
@@ -445,6 +454,27 @@ describe('the export dialog', () => {
       );
       expect(view.getByText('Downloaded purlay-overview-2026-12-01.md')).toBeTruthy();
       expect(view.getByText('5 projects, late first.')).toBeTruthy();
+    });
+
+    test('a project that became at risk is written so in What changed, never as finished', async () => {
+      catchDownloads();
+      const atRisk = dashRow(
+        overviewRow({
+          projectId: '0199155c-7306-7b7f-8c11-2a4d3f9e1b70',
+          name: 'Kargo anlaşması',
+          health: 'at_risk',
+          reason: { code: 'items_overdue', count: 2, date: '2026-11-28', title: null },
+          dueOn: null,
+          date: null,
+          daysOver: null,
+        }),
+      );
+      const view = await open('md', { rows: [...ROWS, atRisk] });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text).toContain('- Kargo anlaşması: became at risk \\(Nov 29\\)');
+      expect(text).not.toContain('Kargo anlaşması: finished');
     });
 
     test('done projects and projects with no work yet can be left out: the count and the file follow', async () => {

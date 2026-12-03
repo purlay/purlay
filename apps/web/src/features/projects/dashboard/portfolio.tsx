@@ -37,7 +37,7 @@ import {
   useDashboard,
   dd,
 } from './parts';
-import { healthWord } from './export';
+import { healthWord, moveWord } from './export';
 
 /** The word under a figure: the figure is drawn beside it, so the word carries no number of its own. */
 const figureUnit = (t: Translate, figure: AttentionFigure): string => {
@@ -357,12 +357,6 @@ const moveWords = (t: Translate, locale: Locale, row: OverviewRow, move: HealthM
   }
 };
 
-const MOVE_WORD = {
-  late: 'projects.dashboard.move.late',
-  at_risk: 'projects.dashboard.move.risk',
-  done: 'projects.dashboard.move.done',
-} as const;
-
 /** What changed, a row a move: the project, the date, and what happened with its reason on the line under it. */
 export const ChangeRows = ({
   moves,
@@ -395,7 +389,7 @@ export const ChangeRows = ({
               {move.day === today ? t('projects.dashboard.today') : shortDay(locale, move.day)}
             </time>
             <span data-d="t2">
-              <b>{t(MOVE_WORD[move.kind])}.</b> {moveWords(t, locale, row, move)}
+              <b>{moveWord(t, move.kind)}.</b> {moveWords(t, locale, row, move)}
             </span>
           </button>
         );

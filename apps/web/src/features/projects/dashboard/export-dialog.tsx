@@ -27,6 +27,7 @@ import {
   filterLabel,
   healthWord,
   included,
+  moveWord,
   summaryCounts,
   summaryLine,
   summaryText,
@@ -146,10 +147,7 @@ export const useExport = (): {
     changedTitle: t('projects.dashboard.xd.md.changed'),
     changes: healthMoves(list, today, since, dayOf).map(
       (move) =>
-        `${nameOfProject(move.projectId)}: ${(move.kind === 'late'
-          ? t('projects.dashboard.move.late')
-          : t('projects.dashboard.move.done')
-        ).toLocaleLowerCase(locale)} (${shortDay(locale, move.day)})`,
+        `${nameOfProject(move.projectId)}: ${moveWord(t, move.kind).toLocaleLowerCase(locale)} (${shortDay(locale, move.day)})`,
     ),
     dueTitle: t('projects.dashboard.xd.md.dueTitle', { count: range }),
     dues: dueEvents(list, today, range)

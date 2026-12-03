@@ -144,6 +144,7 @@ export const healthWord = (t: Translate, group: HealthFilter): string =>
 
 /** The shipped templates' names, by the key the Type filter keeps (`typeOf`). */
 const TEMPLATE_WORD = {
+  blank: 'projects.template.blank',
   'simple-list': 'projects.template.simple-list',
   'software-team': 'projects.template.software-team',
   'staged-delivery': 'projects.template.staged-delivery',

@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { OverviewRow } from '@purlay/types';
 import { en } from '../../../i18n/catalogue/en';
 import { tr } from '../../../i18n/catalogue/tr';
@@ -292,6 +294,24 @@ describe('the filter and the type', () => {
   test('a shipped template is named in the reader’s language; any other name as it was written', () => {
     expect(typeName(trT, 'simple-list')).toBe(tr['projects.template.simple-list']);
     expect(typeName(enT, 'Kendi şablonum')).toBe('Kendi şablonum');
+  });
+
+  test('every template the server ships is named in words, never by its id, in English and Turkish', () => {
+    const source = readFileSync(
+      fileURLToPath(
+        new URL('../../../../../api/src/features/projects/shipped-templates.ts', import.meta.url),
+      ),
+      'utf8',
+    );
+    const ids = [...source.matchAll(/^ {2}id: '([a-z-]+)',$/gm)].map((match) => match[1] ?? '');
+    // A check that found nothing proves nothing: the four shipped today at least.
+    expect(ids).toContain('blank');
+    expect(ids.length).toBeGreaterThanOrEqual(4);
+    for (const id of ids) {
+      expect(typeName(enT, id)).toBe(en[`projects.template.${id}` as keyof typeof en] as string);
+      expect(typeName(trT, id)).toBe(tr[`projects.template.${id}` as keyof typeof tr] as string);
+      expect(typeName(enT, id)).not.toBe(id);
+    }
   });
 });
 

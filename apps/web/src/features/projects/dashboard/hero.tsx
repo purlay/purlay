@@ -11,7 +11,6 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import {
   dueWithin,
   finishedSince,
-  healthMoves,
   healthRing,
   kpis,
   narrowed,
@@ -47,7 +46,7 @@ interface ArcShape {
 
 export const PortfolioHero = (): React.JSX.Element => {
   const { t, format } = useI18n();
-  const { rows, filters, setHealth, today, since, anim, failed, openDrill, spotlight } =
+  const { rows, filters, setHealth, today, since, anim, failed, openDrill, spotlight, week } =
     useDashboard();
   const ring = healthRing(scoped(rows, filters));
   const doneThisMonth = kpis(scoped(rows, filters), today, (instant) =>
@@ -59,9 +58,8 @@ export const PortfolioHero = (): React.JSX.Element => {
   const overdueProjects = shown.filter(({ row }) => row.overdueItems > 0).length;
   const due = dueWithin(shown, today, 7);
   const finished = finishedSince(shown, since);
-  const finishedProjects = healthMoves(shown, today, since, (instant) =>
-    format.isoDay(instant),
-  ).filter((move) => move.kind === 'done').length;
+  // The projects delivered as the week recorded them (D-375): the same count This week says.
+  const finishedProjects = week.changes.filter((change) => change.group === 'fin').length;
   const [hot, setHot] = useState<RingHealth | null>(null);
   const pick = (health: HealthFilter): void => {
     setHealth(filters.health === health ? null : health);

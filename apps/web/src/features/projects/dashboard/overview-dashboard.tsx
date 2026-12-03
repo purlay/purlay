@@ -328,6 +328,8 @@ const OverviewDashboard = ({
     },
     openDrill: (next: Drill, count, trigger) => {
       if (!readDrillMark()) window.history.pushState({ ...readState(), [DRILL_MARK]: true }, '');
+      // One side sheet at a time: a drill list takes the place of the week's changes.
+      setChangesOpen(false);
       setDrill({ drill: next, count, trigger });
     },
     spotlight: (widget) => {
@@ -402,6 +404,7 @@ const OverviewDashboard = ({
     review: state.review,
     week,
     openChanges: (trigger) => {
+      if (drill !== null) closeDrill();
       changesTrigger.current = trigger;
       setChangesOpen(true);
     },

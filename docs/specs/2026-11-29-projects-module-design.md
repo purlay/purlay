@@ -1259,7 +1259,7 @@ case by case and shared with the server's tests. Keyset paging stays for the lis
 **Call:** the snapshot rather than paged trees: a tree, a cross-level grouping and sorting by remaining cannot be paged by any
 keyset, and the cap makes the whole project small enough to hold.
 **As built (D-374):** a change that replaces a row in place is drawn in that row at once, which reads its item by id beside the
-cache; the screen follows on the cache's notice, and what the change moves is worked out from the changed rows, not by a walk.
+cache; the screen follows in the same turn, and what the change moves is worked out from the changed rows, not by a walk.
 
 **Windowing.** **Call:** one primitive of our own, `apps/web/src/ui/windowed-rows.tsx` (and its horizontal twin for the
 Timeline's days): fixed row heights per view, an overscan, `aria-rowcount` and `aria-rowindex`/`aria-setsize` so a screen reader

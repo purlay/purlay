@@ -15,8 +15,8 @@ before the engine had optimised them.
 
   Only the newest step is kept, so no chain of older item lists stays alive.
 - **A List row reads its own item by id** (`useSnapshotRow`, `useSyncExternalStore`), so a change of it is drawn in that row
-  in the change's own task. The screen, which may move other rows, counts or groups, renders when the cache tells it, on the
-  cache's own timer. The microtask swap of the cache's scheduler is gone.
+  in the change's own task. The screen, which may move other rows, counts, groups or a Board card, is still told at the end of
+  the same turn (D-369's scheduler swap stays), so what a change moves is drawn in the same frame as the change.
 - **What a change moves around its row is worked out from the told rows, not by a walk.** That covers the tree, the List's
   lines, the overdue count, the assignees, the progress and the current stage. Where the step is unknown (a read from the
   server, a row added or removed, two patches before a render), each still walks the items as before.
@@ -32,7 +32,10 @@ before the engine had optimised them.
   the Board, the panel, the filters and the stage counts. A change that moves a row (grouped by status, a sort key, a filter)
   must still move it in the same render.
 - **Deferring the screen with `useDeferredValue` alone.** The four walks stay, only later.
+- **Telling the screen on the cache's own timer, the row alone in the change's turn.** Measured: a Board drop's card reached
+  its column a task later (drop to frame 13 → 24 ms at 1×), and a frame could paint it back in its first column; a grouped
+  List's row would show its new status in its old group first.
 - **A store separate from the cache.** That is a second source of truth beside the snapshot's `ETag` and `304`.
 
-**Cost of reversing.** Put the scheduler swap back in `change()`, read `line.item` in `RowBody`, and drop the `told`
+**Cost of reversing.** Read `line.item` in `RowBody`, take the row readers out of `patchSnapshot`, and drop the `told`
 arguments. The walks they replaced are still there as the fallback.

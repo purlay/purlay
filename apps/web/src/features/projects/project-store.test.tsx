@@ -121,7 +121,7 @@ describe('a project’s snapshot in the cache', () => {
     expect(snapshotRowOf(items(), id(4))?.title).toBe('Dördüncü');
   });
 
-  test('a row read by its id is told in the turn of the change; the screen, by the cache after its timer', async () => {
+  test('a row read by its id is told at once; the screen in the same turn, before any timer runs', async () => {
     const client = seeded();
     const wrapper = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -135,7 +135,7 @@ describe('a project’s snapshot in the cache', () => {
       enabled: false,
     });
     const seen: string[] = [];
-    // As React's binding listens: through the cache's batching, which tells after a timer.
+    // As React's binding listens: through the cache's batching, which defers to a timer unless told otherwise.
     const unsubscribe = observer.subscribe(
       notifyManager.batchCalls((result: QueryObserverResult<ProjectSnapshot>) => {
         seen.push(snapshotRowOf(result.data?.items ?? [], id(4))?.title ?? '');
@@ -145,8 +145,8 @@ describe('a project’s snapshot in the cache', () => {
       patchSnapshot(client, WORKSPACE, PROJECT, row(4, { title: 'Yine' }));
     });
     expect(reader.result.current.title).toBe('Yine');
-    expect(seen).toEqual([]);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The screen, which moves what the change moves, is told at the end of the change's turn: no timer has run.
+    await Promise.resolve();
     expect(seen).toEqual(['Yine']);
     // A row the snapshot no longer holds is drawn as it was given, until the screen lets it go.
     act(() => {

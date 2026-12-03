@@ -5,6 +5,8 @@
  * no other. Its key is in the items' family (`keys.workItems`), so whatever reads the items again reads it too.
  */
 import {
+  defaultScheduler,
+  notifyManager,
   replaceEqualDeep,
   useQuery,
   useQueryClient,
@@ -135,13 +137,25 @@ const change = (
   workspaceId: string,
   projectId: string,
   next: (items: readonly SnapshotItem[]) => SnapshotItem[],
-): readonly SnapshotItem[] | undefined =>
-  client.setQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId), (held) => {
-    if (held === undefined) return held;
-    const made = { ...held, items: next(held.items) };
-    patched.add(made);
-    return made;
-  })?.items;
+): readonly SnapshotItem[] | undefined => {
+  // Told in the turn that made it (D-369): the cache tells its readers after a `setTimeout`, which put a change behind every
+  // other task of the key press or the drop. Told at the end of this turn instead, what the change moves (a card to its
+  // column, a row to its group, a count) is drawn with it, in the same frame.
+  notifyManager.setScheduler(queueMicrotask);
+  try {
+    return client.setQueryData<ProjectSnapshot>(
+      projectSnapshotKey(workspaceId, projectId),
+      (held) => {
+        if (held === undefined) return held;
+        const made = { ...held, items: next(held.items) };
+        patched.add(made);
+        return made;
+      },
+    )?.items;
+  } finally {
+    notifyManager.setScheduler(defaultScheduler);
+  }
+};
 
 /** A row a patch replaced in place: what it was, and what it is now. */
 export interface RowChange {

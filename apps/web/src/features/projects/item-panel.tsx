@@ -38,7 +38,6 @@ import { NarrowPortContext, usePhone } from '../shell/narrow';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf, type ConflictField } from './conflict';
 import { FollowButton } from './follow-button';
-import { useCanDelete } from './item-change';
 import type { ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
 import { DOT_TEXT, PriorityMark, StatusGlyph, pillLook } from './parts/pill';
@@ -194,7 +193,6 @@ const ItemPanel = ({
   const phone = usePhone(useContext(NarrowPortContext));
   // A guest, or anyone in an archived project, sees the item without what would change it (the server refuses a guest).
   const canEdit = useCanEditProjects() && work.project.archivedAt === null;
-  const canDelete = useCanDelete();
   const { user } = useSession();
   const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
@@ -931,13 +929,9 @@ const ItemPanel = ({
                 onMove={(parent) => {
                   moveUnder(row, parent);
                 }}
-                {...(full.data !== undefined && canDelete(full.data)
-                  ? {
-                      onDelete: (): void => {
-                        setAsking(true);
-                      },
-                    }
-                  : {})}
+                onDelete={() => {
+                  setAsking(true);
+                }}
               >
                 {/* Under another item, where the shared Move to stage… lists the stages alone. */}
                 {canEdit && staged && parents.length > 0 && (

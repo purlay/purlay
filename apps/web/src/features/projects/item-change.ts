@@ -21,11 +21,12 @@ import { SAID_WHILE_TYPING, characters, titleProblem, type TitleProblem } from '
  * Whether Delete is offered on an item: to the one who made it and to the workspace's owners and admins, the rule the server
  * holds (`features/projects/work-items.ts`); anyone else is not shown the button.
  */
-export const useCanDelete = (): ((item: WorkItem) => boolean) => {
+export const useCanDelete = (): ((item: Pick<WorkItem, 'createdBy'>) => boolean) => {
   const { user } = useSession();
   const role = useWorkspaceRole();
   const admin = role === 'owner' || role === 'admin';
-  const canDelete = (item: WorkItem): boolean => admin || item.createdBy === user.id;
+  const canDelete = (item: Pick<WorkItem, 'createdBy'>): boolean =>
+    admin || item.createdBy === user.id;
   return canDelete;
 };
 

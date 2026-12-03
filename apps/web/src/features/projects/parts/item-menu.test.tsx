@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
+import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 import {
   ITEMS,
@@ -98,6 +99,29 @@ describe('one item menu', () => {
     expect(offered).not.toContain('Move to stage…');
     expect(offered).toContain('Add sub-item');
     await leave(world);
+  });
+
+  test('a member is offered Delete on what they made alone, on a row, a card and the panel, as the server allows', async () => {
+    const theirs = item(7, { title: 'Başkasının işi', createdBy: IDS.alice });
+    const mine = item(8, { title: 'Benim işim', createdBy: IDS.me });
+    const items = [...ITEMS, theirs, mine];
+    const world = await open({ role: 'member', items });
+    await person().click(rowMore(world, 'Başkasının işi'));
+    expect(await entries(world)).not.toContain('Delete');
+    await person().keyboard('{Escape}');
+    await person().click(rowMore(world, 'Benim işim'));
+    expect(await entries(world)).toContain('Delete');
+    await leave(world);
+
+    const board = await open({ role: 'member', items, path: '?view=board' });
+    await person().click(board.view.getByRole('button', { name: /^More for IZM-7/ }));
+    expect(await entries(board)).not.toContain('Delete');
+    await leave(board);
+
+    const panel = await open({ role: 'member', items, path: `?item=${id(7)}` });
+    await person().click(within(panelOf(panel)).getByRole('button', { name: 'More' }));
+    expect(await entries(panel)).not.toContain('Delete');
+    await leave(panel);
   });
 
   test('a done item and one at the third level take no sub-item', async () => {

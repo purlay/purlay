@@ -5,7 +5,7 @@
  *
  * - **What the person may not do is absent**, never shown to be refused: a guest or an archived project has Open and Copy link
  *   only; a stage is moved and deleted by its lead or an admin alone (`rights.containers`); a done item or one at the third
- *   level takes no sub-item (the server's rules, design §6.11).
+ *   level takes no sub-item; a member deletes only what they made (the server's rules, design §6.11).
  * - **Open** is absent in the panel, where the item is open already.
  * - **Change due date** and **Add sub-item** open the item in the panel with its date field, or its add line, open: the one date
  *   picker and the one add line there are (`item-fields.tsx`, `item-sub-items.tsx`).
@@ -21,6 +21,7 @@ import { WORK_ITEM_DEPTH_MAX, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
+import { useCanDelete } from '../item-change';
 import {
   allowedParents,
   isContainer,
@@ -136,6 +137,7 @@ export const ItemMenu = ({
   const { t, locale } = useI18n();
   const [placing, setPlacing] = useState(false);
   const edit = work.rights.edit;
+  const canDelete = useCanDelete();
   const container = isContainer(work.project, item);
   // A stage is the lead's or an admin's to move and to delete (the gate of design §6.11); its other fields are anyone's.
   const governs = !container || work.rights.containers;
@@ -253,7 +255,8 @@ export const ItemMenu = ({
               actions={actions}
             />
           )}
-          {onDelete === undefined || !edit || !governs ? null : (
+          {/* What the server would refuse is not offered: another's item to a member (`useCanDelete`). */}
+          {onDelete === undefined || !edit || !governs || !canDelete(item) ? null : (
             <>
               <WorkMenuSeparator />
               <WorkMenuItem glyph="trash" danger onSelect={onDelete}>

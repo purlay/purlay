@@ -3,7 +3,7 @@
  * follows it in order, however fast; the people offered for what was typed put a name that starts with it first, Turkish
  * letters read as Turkish.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import {
   WORK_ITEM_COMMENT_MAX,
@@ -19,10 +19,15 @@ import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
-import ItemComments, { rankedMembers } from './item-comments';
+import ItemComments, { forgetCommentDrafts, rankedMembers } from './item-comments';
 import { WorkToaster } from './parts/work-toast';
 
 installDom();
+
+// A comment being written is kept for its item for the page's life: one test's words are not the next one's.
+afterEach(() => {
+  forgetCommentDrafts();
+});
 
 /** The Projects toasts live in one store for the whole run: each said here is taken away, so the next file starts with none. */
 const clearToasts = async (): Promise<void> => {
@@ -416,5 +421,57 @@ describe('writing a comment', () => {
     );
     await person().keyboard('{Enter}');
     expect(sent).toEqual([]);
+  });
+});
+
+describe('a comment being written (r2 M2)', () => {
+  test('is kept, its mentions too, when the comments go and come back, and is sent as written; once sent it is gone', async () => {
+    const sent: string[] = [];
+    const api: Partial<Api> = {
+      itemComments: () => Promise.resolve(page([])),
+      createComment: (_workspace, _item, body) => {
+        sent.push(body);
+        return Promise.resolve(aComment(1, { body }));
+      },
+    };
+    const first = await drawComments(api);
+    await person().type(
+      first.getByRole('combobox', { name: 'Comment' }),
+      'Işıl, listeyi cuma öğlene kadar paylaşır mısın? @ça',
+    );
+    await person().keyboard('{Tab}');
+    first.unmount();
+
+    const again = await drawComments(api);
+    const field = again.getByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' });
+    expect(field.value).toBe('Işıl, listeyi cuma öğlene kadar paylaşır mısın? @Çağla Demir ');
+    expect(
+      within(again.getByRole('list', { name: 'People to mention' })).getByText('@Çağla Demir'),
+    ).toBeDefined();
+    await person().type(field, '{Enter}');
+    await settle();
+    expect(sent).toEqual([`Işıl, listeyi cuma öğlene kadar paylaşır mısın? <@${CAGLA.id}>`]);
+    again.unmount();
+
+    const after = await drawComments(api);
+    expect(after.getByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' }).value).toBe('');
+    after.unmount();
+  });
+
+  test('a send that fails keeps it for the next time', async () => {
+    const api: Partial<Api> = {
+      itemComments: () => Promise.resolve(page([])),
+      createComment: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    };
+    const first = await drawComments(api);
+    await person().type(first.getByRole('combobox', { name: 'Comment' }), 'Çok önemli{Enter}');
+    await settle();
+    await clearToasts();
+    first.unmount();
+    const again = await drawComments(api);
+    expect(again.getByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' }).value).toBe(
+      'Çok önemli',
+    );
+    again.unmount();
   });
 });

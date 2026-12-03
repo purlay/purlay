@@ -8,7 +8,7 @@
  * - **Enter sends, Shift and Enter break the line**; the composer is disabled while it sends, so a double press is one comment.
  * - **A sent comment rises into its place** (`ui/arrival.ts`); the first page, and every page after it, does not.
  */
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   WORK_ITEM_COMMENT_MAX,
@@ -59,6 +59,24 @@ interface Picked {
   readonly id: string;
   readonly name: string;
 }
+
+/** A comment being written that was not sent, by person and item: the words and the people picked for them. */
+interface CommentDraft {
+  readonly text: string;
+  readonly picked: readonly Picked[];
+}
+
+/**
+ * The comments people began and did not send, kept for the page's life as an unsaved description is (G0c UX-H1): Escape,
+ * Close, or opening another item no longer throws the words away (r2 M2). Keyed by the person too, so whoever signs in next
+ * on this page never finds another's words. A reload starts empty, as the description's does.
+ */
+const commentDrafts = new Map<string, CommentDraft>();
+
+/** Test seam: forget every kept comment, so one test's words are not the next one's. */
+export const forgetCommentDrafts = (): void => {
+  commentDrafts.clear();
+};
 
 /** The body as sent: each picked person's `@name` written as their token, the whole trimmed. */
 const serialise = (text: string, picked: readonly Picked[]): string => {
@@ -131,6 +149,10 @@ interface ComposerProps {
   readonly submitLabel: string;
   readonly onSend: (body: string) => Promise<boolean>;
   readonly onCancel?: () => void;
+  /** Where the words are kept while they are not sent (`commentDrafts`): a new comment's, never an edit's. */
+  readonly draftKey?: string;
+  /** Escape in a field that holds words: the focus leaves it for the panel, which stays open (r2 M2). */
+  readonly onLeave?: () => void;
 }
 
 /** The field a comment is written in, new or edited: suggestions after `@`, the picked people as chips, Enter to send. */
@@ -141,21 +163,28 @@ const Composer = ({
   submitLabel,
   onSend,
   onCancel,
+  draftKey,
+  onLeave,
 }: ComposerProps): React.JSX.Element => {
   const { t } = useI18n();
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(() =>
-    initial.replace(MENTION, (_match, person: string) => {
-      const name = members.find((member) => member.user.id === person)?.user.displayName;
-      return name === undefined ? `<@${person}>` : `@${name}`;
-    }),
+  const [kept] = useState(() => (draftKey === undefined ? undefined : commentDrafts.get(draftKey)));
+  const [text, setText] = useState(
+    () =>
+      kept?.text ??
+      initial.replace(MENTION, (_match, person: string) => {
+        const name = members.find((member) => member.user.id === person)?.user.displayName;
+        return name === undefined ? `<@${person}>` : `@${name}`;
+      }),
   );
-  const [picked, setPicked] = useState<readonly Picked[]>(() =>
-    [...initial.matchAll(MENTION)].flatMap((match) => {
-      const person = members.find((member) => member.user.id === match[1])?.user;
-      return person === undefined ? [] : [{ id: person.id, name: person.displayName }];
-    }),
+  const [picked, setPicked] = useState<readonly Picked[]>(
+    () =>
+      kept?.picked ??
+      [...initial.matchAll(MENTION)].flatMap((match) => {
+        const person = members.find((member) => member.user.id === match[1])?.user;
+        return person === undefined ? [] : [{ id: person.id, name: person.displayName }];
+      }),
   );
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
@@ -173,6 +202,12 @@ const Composer = ({
     field.current?.focus();
     field.current?.setSelectionRange(at, at);
   }, [text]);
+  // The words are kept as they are typed, so whatever takes the panel away (Escape, Close, another item) finds them kept.
+  useEffect(() => {
+    if (draftKey === undefined) return;
+    if (text === '') commentDrafts.delete(draftKey);
+    else commentDrafts.set(draftKey, { text, picked });
+  }, [draftKey, text, picked]);
   const body = serialise(text, picked);
   const problem = commentProblem(t, text, body);
   const typing = TYPING_MENTION.exec(text.slice(0, caret));
@@ -211,6 +246,8 @@ const Composer = ({
     void onSend(body).then((sent) => {
       setBusy(false);
       if (sent) {
+        // Forgotten here as well as by the emptied field: a panel closed while the comment was on its way is gone by now.
+        if (draftKey !== undefined) commentDrafts.delete(draftKey);
         setText('');
         setPicked([]);
       }
@@ -290,6 +327,12 @@ const Composer = ({
             event.preventDefault();
             event.stopPropagation();
             onCancel();
+            return;
+          }
+          // The first Escape leaves a field that holds words; the panel closes on the next, as it does from anywhere in it.
+          if (event.key === 'Escape' && text !== '' && onLeave !== undefined) {
+            event.preventDefault();
+            onLeave();
             return;
           }
           if (event.key === 'Enter' && !event.shiftKey) {
@@ -560,8 +603,11 @@ const ItemComments = ({
   people,
   created,
   archived,
+  onLeave,
 }: {
   readonly itemId: string;
+  /** Escape in the new comment's field while it holds words: where the focus goes instead of the panel closing. */
+  readonly onLeave?: () => void;
   /** Whether the item's project is archived: its comments are read, and none is written, changed or deleted (D-371). */
   readonly archived: boolean;
   /** Whom a comment may mention: the workspace's members. */
@@ -579,6 +625,7 @@ const ItemComments = ({
   const describe = useDescribeWorkFailure();
   // A guest only reads; in an archived project nobody writes (the server refuses both).
   const canEdit = useCanEditProjects() && !archived;
+  const { user } = useSession();
   const key = [...keys.workItems(workspace.id), 'comments', itemId] as const;
   const pages = useInfiniteQuery({
     queryKey: key,
@@ -649,6 +696,8 @@ const ItemComments = ({
           members={members}
           label={t('projects.comments.field')}
           submitLabel={t('projects.comments.send')}
+          draftKey={`${user.id}:${itemId}`}
+          {...(onLeave === undefined ? {} : { onLeave })}
           onSend={async (body) => {
             try {
               await api.createComment(workspace.id, itemId, body);

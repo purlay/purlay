@@ -7,7 +7,8 @@
  * - **Every edit is shown at once** (`optimistic-change.ts`), and a refusal is said here with the reason.
  * - **Somebody else's change is said**: when an answer shows another person changed a field while this panel showed an older
  *   value, the field says "Changed by …" and a toast offers **Use mine**, which sends back the value that was shown.
- * - **Escape closes it**, focus going back to the item's row or card.
+ * - **Escape closes it**, focus going back to the item's row or card; in a comment that holds words, the first Escape leaves
+ *   the field for the panel's heading, and the words are kept for the item until they are sent (r2 M2).
  *
  * A chunk of its own: the project screen asks for it the first time an item is opened.
  */
@@ -690,6 +691,9 @@ const ItemPanel = ({
           <Suspense fallback={<Skeleton />}>
             <ItemComments
               itemId={row.id}
+              onLeave={() => {
+                heading.current?.focus({ preventScroll: true });
+              }}
               archived={work.project.archivedAt !== null}
               members={work.members}
               people={people}

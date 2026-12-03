@@ -4,7 +4,7 @@
  * names those fields, and Use mine sends the person's value again; the start and the estimate are changed in place, the
  * estimate typed as "1h 30m"; the add line gives focus back to Add sub-item; a guest sees the item but nothing to change it.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -28,6 +28,7 @@ import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider, useWorkspace } from '../shell/workspace';
+import { forgetCommentDrafts } from './item-comments';
 import ItemPanel from './item-panel';
 import { WorkToaster } from './parts/work-toast';
 import { projectSnapshotKey } from './project-store';
@@ -1125,5 +1126,73 @@ describe('an item that cannot be shown', () => {
     const panel = within(panelOf(view));
     expect(panel.getByRole('textbox', { name: 'Title' })).toBeDefined();
     expect(panel.queryByRole('textbox', { name: 'Description' })).toBeNull();
+  });
+});
+
+describe('a comment being written (r2 M2)', () => {
+  afterEach(() => {
+    forgetCommentDrafts();
+  });
+  const OTHER: SnapshotItem = { ...ROW, id: id(15), number: 15, title: 'Kira sözleşmesi' };
+  const commentOf = async (
+    view: Awaited<ReturnType<typeof renderApp>>,
+  ): Promise<HTMLTextAreaElement> =>
+    within(panelOf(view)).findByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' });
+
+  test('Escape leaves a box that holds words, not the panel, focus staying in it; the next Escape closes it', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    const field = await commentOf(view);
+    await person().type(field, 'Işıl, VIP misafirleri ayrı sekmeye al');
+    await person().keyboard('{Escape}');
+    // A panel that closes slides out, and closes when its slide ends.
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(closed).toBe(0);
+    expect(field.value).toBe('Işıl, VIP misafirleri ayrı sekmeye al');
+    expect(document.activeElement === field).toBe(false);
+    expect(panelOf(view).contains(document.activeElement)).toBe(true);
+    await person().keyboard('{Escape}');
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(closed).toBe(1);
+    view.unmount();
+  });
+
+  test('Escape in an empty box closes the panel, as anywhere in it', async () => {
+    let closed = 0;
+    const { view } = await draw({
+      onClose: () => {
+        closed += 1;
+      },
+    });
+    await person().click(await commentOf(view));
+    await person().keyboard('{Escape}');
+    fireEvent.animationEnd(panelOf(view));
+    await settle();
+    expect(closed).toBe(1);
+    view.unmount();
+  });
+
+  test('closed with ✕, or left for another item, it is there when the item opens again, and only there', async () => {
+    const first = await draw({ items: [ROW, OTHER] });
+    await person().type(await commentOf(first.view), 'Üç teklifi cumaya kadar topla');
+    await person().click(
+      within(panelOf(first.view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
+    );
+    await settle();
+    first.view.unmount();
+
+    const other = await draw({ items: [ROW, OTHER], openId: OTHER.id });
+    expect((await commentOf(other.view)).value).toBe('');
+    other.view.unmount();
+
+    const back = await draw({ items: [ROW, OTHER] });
+    expect((await commentOf(back.view)).value).toBe('Üç teklifi cumaya kadar topla');
+    back.view.unmount();
   });
 });

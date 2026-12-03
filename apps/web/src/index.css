@@ -3988,9 +3988,17 @@
     --dash-tile-basis: 180px;
     --dash-sp-name-phone: 30px;
   }
+  /*
+   * The cards of a row end on one line (owner, 2026-12-03): a row's cards stretch to its tallest, and in a column of two the
+   * last one takes what is left, so a short card never leaves a hole under it, with full data or with almost none.
+   */
   & [data-d~='dgrid'] {
     gap: var(--dash-gap);
     margin-top: var(--dash-gap);
+    align-items: stretch;
+  }
+  & [data-d~='w-stack'] > [data-d~='w']:last-child {
+    flex: 1 1 auto;
   }
   & [data-d~='w'] {
     padding: var(--space-4) var(--space-6) var(--space-5);
@@ -4089,9 +4097,9 @@
   }
   & [data-d~='hleg2'] button {
     display: grid;
-    grid-template-columns: var(--space-2-5) var(--space-2-5) minmax(0, 1fr) var(
-        --dash-leg-count
-      ) var(--dash-leg-share);
+    grid-template-columns:
+      var(--space-2-5) var(--space-2-5) minmax(0, 1fr) var(--dash-leg-count)
+      var(--dash-leg-share);
     align-items: center;
     gap: var(--space-2);
     width: calc(100% + var(--space-4));
@@ -4702,8 +4710,14 @@
     background: none;
     box-shadow: inset 0 0 0 var(--dash-ring-stroke) var(--skeleton);
   }
+  /* The foot's line is a 16px line of text, not a 10px bar. */
+  & [data-d~='sk-foot'] {
+    min-height: calc(var(--space-4) + var(--space-3) + var(--space-hair));
+  }
+  /* As tall as the legend it stands for (five 34px rows and the Done row's rule), so nothing moves when it lands. */
   & [data-d~='sk-legend'] {
-    gap: var(--space-3-5);
+    justify-content: space-around;
+    min-height: calc(var(--dash-leg-row) * 5 + var(--space-3));
   }
   & [data-d~='sk-figs'] [data-d~='sk-col'] {
     padding-left: var(--space-5);
@@ -4797,6 +4811,9 @@
     & [data-d~='w'][data-d~='s4'] {
       grid-column: span 12;
     }
+    & [data-d~='w-stack'] {
+      align-items: stretch;
+    }
   }
 
   /* The phone: a compact first screen. */
@@ -4811,9 +4828,8 @@
       padding: var(--space-3-5) var(--space-4) var(--space-4);
       border-radius: var(--radius-2xl);
     }
-    & [data-d~='dgrid'] {
-      gap: var(--space-4);
-      margin-top: var(--space-4);
+    & {
+      --dash-gap: var(--space-4);
     }
     & [data-d~='w-h'] {
       flex-wrap: wrap;
@@ -4821,7 +4837,7 @@
     }
     & [data-d~='hero'] {
       grid-template-columns: var(--dash-ring-phone) minmax(0, 1fr);
-      gap: var(--space-3) var(--space-4);
+      gap: var(--space-4) var(--space-6);
     }
     & [data-d~='hero'] > [data-d~='w-h'] {
       margin-bottom: var(--space-1);
@@ -4852,6 +4868,9 @@
     }
     & [data-d~='hfigs'] {
       padding-top: var(--space-2-5);
+    }
+    & [data-d~='sk-legend'] {
+      min-height: calc(var(--space-7) * 4);
     }
     & [data-d~='hfig'] {
       gap: 0;
@@ -5154,6 +5173,10 @@
       flex: 1 1 100%;
       flex-wrap: nowrap;
       gap: var(--space-1-5);
+    }
+    /* One row on a phone: the tabs say their names without their glyphs. */
+    & [role='tablist'] svg {
+      display: none;
     }
     & [data-d~='icon-phone'] > * {
       width: var(--dash-head-icon);

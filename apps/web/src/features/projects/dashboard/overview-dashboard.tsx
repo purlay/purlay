@@ -535,7 +535,7 @@ const OverviewDashboard = ({
         <WorkMenu
           label={t('projects.dashboard.trend.menu')}
           trigger={
-            <WorkButton glyph="timeline">
+            <WorkButton glyph="timeline" data-d="trend-menu">
               {t('projects.dashboard.trend.short')}{' '}
               <span data-d="val">{t('projects.dashboard.trend.last', { count: state.trend })}</span>
               <Icon name="chevron" />

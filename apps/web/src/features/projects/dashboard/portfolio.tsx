@@ -153,8 +153,13 @@ const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element =
           {failed ? null : <StartWith item={item} />}
         </div>
         <div data-d="att-stage">
-          <span data-d="st-name">{row.stage ?? t('projects.dashboard.att.noStage')}</span>
-          {failed ? null : (
+          <span data-d="st-name">
+            {row.stage ??
+              (!failed && item.counts.stages.length === 0
+                ? t('projects.dashboard.att.noStages')
+                : t('projects.dashboard.att.noStage'))}
+          </span>
+          {failed || item.counts.stages.length === 0 ? null : (
             <span data-d="st-sub">
               {current === null
                 ? t('projects.dashboard.att.noStages')

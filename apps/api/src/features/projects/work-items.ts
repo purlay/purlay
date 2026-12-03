@@ -55,16 +55,9 @@ import {
 } from './item-row';
 import { lockItems, lockProjectForNumbers, lockWorkspace, type LockedItem } from './lock-order';
 import { nextItemNumber, placeAfter, placeOfNew } from './place';
-import {
-  lockParentHead,
-  rankFor,
-  rankLast,
-  requireStill,
-  targetSet,
-  whereaboutsOf,
-  type SiblingSet,
-} from './rank';
+import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
 import { followAutomatically, followersToTell } from './followers';
+import { recordProjectChange, watchProject, type ProjectWatch } from './events';
 import type { ProjectsTx } from './schema';
 
 /** What a write did, for the caller to announce after the commit: the item, and the notices written with it. */
@@ -214,6 +207,10 @@ export const createWorkItem = async (
   const place = await placeOfNew(transaction, context, permissions, input);
   const number =
     place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
+  const watch =
+    place.project_id === null
+      ? null
+      : await watchProject(transaction, clock, context.workspaceId, place.project_id);
   const now = clock.now();
   const id = newId(now);
   // Last among its siblings (design §6.28).
@@ -251,7 +248,17 @@ export const createWorkItem = async (
     row.id,
     row.assignee_id === null ? [context.userId] : [context.userId, row.assignee_id],
   );
-  return { item: toWorkItem(row), told: await tellAssignee(transaction, inbox, context, row) };
+  const told = await tellAssignee(transaction, inbox, context, row);
+  // Last, after every row the make holds (`events.ts`).
+  await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
+    kind: 'item',
+    itemId: row.id,
+    container: await isContainerType(transaction, row.type_id),
+    from: null,
+    to: row.state,
+    dueMoved: false,
+  });
+  return { item: toWorkItem(row), told };
 };
 
 const statusNameOf = async (
@@ -394,9 +401,9 @@ export const updateWorkItem = async (
   if (input.assigneeId !== undefined && input.assigneeId !== null) {
     await requireAssignable(transaction, context, input.assigneeId);
   }
-  // A reorder holds its sibling set's head while it reads the neighbours (design §6.28). The set at the top has the project's row
-  // for its head, taken before any item: so where the item is, and so the set it lands in, is read first without a lock, and
-  // checked again once the item is locked.
+  // A reorder holds the project's row while it reads its neighbours (design §6.28, as built), taken before any item as a make
+  // takes it: so where the item is, and so the project it lands in, is read first without a lock, and checked again once the
+  // item is locked.
   const found =
     input.after === undefined ? undefined : await whereaboutsOf(transaction, context, itemId);
   const landing: SiblingSet | null = found === undefined ? null : targetSet(found, input);
@@ -409,8 +416,8 @@ export const updateWorkItem = async (
   // A project named is locked before any item: a move into it numbers the item under its row (design §6.26).
   if (input.projectId !== undefined && input.projectId !== null)
     await lockProjectForNumbers(transaction, context, input.projectId);
-  else if (landing !== null && landing.parentId === null)
-    await lockProjectForNumbers(transaction, context, landing.projectId);
+  // Two reorders in one project take turns; a renumber takes the same row first, so neither waits on the other in a circle.
+  else if (landing !== null) await lockProjectForNumbers(transaction, context, landing.projectId);
   const branch =
     input.parentId === undefined
       ? []
@@ -427,9 +434,6 @@ export const updateWorkItem = async (
     .executeTakeFirst();
   if (before === undefined) throw itemNotFound();
   if (found !== undefined) requireStill(found, before, input);
-  // Under a parent the head is the parent, after the item (deepest first), in place of the key share a child's write takes of it.
-  if (landing !== null && landing.parentId !== null)
-    await lockParentHead(transaction, context, landing.parentId);
   if (
     input.expectedUpdatedAt !== undefined &&
     Date.parse(input.expectedUpdatedAt) !== before.updated_at.getTime()
@@ -456,6 +460,15 @@ export const updateWorkItem = async (
       .executeTakeFirstOrThrow();
     return { item: toWorkItem(reordered), told: [], previousUpdatedBy: before.updated_by };
   }
+  // What the change may move of a project's health, read before it: the project it leaves and the one it lands in.
+  const healthMoves =
+    changes.due_on !== undefined ||
+    place.state !== before.state ||
+    place.project_id !== before.project_id ||
+    place.parent_id !== before.parent_id;
+  const watches: readonly ProjectWatch[] = healthMoves
+    ? await watchesOf(transaction, clock, context, [before.project_id, place.project_id])
+    : [];
   const now = clock.now();
   // Moved into another project, it is that project's next; moved out of every one, it has none (design §6.26).
   const number =
@@ -541,11 +554,59 @@ export const updateWorkItem = async (
             params: { title: row.title, state: row.state },
           })),
         );
+  await recordItemChange(transaction, clock, context, watches, before, row);
   return {
     item: toWorkItem(row),
     told: [...assigned, ...categoryTold],
     previousUpdatedBy: before.updated_by,
   };
+};
+
+/** The watches of the projects a change touches, each once, none for an item in no project (`events.ts`). */
+const watchesOf = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  projectIds: readonly (string | null)[],
+): Promise<readonly ProjectWatch[]> => {
+  const watches: ProjectWatch[] = [];
+  for (const projectId of new Set(projectIds)) {
+    if (projectId === null) continue;
+    const watch = await watchProject(transaction, clock, context.workspaceId, projectId);
+    if (watch !== null) watches.push(watch);
+  }
+  return watches;
+};
+
+/** What a change of an item did to the projects it touched, recorded last, after every row the change holds (`events.ts`). */
+const recordItemChange = async (
+  transaction: ProjectsTx,
+  clock: Clock,
+  context: WorkspaceContext,
+  watches: readonly ProjectWatch[],
+  before: { readonly state: 'open' | 'done'; readonly due_on: Date | null },
+  row: {
+    readonly id: string;
+    readonly type_id: string | null;
+    readonly state: 'open' | 'done';
+    readonly due_on: Date | null;
+  },
+): Promise<void> => {
+  if (watches.length === 0) return;
+  const container = await isContainerType(transaction, row.type_id);
+  const from = dayOf(before.due_on);
+  const to = dayOf(row.due_on);
+  for (const watch of watches) {
+    await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
+      kind: 'item',
+      itemId: row.id,
+      container,
+      from: before.state,
+      to: row.state,
+      dueMoved: from !== to,
+      ...(container && from !== to ? { stageDue: { from, to } } : {}),
+    });
+  }
 };
 
 /** The permission to delete an item somebody else made, as the manifest declares it (`module.ts`). */
@@ -576,7 +637,7 @@ export const deleteWorkItem = async (
   });
   const item = await transaction
     .selectFrom('work_items')
-    .select(['created_by', 'type_id'])
+    .select(['created_by', 'type_id', 'project_id', 'state'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
@@ -589,7 +650,12 @@ export const deleteWorkItem = async (
   }
   // Every item under it, at both levels, goes with it; a container's trail says how many even when none.
   const held = branch.filter((row) => row.id !== itemId).length;
-  const children = held > 0 || (await isContainerType(transaction, item.type_id)) ? held : null;
+  const container = await isContainerType(transaction, item.type_id);
+  const children = held > 0 || container ? held : null;
+  const watch =
+    item.project_id === null
+      ? null
+      : await watchProject(transaction, clock, context.workspaceId, item.project_id);
   await transaction.deleteFrom('work_items').where('id', '=', itemId).execute();
   await recordAudit(
     transaction,
@@ -601,4 +667,12 @@ export const deleteWorkItem = async (
       children === null ? {} : { children: String(children) },
     ),
   );
+  await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
+    kind: 'item',
+    itemId,
+    container,
+    from: item.state,
+    to: null,
+    dueMoved: false,
+  });
 };

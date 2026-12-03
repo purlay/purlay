@@ -13,10 +13,9 @@
  * 4. rows that hang off an item — comments, followers, and later links, time entries and timers — after the items they hang
  *    off, by id. They are never locked on their own but by the statement that writes them, after the item rows above.
  *
- * A reorder (design §6.28, `rank.ts`) holds its sibling set's **head** while it reads its neighbours: the project's row for a set at
- * the top, taken at level 2 before any item, as a make takes it to number; the parent for a set under one, taken after the item
- * (deepest first) for no key update, in place of the key share a child's write takes. A renumber at the length bound is a
- * transaction of its own: the project's row, then every sibling by id; or every sibling by id, then the parent.
+ * A reorder (design §6.28, `rank.ts`) holds the project's row for no key update while it reads its neighbours, taken at level 2
+ * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,
+ * then every sibling by id.
  *
  * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
  * project and its parent only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`;

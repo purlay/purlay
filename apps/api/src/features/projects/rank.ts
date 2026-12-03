@@ -4,13 +4,13 @@
  *
  * - **A make, or a move to another parent or project,** goes last: after the largest key of its new siblings, read without a
  *   stronger lock. Two at once may draw one key; the tie falls to the id, the order they were made in.
- * - **A reorder** (`after` on a change) holds the sibling set's **head** while it reads its neighbours, so two reorders in one set
- *   serialise and never draw one key: the project's row for an item at the top (level 2, before any item), the parent for an item
- *   under one (after the item, deepest first). The head is held for no key update, which no child's key share waits on.
- * - **At the length bound** (or on two neighbours that tie) the reorder is refused with `RankRoomNeeded`, rolled back, and the set
- *   is renumbered in a transaction of its own shape, the head first at the top, every sibling by id, the parent last under one;
- *   then the change is run again. Holding the head and then the siblings would wait on a sibling whose own reorder holds its row
- *   and waits on the head: a cycle.
+ * - **A reorder** (`after` on a change) holds the **project's row** for no key update while it reads its neighbours, taken before
+ *   any item as a make takes it (level 2 of the lock order), so two reorders in one project serialise and never draw one key. A
+ *   head per sibling set (the parent under one) was the design's first word; one row for the project is simpler and leaves no
+ *   path where a reorder that names a new parent waits on a renumber of that parent's set (independent review, G1).
+ * - **At the length bound** (or on two neighbours that tie), and for a make or a move whose key after the last would pass it, the
+ *   write is refused with `RankRoomNeeded`, rolled back, and the set is renumbered in a transaction of its own: the project's row,
+ *   then every sibling by id; then the write is run again.
  */
 import { rankAfter, rankBetween, rankFits, rankSpread } from '@purlay/types';
 import type { Expression, ExpressionBuilder, SqlBool } from '@purlay/db';
@@ -87,21 +87,6 @@ export const requireStill = (
     throw movedMeanwhile();
 };
 
-/** The head of a set under a parent: the parent, for no key update, after the item (deepest first). */
-export const lockParentHead = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  parentId: string,
-): Promise<void> => {
-  await transaction
-    .selectFrom('work_items')
-    .select('id')
-    .where('id', '=', parentId)
-    .where('workspace_id', '=', context.workspaceId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
-};
-
 type ItemsWhere = ExpressionBuilder<ProjectsSchema, 'work_items'>;
 
 /** The items of a sibling set, one of them left out (the item that moves; none: a fresh id). */
@@ -116,7 +101,7 @@ const inSet =
       where('id', '<>', besides),
     ]);
 
-/** A key after every sibling's: where a make or a move goes. */
+/** A key after every sibling's: where a make or a move goes; `RankRoomNeeded` when it would pass the bound. */
 export const rankLast = async (
   transaction: ProjectsTx,
   siblings: SiblingSet,
@@ -130,7 +115,10 @@ export const rankLast = async (
     .orderBy('id', 'desc')
     .limit(1)
     .executeTakeFirst();
-  return rankAfter(last?.rank ?? null);
+  const key = rankAfter(last?.rank ?? null);
+  // Past the bound only after a set's last key has grown for some thousands of makes: renumbered first, as a reorder is.
+  if (!rankFits(key)) throw new RankRoomNeeded(siblings);
+  return key;
 };
 
 /** Keys and ids in the order the database compares them: byte by byte (`COLLATE "C"`, a UUID's bytes). */
@@ -224,23 +212,22 @@ export const rankFor = async (
 };
 
 /**
- * Gives a sibling set evenly spaced keys in its order, in a transaction of its own: at the top, the project's row first and then
- * every sibling by id; under a parent, every sibling by id and then the parent, deepest first. Each held for no key update: only
- * the rank changes, which no key reads. `updated_at` and the rest of the row stay.
+ * Gives a sibling set evenly spaced keys in its order, in a transaction of its own: the project's row first, as a reorder and a
+ * make take it, then every sibling by id. Each held for no key update: only the rank changes, which no key reads. `updated_at` and
+ * the rest of the row stay.
  */
 export const renumberSiblings = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   siblings: SiblingSet,
 ): Promise<void> => {
-  if (siblings.parentId === null)
-    await transaction
-      .selectFrom('projects')
-      .select('id')
-      .where('id', '=', siblings.projectId)
-      .where('workspace_id', '=', context.workspaceId)
-      .forNoKeyUpdate()
-      .executeTakeFirst();
+  await transaction
+    .selectFrom('projects')
+    .select('id')
+    .where('id', '=', siblings.projectId)
+    .where('workspace_id', '=', context.workspaceId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
   const set = (
     siblings.parentId === null
       ? transaction.selectFrom('work_items').where('parent_id', 'is', null)
@@ -249,7 +236,6 @@ export const renumberSiblings = async (
     .where('project_id', '=', siblings.projectId)
     .where('workspace_id', '=', context.workspaceId);
   const held = await set.select(['id', 'rank']).orderBy('id').forNoKeyUpdate().execute();
-  if (siblings.parentId !== null) await lockParentHead(transaction, context, siblings.parentId);
   const ordered = held.toSorted(
     (a, b) => byBytes(a.rank ?? '', b.rank ?? '') || byBytes(a.id, b.id),
   );

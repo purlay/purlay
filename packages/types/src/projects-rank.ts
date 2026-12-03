@@ -72,8 +72,14 @@ export const rankAfter = (last: string | null): string => {
       return withoutTrailingZeros(stepped);
     }
   }
-  // Every one of its first four digits is the largest: a key after it all the same, one digit longer.
-  return midpoint(last, null);
+  // Its first four digits are all the largest: one step up at its first digit that is not, the rest dropped; a key of the
+  // largest digits only is followed by one a digit longer. Growth is one digit per some sixty makes, and the set is renumbered
+  // at the bound like any other (`rank.ts`).
+  for (let at = STEP_DIGITS; at < last.length; at++) {
+    const value = digitAt(last, at);
+    if (value < BASE - 1) return last.slice(0, at) + digit(value + 1);
+  }
+  return `${last}1`;
 };
 
 /**

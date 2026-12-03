@@ -724,7 +724,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-reorder-skips-the-head-lock',
     why: 'two reorders in one sibling set read their neighbours at once and draw one key, and two items share a place no reload can settle (design §6.28)',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: '  if (landing !== null && landing.parentId !== null)\n    await lockParentHead(transaction, context, landing.parentId);\n',
+    find: '  else if (landing !== null) await lockProjectForNumbers(transaction, context, landing.projectId);\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts'],
   },

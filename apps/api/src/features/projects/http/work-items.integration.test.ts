@@ -3413,6 +3413,48 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       });
     });
 
+    test('a make, and a move in, after a key at the length bound renumber the set and land last', async () => {
+      await withRollback(async (db) => {
+        const { call, w, ada, project, stage, otherStage, one, two, three } =
+          await aStagedWorld(db);
+        await db
+          .updateTable('work_items')
+          .set({ rank: 'z'.repeat(48) })
+          .where('id', '=', three.id)
+          .execute();
+        const made = await make(call, w, ada, {
+          title: 'Sonuncu',
+          projectId: project.id,
+          parentId: stage.id,
+        });
+        expect(await order(call, w, ada, project, stage.id)).toEqual([
+          one.id,
+          two.id,
+          three.id,
+          made.id,
+        ]);
+        const keys = await db
+          .selectFrom('work_items')
+          .select('rank')
+          .where('parent_id', '=', stage.id)
+          .execute();
+        for (const row of keys) expect((row.rank ?? '').length).toBeLessThanOrEqual(4);
+        await db
+          .updateTable('work_items')
+          .set({ rank: 'z'.repeat(48) })
+          .where('id', '=', made.id)
+          .execute();
+        const sub = await make(call, w, ada, {
+          title: 'Alt',
+          projectId: project.id,
+          parentId: otherStage.id,
+        });
+        const moved = await call('PATCH', `${w.path}/${sub.id}`, ada, { parentId: stage.id });
+        expect(moved.status).toBe(200);
+        expect((await order(call, w, ada, project, stage.id)).at(-1)).toBe(sub.id);
+      });
+    });
+
     test('a project made from a template ranks its stages in the template’s order', async () => {
       await withRollback(async (db) => {
         const call = caller(db);

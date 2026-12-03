@@ -3135,7 +3135,7 @@ in a project (it writes no number), and one older than `0013` would leave a comm
 its siblings — the items of its project under the same parent — in the manual order (design §6.28): a key of base-62 digits,
 compared byte by byte (`COLLATE "C"`), ties by id, made by `packages/types/src/projects-rank.ts`; an item in no project has none
 (`work_items_rank_in_project`). A make and a move to another parent or project write it last there; a reorder writes the moved
-row alone, under its set's head (the project's row at the top, the parent under one), and leaves `updated_at` as it was. `0017`
+row alone, under the project's row, and leaves `updated_at` as it was. `0017`
 gave each sibling set evenly spaced keys in the order the project numbered it (its `number`, then its id), a project at a time
 under its row, each committed; an image older than it cannot make an item in a project (it writes no rank).
 

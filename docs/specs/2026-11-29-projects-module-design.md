@@ -1427,7 +1427,10 @@ are renumbered the same way. A plain reorder holds one sibling
 - **Lock order.** A reorder of a depth-1 item takes the project's row `FOR NO KEY UPDATE` (level 2, before any item, as a make
   does for its number), then the item; the project is known only once the item is read, so the item's project and parent are read
   first without a lock and checked again under the item's lock, and an item moved between the two reads is `409
-  WORK_ITEM_CHANGED` (as built, G1.6). A reorder at depth 2 or 3 takes the item `FOR UPDATE` and then its parent `FOR NO KEY
+  WORK_ITEM_CHANGED` (as built, G1.6). **As built after the independent review (G1):** every reorder, at any depth, takes the
+  project's row before any item, and the renumber takes it first too; the parent is no longer a head. One row per project is
+  simpler and closes the path where a reorder naming a new parent waited on a renumber of that parent's set. A make or a move
+  whose key after the last would pass the bound renumbers the set first, as a reorder does. A reorder at depth 2 or 3 takes the item `FOR UPDATE` and then its parent `FOR NO KEY
   UPDATE` — deepest first, as level 3 requires — in place of the key share every child's write takes. Under that head lock it
   reads the neighbours' keys, so two reorders in one sibling set serialise and never draw the same key. `FOR NO KEY UPDATE`
   does not wait on a sibling's key share, so a reorder does not stop people writing the parent's other children; a stage's

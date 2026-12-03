@@ -110,6 +110,17 @@ describe('rankAfter: a make, or a move, goes last (design §6.28)', () => {
     expect(key.length).toBeLessThanOrEqual(4);
   });
 
+  test('after a key of four largest digits, keys made one after another grow only every few dozen makes', () => {
+    let last: string | null = 'zzzzV';
+    const keys: string[] = [];
+    for (let made = 0; made < 250; made++) {
+      last = rankAfter(last);
+      keys.push(last);
+    }
+    expectInOrder(['zzzzV', ...keys]);
+    expect(Math.max(...keys.map((key) => key.length))).toBeLessThanOrEqual(10);
+  });
+
   test('after the largest key there is, still one after it', () => {
     const top = 'z'.repeat(RANK_LENGTH_MAX - 1);
     const key = rankAfter(top);

@@ -18,7 +18,13 @@ import type { ModuleRouteDependencies } from '../../../ingress/http/module-route
 import type { ProjectsDb } from '../schema';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
-import { createWorkItem, deleteWorkItem, updateWorkItem, type WorkItemChange } from '../work-items';
+import {
+  createWorkItem,
+  deleteWorkItem,
+  updateWorkItem,
+  type WorkItemChange,
+  type WorkItemWrite,
+} from '../work-items';
 import { workItemOf, workItemPage } from '../list';
 import { requireWriter } from '../item-row';
 import { RankRoomNeeded, renumberSiblings } from '../rank';
@@ -71,12 +77,14 @@ export const postWorkItem = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { item, told } = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
-    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
-    const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
-    return await createWorkItem(transaction, clock, context, permissions, input, inbox);
-  });
+  const make = async (): Promise<WorkItemWrite> =>
+    await atomicallyOn(database)(async (transaction) => {
+      await requireLiveSession(transaction, clock, sessionId);
+      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+      const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
+      return await createWorkItem(transaction, clock, context, permissions, input, inbox);
+    });
+  const { item, told } = await withRoomToPlace(database, context, make);
   await inbox.announce(told);
   return item;
 };
@@ -119,15 +127,16 @@ export const patchWorkItem = async (
 const RENUMBER_ATTEMPTS = 2;
 
 /**
- * Runs a change, and when its reorder found no key between its neighbours (`RankRoomNeeded`, design §6.28), renumbers the sibling
- * set in a transaction of its own shape and runs the change again. A set that is still full after that, as other reorders keep
- * filling the same gap, is answered as a change made meanwhile: the person reads the order again.
+ * Runs a write; when its reorder found no key between its neighbours, or a make or a move found none after the last within the
+ * bound (`RankRoomNeeded`, design §6.28), renumbers the sibling set in a transaction of its own shape and runs the write again. A
+ * set that is still full after that, as other writes keep filling the same gap, is answered as a change made meanwhile: the
+ * person reads the order again.
  */
-const withRoomToPlace = async (
+const withRoomToPlace = async <Write>(
   database: ModuleRouteDependencies<ProjectsDb>['database'],
   context: WorkspaceContext,
-  change: () => Promise<WorkItemChange>,
-): Promise<WorkItemChange> => {
+  change: () => Promise<Write>,
+): Promise<Write> => {
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await change();

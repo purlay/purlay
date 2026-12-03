@@ -1004,9 +1004,10 @@
       flex-wrap: nowrap;
       overflow-x: auto;
       scrollbar-width: none;
+      /* A sideways scroller clips both ways: the chips' rings keep 2px of room above and below (the bar starts 2px higher, below). */
       margin-left: calc(var(--space-4) * -1);
       margin-right: calc(var(--space-4) * -1);
-      padding: 0 var(--space-4) var(--space-0-5);
+      padding: var(--stroke-focus) var(--space-4);
     }
     & [data-d~='fbar']::-webkit-scrollbar {
       display: none;
@@ -2599,6 +2600,12 @@
   & [data-d~='fbar'] {
     margin-top: 0;
   }
+  /* The phone's sideways bar keeps 2px of ring room above its chips: it starts that much higher, so the chips do not move. */
+  @media (max-width: 720px) {
+    & [data-d~='fbar'] {
+      margin-top: calc(var(--stroke-focus) * -1);
+    }
+  }
   & [data-d~='fbar'] [data-d~='val'],
   & [data-d~='fchip'] {
     font-size: var(--text-control-size);
@@ -3489,9 +3496,9 @@
     & [data-d~='hero'][data-d~='sk-w'] > [data-d~='w-h'] {
       min-height: var(--space-16);
     }
-    /* The phone's filter bar: 40px buttons and the 2px its scroll keeps under them. */
+    /* The phone's filter bar: 40px buttons and the 2px of ring room its scroll keeps above and under them. */
     & [data-d~='sk-fbar'] {
-      min-height: calc(var(--space-10) + var(--space-0-5));
+      min-height: calc(var(--space-10) + var(--stroke-focus) * 2);
     }
     & [data-d~='sk-figs'] {
       height: calc(var(--space-4) * 2 + var(--space-6) + var(--space-2-5) + var(--space-hair));
@@ -3561,17 +3568,21 @@
     & [data-d~='att-w'] [data-d~='w-sub'] {
       display: none;
     }
+    /* Its own block, so the line's negative ring-room margins below stay inside it rather than move it. */
     & [data-d~='att-next'] {
-      display: block;
+      display: flow-root;
     }
     & [data-d~='att-next'] > svg {
       display: none;
     }
+    /* Clipped for its ellipsis: 2px of room above and below keep the "Start with" button's ring whole, the line where it was. */
     & [data-d~='att-next'] > span {
       display: block;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      margin-block: calc(var(--stroke-focus) * -1);
+      padding-block: var(--stroke-focus);
     }
     & [data-d~='agenda'] + [data-d~='due-all'] {
       display: inline-flex;

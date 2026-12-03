@@ -1088,6 +1088,11 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
   `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
   Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, and
   everything in the packed navigation columns — draws it 2px inward, where outside it would land on a neighbour or be cut.
+- **Room for the ring** (owner, 2026-12-03): the ring stays on the control and is never moved inward to escape a box that
+  clips. A control the keyboard scrolls into view stops 8px short of its scroller's edge (`scroll-margin`: the page, a
+  dialog's body, a sideways row); a box that clips while not scrolled — a sideways row of chips, a line clipped for its
+  ellipsis — gives its controls 2px of room inside its edge (padding, cancelled by a negative margin so nothing moves). A
+  box holding a filled control or a checkbox, whose ring sits 1px off it, gives 3px.
 - **A place to type** — inputs, textareas, selects, search fields, contenteditable, the comment box — draws no outer ring:
   its own border turns `work-focus` and an inset of one more pixel thickens it (1px at rest, 2px focused), so nothing
   shifts. A borderless field (an item's title, the inline add line) draws a 2px inset edge instead. An invalid field
@@ -1096,7 +1101,8 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
 
 `apps/web/e2e/projects-focus.e2e.ts` holds it in light and dark: the outline on keyboard focus and none after a click,
 the field's border and its unblurred inset edge, 3:1 for both, a filled button's one-pixel gap
-and the toolbar's one height.
+and the toolbar's one height; and a Tab walk of the Overview, its export dialog and its Table at 1440, 1280 and 390 that
+fails when any box that clips cuts a ring.
 
 A filled control — the primary, a destructive button, a checked checkbox — keeps one pixel of the page between it and the
 outline (`outline-offset-filled`, `size-focus-offset-filled`): a blue line on a blue fill at no gap would only read as a

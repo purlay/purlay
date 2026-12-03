@@ -12,8 +12,8 @@
  *   the List's View options, a phone's 40px button, is not drawn at a desk (G0a).
  */
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
-import { addItem, itemRow, makeProject, projectReady } from './projects-world';
+import { expect, test, type Newcomer } from './fixtures';
+import { addItem, itemRow, makeProject, populate, projectReady } from './projects-world';
 import { isNarrow, shellReady, uniqueName } from './support';
 
 const THEMES = ['light', 'dark'] as const;
@@ -89,6 +89,176 @@ const shadowLayers = (shadow: string): readonly { inset: boolean; lengths: reado
           Number.parseFloat(match[1] ?? '0'),
         ),
       }));
+
+const RING_SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+] as const;
+/** Boxes are fractional: a ring is cut when a clipping edge takes more than this off it. */
+const CUT_SLACK = 0.5;
+/** More stops than any Overview screen has: a walk ends where it began, this only bounds a walk that never does. */
+const MOST_STOPS = 200;
+
+/**
+ * A workspace of the test's own, as the Overview is drawn for a team: a staged project with work and dates, and stage-less
+ * projects with long Turkish names, so Stage progress lists them and Needs attention has its "Start with" lines.
+ */
+const overviewWorld = async (
+  newcomer: (label: string) => Promise<Newcomer>,
+): Promise<Newcomer & { readonly slug: string }> => {
+  const person = await newcomer('rings');
+  const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+    name: 'Halka Atölyesi',
+    slug: `halka-${crypto.randomUUID().slice(0, 8)}`,
+  });
+  const made = await makeProject(person.api, workspace, 'Depo açılışı — İzmir', {
+    leadId: person.userId,
+  });
+  await populate(person.api, workspace.id, made, person.userId);
+  for (const name of ['Ofis taşıma', 'Çağrı merkezi yazılımının yenilenmesi ve eğitimi'])
+    await makeProject(person.api, workspace, name, {
+      templateId: 'simple-list',
+      leadId: person.userId,
+    });
+  return { ...person, slug: workspace.slug };
+};
+
+/**
+ * Tabs through the page from its start until the focus comes back to where it began, and names every stop whose keyboard ring
+ * a box cuts: the ring is the focused box grown by its outline (width plus offset, nothing when drawn inward), and a box cuts
+ * it when it clips its overflow (or paints only inside itself) and an edge of the ring lies past its padding edge, or past the
+ * window's. Only boxes the focused element is laid out in can clip it: an absolutely placed element escapes every static
+ * box up to its containing block, a fixed one every box up to a transformed one.
+ */
+const ringWalk = async (
+  page: Page,
+  where: string,
+  most = MOST_STOPS,
+): Promise<{ readonly cut: string[]; readonly unscrolled: string[] }> => {
+  await page.evaluate(() => {
+    // Where the walk begins is where it ends: a dialog opens with its first control focused.
+    const seen = new WeakSet<Element>();
+    if (document.activeElement !== null && document.activeElement !== document.body)
+      seen.add(document.activeElement);
+    Reflect.set(window, '__ringSeen', seen);
+  });
+  const cut: string[] = [];
+  const unscrolled: string[] = [];
+  for (let stop = 0; stop < most; stop++) {
+    await page.keyboard.press('Tab');
+    const found = await page.evaluate(async (slack) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const seen = Reflect.get(window, '__ringSeen') as WeakSet<Element>;
+      const element = document.activeElement;
+      if (!(element instanceof HTMLElement) || element === document.body) return { again: false };
+      if (seen.has(element)) return { again: true };
+      seen.add(element);
+      // A control drawn by its frame (a radio hidden in its tile, `:has(input:focus-visible)`): the frame carries the ring.
+      let ringed: HTMLElement | null = element;
+      if (getComputedStyle(element).opacity === '0') {
+        ringed = element.parentElement;
+        while (ringed !== null && getComputedStyle(ringed).outlineStyle === 'none')
+          ringed = ringed.parentElement;
+      }
+      if (ringed === null) return { again: false };
+      const style = getComputedStyle(ringed);
+      const box = ringed.getBoundingClientRect();
+      // Nothing drawn, or a box kept off the screen for a reader (a skip link at rest).
+      if (style.outlineStyle === 'none' || box.width <= 1 || box.height <= 1)
+        return { again: false };
+      const reach = Math.max(
+        0,
+        Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
+      );
+      const ring = {
+        left: box.left - reach,
+        top: box.top - reach,
+        right: box.right + reach,
+        bottom: box.bottom + reach,
+      };
+      const name = (each: Element): string =>
+        `${each.tagName.toLowerCase()}${each instanceof HTMLElement && each.dataset['d'] !== undefined ? `[${each.dataset['d']}]` : ''}${typeof each.className === 'string' && each.className !== '' ? `.${each.className.split(' ').slice(0, 3).join('.')}` : ''}`;
+      const label = `${name(ringed)} “${(element.getAttribute('aria-label') ?? ringed.textContent).trim().slice(0, 32)}”`;
+      const cuts: string[] = [];
+      const outside: string[] = [];
+      const against = (
+        edge: { left: number; top: number; right: number; bottom: number },
+        by: string,
+        axes: { x: boolean; y: boolean },
+      ): void => {
+        const past = (drawn: typeof ring): string[] =>
+          Object.entries({
+            left: axes.x ? edge.left - drawn.left : 0,
+            right: axes.x ? drawn.right - edge.right : 0,
+            top: axes.y ? edge.top - drawn.top : 0,
+            bottom: axes.y ? drawn.bottom - edge.bottom : 0,
+          })
+            .filter(([, amount]) => amount > slack)
+            .map(([side, amount]) => `${side} ${amount.toFixed(1)}`);
+        // The control itself past the edge is not a ring with too little room: the focus left it out of view.
+        const control = past({
+          left: box.left,
+          top: box.top,
+          right: box.right,
+          bottom: box.bottom,
+        });
+        if (control.length > 0) outside.push(`${control.join(', ')} by ${by}`);
+        else {
+          const sides = past(ring);
+          if (sides.length > 0) cuts.push(`${sides.join(', ')} by ${by}`);
+        }
+      };
+      let escape =
+        style.position === 'absolute' || style.position === 'fixed' ? style.position : '';
+      for (
+        let at = ringed.parentElement;
+        at !== null && at !== document.body && at !== document.documentElement;
+        at = at.parentElement
+      ) {
+        const own = getComputedStyle(at);
+        const holdsFixed = own.transform !== 'none' || own.filter !== 'none';
+        if (escape === 'fixed' && !holdsFixed) continue;
+        if (escape === 'absolute' && own.position === 'static' && !holdsFixed) continue;
+        escape = own.position === 'absolute' || own.position === 'fixed' ? own.position : '';
+        const paints = /paint|strict|content/.test(own.contain);
+        const axes = {
+          x: paints || own.overflowX !== 'visible',
+          y: paints || own.overflowY !== 'visible',
+        };
+        if (!axes.x && !axes.y) continue;
+        const frame = at.getBoundingClientRect();
+        const left = frame.left + at.clientLeft;
+        const top = frame.top + at.clientTop;
+        against(
+          { left, top, right: left + at.clientWidth, bottom: top + at.clientHeight },
+          name(at),
+          axes,
+        );
+      }
+      against(
+        {
+          left: 0,
+          top: 0,
+          right: document.documentElement.clientWidth,
+          bottom: document.documentElement.clientHeight,
+        },
+        'the window',
+        { x: true, y: true },
+      );
+      return {
+        again: false,
+        cut: cuts.length === 0 ? null : `${label}: ${cuts.join('; ')}`,
+        outside: outside.length === 0 ? null : `${label}: ${outside.join('; ')}`,
+      };
+    }, CUT_SLACK);
+    if (found.again) break;
+    if (found.cut !== undefined && found.cut !== null) cut.push(`${where}: ${found.cut}`);
+    if (found.outside !== undefined && found.outside !== null)
+      unscrolled.push(`${where}: ${found.outside}`);
+  }
+  return { cut, unscrolled };
+};
 
 test.describe('projects focus', () => {
   test.beforeEach(({ page }) => {
@@ -387,6 +557,80 @@ test.describe('projects focus', () => {
     const box = await options.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(40);
     expect(box?.height).toBeGreaterThanOrEqual(40);
+  });
+
+  test('on the Overview no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(300_000);
+    const own = await overviewWorld(newcomer);
+    const page = await own.page();
+    await page.goto(`/w/${own.slug}/projects?view=dashboard`);
+    await expect(page.locator('#w-health')).toBeVisible();
+    const cut: string[] = [];
+    const unscrolled: string[] = [];
+    for (const size of RING_SIZES)
+      for (const theme of THEMES) {
+        await page.setViewportSize(size);
+        await setTheme(page, theme);
+        const where = `${theme}, ${String(size.width)}`;
+        const dashboard = await ringWalk(page, `dashboard, ${where}`);
+        cut.push(...dashboard.cut);
+        unscrolled.push(...dashboard.unscrolled);
+
+        // The export dialog: its tiles, its columns and its preview, which scrolls inside the dialog's body.
+        await page.evaluate(() => {
+          (document.activeElement as HTMLElement | null)?.blur();
+        });
+        await page.getByRole('main').getByRole('button', { name: 'Export' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        const exported = await ringWalk(page, `export dialog, ${where}`, 60);
+        cut.push(...exported.cut);
+        unscrolled.push(...exported.unscrolled);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+      }
+    expect(cut, 'every ring is drawn whole').toEqual([]);
+    // A control the focus leaves partly out of view is a scroll the focus did not make, not a ring short of room: named here,
+    // held by the phone filter bar's own test below.
+    test.info().annotations.push({ type: 'left out of view', description: unscrolled.join('\n') });
+  });
+
+  test('on a phone the Overview’s filter bar brings the chip the keyboard reaches whole into view', async ({
+    newcomer,
+  }) => {
+    // Chromium does not scroll a sideways row for a control already partly in it: "Dates" stays 136px past the edge until the
+    // dashboard scrolls the focused chip into view itself (`overview-dashboard.tsx`, its own brief).
+    test.fail(true, 'the filter bar does not scroll a partly shown chip into view yet');
+    test.setTimeout(120_000);
+    const own = await overviewWorld(newcomer);
+    const page = await own.page();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/w/${own.slug}/projects?view=dashboard`);
+    await expect(page.locator('#w-health')).toBeVisible();
+    const walked = await ringWalk(page, 'dashboard, 390');
+    expect(walked.unscrolled, 'every control the keyboard reaches is whole in view').toEqual([]);
+  });
+
+  test('on the Overview’s Table no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark', async ({
+    newcomer,
+  }) => {
+    // The health chips' sideways scroller is flush with the chips (`overview-table.tsx`, its own brief): cut until it has room.
+    test.fail(true, 'the Table’s health chips scroller gives its chips no room yet');
+    test.setTimeout(300_000);
+    const own = await overviewWorld(newcomer);
+    const page = await own.page();
+    await page.goto(`/w/${own.slug}/projects?view=table`);
+    await expect(page.getByRole('main').getByRole('table')).toBeVisible();
+    const cut: string[] = [];
+    for (const size of RING_SIZES)
+      for (const theme of THEMES) {
+        await page.setViewportSize(size);
+        await setTheme(page, theme);
+        cut.push(...(await ringWalk(page, `table, ${theme}, ${String(size.width)}`)).cut);
+      }
+    expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
   test('a date field’s calendar button reached by the keyboard turns the field’s edge the focus colour, with no ring of the browser’s (G0a)', async ({

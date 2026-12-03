@@ -425,10 +425,6 @@ export const dashboardTr: Words = {
   'projects.dashboard.hero.noHistory':
     'Henüz geçmiş yok, bu yüzden burada geçen haftayla karşılaştırma yok.',
   'projects.dashboard.hero.noHistoryShort': 'Henüz geçmiş yok: geçen haftayla karşılaştırma yok.',
-  'projects.dashboard.hero.note': 'Henüz geçmiş yok, geçen haftayla karşılaştırılmıyor',
-  'projects.dashboard.hero.noteShort': 'Henüz geçmiş yok',
-  'projects.dashboard.hero.noteTip':
-    'Günlük kayıt bir haftayı doldurana kadar bu karttaki hiçbir şey geçen haftayla karşılaştırılmaz.',
   'projects.dashboard.fig.today': 'Bugün',
   'projects.dashboard.fig.todayUnit': 'son gün',
   'projects.dashboard.att.overdueSince': '{date} tarihinden beri gecikmiş',

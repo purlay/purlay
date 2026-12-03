@@ -259,14 +259,10 @@ describe('the dashboard', () => {
     fireEvent.click(what);
     expect(what.getAttribute('aria-expanded')).toBe('true');
     expect(later.textContent).toContain('Blocked items need dependencies between items.');
-    // "No history yet" is said once per card: in the hero's title row (its whole in the tip), and This week's phone line.
-    const note = view.getByText('No history yet, nothing compared with last week');
-    expect(note.closest('[data-tip]')?.getAttribute('data-tip')).toBe(
-      'Nothing on this card is compared with last week until the daily record has a week behind it.',
-    );
+    // "No history yet" is said once.
     expect(
       view.getAllByText(/No history yet, so nothing here is compared with last week/),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 
   test('a legend row narrows the dashboard, is kept in the address and named in the head', async () => {

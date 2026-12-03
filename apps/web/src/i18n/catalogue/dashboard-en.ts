@@ -30,7 +30,7 @@ export const dashboardEn = {
     other: 'Projects, how each is going and why: {shown} of {count}, grouped by health',
   },
   'projects.dashboard.head.tableLineNamed': {
-    other: 'Projects, how each is going and why: {shown} of {count}, {filters}, grouped by health',
+    other: '{shown} of {count} projects, {filters}, grouped by health',
   },
   'projects.dashboard.head.tableNone':
     'No project matches these filters. Clear them on the Dashboard.',

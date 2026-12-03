@@ -548,9 +548,7 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
     const view = await visit(`/w/acme/projects?view=table&lead=${IDS.alice}`);
     expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Anket']);
     expect(filter(view, /^All/).textContent).toContain('2');
-    expect(headLineOf(view)).toBe(
-      'Projects, how each is going and why: 2 of 7, led by Alice, grouped by health',
-    );
+    expect(headLineOf(view)).toBe('2 of 7 projects, led by Alice, grouped by health');
   });
 
   test('a health chosen on top of a lead keeps the lead in the address and narrows within it', async () => {
@@ -561,7 +559,7 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
       `/w/acme/projects?view=table&lead=${IDS.alice}&health=late`,
     );
     expect(namesOf(view)).toEqual(['Yeni şube açılışı']);
-    expect(headLineOf(view)).toContain('1 of 7, led by Alice');
+    expect(headLineOf(view)).toContain('1 of 7 projects, led by Alice');
   });
 
   test('a type lists only its projects, read from the dashboard’s counts', async () => {
@@ -570,9 +568,7 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
       serving({ projectDashboard: () => Promise.resolve(DASHBOARD) }),
     );
     expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Yıl sonu sayımı']);
-    expect(headLineOf(view)).toBe(
-      'Projects, how each is going and why: 2 of 7, type Staged delivery, grouped by health',
-    );
+    expect(headLineOf(view)).toBe('2 of 7 projects, type Staged delivery, grouped by health');
   });
 
   test('in Turkish the line names the filters in Turkish', async () => {
@@ -583,7 +579,7 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
     );
     expect(namesOf(view)).toEqual(['Yeni şube açılışı']);
     expect(headLineOf(view)).toBe(
-      'Projelerin durumu ve nedeni: 7 projeden 1, sorumlusu Alice, türü Aşamalı teslim, gidişata göre gruplu',
+      '7 projeden 1, sorumlusu Alice, türü Aşamalı teslim, gidişata göre gruplu',
     );
   });
 

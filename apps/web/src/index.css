@@ -218,7 +218,12 @@
     ):focus-visible {
     outline-style: none;
   }
-  .work-type .border-hairline:is(input, textarea, select):is(:focus, :focus-within) {
+  /* A field's own edge, never a check box's or a radio's: those take the ring above, and only from the keyboard. */
+  .work-type
+    .border-hairline:is(input:not([type='checkbox'], [type='radio']), textarea, select):is(
+      :focus,
+      :focus-within
+    ) {
     box-shadow: inset 0 0 0 var(--stroke-hairline) var(--focus-ring);
   }
 
@@ -901,10 +906,12 @@
  * the error colour, thickened the same way. Under forced colours a shadow is not drawn, so the field takes a real outline.
  */
 .work-type
-  :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])).border-hairline:is(
-    :focus,
-    :focus-within
-  ),
+  :is(
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false'])
+  ).border-hairline:is(:focus, :focus-within),
 .work-type .border-hairline:has(> :is(textarea, input, [contenteditable]):focus) {
   border-color: var(--focus-ring);
 }

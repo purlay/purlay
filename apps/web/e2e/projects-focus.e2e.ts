@@ -597,6 +597,51 @@ test.describe('projects focus', () => {
     test.info().annotations.push({ type: 'left out of view', description: unscrolled.join('\n') });
   });
 
+  test('a check box clicked in the export dialog draws no edge of a field; from the keyboard its ring sits on it', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(60_000);
+    const own = await overviewWorld(newcomer);
+    const page = await own.page();
+    await page.goto(`/w/${own.slug}/projects?view=dashboard`);
+    await expect(page.locator('#w-health')).toBeVisible();
+    await page.getByRole('main').getByRole('button', { name: 'Export' }).click();
+    const dialog = page.getByRole('dialog');
+    const health = dialog.getByRole('checkbox', { name: 'Health' });
+    // Unchecked and never focused: the edge an unchecked box has at rest.
+    const resting = dialog.getByRole('checkbox', { name: 'Meeting note' });
+    const look = (box: typeof health): Promise<{ shadow: string; edge: string; outline: string }> =>
+      box.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          shadow: style.boxShadow,
+          edge: style.borderTopColor,
+          outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`,
+        };
+      });
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+      // A box the keyboard focused keeps that focus through a click; this one comes to it by the pointer alone.
+      await health.evaluate((element) => {
+        element.blur();
+      });
+      await health.click();
+      await page.mouse.move(0, 0);
+      await expect(health).not.toBeChecked();
+      const clicked = await look(health);
+      const rest = await look(resting);
+      expect(clicked.shadow, say('no inset edge after a click')).toBe('none');
+      expect(clicked.edge, say('the edge it has at rest')).toBe(rest.edge);
+      expect(clicked.outline.startsWith('none'), say('no ring after a click')).toBe(true);
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      expect((await look(health)).outline, say('the keyboard’s ring, on it')).toBe('solid 2px 0px');
+      await health.click();
+      await expect(health).toBeChecked();
+    }
+  });
+
   test('on a phone the Overview’s filter bar brings the chip the keyboard reaches whole into view', async ({
     newcomer,
   }) => {

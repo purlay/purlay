@@ -4378,6 +4378,10 @@
     & [data-d~='wk1'] [data-d~='wk-person'] {
       margin-block: var(--space-1);
     }
+    /* Margins between two rows collapse to one: the gap between two is set whole, 8px. */
+    & [data-d~='wk1'] [data-d~='wk-person'] + [data-d~='wk-person'] {
+      margin-top: var(--space-2);
+    }
     & [data-d~='wk1'] [data-d~='wk-person']::before {
       inset: calc(var(--space-1) * -1) 0;
     }

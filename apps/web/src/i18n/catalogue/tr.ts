@@ -2464,7 +2464,7 @@ export const tr = {
   'projects.board.moveTo': 'Şuraya taşı',
   'projects.board.subDone': { other: '{count} alt işin {done} tanesi bitti' },
   'projects.board.comments': { other: '{count} yorum' },
-  'projects.board.movedTo': '{key}, {status} sütununa taşındı',
+  'projects.board.movedTo': '{key}, {status} durumuna taşındı',
   'projects.board.undo': 'Geri al',
   'projects.board.refused': '{key}, {status} sütununa taşınamıyor. {from} sütununa geri döndü.',
   'projects.board.card': '{key} {title}',

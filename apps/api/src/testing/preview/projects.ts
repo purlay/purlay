@@ -17,6 +17,7 @@
  * statuses and types, and the statuses and the stage type the seed adds), but one, which an English-speaking lead runs in
  * English, as a mixed team's would be. No project mixes "To do" with "Sürüyor".
  */
+import { sql } from '@purlay/db';
 import { PROJECT_NAME_MAX, type PushLocale, type WorkItemPriority } from '@purlay/types';
 import { systemClock, type Clock } from '../../platform/clock';
 import type { PreviewContext, PreviewSeeder } from './context';
@@ -473,6 +474,9 @@ const seedProjectsAt =
     for (const plan of PROJECT_PLANS) {
       context.at(new Date(`${madeOn(today, plan)}T07:00:00.000Z`));
       const project = await makeProject(context, base, today, plan);
+      // What is finished waits until everything is made: a task made into a project already done reopens it, and a finish with
+      // its reopening a minute later is a history nobody lived.
+      const closings: (() => Promise<void>)[] = [];
       const stageType = project.types.find((type) => type.contains)?.id;
       for (const stage of plan.stages ?? []) {
         const stageId = await makeItem(
@@ -485,26 +489,28 @@ const seedProjectsAt =
         );
         for (const task of stage.tasks) {
           const taskId = await makeItem(context, base, today, project, { parentId: stageId }, task);
-          if (task.done === true) await close(context, base, today, taskId, task);
+          if (task.done === true) closings.push(() => close(context, base, today, taskId, task));
         }
-        if (stage.done === true) await close(context, base, today, stageId, stage);
-        if (plan.refusedClose === stage.title) {
-          const answer = await context.call(VIEWER, 'PATCH', `${base}/work-items/${stageId}`, {
-            state: 'done',
+        if (stage.done === true) closings.push(() => close(context, base, today, stageId, stage));
+        if (plan.refusedClose === stage.title)
+          closings.push(async () => {
+            const answer = await context.call(VIEWER, 'PATCH', `${base}/work-items/${stageId}`, {
+              state: 'done',
+            });
+            if (answer.status < 400)
+              throw new Error(`the gate let ${stage.title} close over an open task`);
+            context.refusals.push({
+              what: `closing the stage “${stage.title}” while a task under it is open`,
+              status: answer.status,
+              code: answer.code,
+            });
           });
-          if (answer.status < 400)
-            throw new Error(`the gate let ${stage.title} close over an open task`);
-          context.refusals.push({
-            what: `closing the stage “${stage.title}” while a task under it is open`,
-            status: answer.status,
-            code: answer.code,
-          });
-        }
       }
       for (const task of plan.tasks ?? []) {
         const taskId = await makeItem(context, base, today, project, {}, task);
-        if (task.done === true) await close(context, base, today, taskId, task);
+        if (task.done === true) closings.push(() => close(context, base, today, taskId, task));
       }
+      for (const closing of closings) await closing();
       if (plan.archived === true) {
         await context.expectOk(VIEWER, 'PATCH', `${base}/projects/${project.id}`, {
           archived: true,
@@ -512,6 +518,14 @@ const seedProjectsAt =
       }
     }
     context.at(resume);
+    // The log is recorded from the day the seed's first line is dated, not from the day the seed ran: the note under the week
+    // says "Recorded since", and no row of it may be older than that.
+    await sql`update project_events_since
+              set recorded_since = least(recorded_since, (select min(occurred_at) from project_events))`.execute(
+      context.database,
+    );
+    await sql`update workspaces set created_at = least(created_at, (select min(occurred_at) from project_events))
+              where id = ${workspace.id}`.execute(context.database);
     const shown = PROJECT_PLANS.filter((plan) => plan.archived !== true);
     const count = (health: ProjectPlan['health']): number =>
       shown.filter((plan) => plan.health === health).length;

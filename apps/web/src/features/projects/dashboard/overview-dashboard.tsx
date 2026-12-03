@@ -273,17 +273,21 @@ const OverviewDashboard = ({
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
-    let theme: string | undefined;
+    // The screen's theme while the paper's is on: `undefined` when not printing, `null` when the page had none.
+    let screen: string | null | undefined;
     const before = (): void => {
-      theme = root.dataset['theme'];
+      // A second beforeprint before its afterprint keeps the theme the screen had, never the paper's light.
+      if (screen === undefined) screen = root.dataset['theme'] ?? null;
       root.dataset['theme'] = 'light';
       flushSync(() => {
         setPrinting(true);
       });
     };
     const after = (): void => {
-      if (theme !== undefined) root.dataset['theme'] = theme;
-      theme = undefined;
+      if (screen === undefined) return;
+      if (screen === null) delete root.dataset['theme'];
+      else root.dataset['theme'] = screen;
+      screen = undefined;
       setPrinting(false);
     };
     window.addEventListener('beforeprint', before);

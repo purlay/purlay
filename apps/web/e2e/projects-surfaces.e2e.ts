@@ -505,4 +505,42 @@ test.describe('the Overview’s dashboard on paper', () => {
     const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
     expect(pages).toBeGreaterThan(1);
   });
+
+  test('on paper no control is printed, the page is light whatever the theme, and the screen comes back as it was', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the paper is the same at every width');
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Kâğıt depo'),
+      { leadId: tenant.userIds.dogancan },
+    );
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await expect(page.locator('#w-burn')).toBeVisible();
+    const screenTheme = await page.evaluate(() => document.documentElement.dataset['theme']);
+    // The browser fires beforeprint for the menu's Print and its own alike.
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await page.emulateMedia({ media: 'print' });
+    expect(await page.evaluate(() => document.documentElement.dataset['theme'])).toBe('light');
+    for (const control of [
+      page.getByRole('button', { name: 'See all in the table' }),
+      page.getByRole('button', { name: 'Start the weekly review' }),
+      page.getByRole('button', { name: 'What each needs' }),
+    ])
+      await expect(control, 'no app control on paper').toBeHidden();
+    // A chart, when drawn, scales inside its card on paper: its view box is its own box.
+    const chart = page.locator('#w-burn [data-d~="burn-fig"] svg');
+    if ((await chart.count()) > 0) expect(await chart.getAttribute('viewBox')).toMatch(/^0 0 \d/);
+    await page.emulateMedia({ media: 'screen' });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    expect(await page.evaluate(() => document.documentElement.dataset['theme'])).toBe(screenTheme);
+    await expect(page.getByRole('button', { name: 'See all in the table' })).toBeVisible();
+  });
 });

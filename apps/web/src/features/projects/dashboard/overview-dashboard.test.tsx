@@ -592,6 +592,41 @@ describe('the dashboard', () => {
     );
   });
 
+  test('on paper every list shows all of its rows and the page is light; afterwards the screen is as it was', async () => {
+    const late = Array.from({ length: 7 }, (_, at) => ({
+      ...rowAt(0),
+      projectId: id(20 + at),
+      name: `Geciken proje ${String(at + 1)}`,
+    }));
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () => Promise.resolve({ rows: late, noProjectCount: 0, myOpenCount: 0 }),
+        projectDashboard: () =>
+          Promise.resolve({ ...DASHBOARD, projects: late.map((row) => counts(row.projectId)) }),
+      }),
+    );
+    const root = document.documentElement;
+    root.dataset['theme'] = 'dark';
+    const rows = (): number => part(view, '#w-att').querySelectorAll('[data-d~="att-row"]').length;
+    expect(rows()).toBe(5);
+    act(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+    });
+    expect(rows(), 'every project on paper').toBe(7);
+    expect(root.dataset['theme']).toBe('light');
+    // A second beforeprint (a print dialog asked again) keeps the screen's theme to come back to.
+    act(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+    });
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    await settle();
+    expect(root.dataset['theme']).toBe('dark');
+    expect(rows(), 'back to the five on screen').toBe(5);
+  });
+
   test('both answers are read again when the window comes back into focus', async () => {
     let overviews = 0;
     let dashboards = 0;

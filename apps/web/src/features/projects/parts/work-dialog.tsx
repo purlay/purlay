@@ -72,7 +72,15 @@ export const WorkDialog = ({
               // A tip open over the dialog (its Close's, or one the keyboard left) is the newest layer, so Radix gives it the
               // Escape and the dialog stayed open; one Escape closes both.
               onKeyDownCapture={(event) => {
-                if (event.key === 'Escape' && document.querySelector('[role="tooltip"]') !== null)
+                // Only a key pressed in the dialog itself: a menu or a list it opened (portaled, yet its React child)
+                // takes its own Escape first.
+                if (
+                  event.key === 'Escape' &&
+                  event.target instanceof Node &&
+                  event.currentTarget.contains(event.target) &&
+                  document.querySelector('[role="menu"], [role="listbox"]') === null &&
+                  document.querySelector('[role="tooltip"]') !== null
+                )
                   onClose();
               }}
               onCloseAutoFocus={(event) => {

@@ -50,6 +50,9 @@ their platform does. The word is the same.
 | Manual order | Manual order, Move up, Move down | Elle sıralama, Yukarı taşı, Aşağı taşı | The order a person sets by dragging rows or by the keyboard, a rank per item among its siblings (design §6.28); the List's default sort |
 | Hide finished, More filters | Hide finished, More filters… | Bitti olanları gizle, Diğer filtreler… | The List's Filter menu: the finished items left out; the other clauses of a filter (design §6.34) |
 | Health (of a project) | Health | Gidişat | Derived; never *Durum* |
+| What changed (the recorded week) | What changed, as recorded; Got worse, Back on track, Finished, Dates moved | Ne değişti, kayda göre; Kötüleşen, Yoluna dönen, Biten, Tarihi değişen | A project's changes of health, finishes and moved dates, each written when it happened and never rebuilt (D-375) |
+| Daily date check | Daily date check | Günlük tarih kontrolü | The server's daily pass that records what the calendar moved: a date passed, a stage came within 7 days (D-375) |
+| Delivered (a project) | Delivered, On time, N days late | Teslim edildi, Zamanında, N gün geç | A project finished, against the due date it had then |
 | Needs attention | Needs attention | Dikkat isteyenler | The Overview's late and at-risk projects; never *İlgi bekleyenler* |
 | Items due (on a day) | Items due | Son tarihi gelen işler | Counted by due date; never *bitecek işler*, which forecasts a finish |
 | Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |

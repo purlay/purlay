@@ -51,7 +51,7 @@ of it).
 - Module id `projects`, Turkish product name *Projeler*; product names *Purlay Projects*, *Purlay Chat*. Nothing names a
   company, an industry, a standard or another business system (design §1, anti-goals).
 - `projects` manifest: `requires: []`, `optional: []`, `degrades: {}`, `provides: ['projects.records']`, no `entitlement`
-  (a grant), `frames`/`events`/`jobs`/workers empty, `budget: { poolShare }` a third of the pool and `deadline: { ms: 8_000 }`
+  (a grant), `frames`/`events`/`jobs` empty, workers the fact consumer's and, from 2026-12-03, the daily date check (D-375), `budget: { poolShare }` a third of the pool and `deadline: { ms: 8_000 }`
   (issues' numbers, `apps/api/src/features/issues/budget.ts`).
 - Limits, one named constant each in `packages/types/src/projects.ts`: `PROJECTS_PER_WORKSPACE_MAX = 500` →
   `409 PROJECTS_LIMIT`; `WORK_ITEMS_PER_WORKSPACE_MAX = 50_000` → `409 WORK_ITEMS_LIMIT` (quota kind `projects:items`);
@@ -62,7 +62,7 @@ of it).
 - Text bounds kept from issues: title 1..200 (`format: 'name'`: no newline, control or bidi override), body ≤ 10 000
   (`format: 'plain-text'`); project name 1..120, description ≤ 10 000; type and status names 1..40.
 - `AT_RISK_WINDOW_DAYS = 7`. Health order, first match wins: Done → Late → At risk → On track (design §6.4). Nothing stores
-  health. `today` is the viewer's local date sent as `today=YYYY-MM-DD`, refused `400` when more than one day from the
+  health but the recorded week, which keeps what a change moved it to (D-375, amended 2026-12-03). `today` is the viewer's local date sent as `today=YYYY-MM-DD`, refused `400` when more than one day from the
   server's UTC date.
 - Errors added: `PROJECT_NOT_FOUND`, `WORK_ITEM_NOT_FOUND`, `TEMPLATE_NOT_FOUND` (404); the limit codes above;
   `STAGE_HAS_OPEN_ITEMS`, `CONTAINER_DONE`, `TYPE_IN_USE`, `STATUS_IN_USE` (409). `ISSUE_NOT_FOUND` and `ISSUES_LIMIT` leave

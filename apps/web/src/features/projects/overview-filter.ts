@@ -53,12 +53,12 @@ export const leadKept = (row: OverviewRow, lead: string | null): boolean =>
   lead === null || (lead === NO_LEAD ? row.leadId === null : row.leadId === lead);
 
 /** The Table's sort, in the address as `sort=due&dir=asc` (spec v1.7 §3); the default writes nothing. */
-export const SORT_PARAM = 'sort';
-export const DIR_PARAM = 'dir';
+const SORT_PARAM = 'sort';
+const DIR_PARAM = 'dir';
 export const SORT_KEYS = ['health', 'project', 'due', 'lead', 'open'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 /** `asc` is a column's first order (health worst first, open items most overdue first), `desc` its reverse. */
-export type SortDir = 'asc' | 'desc';
+type SortDir = 'asc' | 'desc';
 export interface TableSort {
   readonly key: SortKey;
   readonly dir: SortDir;

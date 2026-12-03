@@ -50,6 +50,11 @@ export interface ProjectWork {
    * so a filtered stage never reads as one with nothing done. Absent, or the same list as `items`, while nothing is filtered.
    */
   readonly allItems?: readonly SnapshotItem[];
+  /**
+   * Whether a search, Mine, Overdue or a clause of More filters narrows `items`: then the List shows what was found inside folded
+   * branches. Hiding the finished alone narrows without finding, and leaves the person's folds as they are.
+   */
+  readonly finding?: boolean;
   readonly members: readonly WorkspaceMember[];
   /** What the viewer may change here: a guest and an archived project see the views without their edit controls. */
   readonly rights: WorkRights;

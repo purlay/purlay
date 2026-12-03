@@ -1091,6 +1091,15 @@ describe('the toolbar', () => {
     await leave(world);
   });
 
+  test('Hide finished alone keeps the folded stages folded', async () => {
+    localStorage.setItem(`purlay.projects.expanded.${PROJECT_ID}`, JSON.stringify([]));
+    const world = await open({ path: '?done=hide' });
+    expect(stageOf(world, 'Plan')).toBeDefined();
+    expect(world.main().textContent).not.toContain('Tadilat firması seçimi');
+    localStorage.removeItem(`purlay.projects.expanded.${PROJECT_ID}`);
+    await leave(world);
+  });
+
   test('More filters read from the address narrow the List, and a status the project no longer has is left out and said', async () => {
     const gone = '0199155c-a3e7-7b7f-8c11-2a4d3f9e1b70';
     const world = await open({ path: `?status=${DOING},${gone}&priority=none` });

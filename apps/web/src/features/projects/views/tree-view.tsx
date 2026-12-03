@@ -125,11 +125,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       ? []
       : tree.roots.filter((root) => tree.children.has(root.id)).map((root) => root.id),
   );
-  // While a search or a filter narrows the List, what it found is shown inside folded branches too.
+  // While a search or a filter narrows the List, what it found is shown inside folded branches too; hiding the finished alone
+  // keeps the person's folds.
   const { expanded, toggle } = useRevealed(
     stored,
     tree,
-    work.allItems !== undefined && work.items !== work.allItems,
+    work.finding === true && work.allItems !== undefined && work.items !== work.allItems,
   );
   // The rows, drawn again only from what they are drawn from: an item opened in the panel or a note beside another row leaves
   // them as they were, and a change of a few items that moves nothing swaps those rows in (`patchedLines`) — 5 000 rows are not

@@ -130,6 +130,12 @@ const ITEM_PARAM = 'item';
 /** No members yet, one array for every render, so what is memoised over them is not drawn again for nothing. */
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 const NO_ITEMS: readonly SnapshotItem[] = [];
+
+/** The ids of the people a project's screen knows, `null` until the members are read. */
+const idsOf = (
+  people: readonly { readonly id: string }[] | undefined,
+): ReadonlySet<string> | null =>
+  people === undefined ? null : new Set(people.map((person) => person.id));
 /** `?new=item`: open the add row (the palette's New item). */
 const NEW_PARAM = 'new';
 
@@ -588,7 +594,8 @@ const WorkScreen = ({
         : knownFilter(filterAsked, {
             statuses: new Set(shape.statuses.map((status) => status.id)),
             types: new Set(shape.types.map((type) => type.id)),
-            people: members === undefined ? null : new Set(members.map((member) => member.user.id)),
+            // The members and the people the project names: a guest's members list holds only their conversations' people.
+            people: idsOf(knownPeople(members, shape.people)),
           }),
     [filterAsked, shape, members],
   );
@@ -608,6 +615,8 @@ const WorkScreen = ({
           }),
     [allItems, shape, query, only, filter, user.id, today],
   );
+  const finding =
+    query.trim() !== '' || only !== null || filterClauses({ ...filter, hideFinished: false }) > 0;
   // Counted from the last count on a change, where only the changed rows are weighed again (D-369).
   const overdueKept = useRef<OverdueCount | null>(null);
   const overdueCount = useMemo(() => {
@@ -729,6 +738,7 @@ const WorkScreen = ({
             project: shape,
             items,
             allItems: allItems ?? items,
+            finding,
             members: people ?? [],
             today,
             rights,
@@ -737,7 +747,7 @@ const WorkScreen = ({
             changes,
             ...(noProject ? { noProject: { changes } } : {}),
           },
-    [shape, items, allItems, people, today, rights, notes, movingBack, noProject, changes],
+    [shape, items, allItems, finding, people, today, rights, notes, movingBack, noProject, changes],
   );
   const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.

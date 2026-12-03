@@ -20,15 +20,17 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import type { Api } from '../../data/api';
+import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
+import { memoryStorage } from '../../testing/fakes';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider, useWorkspace } from '../shell/workspace';
-import { forgetCommentDrafts } from './item-comments';
+import { forgetUnsavedCommentDrafts } from './comment-drafts';
 import ItemPanel from './item-panel';
 import { WorkToaster } from './parts/work-toast';
 import { projectSnapshotKey } from './project-store';
@@ -201,7 +203,10 @@ const draw = async ({
   onClose = (): void => undefined,
   onOpen = (): void => undefined,
   api = {},
+  storage,
 }: {
+  /** The browser's storage, when a test draws the page again over the same one (as after a reload). */
+  readonly storage?: ClientStorage;
   readonly onOpen?: (itemId: string) => void;
   /** Endpoints the test answers itself, over the ones every panel asks. */
   readonly api?: Partial<Api>;
@@ -265,6 +270,7 @@ const draw = async ({
         projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
         ...api,
       }),
+      ...(storage === undefined ? {} : { storage }),
     },
   );
   await settle();
@@ -1130,8 +1136,11 @@ describe('an item that cannot be shown', () => {
 });
 
 describe('a comment being written (r2 M2)', () => {
+  // One browser storage for each test, the same across its draws: the comment is kept there.
+  let storage = memoryStorage();
   afterEach(() => {
-    forgetCommentDrafts();
+    storage = memoryStorage();
+    forgetUnsavedCommentDrafts();
   });
   const OTHER: SnapshotItem = { ...ROW, id: id(15), number: 15, title: 'Kira sözleşmesi' };
   const commentOf = (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLTextAreaElement> =>
@@ -1177,7 +1186,7 @@ describe('a comment being written (r2 M2)', () => {
   });
 
   test('closed with ✕, or left for another item, it is there when the item opens again, and only there', async () => {
-    const first = await draw({ items: [ROW, OTHER] });
+    const first = await draw({ items: [ROW, OTHER], storage });
     await person().type(await commentOf(first.view), 'Üç teklifi cumaya kadar topla');
     await person().click(
       within(panelOf(first.view)).getAllByRole('button', { name: 'Close' })[0] ?? document.body,
@@ -1185,11 +1194,11 @@ describe('a comment being written (r2 M2)', () => {
     await settle();
     first.view.unmount();
 
-    const other = await draw({ items: [ROW, OTHER], openId: OTHER.id });
+    const other = await draw({ items: [ROW, OTHER], openId: OTHER.id, storage });
     expect((await commentOf(other.view)).value).toBe('');
     other.view.unmount();
 
-    const back = await draw({ items: [ROW, OTHER] });
+    const back = await draw({ items: [ROW, OTHER], storage });
     expect((await commentOf(back.view)).value).toBe('Üç teklifi cumaya kadar topla');
     back.view.unmount();
   });

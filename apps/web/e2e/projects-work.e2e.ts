@@ -291,6 +291,40 @@ test.describe('work inside a project', () => {
     );
   });
 
+  test('a comment begun and not sent survives a reload, and signing out forgets it', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(60_000);
+    // A person of this test alone: signing out ends their session, nobody else's.
+    const person = await newcomer('kept-comment');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Taslak Ağı',
+      slug: `taslak-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const made = await makeProject(person.api, workspace, uniqueName('Taslak projesi'));
+    const task = await addItem(person.api, workspace.id, made.detail.id, uniqueName('Iğdır'), {
+      parentId: made.stages[0]?.id,
+    });
+    const page = await person.page();
+    await page.goto(`${made.path}?item=${task.id}`);
+    const box = panelOf(page).getByRole('combobox', { name: 'Comment' });
+    await box.click();
+    await page.keyboard.type('Çarşamba ğüşıöç notu');
+
+    await page.reload();
+    await expect(panelOf(page).getByRole('combobox', { name: 'Comment' })).toHaveValue(
+      'Çarşamba ğüşıöç notu',
+    );
+
+    await page.getByRole('button', { name: /^Account:/ }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/sign-in/);
+    const kept = await page.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.startsWith('purlay.comment.')),
+    );
+    expect(kept).toEqual([]);
+  });
+
   test('a card moves on the Board by the pointer, by its menu and by a number key', async ({
     page,
     signIn,

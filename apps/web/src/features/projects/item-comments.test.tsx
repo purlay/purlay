@@ -12,21 +12,31 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import type { Api } from '../../data/api';
+import { createActions } from '../../data/actions';
+import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { anApi } from '../../testing/fake-api';
+import { memoryStorage } from '../../testing/fakes';
 import { IDS, NO_PROFILE, WHEN, aSignedInApi, aUser } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
-import ItemComments, { forgetCommentDrafts, rankedMembers } from './item-comments';
+import { forgetUnsavedCommentDrafts } from './comment-drafts';
+import ItemComments, { rankedMembers } from './item-comments';
 import { WorkToaster } from './parts/work-toast';
 
 installDom();
 
-// A comment being written is kept for its item for the page's life: one test's words are not the next one's.
+/**
+ * The browser's storage, one for each test and the same across its draws: a draw after an unmount is the page drawn again,
+ * as after a reload. A comment being written is kept there, so one test's words are not the next one's.
+ */
+let storage: ReturnType<typeof memoryStorage> = memoryStorage();
 afterEach(() => {
-  forgetCommentDrafts();
+  storage = memoryStorage();
+  forgetUnsavedCommentDrafts();
 });
 
 /** The Projects toasts live in one store for the whole run: each said here is taken away, so the next file starts with none. */
@@ -169,6 +179,7 @@ const drawComments = async (
   over: Partial<Api> = {},
   created: { readonly by: string | null; readonly at: string } | null = null,
   archived = false,
+  kept: ClientStorage | null = storage,
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const view = await renderApp(
     <SessionGate>
@@ -183,7 +194,7 @@ const drawComments = async (
         <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,
-    { api: aSignedInApi(over) },
+    { api: aSignedInApi(over), storage: kept },
   );
   await settle();
   return view;
@@ -458,6 +469,89 @@ describe('a comment being written (r2 M2)', () => {
       '',
     );
     after.unmount();
+  });
+
+  test('a reload keeps it, mentions and Turkish letters too; signing out forgets it', async () => {
+    const api: Partial<Api> = { itemComments: () => Promise.resolve(page([])) };
+    const first = await drawComments(api);
+    await person().type(
+      first.getByRole('combobox', { name: 'Comment' }),
+      'Çarşamba ğüşıöç notu @ça',
+    );
+    await person().keyboard('{Tab}');
+    first.unmount();
+    // A reload: the page's memory is gone, the browser's storage is not.
+    forgetUnsavedCommentDrafts();
+
+    const reloaded = await drawComments(api);
+    expect((reloaded.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+      'Çarşamba ğüşıöç notu @Çağla Demir ',
+    );
+    expect(
+      within(reloaded.getByRole('list', { name: 'People to mention' })).getByText('@Çağla Demir'),
+    ).toBeDefined();
+    await createActions(
+      anApi({ signOut: () => Promise.resolve() }),
+      reloaded.world.client,
+      storage,
+    ).signOut();
+    reloaded.unmount();
+    expect(Object.keys(storage.data).filter((key) => key.startsWith('purlay.comment.'))).toEqual(
+      [],
+    );
+
+    const next = await drawComments(api);
+    expect((next.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
+    next.unmount();
+  });
+
+  test('once sent, it is gone from the browser too', async () => {
+    const api: Partial<Api> = {
+      itemComments: () => Promise.resolve(page([])),
+      createComment: (_workspace, _item, body) => Promise.resolve(aComment(1, { body })),
+    };
+    const view = await drawComments(api);
+    await person().type(view.getByRole('combobox', { name: 'Comment' }), 'Tamam');
+    expect(Object.keys(storage.data).some((key) => key.startsWith('purlay.comment.'))).toBe(true);
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(Object.keys(storage.data).some((key) => key.startsWith('purlay.comment.'))).toBe(false);
+    view.unmount();
+  });
+
+  test('with no storage, or storage that refuses, it is still kept for the page’s life', async () => {
+    const api: Partial<Api> = { itemComments: () => Promise.resolve(page([])) };
+    const refusing: ClientStorage = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+      key: () => null,
+      length: 0,
+    };
+    for (const kept of [null, refusing]) {
+      const first = await drawComments(api, null, false, kept);
+      await person().type(first.getByRole('combobox', { name: 'Comment' }), 'Yarın ara');
+      first.unmount();
+      const again = await drawComments(api, null, false, kept);
+      expect((again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+        'Yarın ara',
+      );
+      again.unmount();
+      forgetUnsavedCommentDrafts();
+    }
+  });
+
+  test('what the browser holds that is not a draft is no draft', async () => {
+    storage.setItem(`purlay.comment.${IDS.me}.${ITEM}`, '{"text":3}');
+    const view = await drawComments({ itemComments: () => Promise.resolve(page([])) });
+    expect((view.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
+    view.unmount();
   });
 
   test('a send that fails keeps it for the next time', async () => {

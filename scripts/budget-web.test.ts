@@ -311,6 +311,7 @@ describe("where each module's code is", () => {
     expect(sources['chat']).toContain('features/chat/composer/composer.tsx');
     expect(sources['chat']).toContain('features/chat/threads/thread.tsx');
     expect(sources['projects']).toEqual([
+      'features/projects/comment-drafts.ts',
       'features/projects/conflict.ts',
       'features/projects/dashboard/chart-tips.tsx',
       'features/projects/dashboard/charts.tsx',

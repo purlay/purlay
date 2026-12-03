@@ -17,6 +17,7 @@ import {
   type WorkspaceMember,
 } from '@purlay/types';
 import { keys } from '../../data/keys';
+import { useClientStorage } from '../../data/storage-provider';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { useArrivals } from '../../ui/arrival';
@@ -27,6 +28,7 @@ import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
+import { readCommentDraft, writeCommentDraft, type PickedPerson } from './comment-drafts';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
@@ -55,31 +57,8 @@ export const rankedMembers = (
 ): readonly WorkspaceMember[] =>
   peopleMatching(members, typed, (member) => member.user).slice(0, SUGGESTIONS_MAX);
 
-interface Picked {
-  readonly id: string;
-  readonly name: string;
-}
-
-/** A comment being written that was not sent, by person and item: the words and the people picked for them. */
-interface CommentDraft {
-  readonly text: string;
-  readonly picked: readonly Picked[];
-}
-
-/**
- * The comments people began and did not send, kept for the page's life as an unsaved description is (G0c UX-H1): Escape,
- * Close, or opening another item no longer throws the words away (r2 M2). Keyed by the person too, so whoever signs in next
- * on this page never finds another's words. A reload starts empty, as the description's does.
- */
-const commentDrafts = new Map<string, CommentDraft>();
-
-/** Test seam: forget every kept comment, so one test's words are not the next one's. */
-export const forgetCommentDrafts = (): void => {
-  commentDrafts.clear();
-};
-
 /** The body as sent: each picked person's `@name` written as their token, the whole trimmed. */
-const serialise = (text: string, picked: readonly Picked[]): string => {
+const serialise = (text: string, picked: readonly PickedPerson[]): string => {
   let body = text;
   for (const person of [...picked].sort((a, b) => b.name.length - a.name.length))
     body = body.split(`@${person.name}`).join(`<@${person.id}>`);
@@ -149,8 +128,11 @@ interface ComposerProps {
   readonly submitLabel: string;
   readonly onSend: (body: string) => Promise<boolean>;
   readonly onCancel?: () => void;
-  /** Where the words are kept while they are not sent (`commentDrafts`): a new comment's, never an edit's. */
-  readonly draftKey?: string;
+  /**
+   * Whose words on which item are kept while they are not sent (`comment-drafts.ts`), through Escape, Close, another item and
+   * a reload: a new comment's, never an edit's.
+   */
+  readonly keptFor?: { readonly userId: string; readonly itemId: string };
   /** Escape in a field that holds words: the focus leaves it for the panel, which stays open (r2 M2). */
   readonly onLeave?: () => void;
 }
@@ -163,13 +145,16 @@ const Composer = ({
   submitLabel,
   onSend,
   onCancel,
-  draftKey,
+  keptFor,
   onLeave,
 }: ComposerProps): React.JSX.Element => {
   const { t } = useI18n();
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [kept] = useState(() => (draftKey === undefined ? undefined : commentDrafts.get(draftKey)));
+  const storage = useClientStorage();
+  const [kept] = useState(() =>
+    keptFor === undefined ? undefined : readCommentDraft(storage, keptFor.userId, keptFor.itemId),
+  );
   const [text, setText] = useState(
     () =>
       kept?.text ??
@@ -178,7 +163,7 @@ const Composer = ({
         return name === undefined ? `<@${person}>` : `@${name}`;
       }),
   );
-  const [picked, setPicked] = useState<readonly Picked[]>(
+  const [picked, setPicked] = useState<readonly PickedPerson[]>(
     () =>
       kept?.picked ??
       [...initial.matchAll(MENTION)].flatMap((match) => {
@@ -203,11 +188,12 @@ const Composer = ({
     field.current?.setSelectionRange(at, at);
   }, [text]);
   // The words are kept as they are typed, so whatever takes the panel away (Escape, Close, another item) finds them kept.
+  const keptUser = keptFor?.userId;
+  const keptItem = keptFor?.itemId;
   useEffect(() => {
-    if (draftKey === undefined) return;
-    if (text === '') commentDrafts.delete(draftKey);
-    else commentDrafts.set(draftKey, { text, picked });
-  }, [draftKey, text, picked]);
+    if (keptUser === undefined || keptItem === undefined) return;
+    writeCommentDraft(storage, keptUser, keptItem, text === '' ? null : { text, picked });
+  }, [storage, keptUser, keptItem, text, picked]);
   const body = serialise(text, picked);
   const problem = commentProblem(t, text, body);
   const typing = TYPING_MENTION.exec(text.slice(0, caret));
@@ -247,7 +233,7 @@ const Composer = ({
       setBusy(false);
       if (sent) {
         // Forgotten here as well as by the emptied field: a panel closed while the comment was on its way is gone by now.
-        if (draftKey !== undefined) commentDrafts.delete(draftKey);
+        if (keptFor !== undefined) writeCommentDraft(storage, keptFor.userId, keptFor.itemId, null);
         setText('');
         setPicked([]);
       }
@@ -696,7 +682,7 @@ const ItemComments = ({
           members={members}
           label={t('projects.comments.field')}
           submitLabel={t('projects.comments.send')}
-          draftKey={`${user.id}:${itemId}`}
+          keptFor={{ userId: user.id, itemId }}
           {...(onLeave === undefined ? {} : { onLeave })}
           onSend={async (body) => {
             try {

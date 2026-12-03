@@ -1011,11 +1011,6 @@
     & [data-d~='fbar']::-webkit-scrollbar {
       display: none;
     }
-    /* The phone's filter bar scrolls sideways, and a "Start with" line is clipped for its ellipsis: rings drawn inward there. */
-    & [data-d~='fbar'] :focus-visible,
-    & [data-d~='att-next'] :focus-visible {
-      outline-offset: calc(var(--stroke-focus) * -1);
-    }
     & [data-d~='fbar'] > * {
       flex: none;
     }

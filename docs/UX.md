@@ -1088,9 +1088,7 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
   back in place of the earlier "on it, no gap"), following its own corners, in `work-focus` (light `#2563eb`, dark
   `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
   Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, and
-  everything in the packed navigation columns, and any control inside a sideways scroller (a row of chips or tabs, the
-  board's columns) or a tree's rows — draws it 2px inward, where outside it would land on a neighbour or be cut. A control
-  the keyboard brings to the page's edge keeps 8px of room (`scroll-margin`), so the page's scroller never cuts its ring.
+  everything in the packed navigation columns — draws it 2px inward, where outside it would land on a neighbour or be cut.
 - **A place to type** — inputs, textareas, selects, search fields, contenteditable, the comment box — draws no outer ring:
   its own border turns `work-focus` and an inset of one more pixel thickens it (1px at rest, 2px focused), so nothing
   shifts. A borderless field (an item's title, the inline add line) draws a 2px inset edge instead. An invalid field

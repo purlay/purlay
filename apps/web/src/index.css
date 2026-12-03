@@ -181,17 +181,6 @@
   .work-type :focus-visible:not(:where(nav, aside:not([data-item-panel]), [data-composer-card]) *) {
     outline-offset: var(--size-focus-offset);
   }
-  /*
-   * Inside a horizontal scroller (a row of chips or tabs, the board's columns) or a tree's rows, a ring 2px outside would be cut
-   * by the scroller's own edge: there it is drawn 2px inward, as a packed list's is. A control the keyboard brings to the page's edge keeps 8px
-   * of room, so its ring is never cut by the page's own scroller.
-   */
-  .work-type :is(.overflow-x-auto, [role='treegrid'], [role='grid']) :focus-visible {
-    outline-offset: calc(var(--stroke-focus) * -1);
-  }
-  .work-type :focus-visible {
-    scroll-margin-block: var(--space-2);
-  }
   .work-type
     :is(
       [role='row'],

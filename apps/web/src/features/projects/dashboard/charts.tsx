@@ -185,7 +185,8 @@ const BurnUp = ({
   const { width, height } = size;
   if (width > 0 && height > 0 && last !== undefined && first !== undefined) {
     const narrow = width < NARROW;
-    const right = narrow ? 64 : 132;
+    // Room for the end labels: the longest, Turkish "31 Ara itibarıyla ~195", ends inside the card's padding.
+    const right = narrow ? 64 : 140;
     const plotBottom = height - MARGIN.bottom;
     const daysAhead = Math.max(
       1,

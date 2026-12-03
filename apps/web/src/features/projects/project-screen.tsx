@@ -56,8 +56,8 @@ import {
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton } from './parts/work-button';
-import { ProjectHead, ViewRow, progressOf, useAssigneeIds, type Toolbar } from './project-head';
-import { useProjectSnapshot } from './project-store';
+import { ProjectHead, ViewRow, useAssigneeIds, useProgress, type Toolbar } from './project-head';
+import { rowChangesBetween, useProjectSnapshot } from './project-store';
 import {
   NO_PROJECT_ID,
   noProjectDetail,
@@ -69,6 +69,7 @@ import {
   addContainerWords,
   containerLabel,
   currentStageOf,
+  isContainer,
   isWork,
   itemsShown,
   overdueCountOf,
@@ -581,7 +582,14 @@ const WorkScreen = ({
   const overdueKept = useRef<OverdueCount | null>(null);
   const overdueCount = useMemo(() => {
     if (shape === undefined) return 0;
-    overdueKept.current = overdueCountOf(overdueKept.current, shape, allItems ?? [], today);
+    const items = allItems ?? NO_ITEMS;
+    overdueKept.current = overdueCountOf(
+      overdueKept.current,
+      shape,
+      items,
+      today,
+      rowChangesBetween(overdueKept.current?.items, items),
+    );
     return overdueKept.current.count;
   }, [shape, allItems, today]);
   const change: ItemChange = useCallback(
@@ -777,14 +785,28 @@ const WorkScreen = ({
   // What the header and the views' bar are given is kept the same while it is, so a status change at 5 000 items, which changes
   // the items and nothing they show, does not draw them again (D-369).
   const assigneeIds = useAssigneeIds(allItems ?? NO_ITEMS);
-  const currentStage = useMemo(
-    () => (shape === undefined ? undefined : currentStageOf(shape, allItems ?? NO_ITEMS)),
-    [shape, allItems],
-  );
-  const progress = useMemo(
-    () => (shape === undefined ? { done: 0, total: 0 } : progressOf(shape, allItems ?? NO_ITEMS)),
-    [shape, allItems],
-  );
+  // Found again only where a change can move it: a stage at the top among the rows a patch replaced, or the items read anew.
+  const stageKept = useRef<{
+    readonly shape: ProjectDetail;
+    readonly items: readonly SnapshotItem[];
+    readonly stage: SnapshotItem | undefined;
+  } | null>(null);
+  const currentStage = useMemo(() => {
+    if (shape === undefined) return undefined;
+    const items = allItems ?? NO_ITEMS;
+    const was = stageKept.current;
+    const told = was?.shape === shape ? rowChangesBetween(was.items, items) : undefined;
+    const topStage = (item: SnapshotItem): boolean =>
+      item.parentId === null && isContainer(shape, item);
+    const stage =
+      was !== null &&
+      told?.every((change) => !topStage(change.was) && !topStage(change.now)) === true
+        ? was.stage
+        : currentStageOf(shape, items);
+    stageKept.current = { shape, items, stage };
+    return stage;
+  }, [shape, allItems]);
+  const progress = useProgress(shape, allItems ?? NO_ITEMS);
   const editProject = useCallback((): void => {
     setEditing(true);
   }, []);

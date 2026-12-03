@@ -32,6 +32,7 @@ import {
   WorkMenuSeparator,
 } from './parts/work-menu';
 import { pageTitleClasses } from './parts/work-page';
+import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
 import type { TreeGrouping, TreeSort } from '@purlay/types';
 import { GROUPINGS, SORTS } from './views/project-views';
@@ -71,8 +72,13 @@ export const useAssigneeIds = (items: readonly SnapshotItem[]): readonly string[
   return useMemo(() => {
     const was = keptFrom.current;
     keptFrom.current = items;
-    // Rows in the same places whose assignees all stayed: the list as it was, without a pass over every item.
-    if (was.length === items.length && was.length > 0) {
+    // The rows a patch replaced, as the snapshot tells them: the list as it was while none of them changed hands.
+    const told = was.length > 0 ? rowChangesBetween(was, items) : undefined;
+    if (told !== undefined) {
+      if (told.every((change) => change.was.assigneeId === change.now.assigneeId))
+        return kept.current;
+    } else if (was.length === items.length && was.length > 0) {
+      // Rows in the same places whose assignees all stayed: the list as it was, without a pass over every item.
       let moved = false;
       for (let at = 0; at < items.length && !moved; at++) {
         const before = was[at];
@@ -114,6 +120,47 @@ export const progressOf = (
     if (item.state === 'done') done += 1;
   }
   return { done, total };
+};
+
+/**
+ * The project's progress after a change (D-369): from the last count, the rows a patch replaced weighed again, as the snapshot
+ * tells them; counted whole (`progressOf`) for anything else.
+ */
+export const useProgress = (
+  project: Pick<ProjectDetail, 'types'> | undefined,
+  items: readonly SnapshotItem[],
+): Progress => {
+  const kept = useRef<{
+    readonly project: Pick<ProjectDetail, 'types'>;
+    readonly items: readonly SnapshotItem[];
+    readonly progress: Progress;
+  } | null>(null);
+  return useMemo(() => {
+    if (project === undefined) return { done: 0, total: 0 };
+    const was = kept.current;
+    const told = was?.project === project ? rowChangesBetween(was.items, items) : undefined;
+    let progress = told === undefined || was === null ? progressOf(project, items) : was.progress;
+    if (told !== undefined && told.length > 0) {
+      const containers = new Set(
+        project.types.filter((type) => type.contains).map((type) => type.id),
+      );
+      const weight = (item: SnapshotItem): Progress =>
+        containers.has(item.typeId)
+          ? { done: 0, total: 0 }
+          : { done: item.state === 'done' ? 1 : 0, total: 1 };
+      let { done, total } = progress;
+      for (const change of told) {
+        const before = weight(change.was);
+        const after = weight(change.now);
+        done += after.done - before.done;
+        total += after.total - before.total;
+      }
+      // The same numbers keep the same object, so the header is not drawn again for a change between two open statuses.
+      if (done !== progress.done || total !== progress.total) progress = { done, total };
+    }
+    kept.current = { project, items, progress };
+    return progress;
+  }, [project, items]);
 };
 
 /** Up to four faces of the people with items in the project, then how many more. */

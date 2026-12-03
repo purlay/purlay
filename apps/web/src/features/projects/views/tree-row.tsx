@@ -6,6 +6,7 @@ import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
+import { useSnapshotRow } from '../project-store';
 import { PriorityMark, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -29,6 +30,11 @@ const phoneOff = 'max-phone:hidden';
 export interface RowContext {
   /** The work as every row reads it alike: its shape, people, day and rights; its changes are the screen's latest. */
   readonly work: ProjectWork;
+  /**
+   * The workspace the rows' snapshot is held under. Given here, not read from the workspace's context, whose value is made anew
+   * on every navigation and would draw every row again with it.
+   */
+  readonly workspaceId: string;
   readonly reduced: boolean;
   readonly me: string;
   readonly inner: { readonly current: Map<string, HTMLElement> };
@@ -90,7 +96,8 @@ export const RowBody = memo(function RowBody({
 }: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
   const { work, reduced, inner, choose, open, measure, keyOf } = ctx;
-  const { item } = line;
+  // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
+  const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
   const due = item.dueOn;
   const overdue = item.state === 'open' && due !== null && due < work.today;
   const done = item.state === 'done';

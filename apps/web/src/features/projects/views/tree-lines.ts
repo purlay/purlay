@@ -198,6 +198,8 @@ export const patchedLines = (
   tree: ItemTree,
   items: readonly SnapshotItem[],
   work: ProjectWork,
+  /** The rows replaced in place since `drawn.items`, where the snapshot told them: then the items are not walked. */
+  told?: readonly { readonly was: SnapshotItem; readonly now: SnapshotItem }[],
 ): Line[] | null => {
   if (work.grouping !== null || items.length !== drawn.items.length) return null;
   const changed: SnapshotItem[] = [];
@@ -205,14 +207,21 @@ export const patchedLines = (
   // counted again for a status change between two open statuses.
   const late = (item: SnapshotItem): boolean => isOverdue(item, work.today);
   const lateChanged = new Set<string>();
-  for (let at = 0; at < items.length; at++) {
-    const item = items[at];
-    const was = drawn.items[at];
-    if (was === item || item === undefined) continue;
-    if (was === undefined || !staysPut(was, item, work.sort) || isContainer(work.project, item))
-      return null;
+  const weigh = (was: SnapshotItem, item: SnapshotItem): boolean => {
+    if (!staysPut(was, item, work.sort) || isContainer(work.project, item)) return false;
     changed.push(item);
     if (late(was) !== late(item)) lateChanged.add(item.id);
+    return true;
+  };
+  if (told !== undefined) {
+    for (const { was, now } of told) if (!weigh(was, now)) return null;
+  } else {
+    for (let at = 0; at < items.length; at++) {
+      const item = items[at];
+      const was = drawn.items[at];
+      if (was === item || item === undefined) continue;
+      if (was === undefined || !weigh(was, item)) return null;
+    }
   }
   const lines = drawn.lines.slice();
   const above = new Set<string>();

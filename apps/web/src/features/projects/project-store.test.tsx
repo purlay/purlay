@@ -4,9 +4,11 @@
  * no other.
  */
 import { describe, expect, test } from 'bun:test';
+import { act, renderHook } from '@testing-library/react';
 import {
   notifyManager,
   QueryClient,
+  QueryClientProvider,
   QueryObserver,
   type QueryObserverResult,
 } from '@tanstack/react-query';
@@ -16,9 +18,14 @@ import {
   patchSnapshot,
   projectSnapshotKey,
   removeFromSnapshot,
+  rowChangesBetween,
   snapshotItemOf,
   snapshotRowOf,
+  useSnapshotRow,
 } from './project-store';
+import { installDom } from '../../testing/dom';
+
+installDom();
 
 const WORKSPACE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
 const PROJECT = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
@@ -65,6 +72,12 @@ const seeded = (): QueryClient => {
   return client;
 };
 
+/** What a test needs to be there. */
+const must = <T,>(value: T | undefined): T => {
+  if (value === undefined) throw new Error('expected a value');
+  return value;
+};
+
 const titles = (client: QueryClient): readonly string[] =>
   client
     .getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))
@@ -94,7 +107,7 @@ describe('a project’s snapshot in the cache', () => {
     expect(after?.items[2]).toBe(before?.items[2]);
   });
 
-  test('a row is found by its id after patches, joins and removals, and a patch tells the screen in the same turn', async () => {
+  test('a row is found by its id after patches, joins and removals', () => {
     const client = seeded();
     const items = (): readonly SnapshotItem[] =>
       client.getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))?.items ?? [];
@@ -106,22 +119,62 @@ describe('a project’s snapshot in the cache', () => {
     removeFromSnapshot(client, WORKSPACE, PROJECT, id(1));
     expect(snapshotRowOf(items(), id(1))).toBeUndefined();
     expect(snapshotRowOf(items(), id(4))?.title).toBe('Dördüncü');
-    // A screen reading the snapshot is told before any timer runs: the row is drawn in the turn of the key that changed it.
+  });
+
+  test('a row read by its id is told in the turn of the change; the screen, by the cache after its timer', async () => {
+    const client = seeded();
+    const wrapper = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const held = client.getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT));
+    const drawn = must(held?.items[2]);
+    const reader = renderHook(() => useSnapshotRow(WORKSPACE, PROJECT, drawn), { wrapper });
+    expect(reader.result.current).toBe(drawn);
     const observer = new QueryObserver<ProjectSnapshot>(client, {
       queryKey: projectSnapshotKey(WORKSPACE, PROJECT),
       enabled: false,
     });
     const seen: string[] = [];
-    // As React's binding listens: through the cache's batching, which defers to a timer unless told otherwise.
+    // As React's binding listens: through the cache's batching, which tells after a timer.
     const unsubscribe = observer.subscribe(
       notifyManager.batchCalls((result: QueryObserverResult<ProjectSnapshot>) => {
         seen.push(snapshotRowOf(result.data?.items ?? [], id(4))?.title ?? '');
       }),
     );
-    patchSnapshot(client, WORKSPACE, PROJECT, row(4, { title: 'Yine' }));
-    await Promise.resolve();
-    unsubscribe();
+    act(() => {
+      patchSnapshot(client, WORKSPACE, PROJECT, row(4, { title: 'Yine' }));
+    });
+    expect(reader.result.current.title).toBe('Yine');
+    expect(seen).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(seen).toEqual(['Yine']);
+    // A row the snapshot no longer holds is drawn as it was given, until the screen lets it go.
+    act(() => {
+      removeFromSnapshot(client, WORKSPACE, PROJECT, id(4));
+      patchSnapshot(client, WORKSPACE, PROJECT, row(2, { title: 'İki' }));
+    });
+    expect(reader.result.current).toBe(drawn);
+    unsubscribe();
+    reader.unmount();
+  });
+
+  test('what one patch replaced in place is told beside the items it made, and nothing older', () => {
+    const client = seeded();
+    const items = (): readonly SnapshotItem[] =>
+      client.getQueryData<ProjectSnapshot>(projectSnapshotKey(WORKSPACE, PROJECT))?.items ?? [];
+    const first = items();
+    expect(rowChangesBetween(first, first)).toEqual([]);
+    patchSnapshot(client, WORKSPACE, PROJECT, row(2, { state: 'done' }));
+    const second = items();
+    expect(rowChangesBetween(first, second)).toEqual([
+      { was: must(first[1]), now: row(2, { state: 'done' }) },
+    ]);
+    patchSnapshot(client, WORKSPACE, PROJECT, row(4, { title: 'Dört' }));
+    // Two patches apart, or a row added: not known, and the reader walks the items.
+    expect(rowChangesBetween(first, items())).toBeUndefined();
+    expect(rowChangesBetween(second, items())?.map((each) => each.now.title)).toEqual(['Dört']);
+    patchSnapshot(client, WORKSPACE, PROJECT, row(3));
+    expect(rowChangesBetween(second, items())).toBeUndefined();
   });
 
   test('a row not there joins in the order items were made; one moved out, or deleted, leaves', () => {

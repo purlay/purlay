@@ -5,14 +5,13 @@
  * no other. Its key is in the items' family (`keys.workItems`), so whatever reads the items again reads it too.
  */
 import {
-  defaultScheduler,
-  notifyManager,
   replaceEqualDeep,
   useQuery,
+  useQueryClient,
   type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
@@ -127,27 +126,98 @@ export const snapshotItemOf = (item: WorkItem): SnapshotItem | null =>
         updatedBy: item.updatedBy,
       };
 
-/** Changes the held snapshot of one project, if it was read; leaves every row it does not touch the same object. */
+/**
+ * Changes the held snapshot of one project, if it was read; leaves every row it does not touch the same object. Answers the items
+ * the cache holds after it, which a snapshot read without this module's sharing (`useNoProjectSnapshot`) holds as a copy.
+ */
 const change = (
   client: QueryClient,
   workspaceId: string,
   projectId: string,
   next: (items: readonly SnapshotItem[]) => SnapshotItem[],
-): void => {
-  // Drawn in the turn that made it (D-369): the cache tells its readers after a `setTimeout`, which put a status change's row
-  // behind the menu's closing and every other task of the key press — a third of its time at 4× CPU. Told at the end of this
-  // turn instead, the row is drawn with the menu closing, in the same frame.
-  notifyManager.setScheduler(queueMicrotask);
-  try {
-    client.setQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId), (held) => {
-      if (held === undefined) return held;
-      const made = { ...held, items: next(held.items) };
-      patched.add(made);
-      return made;
-    });
-  } finally {
-    notifyManager.setScheduler(defaultScheduler);
-  }
+): readonly SnapshotItem[] | undefined =>
+  client.setQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId), (held) => {
+    if (held === undefined) return held;
+    const made = { ...held, items: next(held.items) };
+    patched.add(made);
+    return made;
+  })?.items;
+
+/** A row a patch replaced in place: what it was, and what it is now. */
+export interface RowChange {
+  readonly was: SnapshotItem;
+  readonly now: SnapshotItem;
+}
+
+/**
+ * What a patch replaced in place, beside the items it made: the items it was made from and the rows it changed (D-369). A reader
+ * that drew those items learns what changed without walking 5 000 rows to find it. Only the newest step of a project is kept, so
+ * no chain of older item lists stays alive behind it.
+ */
+const steps = new WeakMap<
+  readonly SnapshotItem[],
+  { readonly from: readonly SnapshotItem[]; readonly rows: readonly RowChange[] }
+>();
+
+/**
+ * The rows replaced in place between the items a reader drew and the items it is given now: none for the same items, `undefined`
+ * where they are not one patch apart (a read from the server, a row added or taken out, two patches since), and the reader walks
+ * them as before.
+ */
+export const rowChangesBetween = (
+  from: readonly SnapshotItem[] | undefined,
+  to: readonly SnapshotItem[],
+): readonly RowChange[] | undefined => {
+  if (from === to) return [];
+  const step = steps.get(to);
+  return step !== undefined && step.from === from ? step.rows : undefined;
+};
+
+/** Who reads a row of a project's held snapshot by its id (`useSnapshotRow`), by the cache that holds it. */
+const readers = new WeakMap<QueryClient, Map<string, Set<() => void>>>();
+const readersOf = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+): Set<() => void> => {
+  const byProject = readers.get(client) ?? new Map<string, Set<() => void>>();
+  readers.set(client, byProject);
+  const key = `${workspaceId}/${projectId}`;
+  const held = byProject.get(key) ?? new Set<() => void>();
+  byProject.set(key, held);
+  return held;
+};
+
+/**
+ * An item's row as the held snapshot has it now, read by its id (D-369). It is told of a row replaced in place in the change's own
+ * task, so a status changed in a row is drawn in that row at once; what the change moves around it (a count, an order, a group)
+ * follows when the cache tells its readers, a task later. The row given is kept while the snapshot holds no newer one: a row
+ * patched since is found by the held positions, never by a walk.
+ */
+export const useSnapshotRow = (
+  workspaceId: string,
+  projectId: string,
+  row: SnapshotItem,
+): SnapshotItem => {
+  const client = useQueryClient();
+  const subscribe = useCallback(
+    (told: () => void): (() => void) => {
+      const held = readersOf(client, workspaceId, projectId);
+      held.add(told);
+      return (): void => {
+        held.delete(told);
+      };
+    },
+    [client, workspaceId, projectId],
+  );
+  const read = (): SnapshotItem => {
+    const items = client.getQueryData<ProjectSnapshot>(
+      projectSnapshotKey(workspaceId, projectId),
+    )?.items;
+    const at = items === undefined ? undefined : positions.get(items)?.get(row.id);
+    return (at === undefined ? undefined : items?.[at]) ?? row;
+  };
+  return useSyncExternalStore(subscribe, read, read);
 };
 
 /** One row replaced in place, or added in the order items were made (by id). */
@@ -157,17 +227,25 @@ export const patchSnapshot = (
   projectId: string,
   row: SnapshotItem,
 ): void => {
-  change(client, workspaceId, projectId, (items) => {
+  let step: { readonly from: readonly SnapshotItem[]; readonly was: SnapshotItem } | undefined;
+  const held = change(client, workspaceId, projectId, (items) => {
     const known = positionsOf(items);
     const at = known.get(row.id);
-    if (at !== undefined) {
-      const replaced = items.with(at, row);
-      positions.set(replaced, known);
-      return replaced;
+    const was = at === undefined ? undefined : items[at];
+    if (at !== undefined && was !== undefined) {
+      step = { from: items, was };
+      return items.with(at, row);
     }
     const before = items.findIndex((item) => item.id > row.id);
     return before === -1 ? [...items, row] : items.toSpliced(before, 0, row);
   });
+  // Replaced in place: the new items keep every position, and are told apart from the old by this one row.
+  if (step !== undefined && held !== undefined && held !== step.from) {
+    positions.set(held, positionsOf(step.from));
+    steps.delete(step.from);
+    steps.set(held, { from: step.from, rows: [{ was: step.was, now: row }] });
+  }
+  for (const told of readersOf(client, workspaceId, projectId)) told();
 };
 
 /** One row taken out: the item was deleted, or moved to another project or out of every one. */

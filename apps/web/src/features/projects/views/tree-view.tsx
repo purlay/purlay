@@ -40,6 +40,7 @@ import {
   stageType,
   useExpanded,
 } from '../project-work';
+import { rowChangesBetween } from '../project-store';
 import { useProjectsApi } from '../projects-api';
 import type { ProjectViewProps, ProjectWork } from './project-views';
 import { lookOf, tokenPixels } from './row-parts';
@@ -91,7 +92,13 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
     const was = built.current;
     const next =
       was !== null && was.sort === work.sort && was.compare === collator.compare
-        ? updateTree(was, work.items, work.sort, collator.compare)
+        ? updateTree(
+            was,
+            work.items,
+            work.sort,
+            collator.compare,
+            rowChangesBetween(was.items, work.items),
+          )
         : buildTree(work.items, work.sort, collator.compare);
     built.current = { items: work.items, sort: work.sort, compare: collator.compare, tree: next };
     return inPlanOrder(next, (item) => isContainer(work.project, item));
@@ -135,7 +142,9 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
       was.shape.length === shape.length &&
       was.shape.every((each, at) => each === shape[at]);
     if (sameShape && was.tree === tree) return was;
-    const patched = sameShape ? patchedLines(was, tree, work.items, work) : null;
+    const patched = sameShape
+      ? patchedLines(was, tree, work.items, work, rowChangesBetween(was.items, work.items))
+      : null;
     const next =
       patched ??
       linesOf(
@@ -475,6 +484,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
   const rowContext = useMemo(
     (): RowContext => ({
       work: rowWork,
+      workspaceId: workspace.id,
       reduced,
       me: user.id,
       inner: inner,
@@ -499,7 +509,7 @@ const TreeView = ({ work, label }: ProjectViewProps): React.JSX.Element => {
         setDeleting(true);
       },
     }),
-    [rowWork, reduced, user.id],
+    [rowWork, workspace.id, reduced, user.id],
   );
 
   const [deleting, setDeleting] = useState(false);

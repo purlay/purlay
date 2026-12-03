@@ -195,18 +195,19 @@ export const overdueCountOf = (
   project: ProjectDetail,
   items: readonly SnapshotItem[],
   today: string,
+  /** The rows replaced in place since `was.items`, where the snapshot told them: then the items are not walked. */
+  told?: readonly { readonly was: SnapshotItem; readonly now: SnapshotItem }[],
 ): OverdueCount => {
   const weight = (item: SnapshotItem | undefined): number =>
     item !== undefined && isOverdue(item, today) && isWork(project, item) ? 1 : 0;
   if (was !== null && was.items === items && was.project === project && was.today === today)
     return was;
   let count = 0;
-  if (
-    was !== null &&
-    was.project === project &&
-    was.today === today &&
-    was.items.length === items.length
-  ) {
+  const alike = was !== null && was.project === project && was.today === today;
+  if (alike && told !== undefined) {
+    count = was.count;
+    for (const change of told) count += weight(change.now) - weight(change.was);
+  } else if (alike && was.items.length === items.length) {
     count = was.count;
     for (let at = 0; at < items.length; at++) {
       const before = was.items[at];

@@ -310,6 +310,29 @@ describe('a tree drawn again after a change', () => {
     expect(tree.byId.has('nobody')).toBe(false);
   });
 
+  const rowAt = (list: readonly SnapshotItem[], at: number): SnapshotItem => {
+    const found = list[at];
+    if (found === undefined) throw new Error(`no row at ${String(at)}`);
+    return found;
+  };
+
+  test('the rows a caller tells as changed are read without a walk, to the same tree', () => {
+    const was = buildTree(before, 'due', turkish);
+    const next = changed(4, { statusId: 'status-done', state: 'done' });
+    const told = [{ was: rowAt(before, 3), now: rowAt(next, 3) }];
+    const tree = updateTree({ items: before, tree: was }, next, 'due', turkish, told);
+    expect(plain(tree)).toEqual(plain(buildTree(next, 'due', turkish)));
+    expect(tree.byId.get(id(4))?.state).toBe('done');
+    expect(tree.children.get(id(1))).toBe(was.children.get(id(1)));
+    // A told change of what the sort reads is a tree built anew.
+    const moved = changed(3, { dueOn: '2026-12-09' });
+    expect(
+      updateTree({ items: before, tree: was }, moved, 'due', turkish, [
+        { was: rowAt(before, 2), now: rowAt(moved, 2) },
+      ]),
+    ).toEqual(buildTree(moved, 'due', turkish));
+  });
+
   test('nothing changed is the same tree', () => {
     const was = buildTree(before, 'created', turkish);
     expect(updateTree({ items: before, tree: was }, before, 'created', turkish)).toBe(was);

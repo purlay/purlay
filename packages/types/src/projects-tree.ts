@@ -168,18 +168,30 @@ export const updateTree = (
   items: readonly SnapshotItem[],
   sort: TreeSort,
   compareTitles: CompareTitles,
+  /**
+   * The rows replaced in place between `previous.items` and `items`, where the caller knows them (the client's snapshot tells
+   * them beside a patch): then nothing is walked to find them. Absent, the items are walked index by index.
+   */
+  changed?: readonly { readonly was: SnapshotItem; readonly now: SnapshotItem }[],
 ): ItemTree => {
   if (items === previous.items) return previous.tree;
   if (items.length !== previous.items.length) return buildTree(items, sort, compareTitles);
   const replaced: SnapshotItem[] = [];
-  // An index walk: at 5 000 items an iterator of pairs costs more than the comparisons it carries.
-  for (let at = 0; at < items.length; at++) {
-    const item = items[at];
-    const was = previous.items[at];
-    if (was === item || item === undefined) continue;
-    if (was?.id !== item.id || !placedAlike(was, item, sort))
-      return buildTree(items, sort, compareTitles);
-    replaced.push(item);
+  if (changed !== undefined) {
+    for (const { was, now } of changed) {
+      if (!placedAlike(was, now, sort)) return buildTree(items, sort, compareTitles);
+      replaced.push(now);
+    }
+  } else {
+    // An index walk: at 5 000 items an iterator of pairs costs more than the comparisons it carries.
+    for (let at = 0; at < items.length; at++) {
+      const item = items[at];
+      const was = previous.items[at];
+      if (was === item || item === undefined) continue;
+      if (was?.id !== item.id || !placedAlike(was, item, sort))
+        return buildTree(items, sort, compareTitles);
+      replaced.push(item);
+    }
   }
   if (replaced.length === 0) return previous.tree;
   const byId = OverlayMap.over(previous.tree.byId, replaced);

@@ -1001,6 +1001,10 @@
   & [data-d~='fbar'] [data-d~='spacer'] {
     flex: 1;
   }
+  /* The filter bar's room while the dashboard is not drawn yet: its buttons' height (a finger's 40 on a phone). */
+  & [data-d~='sk-fbar'] {
+    min-height: var(--size-control);
+  }
   & [data-d~='fchip'] {
     display: inline-flex;
     align-items: center;
@@ -4343,19 +4347,64 @@
     & [data-d~='hleg2'] [data-d~='sw'] {
       display: none;
     }
+    /*
+     * A finger's 40 (owner, 2026-12-03): a legend row is still drawn 28px tall, and its touch area reaches 6px above and below it
+     * into room of its own, so no two rows' areas overlap; a person row (32px) the same, 4px each way.
+     */
+    & [data-d~='hleg2'] li,
     & [data-d~='hleg2'] li[data-d~='done-row'] {
-      display: none;
+      padding-block: var(--space-1-5);
+    }
+    & [data-d~='hleg2'] button,
+    & [data-d~='wk1'] [data-d~='wk-person'] {
+      position: relative;
+    }
+    & [data-d~='hleg2'] button::before,
+    & [data-d~='wk1'] [data-d~='wk-person']::before {
+      content: '';
+      position: absolute;
+      inset: calc(var(--space-1-5) * -1) 0;
+    }
+    & [data-d~='wk1'] [data-d~='wk-person'] {
+      margin-block: var(--space-1);
+    }
+    & [data-d~='wk1'] [data-d~='wk-person']::before {
+      inset: calc(var(--space-1) * -1) 0;
     }
     & [data-d~='hfigs'] {
       padding-top: var(--space-2-5);
     }
+    /* Four healths and Done this month as the legend draws them: five 40px rows, three rules and the Done row's own (208px). */
     & [data-d~='sk-legend'] {
-      min-height: calc(var(--space-7) * 4);
+      min-height: calc((var(--space-7) + var(--space-3)) * 5 + var(--space-2));
     }
-    /* A label that takes two lines in Turkish still leaves the three figures on one line. */
+    /* The skeleton in the phone hero's shape: its 88px ring, a head of two lines, figures of the figures' height (U1-H4). */
+    & [data-d~='hero'][data-d~='sk-w'] [data-d~='sk-ring'] {
+      width: var(--dash-ring-phone);
+      height: var(--dash-ring-phone);
+      box-shadow: inset 0 0 0 var(--space-3) var(--skeleton);
+    }
+    & [data-d~='hero'][data-d~='sk-w'] > [data-d~='w-h'] {
+      min-height: var(--space-16);
+    }
+    /* The phone's filter bar: 40px buttons and the 2px its scroll keeps under them. */
+    & [data-d~='sk-fbar'] {
+      min-height: calc(var(--space-10) + var(--space-0-5));
+    }
+    & [data-d~='sk-figs'] {
+      height: calc(var(--space-4) * 2 + var(--space-6) + var(--space-2-5) + var(--space-hair));
+      overflow: hidden;
+    }
+    /* Two lines kept for the labels in every language, so the hero is one height and its skeleton can match it. */
+    & [data-d~='hfigs'] {
+      grid-template-rows: minmax(calc(var(--space-4) * 2), auto) auto auto;
+    }
+    & [data-d~='hfig'] [data-d~='l'] {
+      align-self: end;
+    }
+    /* A label that takes two lines in Turkish still leaves the three figures on one line (the shared rows). */
     & [data-d~='hfig'] {
-      gap: 0;
-      justify-content: space-between;
+      row-gap: 0;
       padding: 0 0 0 var(--space-3);
     }
     & [data-d~='hfig'] [data-d~='v'] {
@@ -4703,6 +4752,10 @@
   & [data-d~='slot'],
   & [data-d~='icon-phone'] {
     display: contents;
+  }
+  /* Export's place before the dashboard draws its own into the slot: then the slot holds it, and this one goes. */
+  & [data-d~='slot']:not(:empty) + [data-d~='x-wait'] {
+    display: none;
   }
   @media print {
     & [data-d~='head-actions'] {

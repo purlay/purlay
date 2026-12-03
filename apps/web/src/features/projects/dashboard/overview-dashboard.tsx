@@ -790,10 +790,13 @@ const OverviewDashboard = ({
           : t('projects.dashboard.head.countOf', { shown: shownProjects, all: allProjects })}
       </b>
       {named.length === 0 ? null : `, ${named.join(', ')}`}.{' '}
+      {/* Under a filter the week is said short, so the line keeps to one line and the page never moves under the pointer. */}
       <span data-d="long">
         {checkedAt === null
           ? t('projects.dashboard.head.weekNoTime', { date: weekFrom })
-          : t('projects.dashboard.head.week', { date: weekFrom, time: checkedAt })}
+          : named.length > 0
+            ? t('projects.dashboard.head.weekShort', { time: checkedAt })
+            : t('projects.dashboard.head.week', { date: weekFrom, time: checkedAt })}
       </span>
       <span data-d="short">
         {checkedAt === null
@@ -824,14 +827,16 @@ const OverviewDashboard = ({
         )}
       </div>
       {headLine === null ? null : createPortal(line, headLine)}
-      {/* The export says what the counts say: without them (loading, or failed) it is not offered, never a file of zeros. */}
-      {headActions === null || state.review || query.data === undefined
+      {/* The export says what the counts say: without them (loading, or failed) it is disabled, never a file of zeros; it stays
+          in its place, so the head never reflows when they land (U1-H4). */}
+      {headActions === null || state.review
         ? null
         : createPortal(
             <span data-d="icon-phone">
               <WorkButton
                 glyph="copy"
                 aria-label={t('projects.dashboard.export.button')}
+                disabled={query.data === undefined}
                 onClick={() => {
                   setExporting('csv');
                 }}

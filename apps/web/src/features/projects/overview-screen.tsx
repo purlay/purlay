@@ -36,6 +36,7 @@ import { readStored, writeStored } from './dashboard/stored';
 import { useRefetchOnWindowFocus } from './project-store';
 import { useProjectDashboardQuery } from './dashboard/queries';
 import { OVERDUE_PARAM, listedIn } from './overview-filter';
+import { DashboardLoading } from './dashboard/skeleton';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
@@ -239,7 +240,12 @@ export const OverviewScreen = (): React.JSX.Element => {
 
   let body: React.JSX.Element;
   if (overview.isPending) {
-    body = <SkeletonRows label={t('projects.overview.loading')} className="mt-6" />;
+    body =
+      view === 'table' ? (
+        <SkeletonRows label={t('projects.overview.loading')} className="mt-6" />
+      ) : (
+        <DashboardLoading />
+      );
   } else if (overview.isError && overview.data === undefined) {
     body = (
       <WorkError
@@ -296,7 +302,13 @@ export const OverviewScreen = (): React.JSX.Element => {
         )}
         {itemSection}
         <Suspense
-          fallback={<SkeletonRows label={t('projects.overview.loading')} className="mt-6" />}
+          fallback={
+            view === 'table' && !review ? (
+              <SkeletonRows label={t('projects.overview.loading')} className="mt-6" />
+            ) : (
+              <DashboardLoading />
+            )
+          }
         >
           {view === 'table' && !review ? (
             <OverviewTable
@@ -403,6 +415,8 @@ export const OverviewScreen = (): React.JSX.Element => {
     </>
   );
   const dashboardShown = view !== 'table' || review;
+  // While the overview is read, the head has the controls it most likely will: no row of it moves when the answer lands.
+  const headFull = rows.length > 0 || overview.isPending;
   // The table's line counts what its filters list (C-M4): never every project while four are shown.
   const tableListed = listedIn(rows, search).length;
 
@@ -415,7 +429,12 @@ export const OverviewScreen = (): React.JSX.Element => {
           <h1 ref={heading} tabIndex={-1} className={pageTitleClasses}>
             {review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title')}
           </h1>
-          {rows.length === 0 ? null : dashboardShown ? (
+          {overview.isPending ? (
+            // While the overview is read the head is drawn as it will stand, so nothing under it moves when it lands.
+            <div key="pending-line" data-d="sub" aria-hidden="true">
+              {' '}
+            </div>
+          ) : rows.length === 0 ? null : dashboardShown ? (
             // Keyed apart from the table's line: the dashboard draws into this one, so it is never reused for other words.
             <div key="dashboard-line" data-d="sub" ref={setHeadLine} />
           ) : (
@@ -431,8 +450,18 @@ export const OverviewScreen = (): React.JSX.Element => {
           )}
         </div>
         <div data-d="head-actions">
-          {rows.length > 0 ? viewControls : null}
-          {rows.length > 0 && dashboardShown ? <span data-d="slot" ref={setHeadActions} /> : null}
+          {headFull ? viewControls : null}
+          {headFull && dashboardShown ? (
+            <>
+              <span data-d="slot" ref={setHeadActions} />
+              {/* Export's place while the dashboard is not drawn yet; the dashboard's own takes it (`index.css`). */}
+              <span data-d="icon-phone x-wait" aria-hidden="true">
+                <WorkButton glyph="copy" tabIndex={-1} disabled>
+                  <span>{t('projects.dashboard.export.button')}</span>
+                </WorkButton>
+              </span>
+            </>
+          ) : null}
           {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
           {canEdit && (
             <span data-d="icon-phone">

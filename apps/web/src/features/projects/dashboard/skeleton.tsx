@@ -19,6 +19,19 @@ const ATTENTION_ROWS = 4;
 const WEEK_ROWS = 6;
 const STATUS_ROWS = 3;
 
+/**
+ * The dashboard before its chunk or the overview has arrived (U2-H3): the same skeleton in the dashboard's own frame, under a
+ * filter bar's room, so the first frame already has the dashboard's shape and its cards stand where they will land.
+ */
+export const DashboardLoading = (): React.JSX.Element => (
+  <div className="mt-4">
+    <div className="work-dash" data-d="dash">
+      <div data-d="fbar sk-fbar" aria-hidden="true" />
+      <DashboardSkeleton />
+    </div>
+  </div>
+);
+
 export const DashboardSkeleton = (): React.JSX.Element => {
   const { t } = useI18n();
   return (

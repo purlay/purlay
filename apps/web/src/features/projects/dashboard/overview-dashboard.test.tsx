@@ -330,8 +330,11 @@ describe('the dashboard', () => {
     }
     expect(view.queryByText(/Nobody has an overdue item/)).toBeNull();
     expect(view.container.querySelector('#w-tiles')).toBeNull();
-    // Nothing exported or copied from counts that did not come: no Export in the head, none in the review.
-    expect(view.container.querySelector('.work-dash-head [data-d~="slot"] button')).toBeNull();
+    // Nothing exported or copied from counts that did not come: Export keeps its place in the head, disabled.
+    expect(
+      view.container.querySelector<HTMLButtonElement>('.work-dash-head [data-d~="slot"] button')
+        ?.disabled,
+    ).toBe(true);
   });
 
   test('with a Type chosen and the counts failed, the strip still counts the projects, never zeros', async () => {

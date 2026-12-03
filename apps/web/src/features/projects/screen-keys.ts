@@ -18,6 +18,10 @@ interface ScreenKeys {
   readonly onNewItem: (() => void) | undefined;
 }
 
+/** Whether the item panel covers the page (a phone's), a dialog of its own. */
+const panelCovers = (): boolean =>
+  document.querySelector('[data-item-panel][aria-modal="true"]') !== null;
+
 /** Where a key landed: the item it is for and the kind of place, or the screen at large. */
 const placeOf = (
   target: EventTarget | null,
@@ -49,7 +53,8 @@ export const useScreenKeys = (keys: ScreenKeys): void => {
       const asked = itemKeyFrom(event, place);
       if (asked === null || asked.kind === 'status') return;
       if (asked.kind === 'new-item') {
-        if (onNewItem === undefined) return;
+        // Not from under the panel while it covers a phone's page: the add line would open where nobody sees it.
+        if (onNewItem === undefined || (place === 'panel' && panelCovers())) return;
         event.preventDefault();
         onNewItem();
         return;

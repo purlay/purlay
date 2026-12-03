@@ -514,7 +514,7 @@ const WorkScreen = ({
   const focusItem = useRef<((itemId: string) => void) | null>(null);
   const revealItem = useRef<((itemId: string) => void) | null>(null);
   const stepItem = useRef<((itemId: string, by: 1 | -1) => string | null) | null>(null);
-  const showItem = useRef<((itemId: string) => void) | null>(null);
+  const showItem = useRef<((itemId: string, parentId: string | null) => void) | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
   const offlineNotes = useRef(new Set<string>());
@@ -841,7 +841,7 @@ const WorkScreen = ({
   const madeHere = useCallback(
     async (item: WorkItem): Promise<void> => {
       await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-      showItem.current?.(item.id);
+      showItem.current?.(item.id, item.parentId);
       show({
         glyph: 'check',
         message:
@@ -859,6 +859,8 @@ const WorkScreen = ({
 
   const closePanel = useCallback((): void => {
     const was = openId;
+    // What the panel was asked to open on goes with it: Back to the item does not open its date field again.
+    setAsk(null);
     go({ [ITEM_PARAM]: null });
     if (was !== null) focusItem.current?.(was);
   }, [go, openId]);

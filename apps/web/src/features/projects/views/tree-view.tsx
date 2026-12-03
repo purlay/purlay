@@ -345,12 +345,26 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       };
     }
     if (actions.showItem !== undefined) {
-      actions.showItem.current = (itemId): void => {
-        actions.revealItem?.current?.(itemId);
-        // Drawn once its branch is open: the row is scrolled to a frame later, its focus left where it is.
+      actions.showItem.current = (itemId, parentId): void => {
+        // Its branch opened from the parent it was made under: the item itself may not be drawn yet.
+        const all = work.allItems ?? work.items;
+        const closed: string[] = [];
+        for (let at: string | null = parentId; at !== null;) {
+          if (!expanded.has(at)) closed.push(at);
+          const id: string = at;
+          at = all.find((each) => each.id === id)?.parentId ?? null;
+        }
+        if (closed.length > 0) {
+          measure();
+          for (const id of closed) toggle(id, true);
+        }
+        // Drawn once the items read again are and its branch is open: the row is scrolled to two frames later, its focus
+        // left where it is (in the add line, for the next title).
         window.requestAnimationFrame(() => {
-          const at = indexOf.current.get(itemId);
-          if (at !== undefined) handle.current?.showRow(at);
+          window.requestAnimationFrame(() => {
+            const at = indexOf.current.get(itemId);
+            if (at !== undefined) handle.current?.showRow(at);
+          });
         });
       };
     }

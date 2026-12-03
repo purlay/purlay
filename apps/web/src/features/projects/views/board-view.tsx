@@ -442,6 +442,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const describe = useDescribeFailure();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const moveStatus = useStatusMove(work, actions);
+  // The items as the last drawing has them, for a handle called later than the drawing that set it.
+  const latestWork = useRef(work);
+  latestWork.current = work;
   // The card whose Delete is being asked about.
   const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
   const reduced = useReducedMotion();
@@ -518,7 +521,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   useLayoutEffect(() => {
     if (actions.showItem !== undefined) {
       actions.showItem.current = (itemId): void => {
-        const item = work.items.find((each) => each.id === itemId);
+        const item = latestWork.current.items.find((each) => each.id === itemId);
         if (item === undefined) return;
         const column = columns.get(item.statusId) ?? [];
         if (column.length >= WINDOW_ALL_BELOW) {

@@ -4,319 +4,42 @@
  * lead or an admin, a stage's refusal with the server's count, the Board and its keys, the search, filter, grouping and sort
  * kept in the address, the bulk bar, the project's menu, a guest's read-only screen, and the states it loads and fails in.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import type {
-  ChangedWorkItem,
-  CreateWorkItemRequest,
-  MeResponse,
-  ProjectDetail,
-  ProjectOverview,
-  SnapshotItem,
-  UpdateProjectRequest,
-  UpdateWorkItemRequest,
-  WorkItem,
-  WorkspaceMember,
-} from '@purlay/types';
-import { Outlet } from '../../app/outlet';
-import type { Api } from '../../data/api';
+import type { ChangedWorkItem, ProjectDetail } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
-import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
-import { renderApp } from '../../testing/render';
+import { IDS, WHEN, aUser } from '../../testing/fixtures';
 import { person } from '../../testing/user';
+import {
+  DOING,
+  DONE,
+  ITEMS,
+  PROJECT,
+  PROJECT_ID,
+  STAGE,
+  TASK,
+  TODO,
+  clearToasts,
+  id,
+  item,
+  leave,
+  must,
+  open,
+  recordOf,
+  rowOf,
+  settle,
+  stageOf,
+  tallViewports,
+  type World,
+} from './testing/project-world';
 
 installDom();
-
-// The List and the Board draw their rows in windows: jsdom lays nothing out, so every viewport is given a tall height here.
-// The prototype is held, not looked up again at the end: the DOM's globals may be gone by then.
-let height: PropertyDescriptor | undefined;
-let element: object | undefined;
-beforeAll(() => {
-  element = Element.prototype;
-  height = Object.getOwnPropertyDescriptor(element, 'clientHeight');
-  Object.defineProperty(element, 'clientHeight', { configurable: true, get: () => 2000 });
-});
-afterAll(() => {
-  if (element !== undefined && height !== undefined)
-    Object.defineProperty(element, 'clientHeight', height);
-});
-
-const settle = async (): Promise<void> => {
-  for (let turn = 0; turn < 10; turn += 1)
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-};
+tallViewports();
 
 afterEach(async () => {
   await clearToasts();
 });
-
-/** What a test needs to be there: thrown when it is not, so a missing element fails the test where it is looked for. */
-const must = <T,>(value: T | null | undefined): T => {
-  if (value === null || value === undefined) throw new Error('expected a value');
-  return value;
-};
-
-/** Leaves the screen: its toasts taken away while they are drawn (the store outlives the screen), then the screen. */
-const leave = async (world: { readonly view: { readonly unmount: () => void } }): Promise<void> => {
-  await clearToasts();
-  world.view.unmount();
-};
-
-/** The Projects toasts live in one store for the whole run: each said here is taken away, so the next test starts with none. */
-const clearToasts = async (): Promise<void> => {
-  for (const toast of document.querySelectorAll('[aria-live="polite"] > div'))
-    fireEvent.keyDown(toast, { key: 'Escape' });
-  await settle();
-};
-
-const id = (n: number): string => `0199155c-${(0xa000 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
-const STAGE = id(901);
-const TASK = id(902);
-const TODO = id(800);
-const DOING = id(801);
-const DONE = id(802);
-const PROJECT_ID = id(700);
-const AYSE = { ...aUser('ayse', IDS.alice), displayName: 'Ayşe Yılmaz' };
-
-const PROJECT: ProjectDetail = {
-  id: PROJECT_ID,
-  name: 'Yeni şube açılışı — İzmir',
-  key: 'IZM',
-  description: '',
-  leadId: IDS.alice,
-  startsOn: '2026-11-01',
-  dueOn: '2026-12-26',
-  archivedAt: null,
-  templateName: 'Staged delivery',
-  createdBy: IDS.me,
-  createdAt: '2026-11-01T09:00:00.000Z',
-  updatedAt: '2026-11-01T09:00:00.000Z',
-  types: [
-    { id: STAGE, name: 'Stage', position: 0, glyph: 'stage', contains: true },
-    { id: TASK, name: 'Task', position: 1, glyph: 'task', contains: false },
-  ],
-  statuses: [
-    { id: TODO, name: 'To do', position: 0, category: 'open', tone: 'neutral', glyph: 'dashed' },
-    { id: DOING, name: 'In progress', position: 1, category: 'open', tone: 'blue', glyph: 'half' },
-    { id: DONE, name: 'Done', position: 2, category: 'done', tone: 'green', glyph: 'check' },
-  ],
-  itemCounts: { total: 5, open: 4, done: 1, finishedAt: null },
-};
-
-const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
-  id: id(n),
-  number: n,
-  priority: 'none',
-  commentCount: 0,
-  parentId: null,
-  depth: 1,
-  typeId: TASK,
-  title: `Item ${String(n)}`,
-  state: 'open',
-  statusId: TODO,
-  assigneeId: null,
-  startsOn: null,
-  dueOn: null,
-  estimateMinutes: null,
-  remainingMinutes: null,
-  completedAt: null,
-  updatedAt: WHEN,
-  updatedBy: null,
-  ...over,
-});
-
-// Plan › Kira sözleşmesi (done), Tadilat firması seçimi › Açılış daveti; Hazırlık › Raf montajı (late).
-const ITEMS: readonly SnapshotItem[] = [
-  item(1, { typeId: STAGE, title: 'Plan', dueOn: '2026-12-10' }),
-  item(2, { typeId: STAGE, title: 'Hazırlık', dueOn: '2026-11-20' }),
-  item(3, {
-    parentId: id(1),
-    depth: 2,
-    title: 'Kira sözleşmesi',
-    state: 'done',
-    statusId: DONE,
-    assigneeId: IDS.alice,
-    priority: 'high',
-  }),
-  item(4, {
-    parentId: id(1),
-    depth: 2,
-    title: 'Tadilat firması seçimi',
-    statusId: DOING,
-    assigneeId: IDS.me,
-    dueOn: '2026-11-25',
-    commentCount: 2,
-  }),
-  item(5, { parentId: id(4), depth: 3, title: 'Açılış daveti' }),
-  item(6, { parentId: id(2), depth: 2, title: 'Raf montajı', dueOn: '2026-11-20' }),
-];
-
-const MEMBERS: readonly WorkspaceMember[] = [
-  { user: AYSE, role: 'member', joinedAt: WHEN, profile: NO_PROFILE },
-  {
-    user: { ...aUser('dogancan', IDS.me), displayName: 'Dogancan' },
-    role: 'owner',
-    joinedAt: WHEN,
-    profile: NO_PROFILE,
-  },
-];
-
-const ROW: ProjectOverview['rows'][number] = {
-  projectId: PROJECT_ID,
-  name: PROJECT.name,
-  leadId: IDS.alice,
-  health: 'late',
-  reason: { code: 'stage_overdue', stage: 'Hazırlık', date: '2026-11-20', open: 1 },
-  stage: 'Hazırlık',
-  stageDueOn: '2026-11-20',
-  dueOn: '2026-12-26',
-  date: '2026-11-20',
-  daysOver: 10,
-  openItems: 3,
-  overdueItems: 1,
-  totalItems: 4,
-  doneItems: 1,
-  containerItems: 2,
-  finishedAt: null,
-};
-
-interface World {
-  readonly view: Awaited<ReturnType<typeof renderApp>>;
-  readonly main: () => HTMLElement;
-  readonly here: () => string;
-  readonly created: CreateWorkItemRequest[];
-  readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
-  readonly projectChanges: UpdateProjectRequest[];
-  readonly deleted: string[];
-}
-
-const recordOf = (row: SnapshotItem): WorkItem => ({
-  ...row,
-  body: '',
-  createdBy: IDS.me,
-  createdAt: WHEN,
-  projectId: PROJECT_ID,
-});
-
-const open = async ({
-  path = '',
-  project = PROJECT,
-  items = ITEMS,
-  guest = false,
-  role = 'owner',
-  over = {},
-}: {
-  readonly path?: string;
-  readonly project?: ProjectDetail;
-  readonly items?: readonly SnapshotItem[];
-  readonly guest?: boolean;
-  readonly role?: 'owner' | 'member';
-  readonly over?: Partial<Api>;
-} = {}): Promise<World> => {
-  await clearToasts();
-  const created: CreateWorkItemRequest[] = [];
-  const updated: World['updated'] = [];
-  const projectChanges: UpdateProjectRequest[] = [];
-  const deleted: string[] = [];
-  const session = aSession();
-  const me: MeResponse = {
-    ...session,
-    modules: ['chat', 'projects'],
-    memberships: session.memberships.map((membership) => ({
-      ...membership,
-      role: guest ? 'member' : role,
-      ...(guest ? { access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null } } : {}),
-    })),
-  };
-  let snapshot = items;
-  const view = await renderApp(<Outlet />, {
-    path: `/w/acme/projects/p/${PROJECT_ID}${path}`,
-    api: aSignedInApi({
-      me: () => Promise.resolve(me),
-      members: () => Promise.resolve([...MEMBERS]),
-      project: () => Promise.resolve(project),
-      projectSnapshot: () => Promise.resolve({ projectId: PROJECT_ID, items: [...snapshot] }),
-      projectOverview: () =>
-        Promise.resolve({
-          rows: [{ ...ROW, name: project.name }],
-          noProjectCount: 0,
-          myOpenCount: 1,
-        }),
-      projects: () => Promise.resolve({ data: [], nextCursor: null }),
-      createWorkItem: (_workspace, input) => {
-        created.push(input);
-        const made = item(40 + created.length, {
-          title: input.title,
-          typeId: input.typeId ?? TASK,
-          parentId: input.parentId ?? null,
-          depth: input.parentId === undefined ? 1 : 2,
-        });
-        snapshot = [...snapshot, made];
-        return Promise.resolve(recordOf(made));
-      },
-      updateWorkItem: (_workspace, itemId, request) => {
-        updated.push({ itemId, request });
-        const was = snapshot.find((each) => each.id === itemId) ?? item(99);
-        const status = project.statuses.find((each) => each.id === request.status);
-        const now: SnapshotItem = {
-          ...was,
-          ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
-          ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
-          ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
-          updatedAt: '2026-12-01T09:00:00.000Z',
-        };
-        snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
-        return Promise.resolve({ ...recordOf(now), previousUpdatedBy: null } as ChangedWorkItem);
-      },
-      deleteWorkItem: (_workspace, itemId) => {
-        deleted.push(itemId);
-        snapshot = snapshot.filter((each) => each.id !== itemId);
-        return Promise.resolve();
-      },
-      updateProject: (_workspace, _project, request) => {
-        projectChanges.push(request);
-        return Promise.resolve(project);
-      },
-      deleteProject: () => Promise.resolve(),
-      workItem: (_workspace, itemId) =>
-        Promise.resolve(recordOf(snapshot.find((each) => each.id === itemId) ?? item(99))),
-      itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
-      itemFollow: () => Promise.resolve({ following: false }),
-      ...over,
-    }),
-  });
-  await settle();
-  const main = (): HTMLElement => view.getByRole('main');
-  return {
-    view,
-    main,
-    here: () => view.world.history.stack.at(-1) ?? '',
-    created,
-    updated,
-    projectChanges,
-    deleted,
-  };
-};
-
-/** The List's row of an item, by its title. */
-const rowOf = (world: World, title: string): HTMLElement => {
-  const found = [...world.main().querySelectorAll<HTMLElement>('[data-item-row]')].find((row) =>
-    row.textContent.includes(title),
-  );
-  if (found === undefined) throw new Error(`no row ${title}`);
-  return found;
-};
-
-const stageOf = (world: World, title: string): HTMLElement => {
-  const found = [...world.main().querySelectorAll<HTMLElement>('[data-stage-row]')].find((row) =>
-    row.textContent.includes(title),
-  );
-  if (found === undefined) throw new Error(`no stage ${title}`);
-  return found;
-};
 
 describe('the head', () => {
   test('names the project, its health, lead, due date, current stage and progress, and the tab says its name', async () => {

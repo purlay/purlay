@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { WORK_ITEM_TITLE_MAX, type WorkItem } from '@purlay/types';
+import { WORK_ITEM_TITLE_MAX, type CreateWorkItemRequest, type WorkItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
@@ -13,6 +13,8 @@ import { useToast } from '../../ui/toast';
 import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
+import { useWorkToast } from './parts/work-toast';
+import { useProjectsApi } from './projects-api';
 import { SAID_WHILE_TYPING, characters, titleProblem, type TitleProblem } from './work-item-text';
 
 /**
@@ -153,6 +155,58 @@ export const useNewTitle = (t: Translate): NewTitle => {
     },
     giveBack: (asked): void => {
       setTitle((typed) => (typed === '' ? asked : typed));
+    },
+  };
+};
+
+/** How a made item's failure is said: the toast's words, and whether it reads as an error. */
+export interface CreateFailure {
+  readonly message: string;
+  readonly tone?: 'error';
+}
+
+/**
+ * Makes an item from an add row's title, the one way every add row does it (the List's stage line, a Board column, New item, a
+ * sub-item): the title is taken out of the field, sent, and the items read again once it is made; a refusal gives the title back
+ * to an empty field and is said in the Projects toast. `saving` counts the titles on their way, so the row stays open to the next.
+ */
+export const useCreateItem = (
+  title: NewTitle,
+): {
+  readonly saving: number;
+  readonly create: (
+    requestOf: (asked: string) => CreateWorkItemRequest,
+    said: {
+      readonly failed: (failure: unknown) => CreateFailure;
+      /** What follows a made item, in place of reading the items again. */
+      readonly made?: (item: WorkItem) => Promise<void>;
+    },
+  ) => void;
+} => {
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  const { show } = useWorkToast();
+  const [saving, setSaving] = useState(0);
+  return {
+    saving,
+    create: (requestOf, said): void => {
+      const asked = title.take();
+      if (asked === null) return;
+      setSaving((was) => was + 1);
+      api
+        .createWorkItem(workspace.id, requestOf(asked))
+        .then(async (item) => {
+          if (said.made !== undefined) await said.made(item);
+          else await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+        })
+        .catch((failure: unknown) => {
+          title.giveBack(asked);
+          show(said.failed(failure));
+        })
+        .finally(() => {
+          setSaving((was) => was - 1);
+        });
     },
   };
 };

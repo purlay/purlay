@@ -5,10 +5,9 @@ import { WORK_ITEM_DEPTH_MAX, itemKeyOf, type SnapshotItem, type User } from '@p
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
-import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
-import { useNewTitle } from './item-change';
+import { useNewTitle, useCreateItem } from './item-change';
 import { FieldError } from './parts/work-field';
 import { DOT_TEXT, StatusGlyph, hueOfTone } from './parts/pill';
 import { Face } from './parts/face';
@@ -17,7 +16,7 @@ import { WorkGlyph } from './parts/work-glyph';
 import { shortDay } from './health-words';
 import { patchSnapshot, snapshotItemOf } from './project-store';
 import { refusalWords } from './project-work';
-import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
+import { useDescribeWorkFailure } from './projects-api';
 import type { ProjectWork } from './views/project-views';
 
 /** A status's hue and shape, as the project names them. */
@@ -54,9 +53,7 @@ export const SubItems = ({
 }): React.JSX.Element | null => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
-  const api = useProjectsApi();
   const client = useQueryClient();
-  const { show } = useWorkToast();
   const describe = useDescribeWorkFailure();
   const id = useId();
   const [adding, setAdding] = useState(false);
@@ -64,7 +61,7 @@ export const SubItems = ({
   const reasonId = useId();
   const said = title.reason !== null;
   // How many of its sub-items are on their way: the line stays open to the next title meanwhile.
-  const [saving, setSaving] = useState(0);
+  const { saving, create } = useCreateItem(title);
   const addButton = useRef<HTMLButtonElement>(null);
   const children = work.items.filter((each) => each.parentId === item.id);
   const done = children.filter((child) => child.state === 'done').length;
@@ -176,31 +173,19 @@ export const SubItems = ({
             )}
             onSubmit={(event) => {
               event.preventDefault();
-              const asked = title.take();
-              if (asked === null) return;
-              setSaving((was) => was + 1);
-              api
-                .createWorkItem(workspace.id, {
-                  title: asked,
-                  projectId: work.project.id,
-                  parentId: item.id,
-                })
-                .then(async (made) => {
+              create((asked) => ({ title: asked, projectId: work.project.id, parentId: item.id }), {
+                failed: (failure) => ({
+                  message: `${t('projects.items.new.failed')} ${refusalWords(t, describe, failure, work.project, work.items, item)}`,
+                }),
+                // Drawn under the item at once from its answer; the overview's counts are read again.
+                made: async (made) => {
                   const row = snapshotItemOf(made);
                   if (row !== null) patchSnapshot(client, workspace.id, work.project.id, row);
                   await client.invalidateQueries({
                     queryKey: [...keys.workItems(workspace.id), 'overview'],
                   });
-                })
-                .catch((failure: unknown) => {
-                  title.giveBack(asked);
-                  show({
-                    message: `${t('projects.items.new.failed')} ${refusalWords(t, describe, failure, work.project, work.items, item)}`,
-                  });
-                })
-                .finally(() => {
-                  setSaving((was) => was - 1);
-                });
+                },
+              });
             }}
           >
             <WorkGlyph name="task" className="text-ink-tertiary" />

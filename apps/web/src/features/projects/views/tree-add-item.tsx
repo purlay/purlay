@@ -1,18 +1,13 @@
 /** A stage's add line in the List (`tree-view.tsx`). */
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
-import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { useWorkspace } from '../../shell/workspace';
-import { useNewTitle } from '../item-change';
+import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
-import { useWorkToast } from '../parts/work-toast';
-import { useProjectsApi } from '../projects-api';
 
 /** A stage's add line, typing: a title and Enter adds it under the stage and keeps the line open for the next. */
 export const AddItem = ({
@@ -28,14 +23,10 @@ export const AddItem = ({
   readonly onSaid: (height: number) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
   const reasonId = useId();
-  const [saving, setSaving] = useState(0);
+  const { saving, create } = useCreateItem(title);
   const said = title.reason !== null;
   const reasonBox = useRef<HTMLDivElement>(null);
   // The reason wraps as the window narrows: its height is read as drawn, and again whenever it changes.
@@ -65,21 +56,11 @@ export const AddItem = ({
         )}
         onSubmit={(event) => {
           event.preventDefault();
-          const asked = title.take();
-          if (asked === null) return;
-          setSaving((was) => was + 1);
-          api
-            .createWorkItem(workspace.id, { title: asked, projectId, parentId: stage.id })
-            .then(async () => {
-              await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-            })
-            .catch((failure: unknown) => {
-              title.giveBack(asked);
-              show({ message: `${t('projects.items.new.failed')} ${describe(failure)}` });
-            })
-            .finally(() => {
-              setSaving((was) => was - 1);
-            });
+          create((asked) => ({ title: asked, projectId, parentId: stage.id }), {
+            failed: (failure) => ({
+              message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+            }),
+          });
         }}
       >
         <WorkGlyph name="task" className="text-ink-tertiary" />

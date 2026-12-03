@@ -89,7 +89,7 @@ import {
   useProjectsApi,
 } from './projects-api';
 import { useToday } from './today';
-import { useNewTitle } from './item-change';
+import { useNewTitle, useCreateItem } from './item-change';
 import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
 import {
@@ -329,15 +329,11 @@ const NewItem = ({
   readonly onClose: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
   const reasonId = useId();
   // How many of its items are on their way: the row stays open to the next title meanwhile.
-  const [saving, setSaving] = useState(0);
+  const { saving, create } = useCreateItem(title);
   const input = useRef<HTMLInputElement>(null);
   const type = types.find((each) => each.id === typeId);
   const glyph = type?.contains === true ? 'flag' : 'task';
@@ -353,12 +349,8 @@ const NewItem = ({
         )}
         onSubmit={(event) => {
           event.preventDefault();
-          const asked = title.take();
-          if (asked === null) return;
-          setSaving((was) => was + 1);
-          api
-            .createWorkItem(
-              workspace.id,
+          create(
+            (asked) =>
               projectId === null
                 ? { title: asked }
                 : {
@@ -367,20 +359,13 @@ const NewItem = ({
                     typeId,
                     ...(into === undefined ? {} : { parentId: into.id }),
                   },
-            )
-            .then(async () => {
-              await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-            })
-            .catch((failure: unknown) => {
-              title.giveBack(asked);
-              show({
+            {
+              failed: (failure) => ({
                 tone: 'error',
                 message: `${t('projects.items.new.failed')} ${describe(failure)}`,
-              });
-            })
-            .finally(() => {
-              setSaving((was) => was - 1);
-            });
+              }),
+            },
+          );
         }}
       >
         {types.length > 1 ? (

@@ -9,9 +9,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { itemKeyOf } from '@purlay/types';
-import { useQueryClient } from '@tanstack/react-query';
 import { useDescribeFailure } from '../../../data/failure';
-import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { projectItemHref } from '../../../router/project-addresses';
 import { cn } from '../../../ui/cn';
@@ -35,8 +33,7 @@ import {
   WorkMenuSeparator,
 } from '../parts/work-menu';
 import { currentStageOf, isContainer } from '../project-work';
-import { useProjectsApi } from '../projects-api';
-import { useNewTitle } from '../item-change';
+import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import type { ProjectViewProps, ProjectWork } from './project-views';
 import { lookOf, useRowHeight } from './row-parts';
@@ -219,17 +216,13 @@ const AddCard = ({
   readonly onDone: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
   const reasonId = useId();
   // A card lands in the project's current stage, as New item's task does (G0c).
   const stage = currentStageOf(work.project, work.allItems ?? work.items);
   // How many of its cards are on their way: the line stays open to the next title meanwhile.
-  const [saving, setSaving] = useState(0);
+  const { saving, create } = useCreateItem(title);
   const said = title.reason !== null;
   return (
     <div>
@@ -240,26 +233,19 @@ const AddCard = ({
         )}
         onSubmit={(event) => {
           event.preventDefault();
-          const asked = title.take();
-          if (asked === null) return;
-          setSaving((was) => was + 1);
-          api
-            .createWorkItem(workspace.id, {
+          create(
+            (asked) => ({
               title: asked,
               projectId: work.project.id,
               statusId: status.id,
               ...(stage === undefined ? {} : { parentId: stage.id }),
-            })
-            .then(async () => {
-              await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-            })
-            .catch((failure: unknown) => {
-              title.giveBack(asked);
-              show({ message: `${t('projects.board.addFailed')} ${describe(failure)}` });
-            })
-            .finally(() => {
-              setSaving((was) => was - 1);
-            });
+            }),
+            {
+              failed: (failure) => ({
+                message: `${t('projects.board.addFailed')} ${describe(failure)}`,
+              }),
+            },
+          );
         }}
       >
         <WorkGlyph name="task" className="text-ink-tertiary" />

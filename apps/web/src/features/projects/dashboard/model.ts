@@ -616,6 +616,20 @@ const riskSince = (row: OverviewRow, today: string): string | null => {
 };
 
 /**
+ * The day a project first held work, when its counts can tell: every task it has now was made within the history they hold,
+ * so the first of those days is when its first task was made. `null` when older work is beyond that history (or no counts).
+ * A move is never dated before it: a project made on Dec 3 with an item due Nov 28 became at risk on Dec 3, not Nov 29.
+ */
+const workSince = (row: OverviewRow, counts: DashboardProject): string | null => {
+  const first = counts.created[0];
+  if (first === undefined) return null;
+  return sum(counts.created, (each) => each.count) >= row.totalItems ? first.day : null;
+};
+
+const latest = (day: string, floor: string | null): string =>
+  floor !== null && floor > day ? floor : day;
+
+/**
  * What changed this week that the dates can show (G0b: no daily snapshot): projects that became late since `since` (the date
  * that made them late is within the week), that became at risk since (spec v1.6: the reason's own date says when), and
  * projects finished since `since`. Moves back to On track need history.
@@ -627,15 +641,17 @@ export const healthMoves = (
   dayOf: DayOfInstant,
 ): readonly HealthMove[] =>
   rows
-    .flatMap(({ row }): HealthMove[] => {
+    .flatMap(({ row, counts }): HealthMove[] => {
+      const work = workSince(row, counts);
       if (row.health === 'late' && row.date !== null) {
-        const became = addDays(row.date, 1);
+        const became = latest(addDays(row.date, 1), work);
         return became >= since && became <= today
           ? [{ projectId: row.projectId, kind: 'late', day: became }]
           : [];
       }
       if (row.health === 'at_risk') {
-        const became = riskSince(row, today);
+        const reason = riskSince(row, today);
+        const became = reason === null ? null : latest(reason, work);
         return became !== null && became >= since && became <= today
           ? [{ projectId: row.projectId, kind: 'at_risk', day: became }]
           : [];

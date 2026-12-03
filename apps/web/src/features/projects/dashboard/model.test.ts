@@ -461,6 +461,54 @@ describe('dates and changes', () => {
     ).toEqual([{ projectId: 'mob', kind: 'at_risk', day: '2026-11-27' }]);
   });
 
+  test('a move is never dated before the project had work: a project made this week is at risk or late from its first task', () => {
+    // Made on Nov 30 with two tasks, one due Nov 27: it could not be at risk on Nov 28, before it held the item.
+    const made = (projectId: string, given: Partial<OverviewRow>): DashRow => ({
+      row: row({ projectId, totalItems: 2, ...given }),
+      counts: counts({ projectId, created: [{ day: '2026-11-30', count: 2 }] }),
+    });
+    expect(
+      healthMoves(
+        [
+          made('new', {
+            health: 'at_risk',
+            reason: { code: 'items_overdue', count: 1, date: '2026-11-27', title: 'Kurulum' },
+          }),
+          made('lte', {
+            health: 'late',
+            reason: { code: 'project_overdue', date: '2026-11-25' },
+            date: '2026-11-25',
+          }),
+        ],
+        TODAY,
+        SINCE,
+        dayOf,
+      ),
+    ).toEqual([
+      { projectId: 'new', kind: 'at_risk', day: '2026-11-30' },
+      { projectId: 'lte', kind: 'late', day: '2026-11-30' },
+    ]);
+    // Work older than the history the counts hold (fewer made in the window than it has): its date stands as it was.
+    expect(
+      healthMoves(
+        [
+          {
+            row: row({
+              projectId: 'old',
+              totalItems: 5,
+              health: 'at_risk',
+              reason: { code: 'items_overdue', count: 1, date: '2026-11-27', title: 'Kurulum' },
+            }),
+            counts: counts({ projectId: 'old', created: [{ day: '2026-11-30', count: 2 }] }),
+          },
+        ],
+        TODAY,
+        SINCE,
+        dayOf,
+      ),
+    ).toEqual([{ projectId: 'old', kind: 'at_risk', day: '2026-11-28' }]);
+  });
+
   test('stages closed since the week began', () => {
     expect(stagesClosedSince(JOINED, '2026-10-01')).toEqual([
       { projectId: 'izm', title: 'Yer', day: '2026-10-30' },

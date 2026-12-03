@@ -500,7 +500,8 @@ const HealthFilter = ({
         <span
           aria-hidden="true"
           className={cn(
-            'absolute inset-x-2 -bottom-hair h-0-5 origin-center rounded-sm bg-accent transition-transform duration-opening ease-standard',
+            // On a phone the line is the scroller's own edge, 2px below the chips (the ring's room): the mark reaches it there.
+            'absolute inset-x-2 -bottom-hair h-0-5 origin-center rounded-sm bg-accent transition-transform duration-opening ease-standard max-phone:-bottom-0-75',
             pressed ? 'scale-x-100' : 'scale-x-0',
           )}
         />
@@ -515,8 +516,9 @@ const HealthFilter = ({
         role="group"
         aria-label={t('projects.overview.filter.label')}
         data-more={more ? '' : undefined}
-        // Where the healths do not all fit (a narrow window, Turkish words), they scroll, and their end fades to say so.
-        className="flex min-w-0 flex-1 gap-1 overflow-x-auto data-more:mask-r-from-85% max-phone:basis-full max-phone:border-b-hairline max-phone:border-table-divider"
+        // Where the healths do not all fit (a narrow window, Turkish words), they scroll, and their end fades to say so. A scroller
+        // clips on every side, so it keeps 2px round the chips for the keyboard's ring, its margin taking them back: nothing moves.
+        className="-m-0-5 flex min-w-0 flex-1 gap-1 overflow-x-auto p-0-5 data-more:mask-r-from-85% max-phone:mb-0 max-phone:basis-full max-phone:border-b-hairline max-phone:border-table-divider"
       >
         {choice(null, t('projects.overview.filter.all'), rows.length)}
         {GROUPS.map((group) => {

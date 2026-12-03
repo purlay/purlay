@@ -1,7 +1,7 @@
 /**
- * Portfolio health, the first thing on the page (approved design v1.6 §1.1): a ring of the active projects, its legend, which is
- * also the health filter, and three figures — Overdue items, Due in the next 7 days, Finished in the last 7 days. One
- * denominator: the ring is the active projects (late, at risk, on track, no work yet); Done is a row of its own beside it.
+ * Portfolio health, the first thing on the page (approved design v1.6 §1.1, compact in v1.7 §5): a ring of the active projects,
+ * its legend, which is also the health filter, and three figures — Overdue items, Due in the next 7 days, Finished in the last
+ * 7 days. One denominator: the ring is the active projects (late, at risk, on track, no work yet); Done is a row of its own beside it.
  *
  * The ring and its legend count every health whatever the health filter (they are its selector, the others dimmed); the
  * figures follow every filter, as the rest of the page does (owner decision 5).
@@ -215,6 +215,14 @@ export const PortfolioHero = (): React.JSX.Element => {
         {...(ring.active === 0
           ? {}
           : { sub: t('projects.dashboard.health.sub', { need, count: ring.active }) })}
+        // Nothing is compared with last week yet: said at the title row's right, the whole of it in the tip (spec v1.7 §5).
+        actions={
+          <span data-d="hnote" data-tip={t('projects.dashboard.hero.noteTip')}>
+            <Icon name="clock" />
+            <span data-d="long">{t('projects.dashboard.hero.note')}</span>
+            <span data-d="short">{t('projects.dashboard.hero.noteShort')}</span>
+          </span>
+        }
       />
       <div
         data-d="ring"
@@ -329,12 +337,10 @@ export const PortfolioHero = (): React.JSX.Element => {
       <div data-d="hfigs" role="group" aria-label={t('projects.dashboard.hero.figures')}>
         {figures}
       </div>
+      {/* The note's line on a phone, under the figures, where a finger finds no tip. */}
       <div data-d="hero-foot">
         <Icon name="clock" />
-        <span>
-          <span data-d="long">{t('projects.dashboard.hero.noHistory')}</span>
-          <span data-d="short">{t('projects.dashboard.hero.noHistoryShort')}</span>
-        </span>
+        <span>{t('projects.dashboard.hero.noHistoryShort')}</span>
       </div>
     </Widget>
   );

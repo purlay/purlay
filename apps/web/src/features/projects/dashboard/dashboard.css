@@ -2656,11 +2656,13 @@
    */
   & {
     --dash-gap: var(--space-6);
-    --dash-ring: 148px;
-    --dash-ring-mid: 124px;
+    --dash-ring: 120px;
+    --dash-ring-mid: 112px;
     --dash-ring-phone: 88px;
     --dash-leg-count: 40px;
-    --dash-leg-row: 34px;
+    --dash-leg-row: 28px;
+    --dash-leg-row-phone: 26px;
+    --dash-leg-reach: calc((var(--space-10) - var(--dash-leg-row-phone)) / 2);
     --dash-track-h2: -0.011em;
     --dash-fs-day: 11px;
     --dash-leg-share: 44px;
@@ -2673,7 +2675,7 @@
     --dash-hero-legend: 220px;
     --dash-ring-label: 92px;
     --dash-nodata: 120px;
-    --dash-ring-stroke: 14px;
+    --dash-ring-stroke: 12px;
     --dash-stage-bar: 60px;
     --dash-tile-basis: 180px;
     --dash-sp-name-phone: 30px;
@@ -2807,15 +2809,33 @@
     view-transition-class: pn;
   }
 
-  /* The hero: ring, legend, three figures. */
+  /*
+   * The hero, compact (spec v1.7 §5): a 32px title row with the history note at its right, then ring 120 | the legend's five
+   * 28px rows | three figures, 222px in all at a desk.
+   */
   & [data-d~='hero'] {
     display: grid;
     grid-template-columns: var(--dash-ring) minmax(var(--dash-hero-legend), 0.8fr) minmax(0, 1.3fr);
     column-gap: var(--space-8);
     align-items: center;
+    padding-bottom: var(--space-4);
   }
   & [data-d~='hero'] > [data-d~='w-h'] {
     grid-column: 1 / -1;
+    margin-bottom: var(--space-2);
+  }
+  & [data-d~='hnote'] {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    margin-left: var(--space-1);
+    white-space: nowrap;
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='hnote'] svg {
+    color: var(--ink-faint);
   }
   & [data-d~='hero'] [data-d~='ring'],
   & [data-d~='hero'] [data-d~='ring'] svg {
@@ -2823,10 +2843,10 @@
     height: var(--dash-ring);
   }
   & [data-d~='hero'] [data-d~='ring'] [data-d~='arc'] {
-    stroke-width: 14;
+    stroke-width: 12;
   }
   & [data-d~='hero'] [data-d~='ring'] [data-d~='arc'][data-d~='hot'] {
-    stroke-width: 18;
+    stroke-width: 15;
   }
   & [data-d~='hero'] [data-d~='ring'] [data-d~='mid'] b {
     font-size: var(--dash-fs-kpi);
@@ -2862,7 +2882,7 @@
     padding: 0 var(--space-2);
     border-radius: var(--radius-md);
     text-align: left;
-    font-size: var(--text-row-size);
+    font-size: var(--text-control-size);
     color: var(--ink);
     transition: background-color var(--duration-hover) var(--easing-standard);
   }
@@ -2899,8 +2919,8 @@
     color: var(--ink-tertiary);
   }
   & [data-d~='hleg2'] li[data-d~='done-row'] {
-    margin-top: var(--space-1);
-    padding-top: var(--space-1);
+    margin-top: var(--space-0-5);
+    padding-top: var(--space-0-5);
     border-top: var(--space-hair) dashed var(--table-border);
   }
   & [data-d~='hleg2'] li[data-d~='done-row'] [data-d~='lb'] {
@@ -2926,7 +2946,7 @@
     row-gap: var(--space-1);
     align-content: start;
     min-width: 0;
-    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-5);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
     text-align: left;
   }
   & [data-d~='hfig'] + [data-d~='hfig'] {
@@ -2984,21 +3004,9 @@
   & button[data-d~='hfig']:focus-visible [data-d~='go'] {
     opacity: 1;
   }
+  /* The history note's one line under the figures is the phone's: a desk has it in the title row. */
   & [data-d~='hero-foot'] {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-    padding-top: var(--space-3);
-    border-top: var(--space-hair) solid var(--table-divider);
-    font-size: var(--text-fine-size);
-    line-height: var(--space-4);
-    color: var(--ink-tertiary);
-  }
-  & [data-d~='hero-foot'] > span {
-    flex: 1;
-    min-width: 0;
+    display: none;
   }
   & [data-d~='ph-note'] {
     display: none;
@@ -3606,14 +3614,14 @@
     background: none;
     box-shadow: inset 0 0 0 var(--dash-ring-stroke) var(--skeleton);
   }
-  /* The foot's line is a 16px line of text, not a 10px bar. */
+  /* The phone's note line is a 16px line of text, not a 10px bar. */
   & [data-d~='sk-foot'] {
-    min-height: calc(var(--space-4) + var(--space-3) + var(--space-hair));
+    min-height: var(--space-4);
   }
-  /* As tall as the legend it stands for (five 34px rows and the Done row's rule), so nothing moves when it lands. */
+  /* As tall as the legend it stands for (five 28px rows, their rules and the Done row's room), so nothing moves when it lands. */
   & [data-d~='sk-legend'] {
     justify-content: space-around;
-    min-height: calc(var(--dash-leg-row) * 5 + var(--space-3));
+    min-height: calc(var(--dash-leg-row) * 5 + var(--space-2));
   }
   & [data-d~='sk-figs'] [data-d~='sk-col'] {
     padding-left: var(--space-5);
@@ -3623,7 +3631,7 @@
   /* 1001–1280: the pairs stay 8 and 4 (spec v1.6 §2); ≤760 they stack. */
   @container dash (max-width: 1000px) {
     & [data-d~='hero'] {
-      grid-template-columns: var(--dash-ring-mid) minmax(0, 1fr) minmax(0, 1.2fr);
+      grid-template-columns: var(--dash-ring-mid) minmax(0, 1fr) minmax(0, 1.25fr);
       column-gap: var(--space-6);
     }
     & [data-d~='hero'] [data-d~='ring'],
@@ -3631,8 +3639,12 @@
       width: var(--dash-ring-mid);
       height: var(--dash-ring-mid);
     }
-    & [data-d~='hfig'] {
-      padding-left: var(--space-3-5);
+    /* The note's short words: "No history yet"; its tip still says the whole. */
+    & [data-d~='hnote'] [data-d~='long'] {
+      display: none;
+    }
+    & [data-d~='hnote'] [data-d~='long'] + [data-d~='short'] {
+      display: inline;
     }
     & [data-d~='hfig'] [data-d~='l'] {
       font-size: var(--text-fine-size);
@@ -3742,10 +3754,15 @@
     }
     & [data-d~='hero'] {
       grid-template-columns: var(--dash-ring-phone) minmax(0, 1fr);
-      gap: var(--space-4) var(--space-6);
+      gap: var(--space-2-5) var(--space-4);
+      padding-bottom: var(--space-3);
     }
     & [data-d~='hero'] > [data-d~='w-h'] {
       margin-bottom: var(--space-1);
+    }
+    /* The note leaves the title row for its line under the figures (spec v1.7 §5): a finger cannot open a tip. */
+    & [data-d~='hnote'] {
+      display: none;
     }
     & [data-d~='hero'] [data-d~='ring'],
     & [data-d~='hero'] [data-d~='ring'] svg {
@@ -3753,35 +3770,40 @@
       height: var(--dash-ring-phone);
     }
     & [data-d~='hero'] [data-d~='ring'] [data-d~='arc'] {
-      stroke-width: 12;
+      stroke-width: 11;
     }
     & [data-d~='hero'] [data-d~='ring'] [data-d~='mid'] b {
       font-size: var(--text-page-title-narrow-size);
       line-height: var(--space-6);
     }
+    /* The legend's glyph, name and count in 26px rows, no share (spec v1.7 §5). */
     & [data-d~='hleg2'] button {
-      /* The share's column holds "100%" and "%100" (38px), never spilling past it. */
-      grid-template-columns: var(--space-2-5) minmax(0, 1fr) var(--space-6) var(--space-10);
+      grid-template-columns: var(--space-2-5) minmax(0, 1fr) var(--space-7);
       gap: var(--space-1-5);
-      height: var(--space-7);
+      height: var(--dash-leg-row-phone);
       font-size: var(--text-control-size);
     }
-    & [data-d~='hleg2'] [data-d~='sw'] {
+    & [data-d~='hleg2'] [data-d~='sw'],
+    & [data-d~='hleg2'] [data-d~='p'] {
       display: none;
     }
     /*
-     * A finger's 40 (owner, 2026-12-03): a legend row is still drawn 28px tall, and its touch area reaches 6px above and below it
+     * A finger's 40 (owner, 2026-12-03): a legend row is drawn 26px tall, and its touch area reaches 7px above and below it
      * into room of its own, so no two rows' areas overlap; a person row (32px) the same, 4px each way.
      */
     & [data-d~='hleg2'] li,
     & [data-d~='hleg2'] li[data-d~='done-row'] {
-      padding-block: var(--space-1-5);
+      padding-block: var(--dash-leg-reach);
     }
     & [data-d~='hleg2'] button,
     & [data-d~='wk1'] [data-d~='wk-person'] {
       position: relative;
     }
-    & [data-d~='hleg2'] button::before,
+    & [data-d~='hleg2'] button::before {
+      content: '';
+      position: absolute;
+      inset: calc(var(--dash-leg-reach) * -1) 0;
+    }
     & [data-d~='wk1'] [data-d~='wk-person']::before {
       content: '';
       position: absolute;
@@ -3798,11 +3820,11 @@
       inset: calc(var(--space-1) * -1) 0;
     }
     & [data-d~='hfigs'] {
-      padding-top: var(--space-2-5);
+      padding-top: var(--space-2);
     }
-    /* Four healths and Done this month as the legend draws them: five 40px rows, three rules and the Done row's own (208px). */
+    /* Four healths and Done this month as the legend draws them: five 40px rows, four rules and the Done row's 2px (206px). */
     & [data-d~='sk-legend'] {
-      min-height: calc((var(--space-7) + var(--space-3)) * 5 + var(--space-2));
+      min-height: calc(var(--space-10) * 5 + var(--space-1-5));
     }
     /* The skeleton in the phone hero's shape: its 88px ring, a head of two lines, figures of the figures' height (U1-H4). */
     & [data-d~='hero'][data-d~='sk-w'] [data-d~='sk-ring'] {
@@ -3818,12 +3840,15 @@
       min-height: calc(var(--space-10) + var(--stroke-focus) * 2);
     }
     & [data-d~='sk-figs'] {
-      height: calc(var(--space-4) * 2 + var(--space-6) + var(--space-2-5) + var(--space-hair));
+      height: calc(var(--space-4) * 2 + var(--space-6) + var(--space-2) * 2 + var(--space-hair));
       overflow: hidden;
     }
-    /* Two lines kept for the labels in every language, so the hero is one height and its skeleton can match it. */
+    /*
+     * Two lines kept for the labels in every language, and the figure's 4px above them, so the hero is one height and its
+     * skeleton can match it.
+     */
     & [data-d~='hfigs'] {
-      grid-template-rows: minmax(calc(var(--space-4) * 2), auto) auto auto;
+      grid-template-rows: minmax(calc(var(--space-4) * 2 + var(--space-1)), auto) auto auto;
     }
     & [data-d~='hfig'] [data-d~='l'] {
       align-self: end;
@@ -3831,7 +3856,7 @@
     /* A label that takes two lines in Turkish still leaves the three figures on one line (the shared rows). */
     & [data-d~='hfig'] {
       row-gap: 0;
-      padding: 0 0 0 var(--space-3);
+      padding: var(--space-1) 0 var(--space-1) var(--space-3);
     }
     & [data-d~='hfig'] [data-d~='v'] {
       font-size: var(--text-page-title-narrow-size);
@@ -3842,9 +3867,21 @@
       font-size: var(--text-fine-size);
       line-height: var(--space-4);
     }
-    & [data-d~='hfig'] [data-d~='s'],
-    & [data-d~='hero-foot'] {
+    & [data-d~='hfig'] [data-d~='s'] {
       display: none;
+    }
+    & [data-d~='hero-foot'] {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-1-5);
+      font-size: var(--text-fine-size);
+      line-height: var(--space-4);
+      color: var(--ink-tertiary);
+    }
+    & [data-d~='hero-foot'] svg {
+      flex: none;
+      color: var(--ink-faint);
     }
     & [data-d~='ph-note'] {
       display: flex;

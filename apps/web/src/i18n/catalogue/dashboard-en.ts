@@ -488,6 +488,10 @@ export const dashboardEn = {
   'projects.dashboard.hero.noHistory':
     'No history yet, so nothing here is compared with last week.',
   'projects.dashboard.hero.noHistoryShort': 'No history yet: nothing is compared with last week.',
+  'projects.dashboard.hero.note': 'No history yet, nothing compared with last week',
+  'projects.dashboard.hero.noteShort': 'No history yet',
+  'projects.dashboard.hero.noteTip':
+    'Nothing on this card is compared with last week until the daily record has a week behind it.',
   'projects.dashboard.fig.today': 'Today',
   'projects.dashboard.fig.todayUnit': 'due today',
   'projects.dashboard.att.overdueSince': 'overdue since {date}',

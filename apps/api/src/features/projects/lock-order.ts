@@ -12,6 +12,9 @@
  *    "Those that hold no others before the stages" was this rule for two levels;
  * 4. rows that hang off an item — comments, followers, and later links, time entries and timers — after the items they hang
  *    off, by id. They are never locked on their own but by the statement that writes them, after the item rows above.
+ * 5. a project's recorded week (`events.ts`, D-375): a transaction-level advisory lock on the project, taken last of all, after
+ *    every row the write holds, by a write that records what it did to the project's health or dates, and by the daily date
+ *    check, which holds no row. It is never held while a row is asked for, so nothing waits on it in a circle.
  *
  * A reorder (design §6.28, `rank.ts`) holds the project's row for no key update while it reads its neighbours, taken at level 2
  * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,

@@ -54,6 +54,7 @@ import { aRoom, type Room } from './testing/rooms';
 import { linkFile } from './testing/sent-files';
 import { aSession } from './testing/signed-in';
 import { aUniqueSlug } from './testing/users';
+import { checkDates } from './features/projects/events';
 import { aMemoryStore } from './testing/storage';
 
 afterAll(async () => {
@@ -1331,6 +1332,43 @@ const UNSEEDED_ERASURE: Readonly<Record<Table, string>> = {};
  * Tables decided `anonymised` whose row the erasure must leave: a row that names the person, counted by the column
  * that names them, which the soft deletion keeps pointing at the same (anonymised) account.
  */
+/** A project of the world's and one recorded line of it, at `at`. */
+const anEvent = async (
+  db: Transaction,
+  world: World,
+  id: string,
+  at: Date,
+  actorId: string | null,
+): Promise<void> => {
+  const project = anId();
+  await db
+    .insertInto('projects')
+    .values({
+      id: project,
+      workspace_id: world.workspaceId,
+      name: 'recorded',
+      key: `R${id
+        .slice(-4)
+        .toUpperCase()
+        .replaceAll(/[^A-Z0-9]/g, 'X')}`,
+    })
+    .execute();
+  await db
+    .insertInto('project_events')
+    .values({
+      id,
+      workspace_id: world.workspaceId,
+      project_id: project,
+      occurred_at: at,
+      kind: 'archived',
+      actor_id: actorId,
+    })
+    .execute();
+};
+
+/** Past the thirteen months a project's recorded line is kept (D-375): the expired row's moment, moved back past them. */
+const PAST_THE_RECORD_MS = 400 * DAY_MS;
+
 const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
   workspace_admission_controls: provisioningProbe('workspace_admission_controls', 'user_id'),
   workspace_access_policies: by(
@@ -1507,6 +1545,10 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
         created_by: world.adaId,
       })
       .execute();
+  }),
+  // A project's recorded change names who made it, and stays under the anonymised account (D-375).
+  project_events: by('project_events', 'actor_id', adas, async (db, world) => {
+    await anEvent(db, world, anId(), NOW, world.adaId);
   }),
   project_templates: by('project_templates', 'created_by', adas, async (db, world) => {
     await db
@@ -1777,6 +1819,15 @@ const SWEEPS = {
   'sweep:email-sign-ins': async (db: Transaction) => {
     await sweepEmailSignIns({ database: db, clock });
   },
+  // The projects module's daily date check sweeps its recorded lines past thirteen months (D-375), workspace by workspace.
+  'worker:date-check': async (db: Transaction) => {
+    const recorded = await db
+      .selectFrom('project_events')
+      .select('workspace_id')
+      .distinct()
+      .execute();
+    for (const { workspace_id } of recorded) await checkDates(db, clock, workspace_id);
+  },
   'sweep:inbox': async (db: Transaction) => {
     await sweepInbox({ database: db, clock });
   },
@@ -1870,6 +1921,15 @@ const marked = (
 
 /** Tables decided `window` or `swept`: a row seeded as `EXPIRED` and one as `KEPT`, by the same code. */
 const RETENTION_PROBES: Readonly<Record<Table, RetentionProbe>> = {
+  project_events: {
+    job: 'worker:date-check',
+    seed: async (db, world, row) => {
+      // The expired row past the record's thirteen months, the kept one an hour old.
+      const at = row === EXPIRED ? new Date(row.at.getTime() - PAST_THE_RECORD_MS) : row.at;
+      await anEvent(db, world, row.id, at, null);
+    },
+    rows: async (db, row) => await countWhere(db, 'project_events', 'id', row.id),
+  },
   workspace_access_policy_tests: marked(
     'sweep:email-sign-ins',
     'workspace_access_policy_tests',

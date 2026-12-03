@@ -1,0 +1,334 @@
+/**
+ * A project's recorded week on a real database (dashboard v1.7 §1.2, D-375): a change writes its line in its own transaction,
+ * against the health last recorded; the daily date check writes what the calendar moved, once a day, judged on the day of the
+ * project's lead's profile zone; and the week is read over HTTP with a validator of its own.
+ *
+ * @needs-modules projects
+ */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { Value } from '@sinclair/typebox/value';
+import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { ProjectEventPage, type ProjectDetail, type WorkItem } from '@purlay/types';
+import { composition } from '../../../composition';
+import { createApp } from '../../../ingress/http/app';
+import { NOW, aMovableClock, testDependencies } from '../../../testing/doubles';
+import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { aUniqueSlug } from '../../../testing/users';
+import { checkDates } from '../events';
+
+afterAll(async () => {
+  await closeIntegrationDatabase();
+});
+
+const DAY_MS = 86_400_000;
+
+interface World {
+  readonly db: Executor;
+  readonly clock: ReturnType<typeof aMovableClock>;
+  readonly workspaceId: string;
+  readonly ada: SignedInUser;
+  readonly call: (
+    method: string,
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ) => Promise<{ readonly status: number; readonly body: unknown; readonly etag: string | null }>;
+}
+
+const aWorld = async (db: Executor, start: Date = NOW): Promise<World> => {
+  const clock = aMovableClock(start);
+  const ada = await aSignedInUser(db, clock, 'ada');
+  const workspace = await db
+    .insertInto('workspaces')
+    .values({ name: 'Events', slug: aUniqueSlug('ev') })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto('workspace_members')
+    .values({ workspace_id: workspace.id, user_id: ada.userId, role: 'owner' })
+    .execute();
+  const call: World['call'] = async (method, path, body, headers = {}) => {
+    clock.advance(5);
+    const app = createApp(testDependencies({ database: db, clock, composition }));
+    const response = await app.handle(
+      new Request(`https://purlay.test/api/workspaces/${workspace.id}${path}`, {
+        method,
+        headers: {
+          cookie: ada.cookie,
+          ...headers,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: text === '' ? null : (JSON.parse(text) as unknown),
+      etag: response.headers.get('etag'),
+    };
+  };
+  return { db, clock, workspaceId: workspace.id, ada, call };
+};
+
+const aProject = async (
+  world: World,
+  extra: Record<string, unknown> = {},
+): Promise<ProjectDetail> => {
+  const made = await world.call('POST', '/projects', {
+    templateId: 'simple-list',
+    name: 'Kurulum',
+    ...extra,
+  });
+  expect(made.status).toBe(201);
+  return made.body as ProjectDetail;
+};
+
+const anItem = async (
+  world: World,
+  project: ProjectDetail,
+  extra: Record<string, unknown> = {},
+): Promise<WorkItem> => {
+  const made = await world.call('POST', '/work-items', {
+    title: 'Montaj',
+    projectId: project.id,
+    ...extra,
+  });
+  expect(made.status).toBe(201);
+  return made.body as WorkItem;
+};
+
+/** A recorded line as the tests compare it: its dates as days. */
+interface Line {
+  readonly kind: string;
+  readonly from_health: string | null;
+  readonly to_health: string | null;
+  readonly cause: string | null;
+  readonly cause_ref: string | null;
+  readonly actor_id: string | null;
+  readonly dedupe_key: string | null;
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
+const linesOf = async (
+  world: World,
+  projectId: string,
+): Promise<readonly Line[]> =>
+  await world.db
+    .selectFrom('project_events')
+    .select(['kind', 'from_health', 'to_health', 'cause', 'cause_ref', 'actor_id', 'dedupe_key'])
+    .select((builder) => [
+      builder.fn<string | null>('to_char', ['from_date', builder.val('YYYY-MM-DD')]).as('from'),
+      builder.fn<string | null>('to_char', ['to_date', builder.val('YYYY-MM-DD')]).as('to'),
+    ])
+    .where('project_id', '=', projectId)
+    .orderBy('occurred_at')
+    .orderBy('id')
+    .execute();
+
+const statusOf = (project: ProjectDetail, category: 'open' | 'done'): string => {
+  const status = project.statuses.find((each) => each.category === category);
+  if (status === undefined) throw new Error(`no ${category} status`);
+  return status.id;
+};
+
+describe('integration: a change writes its line in its own transaction', () => {
+  test('a due date moved, a miss, a late finish and a reopen, each once, by who made it; a first item is no news', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project);
+      // No work yet to on track is not news: nothing is written.
+      expect(await linesOf(world, project.id)).toEqual([]);
+
+      expect(
+        (await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-05' })).status,
+      ).toBe(200);
+      expect(
+        (await world.call('PATCH', `/work-items/${item.id}`, { status: statusOf(project, 'done') }))
+          .status,
+      ).toBe(200);
+      expect(
+        (await world.call('PATCH', `/work-items/${item.id}`, { status: statusOf(project, 'open') }))
+          .status,
+      ).toBe(200);
+      // A retitle moves nothing.
+      expect(
+        (await world.call('PATCH', `/work-items/${item.id}`, { title: 'Montaj 2' })).status,
+      ).toBe(200);
+
+      const by = { actor_id: world.ada.userId, dedupe_key: null };
+      expect(await linesOf(world, project.id)).toEqual([
+        {
+          kind: 'due_moved',
+          from_health: null,
+          to_health: null,
+          cause: null,
+          cause_ref: null,
+          from: null,
+          to: '2026-09-05',
+          ...by,
+        },
+        {
+          kind: 'health_changed',
+          from_health: 'on_track',
+          to_health: 'late',
+          cause: 'project_overdue',
+          cause_ref: null,
+          from: null,
+          to: null,
+          ...by,
+        },
+        {
+          kind: 'finished',
+          from_health: 'late',
+          to_health: 'done',
+          cause: 'items_done',
+          cause_ref: item.id,
+          from: null,
+          to: '2026-09-05',
+          ...by,
+        },
+        {
+          kind: 'reopened',
+          from_health: 'done',
+          to_health: 'late',
+          cause: 'item_reopened',
+          cause_ref: item.id,
+          from: null,
+          to: null,
+          ...by,
+        },
+      ]);
+    });
+  });
+
+  test('an archive and a restore are recorded, and an archived project records no health', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      await anItem(world, project, { dueOn: '2026-09-01' });
+      expect(
+        (await world.call('PATCH', `/projects/${project.id}`, { archived: true })).status,
+      ).toBe(200);
+      expect(
+        (await world.call('PATCH', `/projects/${project.id}`, { archived: false })).status,
+      ).toBe(200);
+      expect((await linesOf(world, project.id)).map((line) => line.kind)).toEqual([
+        'health_changed',
+        'archived',
+        'restored',
+      ]);
+    });
+  });
+});
+
+describe('integration: the daily date check', () => {
+  test('writes what the calendar moved, with no actor and one line a day, naming the overdue item', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project, { dueOn: '2026-09-09' });
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
+
+      world.clock.advance(DAY_MS);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(1);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
+      expect(await linesOf(world, project.id)).toEqual([
+        {
+          kind: 'health_changed',
+          from_health: 'on_track',
+          to_health: 'at_risk',
+          cause: 'item_overdue',
+          cause_ref: item.id,
+          actor_id: null,
+          dedupe_key: `${project.id}:date_check:2026-09-10`,
+          from: null,
+          to: null,
+        },
+      ]);
+    });
+  });
+
+  test('judges the day in the lead’s profile zone: two minutes before Auckland’s midnight nothing, just after it the miss', async () => {
+    await withRollback(async (db) => {
+      // 11:58 UTC is 23:58 on Sep 9 in Auckland (NZST, UTC+12).
+      const world = await aWorld(db, new Date('2026-09-09T11:58:00.000Z'));
+      await db
+        .updateTable('users')
+        .set({ time_zone: 'Pacific/Auckland' })
+        .where('id', '=', world.ada.userId)
+        .execute();
+      const led = await aProject(world, { leadId: world.ada.userId });
+      const unled = await aProject(world, { name: 'Sahipsiz' });
+      await anItem(world, led, { dueOn: '2026-09-09' });
+      await anItem(world, unled, { dueOn: '2026-09-09' });
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
+
+      world.clock.advance(3 * 60_000);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(1);
+      expect((await linesOf(world, led.id)).map((line) => line.dedupe_key)).toEqual([
+        `${led.id}:date_check:2026-09-10`,
+      ]);
+      // Without a lead the day is UTC's, still Sep 9: nothing is overdue there yet.
+      expect(await linesOf(world, unled.id)).toEqual([]);
+    });
+  });
+});
+
+describe('integration: the week over HTTP', () => {
+  test('the week’s lines newest first, with its projects, its people and when recording began; 304 until a line is added', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      await anItem(world, project);
+      await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-05' });
+      const path = '/project-events?today=2026-09-09&zone=Europe%2FIstanbul';
+      const read = await world.call('GET', path);
+      expect(read.status).toBe(200);
+      expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
+      const page = read.body as ProjectEventPage;
+      expect(page.events.map((line) => line.kind)).toEqual(['health_changed', 'due_moved']);
+      expect(page.events[0]).toMatchObject({
+        projectId: project.id,
+        fromHealth: 'on_track',
+        toHealth: 'late',
+        cause: 'project_overdue',
+        actorId: world.ada.userId,
+      });
+      expect(page.projects).toEqual([
+        {
+          id: project.id,
+          name: 'Kurulum',
+          key: project.key,
+          leadId: project.leadId,
+          templateName: project.templateName,
+          archived: false,
+        },
+      ]);
+      expect(page.people.map((one) => one.id)).toEqual([world.ada.userId]);
+      expect(page.nextCursor).toBeNull();
+      expect(read.etag).toMatch(/^W\/"[0-9a-f]{32}"$/);
+
+      const again = await world.call('GET', path, undefined, { 'if-none-match': read.etag ?? '' });
+      expect(again.status).toBe(304);
+      await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-20' });
+      const after = await world.call('GET', path, undefined, { 'if-none-match': read.etag ?? '' });
+      expect(after.status).toBe(200);
+      expect(after.etag).not.toBe(read.etag);
+    });
+  });
+
+  test('a zone that is not one, and a today too far from the server’s, are 400', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      expect(
+        (await world.call('GET', '/project-events?today=2026-09-09&zone=Mars%2FBase')).status,
+      ).toBe(400);
+      expect((await world.call('GET', '/project-events?today=2026-09-20&zone=UTC')).status).toBe(
+        400,
+      );
+    });
+  });
+});

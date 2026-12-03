@@ -40,6 +40,7 @@ import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
 import { whoReachTheItem } from './followers';
+import { recordArchive, recordProjectChange, watchProject } from './events';
 import { lockItems, lockWorkspace } from './lock-order';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import {
@@ -552,6 +553,11 @@ export const updateProject = async (
   }
   // An archived project changes only by its restore (D-371): archived again, it keeps what it holds.
   if (wasArchived && input.archived !== false) throw projectArchived();
+  // A moved due date may move its health: what it was is read before the change (`events.ts`).
+  const watch =
+    'due_on' in changes && !wasArchived
+      ? await watchProject(transaction, clock, context.workspaceId, before.id)
+      : null;
   const row = await transaction
     .updateTable('projects')
     .set({ ...changes, updated_at: now })
@@ -594,10 +600,25 @@ export const updateProject = async (
       audit(context, 'project.key_changed', row.id, { from: before.key, to: row.key }),
     );
   }
-  return {
-    project: await detailOf(transaction, row),
-    told: await tellLeadOfDue(transaction, inbox, context, before, row),
-  };
+  const project = await detailOf(transaction, row);
+  const told = await tellLeadOfDue(transaction, inbox, context, before, row);
+  // Last, after every row the change holds (`events.ts`): the archive, or the moved date and what it did to the health.
+  if (isArchived !== wasArchived)
+    await recordArchive(
+      transaction,
+      clock,
+      context.userId,
+      context.workspaceId,
+      row.id,
+      isArchived ? 'archived' : 'restored',
+    );
+  if (!isArchived)
+    await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
+      kind: 'project_due',
+      from: dayOf(before.due_on),
+      to: dayOf(row.due_on),
+    });
+  return { project, told };
 };
 
 /**

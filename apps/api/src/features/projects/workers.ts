@@ -1,5 +1,6 @@
 /**
- * The background loops projects runs inside the API process (`MODULES.md` §9): none. A loop is added here as
+ * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375). A loop
+ * is added here as
  * `{ name, intervalMs, work }`; it runs in the module's share and is cut off at its `workerDeadline`.
  *
  * The module is a grant, so a loop that acts for workspaces is written per workspace: the framework walks the workspaces the
@@ -19,6 +20,23 @@
  * that transaction as this module, and the notice is announced after the commit. A fact consumer is handed the same `seam` as its
  * fourth argument.
  */
-import type { ModuleWorker } from '../../modules/workers/module-workers';
+import { perWorkspaceWorker, type ModuleWorker } from '../../modules/workers/module-workers';
+import { checkDates } from './events';
 
-export const projectsWorkers: readonly ModuleWorker[] = [];
+/**
+ * How often the date check looks: a project's day turns at its own midnight, so the check runs through the day and writes a
+ * line once a project's day has moved its health; a quarter of an hour is the longest a line waits after midnight.
+ */
+const DATE_CHECK_INTERVAL_MS = 15 * 60_000;
+
+export const projectsWorkers: readonly ModuleWorker[] = [
+  {
+    name: 'check:dates',
+    intervalMs: DATE_CHECK_INTERVAL_MS,
+    work: perWorkspaceWorker(async (workspace, { clock, inWorkspace }) => {
+      await inWorkspace(workspace, async (transaction) => {
+        await checkDates(transaction, clock, workspace.workspaceId);
+      });
+    }),
+  },
+];

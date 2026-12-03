@@ -30,7 +30,7 @@ export type DashboardAnswer =
 
 export const DASHBOARD_CACHE_CONTROL = 'private, no-cache';
 
-const parseZone = (raw: string): string => {
+export const parseZone = (raw: string): string => {
   if (isTimeZone(raw)) return raw;
   throw new AppError({
     code: 'VALIDATION_FAILED',

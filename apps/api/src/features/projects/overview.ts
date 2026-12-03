@@ -84,6 +84,7 @@ const emptyTally = (): Tally => ({
 const tallies = async (
   executor: ProjectsDb,
   workspaceId: string,
+  projectId?: string,
 ): Promise<ReadonlyMap<string, Tally>> => {
   const counted = await executor
     .selectFrom('work_items')
@@ -98,6 +99,9 @@ const tallies = async (
       builder.fn.max('work_items.completed_at').as('lastCompletedAt'),
     ])
     .where('work_items.workspace_id', '=', workspaceId)
+    .$if(projectId !== undefined, (query) =>
+      query.where('work_items.project_id', '=', projectId ?? ''),
+    )
     .where('projects.archived_at', 'is', null)
     .groupBy([
       'work_items.project_id',
@@ -120,6 +124,7 @@ const tallies = async (
       'stage.created_at',
     ])
     .where('stage.workspace_id', '=', workspaceId)
+    .$if(projectId !== undefined, (query) => query.where('stage.project_id', '=', projectId ?? ''))
     .where('stage.state', '=', 'open')
     .where('project_types.contains', '=', true)
     .where('projects.archived_at', 'is', null)
@@ -135,6 +140,7 @@ const tallies = async (
       builder.fn.countAll<string>().as('count'),
     ])
     .where('item.workspace_id', '=', workspaceId)
+    .$if(projectId !== undefined, (query) => query.where('item.project_id', '=', projectId ?? ''))
     .where('item.state', '=', 'open')
     .groupBy((builder) => builder.fn.coalesce('parent.parent_id', 'item.parent_id'))
     .execute();
@@ -146,6 +152,9 @@ const tallies = async (
     .distinctOn('work_items.project_id')
     .select(['work_items.project_id as projectId', 'work_items.title', 'work_items.due_on'])
     .where('work_items.workspace_id', '=', workspaceId)
+    .$if(projectId !== undefined, (query) =>
+      query.where('work_items.project_id', '=', projectId ?? ''),
+    )
     .where('work_items.state', '=', 'open')
     .where('work_items.due_on', 'is not', null)
     .where('project_types.contains', '=', false)
@@ -195,6 +204,36 @@ const tallies = async (
     });
   }
   return byProject;
+};
+
+/**
+ * What `projectHealth` reads of one project in use, by the same statements as the overview's, narrowed to it: the one rule a
+ * recorded change and the overview both read (`events.ts`).
+ */
+export const projectFactsOf = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  project: { readonly id: string; readonly due_on: Date | null },
+): Promise<ProjectFacts> => ({
+  dueOn: dayOf(project.due_on),
+  ...((await tallies(executor, workspaceId, project.id)).get(project.id) ?? emptyTally()),
+});
+
+/**
+ * Every active project's facts in a workspace, by the overview's statements, for the daily date check (`events.ts`).
+ */
+export const workspaceFactsOf = async (
+  executor: ProjectsDb,
+  workspaceId: string,
+  projects: readonly { readonly id: string; readonly due_on: Date | null }[],
+): Promise<ReadonlyMap<string, ProjectFacts>> => {
+  const byProject = await tallies(executor, workspaceId);
+  return new Map(
+    projects.map((project) => [
+      project.id,
+      { dueOn: dayOf(project.due_on), ...(byProject.get(project.id) ?? emptyTally()) },
+    ]),
+  );
 };
 
 /**
@@ -286,11 +325,11 @@ export const overviewOf = async (
     .where('workspace_id', '=', context.workspaceId)
     .execute();
   const projects = every.filter((project) => project.archived_at === null);
-  const byProject = await tallies(executor, context.workspaceId);
+  const factsByProject = await workspaceFactsOf(executor, context.workspaceId, projects);
   const rows = projects.map((project): OverviewRow => {
-    const facts: ProjectFacts = {
+    const facts = factsByProject.get(project.id) ?? {
       dueOn: dayOf(project.due_on),
-      ...(byProject.get(project.id) ?? emptyTally()),
+      ...emptyTally(),
     };
     const health = projectHealth(facts, today);
     return {

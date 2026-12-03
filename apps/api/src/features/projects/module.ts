@@ -102,6 +102,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
     'work_item_followers',
     'work_item_comments',
     'work_items',
+    'project_events',
     'project_statuses',
     'project_types',
     'projects',
@@ -130,6 +131,7 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/project-overview',
       '/api/workspaces/:workspaceId/project-dashboard',
       '/api/workspaces/:workspaceId/project-dashboard/items',
+      '/api/workspaces/:workspaceId/project-events',
     ],
     jobs: [],
     permissions: [

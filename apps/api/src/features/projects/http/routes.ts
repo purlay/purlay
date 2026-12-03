@@ -26,6 +26,7 @@ import {
   getProjectDashboard,
   getProjectDashboardItems,
 } from './dashboard';
+import { getProjectEvents } from './events';
 import { getProjectOverview } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
 import {
@@ -180,4 +181,11 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/project-dashboard/items',
       async ({ request, params }) =>
         await getProjectDashboardItems(context, request, params.workspaceId),
-    );
+    )
+    .get('/api/workspaces/:workspaceId/project-events', async ({ request, params, set }) => {
+      const answer = await getProjectEvents(context, request, params.workspaceId);
+      set.headers.etag = answer.etag;
+      set.headers['cache-control'] = DASHBOARD_CACHE_CONTROL;
+      set.status = answer.status;
+      return answer.status === 304 ? null : answer.body;
+    });

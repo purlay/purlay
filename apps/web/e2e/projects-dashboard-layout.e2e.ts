@@ -1269,6 +1269,8 @@ const tableLineOf = (
   readonly tabsBottom: number;
   readonly headTop: number;
   readonly wide: boolean;
+  /** What reaches past the scroller's right edge, outside a box that clips it: named in the failure. */
+  readonly past: readonly string[];
 }> =>
   page.evaluate(() => {
     const line = document.querySelector('[data-d~="tline"]')?.getBoundingClientRect();
@@ -1277,11 +1279,27 @@ const tableLineOf = (
       ?.getBoundingClientRect();
     const head = document.querySelector('main thead')?.getBoundingClientRect();
     const main = document.querySelector('main .overflow-auto') ?? document.documentElement;
+    const wide = main.scrollWidth > main.clientWidth + 1;
+    const edge = main.getBoundingClientRect().right;
+    const clipped = (element: HTMLElement): boolean => {
+      for (let up = element.parentElement; up !== null && up !== main; up = up.parentElement)
+        if (getComputedStyle(up).overflowX !== 'visible') return true;
+      return false;
+    };
     return {
       line: line === undefined ? null : { top: line.top, height: line.height },
       tabsBottom: tabs?.bottom ?? 0,
       headTop: head?.top ?? 0,
-      wide: main.scrollWidth > main.clientWidth + 1,
+      wide,
+      past: wide
+        ? [...main.querySelectorAll<HTMLElement>('*')]
+            .filter((each) => each.getBoundingClientRect().right > edge + 1 && !clipped(each))
+            .slice(0, 6)
+            .map(
+              (each) =>
+                `${each.tagName.toLowerCase()}[${each.dataset['d'] ?? (each.getAttribute('class') ?? '').slice(0, 40)}] ${each.textContent.slice(0, 30)}`,
+            )
+        : [],
     };
   });
 
@@ -1385,7 +1403,7 @@ test.describe('the Table under the Dashboard’s head (v1.7 §3, §6)', () => {
         await page.setViewportSize(size);
         const where = `${state}, ${String(size.width)}`;
         const read = await tableLineOf(page);
-        expect(read.wide, `${where}: nothing past the page`).toBe(false);
+        expect(read.wide, `${where}: nothing past the page (${read.past.join(' | ')})`).toBe(false);
         if (size.width > 720) {
           expect(read.line?.height, `${where}: the line is 40 high`).toBe(40);
           // The tabs' line meets the filter line, and the header row starts under it.

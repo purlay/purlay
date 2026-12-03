@@ -10,6 +10,7 @@
  * A filter (lead, type, health) narrows the projects first; every widget then reads the same projects.
  */
 import {
+  AT_RISK_WINDOW_DAYS,
   addDays,
   mondayOf,
   type DashboardProject,
@@ -124,6 +125,8 @@ export interface HealthRing {
     readonly health: RingHealth;
     readonly count: number;
     readonly share: number;
+    /** Its share as a whole percent: the parts' percents add up to 100 (largest remainder), or are all 0 with none active. */
+    readonly percent: number;
   }[];
   /** Done projects, said beside the ring, never one of its parts. */
   readonly done: number;
@@ -133,15 +136,85 @@ export interface HealthRing {
 export const healthRing = (rows: readonly DashRow[]): HealthRing => {
   const counts = healthCounts(rows);
   const active = rows.length - counts.done;
+  const percents = wholePercents(RING_HEALTHS.map((health) => counts[health]));
   return {
     active,
-    parts: RING_HEALTHS.map((health) => ({
+    parts: RING_HEALTHS.map((health, index) => ({
       health,
       count: counts[health],
       share: active === 0 ? 0 : counts[health] / active,
+      percent: percents[index] ?? 0,
     })),
     done: counts.done,
   };
+};
+
+/**
+ * Whole percents of a total that always add up to 100 (spec v1.6): each part's floor, then the points left over to the parts
+ * with the largest remainders, first of equals first; never to a part that is zero.
+ */
+const wholePercents = (counts: readonly number[]): readonly number[] => {
+  const total = counts.reduce((all, each) => all + each, 0);
+  if (total === 0) return counts.map(() => 0);
+  const raw = counts.map((count) => (count * 100) / total);
+  const out = raw.map(Math.floor);
+  let rest = 100 - out.reduce((all, each) => all + each, 0);
+  const byRemainder = raw
+    .map((value, index) => ({ index, remainder: value % 1 }))
+    .toSorted((a, b) => b.remainder - a.remainder);
+  for (const { index } of byRemainder) {
+    if (rest === 0) break;
+    if ((counts[index] ?? 0) === 0) continue;
+    out[index] = (out[index] ?? 0) + 1;
+    rest -= 1;
+  }
+  return out;
+};
+
+/** What Needs attention's number column says: always days (spec v1.6), and a zero is said as today. */
+export interface AttentionFigure {
+  readonly n: number;
+  /** Days late (a stage or the project), days since the oldest overdue item, days left; `today` for a date due today. */
+  readonly unit: 'late' | 'overdue' | 'left' | 'today';
+}
+
+export const attentionFigure = (row: OverviewRow, today: string): AttentionFigure | null => {
+  if (row.health === 'late' && row.daysOver !== null && row.daysOver > 0)
+    return { n: row.daysOver, unit: 'late' };
+  const reason = row.reason;
+  if (reason?.code === 'items_overdue') return { n: daysFrom(reason.date, today), unit: 'overdue' };
+  if (reason?.code === 'stage_due_soon' || reason?.code === 'project_due_soon')
+    return reason.days === 0 ? { n: 0, unit: 'today' } : { n: reason.days, unit: 'left' };
+  if (row.daysOver !== null && row.daysOver < 0) return { n: -row.daysOver, unit: 'left' };
+  return null;
+};
+
+/** Open tasks due from today through the `days` days that start with it: the hero's "Due in the next 7 days". */
+export const dueWithin = (rows: readonly DashRow[], today: string, days: number): number => {
+  const last = addDays(today, days - 1);
+  return sum(rows, ({ counts }) =>
+    sum(
+      counts.due.filter((each) => each.day >= today && each.day <= last),
+      (each) => each.count,
+    ),
+  );
+};
+
+/**
+ * The head's count (spec v1.6 "3 of 18 active projects, late only"): the projects the filters show, out of every active
+ * project in the workspace. A health filter counts that health, Done among them.
+ */
+export const headCounts = (
+  rows: readonly DashRow[],
+  filters: DashboardFilters,
+): { readonly shown: number; readonly all: number } => {
+  const all = rows.filter(({ row }) => row.health !== 'done').length;
+  const inScope = scoped(rows, filters);
+  const shown =
+    filters.health === null
+      ? inScope.filter(({ row }) => row.health !== 'done').length
+      : inScope.filter(({ row }) => groupOf(row) === filters.health).length;
+  return { shown, all };
 };
 
 /** What a drill list lists: a kind and the one value it needs. */
@@ -241,7 +314,7 @@ export interface BurnPoint {
 
 export interface BurnUp {
   readonly points: readonly BurnPoint[];
-  /** Tasks a week over the last four weeks, whatever the range drawn. */
+  /** Tasks a week: the median of the last six weeks, whatever the range drawn (spec v1.6). */
   readonly pace: number;
   /** The day the projection runs to: the end of the quarter, or of the next when this one ends within a week. */
   readonly horizon: string;
@@ -250,26 +323,45 @@ export interface BurnUp {
    * burst (an import, a bulk close) is not a pace, and a projection from it could not be quoted.
    */
   readonly projected: number | null;
+  /** The week that holds more than half of the six weeks' finished work, and its share; `null` when none does. */
+  readonly burst: { readonly week: string; readonly share: number } | null;
 }
 
-/** The weeks the pace is averaged over, fixed so the projection never moves with the range drawn. */
-export const PACE_WEEKS = 4;
+/** The weeks the pace is the median of, fixed so the projection never moves with the range drawn. */
+export const PACE_WEEKS = 6;
 /** One week holding more than this share of the window's finished work makes the pace a burst. */
 const BURST_SHARE = 0.5;
 
-/** Tasks finished in each of the last four weeks, oldest first: the last week is the one reviewed, today included. */
-const paceWeeks = (rows: readonly DashRow[], today: string): readonly number[] =>
+/** Tasks finished in each of the last six weeks, oldest first, with the day each starts: the last is the week reviewed. */
+const paceWeeks = (
+  rows: readonly DashRow[],
+  today: string,
+): readonly { readonly from: string; readonly count: number }[] =>
   Array.from({ length: PACE_WEEKS }, (_, index) => {
     const from = addDays(today, -7 * (PACE_WEEKS - index));
     // The last week runs to today's end, as the burn-up's last step does.
     const to = index === PACE_WEEKS - 1 ? addDays(today, 1) : addDays(from, 7);
-    return sum(rows, ({ counts }) =>
-      sum(
-        counts.finished.filter((each) => each.day >= from && each.day < to),
-        (each) => each.count,
+    return {
+      from,
+      count: sum(rows, ({ counts }) =>
+        sum(
+          counts.finished.filter((each) => each.day >= from && each.day < to),
+          (each) => each.count,
+        ),
       ),
-    );
+    };
   });
+
+/** The middle of the counts: the mean of the two middle ones for an even number, rounded. */
+const medianOf = (counts: readonly number[]): number => {
+  const sorted = counts.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const value =
+    sorted.length % 2 === 0
+      ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
+      : (sorted[middle] ?? 0);
+  return Math.round(value);
+};
 
 const QUARTER_ENDS = ['03-31', '06-30', '09-30', '12-31'] as const;
 
@@ -304,15 +396,23 @@ export const burnUp = (rows: readonly DashRow[], today: string, weeks: TrendWeek
     finished: index === 0 ? null : point.done - (stood[index - 1]?.done ?? point.done),
   }));
   const weekly = paceWeeks(rows, today);
-  const finished = sum(weekly, (each) => each);
-  const average = finished / PACE_WEEKS;
-  const burst = weekly.some((each) => each > finished * BURST_SHARE);
+  const finished = sum(weekly, (each) => each.count);
+  const pace = medianOf(weekly.map((each) => each.count));
+  const biggest = weekly.reduce<(typeof weekly)[number] | null>(
+    (best, each) => (best === null || each.count > best.count ? each : best),
+    null,
+  );
+  const burst =
+    biggest !== null && finished > 0 && biggest.count > finished * BURST_SHARE
+      ? { week: biggest.from, share: biggest.count / finished }
+      : null;
   const horizon = horizonOf(today);
   const last = points.at(-1) ?? { done: doneNow, scope: scopeNow };
-  const projected = burst
-    ? null
-    : Math.min(last.scope, Math.round(last.done + (average * daysFrom(today, horizon)) / 7));
-  return { points, pace: Math.round(average), horizon, projected };
+  const projected =
+    burst !== null || finished === 0
+      ? null
+      : Math.min(last.scope, Math.round(last.done + (pace * daysFrom(today, horizon)) / 7));
+  return { points, pace, horizon, projected, burst };
 };
 
 export interface HeatCell {
@@ -325,29 +425,60 @@ export interface HeatCell {
   readonly level: 0 | 1 | 2 | 3 | 4 | 5;
 }
 
-/** The calendar's six levels: 0, 1–2, 3–5, 6–8, 9–11, 12 and more (spec v1.5 §3). */
-export const heatLevel = (count: number): HeatCell['level'] =>
-  count === 0 ? 0 : count <= 2 ? 1 : count <= 5 ? 2 : count <= 8 ? 3 : count <= 11 ? 4 : 5;
+/** The upper edges of levels 1 to 4; level 5 is everything above the last. */
+export type HeatBins = readonly [number, number, number, number];
 
-/** Six weeks of days from the Monday of today's week, each with its open tasks due. */
+/** A window whose busiest day is at most this is drawn on the plain steps 1, 2, 3, 4. */
+const PLAIN_BINS_MAX = 5;
+
+/**
+ * Five steps on a log scale of the window's own busiest day (spec v1.6): a quiet window and a bulk week both use every shade,
+ * and only the days near the peak reach the darkest. Each edge is at least one above the one before.
+ */
+export const heatBins = (counts: readonly number[]): HeatBins => {
+  const max = Math.max(0, ...counts);
+  if (max <= PLAIN_BINS_MAX) return [1, 2, 3, 4];
+  const edges = [1, 2, 3, 4].map((step) => Math.floor(max ** (step / 5)));
+  for (let index = 0; index < edges.length; index++)
+    edges[index] = Math.max(edges[index] ?? 0, index === 0 ? 1 : (edges[index - 1] ?? 0) + 1);
+  return [edges[0] ?? 1, edges[1] ?? 2, edges[2] ?? 3, edges[3] ?? 4];
+};
+
+export const heatLevel = (count: number, bins: HeatBins): HeatCell['level'] =>
+  count === 0
+    ? 0
+    : count <= bins[0]
+      ? 1
+      : count <= bins[1]
+        ? 2
+        : count <= bins[2]
+          ? 3
+          : count <= bins[3]
+            ? 4
+            : 5;
+
+/** Six weeks of days from the Monday of today's week, each with its open tasks due, shaded on the window's own scale. */
 export const heatCells = (rows: readonly DashRow[], today: string): readonly HeatCell[] => {
   const byDay = new Map<string, number>();
   for (const { counts } of rows)
     for (const each of counts.due) byDay.set(each.day, (byDay.get(each.day) ?? 0) + each.count);
   const monday = mondayOf(today);
-  return Array.from({ length: 42 }, (_, index): HeatCell => {
+  const days = Array.from({ length: 42 }, (_, index) => {
     const day = addDays(monday, index);
     const past = day < today;
-    const count = past ? 0 : (byDay.get(day) ?? 0);
-    return {
+    return { day, index, past, count: past ? 0 : (byDay.get(day) ?? 0) };
+  });
+  const bins = heatBins(days.map((each) => each.count));
+  return days.map(
+    ({ day, index, past, count }): HeatCell => ({
       day,
       past,
       today: day === today,
       weekend: index % 7 >= 5,
       count,
-      level: heatLevel(count),
-    };
-  });
+      level: heatLevel(count, bins),
+    }),
+  );
 };
 
 /** The busiest day ahead, the first of equals; `null` when nothing is due. */
@@ -465,18 +596,31 @@ export const dueEvents = (
   );
 };
 
-type MoveKind = 'late' | 'done';
+type MoveKind = 'late' | 'at_risk' | 'done';
 
 export interface HealthMove {
   readonly projectId: string;
   readonly kind: MoveKind;
-  /** The day it happened: the day after the date that made it late, or the day it finished. */
+  /**
+   * The day it happened: the day after the date that made it late; for at risk the day after its oldest overdue item's date,
+   * or the day its stage or project came within the at-risk window; the day it finished.
+   */
   readonly day: string;
 }
 
+/** The day a project's at-risk reason began, from its dates alone; `null` when the reason is not one dates can date. */
+const riskSince = (row: OverviewRow, today: string): string | null => {
+  const reason = row.reason;
+  if (reason?.code === 'items_overdue') return addDays(reason.date, 1);
+  if (reason?.code === 'stage_due_soon' || reason?.code === 'project_due_soon')
+    return addDays(today, reason.days - AT_RISK_WINDOW_DAYS);
+  return null;
+};
+
 /**
  * What changed this week that the dates can show (G0b: no daily snapshot): projects that became late since `since` (the date
- * that made them late is within the week) and projects finished since `since`. Moves into and out of At risk need history.
+ * that made them late is within the week), that became at risk since (spec v1.6: the reason's own date says when), and
+ * projects finished since `since`. Moves back to On track need history.
  */
 export const healthMoves = (
   rows: readonly DashRow[],
@@ -490,6 +634,12 @@ export const healthMoves = (
         const became = addDays(row.date, 1);
         return became >= since && became <= today
           ? [{ projectId: row.projectId, kind: 'late', day: became }]
+          : [];
+      }
+      if (row.health === 'at_risk') {
+        const became = riskSince(row, today);
+        return became !== null && became >= since && became <= today
+          ? [{ projectId: row.projectId, kind: 'at_risk', day: became }]
           : [];
       }
       if (row.health === 'done' && row.finishedAt !== null) {

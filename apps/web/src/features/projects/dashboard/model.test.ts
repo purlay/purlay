@@ -10,9 +10,13 @@ import {
   finishedSince,
   groupOf,
   healthMoves,
+  heatBins,
   heatCells,
   heatLevel,
+  headCounts,
   horizonOf,
+  attentionFigure,
+  dueWithin,
   joinRows,
   kpis,
   narrowed,
@@ -320,11 +324,12 @@ describe('the numbers agree', () => {
     // At the start of Nov 10: the one finished that day is not yet done.
     expect(burn.points[0]).toMatchObject({ done: 11, finished: null });
     expect(burn.points[1]?.finished).toBe(1);
-    // The pace is the last four weeks' whatever the range drawn: 0 + 1 + 0 + 6 finished, a week.
-    expect(burn.pace).toBe(Math.round(7 / 4));
+    // The pace is the median of the last six weeks whatever the range drawn: 0, 0, 0, 1, 0, 6 finished.
+    expect(burn.pace).toBe(0);
     expect(burn.horizon).toBe('2026-12-31');
-    // Six of the seven finished in one week: a burst, not a pace, so nothing is projected.
+    // Six of the seven finished in one week: a burst, not a pace, so nothing is projected, and the sentence names the week.
     expect(burn.projected).toBeNull();
+    expect(burn.burst).toEqual({ week: '2026-11-24', share: 6 / 7 });
   });
 
   test('the pace does not change with the range drawn, and is projected when no week dominates', () => {
@@ -347,12 +352,14 @@ describe('the numbers agree', () => {
       },
     );
     const paces = ([4, 8, 12] as const).map((weeks) => burnUp(steady, TODAY, weeks));
-    expect(paces.map((burn) => burn.pace)).toEqual([3, 3, 3]);
+    // Six weeks: 0, 0, 3, 2, 3, 2 finished; their median is 2 (spec v1.6: the median, never moved by one big week).
+    expect(paces.map((burn) => burn.pace)).toEqual([2, 2, 2]);
     expect(paces.map((burn) => burn.projected)).toEqual([
-      Math.round(40 + (2.5 * 30) / 7),
-      Math.round(40 + (2.5 * 30) / 7),
-      Math.round(40 + (2.5 * 30) / 7),
+      Math.round(40 + (2 * 30) / 7),
+      Math.round(40 + (2 * 30) / 7),
+      Math.round(40 + (2 * 30) / 7),
     ]);
+    expect(paces.map((burn) => burn.burst)).toEqual([null, null, null]);
   });
 
   test('the horizon is the quarter’s end, or the next when this one ends within a week', () => {
@@ -390,17 +397,30 @@ describe('the due calendar', () => {
     const cells = heatCells(JOINED, TODAY);
     expect(cells).toHaveLength(42);
     expect(cells[0]).toMatchObject({ day: '2026-11-30', past: true, count: 0 });
-    expect(cells[1]).toMatchObject({ day: '2026-12-01', today: true, count: 2, level: 1 });
-    expect(cells[4]).toMatchObject({ day: '2026-12-04', count: 4, level: 2 });
+    // The window's busiest day holds 9, so the bins are 1, 2, 3, 5 (a log scale of its own maximum).
+    expect(cells[1]).toMatchObject({ day: '2026-12-01', today: true, count: 2, level: 2 });
+    expect(cells[4]).toMatchObject({ day: '2026-12-04', count: 4, level: 4 });
     expect(cells[5]?.weekend).toBe(true);
     expect(cells.at(-1)?.day).toBe('2027-01-10');
     expect(busiestDay(cells)?.day).toBe('2026-12-12');
   });
 
-  test('levels at their edges', () => {
-    expect([0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 40].map(heatLevel)).toEqual([
-      0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5,
+  test('bins scale to the window’s own busiest day, so a quiet window and a bulk week both use every shade', () => {
+    expect(heatBins([0, 1, 3, 5])).toEqual([1, 2, 3, 4]);
+    expect(heatBins([0, 9])).toEqual([1, 2, 3, 5]);
+    // The design's one bulk week: only the days near its peak reach the darkest step.
+    const bulk = [
+      1, 1, 2, 1, 2, 26, 48, 53, 53, 57, 59, 57, 30, 8, 2, 0, 1, 0, 3, 1, 0, 2, 0, 1, 4, 0, 0, 1, 2, 0, 0,
+      0, 1, 0, 0, 2, 1, 0, 0, 1, 0,
+    ];
+    const bins = heatBins(bulk);
+    expect(bins).toEqual([2, 5, 11, 26]);
+    expect(bulk.filter((count) => heatLevel(count, bins) === 5)).toHaveLength(7);
+    expect([0, 1, 2, 3, 5, 6, 11, 12, 26, 27].map((count) => heatLevel(count, bins))).toEqual([
+      0, 1, 1, 2, 2, 3, 3, 4, 4, 5,
     ]);
+    // Bins always rise, even when the scale would repeat a step.
+    expect(heatBins([7])).toEqual([1, 2, 3, 4]);
   });
 });
 
@@ -416,10 +436,28 @@ describe('dates and changes', () => {
   });
 
   test('moves the dates show: became late within the week, finished within the week', () => {
+    // Ofis's stage, due in 3 days, came within the 7-day window on Nov 27 (spec v1.6: at-risk moves the dates explain).
     expect(healthMoves(JOINED, TODAY, SINCE, dayOf)).toEqual([
       { projectId: 'anf', kind: 'late', day: '2026-12-01' },
       { projectId: 'kim', kind: 'done', day: '2026-11-28' },
+      { projectId: 'ofs', kind: 'at_risk', day: '2026-11-27' },
     ]);
+    // An item overdue since Nov 26 put its project at risk the day after; one overdue since long before is not a move.
+    const overdue = (projectId: string, date: string) =>
+      row({
+        projectId,
+        health: 'at_risk',
+        reason: { code: 'items_overdue', count: 2, date, title: 'Sync' },
+        overdueItems: 2,
+      });
+    expect(
+      healthMoves(
+        joinRows([overdue('mob', '2026-11-26'), overdue('old', '2026-10-01')], undefined),
+        TODAY,
+        SINCE,
+        dayOf,
+      ),
+    ).toEqual([{ projectId: 'mob', kind: 'at_risk', day: '2026-11-27' }]);
   });
 
   test('stages closed since the week began', () => {
@@ -462,5 +500,73 @@ describe('plan checks and stages', () => {
     if (izm === undefined) throw new Error('no row');
     expect(currentStageOf(izm)).toMatchObject({ index: 1, of: 3 });
     expect(stageSegments(izm)).toEqual(['closed', 'current', 'to_come']);
+  });
+});
+
+describe('the v1.6 overview', () => {
+  const ring = (late: number, risk: number, on: number, empty: number) =>
+    joinRows(
+      [
+        ...Array.from({ length: late }, (_, index) =>
+          row({ projectId: `l${String(index)}`, health: 'late', daysOver: 2 }),
+        ),
+        ...Array.from({ length: risk }, (_, index) =>
+          row({ projectId: `r${String(index)}`, health: 'at_risk' }),
+        ),
+        ...Array.from({ length: on }, (_, index) => row({ projectId: `o${String(index)}` })),
+        ...Array.from({ length: empty }, (_, index) =>
+          row({ projectId: `e${String(index)}`, totalItems: 0 }),
+        ),
+      ],
+      undefined,
+    );
+
+  test('the legend’s shares are whole percents that always add up to 100 (largest remainder)', () => {
+    expect(healthRing(ring(3, 4, 9, 2)).parts.map((part) => part.percent)).toEqual([17, 22, 50, 11]);
+    expect(healthRing(ring(1, 1, 1, 0)).parts.map((part) => part.percent)).toEqual([34, 33, 33, 0]);
+    expect(healthRing([]).parts.map((part) => part.percent)).toEqual([0, 0, 0, 0]);
+  });
+
+  test('Needs attention’s number is always days: late, overdue since the oldest item, left; zero is today', () => {
+    const [izm, anf, ofs] = ROWS;
+    if (izm === undefined || anf === undefined || ofs === undefined) throw new Error('rows');
+    expect(attentionFigure(izm, TODAY)).toEqual({ n: 10, unit: 'late' });
+    expect(attentionFigure(anf, TODAY)).toEqual({ n: 1, unit: 'late' });
+    expect(attentionFigure(ofs, TODAY)).toEqual({ n: 3, unit: 'left' });
+    expect(
+      attentionFigure(
+        row({
+          projectId: 'env',
+          health: 'at_risk',
+          reason: { code: 'items_overdue', count: 3, date: '2026-11-26', title: 'Depo B' },
+        }),
+        TODAY,
+      ),
+    ).toEqual({ n: 5, unit: 'overdue' });
+    expect(
+      attentionFigure(
+        row({
+          projectId: 'soon',
+          health: 'at_risk',
+          reason: { code: 'project_due_soon', days: 0, open: 4 },
+        }),
+        TODAY,
+      ),
+    ).toEqual({ n: 0, unit: 'today' });
+    expect(attentionFigure(row({ projectId: 'calm' }), TODAY)).toBeNull();
+  });
+
+  test('due in the next seven days counts today and the six after it', () => {
+    expect(dueWithin(JOINED, TODAY, 7)).toBe(6);
+    expect(dueWithin(JOINED, TODAY, 14)).toBe(15);
+  });
+
+  test('the head counts what the filters show out of every active project', () => {
+    expect(headCounts(JOINED, ALL)).toEqual({ shown: 4, all: 4 });
+    expect(headCounts(JOINED, { ...ALL, lead: 'ayse', health: 'late' })).toEqual({
+      shown: 1,
+      all: 4,
+    });
+    expect(headCounts(JOINED, { ...ALL, health: 'done' })).toEqual({ shown: 1, all: 4 });
   });
 });

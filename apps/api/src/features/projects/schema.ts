@@ -11,6 +11,7 @@ import type { ModuleDb, ModuleSchema, ModuleTransaction } from '@purlay/db';
 
 export const CORE_READS = ['users', 'workspaces', 'workspace_members'] as const;
 
-type ProjectsSchema = ModuleSchema<'projects', (typeof CORE_READS)[number]>;
+/** The tables themselves, for a reusable condition's type (`ExpressionBuilder<ProjectsSchema, …>`). */
+export type ProjectsSchema = ModuleSchema<'projects', (typeof CORE_READS)[number]>;
 export type ProjectsDb = ModuleDb<ProjectsSchema>;
 export type ProjectsTx = ModuleTransaction<ProjectsSchema>;

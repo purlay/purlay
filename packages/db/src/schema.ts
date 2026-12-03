@@ -1075,6 +1075,7 @@ export interface WorkItems {
   parent_id: string | null;
   priority: Generated<WorkItemPriority>;
   project_id: string | null;
+  rank: string | null;
   remaining_minutes: number | null;
   starts_on: Timestamp | null;
   state: Generated<WorkItemState>;

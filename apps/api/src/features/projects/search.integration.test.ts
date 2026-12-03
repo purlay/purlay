@@ -286,6 +286,7 @@ describe('integration: projects’ search sources', () => {
           body: '',
           project_id: project,
           number: 14,
+          rank: 'V',
           type_id: typeId,
           status_id: statusId,
         })

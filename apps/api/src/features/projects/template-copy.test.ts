@@ -90,6 +90,7 @@ describe('a template copied into a project', () => {
         statusId: 'id-4',
         parentId: null,
         depth: 1,
+        rank: 'Kf',
         title: 'Planlama',
         body: '',
         startsOn: null,
@@ -102,6 +103,7 @@ describe('a template copied into a project', () => {
         statusId: 'id-4',
         parentId: null,
         depth: 1,
+        rank: 'fK',
         title: 'Trial',
         body: '',
         startsOn: null,
@@ -114,12 +116,36 @@ describe('a template copied into a project', () => {
         statusId: 'id-4',
         parentId: 'id-5',
         depth: 2,
+        rank: 'V',
         title: 'Write the brief',
         body: 'One page.',
         startsOn: null,
         dueOn: null,
         estimateMinutes: null,
       },
+    ]);
+  });
+
+  test('each sibling set is ranked in the order the template lists it, sets apart (design §6.28)', () => {
+    const rows = rowsFromTemplate(
+      {
+        ...STAGED,
+        items: [
+          ...STAGED.items,
+          { key: 'scope', typeKey: 'task', title: 'Scope', parentKey: 'plan' },
+          { key: 'pilot', typeKey: 'task', title: 'Pilot', parentKey: 'trial' },
+        ],
+      },
+      null,
+      'en',
+      counting(),
+    );
+    expect(rows.items.map((item) => [item.title, item.rank])).toEqual([
+      ['Plan', 'Kf'],
+      ['Trial', 'fK'],
+      ['Write the brief', 'Kf'],
+      ['Scope', 'fK'],
+      ['Pilot', 'V'],
     ]);
   });
 

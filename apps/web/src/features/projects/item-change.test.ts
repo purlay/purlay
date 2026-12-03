@@ -27,6 +27,7 @@ const AYSE = '0199155c-9300-7b7f-8c11-2a4d3f9e1b70';
 
 const row = (id: string, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   id,
+  rank: 'V',
   number: 1,
   priority: 'none',
   commentCount: 0,

@@ -708,6 +708,7 @@ describe('an item a link opened on the Overview', () => {
   const ITEM = '0199155c-7101-7b7f-8c11-2a4d3f9e1b70';
   const anItem = (projectId: string | null): WorkItem => ({
     id: ITEM,
+    rank: projectId === null ? null : 'V',
     title: 'Depo B sayım listesi',
     body: '',
     state: 'open',

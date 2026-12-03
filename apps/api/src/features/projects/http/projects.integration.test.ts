@@ -145,6 +145,7 @@ const anItemIn = async (
       title: 'An item',
       project_id: project.id,
       number,
+      rank: 'V',
       type_id: project.types[0]?.id ?? '',
       status_id: statusId,
       state: status?.category ?? 'open',

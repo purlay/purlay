@@ -6,6 +6,7 @@
  * template later reaches no project made from it.
  */
 import {
+  rankSpread,
   statusLooks,
   type PushLocale,
   type StatusGlyph,
@@ -67,6 +68,8 @@ export interface CopiedRows {
     readonly parentId: string | null;
     /** 1 at the top, its parent's plus one under one. */
     readonly depth: number;
+    /** Its place among its siblings, in the template's order (design §6.28). */
+    readonly rank: string;
     readonly title: string;
     readonly body: string;
     readonly startsOn: string | null;
@@ -126,6 +129,18 @@ export const rowsFromTemplate = (
   };
   const dayAfterStart = (offset: number | undefined): string | null =>
     startsOn === null || offset === undefined ? null : plusDays(startsOn, offset);
+  // Each sibling set evenly spaced in the order the template lists it (design §6.28).
+  const setOf = (item: CopiedDefinition['items'][number]): string => item.parentKey ?? '';
+  const setSizes = new Map<string, number>();
+  for (const item of definition.items)
+    setSizes.set(setOf(item), (setSizes.get(setOf(item)) ?? 0) + 1);
+  const spreads = new Map([...setSizes].map(([set, size]) => [set, rankSpread(size)]));
+  const placed = new Map<string, number>();
+  const rankOf = (item: CopiedDefinition['items'][number]): string => {
+    const at = placed.get(setOf(item)) ?? 0;
+    placed.set(setOf(item), at + 1);
+    return spreads.get(setOf(item))?.[at] ?? '';
+  };
   // A ready-made item starts where work starts: the first open status.
   const firstOpen = statuses.find((status) => status.category === 'open');
   const items = definition.items.map((item) => {
@@ -136,6 +151,7 @@ export const rowsFromTemplate = (
       statusId: firstOpen.id,
       parentId: item.parentKey === undefined ? null : idOf(itemIds, 'item', item.parentKey),
       depth: depthOf(item.key),
+      rank: rankOf(item),
       title: wordsIn(item.title, language),
       body: item.body === undefined ? '' : wordsIn(item.body, language),
       startsOn: dayAfterStart(item.startOffsetDays),

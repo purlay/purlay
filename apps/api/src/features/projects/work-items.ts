@@ -55,6 +55,15 @@ import {
 } from './item-row';
 import { lockItems, lockProjectForNumbers, lockWorkspace, type LockedItem } from './lock-order';
 import { nextItemNumber, placeAfter, placeOfNew } from './place';
+import {
+  lockParentHead,
+  rankFor,
+  rankLast,
+  requireStill,
+  targetSet,
+  whereaboutsOf,
+  type SiblingSet,
+} from './rank';
 import { followAutomatically, followersToTell } from './followers';
 import type { ProjectsTx } from './schema';
 
@@ -206,12 +215,19 @@ export const createWorkItem = async (
   const number =
     place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
   const now = clock.now();
+  const id = newId(now);
+  // Last among its siblings (design §6.28).
+  const rank =
+    place.project_id === null
+      ? null
+      : await rankLast(transaction, { projectId: place.project_id, parentId: place.parent_id }, id);
   const row = await transaction
     .insertInto('work_items')
     .values({
-      id: newId(now),
+      id,
       workspace_id: context.workspaceId,
       number,
+      rank,
       title,
       body: input.body ?? '',
       priority: input.priority ?? 'none',
@@ -378,6 +394,12 @@ export const updateWorkItem = async (
   if (input.assigneeId !== undefined && input.assigneeId !== null) {
     await requireAssignable(transaction, context, input.assigneeId);
   }
+  // A reorder holds its sibling set's head while it reads the neighbours (design §6.28). The set at the top has the project's row
+  // for its head, taken before any item: so where the item is, and so the set it lands in, is read first without a lock, and
+  // checked again once the item is locked.
+  const found =
+    input.after === undefined ? undefined : await whereaboutsOf(transaction, context, itemId);
+  const landing: SiblingSet | null = found === undefined ? null : targetSet(found, input);
   // A move counts the destination under the workspace's row lock. Taken before the item's, as a make takes it before the parent's,
   // so a move and a make that both reach for the two rows take them in one order and never wait on each other in a circle. A new
   // parent moves the item's branch (D-366): the workspace's row first, then the branch, deepest first (`lock-order.ts`), so a
@@ -387,6 +409,8 @@ export const updateWorkItem = async (
   // A project named is locked before any item: a move into it numbers the item under its row (design §6.26).
   if (input.projectId !== undefined && input.projectId !== null)
     await lockProjectForNumbers(transaction, context, input.projectId);
+  else if (landing !== null && landing.parentId === null)
+    await lockProjectForNumbers(transaction, context, landing.projectId);
   const branch =
     input.parentId === undefined
       ? []
@@ -402,6 +426,10 @@ export const updateWorkItem = async (
     .forUpdate()
     .executeTakeFirst();
   if (before === undefined) throw itemNotFound();
+  if (found !== undefined) requireStill(found, before, input);
+  // Under a parent the head is the parent, after the item (deepest first), in place of the key share a child's write takes of it.
+  if (landing !== null && landing.parentId !== null)
+    await lockParentHead(transaction, context, landing.parentId);
   if (
     input.expectedUpdatedAt !== undefined &&
     Date.parse(input.expectedUpdatedAt) !== before.updated_at.getTime()
@@ -413,10 +441,21 @@ export const updateWorkItem = async (
   requireDatesInOrder(before, changes);
   const place = await placeAfter(transaction, context, before, input, branch);
   await passContainerGate(transaction, context, permissions, before, place);
+  const rank = await rankFor(transaction, before, place, input.after);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
-  if (changesNothing(before, changes, place))
-    return { item: toWorkItem(before), told: [], previousUpdatedBy: before.updated_by };
+  if (changesNothing(before, changes, place)) {
+    if (rank === before.rank)
+      return { item: toWorkItem(before), told: [], previousUpdatedBy: before.updated_by };
+    // A reorder alone is the item's place, not its content: its time and author of change, the trail and notices stay.
+    const reordered = await transaction
+      .updateTable('work_items')
+      .set({ rank })
+      .where('id', '=', itemId)
+      .returning(ITEM_COLUMNS)
+      .executeTakeFirstOrThrow();
+    return { item: toWorkItem(reordered), told: [], previousUpdatedBy: before.updated_by };
+  }
   const now = clock.now();
   // Moved into another project, it is that project's next; moved out of every one, it has none (design §6.26).
   const number =
@@ -431,6 +470,7 @@ export const updateWorkItem = async (
       ...changes,
       ...placeColumns(place),
       number,
+      rank,
       // The moment it reached done, kept while it stays done whatever its status, and cleared when it reopens (design §6.13).
       ...(place.state === before.state
         ? {}

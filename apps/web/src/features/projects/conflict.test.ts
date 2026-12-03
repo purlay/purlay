@@ -5,6 +5,7 @@ import { conflictOf, fieldsAsked, fieldsChanged } from './conflict';
 const seen: SnapshotItem = {
   id: '0199155c-7201-7b7f-8c11-2a4d3f9e1b70',
   number: 14,
+  rank: 'V',
   parentId: null,
   depth: 1,
   typeId: '0199155c-7202-7b7f-8c11-2a4d3f9e1b70',

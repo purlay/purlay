@@ -194,7 +194,7 @@ export const aProjectWorld = async (
     )
     insert into work_items (id, workspace_id, title, state, created_by, assignee_id, project_id, type_id, status_id,
                             parent_id, depth, parent_depth, due_on, completed_at, created_at, updated_at, updated_by,
-                            number, priority)
+                            number, priority, rank)
     select ${id('n')}, ${workspaceId}, title,
            (case when done then 'done' else 'open' end)::work_item_state,
            ${ownerId}, case when n % 2 = 0 then (${people}::uuid[])[1 + (n / 2) % ${people.length}] end, ${projectId},
@@ -206,7 +206,9 @@ export const aProjectWorld = async (
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
            timestamptz '2026-11-01T09:00:00Z' + n * interval '1 second',
            (${people}::uuid[])[1 + n % ${people.length}], n,
-           (array['none', 'low', 'medium', 'high', 'urgent'])[1 + n % 5]::work_item_priority
+           (array['none', 'low', 'medium', 'high', 'urgent'])[1 + n % 5]::work_item_priority,
+           -- Each set in the order it was numbered: a key of four hexadecimal digits, a digit after it so none ends on zero.
+           lpad(to_hex(n), 4, '0') || 'V'
     from rows`.execute(executor);
   return {
     workspaceId,

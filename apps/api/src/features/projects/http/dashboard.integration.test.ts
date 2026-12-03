@@ -202,6 +202,7 @@ const anItem = async (
       title: spec.title ?? 'An item',
       project_id: shape.projectId,
       number,
+      rank: 'V',
       type_id: spec.stage === true ? shape.stageType : shape.taskType,
       status_id: done ? shape.done : (shape.open[spec.status ?? 0] ?? shape.done),
       state: done ? 'done' : 'open',

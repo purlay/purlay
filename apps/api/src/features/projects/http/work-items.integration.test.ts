@@ -2001,9 +2001,10 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
       const full = await aShapedProject(call, w, ada, 'Full');
       const roomy = await aShapedProject(call, w, ada, 'Roomy');
       await sql`
-        insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id, number)
+        insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id, number, rank)
         select ('0199155d-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
-               ${w.id}, 'filler', ${ada.userId}, ${full.id}, ${typeNamed(full, 'Task')}, ${statusNamed(full, 'To do')}, n
+               ${w.id}, 'filler', ${ada.userId}, ${full.id}, ${typeNamed(full, 'Task')}, ${statusNamed(full, 'To do')}, n,
+               lpad(to_hex(n), 4, '0') || 'V'
         from generate_series(1, ${WORK_ITEMS_PER_PROJECT_MAX}) as n`.execute(db);
       const refused = await call('POST', w.path, ada, {
         title: 'one too many',
@@ -3177,6 +3178,259 @@ describe('integration: work items in projects (design §6.1, §6.6)', () => {
           { target_id: empty.id, metadata: { children: '0' } },
           { target_id: kept.id, metadata: {} },
         ]);
+      });
+    });
+  });
+  describe('manual order: a rank among siblings (design §6.28)', () => {
+    /** The project's items under one parent (`null`: its top), in manual order: by rank, ties by id, as the snapshot gives them. */
+    const order = async (
+      call: Call,
+      w: Workspace,
+      who: SignedInUser,
+      project: ProjectDetail,
+      parentId: string | null,
+    ): Promise<string[]> => {
+      const read = await call('GET', `/api/workspaces/${w.id}/projects/${project.id}/items`, who);
+      expect(read.status).toBe(200);
+      return (read.body as ProjectSnapshot).items
+        .filter((item) => item.parentId === parentId)
+        .toSorted((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : 1))
+        .map((item) => item.id);
+    };
+
+    interface StagedWorld {
+      readonly call: Call;
+      readonly w: Workspace;
+      readonly ada: SignedInUser;
+      readonly bob: SignedInUser;
+      readonly project: ProjectDetail;
+      readonly stage: WorkItem;
+      readonly otherStage: WorkItem;
+      readonly one: WorkItem;
+      readonly two: WorkItem;
+      readonly three: WorkItem;
+    }
+
+    /** A stage with three tasks under it, made in that order, and a second stage. */
+    const aStagedWorld = async (db: Executor): Promise<StagedWorld> => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', bob: 'member' });
+      const ada = person(w, 'ada');
+      const bob = person(w, 'bob');
+      const project = await aShapedProject(call, w, ada);
+      const stage = await make(call, w, ada, {
+        title: 'Aşama 1',
+        projectId: project.id,
+        typeId: typeNamed(project, 'Stage'),
+      });
+      const otherStage = await make(call, w, ada, {
+        title: 'Aşama 2',
+        projectId: project.id,
+        typeId: typeNamed(project, 'Stage'),
+      });
+      const tasks: WorkItem[] = [];
+      for (const title of ['İş bir', 'ışık iki', 'Iğdır üç'])
+        tasks.push(await make(call, w, ada, { title, projectId: project.id, parentId: stage.id }));
+      const [one, two, three] = tasks;
+      if (one === undefined || two === undefined || three === undefined)
+        throw new Error('no tasks');
+      return { call, w, ada, bob, project, stage, otherStage, one, two, three };
+    };
+
+    test('a make goes last among its siblings, an item in no project has no rank', async () => {
+      await withRollback(async (db) => {
+        const { call, w, ada, project, stage, otherStage, one, two, three } =
+          await aStagedWorld(db);
+        expect(await order(call, w, ada, project, stage.id)).toEqual([one.id, two.id, three.id]);
+        expect(await order(call, w, ada, project, null)).toEqual([stage.id, otherStage.id]);
+        for (const item of [one, two, three, stage])
+          expect(item.rank).toMatch(/^[0-9A-Za-z]{1,4}$/);
+        const loose = await make(call, w, ada, { title: 'Serbest' });
+        expect(loose.rank).toBeNull();
+      });
+    });
+
+    test('a reorder puts the item right after the sibling named, or first; alone it leaves the change time, the author and the trail', async () => {
+      await withRollback(async (db) => {
+        const { call, w, ada, bob, project, stage, one, two, three } = await aStagedWorld(db);
+        const before = await call(
+          'GET',
+          `/api/workspaces/${w.id}/projects/${project.id}/items`,
+          ada,
+        );
+        const etag = (before.body as ProjectSnapshot).items;
+        const trailBefore = await db
+          .selectFrom('audit_log')
+          .select('id')
+          .where('workspace_id', '=', w.id)
+          .execute();
+        const moved = await call('PATCH', `${w.path}/${three.id}`, bob, { after: one.id });
+        expect(moved.status).toBe(200);
+        const changed = moved.body as ChangedWorkItem;
+        expect(changed.updatedAt).toBe(three.updatedAt);
+        expect(changed.updatedBy).toBe(ada.userId);
+        expect(await order(call, w, ada, project, stage.id)).toEqual([one.id, three.id, two.id]);
+        const first = await call('PATCH', `${w.path}/${two.id}`, bob, { after: null });
+        expect(first.status).toBe(200);
+        expect(await order(call, w, ada, project, stage.id)).toEqual([two.id, one.id, three.id]);
+        const last = await call('PATCH', `${w.path}/${two.id}`, bob, { after: three.id });
+        expect(last.status).toBe(200);
+        expect(await order(call, w, ada, project, stage.id)).toEqual([one.id, three.id, two.id]);
+        const trailAfter = await db
+          .selectFrom('audit_log')
+          .select('id')
+          .where('workspace_id', '=', w.id)
+          .execute();
+        expect(trailAfter).toEqual(trailBefore);
+        // The snapshot hashes the rank: a reorder is read on the next read, not answered 304.
+        const after = await call(
+          'GET',
+          `/api/workspaces/${w.id}/projects/${project.id}/items`,
+          ada,
+        );
+        expect((after.body as ProjectSnapshot).items).not.toEqual(etag);
+      });
+    });
+
+    test('the same reorder again changes nothing; with another field it changes both, and the change time with them', async () => {
+      await withRollback(async (db) => {
+        const { call, w, ada, project, stage, one, two, three } = await aStagedWorld(db);
+        const once = (await call('PATCH', `${w.path}/${three.id}`, ada, { after: one.id }))
+          .body as ChangedWorkItem;
+        const twice = (await call('PATCH', `${w.path}/${three.id}`, ada, { after: one.id }))
+          .body as ChangedWorkItem;
+        expect(twice.rank).toBe(once.rank);
+        // Already right after the first: its own key kept.
+        const kept = (await call('PATCH', `${w.path}/${two.id}`, ada, { after: three.id }))
+          .body as ChangedWorkItem;
+        expect(kept.rank).toBe(two.rank);
+        const both = (
+          await call('PATCH', `${w.path}/${one.id}`, ada, { after: two.id, title: 'İş bir, son' })
+        ).body as ChangedWorkItem;
+        expect(both.title).toBe('İş bir, son');
+        expect(both.updatedAt).not.toBe(one.updatedAt);
+        expect(await order(call, w, ada, project, stage.id)).toEqual([three.id, two.id, one.id]);
+      });
+    });
+
+    test('a sibling that is not one is refused on `after`, and nothing moves', async () => {
+      await withRollback(async (db) => {
+        const { call, w, ada, project, stage, otherStage, one, two, three } =
+          await aStagedWorld(db);
+        const elsewhere = await aShapedProject(call, w, ada, 'Başka');
+        const stranger = await make(call, w, ada, { title: 'Yabancı', projectId: elsewhere.id });
+        const loose = await make(call, w, ada, { title: 'Serbest' });
+        const field = (answer: Answer): unknown =>
+          (answer.body as { error?: { details?: { fields?: Record<string, string> } } }).error
+            ?.details?.fields?.['after'];
+        for (const after of [otherStage.id, stranger.id, one.id, crypto.randomUUID()]) {
+          const target = after === one.id ? one : two;
+          const refused = await call('PATCH', `${w.path}/${target.id}`, ada, { after });
+          expect({ after, status: refused.status, code: code(refused) }).toEqual({
+            after,
+            status: 400,
+            code: 'VALIDATION_FAILED',
+          });
+          expect(typeof field(refused)).toBe('string');
+        }
+        const noProject = await call('PATCH', `${w.path}/${loose.id}`, ada, { after: null });
+        expect(noProject.status).toBe(400);
+        expect(typeof field(noProject)).toBe('string');
+        expect(await order(call, w, ada, project, stage.id)).toEqual([one.id, two.id, three.id]);
+      });
+    });
+
+    test('a move goes last under its new parent, or right after `after` there; to another project last at its top; out of every project unranked', async () => {
+      await withRollback(async (db) => {
+        const { call, w, ada, project, stage, otherStage, one, two, three } =
+          await aStagedWorld(db);
+        const sub = await make(call, w, ada, {
+          title: 'Alt',
+          projectId: project.id,
+          parentId: otherStage.id,
+        });
+        const moved = await call('PATCH', `${w.path}/${one.id}`, ada, { parentId: otherStage.id });
+        expect(moved.status).toBe(200);
+        expect(await order(call, w, ada, project, otherStage.id)).toEqual([sub.id, one.id]);
+        const placed = await call('PATCH', `${w.path}/${two.id}`, ada, {
+          parentId: otherStage.id,
+          after: null,
+        });
+        expect(placed.status).toBe(200);
+        expect(await order(call, w, ada, project, otherStage.id)).toEqual([two.id, sub.id, one.id]);
+        const top = await call('PATCH', `${w.path}/${three.id}`, ada, {
+          parentId: null,
+          after: stage.id,
+        });
+        expect(top.status).toBe(200);
+        expect(await order(call, w, ada, project, null)).toEqual([
+          stage.id,
+          three.id,
+          otherStage.id,
+        ]);
+        const elsewhere = await aShapedProject(call, w, ada, 'Başka');
+        const already = await make(call, w, ada, { title: 'Orada', projectId: elsewhere.id });
+        const away = await call('PATCH', `${w.path}/${three.id}`, ada, { projectId: elsewhere.id });
+        expect(away.status).toBe(200);
+        expect(await order(call, w, ada, elsewhere, null)).toEqual([already.id, three.id]);
+        const out = await call('PATCH', `${w.path}/${three.id}`, ada, { projectId: null });
+        expect((out.body as ChangedWorkItem).rank).toBeNull();
+      });
+    });
+
+    test('at the length bound, and between two siblings of one key, the set is renumbered and the reorder lands', async () => {
+      await withRollback(async (db) => {
+        const { call, w, ada, project, stage, one, two, three } = await aStagedWorld(db);
+        const longest = (digit: string): string => `V${'0'.repeat(46)}${digit}`;
+        await db
+          .updateTable('work_items')
+          .set({ rank: longest('1') })
+          .where('id', '=', one.id)
+          .execute();
+        await db
+          .updateTable('work_items')
+          .set({ rank: longest('2') })
+          .where('id', '=', two.id)
+          .execute();
+        const moved = await call('PATCH', `${w.path}/${three.id}`, ada, { after: one.id });
+        expect(moved.status).toBe(200);
+        expect(await order(call, w, ada, project, stage.id)).toEqual([one.id, three.id, two.id]);
+        const ranks = await db
+          .selectFrom('work_items')
+          .select(['rank', 'updated_at'])
+          .where('parent_id', '=', stage.id)
+          .execute();
+        for (const row of ranks) expect((row.rank ?? '').length).toBeLessThanOrEqual(4);
+        // Two siblings that tie on one key (two makes at once): a place between them is made by renumbering too.
+        await db
+          .updateTable('work_items')
+          .set({ rank: 'k' })
+          .where('parent_id', '=', stage.id)
+          .execute();
+        const between = await call('PATCH', `${w.path}/${two.id}`, ada, { after: one.id });
+        expect(between.status).toBe(200);
+        expect(await order(call, w, ada, project, stage.id)).toEqual([one.id, two.id, three.id]);
+      });
+    });
+
+    test('a project made from a template ranks its stages in the template’s order', async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const ada = person(w, 'ada');
+        const made = await call('POST', `/api/workspaces/${w.id}/projects`, ada, {
+          templateId: 'staged-delivery',
+          name: 'Teslim',
+          startsOn: '2026-12-01',
+        });
+        expect(made.status).toBe(201);
+        const project = made.body as ProjectDetail;
+        const read = await call('GET', `/api/workspaces/${w.id}/projects/${project.id}/items`, ada);
+        const top = (read.body as ProjectSnapshot).items.filter((item) => item.parentId === null);
+        expect(top.length).toBeGreaterThan(1);
+        expect(
+          top.toSorted((a, b) => (a.rank < b.rank ? -1 : 1)).map((item) => item.number),
+        ).toEqual(top.map((item) => item.number).toSorted((a, b) => a - b));
       });
     });
   });

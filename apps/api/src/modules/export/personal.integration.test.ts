@@ -780,6 +780,7 @@ describe('integration: a person’s export that fails', () => {
  * they made, and so no longer who made an item, which may be somebody else.)
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
+// Design §6.28 adds `work_items.rank`, an item's place among its siblings in the manual order.
 const FROZEN_SHAPE: Record<string, unknown> = {
   order: [
     'users',
@@ -1092,6 +1093,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'parent_id',
         'priority',
         'project_id',
+        'rank',
         'remaining_minutes',
         'starts_on',
         'state',

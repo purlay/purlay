@@ -64,6 +64,7 @@ afterEach(async () => {
 
 const anItem = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
   id: `0199155c-${(0x7000 + n).toString(16).padStart(4, '0')}-7b7f-8c11-2a4d3f9e1b70`,
+  rank: null,
   title: `Item ${String(n)}`,
   body: '',
   state: 'open',

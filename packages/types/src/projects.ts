@@ -7,6 +7,7 @@ import { defineFact, type FactDeclaration } from './fact-declaration';
 import { PAGE_LIMIT, PushLocale } from './api';
 import { FromClient, Timestamp, User, Uuid } from './models';
 import { PROJECT_KEY_PATTERN, WORK_ITEM_KEY_PATTERN } from './projects-keys';
+import { RANK_PATTERN } from './projects-rank';
 
 /**
  * The limits of projects (D-364), one constant each and the one home of each number. Counts, not bytes, for D-254 §5's
@@ -94,6 +95,9 @@ export type WorkItemPriority = Static<typeof WorkItemPriority>;
 /** A calendar day, `YYYY-MM-DD`: a project's and an item's dates are days, the same in every time zone. */
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 
+/** A manual order's key (`projects-rank.ts`). */
+const Rank = /* @__PURE__ */ Type.String({ pattern: RANK_PATTERN.source });
+
 /** The longest name of a type or a status: a board's column heading. */
 export const PROJECT_SHAPE_NAME_MAX = 40;
 
@@ -133,6 +137,11 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
   ]),
   /** 1 with no parent, its parent's plus one otherwise, at most `WORK_ITEM_DEPTH_MAX`. */
   depth: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: WORK_ITEM_DEPTH_MAX }),
+  /**
+   * Its place among its siblings in the manual order (design §6.28, `projects-rank.ts`): a key compared byte by byte, ties by
+   * id. `null` in no project, which has no manual order.
+   */
+  rank: /* @__PURE__ */ Type.Union([Rank, /* @__PURE__ */ Type.Null()]),
   startsOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   /** Whole minutes; `null` for none given. */
@@ -183,6 +192,8 @@ export const SnapshotItem = /* @__PURE__ */ Type.Object({
   number: /* @__PURE__ */ Type.Integer({ minimum: 1 }),
   parentId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   depth: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: WORK_ITEM_DEPTH_MAX }),
+  /** As `WorkItem`'s: its place among its siblings in the manual order; every item of a project has one. */
+  rank: Rank,
   typeId: Uuid,
   title: /* @__PURE__ */ Type.String(),
   state: WorkItemState,
@@ -324,6 +335,14 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
       /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
     ),
     projectId: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+    ),
+    /**
+     * A reorder (design §6.28): the sibling the item goes right after, under the parent it has or the one given with it, `null`
+     * for the first place. A sibling that is not one there, or no longer exists, is `400` on `after`. A reorder is the item's
+     * place, not its content: alone, it leaves `updatedAt` and `updatedBy` as they were.
+     */
+    after: /* @__PURE__ */ Type.Optional(
       /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
     ),
     dueOn: /* @__PURE__ */ Type.Optional(

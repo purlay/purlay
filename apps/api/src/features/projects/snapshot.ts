@@ -23,6 +23,7 @@ const SNAPSHOT_COLUMNS = [
   'number',
   'parent_id',
   'depth',
+  'rank',
   'type_id',
   'title',
   'state',
@@ -116,6 +117,8 @@ export const projectSnapshot = async (
     number: row.number ?? 0,
     parentId: row.parent_id,
     depth: row.depth,
+    // An item in a project has a rank (`work_items_rank_in_project`).
+    rank: row.rank ?? '',
     // An item in a project has a type and a status (`work_items_project_shape`).
     typeId: row.type_id ?? '',
     title: row.title,

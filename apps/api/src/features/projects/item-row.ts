@@ -48,6 +48,7 @@ export const ITEM_COLUMNS = [
   'parent_id',
   'number',
   'depth',
+  'rank',
   'starts_on',
   'due_on',
   'estimate_minutes',
@@ -81,6 +82,8 @@ export const placeColumns = (place: Place): Place & { readonly parent_depth: num
 export interface ItemRow extends Place {
   readonly id: string;
   readonly number: number | null;
+  /** Its place among its siblings (design §6.28); none in no project. */
+  readonly rank: string | null;
   readonly title: string;
   readonly body: string;
   readonly priority: WorkItemPriority;
@@ -114,6 +117,7 @@ export const toWorkItem = (row: ItemRow): WorkItem => ({
   parentId: row.parent_id,
   number: row.number,
   depth: row.depth,
+  rank: row.rank,
   startsOn: dayOf(row.starts_on),
   dueOn: dayOf(row.due_on),
   estimateMinutes: row.estimate_minutes,

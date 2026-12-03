@@ -27,6 +27,7 @@ const snapshot: ProjectSnapshot = {
     {
       id: ITEM,
       number: 1,
+      rank: 'V',
       priority: 'none',
       commentCount: 0,
       parentId: null,

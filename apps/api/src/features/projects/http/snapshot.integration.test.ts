@@ -178,6 +178,7 @@ describe('integration: a project’s snapshot', () => {
         commentCount: 0,
         parentId: task.id,
         depth: 3,
+        rank: sub.rank ?? '',
         typeId: sub.typeId ?? '',
         title: 'ışık testi',
         state: 'open',
@@ -241,7 +242,7 @@ describe('integration: a project’s snapshot', () => {
     });
   });
 
-  test('a change that leaves `updated_at` behind still changes the validator: a sweep, a late fact, a write that commits after a later one, only who changed it, one out and one in', async () => {
+  test('a change that leaves `updated_at` behind still changes the validator: a sweep, a late fact, a write that commits after a later one, only who changed it, a reorder, one out and one in', async () => {
     await withRollback(async (db) => {
       const { call, ada, project, path, task, sub } = await aWorld(db);
       await db
@@ -289,15 +290,21 @@ describe('integration: a project’s snapshot', () => {
               .where('id', '=', task.id)
               .execute(),
         ],
+        // A reorder is the item's place, not its content: its time of change stays (design §6.28).
+        [
+          'a reorder alone',
+          (): Promise<unknown> =>
+            db.updateTable('work_items').set({ rank: 'zz' }).where('id', '=', task.id).execute(),
+        ],
         // One out and one in, the count the same and no time later than the latest.
         [
           'one deleted and one made with an old time',
           async (): Promise<void> => {
             await db.deleteFrom('work_items').where('id', '=', sub.id).execute();
             await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id,
-                        depth, parent_depth, created_at, updated_at, number)
+                        depth, parent_depth, created_at, updated_at, number, rank)
                       select ${crypto.randomUUID()}, workspace_id, 'Yerine', project_id, type_id, status_id, id,
-                        depth + 1, depth, ${before.updated_at}, ${before.updated_at}, 9999
+                        depth + 1, depth, ${before.updated_at}, ${before.updated_at}, 9999, 'V'
                       from work_items where id = ${task.id}`.execute(db);
           },
         ],

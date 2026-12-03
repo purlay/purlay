@@ -711,14 +711,14 @@ const aProjectAtTheCap = async (scene: Scene): Promise<string> => {
       from generate_series(1, 8) s, generate_series(1, 48) t, generate_series(1, 12) u
     )
     insert into work_items (id, workspace_id, title, state, created_by, project_id, type_id, status_id, parent_id,
-                            depth, parent_depth, due_on, completed_at, number)
+                            depth, parent_depth, due_on, completed_at, number, rank)
     select (${prefix} || lpad(to_hex(n), 12, '0'))::uuid, ${scene.workspaceId}, 'Item ' || n,
            (case when depth = 3 and n % 5 = 0 then 'done' else 'open' end)::work_item_state, ${scene.sender.id},
            ${projectId}, case when depth = 1 then ${stageType}::uuid else ${taskType}::uuid end,
            case when depth = 3 and n % 5 = 0 then ${done}::uuid else ${open}::uuid end,
            case when parent is null then null else (${prefix} || lpad(to_hex(parent), 12, '0'))::uuid end,
            depth, case when depth = 1 then null else depth - 1 end, date '2026-12-01' + n % 120,
-           case when depth = 3 and n % 5 = 0 then now() end, n
+           case when depth = 3 and n % 5 = 0 then now() end, n, lpad(to_hex(n), 4, '0') || 'V'
     from rows`.execute(db);
   return projectId;
 };

@@ -39,6 +39,7 @@ import { aUniqueSlug, aUserRow } from '../../../testing/users';
 import { projectsFactConsumers } from '../facts';
 import { projectsModule } from '../module';
 import { createProject, deleteProject, replaceProjectTypes } from '../projects';
+import { renumberSiblings, type SiblingSet } from '../rank';
 import { createWorkItem, deleteWorkItem, updateWorkItem } from '../work-items';
 
 /** Nobody is assigned through the service here, so nobody is told: a sink that is never asked. */
@@ -714,4 +715,232 @@ describe('integration: items numbered under their project’s row (design §6.26
       expect(item).toEqual({ project_id: branch.projectId, number: 5, assignee_id: null });
     }
   }, 120_000);
+});
+
+/** Rounds a manual-order race runs: the plan's fifty, as for every change of lock code (D-366). */
+const ORDER_ROUNDS = 50;
+
+/** A branch, two more tasks under its stage after its own, and a third item at the project's top. */
+interface Siblings extends Branch {
+  readonly taskB: string;
+  readonly taskC: string;
+  readonly third: string;
+}
+
+const someSiblings = async (people: People): Promise<Siblings> => {
+  const branch = await aBranch(people);
+  return await asOwnerAnswer(people, async (transaction, context) => {
+    const make = async (input: Parameters<typeof createWorkItem>[4]): Promise<string> =>
+      (await createWorkItem(transaction, nextClock(), context, permissions, input, noInbox)).item
+        .id;
+    return {
+      ...branch,
+      taskB: await make({ title: 'İş B', projectId: branch.projectId, parentId: branch.stageId }),
+      taskC: await make({ title: 'İş C', projectId: branch.projectId, parentId: branch.stageId }),
+      third: await make({ title: 'Üçüncü', projectId: branch.projectId }),
+    };
+  });
+};
+
+/** A write as the owner whose answer is kept: the setting up of a round, which must not fail. */
+const asOwnerAnswer = async <Answer>(
+  people: People,
+  write: (
+    transaction: Transaction,
+    context: Awaited<ReturnType<typeof requireWorkspaceMembership>>,
+  ) => Promise<Answer>,
+): Promise<Answer> =>
+  await atomicallyOn(cloned.db)(async (transaction) => {
+    const context = await requireWorkspaceMembership(
+      transaction,
+      people.ownerId,
+      people.workspaceId,
+    );
+    return await write(transaction, context);
+  });
+
+/** A reorder as the owner, held open `holdMs` after it wrote, so whatever arrives meanwhile waits on what it holds. */
+const reorder = async (
+  people: People,
+  itemId: string,
+  after: string | null,
+  holdMs = 0,
+): Promise<string> =>
+  await asOwner(people, 'reordered', async (transaction, context) => {
+    await updateWorkItem(transaction, clock, context, permissions, itemId, { after }, noInbox, () =>
+      Promise.resolve(),
+    );
+    await pause(holdMs);
+  });
+
+/** The renumber a reorder at the length bound runs (`rank.ts`), held open `holdMs` once it holds its set. */
+const renumber = async (people: People, siblings: SiblingSet, holdMs = 0): Promise<string> =>
+  await asOwner(people, 'renumbered', async (transaction, context) => {
+    await renumberSiblings(transaction, context, siblings);
+    await pause(holdMs);
+  });
+
+/** The keys of a sibling set: never two alike, whoever won. */
+const keysUnder = async (projectId: string, parentId: string | null): Promise<string[]> =>
+  (
+    await (
+      parentId === null
+        ? cloned.db.selectFrom('work_items').where('parent_id', 'is', null)
+        : cloned.db.selectFrom('work_items').where('parent_id', '=', parentId)
+    )
+      .select('rank')
+      .where('project_id', '=', projectId)
+      .execute()
+  ).map((row) => row.rank ?? '');
+
+describe('integration: manual order, two people at once (design §6.28)', () => {
+  test(`two reorders into one gap at once: in ${String(ORDER_ROUNDS)} rounds, at the top and under a stage, never one key twice`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
+      const set = await someSiblings(people);
+      const [underA, underB, topA, topB] = await Promise.all([
+        reorder(people, set.taskB, null),
+        reorder(people, set.taskC, null),
+        reorder(people, set.otherStageId, null),
+        reorder(people, set.third, null),
+      ]);
+      expect({ round, underA, underB, topA, topB }).toEqual({
+        round,
+        underA: 'reordered',
+        underB: 'reordered',
+        topA: 'reordered',
+        topB: 'reordered',
+      });
+      for (const parent of [set.stageId, null]) {
+        const keys = await keysUnder(set.projectId, parent);
+        expect({ round, parent, distinct: new Set(keys).size }).toEqual({
+          round,
+          parent,
+          distinct: keys.length,
+        });
+      }
+    }
+  }, 180_000);
+
+  test(`a renumber racing a plain reorder of a sibling, at the top and under a stage, either first: in ${String(ORDER_ROUNDS)} rounds neither meets a deadlock`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
+      const set = await someSiblings(people);
+      const under: SiblingSet = { projectId: set.projectId, parentId: set.stageId };
+      const top: SiblingSet = { projectId: set.projectId, parentId: null };
+      const renumberFirst = round % 2 === 0;
+      const outcomes = renumberFirst
+        ? await Promise.all([
+            renumber(people, under, BRANCH_HOLD_MS),
+            renumber(people, top, BRANCH_HOLD_MS),
+            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.taskC, null)),
+            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.third, null)),
+          ])
+        : await Promise.all([
+            reorder(people, set.taskC, null, BRANCH_HOLD_MS),
+            reorder(people, set.third, null, BRANCH_HOLD_MS),
+            pause(BRANCH_HOLD_MS / 4).then(() => renumber(people, under)),
+            pause(BRANCH_HOLD_MS / 4).then(() => renumber(people, top)),
+          ]);
+      expect({ round, outcomes: outcomes.toSorted() }).toEqual({
+        round,
+        outcomes: ['renumbered', 'renumbered', 'reordered', 'reordered'],
+      });
+      expect(new Set(await keysUnder(set.projectId, set.stageId)).size).toBe(3);
+      expect(new Set(await keysUnder(set.projectId, null)).size).toBe(3);
+    }
+  }, 180_000);
+
+  test(`a reorder under a stage racing the stage’s close: in ${String(ORDER_ROUNDS)} rounds they take turns and neither meets a deadlock`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
+      const set = await someSiblings(people);
+      // Every item under the stage done, so the stage may close.
+      const done = await cloned.db
+        .selectFrom('project_statuses')
+        .select('id')
+        .where('project_id', '=', set.projectId)
+        .where('category', '=', 'done')
+        .executeTakeFirstOrThrow();
+      await cloned.db
+        .updateTable('work_items')
+        .set({ state: 'done', status_id: done.id, completed_at: new Date() })
+        .where('project_id', '=', set.projectId)
+        .where('depth', '>', 1)
+        .execute();
+      const close = async (): Promise<string> =>
+        await asOwner(people, 'closed', async (transaction, context) => {
+          await updateWorkItem(
+            transaction,
+            clock,
+            context,
+            permissions,
+            set.stageId,
+            { state: 'done' },
+            noInbox,
+            () => Promise.resolve(),
+          );
+          await pause(BRANCH_HOLD_MS);
+        });
+      const outcomes =
+        round % 2 === 0
+          ? await Promise.all([
+              reorder(people, set.taskC, null, BRANCH_HOLD_MS),
+              pause(BRANCH_HOLD_MS / 4).then(close),
+            ])
+          : await Promise.all([
+              close(),
+              pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.taskC, null)),
+            ]);
+      expect({ round, outcomes: outcomes.toSorted() }).toEqual({
+        round,
+        outcomes: ['closed', 'reordered'],
+      });
+    }
+  }, 180_000);
+
+  test(`a reorder racing a branch move, into the set the branch lands in and of the moved item itself: in ${String(ORDER_ROUNDS)} rounds neither meets a deadlock`, async () => {
+    const people = await somePeople();
+    for (let round = 0; round < ORDER_ROUNDS; round += 1) {
+      const set = await someSiblings(people);
+      const [x, y] = await asOwnerAnswer(people, async (transaction, context) => {
+        const make = async (title: string): Promise<string> =>
+          (
+            await createWorkItem(
+              transaction,
+              nextClock(),
+              context,
+              permissions,
+              { title, projectId: set.projectId, parentId: set.otherStageId },
+              noInbox,
+            )
+          ).item.id;
+        return [await make('X'), await make('Y')];
+      });
+      const moveFirst = round % 2 === 0;
+      const outcomes = moveFirst
+        ? await Promise.all([
+            moveTheTask(people, set),
+            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, y, null)),
+            pause(BRANCH_HOLD_MS / 4).then(() => reorder(people, set.taskId, set.taskB)),
+          ])
+        : await Promise.all([
+            reorder(people, y, null, BRANCH_HOLD_MS),
+            reorder(people, set.taskId, set.taskB, BRANCH_HOLD_MS),
+            pause(BRANCH_HOLD_MS / 4).then(() => moveTheTask(people, set)),
+          ]);
+      // A reorder of the moved item that comes second finds it gone from its set: told to read it again, never failed.
+      expect({
+        round,
+        failed: outcomes.filter(
+          (outcome) =>
+            !['moved', 'reordered', 'WORK_ITEM_CHANGED', 'VALIDATION_FAILED'].includes(outcome),
+        ),
+        moved: outcomes.includes('moved'),
+      }).toEqual({ round, failed: [], moved: true });
+      expect(new Set(await keysUnder(set.projectId, set.otherStageId)).size).toBe(3);
+      expect(x).not.toBe(y);
+    }
+    expect(await brokenDepths(people.workspaceId)).toBe(0);
+  }, 180_000);
 });

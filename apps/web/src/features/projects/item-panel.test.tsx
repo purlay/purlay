@@ -92,6 +92,7 @@ const PROJECT: ProjectDetail = {
 const ROW: SnapshotItem = {
   id: id(14),
   number: 14,
+  rank: 'V',
   priority: 'none',
   commentCount: 0,
   parentId: null,

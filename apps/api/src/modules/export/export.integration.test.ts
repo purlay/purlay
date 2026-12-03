@@ -147,6 +147,7 @@ const fill = async (
       created_by: author.userId,
       project_id: project,
       number: 1,
+      rank: 'V',
       type_id: type,
       status_id: status,
     })
@@ -849,6 +850,7 @@ describe('integration: the shape of an export', () => {
 // D-366 adds `work_items.updated_by`, who last changed an item, named among the export's people as its maker is.
 // Design §6.26 adds a project's key and last number given, an item's number, priority and count of comments, and a status's tone
 // and glyph: the team's own words of its work, exported whole as the rest.
+// Design §6.28 adds an item's rank, its place among its siblings in the manual order the team set.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -1101,6 +1103,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'parent_id',
           'priority',
           'project_id',
+          'rank',
           'remaining_minutes',
           'starts_on',
           'state',
@@ -1477,6 +1480,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'parent_id',
           'priority',
           'project_id',
+          'rank',
           'remaining_minutes',
           'starts_on',
           'state',

@@ -3131,7 +3131,13 @@ sees a comment (`0013` backfilled it in batches by item); it is no change of the
 `tone` and `glyph` are what the views draw (`0014` gave each existing status the look its place gives: the first open
 neutral and dashed, the last of three open or more violet at three quarters, any other open blue at half, done green with a
 check). The four ship in the release that brings projects, as `0006`–`0010` do: an image older than `0011` cannot make an item
-in a project (it writes no number), and one older than `0013` would leave a comment uncounted.
+in a project (it writes no number), and one older than `0013` would leave a comment uncounted. `rank` is an item's place among
+its siblings — the items of its project under the same parent — in the manual order (design §6.28): a key of base-62 digits,
+compared byte by byte (`COLLATE "C"`), ties by id, made by `packages/types/src/projects-rank.ts`; an item in no project has none
+(`work_items_rank_in_project`). A make and a move to another parent or project write it last there; a reorder writes the moved
+row alone, under its set's head (the project's row at the top, the parent under one), and leaves `updated_at` as it was. `0017`
+gave each sibling set evenly spaced keys in the order the project numbered it (its `number`, then its id), a project at a time
+under its row, each committed; an image older than it cannot make an item in a project (it writes no rank).
 
 ```sql
 CREATE TYPE work_item_state AS ENUM ('open', 'done');
@@ -3169,6 +3175,8 @@ CREATE TABLE work_items (
     priority          work_item_priority NOT NULL DEFAULT 'none',
     -- projects/0013: the comments a person wrote on it, finishing reasons not counted; backfilled in batches
     comment_count     INTEGER NOT NULL DEFAULT 0,
+    -- projects/0017: its place among its siblings in the manual order, NULL in no project; backfilled a project at a time
+    rank              TEXT COLLATE "C",
     -- added NOT VALID in projects/0003, validated in projects/0005 outside a transaction
     CONSTRAINT work_items_project_shape
         CHECK ((project_id IS NULL AND type_id IS NULL AND status_id IS NULL AND parent_id IS NULL)
@@ -3200,11 +3208,16 @@ CREATE TABLE work_items (
     -- projects/0011 and 0013: added NOT VALID after their backfills, then validated
     CONSTRAINT work_items_number_in_project
         CHECK ((project_id IS NULL) = (number IS NULL) AND (number IS NULL OR number > 0)),
-    CONSTRAINT work_items_comment_count_range CHECK (comment_count >= 0)
+    CONSTRAINT work_items_comment_count_range CHECK (comment_count >= 0),
+    -- projects/0017: added NOT VALID after the backfill, then validated
+    CONSTRAINT work_items_rank_in_project CHECK ((project_id IS NULL) = (rank IS NULL)),
+    CONSTRAINT work_items_rank_shape CHECK (rank ~ '^[0-9A-Za-z]{1,48}$')
 );
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
 CREATE INDEX idx_work_items_created_by ON work_items (created_by) WHERE created_by IS NOT NULL;
+-- projects/0018, the sibling reads of manual order (a make's last key, a reorder's neighbours, a renumber's set); CONCURRENTLY
+CREATE INDEX idx_work_items_sibling_rank ON work_items (project_id, parent_id, rank, id) WHERE project_id IS NOT NULL;
 -- projects/0015, what the workspace-wide find reads (D-285, G0a B4): the trigram index of the folded text, in a workspace, with
 -- the marks folded away as a project's own search folds them (`purlay_fold_bare`: `purlay_fold`, §7, then NFD and no combining
 -- mark, so "igdir" finds "Iğdır"); built CONCURRENTLY. The indexes of `purlay_fold` that projects/0002 made went in 0016.
@@ -4920,6 +4933,8 @@ projects/0013_projects_comment_count.sql  work_items: comment_count, backfilled 
 projects/0014_projects_status_looks.sql   project_statuses: tone and glyph, each status given the look its place gives  (design §6.26)
 projects/0015_projects_search_bare.sql    purlay_fold_bare and the trigram indexes of the title, the body and the name with their marks folded away; CONCURRENTLY  (G0a B4)
 projects/0016_projects_search_drop_folded.sql  drops the three trigram indexes of purlay_fold of 0002 and 0004, which nothing reads since 0015; CONCURRENTLY
+projects/0017_projects_item_rank.sql      work_items: rank, each sibling set given evenly spaced keys in the order it was numbered, a project at a time; its two checks NOT VALID then validated; outside a transaction  (design §6.28)
+projects/0018_projects_item_rank_index.sql  work_items: the sibling index (project_id, parent_id, rank, id); CONCURRENTLY  (design §6.28)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

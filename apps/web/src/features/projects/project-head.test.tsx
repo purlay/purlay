@@ -25,6 +25,7 @@ const project = {
 
 const row = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   id: `item-${String(n).padStart(2, '0')}`,
+  rank: 'V',
   number: n,
   priority: 'none',
   commentCount: 0,

@@ -680,6 +680,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-rank-not-hashed',
+    why: 'a reorder changes no column the validator hashes, so a person who reads the project again on focus is answered 304 and keeps the old order (design §6.28, §6.20)',
+    file: 'apps/api/src/features/projects/snapshot.ts',
+    find: "  'depth',\n  'rank',\n  'type_id',",
+    replace: "  'depth',\n  'type_id',",
+    tests: ['apps/api/src/features/projects/http/snapshot.integration.test.ts'],
+  },
+  {
     id: 'projects-read-one-crosses-workspaces',
     why: 'a member of two workspaces reads an item of the other one through this one’s path, and a stranger who learns an id could too (D-21)',
     file: 'apps/api/src/features/projects/list.ts',
@@ -711,6 +719,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: '  switch (type) {',
     replace: "  switch (type === 'project' ? type : 'work_item') {",
     tests: ['apps/api/src/features/projects/records.integration.test.ts'],
+  },
+  {
+    id: 'projects-reorder-skips-the-head-lock',
+    why: 'two reorders in one sibling set read their neighbours at once and draw one key, and two items share a place no reload can settle (design §6.28)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: '  if (landing !== null && landing.parentId !== null)\n    await lockParentHead(transaction, context, landing.parentId);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts'],
   },
   {
     id: 'projects-route-outside-its-manifest',

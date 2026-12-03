@@ -12,6 +12,7 @@ const ID = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
 const ITEM = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
 const item: WorkItem = {
   id: ITEM,
+  rank: null,
   title: 'İş planı',
   body: '',
   state: 'open',
@@ -177,6 +178,7 @@ describe('the projects endpoints', () => {
         {
           id: ID,
           number: 1,
+          rank: 'V',
           priority: 'high',
           commentCount: 3,
           parentId: null,

@@ -183,9 +183,9 @@ describe('integration: making work items at the cap, together', () => {
     const [toDo] = project.statuses;
     if (task === undefined || toDo === undefined) throw new Error('no shape');
     await sql`
-      insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id, number)
+      insert into work_items (id, workspace_id, title, created_by, project_id, type_id, status_id, number, rank)
       select ('0199155e-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
-             ${workspace.id}, 'filler', ${user.userId}, ${project.id}, ${task.id}, ${toDo.id}, n
+             ${workspace.id}, 'filler', ${user.userId}, ${project.id}, ${task.id}, ${toDo.id}, n, lpad(to_hex(n), 4, '0') || 'V'
       from generate_series(1, ${WORK_ITEMS_PER_PROJECT_MAX - 1}) as n`.execute(cloned.db);
     await sql`update projects set last_item_number = ${WORK_ITEMS_PER_PROJECT_MAX - 1} where id = ${project.id}`.execute(
       cloned.db,

@@ -11,15 +11,17 @@ import {
   type WorkItemPage,
 } from '@purlay/types';
 import { requireLiveSession } from '../../../modules/auth/sessions';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { AppError } from '../../../platform/errors';
+import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { ProjectsDb } from '../schema';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
-import { createWorkItem, deleteWorkItem, updateWorkItem } from '../work-items';
+import { createWorkItem, deleteWorkItem, updateWorkItem, type WorkItemChange } from '../work-items';
 import { workItemOf, workItemPage } from '../list';
 import { requireWriter } from '../item-row';
+import { RankRoomNeeded, renumberSiblings } from '../rank';
 import { idIn, requireItemInUse, requireProjectInUse } from '../write-rule';
 
 // Every statement these routes run is held to the projects module's share of the database by the database they are
@@ -90,25 +92,58 @@ export const patchWorkItem = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const { item, told, previousUpdatedBy } = await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
-    // The project it is in, and the one it would move into.
-    await requireItemInUse(transaction, context, itemId);
-    await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
-    const input = validated(UpdateWorkItemRequest, body, IN_CHARACTERS);
-    return await updateWorkItem(
-      transaction,
-      clock,
-      context,
-      permissions,
-      itemId,
-      input,
-      inbox,
-      publishFact,
-    );
-  });
+  const change = async (): Promise<WorkItemChange> =>
+    await atomicallyOn(database)(async (transaction) => {
+      await requireLiveSession(transaction, clock, sessionId);
+      // The project it is in, and the one it would move into.
+      await requireItemInUse(transaction, context, itemId);
+      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+      const input = validated(UpdateWorkItemRequest, body, IN_CHARACTERS);
+      return await updateWorkItem(
+        transaction,
+        clock,
+        context,
+        permissions,
+        itemId,
+        input,
+        inbox,
+        publishFact,
+      );
+    });
+  const { item, told, previousUpdatedBy } = await withRoomToPlace(database, context, change);
   await inbox.announce(told);
   return { ...item, previousUpdatedBy };
+};
+
+/** How many times a reorder that found no room is run again after its set is renumbered: once is the rule, twice a race. */
+const RENUMBER_ATTEMPTS = 2;
+
+/**
+ * Runs a change, and when its reorder found no key between its neighbours (`RankRoomNeeded`, design §6.28), renumbers the sibling
+ * set in a transaction of its own shape and runs the change again. A set that is still full after that, as other reorders keep
+ * filling the same gap, is answered as a change made meanwhile: the person reads the order again.
+ */
+const withRoomToPlace = async (
+  database: ModuleRouteDependencies<ProjectsDb>['database'],
+  context: WorkspaceContext,
+  change: () => Promise<WorkItemChange>,
+): Promise<WorkItemChange> => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await change();
+    } catch (error) {
+      if (!(error instanceof RankRoomNeeded)) throw error;
+      if (attempt >= RENUMBER_ATTEMPTS)
+        throw new AppError({
+          code: 'WORK_ITEM_CHANGED',
+          message: 'Somebody changed this order since you read it: read it again.',
+        });
+      const { siblings } = error;
+      await atomicallyOn(database)(async (transaction) => {
+        await renumberSiblings(transaction, context, siblings);
+      });
+    }
+  }
 };
 
 /** `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — `204`; for its creator, or an owner or an admin. */

@@ -222,6 +222,7 @@ export const optimisticChanges = ({
 const emptyRow = (itemId: string): SnapshotItem => ({
   id: itemId,
   number: 1,
+  rank: 'V',
   priority: 'none',
   commentCount: 0,
   parentId: null,

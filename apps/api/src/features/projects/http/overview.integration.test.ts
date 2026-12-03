@@ -193,6 +193,7 @@ const anItem = async (
       title: spec.title ?? 'An item',
       project_id: shape.projectId,
       number,
+      rank: 'V',
       type_id: spec.stage === true ? shape.stageType : shape.taskType,
       status_id: spec.done === true ? shape.done : shape.open,
       state: spec.done === true ? 'done' : 'open',
@@ -771,9 +772,9 @@ describe('integration: the overview', () => {
           select gen_random_uuid(), workspace_id, id, 'To do', 0, 'open' from made
           returning id, project_id
         )
-        insert into work_items (id, workspace_id, title, project_id, type_id, status_id, state, due_on, number)
+        insert into work_items (id, workspace_id, title, project_id, type_id, status_id, state, due_on, number, rank)
         select gen_random_uuid(), ${w.id}, 'Item ' || copy, types.project_id, types.id, statuses.id, 'open',
-               date '2026-09-05' + copy, copy + case when types.contains then 2 else 0 end
+               date '2026-09-05' + copy, copy + case when types.contains then 2 else 0 end, 'V'
         from types join statuses using (project_id), generate_series(1, 2) as copy
         where not types.contains or copy = 1`.execute(db);
 

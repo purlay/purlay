@@ -30,6 +30,7 @@ const item = (
   over: Partial<SnapshotItem> = {},
 ): SnapshotItem => ({
   id,
+  rank: 'V',
   number,
   priority: 'none',
   commentCount: 0,

@@ -405,6 +405,7 @@ export const createProject = async (
           parent_id: item.parentId,
           depth: item.depth,
           parent_depth: item.parentId === null ? null : item.depth - 1,
+          rank: item.rank,
           starts_on: item.startsOn,
           due_on: item.dueOn,
           estimate_minutes: item.estimateMinutes,

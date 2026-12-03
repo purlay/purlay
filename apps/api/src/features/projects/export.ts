@@ -82,6 +82,7 @@ const tables = [
       parent_id: 'export',
       number: 'export',
       depth: 'export',
+      rank: 'export',
       parent_depth: 'export',
       starts_on: 'export',
       estimate_minutes: 'export',

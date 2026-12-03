@@ -61,6 +61,7 @@ const PROJECT: ProjectDetail = {
 
 const anItem = (n: number, over: Partial<SnapshotItem>): SnapshotItem => ({
   id: id(n),
+  rank: 'V',
   number: n,
   priority: 'none',
   commentCount: 0,

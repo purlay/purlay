@@ -40,6 +40,8 @@ const noProjectRow = (item: WorkItem): SnapshotItem => ({
   id: item.id,
   // No key is drawn for it (`itemKeyOf` with no project's key): the number is only there to fill the row's shape.
   number: 1,
+  // No manual order outside a project (design §6.28): one rank for every row, so the id decides.
+  rank: 'V',
   parentId: null,
   depth: 1,
   typeId: NO_PROJECT_TASK,

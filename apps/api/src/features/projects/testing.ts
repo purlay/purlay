@@ -59,6 +59,7 @@ export const seedLifecycle = async (
       title: 'seeded for the lifecycle',
       project_id: projectId,
       number: 1,
+      rank: 'V',
       type_id: typeId,
       status_id: statusId,
     })

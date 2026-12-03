@@ -105,11 +105,16 @@ export const snapshotRowOf = (
 
 /** An item's answer as its row of the snapshot; none for an item in no project, which no snapshot holds. */
 export const snapshotItemOf = (item: WorkItem): SnapshotItem | null =>
-  item.projectId === null || item.typeId === null || item.statusId === null || item.number === null
+  item.projectId === null ||
+  item.typeId === null ||
+  item.statusId === null ||
+  item.number === null ||
+  item.rank === null
     ? null
     : {
         id: item.id,
         number: item.number,
+        rank: item.rank,
         priority: item.priority,
         commentCount: item.commentCount,
         parentId: item.parentId,

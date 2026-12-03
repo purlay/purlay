@@ -60,7 +60,7 @@ const noProjectRow = (item: WorkItem): SnapshotItem => ({
   commentCount: item.commentCount,
 });
 
-/** An answer of the server as this list draws it: still in no project, it is given the row's type, status and number. */
+/** An answer of the server as this list draws it: still in no project, it is given the row's type, status, number and rank. */
 const asHere = <Item extends WorkItem>(item: Item): Item =>
   item.projectId !== null
     ? item
@@ -70,6 +70,7 @@ const asHere = <Item extends WorkItem>(item: Item): Item =>
         typeId: NO_PROJECT_TASK,
         statusId: item.state === 'done' ? NO_PROJECT_DONE : NO_PROJECT_OPEN,
         number: 1,
+        rank: 'V',
       };
 
 /** A change as the server takes it for an item in no project: a status is its state, and no `updatedAt` guards it. */

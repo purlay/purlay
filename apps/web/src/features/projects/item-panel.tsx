@@ -7,13 +7,14 @@
  * - **Every edit is shown at once** (`optimistic-change.ts`), and a refusal is said here with the reason.
  * - **Somebody else's change is said**: when an answer shows another person changed a field while this panel showed an older
  *   value, the field says "Changed by …" and a toast offers **Use mine**, which sends back the value that was shown.
+ * - **On a phone it is a dialog**: it covers the page, so Tab goes round inside it until it closes (r2 M3).
  * - **Escape closes it**, focus going back to the item's row or card; in a comment that holds words, the first Escape leaves
  *   the field for the panel's heading, and the words are kept for the item until they are sent (r2 M2).
  *
  * A chunk of its own: the project screen asks for it the first time an item is opened.
  */
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   WORK_ITEM_PRIORITIES,
@@ -33,6 +34,7 @@ import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkToast } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
+import { NarrowPortContext, usePhone } from '../shell/narrow';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf, type ConflictField } from './conflict';
 import { FollowButton } from './follow-button';
@@ -107,6 +109,36 @@ const focusLost = (): boolean =>
   focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
 
 /** A sub-menu's card, as the design's menu draws it. */
+/** What Tab stops on inside the panel: its enabled controls and whatever joined the order by its own `tabindex`. */
+const TAB_STOPS =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * On a phone the panel covers the page, so Tab and Shift+Tab go round inside it rather than on to the List hidden under it
+ * (WCAG 2.4.11, r2 M3): past its last stop to its first, before its first (or its heading) to its last. A key from a menu
+ * or a dialog portaled out of the panel reaches this through React and is left to its own; so is any key but Tab.
+ */
+const keepTabInside = (event: React.KeyboardEvent<HTMLElement>): void => {
+  const panel = event.currentTarget;
+  const from = event.target;
+  if (event.key !== 'Tab' || !(from instanceof Node) || !panel.contains(from)) return;
+  const stops = [...panel.querySelectorAll<HTMLElement>(TAB_STOPS)].filter(
+    (stop) => stop.tabIndex >= 0 && stop.getClientRects().length > 0,
+  );
+  const next = event.shiftKey
+    ? stops.findLast(
+        (stop) => (from.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
+      )
+    : stops.find(
+        (stop) => (from.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      );
+  if (next !== undefined) return;
+  const around = event.shiftKey ? stops.at(-1) : stops[0];
+  if (around === undefined) return;
+  event.preventDefault();
+  around.focus();
+};
+
 const subContentClasses =
   'work-type work-surface z-popover max-h-palette-list min-w-menu overflow-y-auto rounded-xl bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 const subItemClasses =
@@ -188,6 +220,7 @@ const ItemPanel = ({
   const client = useQueryClient();
   const describe = useDescribeWorkFailure();
   const reduced = useReducedMotion();
+  const phone = usePhone(useContext(NarrowPortContext));
   // A guest, or anyone in an archived project, sees the item without what would change it (the server refuses a guest).
   const canEdit = useCanEditProjects() && work.project.archivedAt === null;
   const canDelete = useCanDelete();
@@ -807,7 +840,27 @@ const ItemPanel = ({
     <aside
       aria-labelledby={`panel-${itemId}`}
       data-item-panel=""
+      // On a phone it covers the page: a dialog, and the page under it out of reach (r2 M3). Beside the page it is not.
+      {...(phone ? { role: 'dialog', 'aria-modal': true } : {})}
+      // A tip the keyboard left showing (More's, Close's) is the newest layer, so Radix gives it the Escape and the panel stayed
+      // open; one Escape closes both, as in a dialog (`work-dialog.tsx`). A menu or a list the panel opened keeps its own, and
+      // so does a field being typed in (a comment's first Escape leaves it), under a tip the pointer merely rests on.
+      onKeyDownCapture={(event) => {
+        if (
+          event.key === 'Escape' &&
+          !event.nativeEvent.isComposing &&
+          event.target instanceof HTMLElement &&
+          !(
+            event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
+          ) &&
+          event.currentTarget.contains(event.target) &&
+          document.querySelector('[role="menu"], [role="listbox"]') === null &&
+          document.querySelector('[role="tooltip"]') !== null
+        )
+          close();
+      }}
       onKeyDown={(event) => {
+        if (phone) keepTabInside(event);
         if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing)
           return;
         event.preventDefault();

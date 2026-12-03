@@ -516,3 +516,63 @@ test.describe('work inside a project', () => {
     await expect(two).toBeFocused();
   });
 });
+
+/**
+ * At a phone's width (r2 M3, M7): the item panel covers the screen, so the keyboard stays in it until it closes, and the Board's
+ * arrows bring the card they reach into view. Each test sets the phone's width itself, on every project.
+ */
+test.describe('at a phone’s width', () => {
+  const PHONE = { width: 390, height: 844 };
+
+  test('Tab and Shift+Tab stay inside the item panel, and Escape gives the row its focus back', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }, info) => {
+    test.skip(onEngine(info, 'webkit'), WEBKIT_TAB);
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Telefon paneli');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stage');
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Kira sözleşmesi', {
+      parentId: plan.id,
+    });
+    await page.setViewportSize(PHONE);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Kira sözleşmesi');
+    await row.focus();
+    await page.keyboard.press('Enter');
+    const panel = panelOf(page);
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('textbox', { name: 'Title' })).toHaveValue('Kira sözleşmesi');
+
+    /** Where each press put the focus, by its accessible name, when it is not in the panel. */
+    const walk = async (key: string, presses: number): Promise<string[]> => {
+      const outside: string[] = [];
+      for (let press = 0; press < presses; press += 1) {
+        await page.keyboard.press(key);
+        const away = await page.evaluate(() => {
+          const focused = document.activeElement;
+          if (focused === null || focused.closest('[data-item-panel]') !== null) return null;
+          return `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent.trim().slice(0, 40)}`;
+        });
+        if (away !== null) outside.push(away);
+      }
+      return outside;
+    };
+    expect(await walk('Tab', 40)).toEqual([]);
+    expect(await walk('Shift+Tab', 40)).toEqual([]);
+
+    // One Escape closes it from any stop, one whose tip is showing too, and the row has its focus back.
+    await panel.getByRole('button', { name: 'More' }).focus();
+    await expect(page.getByRole('tooltip', { name: 'More' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(row).toBeFocused();
+  });
+});

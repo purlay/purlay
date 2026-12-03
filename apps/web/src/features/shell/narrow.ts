@@ -27,13 +27,14 @@ export const browserNarrow: NarrowPort = (width) => window.matchMedia(`(width < 
 /** The page's port, so a test can move the line without a browser to resize. */
 export const NarrowPortContext = createContext<NarrowPort>(browserNarrow);
 
-/** What the build says "narrow" is: the token's value on the root. */
-const narrowWidth = (): string =>
-  getComputedStyle(document.documentElement).getPropertyValue('--size-narrow').trim();
+/** A width the build generated, read from its token on the root (`'900px'`). */
+const tokenWidth = (token: string): string =>
+  getComputedStyle(document.documentElement).getPropertyValue(token).trim();
 
-export const useNarrow = (port: NarrowPort = browserNarrow): boolean => {
+/** Whether the window is narrower than the width a token holds, kept current as the window changes. */
+const useNarrowerThan = (token: string, port: NarrowPort): boolean => {
   // One query per port for the life of the component: subscribing and reading both use it.
-  const query = useMemo(() => port(narrowWidth()), [port]);
+  const query = useMemo(() => port(tokenWidth(token)), [port, token]);
   // Stable while the query is, or React unsubscribes and subscribes again on every render.
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -46,3 +47,13 @@ export const useNarrow = (port: NarrowPort = browserNarrow): boolean => {
   );
   return useSyncExternalStore(subscribe, () => query.matches);
 };
+
+export const useNarrow = (port: NarrowPort = browserNarrow): boolean =>
+  useNarrowerThan('--size-narrow', port);
+
+/**
+ * Whether the window is a phone's, by the line the stylesheet's `max-phone:` draws (`--size-phone`): where a panel that is
+ * beside the page on a wider window covers it, and so behaves as a dialog (r2 M3).
+ */
+export const usePhone = (port: NarrowPort = browserNarrow): boolean =>
+  useNarrowerThan('--size-phone', port);

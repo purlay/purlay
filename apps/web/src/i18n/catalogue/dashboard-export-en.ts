@@ -86,7 +86,9 @@ export const dashboardExportEn = {
   'projects.dashboard.xd.md.start': 'Start with',
   'projects.dashboard.xd.md.note': 'Note',
   'projects.dashboard.xd.md.discussed': 'Discussed',
-  'projects.dashboard.xd.md.changed': 'Changed in the last 7 days',
+  'projects.dashboard.xd.md.delivered': 'Delivered in the last 7 days',
+  'projects.dashboard.xd.md.daysLate': { one: '{count} day late', other: '{count} days late' },
+  'projects.dashboard.xd.md.changed': 'What changed, as recorded',
   'projects.dashboard.xd.md.dueTitle': {
     one: 'Due in the next {count} day',
     other: 'Due in the next {count} days',

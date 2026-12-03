@@ -27,7 +27,6 @@ import {
   filterLabel,
   healthWord,
   included,
-  moveWord,
   summaryCounts,
   summaryLine,
   summaryText,
@@ -42,16 +41,9 @@ import {
   type Separator,
   type Sheet,
 } from './export';
-import {
-  daysFinishedLate,
-  dueEvents,
-  groupOf,
-  healthMoves,
-  narrowed,
-  type DashRow,
-  type HealthMove,
-} from './model';
+import { dueEvents, groupOf, narrowed, type DashRow } from './model';
 import { dd, useDashboard } from './parts';
+import { recordedWords } from './recorded-week';
 
 /** What a spreadsheet or a Markdown file is made with: the dialog's choices, or the defaults without it. */
 export interface ExportChoice {
@@ -100,7 +92,8 @@ export const useExport = (): {
   const { t, locale, format } = useI18n();
   const { copy } = useContentPorts();
   const toast = useWorkToast();
-  const { rows, filters, today, since, nameOf, notes, discussed, range, review } = useDashboard();
+  const { rows, filters, today, since, nameOf, notes, discussed, range, review, week } =
+    useDashboard();
   const list = narrowed(rows, filters);
   const exportRows: readonly ExportRow[] = list.map(({ row, counts }) => {
     const group = groupOf(row);
@@ -139,10 +132,6 @@ export const useExport = (): {
   const rowOf = (projectId: string): DashRow['row'] | undefined =>
     list.find(({ row }) => row.projectId === projectId)?.row;
   const nameOfProject = (projectId: string): string => rowOf(projectId)?.name ?? '';
-  const finishedLate = (move: HealthMove): boolean => {
-    const row = rowOf(move.projectId);
-    return row !== undefined && daysFinishedLate(row, move) !== null;
-  };
   const words: ExportWords = {
     locale,
     // Only the Weekly review's own export is titled so; the Overview's is the overview's.
@@ -160,10 +149,21 @@ export const useExport = (): {
     note: t('projects.dashboard.xd.md.note'),
     discussed: t('projects.dashboard.xd.md.discussed'),
     changedTitle: t('projects.dashboard.xd.md.changed'),
-    changes: healthMoves(list, today, since, dayOf).map((move) => ({
-      project: nameOfProject(move.projectId),
-      what: `${moveWord(t, move.kind, finishedLate(move)).toLocaleLowerCase(locale)} (${shortDay(locale, move.day)})`,
+    changes: week.changes.map((change) => ({
+      project: change.project.name,
+      what: recordedWords(t, locale, change, nameOf),
     })),
+    deliveredTitle: t('projects.dashboard.xd.md.delivered'),
+    delivered: week.changes
+      .filter((change) => change.group === 'fin')
+      .map((change) => ({
+        project: change.project.name,
+        what: `${
+          change.lateDays === null
+            ? t('projects.dashboard.ev.onTime')
+            : t('projects.dashboard.xd.md.daysLate', { count: change.lateDays })
+        }, ${change.day}`,
+      })),
     dueTitle: t('projects.dashboard.xd.md.dueTitle', { count: range }),
     dues: dueEvents(list, today, range)
       .filter((event) => !event.overdue)

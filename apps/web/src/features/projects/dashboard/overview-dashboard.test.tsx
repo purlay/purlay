@@ -9,6 +9,8 @@ import type {
   DashboardItemPage,
   MeResponse,
   ProjectDashboard,
+  ProjectEvent,
+  ProjectEventPage,
   ProjectOverview,
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
@@ -126,6 +128,38 @@ const DASHBOARD: ProjectDashboard = {
 };
 
 const OVERVIEW: ProjectOverview = { rows: ROWS, noProjectCount: 0, myOpenCount: 0 };
+
+/** The week as the server recorded it (D-375): these lines, the fixture's projects, recorded since long before the week. */
+const recordedWeek = (
+  events: readonly Partial<ProjectEvent>[],
+  recordedSince = '2026-01-01T00:00:00.000Z',
+): ProjectEventPage => ({
+  recordedSince,
+  events: events.map((given, index) => ({
+    id: `0199155c-e${String(900 - index).padStart(3, '0')}-7b7f-8c11-2a4d3f9e1b70`,
+    projectId: id(1),
+    occurredAt: `${TODAY}T09:00:00.000Z`,
+    kind: 'health_changed',
+    fromHealth: 'on_track',
+    toHealth: 'late',
+    cause: 'project_overdue',
+    subject: null,
+    fromDate: null,
+    toDate: null,
+    actorId: null,
+    ...given,
+  })),
+  projects: ROWS.map((row) => ({
+    id: row.projectId,
+    name: row.name,
+    key: 'IZM',
+    leadId: row.leadId,
+    templateName: null,
+    archived: false,
+  })),
+  people: [{ id: IDS.alice, username: 'ayse', displayName: 'Ayşe Kaya', avatarUrl: null }],
+  nextCursor: null,
+});
 const VIEW_KEY = 'purlay.projects.overview.view';
 
 const serving = (api: Partial<Api> = {}): Api =>
@@ -134,6 +168,7 @@ const serving = (api: Partial<Api> = {}): Api =>
       Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
     projectOverview: () => Promise.resolve(OVERVIEW),
     projectDashboard: () => Promise.resolve(DASHBOARD),
+    projectEvents: () => Promise.resolve(recordedWeek([])),
     ...api,
   });
 
@@ -773,7 +808,6 @@ describe('the words say what the numbers are', () => {
       overdueItems: 0,
     };
     const view = await visit('/w/acme/projects', only([late]));
-    expect(part(view, '#w-week').textContent).toContain('passed with 1 item open');
     expect(part(view, '#w-due').textContent).toContain('1 day late, 1 open');
     expect(part(view, '#w-due').textContent).not.toContain('1 days late');
   });
@@ -792,10 +826,30 @@ describe('the words say what the numbers are', () => {
       doneItems: 3,
       finishedAt: `${daysAgo(1)}T12:00:00.000Z`,
     };
-    const view = await visit('/w/acme/projects', only([rowAt(0), finished]));
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () =>
+          Promise.resolve({ rows: [rowAt(0), finished], noProjectCount: 0, myOpenCount: 0 }),
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                projectId: id(2),
+                kind: 'finished',
+                fromHealth: 'on_track',
+                toHealth: 'done',
+                cause: 'items_done',
+                occurredAt: `${daysAgo(1)}T12:00:00.000Z`,
+                toDate: daysAgo(5),
+              },
+            ]),
+          ),
+      }),
+    );
     const week = part(view, '#w-week').textContent;
     expect(week).toContain('Finished late.');
-    expect(week).toContain('Every item done, 4 days after the due date');
+    expect(week).toContain('4 days after the due date');
   });
 
   test('a status with a few items is never drawn as 0%', async () => {
@@ -934,3 +988,114 @@ const enabledButton = (view: Awaited<ReturnType<typeof visit>>, name: string): H
   if (found === undefined) throw new Error(`no enabled ${name}`);
   return found;
 };
+
+describe('What changed, as recorded (D-375)', () => {
+  const WEEK = recordedWeek([
+    { cause: 'project_overdue' },
+    { projectId: id(2), toHealth: 'at_risk', cause: 'project_window' },
+    {
+      kind: 'due_moved',
+      fromHealth: null,
+      toHealth: null,
+      cause: null,
+      fromDate: '2026-12-14',
+      toDate: '2026-11-30',
+      actorId: IDS.alice,
+      occurredAt: `${daysAgo(1)}T10:30:00.000Z`,
+    },
+    {
+      projectId: id(2),
+      fromHealth: 'at_risk',
+      toHealth: 'on_track',
+      cause: 'stage_closed',
+      occurredAt: `${daysAgo(2)}T11:05:00.000Z`,
+    },
+    {
+      projectId: id(2),
+      occurredAt: `${daysAgo(3)}T00:05:00.000Z`,
+      toHealth: 'at_risk',
+      cause: 'item_overdue',
+    },
+    {
+      kind: 'archived',
+      fromHealth: null,
+      toHealth: null,
+      cause: null,
+      occurredAt: `${daysAgo(3)}T08:00:00.000Z`,
+    },
+  ]);
+
+  test('the card says the week’s lines by day, a summary in the colour of what they mean, the first four, and both of a project’s moves', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({ projectEvents: () => Promise.resolve(WEEK) }),
+    );
+    const week = part(view, '#w-week');
+    // Five changes: an archive is not one.
+    expect(week.textContent).toContain('5 changes');
+    const summary = week.querySelector('[data-d~="ch17-sum"]');
+    expect(summary?.textContent).toBe('3 got worse, 1 back on track, 1 date moved');
+    expect(summary?.querySelector('[data-d~="wo"]')?.textContent).toBe('3');
+    const days = [...week.querySelectorAll('[data-d~="ch17-day"]')].map((day) => day.textContent);
+    expect(days[0]).toBe('Today');
+    expect(days[1]).toMatch(/^Yesterday, /);
+    expect(week.querySelectorAll('[data-d~="e17"]')).toHaveLength(4);
+    expect(week.textContent).toContain('Due date moved. from Dec 14 → to Nov 30, by Alice.');
+    expect(week.textContent).toContain('Back on track.');
+  });
+
+  test('Show all opens every line with chips by kind; Escape closes it and gives the focus back', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({ projectEvents: () => Promise.resolve(WEEK) }),
+    );
+    const more = within(part(view, '#w-week')).getByRole('button', { name: 'Show all 5 changes' });
+    await person().click(more);
+    await settle();
+    const sheet = view.container.querySelector<HTMLElement>('[aria-labelledby="changes-title"]');
+    if (sheet === null) throw new Error('no sheet');
+    expect(sheet.getAttribute('aria-hidden')).toBe('false');
+    expect(sheet.querySelectorAll('[data-d~="e17"]')).toHaveLength(5);
+    expect(sheet.textContent).toContain('Daily date check, 00:05');
+    await person().click(within(sheet).getByRole('button', { name: /^Got worse/ }));
+    expect(sheet.querySelectorAll('[data-d~="e17"]')).toHaveLength(3);
+    expect(
+      within(sheet)
+        .getByRole('button', { name: /^Got worse/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(sheet.getAttribute('aria-hidden')).toBe('true');
+    expectFocusOn(more);
+  });
+
+  test('a week recorded in part says from when, and fills nothing in', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () => Promise.resolve(recordedWeek([{}], `${daysAgo(1)}T08:00:00.000Z`)),
+      }),
+    );
+    const note = part(view, '#w-week').querySelector('[data-d~="rec17"]');
+    expect(note?.textContent).toMatch(
+      /^Recorded since .+\. Changes before that weren’t recorded, so this week is incomplete\.$/,
+    );
+  });
+
+  test('the Lead filter keeps its projects’ lines alone', async () => {
+    const view = await visit(
+      `/w/acme/projects?lead=${IDS.bob}`,
+      serving({ projectEvents: () => Promise.resolve(WEEK) }),
+    );
+    expect(part(view, '#w-week').textContent).toContain('3 changes');
+  });
+
+  test('the week that cannot be read says so, and no other number goes', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({ projectEvents: () => Promise.reject(new Error('down')) }),
+    );
+    expect(part(view, '#w-week').textContent).toContain('The week’s changes could not be read.');
+  });
+});

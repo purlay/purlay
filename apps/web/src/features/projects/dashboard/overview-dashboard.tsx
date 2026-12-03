@@ -31,6 +31,7 @@ import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../p
 import { Face } from '../parts/face';
 import { BurnUpWidget, DueHeat, DueTimeline, HeatTiles, PlanChecks, StatusWidget } from './charts';
 import { DrillSheet, type OpenDrill } from './drill-sheet';
+import { ChangesSheet, useRecordedWeek } from './recorded-week';
 import {
   DUE_RANGES,
   TREND_WEEKS,
@@ -147,10 +148,7 @@ const OverviewDashboard = ({
   const since = dashboardWindow(today).since;
   const query = useProjectDashboard();
   const members = useMembers(workspace.id).data;
-  const known = useMemo(
-    () => knownPeople(members, [...(people ?? []), ...(query.data?.people ?? [])]),
-    [members, people, query.data],
-  );
+
   const state = filtersIn(search);
   // A project's Type is the dashboard's to say: without its answer (loading, or failed) the Type filter cannot narrow, and
   // would otherwise leave nothing (every project unknown), so the strip counts as if no Type were chosen.
@@ -160,6 +158,13 @@ const OverviewDashboard = ({
     type: query.data === undefined ? null : state.type,
   };
   const joined = useMemo(() => joinRows(rows, query.data), [rows, query.data]);
+  const week = useRecordedWeek(joined, filters, since);
+  const known = useMemo(
+    () => knownPeople(members, [...(people ?? []), ...(query.data?.people ?? []), ...week.people]),
+    [members, people, query.data, week.people],
+  );
+  const [changesOpen, setChangesOpen] = useState(false);
+  const changesTrigger = useRef<HTMLElement | null>(null);
   const copy = useWorkCopier();
   const root = useRef<HTMLDivElement>(null);
 
@@ -395,6 +400,11 @@ const OverviewDashboard = ({
       setExporting(format);
     },
     review: state.review,
+    week,
+    openChanges: (trigger) => {
+      changesTrigger.current = trigger;
+      setChangesOpen(true);
+    },
   };
 
   // The printout is the dashboard's (or the review's) whole length, its own content only: the document carries the mark the
@@ -862,6 +872,14 @@ const OverviewDashboard = ({
         {filterBar}
         {body}
         <DrillSheet open={drill} onClose={closeDrill} />
+        <ChangesSheet
+          open={changesOpen}
+          week={week}
+          onClose={() => {
+            setChangesOpen(false);
+            changesTrigger.current?.focus();
+          }}
+        />
         <ChartTips root={root} />
         {exporting === null ? null : (
           <ExportDialog

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import { useState } from 'react';
-import type { OverviewRow } from '@purlay/types';
+import type { OverviewRow, ProjectEvent, ProjectEventPage } from '@purlay/types';
 import { ContentPortsContext, type ContentPorts } from '../../content/content-ports';
 import { browserHighlighter } from '../../content/highlight';
 import { expectNoAxeViolations } from '../../../testing/axe';
@@ -16,7 +16,9 @@ import { IDS } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { ExportDialog } from './export-dialog';
 import type { ExportFormat } from './export';
+import { changesOf } from './changes';
 import type { DashboardFilters, DashRow } from './model';
+import type { RecordedWeek } from './recorded-week';
 import { DashboardProvider, type DashboardContextValue } from './parts';
 import { WorkToaster } from '../parts/work-toast';
 
@@ -148,9 +150,65 @@ const NO_FILTER: DashboardFilters = { lead: null, type: null, health: null };
 
 const nothing = (): void => undefined;
 
+const NO_CHANGES: RecordedWeek = {
+  changes: [],
+  from: null,
+  failed: false,
+  loading: false,
+  people: [],
+};
+
+/** A week recorded as `events` say, the projects named as the rows name them. */
+const recorded = (
+  rows: readonly DashRow[],
+  events: readonly Partial<ProjectEvent>[],
+): RecordedWeek => {
+  const page: ProjectEventPage = {
+    recordedSince: '2026-01-01T00:00:00.000Z',
+    events: events.map((given, index) => ({
+      id: `0199155c-e${String(index).padStart(3, '0')}-7b7f-8c11-2a4d3f9e1b70`,
+      projectId: rows[0]?.row.projectId ?? '',
+      occurredAt: '2026-12-01T09:00:00.000Z',
+      kind: 'health_changed',
+      fromHealth: 'on_track',
+      toHealth: 'late',
+      cause: 'project_overdue',
+      subject: null,
+      fromDate: null,
+      toDate: null,
+      actorId: null,
+      ...given,
+    })),
+    projects: rows.map(({ row }) => ({
+      id: row.projectId,
+      name: row.name,
+      key: 'KEY',
+      leadId: row.leadId,
+      templateName: null,
+      archived: false,
+    })),
+    people: [],
+    nextCursor: null,
+  };
+  return {
+    changes: changesOf(
+      page,
+      { lead: null, type: null },
+      () => null,
+      (instant) => instant.slice(0, 10),
+    ),
+    from: null,
+    failed: false,
+    loading: false,
+    people: [],
+  };
+};
+
 /** The meeting's own words: a note and a tick, as the Weekly review keeps them on this device. */
 interface Meeting {
   readonly review?: boolean;
+  /** The week's recorded changes (D-375). */
+  readonly week?: RecordedWeek;
   readonly notes?: Readonly<Record<string, string>>;
   readonly discussed?: ReadonlySet<string>;
 }
@@ -158,7 +216,7 @@ interface Meeting {
 const dashboard = (
   filters: DashboardFilters,
   rows: readonly DashRow[] = ROWS,
-  { review = false, notes = {}, discussed = new Set() }: Meeting = {},
+  { review = false, notes = {}, discussed = new Set(), week = NO_CHANGES }: Meeting = {},
 ): DashboardContextValue => ({
   today: TODAY,
   since: '2026-11-24',
@@ -188,6 +246,8 @@ const dashboard = (
   retry: nothing,
   openExport: nothing,
   review,
+  week,
+  openChanges: () => undefined,
 });
 
 /** An opener and the dialog it opens, as the Overview's head has them. */
@@ -466,7 +526,17 @@ describe('the export dialog', () => {
 
     test('Download .md holds every project, what changed and what is due, and says so in a toast', async () => {
       catchDownloads();
-      const view = await open('md');
+      const week = recorded(ROWS, [
+        { projectId: '0199155c-7303-7b7f-8c11-2a4d3f9e1b70' },
+        {
+          projectId: '0199155c-7305-7b7f-8c11-2a4d3f9e1b70',
+          kind: 'finished',
+          fromHealth: 'on_track',
+          toHealth: 'done',
+          cause: 'items_done',
+        },
+      ]);
+      const view = await open('md', { meeting: { week } });
       fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
       await settle();
       expect(named).toEqual(['purlay-overview-2026-12-01.md']);
@@ -476,8 +546,9 @@ describe('the export dialog', () => {
       expect(text).toContain('## No work yet: Yeni proje');
       expect(text).toContain('## Done: Eski site');
       // Words the app wrote are written as they read: no escape shows in the file.
-      expect(text).toContain('- Depo taşıma: became late (Dec 1)');
-      expect(text).toContain('- Eski site: finished (Dec 1)');
+      expect(text).toContain('## Delivered in the last 7 days\n\n- Eski site: On time, 2026-12-01');
+      expect(text).toContain('- Depo taşıma: became late (2026-12-01)');
+      expect(text).toContain('- Eski site: finished (2026-12-01)');
       expect(text).toContain(
         '## Due in the next 14 days\n\n- 2026-12-05: Depo taşıma, stage Kurulum',
       );
@@ -498,11 +569,25 @@ describe('the export dialog', () => {
           daysOver: null,
         }),
       );
-      const view = await open('md', { rows: [...ROWS, atRisk] });
+      const view = await open('md', {
+        rows: [...ROWS, atRisk],
+        meeting: {
+          week: recorded(
+            [atRisk],
+            [
+              {
+                toHealth: 'at_risk',
+                cause: 'item_overdue',
+                occurredAt: '2026-11-29T00:05:00.000Z',
+              },
+            ],
+          ),
+        },
+      });
       fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
       await settle();
       const text = await (created[0] ?? new Blob()).text();
-      expect(text).toContain('- Kargo anlaşması: became at risk (Nov 29)');
+      expect(text).toContain('- Kargo anlaşması: became at risk (2026-11-29)');
       expect(text).not.toContain('Kargo anlaşması: finished');
     });
 

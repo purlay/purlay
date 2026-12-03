@@ -3,6 +3,7 @@ import {
   ChangedWorkItem,
   DashboardItemPage,
   ProjectDashboard,
+  ProjectEventPage,
   ProjectDetail,
   ProjectOverview,
   ProjectPage,
@@ -62,6 +63,16 @@ export interface ProjectsApi {
     zone: string,
     signal?: AbortSignal,
   ) => Promise<ProjectDashboard>;
+  /**
+   * The week's recorded changes against the viewer's day and zone (D-375): the first page, newest first, kept by the browser and
+   * asked for with its `ETag`.
+   */
+  readonly projectEvents: (
+    workspaceId: string,
+    today: string,
+    zone: string,
+    signal?: AbortSignal,
+  ) => Promise<ProjectEventPage>;
   /** The open tasks a number on the dashboard counts, a page at a time. */
   readonly projectDashboardItems: (
     workspaceId: string,
@@ -198,6 +209,13 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       'GET',
       `/api/workspaces/${at(workspaceId)}/project-dashboard`,
       ProjectDashboard,
+      options({ query: { today, zone } }, signal),
+    ),
+  projectEvents: (workspaceId, today, zone, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/project-events`,
+      ProjectEventPage,
       options({ query: { today, zone } }, signal),
     ),
   projectDashboardItems: (workspaceId, query, signal) =>

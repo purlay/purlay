@@ -13,6 +13,7 @@ import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
 import type { DashboardFilters, DashRow, HealthFilter } from './model';
 import type { Drill } from './queries';
+import type { RecordedWeek } from './recorded-week';
 
 export interface DashboardContextValue {
   readonly today: string;
@@ -53,6 +54,9 @@ export interface DashboardContextValue {
    */
   readonly failed: boolean;
   readonly retry: () => void;
+  /** The week's recorded changes under the Lead and Type filters (D-375), and the sheet that lists them all. */
+  readonly week: RecordedWeek;
+  readonly openChanges: (trigger: HTMLElement) => void;
   /** The Weekly review is on: what is exported is the review's, titled so, with the meeting's columns. */
   readonly review: boolean;
   /** Opens the Export dialog on a format (the head's Export, the Weekly review's buttons). */

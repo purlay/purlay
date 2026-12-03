@@ -8,7 +8,7 @@ import type { OverviewRow } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { HEALTH_WORD } from '../health';
-import { reasonWords, shortDay, type DayOfInstant } from '../health-words';
+import { reasonWords, shortDay } from '../health-words';
 import { Face } from '../parts/face';
 import { HEALTH_HUE } from '../parts/health-pill';
 import { Pill } from '../parts/pill';
@@ -16,15 +16,12 @@ import { WorkButton } from '../parts/work-button';
 import {
   attentionFigure,
   currentStageOf,
-  daysFinishedLate,
   groupOf,
-  healthMoves,
   narrowed,
   scoped,
   stageSegments,
   type AttentionFigure,
   type DashRow,
-  type HealthMove,
   type StageSegment,
   isFiltered,
 } from './model';
@@ -39,7 +36,8 @@ import {
   useDashboard,
   dd,
 } from './parts';
-import { healthWord, moveWord } from './export';
+import { ChangeLines, ChangeSummary, RecordedNote } from './recorded-week';
+import { healthWord } from './export';
 
 /** The word under a figure: the figure is drawn beside it, so the word carries no number of its own. */
 const figureUnit = (t: Translate, figure: AttentionFigure): string => {
@@ -378,102 +376,10 @@ export const NeedsAttention = ({
   );
 };
 
-/** The reason a date gives for a move, in one sentence (spec v1.6 §1.5): a missed date, a window entered, all done. */
-const moveWords = (
-  t: Translate,
-  locale: Locale,
-  row: OverviewRow,
-  move: HealthMove,
-  dayOf: DayOfInstant,
-): string => {
-  const reason = row.reason;
-  if (move.kind === 'done') {
-    // A finish after the due date says by how much, as the export's Why does.
-    const late = daysFinishedLate(row, move);
-    return late === null
-      ? t('projects.dashboard.chg.allDone', { count: row.totalItems })
-      : t('projects.dashboard.chg.doneLate', { count: late });
-  }
-  switch (reason?.code) {
-    case 'stage_overdue':
-      return t('projects.dashboard.chg.stagePassed', {
-        stage: reason.stage,
-        date: shortDay(locale, reason.date),
-        count: reason.open,
-      });
-    case 'project_overdue':
-      return t('projects.dashboard.chg.projectPassed', {
-        date: shortDay(locale, reason.date),
-        count: row.openItems,
-      });
-    case 'items_overdue':
-      return reason.title === null
-        ? t('projects.dashboard.chg.itemsMissed', {
-            count: reason.count,
-            date: shortDay(locale, reason.date),
-          })
-        : t('projects.dashboard.chg.itemMissed', {
-            title: reason.title,
-            date: shortDay(locale, reason.date),
-          });
-    case 'stage_due_soon':
-      return t('projects.dashboard.chg.stageSoon', { stage: reason.stage, count: reason.open });
-    case 'project_due_soon':
-      return t('projects.dashboard.chg.projectSoon', { count: reason.open });
-    case 'all_done':
-    case undefined:
-      return reasonWords(t, locale, row, dayOf);
-  }
-};
-
-/** What changed, a row a move: the project, the date, and what happened with its reason on the line under it. */
-export const ChangeRows = ({
-  moves,
-  list,
-}: {
-  readonly moves: readonly HealthMove[];
-  readonly list: readonly DashRow[];
-}): React.JSX.Element => {
-  const { t, locale, format } = useI18n();
-  const { today, openProject } = useDashboard();
-  return (
-    <>
-      {moves.map((move) => {
-        const row = list.find((each) => each.row.projectId === move.projectId)?.row;
-        if (row === undefined) return null;
-        return (
-          <button
-            key={`${move.projectId}-${move.kind}`}
-            type="button"
-            data-d="wk-ch"
-            onClick={() => {
-              openProject(move.projectId);
-            }}
-          >
-            <span aria-hidden="true">
-              <Glyph health={move.kind} />
-            </span>
-            <span data-d="t1">{row.name}</span>
-            <time dateTime={move.day}>
-              {move.day === today ? t('projects.dashboard.today') : shortDay(locale, move.day)}
-            </time>
-            <span data-d="t2">
-              <b>{moveWord(t, move.kind, daysFinishedLate(row, move) !== null)}.</b>{' '}
-              {moveWords(t, locale, row, move, format.isoDay)}
-            </span>
-          </button>
-        );
-      })}
-    </>
-  );
-};
-
-/** The weekly review's "Changed in the last 7 days": every move, the same rows as This week's. */
+/** The weekly review's "Changed in the last 7 days": every recorded line of the week, the same rows as This week's (D-375). */
 export const Changes = (): React.JSX.Element => {
-  const { t, locale, format } = useI18n();
-  const { rows, filters, today, since, failed } = useDashboard();
-  const list = narrowed(rows, filters);
-  const moves = healthMoves(list, today, since, (instant) => format.isoDay(instant));
+  const { t, locale } = useI18n();
+  const { since, week } = useDashboard();
   return (
     <Widget id="chg">
       <WidgetHead
@@ -481,13 +387,15 @@ export const Changes = (): React.JSX.Element => {
         title={t('projects.dashboard.chg.title')}
         sub={t('projects.dashboard.chg.since', { date: shortDay(locale, since) })}
       />
-      {failed ? (
-        <LocalError text={t('projects.dashboard.failed.local')} />
-      ) : moves.length === 0 ? (
-        <p data-d="w-foot flush">{t('projects.dashboard.chg.none')}</p>
+      <RecordedNote from={week.from} />
+      {week.failed ? (
+        <LocalError text={t('projects.dashboard.ev.failed')} />
+      ) : week.changes.length === 0 ? (
+        <p data-d="w-foot flush">{t('projects.dashboard.ev.none')}</p>
       ) : (
         <div data-d="wk1 chg-list">
-          <ChangeRows moves={moves} list={list} />
+          <ChangeSummary changes={week.changes} />
+          <ChangeLines changes={week.changes} sheet />
         </div>
       )}
     </Widget>

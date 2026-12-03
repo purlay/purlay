@@ -2960,6 +2960,112 @@
     color: var(--ink-tertiary);
     font-variant-numeric: tabular-nums;
   }
+  /* What changed, as recorded (spec v1.7 §1.1): the summary, the day heads, the line with its mark, verb and moved dates. */
+  & [data-d~='ch17-sum'] {
+    margin: 0 0 var(--space-2-5);
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='ch17-sum'] b {
+    font-weight: var(--weight-medium);
+    color: var(--ink-secondary);
+  }
+  & [data-d~='ch17-sum'] b[data-d~='wo'] {
+    color: var(--pill-red-ink);
+  }
+  & [data-d~='ch17-sum'] b[data-d~='be'] {
+    color: var(--pill-green-ink);
+  }
+  & [data-d~='ch17-day'] {
+    margin: var(--space-2) 0 var(--space-0-5);
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    font-weight: var(--weight-medium);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='ch17-line']:first-of-type [data-d~='ch17-day'] {
+    margin-top: var(--space-0-5);
+  }
+  & [data-d~='wk-ch'][data-d~='e17'] {
+    grid-template-columns: var(--space-3-5) minmax(0, 1fr) auto;
+  }
+  & [data-d~='e17'] [data-d~='ev'] {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    width: var(--space-3-5);
+    height: var(--space-3-5);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='e17'] [data-d~='t2'] b[data-d~='worse'],
+  & [data-d~='e17'] [data-d~='t2'] b[data-d~='late'] {
+    color: var(--pill-red-ink);
+  }
+  & [data-d~='e17'] [data-d~='t2'] b[data-d~='better'] {
+    color: var(--pill-green-ink);
+  }
+  & [data-d~='e17'] [data-d~='mv'] {
+    white-space: nowrap;
+    color: var(--ink-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  & [data-d~='e17'] [data-d~='mv'] s {
+    color: var(--ink-tertiary);
+    text-decoration-thickness: 1px;
+  }
+  & [data-d~='e17'] [data-d~='arch'] {
+    font-weight: var(--weight-normal);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='sr'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & [data-d~='rec17'] {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);
+    margin: var(--space-1) 0 var(--space-1-5);
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='rec17'][data-d~='warn'] {
+    color: var(--pill-amber-ink);
+  }
+  & [data-d~='rec17'] svg {
+    flex: none;
+    margin-top: var(--space-0-5);
+  }
+  & [data-d~='dstatic'] {
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-1) var(--space-5) var(--space-4);
+  }
+  & [data-d~='dstatic'] [data-d~='ch17-day'] {
+    margin-top: var(--space-3-5);
+  }
+  & [data-d~='dstatic'] [data-d~='e17'] {
+    min-height: var(--space-12);
+  }
+  & [data-d~='note17'] {
+    display: flex;
+    gap: var(--space-1-5);
+    margin: var(--space-4) 0 0;
+    font-size: var(--text-fine-size);
+    line-height: var(--space-4);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='note17'] svg {
+    flex: none;
+    margin-top: var(--space-0-5);
+  }
   & [data-d~='wk1'] [data-d~='wk-person'] {
     grid-template-columns: var(--space-6) minmax(0, 1fr) var(--dash-person-bar-v16) var(--space-7);
     font-size: var(--text-control-size);

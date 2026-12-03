@@ -1,6 +1,6 @@
 /**
- * The dashboard's two reads (G0b): its counts, beside the overview the screen already holds, and the lists behind its numbers,
- * a page at a time. Both are in the items' query family, so a change to any item reads them again; the browser keeps the
+ * The dashboard's reads (G0b): its counts, beside the overview the screen already holds, the lists behind its numbers, a page
+ * at a time, and the recorded week (D-375). Both are in the items' query family, so a change to any item reads them again; the browser keeps the
  * dashboard's answer and is answered `304` while nothing it counts changed.
  */
 import {
@@ -10,7 +10,12 @@ import {
   type UseInfiniteQueryResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import type { DashboardItemPage, DashboardItemsQuery, ProjectDashboard } from '@purlay/types';
+import type {
+  DashboardItemPage,
+  DashboardItemsQuery,
+  ProjectDashboard,
+  ProjectEventPage,
+} from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
@@ -40,6 +45,24 @@ export const useProjectDashboardQuery = (): {
  */
 export const useProjectDashboard = (): UseQueryResult<ProjectDashboard> => {
   const query = useQuery({ ...useProjectDashboardQuery(), refetchOnWindowFocus: 'always' });
+  useRefetchOnWindowFocus(query.refetch);
+  return query;
+};
+
+/**
+ * The week's recorded changes (D-375), read again when the window comes back into focus as the dashboard's counts are: the
+ * browser asks with the answer's `ETag`, so a week with no new line is a `304`.
+ */
+export const useProjectEvents = (): UseQueryResult<ProjectEventPage> => {
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  const { format } = useI18n();
+  const today = useToday();
+  const query = useQuery({
+    queryKey: keys.projectEvents(workspace.id, today, format.zone),
+    queryFn: ({ signal }) => api.projectEvents(workspace.id, today, format.zone, signal),
+    refetchOnWindowFocus: 'always',
+  });
   useRefetchOnWindowFocus(query.refetch);
   return query;
 };

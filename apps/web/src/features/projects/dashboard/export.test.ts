@@ -54,8 +54,10 @@ const WORDS: ExportWords = {
   start: 'Start with',
   note: 'Note',
   discussed: 'Discussed',
-  changedTitle: 'Changed in the last 7 days',
+  changedTitle: 'What changed, as recorded',
   changes: [],
+  deliveredTitle: 'Delivered in the last 7 days',
+  delivered: [],
   dueTitle: 'Due in the next 14 days',
   dues: [],
 };
@@ -418,14 +420,14 @@ describe('the Markdown file', () => {
     expect(md).toContain('- Start with: IZM-14 Tadilat');
     expect(md).toContain('## On track: Calm');
     // The app's own words are written as they read: no escape shows in the file.
-    expect(md).toContain('## Changed in the last 7 days\n\n- Calm: finished (Nov 30)');
+    expect(md).toContain('## What changed, as recorded\n\n- Calm: finished (Nov 30)');
     expect(md).toContain('## Due in the next 14 days\n\n- 2026-12-04: Calm, project due');
   });
 
   test('no filter, no filter line; an empty section says so with a dash', () => {
     const md = exportMarkdown([row()], WORDS);
     expect(md.split('\n').slice(0, 3)).toEqual([`# ${WORDS.title}`, '', WORDS.summary]);
-    expect(md).toContain('## Changed in the last 7 days\n\n-\n');
+    expect(md).toContain('## What changed, as recorded\n\n-\n');
   });
 
   test('text a person wrote is text, on one line: no live link, no heading, no tag, no list of its own', () => {
@@ -452,5 +454,43 @@ describe('the Markdown file', () => {
     expect(md).toContain('- Note: first line - not a bullet \\<img');
     expect(md).not.toMatch(/^- not a bullet/m);
     expect(md).not.toMatch(/^<img/m);
+  });
+});
+
+describe('the recorded week in the files (D-375)', () => {
+  const recorded: ExportWords = {
+    ...WORDS,
+    changes: [
+      { project: 'Bayi *broşürü*', what: 'finished late (2026-11-30)' },
+      {
+        project: 'Müşteri kurulumu',
+        what: 'due date moved 2026-12-14 → 2026-11-30 (Can Öztürk), 2026-11-27',
+      },
+    ],
+    delivered: [{ project: 'Bayi *broşürü*', what: '4 days late, 2026-11-30' }],
+  };
+
+  test('Markdown says what was delivered, then what changed as recorded, before what is due; a name is escaped', () => {
+    const text = exportMarkdown([], recorded);
+    const delivered = text.indexOf('## Delivered in the last 7 days');
+    const changed = text.indexOf('## What changed, as recorded');
+    expect(delivered).toBeGreaterThan(-1);
+    expect(changed).toBeGreaterThan(delivered);
+    expect(text.indexOf('## Due in the next 14 days')).toBeGreaterThan(changed);
+    expect(text).toContain('- Bayi \\*broşürü\\*: 4 days late, 2026-11-30');
+    expect(text).toContain(
+      '- Müşteri kurulumu: due date moved 2026-12-14 → 2026-11-30 (Can Öztürk), 2026-11-27',
+    );
+  });
+
+  test('Copy summary ends with the same two sections; a week with none of either says neither', () => {
+    const text = summaryText([], recorded);
+    expect(text).toContain(
+      'Delivered in the last 7 days\n  Bayi *broşürü*: 4 days late, 2026-11-30',
+    );
+    expect(text).toContain(
+      'What changed, as recorded\n  Bayi *broşürü*: finished late (2026-11-30)',
+    );
+    expect(summaryText([], WORDS)).not.toContain('Delivered');
   });
 });

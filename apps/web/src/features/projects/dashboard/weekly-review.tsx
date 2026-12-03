@@ -10,15 +10,8 @@ import { HealthPill } from '../parts/health-pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { useExport } from './export-dialog';
-import {
-  finishedSince,
-  healthMoves,
-  healthRing,
-  isFiltered,
-  kpis,
-  narrowed,
-  scoped,
-} from './model';
+import { changeCounts } from './changes';
+import { finishedSince, healthRing, isFiltered, kpis, narrowed, scoped } from './model';
 import { Changes, Figure, StartWith } from './portfolio';
 import { DueTimeline } from './charts';
 import { Glyph, Icon, useDashboard, dd } from './parts';
@@ -28,15 +21,22 @@ import type { DueRange } from './model';
 /** The week in one block (spec v1.6 §1.10): the health counts, then what the items did. Copy summary starts with the same line. */
 const Summary = (): React.JSX.Element => {
   const { t, locale, format } = useI18n();
-  const { rows, filters, today, since, failed } = useDashboard();
+  const { rows, filters, today, since, failed, week } = useDashboard();
   const inScope = scoped(rows, filters);
   const ring = healthRing(inScope);
   const doneThisMonth = kpis(inScope, today, (instant) => format.isoDay(instant)).doneThisMonth;
   const list = narrowed(rows, filters);
   const finished = finishedSince(list, since);
-  const newlyLate = healthMoves(list, today, since, (instant) => format.isoDay(instant)).filter(
-    (move) => move.kind === 'late',
-  ).length;
+  // The week as recorded (D-375), the same lines as What changed: never rebuilt from today's dates.
+  const became = (health: 'late' | 'at_risk'): number =>
+    week.changes.filter(
+      (change) =>
+        change.group === 'worse' &&
+        change.event.kind === 'health_changed' &&
+        change.event.toHealth === health,
+    ).length;
+  const counts = changeCounts(week.changes);
+  const finishedLate = week.changes.filter((change) => change.lateDays !== null).length;
   const overdue = list.reduce((total, { row }) => total + row.overdueItems, 0);
   return (
     <section data-d="wr-sum" aria-labelledby="wr-sum-title">
@@ -64,10 +64,37 @@ const Summary = (): React.JSX.Element => {
               <b>{format.number(finished)}</b>
               {t('projects.dashboard.week.finished')}
             </span>
-            <span>
-              <b>{format.number(newlyLate)}</b>
-              {t('projects.dashboard.review.newlyLate')}
-            </span>
+            {week.failed ? null : (
+              <>
+                <span>
+                  <b>{format.number(became('late'))}</b>
+                  {t('projects.dashboard.review.becameLate')}
+                </span>
+                <span>
+                  <b>{format.number(became('at_risk'))}</b>
+                  {t('projects.dashboard.review.becameRisk')}
+                </span>
+                <span>
+                  <b>{format.number(counts.better)}</b>
+                  {t('projects.dashboard.ev.sum.better')}
+                </span>
+                <span>
+                  <b>{format.number(counts.fin)}</b>
+                  {t('projects.dashboard.ev.sum.fin')}
+                  {finishedLate === 0
+                    ? null
+                    : `, ${t('projects.dashboard.review.finLate', { count: finishedLate })}`}
+                </span>
+                <span>
+                  <b>{format.number(counts.date)}</b>
+                  {t(
+                    counts.date === 1
+                      ? 'projects.dashboard.ev.sum.dateOne'
+                      : 'projects.dashboard.ev.sum.dates',
+                  )}
+                </span>
+              </>
+            )}
             <span data-d={dd(overdue > 0 && 'od')}>
               <b>{format.number(overdue)}</b>
               {t('projects.dashboard.review.itemsOverdue')}

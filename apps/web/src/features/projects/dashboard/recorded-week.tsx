@@ -1,0 +1,409 @@
+/**
+ * What changed, as recorded (dashboard v1.7 §1.1, D-375): the week's lines grouped by day, each with its mark, the project, a
+ * verb in the colour of what it means and the cause; a one-line summary; the note of a week recorded in part; and the sheet that
+ * lists every line with chips by kind. The card, the sheet and the weekly review draw the same rows from one read.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, type User } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import type { Locale, Translate } from '../../../i18n/types';
+import { shortDay } from '../health-words';
+import { WorkIconButton } from '../parts/work-button';
+import { CHANGE_GROUPS, changeCounts, changesOf, recordedFrom, type Change } from './changes';
+import { weekdayDay } from './days';
+import { typeOf, type DashboardFilters, type DashRow } from './model';
+import { Glyph, Icon, dd, useDashboard } from './parts';
+import { useProjectEvents } from './queries';
+
+/** The week's changes under the dashboard's Lead and Type filters, and the day recording began when the week began before it. */
+export interface RecordedWeek {
+  readonly changes: readonly Change[];
+  readonly from: string | null;
+  readonly failed: boolean;
+  readonly loading: boolean;
+  /** Who made the changes, former members too: a line keeps naming its author. */
+  readonly people: readonly User[];
+}
+
+export const useRecordedWeek = (
+  rows: readonly DashRow[],
+  filters: DashboardFilters,
+  since: string,
+): RecordedWeek => {
+  const { format } = useI18n();
+  const query = useProjectEvents();
+  const page = query.data;
+  return useMemo(() => {
+    if (page === undefined)
+      return {
+        changes: [],
+        from: null,
+        failed: query.isError,
+        loading: query.isPending,
+        people: [],
+      };
+    const known = new Map(rows.map(({ row, counts }) => [row.projectId, typeOf(counts)]));
+    return {
+      changes: changesOf(page, filters, (projectId) => known.get(projectId) ?? null, format.isoDay),
+      from: recordedFrom(page, since, format.isoDay),
+      failed: false,
+      loading: false,
+      people: page.people,
+    };
+  }, [page, rows, filters, since, format, query.isError, query.isPending]);
+};
+
+/** The verb of a line and its colour: worse in red, better in green, a late finish in red, the rest in ink. */
+const verbOf = (
+  t: Translate,
+  change: Change,
+): { readonly words: string; readonly tone: string } => {
+  const event = change.event;
+  switch (change.group) {
+    case 'worse':
+      if (event.kind === 'reopened')
+        return { words: t('projects.dashboard.ev.reopened'), tone: 'worse' };
+      return {
+        words: t(
+          event.toHealth === 'late'
+            ? 'projects.dashboard.ev.becameLate'
+            : 'projects.dashboard.ev.becameRisk',
+        ),
+        tone: 'worse',
+      };
+    case 'better':
+      return { words: t('projects.dashboard.ev.back'), tone: 'better' };
+    case 'fin':
+      return change.lateDays === null
+        ? { words: t('projects.dashboard.ev.finished'), tone: '' }
+        : { words: t('projects.dashboard.ev.finishedLate'), tone: 'late' };
+    case 'date':
+      return {
+        words: t(
+          event.kind === 'stage_due_moved'
+            ? 'projects.dashboard.ev.stageMoved'
+            : 'projects.dashboard.ev.dueMoved',
+        ),
+        tone: '',
+      };
+  }
+};
+
+/** What caused a line, in words: the rule behind a worse health, or what cleared a better one. */
+const causeOf = (t: Translate, locale: Locale, change: Change): string => {
+  const { event, project } = change;
+  const subject = event.subject;
+  const item =
+    subject === null
+      ? ''
+      : subject.number === null
+        ? subject.title
+        : `${project.key}-${String(subject.number)} ${subject.title}`;
+  const stage = subject?.title ?? '';
+  if (change.group === 'fin')
+    return change.lateDays === null || event.toDate === null
+      ? t('projects.dashboard.ev.onTime')
+      : t('projects.dashboard.ev.daysLate', {
+          count: change.lateDays,
+          date: shortDay(locale, event.toDate),
+        });
+  switch (event.cause) {
+    case 'item_overdue':
+      return subject === null
+        ? t('projects.dashboard.ev.anItemPassed')
+        : t('projects.dashboard.ev.itemPassed', { item });
+    case 'stage_overdue':
+      return subject === null ? '' : t('projects.dashboard.ev.stagePassed', { stage });
+    case 'stage_window':
+      return subject === null ? '' : t('projects.dashboard.ev.stageWindow', { stage });
+    case 'project_overdue':
+      return t('projects.dashboard.ev.projectPassed');
+    case 'project_window':
+      return t('projects.dashboard.ev.projectWindow');
+    case 'stage_closed':
+      return subject === null ? '' : t('projects.dashboard.ev.stageClosed', { stage });
+    case 'items_done':
+      return subject === null ? '' : t('projects.dashboard.ev.itemDone', { item });
+    case 'item_reopened':
+      return subject === null ? '' : t('projects.dashboard.ev.itemReopened', { item });
+    case 'due_moved':
+      return t('projects.dashboard.ev.aDateMoved');
+    case 'no_items':
+      return t('projects.dashboard.ev.noWork');
+    case null:
+      return '';
+  }
+};
+
+/**
+ * A change as a file says it, in the app's words with ISO days: "became late (2026-12-01)", "due date moved 2026-12-14 → 2026-11-30
+ * (Can Öztürk), 2026-11-27". The project's name is the file's to escape.
+ */
+export const recordedWords = (
+  t: Translate,
+  locale: Locale,
+  change: Change,
+  nameOf: (userId: string | null) => string,
+): string => {
+  const { event } = change;
+  const verb = verbOf(t, change).words.toLocaleLowerCase(locale);
+  if (change.group !== 'date') return `${verb} (${change.day})`;
+  const none = t('projects.dashboard.ev.noDate');
+  const who = event.actorId === null ? '' : ` (${nameOf(event.actorId)})`;
+  return `${verb} ${event.fromDate ?? none} → ${event.toDate ?? none}${who}, ${change.day}`;
+};
+
+/** The reader's name of a day of the week: Today; Yesterday, Mon, Nov 30; Sat, Nov 28. */
+const dayName = (t: Translate, locale: Locale, today: string, day: string): string =>
+  day === today
+    ? t('projects.dashboard.today')
+    : day === addDays(today, -1)
+      ? t('projects.dashboard.ev.yesterday', { day: weekdayDay(locale, day) })
+      : weekdayDay(locale, day);
+
+/** One line: its mark, the project, the verb and the cause; in the sheet its time on the right. */
+const ChangeLine = ({
+  change,
+  sheet,
+}: {
+  readonly change: Change;
+  readonly sheet: boolean;
+}): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
+  const { openProject, nameOf } = useDashboard();
+  const { event, project } = change;
+  const verb = verbOf(t, change);
+  const cause = causeOf(t, locale, change);
+  const time = format.inputValue(event.occurredAt).slice(11);
+  return (
+    <button
+      type="button"
+      data-d="wk-ch e17"
+      onClick={() => {
+        openProject(project.id);
+      }}
+    >
+      <span data-d="ev" aria-hidden="true">
+        {change.group === 'date' ? (
+          <Icon name="calendar" />
+        ) : (
+          <Glyph health={event.toHealth ?? 'on_track'} />
+        )}
+      </span>
+      <span data-d="t1">
+        {project.name}
+        {project.archived ? (
+          <span data-d="arch"> · {t('projects.dashboard.ev.archived')}</span>
+        ) : null}
+      </span>
+      {sheet ? (
+        <time dateTime={event.occurredAt}>
+          {event.actorId === null ? t('projects.dashboard.ev.check', { time }) : time}
+        </time>
+      ) : (
+        <span />
+      )}
+      <span data-d="t2">
+        <b data-d={verb.tone === '' ? undefined : verb.tone}>{verb.words}.</b>
+        {change.group === 'date' ? (
+          <>
+            {' '}
+            {event.kind === 'stage_due_moved' && event.subject !== null
+              ? `${event.subject.title}: `
+              : null}
+            <span data-d="mv">
+              <span data-d="sr">{t('projects.dashboard.ev.from')} </span>
+              <s>
+                {event.fromDate === null
+                  ? t('projects.dashboard.ev.noDate')
+                  : shortDay(locale, event.fromDate)}
+              </s>
+              {' → '}
+              <span data-d="sr">{t('projects.dashboard.ev.to')} </span>
+              {event.toDate === null
+                ? t('projects.dashboard.ev.noDate')
+                : shortDay(locale, event.toDate)}
+            </span>
+            {event.actorId === null
+              ? '.'
+              : `, ${t('projects.dashboard.ev.by', { name: nameOf(event.actorId) })}.`}
+          </>
+        ) : cause === '' ? null : (
+          ` ${cause}`
+        )}
+      </span>
+    </button>
+  );
+};
+
+/** The lines grouped by day, the first `limit` of them. */
+export const ChangeLines = ({
+  changes,
+  limit,
+  sheet = false,
+}: {
+  readonly changes: readonly Change[];
+  readonly limit?: number;
+  readonly sheet?: boolean;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const { today } = useDashboard();
+  const shown = limit === undefined ? changes : changes.slice(0, limit);
+  return (
+    <>
+      {shown.map((change, index) => (
+        <div key={change.event.id} data-d="ch17-line">
+          {index === 0 || shown[index - 1]?.day !== change.day ? (
+            <div data-d="ch17-day">{dayName(t, locale, today, change.day)}</div>
+          ) : null}
+          <ChangeLine change={change} sheet={sheet} />
+        </div>
+      ))}
+    </>
+  );
+};
+
+/** "5 got worse, 2 back on track, 2 finished, 2 dates moved": worse in red, better in green; groups with none left out. */
+export const ChangeSummary = ({
+  changes,
+}: {
+  readonly changes: readonly Change[];
+}): React.JSX.Element | null => {
+  const { t, format } = useI18n();
+  const counts = changeCounts(changes);
+  const parts = CHANGE_GROUPS.filter((group) => counts[group] > 0);
+  if (parts.length === 0) return null;
+  const words = {
+    worse: t('projects.dashboard.ev.sum.worse'),
+    better: t('projects.dashboard.ev.sum.better'),
+    fin: t('projects.dashboard.ev.sum.fin'),
+    date: t(
+      counts.date === 1 ? 'projects.dashboard.ev.sum.dateOne' : 'projects.dashboard.ev.sum.dates',
+    ),
+  };
+  return (
+    <p data-d="ch17-sum">
+      {parts.map((group, index) => (
+        <span key={group}>
+          {index === 0 ? null : ', '}
+          <b data-d={group === 'worse' ? 'wo' : group === 'better' ? 'be' : undefined}>
+            {format.number(counts[group])}
+          </b>{' '}
+          {words[group]}
+        </span>
+      ))}
+    </p>
+  );
+};
+
+/** The amber note of a week recorded in part: from which day, and that nothing before it is filled in. */
+export const RecordedNote = ({
+  from,
+}: {
+  readonly from: string | null;
+}): React.JSX.Element | null => {
+  const { t, locale } = useI18n();
+  if (from === null) return null;
+  return (
+    <p data-d="rec17 warn">
+      <Icon name="clock" />
+      <span>{t('projects.dashboard.ev.partial', { day: weekdayDay(locale, from) })}</span>
+    </p>
+  );
+};
+
+const CHIP_WORDS = {
+  worse: 'projects.dashboard.ev.chip.worse',
+  better: 'projects.dashboard.ev.chip.better',
+  fin: 'projects.dashboard.ev.chip.fin',
+  date: 'projects.dashboard.ev.chip.date',
+} as const;
+
+/** Every line of the week, with chips by kind: a parallel panel beside the dashboard, as the drill list is. */
+export const ChangesSheet = ({
+  open,
+  week,
+  onClose,
+}: {
+  readonly open: boolean;
+  readonly week: RecordedWeek;
+  readonly onClose: () => void;
+}): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
+  const { since } = useDashboard();
+  const [kind, setKind] = useState<Change['group'] | null>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setKind(null);
+    if (open) requestAnimationFrame(() => close.current?.focus());
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && document.querySelector('[role="menu"]') === null) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return (): void => {
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
+  const counts = changeCounts(week.changes);
+  const shown =
+    kind === null ? week.changes : week.changes.filter((change) => change.group === kind);
+  const chip = (group: Change['group'] | null, label: string, count: number): React.JSX.Element => (
+    <button
+      key={group ?? 'all'}
+      type="button"
+      data-d="dchip"
+      aria-pressed={kind === group}
+      onClick={() => {
+        setKind(group);
+      }}
+    >
+      {label}
+      <span data-d="n">{format.number(count)}</span>
+    </button>
+  );
+  return (
+    <div data-d="drill-frame">
+      <aside
+        data-d={dd('drill', open && 'on')}
+        aria-hidden={!open}
+        aria-labelledby="changes-title"
+        {...(open ? {} : { inert: true })}
+      >
+        <div data-d="drill-h">
+          <div data-d="min0">
+            <h2 id="changes-title">{t('projects.dashboard.ev.sheet')}</h2>
+            <div data-d="sub">
+              {t('projects.dashboard.week.since', { date: shortDay(locale, since) })}
+            </div>
+          </div>
+          <WorkIconButton
+            ref={close}
+            glyph="close"
+            label={t('projects.dashboard.drill.close')}
+            onClick={onClose}
+          />
+        </div>
+        <div data-d="drill-chips" role="group" aria-label={t('projects.dashboard.ev.kinds')}>
+          {chip(null, t('projects.dashboard.ev.all'), week.changes.length)}
+          {CHANGE_GROUPS.filter((group) => counts[group] > 0).map((group) =>
+            chip(group, t(CHIP_WORDS[group]), counts[group]),
+          )}
+        </div>
+        <div data-d="dstatic">
+          <RecordedNote from={week.from} />
+          <ChangeLines changes={shown} sheet />
+          <p data-d="note17">
+            <Icon name="info" />
+            <span>{t('projects.dashboard.ev.note')}</span>
+          </p>
+        </div>
+      </aside>
+    </div>
+  );
+};

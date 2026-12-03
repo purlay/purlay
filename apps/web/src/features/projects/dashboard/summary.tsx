@@ -7,8 +7,8 @@ import { addDays } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Face } from '../parts/face';
 import { weekday, weekdayDay } from './days';
-import { dueEvents, finishedSince, healthMoves, narrowed, overdueByPerson } from './model';
-import { ChangeRows } from './portfolio';
+import { dueEvents, finishedSince, narrowed, overdueByPerson } from './model';
+import { ChangeLines, ChangeSummary, RecordedNote } from './recorded-week';
 import { CountUp, Glyph, Icon, LocalError, Widget, WidgetHead, dd, useDashboard } from './parts';
 import { shortDay } from '../health-words';
 
@@ -35,8 +35,9 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
     phone,
     failed,
     printing,
+    week,
+    openChanges,
   } = useDashboard();
-  const [allChanges, setAllChanges] = useState(false);
   const [allPeople, setAllPeople] = useState(false);
   const head = (
     <WidgetHead
@@ -54,9 +55,9 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
       </Widget>
     );
   const list = narrowed(rows, filters);
-  const moves = healthMoves(list, today, since, (instant) => format.isoDay(instant));
+  const changes = week.changes;
   const finished = finishedSince(list, since);
-  const projectsDone = moves.filter((move) => move.kind === 'done').length;
+  const delivered = changes.filter((change) => change.group === 'fin').length;
   const changeLimit = phone ? CHANGES_PHONE : CHANGES;
   const people = overdueByPerson(list, nameOf, new Intl.Collator(locale));
   const peopleLimit = phone ? PEOPLE_PHONE : PEOPLE;
@@ -80,7 +81,7 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
         <section aria-label={t('projects.dashboard.week.changed')}>
           <h3>
             {t('projects.dashboard.week.changed')}
-            <span data-d="n">{t('projects.dashboard.week.moves', { count: moves.length })}</span>
+            <span data-d="n">{t('projects.dashboard.ev.count', { count: changes.length })}</span>
           </h3>
           <div data-d="wk-big">
             <b>
@@ -90,31 +91,31 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
               {finished === 1
                 ? t('projects.dashboard.week.finishedOne')
                 : t('projects.dashboard.week.finished')}
-              {projectsDone === 0
-                ? null
-                : `, ${t('projects.dashboard.week.projectsFinished', { count: projectsDone })}`}
+              {delivered === 0 ? null : t('projects.dashboard.ev.delivered', { count: delivered })}
             </span>
           </div>
-          {moves.length === 0 ? (
-            <p data-d="wk-equal">{t('projects.dashboard.week.noMoves')}</p>
+          <RecordedNote from={week.from} />
+          {week.failed ? (
+            <p data-d="wk-equal">{t('projects.dashboard.ev.failed')}</p>
+          ) : changes.length === 0 ? (
+            week.loading ? null : (
+              <p data-d="wk-equal">{t('projects.dashboard.ev.none')}</p>
+            )
           ) : (
-            <ChangeRows
-              moves={allChanges || printing ? moves : moves.slice(0, changeLimit)}
-              list={list}
-            />
+            <>
+              <ChangeSummary changes={changes} />
+              <ChangeLines changes={changes} {...(printing ? {} : { limit: changeLimit })} />
+            </>
           )}
-          {moves.length > changeLimit ? (
+          {changes.length > changeLimit && !printing ? (
             <button
               type="button"
               data-d="link wk-more"
-              aria-expanded={allChanges}
-              onClick={() => {
-                setAllChanges((open) => !open);
+              onClick={(event) => {
+                openChanges(event.currentTarget);
               }}
             >
-              {allChanges
-                ? t('projects.dashboard.chg.fewer')
-                : t('projects.dashboard.chg.more', { count: moves.length - changeLimit })}
+              {t('projects.dashboard.ev.showAll', { count: changes.length })}
             </button>
           ) : null}
         </section>

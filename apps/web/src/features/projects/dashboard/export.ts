@@ -18,7 +18,6 @@ import {
   type DashboardFilters,
   type DashRow,
   type HealthFilter,
-  type HealthMove,
 } from './model';
 
 export type ExportFormat = 'csv' | 'md' | 'copy' | 'print';
@@ -134,21 +133,6 @@ export const daysLeft = (row: OverviewRow, today: string): number | null => {
 export const healthWord = (t: Translate, group: HealthFilter): string =>
   group === 'empty' ? t('projects.overview.group.noWork') : t(HEALTH_WORD[group]);
 
-/**
- * A change of health this week as the dashboard and its files say it: one word a kind, so no file says a move another way; a
- * finish after the due date is "Finished late" in both.
- */
-export const moveWord = (t: Translate, kind: HealthMove['kind'], finishedLate = false): string =>
-  t(
-    kind === 'late'
-      ? 'projects.dashboard.move.late'
-      : kind === 'at_risk'
-        ? 'projects.dashboard.move.risk'
-        : finishedLate
-          ? 'projects.dashboard.move.doneLate'
-          : 'projects.dashboard.move.done',
-  );
-
 /** The shipped templates' names, by the key the Type filter keeps (`typeOf`). */
 const TEMPLATE_WORD = {
   'simple-list': 'projects.template.simple-list',
@@ -249,8 +233,11 @@ export interface ExportWords {
   readonly note: string;
   readonly discussed: string;
   readonly changedTitle: string;
-  /** Each move: the project (a person's words) and what happened (the app's words: the move and its day). */
+  /** Each recorded change (D-375): the project (a person's words) and what happened (the app's words, its ISO day). */
   readonly changes: readonly { readonly project: string; readonly what: string }[];
+  readonly deliveredTitle: string;
+  /** Each project delivered in the week: the project, and on time or how late, with its ISO day. */
+  readonly delivered: readonly { readonly project: string; readonly what: string }[];
   readonly dueTitle: string;
   /** Each date ahead: its ISO day, the project, and what is due (it may hold a stage's name, a person's words). */
   readonly dues: readonly {
@@ -275,7 +262,14 @@ export const summaryText = (rows: readonly ExportRow[], words: ExportWords): str
         ...(row.discussed ? [`  ${words.discussed}`] : []),
       ].join('\n'),
     );
-  return `${words.title}\n${words.summary}\n\n${lines.join('\n\n')}\n`;
+  const section = (
+    title: string,
+    list: readonly { readonly project: string; readonly what: string }[],
+  ): string =>
+    list.length === 0
+      ? ''
+      : `\n\n${title}\n${list.map((one) => `  ${one.project}: ${one.what}`).join('\n')}`;
+  return `${words.title}\n${words.summary}\n\n${lines.join('\n\n')}${section(words.deliveredTitle, words.delivered)}${section(words.changedTitle, words.changes)}\n`;
 };
 
 /** What Markdown reads as markup anywhere in a line: a link, emphasis, code, a tag, a heading mark, a table cell. */
@@ -319,6 +313,10 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
     words.summary,
     '',
     ...projects,
+    `## ${words.deliveredTitle}`,
+    '',
+    mdList(words.delivered.map((one) => `${mdLine(one.project)}: ${one.what}`)),
+    '',
     `## ${words.changedTitle}`,
     '',
     // Only a person's words are escaped: the app's own ("became late (Dec 1)") are written as they read.

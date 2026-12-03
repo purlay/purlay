@@ -57,6 +57,7 @@ const noProjectRow = (item: WorkItem): SnapshotItem => ({
   completedAt: item.completedAt,
   updatedAt: item.updatedAt,
   updatedBy: item.updatedBy,
+  createdBy: item.createdBy,
   commentCount: item.commentCount,
 });
 

@@ -131,6 +131,7 @@ export const snapshotItemOf = (item: WorkItem): SnapshotItem | null =>
         completedAt: item.completedAt,
         updatedAt: item.updatedAt,
         updatedBy: item.updatedBy,
+        createdBy: item.createdBy,
       };
 
 /**

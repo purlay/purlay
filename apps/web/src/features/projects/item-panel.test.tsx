@@ -109,6 +109,7 @@ const ROW: SnapshotItem = {
   completedAt: null,
   updatedAt: SEEN_AT,
   updatedBy: null,
+  createdBy: null,
 };
 
 const recordOf = (row: SnapshotItem, over: Partial<WorkItem> = {}): WorkItem => ({

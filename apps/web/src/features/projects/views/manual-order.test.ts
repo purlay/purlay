@@ -23,6 +23,7 @@ const item = (id: string, rank: string, parentId: string | null = 'stage'): Snap
   completedAt: null,
   updatedAt: '2026-12-01T09:00:00.000Z',
   updatedBy: null,
+  createdBy: null,
 });
 
 // Under one stage, in manual order: a (G), b (V), c (k); another stage's d, and the stage at the top.

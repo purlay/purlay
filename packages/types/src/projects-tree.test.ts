@@ -37,6 +37,7 @@ const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   completedAt: null,
   updatedAt: '2026-11-30T09:00:00.000Z',
   updatedBy: null,
+  createdBy: null,
   ...over,
 });
 

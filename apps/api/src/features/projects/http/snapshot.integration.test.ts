@@ -191,6 +191,7 @@ describe('integration: a project’s snapshot', () => {
         completedAt: null,
         updatedAt: sub.updatedAt,
         updatedBy: ada.userId,
+        createdBy: ada.userId,
       });
       expect(read.text).not.toContain('"body"');
       expect(read.etag).toMatch(/^W\/"[0-9a-f]{32}"$/);

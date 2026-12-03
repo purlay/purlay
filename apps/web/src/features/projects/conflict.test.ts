@@ -21,6 +21,7 @@ const seen: SnapshotItem = {
   completedAt: null,
   updatedAt: '2026-11-30T10:00:00.000Z',
   updatedBy: null,
+  createdBy: null,
   commentCount: 4,
 };
 

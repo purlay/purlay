@@ -124,6 +124,7 @@ export const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem 
   completedAt: null,
   updatedAt: WHEN,
   updatedBy: null,
+  createdBy: IDS.me,
   ...over,
 });
 

@@ -26,6 +26,7 @@ const item = (id: string, parentId: string | null): SnapshotItem => ({
   completedAt: null,
   updatedAt: '2026-12-01T09:00:00.000Z',
   updatedBy: null,
+  createdBy: null,
 });
 
 /** What a search left: a folded stage with a match under it, a task with a match under it, and a stage with nothing found. */

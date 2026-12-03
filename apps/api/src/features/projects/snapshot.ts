@@ -37,6 +37,7 @@ const SNAPSHOT_COLUMNS = [
   'completed_at',
   'updated_at',
   'updated_by',
+  'created_by',
   'comment_count',
 ] as const;
 
@@ -133,6 +134,7 @@ export const projectSnapshot = async (
     completedAt: row.completed_at?.toISOString() ?? null,
     updatedAt: row.updated_at.toISOString(),
     updatedBy: row.updated_by,
+    createdBy: row.created_by,
     commentCount: row.comment_count,
   }));
   return { unchanged: false, validator, snapshot: { projectId, items } };

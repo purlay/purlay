@@ -214,6 +214,8 @@ export const SnapshotItem = /* @__PURE__ */ Type.Object({
   updatedAt: Timestamp,
   /** As `WorkItem`'s: who made its last change, or `null` for nobody known. */
   updatedBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  /** As `WorkItem`'s: who made it, which decides who may delete it (a member, only what they made). */
+  createdBy: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   /** As `WorkItem`'s: its comments, its finishing reasons not counted. */
   commentCount: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
 });

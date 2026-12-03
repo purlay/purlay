@@ -455,7 +455,8 @@ describe('the export dialog', () => {
     const preview = within(dialog).getByRole('region', { name: 'Preview' });
     const firstCells = within(preview)
       .getAllByRole('row')
-      .slice(1)
+      // The file's first line, then the column names: the projects follow.
+      .slice(2)
       .map((line) => line.querySelector('td')?.textContent);
     expect(firstCells).toEqual(['Depo taşıma', 'Yeni şube açılışı']);
   });

@@ -1146,7 +1146,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
       // Finished: the delivered project first, then the tasks. The prototype at 1440: the head 71 tall, the block's first
       // heading 12 below it, each project 54 tall from 4 under the heading, the list's heading 12 under the last project, and
       // the block's edge 4 under that heading.
-      await openList(own, /^Finished in the last 7 days 3 items and 1 project/);
+      await openList(own, /^Finished, last 7 days 3 items and 1 project/);
       let boxes = await sheetOf(own);
       expect(boxes.crossing, `${where} Finished: nothing crosses the sheet`).toEqual([]);
       // At a desk the head is one line of sub; on a phone the sub wraps, as the prototype's does.
@@ -1175,7 +1175,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
 
       // Done this month: the delivered project and the stage closed today, then the note. The prototype: the first heading 18
       // under the head, the second 14 under the one project.
-      await openList(own, /^Delivered this month 1 project/);
+      await openList(own, /^Done this month 1 project/);
       boxes = await sheetOf(own);
       expect(boxes.crossing, `${where} Done this month: nothing crosses the sheet`).toEqual([]);
       expect(
@@ -1211,13 +1211,13 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
       if (size === undefined) continue;
       await own.setViewportSize(size);
       const where = `empty ${String(size.width)}`;
-      await openList(own, /^Finished in the last 7 days 0 items and 0 projects/);
+      await openList(own, /^Finished, last 7 days 0 items and 0 projects/);
       let boxes = await sheetOf(own);
       expect(boxes.top, `${where} Finished: no block above an empty list`).toBeNull();
       expect(boxes.crossing).toEqual([]);
       await expect(own.locator('[data-d~="drill-empty"]')).toHaveText('Nothing here.');
       await closeList(own);
-      await openList(own, /^Delivered this month 0 projects/);
+      await openList(own, /^Done this month 0 projects/);
       boxes = await sheetOf(own);
       expect(boxes.crossing).toEqual([]);
       await expect(own.locator('[data-d~="dstatic"] [data-d~="wk-equal"]')).toHaveText([

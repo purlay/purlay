@@ -697,8 +697,8 @@ test.describe('projects focus', () => {
         await page.setViewportSize(size);
         await setTheme(page, theme);
         for (const name of [
-          /^Finished in the last 7 days/,
-          /^Delivered this month/,
+          /^Finished, last 7 days/,
+          /^Done this month/,
           /^Due in the next 7 days/,
         ]) {
           const opener = page.locator('#w-health').getByRole('button', { name });

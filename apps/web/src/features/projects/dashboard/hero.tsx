@@ -8,6 +8,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { PlainKey } from '../../../i18n/types';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { deliveredOf } from './changes';
 import {
@@ -49,7 +50,10 @@ interface ArcShape {
 
 export const PortfolioHero = (): React.JSX.Element => {
   const { t, format } = useI18n();
-  const { rows, filters, setHealth, today, since, anim, failed, openDrill, week } = useDashboard();
+  const { rows, filters, setHealth, today, since, anim, failed, openDrill, week, phone } =
+    useDashboard();
+  // A figure is named by the label it shows (WCAG 2.5.3): a phone shows the short one.
+  const shownLabel = (long: PlainKey, short: PlainKey): string => t(phone ? short : long);
   const ring = healthRing(scoped(rows, filters));
   const doneThisMonth = kpis(scoped(rows, filters), today, (instant) =>
     format.isoDay(instant),
@@ -138,6 +142,7 @@ export const PortfolioHero = (): React.JSX.Element => {
         type="button"
         data-d={dd('hfig', overdue > 0 && 'od')}
         aria-label={t('projects.dashboard.hero.overdueAria', {
+          label: t('projects.dashboard.kpi.overdue'),
           count: overdue,
           projects: t('projects.dashboard.hero.overdueIn', { count: overdueProjects }),
         })}
@@ -157,7 +162,10 @@ export const PortfolioHero = (): React.JSX.Element => {
       <button
         type="button"
         data-d="hfig"
-        aria-label={t('projects.dashboard.hero.dueAria', { count: due })}
+        aria-label={t('projects.dashboard.hero.dueAria', {
+          label: shownLabel('projects.dashboard.hero.due', 'projects.dashboard.hero.dueShort'),
+          count: due,
+        })}
         onClick={(event) => {
           openDrill({ kind: 'due7', today }, due, event.currentTarget);
         }}
@@ -180,6 +188,7 @@ export const PortfolioHero = (): React.JSX.Element => {
         type="button"
         data-d="hfig"
         aria-label={t('projects.dashboard.hero.finAria', {
+          label: shownLabel('projects.dashboard.hero.fin', 'projects.dashboard.hero.finShort'),
           count: finished,
           projects: t('projects.dashboard.drill.projects', { count: finishedProjects }),
         })}
@@ -328,7 +337,10 @@ export const PortfolioHero = (): React.JSX.Element => {
         <li data-d="done-row">
           <button
             type="button"
-            aria-label={t('projects.dashboard.health.doneRow', { count: doneThisMonth })}
+            aria-label={t('projects.dashboard.health.doneRow', {
+              label: t('projects.dashboard.kpi.doneMonth'),
+              count: doneThisMonth,
+            })}
             onClick={(event) => {
               openDrill({ kind: 'month' }, doneThisMonth, event.currentTarget);
             }}

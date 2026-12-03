@@ -1286,7 +1286,7 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
         },
       }),
     );
-    const fin = figure(view, /^Finished in the last 7 days 2 items and 1 project/);
+    const fin = figure(view, /^Finished, last 7 days 2 items and 1 project/);
     expect(fin.textContent).toContain('items, 1 project');
     fireEvent.click(fin);
     await settle();
@@ -1308,7 +1308,7 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     await settle();
     expect(within(sheet).queryByRole('button', { name: /Website redesign/ })).toBeNull();
     expect(within(sheet).getByText(/^2 items and 0 projects, /)).toBeTruthy();
-    expect(figure(view, /^Finished in the last 7 days 2 items and 0 projects/)).toBeTruthy();
+    expect(figure(view, /^Finished, last 7 days 2 items and 0 projects/)).toBeTruthy();
   });
 
   test('one item finished beside two projects delivered says two projects', async () => {
@@ -1332,9 +1332,9 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
         projectEvents: () => Promise.resolve(recordedWeek([finish(id(1)), finish(id(2))])),
       }),
     );
-    expect(
-      figure(view, /^Finished in the last 7 days 1 item and 2 projects/).textContent,
-    ).toContain('item, 2 projects');
+    expect(figure(view, /^Finished, last 7 days 1 item and 2 projects/).textContent).toContain(
+      'item, 2 projects',
+    );
   });
 
   test('a project finished and reopened in the week is not delivered: the figure, This week and Done this month all say none', async () => {
@@ -1363,9 +1363,31 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
           ),
       }),
     );
-    expect(figure(view, /^Finished in the last 7 days 2 items and 0 projects/)).toBeTruthy();
+    expect(figure(view, /^Finished, last 7 days 2 items and 0 projects/)).toBeTruthy();
     expect(part(view, '#w-week').textContent).not.toMatch(/project delivered/);
     expect(legend(view, /this month 0 projects/)).toBeTruthy();
+  });
+
+  test('each figure and Done this month is named by the label it shows first, in English and Turkish (WCAG 2.5.3)', async () => {
+    for (const locale of [undefined, 'tr'] as const) {
+      const view = await visit('/w/acme/projects', serving(), locale);
+      const buttons = [
+        ...within(view.getByRole('group', { name: /Work numbers|İş sayıları/ })).getAllByRole(
+          'button',
+        ),
+        part(view, '[data-d~="done-row"] button'),
+      ];
+      expect(buttons).toHaveLength(4);
+      for (const button of buttons) {
+        const label =
+          button.querySelector('[data-d~="long"]')?.textContent ??
+          button.querySelector('[data-d~="lb"], [data-d~="l"]')?.textContent ??
+          '';
+        expect(label).not.toBe('');
+        expect(button.getAttribute('aria-label')?.startsWith(label)).toBe(true);
+      }
+      view.unmount();
+    }
   });
 
   test('This week’s big figure opens the same list', async () => {
@@ -1440,7 +1462,7 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
         projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [rowAt(0), done] }),
       }),
     );
-    fireEvent.click(legend(view, /^Delivered this month 1 project/));
+    fireEvent.click(legend(view, /^Done this month 1 project/));
     await settle();
     const sheet = sheetOf(view);
     expect(within(sheet).getByRole('heading', { name: 'Done this month' })).toBeTruthy();

@@ -328,6 +328,17 @@ const aTenant = async (
     projectId,
   });
   expect(placed.status).toBe(201);
+  // A due date for it, so the project's recorded week holds a line (D-375).
+  const due = await call(
+    db,
+    'PATCH',
+    `/api/workspaces/${workspaceId}/projects/${projectId}`,
+    cookie,
+    {
+      dueOn: '2026-12-31',
+    },
+  );
+  expect(due.status).toBe(200);
   // What a module made by `module:new` keeps of the workspace: a row, so that its list is proved not to show another workspace's.
   for (const seedModule of (await moduleSeeders()).values()) await seedModule(db, workspaceId);
   // An incoming webhook to revoke (D-245).

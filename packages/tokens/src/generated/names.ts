@@ -121,6 +121,7 @@ export const colorTokens = [
   'dash-heat-5',
   'dash-heat-ink-lo',
   'dash-heat-ink-hi',
+  'dash-heat-ink-4',
   'dash-st-todo',
   'dash-st-prog',
   'dash-st-review',

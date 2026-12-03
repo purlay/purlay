@@ -295,10 +295,16 @@ export const PAIRS: readonly Pair[] = [
     'a day’s count and date on the four lighter levels of the due calendar',
   ),
   ...cross(
-    ['dash-heat-ink-hi'],
-    ['dash-heat-4', 'dash-heat-5'],
+    ['dash-heat-ink-4'],
+    ['dash-heat-4'],
     TEXT,
-    'a day’s count and date on the two darkest levels of the due calendar',
+    'a day’s count and date on the fourth level of the due calendar, light ink in every theme (v1.6)',
+  ),
+  ...cross(
+    ['dash-heat-ink-hi'],
+    ['dash-heat-5'],
+    TEXT,
+    'a day’s count and date on the darkest level of the due calendar',
   ),
   ...cross(
     ['dash-burn-done', 'dash-burn-scope', 'dash-burn-proj', 'dash-st-prog', 'dash-st-review'],

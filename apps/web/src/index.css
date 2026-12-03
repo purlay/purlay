@@ -3153,7 +3153,7 @@
   }
   & [data-d~='hc'][data-d~='l4'] {
     background: var(--dash-heat-4);
-    color: var(--dash-heat-ink-hi);
+    color: var(--dash-heat-ink-4);
   }
   & [data-d~='hc'][data-d~='l5'] {
     background: var(--dash-heat-5);

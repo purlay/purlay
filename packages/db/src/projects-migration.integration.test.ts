@@ -398,11 +398,14 @@ describe("integration: an item's place in a project", () => {
       readonly parent?: string;
     },
   ): Promise<unknown> =>
-    sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth, number)
+    sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth, number,
+                                rank)
         values (${place.id ?? crypto.randomUUID()}, ${WORKSPACE}, 'İş', ${place.project ?? null},
                 ${place.type ?? null}, ${place.status ?? null}, ${place.parent ?? null},
                 ${place.parent === undefined ? 1 : 2}, ${place.parent === undefined ? null : 1},
-                ${place.project === undefined ? null : (given += 1)})`.execute(db);
+                ${place.project === undefined ? null : (given += 1)}, ${place.project === undefined ? null : 'V'})`.execute(
+      db,
+    );
 
   /** The SQLSTATE a statement failed with, or `none`. */
   const refusal = async (attempt: Promise<unknown>): Promise<string> => {
@@ -748,9 +751,9 @@ describe('integration: three levels, a start, an estimate and a finish (D-366)',
           executor: Kysely<unknown> = db,
         ): Promise<unknown> =>
           sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, parent_id, depth, parent_depth,
-                                      number)
+                                      number, rank)
               values (${id}, ${WORKSPACE}, 'Alt iş', ${PROJECT}, ${TASK_TYPE}, ${OPEN}, ${parent}, ${depth}, ${parentDepth},
-                      ${(given += 1)})`.execute(executor);
+                      ${(given += 1)}, 'V')`.execute(executor);
         expect(await refusal(insert(grandchild, CHILD, 3, 2))).toBe('none');
         // Depth four: the range check, at once.
         expect(
@@ -777,8 +780,8 @@ describe('integration: three levels, a start, an estimate and a finish (D-366)',
         ).toBe(CHECK_VIOLATION_CODE);
         // A whole branch moved in one transaction, its depths rewritten together: checked when whole, at the commit.
         const otherStage = '00000000-0000-7000-8000-00000000f008';
-        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number)
-            values (${otherStage}, ${WORKSPACE}, 'Teslim', ${PROJECT}, ${STAGE_TYPE}, ${OPEN}, ${(given += 1)})`.execute(
+        await sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank)
+            values (${otherStage}, ${WORKSPACE}, 'Teslim', ${PROJECT}, ${STAGE_TYPE}, ${OPEN}, ${(given += 1)}, 'V')`.execute(
           db,
         );
         expect(
@@ -1095,9 +1098,11 @@ describe('integration: keys, a project’s and an item’s (design §6.26)', () 
           number: number | null,
           project: string | null = projectId(0),
         ): Promise<unknown> =>
-          sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number)
+          sql`insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, rank)
               values (${crypto.randomUUID()}, ${WORKSPACE}, 'Yeni', ${project}, ${project === null ? null : TASK_TYPE},
-                      ${project === null ? null : OPEN}, ${number})`.execute(db);
+                      ${project === null ? null : OPEN}, ${number}, ${project === null ? null : 'V'})`.execute(
+            db,
+          );
         expect(await refusal(insert(null))).toBe(CHECK_VIOLATION_CODE);
         expect(await refusal(insert(0))).toBe(CHECK_VIOLATION_CODE);
         expect(await refusal(insert(3))).toBe(UNIQUE_VIOLATION_CODE);

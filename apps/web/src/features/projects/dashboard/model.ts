@@ -20,6 +20,7 @@ import {
   type ProjectDashboard,
 } from '@purlay/types';
 import { daysFrom, type DayOfInstant } from '../health-words';
+import { leadKept } from '../overview-filter';
 
 /** The health a filter narrows to: a health, or the projects with no work yet, as the table groups them. */
 export type HealthFilter = 'late' | 'at_risk' | 'on_track' | 'empty' | 'done';
@@ -86,7 +87,7 @@ export const typeOf = (counts: DashboardProject): string | null =>
 export const scoped = (rows: readonly DashRow[], filters: DashboardFilters): readonly DashRow[] =>
   rows.filter(
     ({ row, counts }) =>
-      (filters.lead === null || row.leadId === filters.lead) &&
+      leadKept(row, filters.lead) &&
       (filters.type === null || typeOf(counts) === filters.type),
   );
 

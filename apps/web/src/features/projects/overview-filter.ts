@@ -44,3 +44,84 @@ export const listedIn = (rows: readonly OverviewRow[], search: string): readonly
     (row) => chosen === null || groupOf(row) === chosen,
   );
 };
+
+/** The Lead filter's value for the projects nobody leads (spec v1.7 §3, "No lead (2)"); a person's is their id. */
+export const NO_LEAD = 'none';
+
+/** Whether a project is one the Lead filter keeps: that person's, or nobody's under No lead; every one with no filter. */
+export const leadKept = (row: OverviewRow, lead: string | null): boolean =>
+  lead === null || (lead === NO_LEAD ? row.leadId === null : row.leadId === lead);
+
+/** The Table's sort, in the address as `sort=due&dir=asc` (spec v1.7 §3); the default writes nothing. */
+export const SORT_PARAM = 'sort';
+export const DIR_PARAM = 'dir';
+export const SORT_KEYS = ['health', 'project', 'due', 'lead', 'open'] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+/** `asc` is a column's first order (health worst first, open items most overdue first), `desc` its reverse. */
+export type SortDir = 'asc' | 'desc';
+export interface TableSort {
+  readonly key: SortKey;
+  readonly dir: SortDir;
+}
+export const DEFAULT_SORT: TableSort = { key: 'health', dir: 'asc' };
+
+/** Only the default order draws the health groups; any other lists the projects flat. */
+export const isGrouped = (sort: TableSort): boolean => sort.key === 'health' && sort.dir === 'asc';
+
+export const sortIn = (search: string): TableSort => {
+  const params = new URLSearchParams(search);
+  const key = SORT_KEYS.find((each) => each === params.get(SORT_PARAM));
+  if (key === undefined) return DEFAULT_SORT;
+  return { key, dir: params.get(DIR_PARAM) === 'desc' ? 'desc' : 'asc' };
+};
+
+/** Writes a sort into the address's parameters: the default by taking both away. */
+export const withSort = (params: URLSearchParams, sort: TableSort): void => {
+  if (sort.key === DEFAULT_SORT.key && sort.dir === DEFAULT_SORT.dir) {
+    params.delete(SORT_PARAM);
+    params.delete(DIR_PARAM);
+    return;
+  }
+  params.set(SORT_PARAM, sort.key);
+  params.set(DIR_PARAM, sort.dir);
+};
+
+/** A header pressed: its column's first order, or the reverse when it already sorts. */
+export const nextSort = (current: TableSort, key: SortKey): TableSort =>
+  current.key === key ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' };
+
+/** Names and project titles in the Turkish alphabet in both languages (Ç after C, İ after I), numbers by their value. */
+const collator = new Intl.Collator('tr', { numeric: true });
+const healthRank = (row: OverviewRow): number => GROUPS.indexOf(groupOf(row));
+/** A date no project has, after every real one: no due date sorts last. */
+const NO_DATE = '9999-12-31';
+
+type Compare = (a: OverviewRow, b: OverviewRow, leadName: (leadId: string) => string) => number;
+const FIRST_ORDER: Readonly<Record<SortKey, Compare>> = {
+  health: (a, b) => healthRank(a) - healthRank(b),
+  project: (a, b) => collator.compare(a.name, b.name),
+  due: (a, b) => (a.dueOn ?? NO_DATE).localeCompare(b.dueOn ?? NO_DATE),
+  lead: (a, b, leadName) =>
+    Number(a.leadId === null) - Number(b.leadId === null) ||
+    collator.compare(
+      a.leadId === null ? '' : leadName(a.leadId),
+      b.leadId === null ? '' : leadName(b.leadId),
+    ),
+  open: (a, b) => b.overdueItems - a.overdueItems || b.openItems - a.openItems,
+};
+
+/**
+ * The projects in a sort's order. The second press reverses the whole order, as the design does (No lead and no date come
+ * first then); ties keep the health order, worst first, then the server's (a stable sort).
+ */
+export const sortRows = (
+  rows: readonly OverviewRow[],
+  sort: TableSort,
+  leadName: (leadId: string) => string,
+): readonly OverviewRow[] => {
+  const sign = sort.dir === 'asc' ? 1 : -1;
+  const compare = FIRST_ORDER[sort.key];
+  return rows.toSorted(
+    (a, b) => sign * compare(a, b, leadName) || healthRank(a) - healthRank(b),
+  );
+};

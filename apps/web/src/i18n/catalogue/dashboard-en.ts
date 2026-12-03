@@ -213,7 +213,9 @@ export const dashboardEn = {
   'projects.dashboard.ev.stageClosed': 'Stage {stage} closed',
   'projects.dashboard.ev.itemDone': '{item} was finished',
   'projects.dashboard.ev.itemReopened': '{item} was reopened',
-  'projects.dashboard.ev.aDateMoved': 'A date moved',
+  'projects.dashboard.ev.projectDateMoved': 'Its due date moved',
+  'projects.dashboard.ev.stageDateMoved': 'Date of stage {stage} moved',
+  'projects.dashboard.ev.itemDateMoved': 'Due date of {item} moved',
   'projects.dashboard.ev.noWork': 'No work is left in it',
   'projects.dashboard.ev.daysLate': {
     one: '{count} day after the due date, {date}',

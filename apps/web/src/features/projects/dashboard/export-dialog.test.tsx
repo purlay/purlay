@@ -213,12 +213,21 @@ interface Meeting {
   readonly discussed?: ReadonlySet<string>;
   /** The Table's scope, when the export is the Table's (spec v1.7 §3). */
   readonly table?: TableScope;
+  /** How the people are named, when a test needs a name of its own. */
+  readonly nameOf?: (userId: string | null) => string;
 }
 
 const dashboard = (
   filters: DashboardFilters,
   rows: readonly DashRow[] = ROWS,
-  { review = false, notes = {}, discussed = new Set(), week = NO_CHANGES, table }: Meeting = {},
+  {
+    review = false,
+    notes = {},
+    discussed = new Set(),
+    week = NO_CHANGES,
+    table,
+    nameOf = (userId: string | null): string => (userId === IDS.alice ? 'Ayşe Kaya' : 'Bob'),
+  }: Meeting = {},
 ): DashboardContextValue => ({
   today: TODAY,
   since: '2026-11-24',
@@ -226,7 +235,7 @@ const dashboard = (
   setHealth: nothing,
   anim: false,
   rows,
-  nameOf: (userId) => (userId === IDS.alice ? 'Ayşe Kaya' : 'Bob'),
+  nameOf,
   personOf: () => undefined,
   openProject: nothing,
   openItem: nothing,
@@ -579,6 +588,112 @@ describe('the export dialog', () => {
       );
       expect(view.getByText('Downloaded purlay-overview-2026-12-01.md')).toBeTruthy();
       expect(view.getByText('5 projects, late first.')).toBeTruthy();
+    });
+
+    test('a project finished and reopened in the week is not delivered in the file or the summary, as on screen', async () => {
+      catchDownloads();
+      const eski = '0199155c-7305-7b7f-8c11-2a4d3f9e1b70';
+      const rows = ROWS.map((each) =>
+        each.row.projectId === eski
+          ? { ...each, row: { ...each.row, health: 'on_track' as const, finishedAt: null } }
+          : each,
+      );
+      const week = recorded(rows, [
+        {
+          projectId: eski,
+          occurredAt: '2026-12-01T10:00:00.000Z',
+          kind: 'reopened',
+          fromHealth: 'done',
+          toHealth: 'on_track',
+          cause: 'item_reopened',
+        },
+        {
+          projectId: eski,
+          kind: 'finished',
+          fromHealth: 'on_track',
+          toHealth: 'done',
+          cause: 'items_done',
+        },
+      ]);
+      const view = await open('md', { rows, meeting: { week } });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text).toContain('## Delivered in the last 7 days\n\n-\n');
+      expect(text).toContain('- Eski site: reopened (2026-12-01)');
+    });
+
+    test('a date moved names the item, who moved it and from and to when the line says; a name or a title is escaped', async () => {
+      catchDownloads();
+      const depo = '0199155c-7303-7b7f-8c11-2a4d3f9e1b70';
+      const week = recorded(ROWS, [
+        {
+          projectId: depo,
+          fromHealth: 'late',
+          toHealth: 'on_track',
+          cause: 'due_moved',
+          subject: { id: depo, number: 3, title: 'Tadilat [a](javascript:1)' },
+          fromDate: '2026-11-28',
+          toDate: '2026-12-20',
+          actorId: IDS.alice,
+        },
+        {
+          projectId: depo,
+          kind: 'due_moved',
+          fromHealth: null,
+          toHealth: null,
+          cause: null,
+          fromDate: '2026-12-14',
+          toDate: '2026-12-21',
+          actorId: IDS.alice,
+        },
+      ]);
+      const view = await open('md', {
+        meeting: { week, nameOf: (userId) => (userId === null ? '' : '![x](https://e.x)') },
+      });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text).not.toContain('](https://e.x)');
+      expect(text).not.toContain('](javascript');
+      expect(text).toContain(
+        '- Depo taşıma: back on track (2026-12-01). Due date of KEY-3 Tadilat \\[a\\]\\(javascript:1\\) moved 2026-11-28 → 2026-12-20, by \\!\\[x\\]\\(https://e.x\\)',
+      );
+      expect(text).toContain(
+        '- Depo taşıma: due date moved 2026-12-14 → 2026-12-21 (\\!\\[x\\]\\(https://e.x\\)), 2026-12-01',
+      );
+    });
+
+    test('the spreadsheet says a week recorded in part under its first line, then what was delivered and what changed', async () => {
+      catchDownloads();
+      const week = {
+        ...recorded(ROWS, [
+          { projectId: '0199155c-7303-7b7f-8c11-2a4d3f9e1b70' },
+          {
+            projectId: '0199155c-7305-7b7f-8c11-2a4d3f9e1b70',
+            kind: 'finished',
+            fromHealth: 'on_track',
+            toHealth: 'done',
+            cause: 'items_done',
+          },
+        ]),
+        from: '2026-11-30',
+      } satisfies RecordedWeek;
+      const view = await open('csv', { meeting: { week } });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .csv' }));
+      await settle();
+      const lines = (await (created[0] ?? new Blob()).text()).split('\r\n');
+      expect(lines[1]).toBe(
+        '"Recorded since Mon, Nov 30. Changes before that weren’t recorded, so this week is incomplete."',
+      );
+      const delivered = lines.indexOf('Delivered in the last 7 days');
+      expect(delivered).toBeGreaterThan(3);
+      expect(lines[delivered + 1]).toBe('Eski site,"On time, 2026-12-01"');
+      const changed = lines.indexOf('"What changed, as recorded"');
+      expect(changed).toBeGreaterThan(delivered);
+      expect(lines.slice(changed + 1)).toContain(
+        'Depo taşıma,became late (2026-12-01). Its due date passed',
+      );
     });
 
     test('a project that became at risk is written so in What changed, never as finished', async () => {

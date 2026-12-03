@@ -27,6 +27,7 @@ import {
   filterLabel,
   healthWord,
   included,
+  plainPhrase,
   summaryCounts,
   summaryLine,
   summaryText,
@@ -43,6 +44,8 @@ import {
 } from './export';
 import { dueEvents, groupOf, narrowed, type DashRow } from './model';
 import { dd, useDashboard } from './parts';
+import { deliveredOf } from './changes';
+import { weekdayDay } from './days';
 import { recordedWords } from './recorded-week';
 
 /** What a spreadsheet or a Markdown file is made with: the dialog's choices, or the defaults without it. */
@@ -152,6 +155,11 @@ export const useExport = (): {
     }),
     filter: filterLine,
     summary: summaryLine(summaryCounts(rows, filters, today, since, dayOf), t),
+    // A week recorded in part says so in every file, as the card's amber note does.
+    recorded:
+      week.from === null
+        ? ''
+        : t('projects.dashboard.ev.partial', { day: weekdayDay(locale, week.from) }),
     lead: t('projects.dashboard.xd.md.lead'),
     due: t('projects.dashboard.xd.md.due'),
     stage: t('projects.dashboard.xd.md.stage'),
@@ -165,16 +173,15 @@ export const useExport = (): {
       what: recordedWords(t, locale, change, nameOf),
     })),
     deliveredTitle: t('projects.dashboard.xd.md.delivered'),
-    delivered: week.changes
-      .filter((change) => change.group === 'fin')
-      .map((change) => ({
-        project: change.project.name,
-        what: `${
-          change.lateDays === null
-            ? t('projects.dashboard.ev.onTime')
-            : t('projects.dashboard.xd.md.daysLate', { count: change.lateDays })
-        }, ${change.day}`,
-      })),
+    // Delivered by the one rule the hero, This week and Done this month count by: a project reopened since is not.
+    delivered: deliveredOf(week.changes, rows, filters.health).map((project) => ({
+      project: project.name,
+      what: `${
+        project.lateDays === null
+          ? t('projects.dashboard.ev.onTime')
+          : t('projects.dashboard.xd.md.daysLate', { count: project.lateDays })
+      }, ${project.day}`,
+    })),
     dueTitle: t('projects.dashboard.xd.md.dueTitle', { count: range }),
     dues: dueEvents(list, today, range)
       .filter((event) => !event.overdue)
@@ -207,8 +214,19 @@ export const useExport = (): {
       today,
       filterLine === '' ? t('projects.dashboard.xd.noFilter') : filterLine,
     ],
+    recorded: words.recorded,
     names,
     yes: t('projects.dashboard.xd.yes'),
+    sections: [
+      {
+        title: words.deliveredTitle,
+        rows: words.delivered.map((one) => [one.project, one.what]),
+      },
+      {
+        title: words.changedTitle,
+        rows: words.changes.map((change) => [change.project, plainPhrase(change.what)]),
+      },
+    ],
   });
   const markdownOf = (include: Include): string => exportMarkdown(rowsOf(include), words);
   const summary = (): string => summaryText(rowsOf(EVERYTHING), words);

@@ -234,12 +234,24 @@ export const summaryLine = (counts: SummaryCounts, t: Translate): string =>
     { count: counts.overdue },
   )}.`;
 
+/**
+ * Words a file writes in the app's own voice with a person's in them (a name, an item's title): each person's part marked, so
+ * the Markdown file escapes it and only it, and the plain text and the spreadsheet write it as it was written.
+ */
+export type Phrase = readonly (string | { readonly said: string })[];
+
+/** A phrase as plain text: every part as it reads. */
+export const plainPhrase = (phrase: Phrase): string =>
+  phrase.map((part) => (typeof part === 'string' ? part : part.said)).join('');
+
 export interface ExportWords {
   readonly locale: Locale;
   readonly title: string;
   /** "Filter: Lead = …", or empty with none. */
   readonly filter: string;
   readonly summary: string;
+  /** The note of a week recorded in part ("Recorded since …, so this week is incomplete"), or empty for a whole week. */
+  readonly recorded: string;
   readonly lead: string;
   readonly due: string;
   readonly stage: string;
@@ -248,8 +260,8 @@ export interface ExportWords {
   readonly note: string;
   readonly discussed: string;
   readonly changedTitle: string;
-  /** Each recorded change (D-375): the project (a person's words) and what happened (the app's words, its ISO day). */
-  readonly changes: readonly { readonly project: string; readonly what: string }[];
+  /** Each recorded change (D-375): the project (a person's words) and what happened, its cause and its ISO day. */
+  readonly changes: readonly { readonly project: string; readonly what: Phrase }[];
   readonly deliveredTitle: string;
   /** Each project delivered in the week: the project, and on time or how late, with its ISO day. */
   readonly delivered: readonly { readonly project: string; readonly what: string }[];
@@ -284,7 +296,12 @@ export const summaryText = (rows: readonly ExportRow[], words: ExportWords): str
     list.length === 0
       ? ''
       : `\n\n${title}\n${list.map((one) => `  ${one.project}: ${one.what}`).join('\n')}`;
-  return `${words.title}\n${words.summary}\n\n${lines.join('\n\n')}${section(words.deliveredTitle, words.delivered)}${section(words.changedTitle, words.changes)}\n`;
+  const changes = words.changes.map((change) => ({
+    project: change.project,
+    what: plainPhrase(change.what),
+  }));
+  const recorded = words.recorded === '' ? '' : `\n${words.recorded}`;
+  return `${words.title}\n${words.summary}${recorded}\n\n${lines.join('\n\n')}${section(words.deliveredTitle, words.delivered)}${section(words.changedTitle, changes)}\n`;
 };
 
 /** What Markdown reads as markup anywhere in a line: a link, emphasis, code, a tag, a heading mark, a table cell. */
@@ -300,6 +317,10 @@ const mdLine = (text: string): string =>
     .replace(MARKUP, '\\$&')
     .replace(/^(\s*)([-+])/, '$1\\$2')
     .replace(/^(\s*\d+)\./, '$1\\.');
+
+/** A phrase as Markdown: a person's parts escaped, the app's own words written as they read. */
+const mdPhrase = (phrase: Phrase): string =>
+  phrase.map((part) => (typeof part === 'string' ? part : mdLine(part.said))).join('');
 
 /** A list of lines already made safe; an empty one is a dash. */
 const mdList = (lines: readonly string[]): string =>
@@ -327,6 +348,7 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
     ...(words.filter === '' ? [] : [mdLine(words.filter), '']),
     words.summary,
     '',
+    ...(words.recorded === '' ? [] : [words.recorded, '']),
     ...projects,
     `## ${words.deliveredTitle}`,
     '',
@@ -334,8 +356,8 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
     '',
     `## ${words.changedTitle}`,
     '',
-    // Only a person's words are escaped: the app's own ("became late (Dec 1)") are written as they read.
-    mdList(words.changes.map((change) => `${mdLine(change.project)}: ${change.what}`)),
+    // Only a person's words are escaped (a name, an item's title): the app's own ("became late") are written as they read.
+    mdList(words.changes.map((change) => `${mdLine(change.project)}: ${mdPhrase(change.what)}`)),
     '',
     `## ${words.dueTitle}`,
     '',
@@ -344,13 +366,25 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
   ].join('\n');
 };
 
-/** One sheet: its separator and columns, its first line (title, day, filter), its column names. */
+/** A part of the sheet under the projects: its title on a line of its own, then a line for each of its rows. */
+export interface SheetSection {
+  readonly title: string;
+  readonly rows: readonly (readonly string[])[];
+}
+
+/**
+ * One sheet: its separator and columns, its first line (title, day, filter), the note of a week recorded in part (empty for a
+ * whole one), its column names, and the parts under the projects (what was delivered, what changed); a part with no row is
+ * left out.
+ */
 export interface Sheet {
   readonly separator: Separator;
   readonly columns: readonly ExportColumn[];
   readonly meta: readonly string[];
+  readonly recorded: string;
   readonly names: Readonly<Record<ExportColumn, string>>;
   readonly yes: string;
+  readonly sections: readonly SheetSection[];
 }
 
 const BYTE_ORDER_MARK = '﻿';
@@ -416,8 +450,12 @@ export const exportCsv = (rows: readonly ExportRow[], sheet: Sheet): string => {
   const line = (cells: readonly (string | number)[]): string => cells.map(csvCell).join(separator);
   return `${BYTE_ORDER_MARK}${[
     line(sheet.meta),
+    ...(sheet.recorded === '' ? [] : [line([sheet.recorded])]),
     '',
     line(sheet.columns.map((column) => sheet.names[column])),
     ...rows.map((row) => line(sheet.columns.map((column) => cellOf(row, column, sheet.yes)))),
+    ...sheet.sections
+      .filter((part) => part.rows.length > 0)
+      .flatMap((part) => ['', line([part.title]), ...part.rows.map(line)]),
   ].join('\r\n')}\r\n`;
 };

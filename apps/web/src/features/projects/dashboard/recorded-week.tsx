@@ -11,6 +11,7 @@ import { shortDay } from '../health-words';
 import { WorkIconButton } from '../parts/work-button';
 import { CHANGE_GROUPS, changeCounts, changesOf, recordedFrom, type Change } from './changes';
 import { weekdayDay } from './days';
+import { plainPhrase, type Phrase } from './export';
 import { typeOf, type DashboardFilters, type DashRow } from './model';
 import { Glyph, Icon, dd, useDashboard } from './parts';
 import { useProjectEvents } from './queries';
@@ -89,8 +90,27 @@ const verbOf = (
   }
 };
 
-/** What caused a line, in words: the rule behind a worse health, or what cleared a better one. */
-const causeOf = (t: Translate, locale: Locale, change: Change): string => {
+/** Where a person's words go in a sentence of the app's: a mark the catalogue never holds, numbered. */
+const slot = (index: number): string => `\u0000${String(index)}\u0000`;
+
+/** A sentence of the app's with each slot filled by a person's words (`said`), marked as theirs. */
+const sentence = (text: string, said: readonly string[]): Phrase =>
+  text
+    .split(/\u0000(\d)\u0000/)
+    .map((part, index) => (index % 2 === 0 ? part : { said: said[Number(part)] ?? '' }))
+    .filter((part) => part !== '');
+
+/**
+ * What caused a line, in words: the rule behind a worse health, or what cleared a better one. A date that cleared it names
+ * whose date it was, from and to when the line keeps them, and who moved it. `dateWord` says a day: short on screen, ISO in a
+ * file.
+ */
+const causeOf = (
+  t: Translate,
+  change: Change,
+  nameOf: (userId: string | null) => string,
+  dateWord: (day: string) => string,
+): Phrase => {
   const { event, project } = change;
   const subject = event.subject;
   const item =
@@ -101,56 +121,119 @@ const causeOf = (t: Translate, locale: Locale, change: Change): string => {
         : `${project.key}-${String(subject.number)} ${subject.title}`;
   const stage = subject?.title ?? '';
   if (change.group === 'fin')
-    return change.lateDays === null || event.toDate === null
-      ? t('projects.dashboard.ev.onTime')
-      : t('projects.dashboard.ev.daysLate', {
-          count: change.lateDays,
-          date: shortDay(locale, event.toDate),
-        });
+    return [
+      change.lateDays === null || event.toDate === null
+        ? t('projects.dashboard.ev.onTime')
+        : t('projects.dashboard.ev.daysLate', {
+            count: change.lateDays,
+            date: dateWord(event.toDate),
+          }),
+    ];
   switch (event.cause) {
     case 'item_overdue':
       return subject === null
-        ? t('projects.dashboard.ev.anItemPassed')
-        : t('projects.dashboard.ev.itemPassed', { item });
+        ? [t('projects.dashboard.ev.anItemPassed')]
+        : sentence(t('projects.dashboard.ev.itemPassed', { item: slot(0) }), [item]);
     case 'stage_overdue':
-      return subject === null ? '' : t('projects.dashboard.ev.stagePassed', { stage });
+      return subject === null
+        ? []
+        : sentence(t('projects.dashboard.ev.stagePassed', { stage: slot(0) }), [stage]);
     case 'stage_window':
-      return subject === null ? '' : t('projects.dashboard.ev.stageWindow', { stage });
+      return subject === null
+        ? []
+        : sentence(t('projects.dashboard.ev.stageWindow', { stage: slot(0) }), [stage]);
     case 'project_overdue':
-      return t('projects.dashboard.ev.projectPassed');
+      return [t('projects.dashboard.ev.projectPassed')];
     case 'project_window':
-      return t('projects.dashboard.ev.projectWindow');
+      return [t('projects.dashboard.ev.projectWindow')];
     case 'stage_closed':
-      return subject === null ? '' : t('projects.dashboard.ev.stageClosed', { stage });
+      return subject === null
+        ? []
+        : sentence(t('projects.dashboard.ev.stageClosed', { stage: slot(0) }), [stage]);
     case 'items_done':
-      return subject === null ? '' : t('projects.dashboard.ev.itemDone', { item });
+      return subject === null
+        ? []
+        : sentence(t('projects.dashboard.ev.itemDone', { item: slot(0) }), [item]);
     case 'item_reopened':
-      return subject === null ? '' : t('projects.dashboard.ev.itemReopened', { item });
+      return subject === null
+        ? []
+        : sentence(t('projects.dashboard.ev.itemReopened', { item: slot(0) }), [item]);
     case 'due_moved':
-      return t('projects.dashboard.ev.aDateMoved');
+      return dateMovedCause(t, change, item, nameOf, dateWord);
     case 'no_items':
-      return t('projects.dashboard.ev.noWork');
+      return [t('projects.dashboard.ev.noWork')];
     case null:
-      return '';
+      return [];
   }
 };
 
 /**
- * A change as a file says it, in the app's words with ISO days: "became late (2026-12-01)", "due date moved 2026-12-14 → 2026-11-30
- * (Can Öztürk), 2026-11-27". The project's name is the file's to escape.
+ * A moved date as the cause of a line: whose date (the project's, a stage's or an item's), from and to when the line keeps them
+ * (a day missing on one side is none), and who moved it.
+ */
+const dateMovedCause = (
+  t: Translate,
+  change: Change,
+  item: string,
+  nameOf: (userId: string | null) => string,
+  dateWord: (day: string) => string,
+): Phrase => {
+  const { event } = change;
+  const whose: Phrase =
+    event.subject === null
+      ? [t('projects.dashboard.ev.projectDateMoved')]
+      : event.subject.number === null
+        ? sentence(t('projects.dashboard.ev.stageDateMoved', { stage: slot(0) }), [item])
+        : sentence(t('projects.dashboard.ev.itemDateMoved', { item: slot(0) }), [item]);
+  const none = t('projects.dashboard.ev.noDate');
+  const dates =
+    event.fromDate === null && event.toDate === null
+      ? []
+      : [
+          ` ${event.fromDate === null ? none : dateWord(event.fromDate)} → ${
+            event.toDate === null ? none : dateWord(event.toDate)
+          }`,
+        ];
+  const by =
+    event.actorId === null
+      ? []
+      : [
+          ', ',
+          ...sentence(t('projects.dashboard.ev.by', { name: slot(0) }), [nameOf(event.actorId)]),
+        ];
+  return [...whose, ...dates, ...by];
+};
+
+/**
+ * A change as a file says it, in the app's words with ISO days, a person's words marked: "became late (2026-12-01). KUR-3
+ * Kurulum passed its date", "due date moved 2026-12-14 → 2026-11-30 (Can Öztürk), 2026-11-27". The project's name is the
+ * file's to escape.
  */
 export const recordedWords = (
   t: Translate,
   locale: Locale,
   change: Change,
   nameOf: (userId: string | null) => string,
-): string => {
+): Phrase => {
   const { event } = change;
   const verb = verbOf(t, change).words.toLocaleLowerCase(locale);
-  if (change.group !== 'date') return `${verb} (${change.day})`;
+  if (change.group !== 'date') {
+    const cause = causeOf(t, change, nameOf, (day) => day);
+    return [`${verb} (${change.day})`, ...(cause.length === 0 ? [] : ['. ', ...cause])];
+  }
   const none = t('projects.dashboard.ev.noDate');
-  const who = event.actorId === null ? '' : ` (${nameOf(event.actorId)})`;
-  return `${verb} ${event.fromDate ?? none} → ${event.toDate ?? none}${who}, ${change.day}`;
+  const stage: Phrase =
+    event.kind === 'stage_due_moved' && event.subject !== null
+      ? [', ', { said: event.subject.title }, ':']
+      : [];
+  const who: Phrase = event.actorId === null ? [] : [' (', { said: nameOf(event.actorId) }, ')'];
+  return [
+    verb,
+    ...stage,
+    ` ${event.fromDate ?? none} → ${event.toDate ?? none}`,
+    ...who,
+    `, ${change.day}`,
+  ];
 };
 
 /** The reader's name of a day of the week: Today; Yesterday, Mon, Nov 30; Sat, Nov 28. */
@@ -173,7 +256,7 @@ const ChangeLine = ({
   const { openProject, nameOf } = useDashboard();
   const { event, project } = change;
   const verb = verbOf(t, change);
-  const cause = causeOf(t, locale, change);
+  const cause = plainPhrase(causeOf(t, change, nameOf, (day) => shortDay(locale, day)));
   const time = format.inputValue(event.occurredAt).slice(11);
   return (
     <button

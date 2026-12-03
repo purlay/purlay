@@ -1129,6 +1129,36 @@ describe('What changed, as recorded (D-375)', () => {
     expect(week.textContent).toContain('Back on track.');
   });
 
+  test('a health that a moved item date cleared names the item, from and to when the line keeps them, and who moved it', async () => {
+    const moved = (given: Partial<ProjectEvent>): Partial<ProjectEvent> => ({
+      projectId: id(1),
+      fromHealth: 'late',
+      toHealth: 'on_track',
+      cause: 'due_moved',
+      subject: { id: id(50), number: 3, title: 'Tadilat' },
+      actorId: IDS.alice,
+      ...given,
+    });
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              moved({ fromDate: '2026-11-28', toDate: '2026-12-20' }),
+              moved({ projectId: id(2), occurredAt: `${daysAgo(1)}T09:00:00.000Z` }),
+            ]),
+          ),
+      }),
+    );
+    const week = part(view, '#w-week');
+    expect(week.textContent).toContain(
+      'Back on track. Due date of IZM-3 Tadilat moved Nov 28 → Dec 20, by Alice',
+    );
+    // A line written before the server kept the days still says whose date and who.
+    expect(week.textContent).toContain('Back on track. Due date of IZM-3 Tadilat moved, by Alice');
+  });
+
   test('Show all opens every line with chips by kind; Escape closes it and gives the focus back', async () => {
     const view = await visit(
       '/w/acme/projects',

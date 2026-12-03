@@ -49,6 +49,7 @@ const WORDS: ExportWords = {
   title: 'Weekly review, Nov 25 to Dec 1',
   filter: '',
   summary: '3 late, 2 at risk.',
+  recorded: '',
   lead: 'Lead',
   due: 'due',
   stage: 'stage',
@@ -74,6 +75,8 @@ const sheet = (given: Partial<Sheet> = {}): Sheet => ({
   meta: ['Purlay overview', '2026-12-01', 'No filter: every project'],
   names: NAMES,
   yes: 'yes',
+  recorded: '',
+  sections: [],
   ...given,
 });
 
@@ -90,6 +93,40 @@ describe('the spreadsheet', () => {
     expect(first?.split(';')[0]).toBe('Yeni şube açılışı');
     // The file ends with a line break, as a spreadsheet writes one.
     expect(end).toBe('');
+  });
+
+  test('a week recorded in part says so under the first line; what was delivered and what changed follow the rows', () => {
+    const csv = exportCsv(
+      [row()],
+      sheet({
+        separator: ';',
+        recorded:
+          'Recorded since Mon, Nov 30. Changes before that weren’t recorded, so this week is incomplete.',
+        sections: [
+          { title: 'Delivered in the last 7 days', rows: [['Eski site', 'On time, 2026-12-01']] },
+          { title: 'What changed, as recorded', rows: [] },
+          {
+            title: 'What changed, as recorded',
+            rows: [['=Depo', 'became late (2026-12-01). Its due date passed']],
+          },
+        ],
+      }),
+    );
+    expect(lines(csv)).toEqual([
+      'Purlay overview;2026-12-01;No filter: every project',
+      // A cell holding the separator of another reader is quoted, as every cell is.
+      '"Recorded since Mon, Nov 30. Changes before that weren’t recorded, so this week is incomplete."',
+      '',
+      expect.stringMatching(/^project;/) as unknown as string,
+      expect.stringMatching(/^Yeni şube açılışı;/) as unknown as string,
+      '',
+      'Delivered in the last 7 days',
+      'Eski site;"On time, 2026-12-01"',
+      '',
+      '"What changed, as recorded"',
+      "'=Depo;became late (2026-12-01). Its due date passed",
+      '',
+    ]);
   });
 
   test('a filter is named on the first line, in the language’s words', () => {
@@ -439,7 +476,7 @@ describe('the Markdown file', () => {
       {
         ...WORDS,
         filter: 'Filter: Lead = Ayşe Kaya',
-        changes: [{ project: 'Calm', what: 'finished (Nov 30)' }],
+        changes: [{ project: 'Calm', what: ['finished (Nov 30)'] }],
         dues: [{ day: '2026-12-04', project: 'Calm', what: 'project due' }],
       },
     );
@@ -477,7 +514,7 @@ describe('the Markdown file', () => {
       {
         ...WORDS,
         filter: 'Filter: Lead = [x](http://evil.example)',
-        changes: [{ project: '[x](http://evil.example)', what: 'became late (Dec 1)' }],
+        changes: [{ project: '[x](http://evil.example)', what: ['became late (Dec 1)'] }],
         dues: [{ day: '2026-12-04', project: 'Calm', what: 'stage [y](http://evil.example)' }],
       },
     );
@@ -496,14 +533,57 @@ describe('the recorded week in the files (D-375)', () => {
   const recorded: ExportWords = {
     ...WORDS,
     changes: [
-      { project: 'Bayi *broşürü*', what: 'finished late (2026-11-30)' },
+      { project: 'Bayi *broşürü*', what: ['finished late (2026-11-30)'] },
       {
         project: 'Müşteri kurulumu',
-        what: 'due date moved 2026-12-14 → 2026-11-30 (Can Öztürk), 2026-11-27',
+        what: ['due date moved 2026-12-14 → 2026-11-30 (', { said: 'Can Öztürk' }, '), 2026-11-27'],
       },
     ],
     delivered: [{ project: 'Bayi *broşürü*', what: '4 days late, 2026-11-30' }],
   };
+
+  test('a person’s name or an item’s title inside a change is escaped in Markdown, never a live image or link; plain text keeps it', () => {
+    const words: ExportWords = {
+      ...WORDS,
+      changes: [
+        {
+          project: 'Kurulum',
+          what: [
+            'back on track (2026-12-01). Due date of ',
+            { said: 'KUR-3 [a](javascript:1)' },
+            ' moved, by ',
+            { said: '![x](https://e.x)' },
+          ],
+        },
+      ],
+    };
+    const md = exportMarkdown([], words);
+    expect(md).not.toContain('](https://e.x)');
+    expect(md).not.toContain('](javascript');
+    expect(md).toContain(
+      '- Kurulum: back on track (2026-12-01). Due date of KUR-3 \\[a\\]\\(javascript:1\\) moved, by \\!\\[x\\]\\(https://e.x\\)',
+    );
+    expect(summaryText([], words)).toContain(
+      '  Kurulum: back on track (2026-12-01). Due date of KUR-3 [a](javascript:1) moved, by ![x](https://e.x)',
+    );
+  });
+
+  test('a week recorded in part says so under the summary, in the Markdown file and the summary to paste', () => {
+    const partial: ExportWords = {
+      ...WORDS,
+      recorded:
+        'Recorded since Mon, Nov 30. Changes before that weren’t recorded, so this week is incomplete.',
+    };
+    expect(exportMarkdown([], partial)).toContain(
+      '3 late, 2 at risk.\n\nRecorded since Mon, Nov 30. Changes before that weren’t recorded, so this week is incomplete.\n',
+    );
+    expect(summaryText([], partial).split('\n').slice(0, 3)).toEqual([
+      WORDS.title,
+      '3 late, 2 at risk.',
+      'Recorded since Mon, Nov 30. Changes before that weren’t recorded, so this week is incomplete.',
+    ]);
+    expect(exportMarkdown([], WORDS)).not.toContain('Recorded since');
+  });
 
   test('Markdown says what was delivered, then what changed as recorded, before what is due; a name is escaped', () => {
     const text = exportMarkdown([], recorded);

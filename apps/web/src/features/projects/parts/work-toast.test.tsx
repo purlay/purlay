@@ -11,7 +11,9 @@ import { useWorkToast, WorkToaster, type WorkToast } from './work-toast';
 
 installDom();
 
-const mount = (): { readonly container: HTMLElement; readonly toast: () => WorkToast } => {
+const mount = (
+  hoverHoldMs?: number,
+): { readonly container: HTMLElement; readonly toast: () => WorkToast } => {
   let toast: WorkToast | null = null;
   const Grab = (): null => {
     toast = useWorkToast();
@@ -22,7 +24,7 @@ const mount = (): { readonly container: HTMLElement; readonly toast: () => WorkT
       <ToastProvider>
         <Grab />
         <Toaster dismissLabel="Dismiss" />
-        <WorkToaster />
+        <WorkToaster {...(hoverHoldMs === undefined ? {} : { hoverHoldMs })} />
       </ToastProvider>
     </TooltipProvider>,
   );
@@ -130,5 +132,27 @@ describe('the Projects toast', () => {
     });
     fireEvent.keyDown(shownWith('Closed by a key') ?? container, { key: 'Escape' });
     expect(shownWith('Closed by a key')).toBeUndefined();
+  });
+
+  test('a pointer resting on it holds it a while, never for ever: a toast over the next control goes by itself (r3 M2)', async () => {
+    const { container, toast } = mount(200);
+    const wait = async (ms: number): Promise<void> => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+      });
+    };
+    const shown = (): Element | undefined =>
+      stack(container).find(
+        (each) => each.textContent === 'Rested on' && !each.className.includes('-out'),
+      );
+    act(() => {
+      toast().show({ message: 'Rested on', glyph: 'check', durationMs: 60 });
+    });
+    fireEvent.pointerEnter(shown() ?? container);
+    await wait(150);
+    expect(shown()).toBeDefined();
+    // The pointer never leaves: past the hold, the toast's own time runs again.
+    await wait(300);
+    expect(shown()).toBeUndefined();
   });
 });

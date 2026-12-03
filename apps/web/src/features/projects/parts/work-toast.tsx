@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
 import { cn } from '../../../ui/cn';
 import { browserSchedule } from '../../../lib/schedule';
 import { createToastStore, type Toast } from '../../../ui/toast';
@@ -112,16 +113,56 @@ export const useWorkCopier = (): ((text: string, copied: string) => void) => {
 const WORK_TOAST_MAX = 3;
 /** How long a toast takes to sink away (`duration-opening`). */
 const LEAVE_MS = 150;
+/**
+ * How long a pointer resting on a toast holds it (r3 M2): long enough to read it and reach its action, never for ever, since a
+ * pointer comes to rest there on its way to the control under it. The focus in it still holds it while it is there.
+ */
+const HOVER_HOLD_MS = 10_000;
+
+/**
+ * How many bars stand at the foot of the page now (the List's bar for chosen items): while one does, the toasts stand above it,
+ * so a toast never covers the bar's controls (r3 M2).
+ */
+const barsAtFoot = createStore<number>()(() => 0);
+
+/** Lifts the toasts above a bar at the page's foot while the calling component is shown. */
+export const useToastsAboveBar = (): void => {
+  useEffect(() => {
+    barsAtFoot.setState((count) => count + 1, true);
+    return (): void => {
+      barsAtFoot.setState((count) => count - 1, true);
+    };
+  }, []);
+};
 
 const stackClasses =
-  'pointer-events-none fixed inset-x-4 bottom-6 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
+  'pointer-events-none fixed inset-x-4 z-toast mx-auto flex max-w-toast-wide flex-col items-center gap-2 empty:hidden';
 const toastClasses =
   'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2-5 rounded-xl bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
 /** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
-export const WorkToaster = (): React.JSX.Element => {
+export const WorkToaster = ({
+  hoverHoldMs = HOVER_HOLD_MS,
+}: {
+  /** How long a resting pointer holds a toast; a test makes it short. */
+  readonly hoverHoldMs?: number;
+} = {}): React.JSX.Element => {
   const live = useStore(workStore, (state) => state.toasts);
+  const aboveBar = useStore(barsAtFoot) > 0;
   const { dismiss, pause, resume } = workStore.getState();
+  // Per toast, what ends the hold of a pointer resting on it.
+  const holds = useRef(new Map<number, () => void>());
+  const endHold = (id: number): void => {
+    holds.current.get(id)?.();
+    holds.current.delete(id);
+  };
+  useEffect(
+    () => (): void => {
+      for (const end of holds.current.values()) end();
+      holds.current.clear();
+    },
+    [],
+  );
   // A toast gone from the store stays drawn while it sinks away.
   const [leaving, setLeaving] = useState<readonly Toast[]>([]);
   const shown = useRef<readonly Toast[]>([]);
@@ -148,7 +189,8 @@ export const WorkToaster = (): React.JSX.Element => {
     <div
       aria-live="polite"
       data-work-toasts=""
-      className={stackClasses}
+      // Above a bar: the bar's foot (`bottom-6`), its 44 (a 32 control, 6 above and below) and 12 between, 80.
+      className={cn(stackClasses, aboveBar ? 'bottom-20' : 'bottom-6')}
       onKeyDown={(event) => {
         // While the item panel covers a phone's page, Tab goes from a toast back into it, round (`phone-cycle.ts`).
         const panel = document.querySelector(MODAL_PANEL);
@@ -160,19 +202,30 @@ export const WorkToaster = (): React.JSX.Element => {
           key={toast.id}
           {...(toast.tone === 'error' ? { role: 'alert' } : {})}
           className={cn(toastClasses, out ? 'animate-work-toast-out' : 'animate-work-toast-in')}
-          onPointerEnter={() => {
+          onPointerEnter={(event) => {
             pause(toast.id);
+            endHold(toast.id);
+            const held = event.currentTarget;
+            holds.current.set(
+              toast.id,
+              browserSchedule(() => {
+                holds.current.delete(toast.id);
+                if (!held.contains(document.activeElement)) resume(toast.id);
+              }, hoverHoldMs),
+            );
           }}
           onPointerLeave={(event) => {
+            endHold(toast.id);
             if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
           }}
           onFocus={() => {
             pause(toast.id);
           }}
           onBlur={(event) => {
+            // A pointer still on it holds it only while its hold lasts.
             if (
               !event.currentTarget.contains(event.relatedTarget) &&
-              !event.currentTarget.matches(':hover')
+              !(event.currentTarget.matches(':hover') && holds.current.has(toast.id))
             )
               resume(toast.id);
           }}

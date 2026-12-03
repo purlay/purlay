@@ -29,6 +29,11 @@ export const dashboardEn = {
   'projects.dashboard.head.tableLineOf': {
     other: 'Projects, how each is going and why: {shown} of {count}, grouped by health',
   },
+  'projects.dashboard.head.tableLineNamed': {
+    other: 'Projects, how each is going and why: {shown} of {count}, {filters}, grouped by health',
+  },
+  'projects.dashboard.head.tableNone':
+    'No project matches these filters. Clear them on the Dashboard.',
   'projects.dashboard.loading': 'Loading the dashboard',
   'projects.dashboard.error':
     'Some of the dashboard’s numbers could not be loaded. The health above is current.',

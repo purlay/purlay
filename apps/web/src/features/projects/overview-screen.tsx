@@ -4,9 +4,9 @@
  * one switch away, *Dashboard | Table*, in the address (`view=table`) and remembered for the person on this device. Both read
  * the overview against the viewer's own day, with one set of filters. With no project in use, the overview's empty state.
  */
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useMembers } from '../../data/queries';
 import { PROJECT_PARAM, itemInSearch, projectInSearch } from '../../router/project-addresses';
@@ -15,7 +15,7 @@ import { Link, useRoute } from '../../router/router-provider';
 import { useNav } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { useCanDelete } from './item-change';
-import { useCanEditProjects } from './projects-api';
+import { knownPeople, useCanEditProjects } from './projects-api';
 import {
   ARCHIVED_TOGGLE_ID,
   useArchivedProjects,
@@ -35,7 +35,9 @@ import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
 import { useRefetchOnWindowFocus } from './project-store';
 import { useProjectDashboardQuery } from './dashboard/queries';
-import { OVERDUE_PARAM, listedIn } from './overview-filter';
+import { LEAD_PARAM, OVERDUE_PARAM, TYPE_PARAM, listedIn } from './overview-filter';
+import { joinRows, scoped } from './dashboard/model';
+import { typeName } from './dashboard/export';
 import { DashboardLoading } from './dashboard/skeleton';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
@@ -130,7 +132,7 @@ export const OverviewScreen = (): React.JSX.Element => {
   const dashboardQuery = useProjectDashboardQuery();
   const dashboardRead = useRef(dashboardQuery);
   dashboardRead.current = dashboardQuery;
-  const rows = overview.data?.rows ?? [];
+  const rows = useMemo(() => overview.data?.rows ?? [], [overview.data]);
   // The head's line and Export are the dashboard's to draw (they name its filters): the places it draws them into.
   const [headLine, setHeadLine] = useState<HTMLElement | null>(null);
   const [headActions, setHeadActions] = useState<HTMLElement | null>(null);
@@ -176,6 +178,27 @@ export const OverviewScreen = (): React.JSX.Element => {
 
   const view = viewIn(search);
   const review = new URLSearchParams(search).get(REVIEW_PARAM) === '1';
+  const tableShown = view === 'table' && !review;
+  // The Table lists what the dashboard's Lead and Type filters keep, as the address says (M4): one filter function, the
+  // dashboard's. A Type is known only from the dashboard's counts, so they are read for it; until they answer the table waits,
+  // and when they fail the Type cannot narrow and is not named, as on the dashboard.
+  const chosenLead = new URLSearchParams(search).get(LEAD_PARAM);
+  const chosenType = new URLSearchParams(search).get(TYPE_PARAM);
+  const readsType = tableShown && chosenType !== null;
+  const typeCounts = useQuery({ ...dashboardQuery, enabled: readsType, subscribed: readsType });
+  const appliedType = readsType && typeCounts.data !== undefined ? chosenType : null;
+  const typeWaits = readsType && typeCounts.data === undefined && !typeCounts.isError;
+  const tableRows = useMemo(
+    () =>
+      chosenLead === null && appliedType === null
+        ? rows
+        : scoped(joinRows(rows, typeCounts.data), {
+            lead: chosenLead,
+            type: appliedType,
+            health: null,
+          }).map(({ row }) => row),
+    [rows, typeCounts.data, chosenLead, appliedType],
+  );
   const goTo = (params: URLSearchParams): void => {
     const path = href('projectsOverview', { slug: workspace.slug });
     const query = params.toString();
@@ -310,9 +333,11 @@ export const OverviewScreen = (): React.JSX.Element => {
             )
           }
         >
-          {view === 'table' && !review ? (
+          {tableShown && typeWaits ? (
+            <SkeletonRows label={t('projects.overview.loading')} className="mt-6" />
+          ) : tableShown ? (
             <OverviewTable
-              rows={rows}
+              rows={tableRows}
               openedId={markedProject}
               // The item takes focus when one is opened; the project's row is only marked beside it.
               focusOpened={openedItem === null}
@@ -418,8 +443,34 @@ export const OverviewScreen = (): React.JSX.Element => {
   const dashboardShown = view !== 'table' || review;
   // While the overview is read, the head has the controls it most likely will: no row of it moves when the answer lands.
   const headFull = rows.length > 0 || overview.isPending;
-  // The table's line counts what its filters list (C-M4): never every project while four are shown.
-  const tableListed = listedIn(rows, search).length;
+  // The table's line counts what its filters list (C-M4): never every project while four are shown; and it names the Lead
+  // and Type it applies, as the dashboard's head does.
+  const tableListed = listedIn(tableRows, search).length;
+  const people = knownPeople(members, overview.data?.people);
+  const tableNamed = [
+    ...(chosenLead === null
+      ? []
+      : [
+          t('projects.dashboard.head.byLead', {
+            name:
+              people?.find((each) => each.id === chosenLead)?.displayName ??
+              t('projects.overview.lead.former'),
+          }),
+        ]),
+    ...(appliedType === null
+      ? []
+      : [t('projects.dashboard.head.byType', { type: typeName(t, appliedType) })]),
+  ];
+  const tableLine =
+    tableNamed.length > 0
+      ? t('projects.dashboard.head.tableLineNamed', {
+          shown: tableListed,
+          count: rows.length,
+          filters: tableNamed.join(', '),
+        })
+      : tableListed === rows.length
+        ? t('projects.dashboard.head.tableLine', { count: rows.length })
+        : t('projects.dashboard.head.tableLineOf', { shown: tableListed, count: rows.length });
 
   return (
     <WorkPage title={t('projects.overview.title')}>
@@ -440,13 +491,8 @@ export const OverviewScreen = (): React.JSX.Element => {
             <div key="dashboard-line" data-d="sub" ref={setHeadLine} />
           ) : (
             // The table keeps the line the owner asked for (G0b, Overview clarity): what it is and how it is grouped.
-            <div key="table-line" data-d="sub">
-              {tableListed === rows.length
-                ? t('projects.dashboard.head.tableLine', { count: rows.length })
-                : t('projects.dashboard.head.tableLineOf', {
-                    shown: tableListed,
-                    count: rows.length,
-                  })}
+            <div key="table-line" data-d="sub" aria-hidden={typeWaits ? true : undefined}>
+              {typeWaits ? ' ' : tableLine}
             </div>
           )}
         </div>

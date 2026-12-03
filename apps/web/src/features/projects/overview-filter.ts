@@ -7,6 +7,9 @@ import type { Health } from './health';
 import { noWorkWord } from './health-words';
 
 export const HEALTH_PARAM = 'health';
+/** The dashboard's Lead and Type filters, which the Table honours too (a lead's id; a Type as `typeOf` keeps it). */
+export const LEAD_PARAM = 'lead';
+export const TYPE_PARAM = 'type';
 /** The "With overdue items" filter (spec v1.5 §6), where the dashboard's Overdue tile lands. */
 export const OVERDUE_PARAM = 'overdue';
 

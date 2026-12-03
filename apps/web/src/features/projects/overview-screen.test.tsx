@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type { MeResponse, ProjectOverview, WorkItem } from '@purlay/types';
+import type { MeResponse, ProjectDashboard, ProjectOverview, WorkItem } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -514,6 +514,96 @@ describe('the lead', () => {
         .getAttribute('aria-label'),
     ).toBe('Ayşe Yılmaz');
     expect(cellsOf(row ?? document.body)[3]).not.toBe('Former member');
+  });
+});
+
+/** The dashboard's counts, which alone know a project's Type: Yeni şube açılışı and Yıl sonu sayımı are Staged delivery. */
+const DASHBOARD: ProjectDashboard = {
+  today: '2026-11-30',
+  zone: 'UTC',
+  window: { from: '2026-09-07', since: '2026-11-24', dueTo: '2026-11-30' },
+  people: [],
+  projects: ROWS.map((row) => ({
+    projectId: row.projectId,
+    templateName: null,
+    templateId: row.projectId === id(1) || row.projectId === id(3) ? 'staged-delivery' : null,
+    finished: [],
+    created: [],
+    due: [],
+    noDue: 0,
+    status: { todo: 0, doing: 0, review: 0 },
+    overdue: [],
+    stages: [],
+    next: null,
+    lateForStage: { count: 0, first: null },
+  })),
+};
+
+/** The head's line over the table. */
+const headLineOf = (view: View): string =>
+  view.container.querySelector('.work-dash-head [data-d~="sub"]')?.textContent ?? '';
+
+describe('the dashboard’s Lead and Type filters, kept in the address', () => {
+  test('a lead lists only their projects, and the line and the All count say so', async () => {
+    const view = await visit(`/w/acme/projects?view=table&lead=${IDS.alice}`);
+    expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Anket']);
+    expect(filter(view, /^All/).textContent).toContain('2');
+    expect(headLineOf(view)).toBe(
+      'Projects, how each is going and why: 2 of 7, led by Alice, grouped by health',
+    );
+  });
+
+  test('a health chosen on top of a lead keeps the lead in the address and narrows within it', async () => {
+    const view = await visit(`/w/acme/projects?view=table&lead=${IDS.alice}`);
+    await person().click(filter(view, /^Late/));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(
+      `/w/acme/projects?view=table&lead=${IDS.alice}&health=late`,
+    );
+    expect(namesOf(view)).toEqual(['Yeni şube açılışı']);
+    expect(headLineOf(view)).toContain('1 of 7, led by Alice');
+  });
+
+  test('a type lists only its projects, read from the dashboard’s counts', async () => {
+    const view = await visit(
+      '/w/acme/projects?view=table&type=staged-delivery',
+      serving({ projectDashboard: () => Promise.resolve(DASHBOARD) }),
+    );
+    expect(namesOf(view)).toEqual(['Yeni şube açılışı', 'Yıl sonu sayımı']);
+    expect(headLineOf(view)).toBe(
+      'Projects, how each is going and why: 2 of 7, type Staged delivery, grouped by health',
+    );
+  });
+
+  test('in Turkish the line names the filters in Turkish', async () => {
+    const view = await visit(
+      `/w/acme/projects?view=table&lead=${IDS.alice}&type=staged-delivery`,
+      serving({ projectDashboard: () => Promise.resolve(DASHBOARD) }),
+      'tr',
+    );
+    expect(namesOf(view)).toEqual(['Yeni şube açılışı']);
+    expect(headLineOf(view)).toBe(
+      'Projelerin durumu ve nedeni: 7 projeden 1, sorumlusu Alice, türü Aşamalı teslim, gidişata göre gruplu',
+    );
+  });
+
+  test('with the counts failed the type cannot narrow: every project is listed and the line does not claim it', async () => {
+    const view = await visit(
+      '/w/acme/projects?view=table&type=staged-delivery',
+      serving({ projectDashboard: () => Promise.reject(new Error('down')) }),
+    );
+    expect(namesOf(view)).toHaveLength(6);
+    expect(headLineOf(view)).not.toContain('Staged delivery');
+  });
+
+  test('a lead with no project says so in place of an empty table', async () => {
+    const view = await visit(`/w/acme/projects?view=table&lead=${LEFT_THE_WORKSPACE}x`);
+    expect(within(view.getByRole('main')).queryByRole('table')).toBeNull();
+    expect(
+      within(view.getByRole('main')).getByText(
+        'No project matches these filters. Clear them on the Dashboard.',
+      ),
+    ).toBeDefined();
   });
 });
 

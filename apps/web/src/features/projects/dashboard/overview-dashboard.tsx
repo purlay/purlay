@@ -60,14 +60,15 @@ import { WeeklyReview } from './weekly-review';
 import { DashboardSkeleton } from './skeleton';
 import { ChartTips } from './chart-tips';
 import { ExportDialog } from './export-dialog';
+import { LEAD_PARAM, TYPE_PARAM } from '../overview-filter';
 import { readStored, writeStored } from './stored';
 import { markMomentPlayed, momentPlayed } from './moment';
 
 /** The address's words for the dashboard's state, beside the table's `health`. */
 const PARAM = {
   health: 'health',
-  lead: 'lead',
-  type: 'type',
+  lead: LEAD_PARAM,
+  type: TYPE_PARAM,
   range: 'range',
   trend: 'trend',
   review: 'review',

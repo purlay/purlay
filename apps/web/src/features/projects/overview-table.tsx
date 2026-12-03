@@ -789,9 +789,14 @@ const OverviewTable = ({
           </>
         }
       />
-      {groups.length === 0 && (chosen !== null || overdue) ? (
+      {groups.length === 0 && (chosen !== null || overdue || rows.length === 0) ? (
         <p className="py-12 text-center text-row text-ink-tertiary">
-          {chosen === null ? t('projects.overview.filter.empty.overdue') : t(FILTER_EMPTY[chosen])}
+          {/* No row at all: the dashboard's Lead or Type keeps none, and is cleared there (no filter bar here yet). */}
+          {rows.length === 0
+            ? t('projects.dashboard.head.tableNone')
+            : chosen === null
+              ? t('projects.overview.filter.empty.overdue')
+              : t(FILTER_EMPTY[chosen])}
         </p>
       ) : (
         <>

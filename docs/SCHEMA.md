@@ -3205,12 +3205,9 @@ CREATE TABLE work_items (
 CREATE INDEX idx_work_items_workspace  ON work_items (workspace_id, id DESC);
 CREATE INDEX idx_work_items_assignee   ON work_items (assignee_id) WHERE assignee_id IS NOT NULL;
 CREATE INDEX idx_work_items_created_by ON work_items (created_by) WHERE created_by IS NOT NULL;
--- projects/0002, for the workspace-wide find (D-285): the trigram index of the folded text, in a workspace, as messages have
--- (`purlay_fold`, §7); built CONCURRENTLY, outside the migrator's transaction
-CREATE INDEX idx_work_items_search_title ON work_items USING gin (workspace_id, purlay_fold(title) gin_trgm_ops);
-CREATE INDEX idx_work_items_search_body  ON work_items USING gin (workspace_id, purlay_fold(body) gin_trgm_ops);
--- projects/0015, what the find reads now (G0a B4): the same with the marks folded away as a project's own search folds them
--- (`purlay_fold_bare`: `purlay_fold`, then NFD and no combining mark, so "igdir" finds "Iğdır"); built CONCURRENTLY
+-- projects/0015, what the workspace-wide find reads (D-285, G0a B4): the trigram index of the folded text, in a workspace, with
+-- the marks folded away as a project's own search folds them (`purlay_fold_bare`: `purlay_fold`, §7, then NFD and no combining
+-- mark, so "igdir" finds "Iğdır"); built CONCURRENTLY. The indexes of `purlay_fold` that projects/0002 made went in 0016.
 CREATE FUNCTION purlay_fold_bare(value text) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     RETURN regexp_replace(normalize(purlay_fold(value), NFD), '[\u0300-\u036f]', '', 'g') COLLATE "C";
@@ -3260,9 +3257,8 @@ CREATE TABLE projects (
 CREATE INDEX idx_projects_workspace  ON projects (workspace_id, id DESC);
 CREATE INDEX idx_projects_lead       ON projects (lead_id) WHERE lead_id IS NOT NULL;
 CREATE INDEX idx_projects_created_by ON projects (created_by) WHERE created_by IS NOT NULL;
--- projects/0004: the find reads a project's name as it reads an item's title
-CREATE INDEX idx_projects_search_name ON projects USING gin (workspace_id, purlay_fold(name) gin_trgm_ops);
--- projects/0015: the name with its marks folded away, which the find reads now (G0a B4)
+-- projects/0015: the find reads a project's name as it reads an item's title, its marks folded away (G0a B4); the index of
+-- `purlay_fold` that projects/0004 made went in 0016
 CREATE INDEX idx_projects_search_name_bare ON projects USING gin (workspace_id, purlay_fold_bare(name) gin_trgm_ops);
 -- projects/0011, built CONCURRENTLY: one key in a workspace
 CREATE UNIQUE INDEX idx_projects_workspace_key ON projects (workspace_id, key);

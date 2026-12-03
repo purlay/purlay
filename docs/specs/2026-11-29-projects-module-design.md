@@ -1624,15 +1624,16 @@ The item's thread, **Create item…** from a message and status lines stay in th
 | File | What | Milestone |
 |---|---|---|
 | `projects/0015_projects_search_bare.sql` | `-- purlay: no-transaction`: `purlay_fold_bare` and the find's three trigram indexes with the marks folded away (G0a B4, 2026-12-02; **approved by the owner 2026-12-02**, its upgrade cost included: three trigram indexes built `CONCURRENTLY` over every title, body and project name) | G0a |
-| `projects/0016_projects_item_rank.sql` | `work_items.rank`, its backfill and its two checks (§6.28) | G1 |
-| `projects/0017_projects_item_rank_index.sql` | `-- purlay: no-transaction`: `(project_id, parent_id, rank, id)` `CONCURRENTLY` | G1 |
-| `projects/0018_projects_links.sql` | `work_item_link_kind`, `work_item_links` and indexes (§6.18) | G2 |
-| `projects/0019_projects_time.sql` | `logged_minutes` and its check, `time_entry_source`, `time_entries`, `work_item_timers` (§6.18) | G3 |
+| `projects/0016_projects_search_drop_folded.sql` | `-- purlay: no-transaction`: drops the three trigram indexes of `purlay_fold` that `0002` and `0004` made, which no query reads since `0015` (architecture audit, 2026-12-03); the numbers below moved up by one | G0 |
+| `projects/0017_projects_item_rank.sql` | `work_items.rank`, its backfill and its two checks (§6.28) | G1 |
+| `projects/0018_projects_item_rank_index.sql` | `-- purlay: no-transaction`: `(project_id, parent_id, rank, id)` `CONCURRENTLY` | G1 |
+| `projects/0019_projects_links.sql` | `work_item_link_kind`, `work_item_links` and indexes (§6.18) | G2 |
+| `projects/0020_projects_time.sql` | `logged_minutes` and its check, `time_entry_source`, `time_entries`, `work_item_timers` (§6.18) | G3 |
 | main set, the number after `0138` | `workspace_permission_settings` (§6.30) | G3 |
-| `projects/0020_projects_workload_index.sql` | `-- purlay: no-transaction`: §6.18's workload index, with the dashboard's workload (§6.36) | G3 |
-| `projects/0021_projects_item_events.sql` | `work_item_event_kind`, `work_item_events` (§6.32) | G4 |
+| `projects/0021_projects_workload_index.sql` | `-- purlay: no-transaction`: §6.18's workload index, with the dashboard's workload (§6.36) | G3 |
+| `projects/0022_projects_item_events.sql` | `work_item_event_kind`, `work_item_events` (§6.32) | G4 |
 | `chat/0023_record_conversations.sql` | as §6.9 and the plan's chat migration | G6 |
-| `projects/0022_projects_saved_views.sql` | `saved_views` (§6.18) | G7 |
+| `projects/0023_projects_saved_views.sql` | `saved_views` (§6.18) | G7 |
 
 Each is additive, carries its data hooks in the task that writes it, and is rehearsed with a backup, a restore and a compare; the
 numbers are taken one at a time and rechecked at each rebase. **The snapshot's contract grows three times** — `rank` (G1),

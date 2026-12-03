@@ -1741,7 +1741,7 @@ states; a row opens its item in its project. **Size:** M.
 
 **Order:** Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0016_projects_item_rank.sql`, `0017_projects_item_rank_index.sql`
+**Files:** Create `packages/db/migrations/projects/0017_projects_item_rank.sql`, `0018_projects_item_rank_index.sql`
 (`-- purlay: no-transaction`), `packages/types/src/projects-rank.ts`. Modify `place.ts` (makes and moves rank last; `after` on
 `PATCH`), `move.ts`, `lock-order.ts` (its comment: the sibling set's head), `snapshot.ts` (`rank`, hashed into the validator),
 `template-copy.ts` (the template's order), `packages/types/src/{projects,projects-tree}.ts` (`after`; sort `manual`, `priority`),
@@ -1879,7 +1879,7 @@ dashboard's blocked items.
 
 **Order:** First of G2. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0018_projects_links.sql` (`work_item_link_kind`, `work_item_links`, its
+**Files:** Create `packages/db/migrations/projects/0019_projects_links.sql` (`work_item_link_kind`, `work_item_links`, its
 indexes, design §6.18). Modify `module.ts` (hooks: erasure, purge, export, personal export), `testing.ts` (`seedLifecycle`),
 `export.ts`, `personal-export.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `schema.ts`, `docs/SCHEMA.md`,
 `docs/DATA.md`. Test: `projects-migration.integration.test.ts`, `module-lifecycle.integration.test.ts`, the export suites.
@@ -2044,7 +2044,7 @@ to admins, sign in as a member and see only totals; a forgotten timer asking for
 
 **Order:** First of G3. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0019_projects_time.sql` (`logged_minutes` and its check, `time_entry_source`,
+**Files:** Create `packages/db/migrations/projects/0020_projects_time.sql` (`logged_minutes` and its check, `time_entry_source`,
 `time_entries`, `work_item_timers`, design §6.18). Modify `module.ts` (hooks; member left removes the timer), `testing.ts`,
 `export.ts`, `personal-export.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `schema.ts`, `docs/SCHEMA.md`,
 `docs/DATA.md`. Test: as G2.1.
@@ -2163,7 +2163,7 @@ running drawn on its row), `parts/item-menu.tsx` (Start timer), `keys.ts` (T), t
 
 **Order:** After G3.4. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0020_projects_workload_index.sql` (`-- purlay: no-transaction`, design §6.18's
+**Files:** Create `packages/db/migrations/projects/0021_projects_workload_index.sql` (`-- purlay: no-transaction`, design §6.18's
 workload index), `packages/types/src/projects-workload.ts`, `apps/api/src/features/projects/workload.ts`, `http/workload.ts`
 (old 6.4's API), `overview-dashboard.tsx` (workload per person, as the dashboard's specification draws it), `cross-tenant.ts`,
 `docs/API.md`. Test: `projects-workload.test.ts`, `http/workload.integration.test.ts`, the widget's test.
@@ -2222,7 +2222,7 @@ moved this to In review · Nov 27" between comments; the dashboard's recent acti
 
 **Order:** First of G4. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0021_projects_item_events.sql` (design §6.32). Modify `place.ts`, `gate.ts`,
+**Files:** Create `packages/db/migrations/projects/0022_projects_item_events.sql` (design §6.32). Modify `place.ts`, `gate.ts`,
 `move.ts` (each change writes its event beside its trail entry, in its transaction), the hooks (erasure, purge, export, personal
 export, `seedLifecycle`), `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `docs/{SCHEMA,DATA}.md`. Test:
 `projects-migration.integration.test.ts`, `http/work-items.integration.test.ts`, `module-lifecycle.integration.test.ts`.
@@ -2670,7 +2670,7 @@ definition over 4 KiB → `400`.
 
 **Commit:** `feat(projects): save a view of a project's items, and share it with the project`
 
-**Amended 2026-12-01:** the migration is `packages/db/migrations/projects/0022_projects_saved_views.sql`.
+**Amended 2026-12-01:** the migration is `packages/db/migrations/projects/0023_projects_saved_views.sql`.
 
 **Size:** M.
 

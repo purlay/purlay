@@ -256,7 +256,7 @@ describe('integration: issues become work items', () => {
   );
 
   test(
-    'the find’s two indexes are the issues’ own, renamed, not built again; one an interrupted build left invalid is built again',
+    'the issues’ two find indexes go with the upgrade (renamed by 0002, dropped by 0016); 0002 run again builds one an interrupted build left invalid',
     async () => {
       const db = await lastRelease();
       const fresh = await scratch();
@@ -273,8 +273,9 @@ describe('integration: issues become work items', () => {
         expect(before).toHaveLength(2);
         await migrated(db, setsNamedBy('chat,projects'));
         expect(await oids(['idx_issues_search_body', 'idx_issues_search_title'])).toEqual([]);
+        // Renamed by `0002` without a build, then dropped by `0016`: nothing reads `purlay_fold` of a title or a body.
         expect(await oids(['idx_work_items_search_body', 'idx_work_items_search_title'])).toEqual(
-          before,
+          [],
         );
         // A build stopped part way leaves its index invalid under its name, here by a unique build over two equal rows.
         await migrated(fresh, setsNamedBy('chat,projects'));
@@ -284,7 +285,6 @@ describe('integration: issues become work items', () => {
         await sql`insert into work_items (id, workspace_id, title) values
           (uuidv7(), '00000000-0000-7000-8000-00000000b001', 'Bir'),
           (uuidv7(), '00000000-0000-7000-8000-00000000b001', 'İki')`.execute(fresh);
-        await sql`drop index idx_work_items_search_title`.execute(fresh);
         const failed = await sql`create unique index concurrently idx_work_items_search_title
           on work_items (workspace_id)`
           .execute(fresh)
@@ -299,10 +299,16 @@ describe('integration: issues become work items', () => {
           'utf8',
         );
         for (const statement of splitStatements(file)) await sql.raw(statement).execute(fresh);
-        expect(await catalogueOf(fresh)).toEqual(shape);
         const valid = await sql<{ valid: boolean }>`select indisvalid as valid from pg_index
           where indexrelid = 'idx_work_items_search_title'::regclass`.execute(fresh);
         expect(valid.rows).toEqual([{ valid: true }]);
+        // And `0016` run again takes it away, back to the shape every database ends in.
+        const drop = readFileSync(
+          join(import.meta.dir, '../migrations/projects/0016_projects_search_drop_folded.sql'),
+          'utf8',
+        );
+        for (const statement of splitStatements(drop)) await sql.raw(statement).execute(fresh);
+        expect(await catalogueOf(fresh)).toEqual(shape);
       } finally {
         await db.destroy();
         await fresh.destroy();

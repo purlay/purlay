@@ -1393,7 +1393,7 @@ portfolio timeline) keeps its place after them. Sections §6.28–§6.36 are the
 order (a parent's place, then its children's). Ties are broken by id, which is UUIDv7, so equal ranks fall back to creation
 order. Items with no project have no rank and no manual order (their lists page by keyset, §6.6).
 
-**Data** (`projects/0015`, `0016`, §6.35): `work_items.rank TEXT COLLATE "C"`, a fractional key of base-62 digits compared byte
+**Data** (`projects/0017`, `0018`, §6.35): `work_items.rank TEXT COLLATE "C"`, a fractional key of base-62 digits compared byte
 by byte. In this order, as §6.18 warns (a `NOT VALID` check still applies to every later write of an old row): the nullable
 column; the backfill, giving each sibling set evenly spaced keys in creation order, batched and idempotent (`WHERE rank IS NULL
 AND project_id IS NOT NULL`), with the service already writing `rank` on every make and move; then `CHECK ((project_id IS NULL) =
@@ -1407,13 +1407,17 @@ rank, id)` made `CONCURRENTLY` in its own file.
   head and then writing siblings would wait on a sibling whose own reorder holds its row and waits on the head — a cycle. The
   reorder that hits the bound rolls back and is run again as a renumber that takes the head the lock order allows first — the
   project's row for depth 1 (level 2, before any item) — then **every sibling by id** `FOR NO KEY UPDATE`, then, at depth 2 or
-  3, the parent last (items deepest first), rewrites the set's keys and places the moved item. A plain reorder holds one sibling
+  3, the parent last (items deepest first), and rewrites the set's keys; the change is then run again from its start, and lands in
+the room the renumber made (as built, G1.6: the renumber is the set's alone, so one shape serves a reorder and a move into the
+set; a set still full after two rounds answers `409 WORK_ITEM_CHANGED`). Two neighbours that tie on one key (two makes at once)
+are renumbered the same way. A plain reorder holds one sibling
   and the head; a renumber that needs that sibling waits for it while not yet holding the head (depth 2 and 3), or holds the
   project row the reorder waits on before taking any item (depth 1), so neither order closes a circle. Rare by construction: a
   key reaches 48 characters only after some forty moves into the same gap.
 
 **Writes.**
-- A make places the item **last** among its siblings (after the largest key, read without a stronger lock); two makes at once
+- A make places the item **last** among its siblings (after the largest key, read without a stronger lock; as built, the key one
+  step above the largest at its fourth digit, so keys made one after another stay four digits for some fourteen million makes); two makes at once
   may draw the same key, and the tie falls to the id, which is the order they were made in.
 - A move to another parent or another project places it last there; a template's items are ranked in the template's order.
 - **A reorder** is a field of the existing change: `PATCH work-items/:itemId { after: <siblingId> | null }` (`null`: first),
@@ -1421,7 +1425,9 @@ rank, id)` made `CONCURRENTLY` in its own file.
   of §6.11 as any move). `after` that is not a sibling under the target parent, or no longer exists, is `400 VALIDATION_FAILED`
   on `after`; the web reads the snapshot again and puts the row back.
 - **Lock order.** A reorder of a depth-1 item takes the project's row `FOR NO KEY UPDATE` (level 2, before any item, as a make
-  does for its number), then the item. A reorder at depth 2 or 3 takes the item `FOR UPDATE` and then its parent `FOR NO KEY
+  does for its number), then the item; the project is known only once the item is read, so the item's project and parent are read
+  first without a lock and checked again under the item's lock, and an item moved between the two reads is `409
+  WORK_ITEM_CHANGED` (as built, G1.6). A reorder at depth 2 or 3 takes the item `FOR UPDATE` and then its parent `FOR NO KEY
   UPDATE` — deepest first, as level 3 requires — in place of the key share every child's write takes. Under that head lock it
   reads the neighbours' keys, so two reorders in one sibling set serialise and never draw the same key. `FOR NO KEY UPDATE`
   does not wait on a sibling's key share, so a reorder does not stop people writing the parent's other children; a stage's

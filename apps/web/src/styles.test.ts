@@ -35,6 +35,10 @@ const application = files(/\.tsx?$/).filter(
   (path) => !/\.test\.tsx?$/.test(path) && !relative(root, path).startsWith('testing/'),
 );
 
+/** The Overview dashboard's stylesheet, loaded with the Overview's code, and the one class it defines. */
+const DASHBOARD_STYLESHEET = 'features/projects/dashboard/dashboard.css';
+const DASHBOARD_CLASS = 'work-dash';
+
 describe('the application’s classes', () => {
   test('are all in the token vocabulary, and none builds to a raw value', async () => {
     const classes = application.flatMap((path) =>
@@ -46,9 +50,19 @@ describe('the application’s classes', () => {
     const problems = await checkVocabulary({
       entry: join(root, 'index.css'),
       resolve: resolveStylesheet,
-      classes,
+      classes: classes.filter((use) => use.candidate !== DASHBOARD_CLASS),
     });
     expect(problems).toEqual([]);
+    // The dashboard's class is its own stylesheet's, judged there by the same rule.
+    const dashboard = classes.filter((use) => use.candidate === DASHBOARD_CLASS);
+    expect(dashboard.length).toBeGreaterThan(0);
+    expect(
+      await checkVocabulary({
+        entry: join(root, DASHBOARD_STYLESHEET),
+        resolve: resolveStylesheet,
+        classes: dashboard,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -135,10 +149,16 @@ describe('the accent', () => {
 
 describe('the stylesheet', () => {
   // Comments explain the rules; they are not rules, and quote what they forbid.
-  const css = readFileSync(join(root, 'index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const withoutComments = (path: string): string =>
+    readFileSync(join(root, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = withoutComments('index.css');
 
-  test('is the only one, so there is one place to look', () => {
-    expect(files(/\.css$/).map((path) => relative(root, path))).toEqual(['index.css']);
+  test('is the one place to look, beside the Overview dashboard’s own, which only the Overview loads', () => {
+    expect(
+      files(/\.css$/)
+        .map((path) => relative(root, path))
+        .toSorted(),
+    ).toEqual([DASHBOARD_STYLESHEET, 'index.css']);
   });
 
   test('imports Tailwind in pieces, never its default theme', () => {
@@ -153,8 +173,10 @@ describe('the stylesheet', () => {
     expect(css).not.toContain('tailwindcss/theme');
   });
 
-  test('holds no literal colour, length or duration', () => {
-    const declarations = [...css.matchAll(/^\s*([a-z-]+)\s*:\s*([^;{}]+);/gm)];
+  test('holds no literal colour, length or duration, nor does the dashboard’s', () => {
+    const declarations = [css, withoutComments(DASHBOARD_STYLESHEET)].flatMap((text) => [
+      ...text.matchAll(/^\s*([a-z-]+)\s*:\s*([^;{}]+);/gm),
+    ]);
     expect(declarations.length).toBeGreaterThan(0);
     for (const [, property = '', value = ''] of declarations) {
       expect([property, rawValueIn(property, value.trim())]).toEqual([property, undefined]);

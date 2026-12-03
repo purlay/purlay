@@ -3,6 +3,7 @@
  * three figures, the attention rows beside This week, the burn-up's area beside the status bar — on the same grid and in the
  * same card frames, so the cards do not move when the numbers land. No shimmer.
  */
+import './dashboard.css';
 import { useI18n } from '../../../i18n/i18n-provider';
 
 const Line = ({

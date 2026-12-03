@@ -314,6 +314,7 @@ describe("where each module's code is", () => {
       'features/projects/conflict.ts',
       'features/projects/dashboard/chart-tips.tsx',
       'features/projects/dashboard/charts.tsx',
+      'features/projects/dashboard/dashboard.css',
       'features/projects/dashboard/days.ts',
       'features/projects/dashboard/drill-sheet.tsx',
       'features/projects/dashboard/export-dialog.tsx',

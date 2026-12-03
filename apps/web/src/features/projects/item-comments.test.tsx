@@ -443,7 +443,7 @@ describe('a comment being written (r2 M2)', () => {
     first.unmount();
 
     const again = await drawComments(api);
-    const field = again.getByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' });
+    const field = again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement;
     expect(field.value).toBe('Işıl, listeyi cuma öğlene kadar paylaşır mısın? @Çağla Demir ');
     expect(
       within(again.getByRole('list', { name: 'People to mention' })).getByText('@Çağla Demir'),
@@ -454,7 +454,9 @@ describe('a comment being written (r2 M2)', () => {
     again.unmount();
 
     const after = await drawComments(api);
-    expect(after.getByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' }).value).toBe('');
+    expect((after.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+      '',
+    );
     after.unmount();
   });
 
@@ -469,7 +471,7 @@ describe('a comment being written (r2 M2)', () => {
     await clearToasts();
     first.unmount();
     const again = await drawComments(api);
-    expect(again.getByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' }).value).toBe(
+    expect((again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
       'Çok önemli',
     );
     again.unmount();

@@ -167,6 +167,12 @@ export const workCountOf = (
   return { tasks: work.size - subTasks, subTasks };
 };
 
+/** The status a number key names, as every status menu shows beside each (1 is the first); none for any other key. */
+export const statusOfKey = <Status>(
+  statuses: readonly Status[],
+  key: string,
+): Status | undefined => (/^[1-9]$/.test(key) ? statuses[Number(key) - 1] : undefined);
+
 export const isOverdue = (item: SnapshotItem, today: string): boolean =>
   item.state === 'open' && item.dueOn !== null && item.dueOn < today;
 

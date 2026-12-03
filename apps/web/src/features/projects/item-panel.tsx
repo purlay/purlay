@@ -61,6 +61,7 @@ import {
   noContainerWords,
   placesInPlanOrder,
   refusalWords,
+  statusOfKey,
 } from './project-work';
 import { PlacePicker } from './parts/place-picker';
 import {
@@ -486,9 +487,8 @@ const ItemPanel = ({
                 // On the menu itself, so a number key reaches it however it was opened: a click focuses the menu, not
                 // a choice.
                 onKeyDown={(event) => {
-                  const at = Number(event.key) - 1;
-                  const chosen = statuses[at];
-                  if (Number.isInteger(at) && chosen !== undefined) {
+                  const chosen = statusOfKey(statuses, event.key);
+                  if (chosen !== undefined) {
                     event.preventDefault();
                     choose(chosen.id);
                     setStatusOpen(false);

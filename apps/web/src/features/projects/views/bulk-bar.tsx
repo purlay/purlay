@@ -7,6 +7,7 @@ import { Face } from '../parts/face';
 import { DOT_TEXT, StatusGlyph, hueOfTone } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
+import { statusOfKey } from '../project-work';
 import type { ItemChange, ProjectWork } from './project-views';
 
 /** The bar the chosen items share: how many, their status, their assignee, deleting them, letting them go. */
@@ -48,10 +49,8 @@ export const BulkBar = ({
         onOpenChange={setStatusOpen}
         label={t('projects.work.status')}
         onKeyDown={(event) => {
-          // A status's number chooses it, as the menu shows beside each and as a row's menu does (`row-parts.tsx`).
-          const status = /^[1-9]$/.test(event.key)
-            ? work.project.statuses[Number(event.key) - 1]
-            : undefined;
+          // A status's number chooses it, as the menu shows beside each and as a row's menu does.
+          const status = statusOfKey(work.project.statuses, event.key);
           if (status === undefined) return;
           event.preventDefault();
           setStatus(status);

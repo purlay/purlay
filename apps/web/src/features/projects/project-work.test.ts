@@ -19,6 +19,7 @@ import {
   refusalWords,
   stageProgress,
   stageType,
+  statusOfKey,
   typesToAdd,
   useExpanded,
 } from './project-work';
@@ -445,5 +446,19 @@ describe('the branches a person left open', () => {
     } finally {
       if (original !== undefined) Object.defineProperty(globalThis, 'localStorage', original);
     }
+  });
+});
+
+describe('a number key in a status menu', () => {
+  const statuses = ['Not started', 'In progress', 'Done'] as const;
+
+  test('names the status it stands beside, 1 the first', () => {
+    expect(statusOfKey(statuses, '1')).toBe('Not started');
+    expect(statusOfKey(statuses, '3')).toBe('Done');
+  });
+
+  test('names none past the last, for 0, or for any key that is not one digit', () => {
+    for (const key of ['4', '9', '0', ' ', 'Enter', '12', '-1', 'a', '١'])
+      expect(statusOfKey(statuses, key)).toBeUndefined();
   });
 });

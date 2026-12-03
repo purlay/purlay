@@ -17,6 +17,7 @@ import {
 } from '../parts/pill';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
+import { statusOfKey } from '../project-work';
 import type { ItemChange, ProjectWork } from './project-views';
 
 /** A pixel length from a token on the root (`--size-row`): the windows are arithmetic on it, so it is read, not written. */
@@ -134,9 +135,7 @@ export const StatusMenu = ({
       label={t('projects.work.status')}
       onKeyDown={(event) => {
         // A status's number chooses it, as the menu shows beside each.
-        const status = /^[1-9]$/.test(event.key)
-          ? work.project.statuses[Number(event.key) - 1]
-          : undefined;
+        const status = statusOfKey(work.project.statuses, event.key);
         if (status === undefined) return;
         event.preventDefault();
         choose(status.id);

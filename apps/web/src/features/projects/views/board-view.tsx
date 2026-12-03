@@ -25,7 +25,7 @@ import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { CopyLinkEntry, OpenEntry, useCopyItemLink } from '../parts/item-menu';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
-import { currentStageOf, isContainer } from '../project-work';
+import { currentStageOf, isContainer, statusOfKey } from '../project-work';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import type { ProjectViewProps, ProjectWork } from './project-views';
@@ -565,9 +565,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       return;
     }
     // A number moves the card to that status, as its menu's keys say.
-    if (work.rights.edit && /^[1-9]$/.test(event.key)) {
-      const to = statuses[Number(event.key) - 1];
-      if (to === undefined || to.id === item.statusId) return;
+    const to = work.rights.edit ? statusOfKey(statuses, event.key) : undefined;
+    if (to !== undefined) {
+      if (to.id === item.statusId) return;
       event.preventDefault();
       following.current = { itemId: item.id, statusId: to.id };
       move(item, to);

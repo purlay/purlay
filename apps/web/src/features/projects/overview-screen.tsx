@@ -396,10 +396,13 @@ export const OverviewScreen = (): React.JSX.Element => {
             {review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title')}
           </h1>
           {rows.length === 0 ? null : dashboardShown ? (
-            <div data-d="sub" ref={setHeadLine} />
+            // Keyed apart from the table's line: the dashboard draws into this one, so it is never reused for other words.
+            <div key="dashboard-line" data-d="sub" ref={setHeadLine} />
           ) : (
             // The table keeps the line the owner asked for (G0b, Overview clarity): what it is and how it is grouped.
-            <div data-d="sub">{t('projects.dashboard.head.tableLine', { count: rows.length })}</div>
+            <div key="table-line" data-d="sub">
+              {t('projects.dashboard.head.tableLine', { count: rows.length })}
+            </div>
           )}
         </div>
         <div data-d="head-actions">

@@ -148,7 +148,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.att.title': 'Dikkat isteyenler',
   'projects.dashboard.att.sub': 'En kötüsü önce: gecikme günü, sonra kalan gün',
   'projects.dashboard.att.review': 'Toplantı sırasıyla değerlendir',
-  'projects.dashboard.att.startWith': 'Önce şununla başla',
+  'projects.dashboard.att.startWith': 'Önce',
   'projects.dashboard.att.noDate': 'tarihsiz',
   'projects.dashboard.att.daysLate': { other: '{count} gün gecikti' },
   'projects.dashboard.att.due': 'son tarih {date}',

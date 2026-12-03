@@ -3972,6 +3972,7 @@
     --dash-ring-phone: 88px;
     --dash-leg-count: 40px;
     --dash-leg-row: 34px;
+    --dash-track-h2: -0.011em;
     --dash-fs-day: 11px;
     --dash-leg-share: 44px;
     --dash-att-fig: 84px;
@@ -4024,7 +4025,7 @@
   & [data-d~='w-h'] h2 {
     font-size: var(--text-title-size);
     line-height: var(--space-5-5);
-    letter-spacing: var(--dash-track-title);
+    letter-spacing: var(--dash-track-h2);
   }
   & [data-d~='w-sub'],
   & [data-d~='w-foot'],
@@ -4778,6 +4779,13 @@
       flex: 1 1 var(--dash-tile-basis);
     }
   }
+  /* Above a phone a widget's actions keep one row beside its title; its line gives way first, with an ellipsis. */
+  @container dash (min-width: 601px) {
+    & [data-d~='w-act'] {
+      flex: none;
+      flex-wrap: nowrap;
+    }
+  }
   @container dash (max-width: 1000px) and (min-width: 761px) {
     & [data-d~='w'][data-d~='s8'] {
       grid-column: span 8;
@@ -4872,8 +4880,10 @@
     & [data-d~='sk-legend'] {
       min-height: calc(var(--space-7) * 4);
     }
+    /* A label that takes two lines in Turkish still leaves the three figures on one line. */
     & [data-d~='hfig'] {
       gap: 0;
+      justify-content: space-between;
       padding: 0 0 0 var(--space-3);
     }
     & [data-d~='hfig'] [data-d~='v'] {

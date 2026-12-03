@@ -190,6 +190,38 @@ describe('one item menu', () => {
     await leave(world);
   });
 
+  test('Undo of a move puts the item back in its place among its siblings, not last (r3 M8)', async () => {
+    const world = await open({
+      items: [
+        ...ITEMS.map((each) =>
+          each.id === id(3)
+            ? { ...each, rank: 'B' }
+            : each.id === id(4)
+              ? { ...each, rank: 'D' }
+              : each,
+        ),
+        item(9, { parentId: id(1), depth: 2, rank: 'F', title: 'Üçüncü iş' }),
+      ],
+    });
+    await person().click(rowMore(world, 'Tadilat firması seçimi'));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Move to stage…' }));
+    await settle();
+    const picker = await world.view.findByRole('listbox', { name: 'Move to stage…' });
+    await person().click(within(picker).getByRole('option', { name: 'Hazırlık' }));
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(4), request: { parentId: id(2) } });
+    await person().click(
+      world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
+    );
+    await settle();
+    // Back under Plan, right after Kira sözleşmesi, before Üçüncü iş: where it was.
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(4),
+      request: { parentId: id(1), after: id(3) },
+    });
+    await leave(world);
+  });
+
   test('a card’s Delete asks first, then deletes it', async () => {
     const world = await open({ path: '?view=board' });
     await person().click(world.view.getByRole('button', { name: /^More for IZM-6/ }));

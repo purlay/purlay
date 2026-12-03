@@ -1,19 +1,22 @@
 /**
  * An item moved under another place (G0c CO-P7, G1.2), wherever it was asked from — the item menu of a row, a card or the panel,
  * the panel's Stage — said one way: once the server has taken it, the List opens down to where it went and a toast names the
- * place, a stage by its words and never by its key (UX-M4), with Undo, which puts it back under the parent it left. A refused
- * move is said only as the refusal, by the place that asked (beside the row, in the panel).
+ * place, a stage by its words and never by its key (UX-M4), with Undo, which puts it back under the parent it left, in its place
+ * among its siblings there (r3 M8): manual order is the List's first order, and a move's Undo must not change it. A refused move
+ * is said only as the refusal, by the place that asked (beside the row, in the panel).
  */
+import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
 import { isContainer, noContainerWords, stageType } from './project-work';
+import { placeBack, siblingBefore } from './views/manual-order';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
 /** A change of the item's parent, sent the way the asking place sends its changes; `accepted` once the server took it. */
 export type ParentChange = (
   item: SnapshotItem,
-  shown: { readonly parentId: string | null },
+  shown: { readonly parentId: string | null; readonly rank?: string },
   request: UpdateWorkItemRequest,
   accepted: () => void,
 ) => void;
@@ -35,10 +38,15 @@ export const useMoveUnder = (
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
   const container = stageType(work.project);
+  // The items as they are when Undo is pressed, which may be long after the move.
+  const latest = useRef(work);
+  latest.current = work;
+  const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
   return (item, parent) => {
     const key = itemKeyOf(work.project.key, item.number);
     const was = item.parentId;
     const to = parent?.id ?? null;
+    const before = siblingBefore(itemsNow(), item);
     change(item, { parentId: to }, { parentId: to }, () => {
       actions.revealItem?.current?.(item.id);
       show({
@@ -61,9 +69,15 @@ export const useMoveUnder = (
         tag: `move:${item.id}`,
         actionLabel: t('projects.board.undo'),
         onAction: (): void => {
-          change({ ...item, parentId: to }, { parentId: was }, { parentId: was }, () => {
-            actions.revealItem?.current?.(item.id);
-          });
+          const place = placeBack(itemsNow(), item.id, was, before);
+          change(
+            { ...item, parentId: to },
+            { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
+            { parentId: was, ...(place.after === undefined ? {} : { after: place.after }) },
+            () => {
+              actions.revealItem?.current?.(item.id);
+            },
+          );
         },
       });
     });

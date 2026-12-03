@@ -281,7 +281,14 @@ export const open = async ({
           ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
           ...(request.after === undefined
             ? {}
-            : { rank: rankAfterSibling(snapshot, was, request.after) }),
+            : {
+                // Among the siblings where it lands: a move with a place names its new parent too.
+                rank: rankAfterSibling(
+                  snapshot,
+                  request.parentId === undefined ? was : { ...was, parentId: request.parentId },
+                  request.after,
+                ),
+              }),
           // A reorder alone is no change of the item's content: its time stays, as the server keeps it (design §6.28).
           updatedAt:
             request.after !== undefined && Object.keys(request).length === 1

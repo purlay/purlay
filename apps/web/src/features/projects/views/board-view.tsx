@@ -307,6 +307,7 @@ const Column = ({
   handle,
 }: ColumnProps): React.JSX.Element => {
   const { t, format } = useI18n();
+  const compact = useDensity() === 'compact';
   const rowHeight = useRowHeight('--size-card-row', '--size-card-row');
   const [adding, setAdding] = useState(false);
   const look = lookOf(work, status.id);
@@ -398,7 +399,12 @@ const Column = ({
             />
           </div>
         ) : (
-          <div role="list" aria-label={label} className="flex flex-col gap-2">
+          // 12 between cards when comfortable, 8 when compact (G1.density, spec v1.7 §8).
+          <div
+            role="list"
+            aria-label={label}
+            className={cn('flex flex-col', compact ? 'gap-2' : 'gap-3')}
+          >
             {cards.map((card, index) => [
               drag !== null && over && drag.at === index ? placeholder : null,
               renderCard(card, false),
@@ -805,8 +811,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       role="region"
       aria-label={label}
       className={cn(
-        // 12 between columns: at 1440 four columns of 240 and three gaps of 16 ran past the toolbar's right edge (polish v5.2).
-        'relative flex min-h-board-min items-start gap-3 overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        // 20 between columns when comfortable (G1.density, spec v1.7 §8), 12 when compact: at 1440 four columns of 240 and three
+        // gaps of 16 ran past the toolbar's right edge (polish v5.2).
+        'relative flex min-h-board-min items-start overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        density === 'compact' ? 'gap-3' : 'gap-5',
         drag !== null && 'cursor-grabbing select-none',
       )}
     >

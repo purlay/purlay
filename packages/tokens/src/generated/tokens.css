@@ -810,7 +810,7 @@
   --size-search: 220px;
   --size-board-column-max: 320px;
   --size-board-column-narrow: 280px;
-  --size-row-comfortable: 44px;
+  --size-row-comfortable: 48px;
   --size-row-compact: 34px;
   --size-row-overview: 68px;
   --size-row-phone: 64px;
@@ -862,6 +862,7 @@
   --size-list-prio: 100px;
   --size-list-prio-narrow: 92px;
   --size-stage-head: 69px;
+  --size-stage-head-comfortable: 73px;
   --size-stage-head-phone: 84px;
   --size-stage-head-first: 55px;
   --size-refusal: 72px;

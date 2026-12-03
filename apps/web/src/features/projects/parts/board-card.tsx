@@ -35,7 +35,7 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** A refusal said on the card while it stands. */
   readonly note?: { readonly words: string; readonly refused: boolean } | undefined;
   readonly chosen?: boolean;
-  /** The compact density's 10px inside, not 12. */
+  /** The compact density's 10px inside, not the comfortable 16 (G1.density, spec v1.7 §8). */
   readonly compact?: boolean;
 }
 
@@ -64,7 +64,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         {...rest}
         className={cn(
           'group relative cursor-grab rounded-xl border-hairline bg-table-surface text-left shadow-work-card select-none transition duration-hover ease-standard hover:border-edge-strong hover:shadow-raised active:cursor-grabbing',
-          compact ? 'p-2-5' : 'p-3',
+          compact ? 'p-2-5' : 'p-4',
           chosen
             ? 'border-accent'
             : note?.refused === true

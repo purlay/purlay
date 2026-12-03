@@ -1,5 +1,5 @@
 /**
- * How tall the Projects tables' rows are (approved design, 2026-11-30): comfortable (List 44, Overview 60) or compact (34,
+ * How tall the Projects tables' rows are (approved design, 2026-11-30; v1.7 §8): comfortable (List 48, Overview 68) or compact (34,
  * 46). A person's own choice on this device, kept across visits; one value for every table, so the Overview and a project's
  * List always agree.
  */

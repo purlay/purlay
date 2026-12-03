@@ -196,6 +196,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       // Every heading has 24 above it, the first too: the design's `.tgroup:first-of-type` never matches, the head row being
       // an earlier div of the same list (QC m3e minor 1).
       stage: tokenPixels('--size-stage-head'),
+      stageComfortable: tokenPixels('--size-stage-head-comfortable'),
       // On a phone a heading's progress and date wrap under its pill (G0c UX-H2): a windowed List gives it that line.
       stagePhone: tokenPixels('--size-stage-head-phone'),
       group:
@@ -219,8 +220,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const [addReason, setAddReason] = useState(0);
   const heightOf = useCallback(
     (line: Line): number => {
-      if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.stage;
-      if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.group;
+      // A heading has 4 more above it when comfortable (G1.density, spec v1.7 §8).
+      const airier = density === 'compact' ? 0 : sizes.stageComfortable - sizes.stage;
+      if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.stage + airier;
+      if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.group + airier;
       // A refusal is two lines; on a phone its second wraps once more.
       if (line.kind === 'refusal')
         return phone ? sizes.refusal + sizes.phoneRefusalMore : sizes.refusal;
@@ -677,7 +680,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   <div
                     role="gridcell"
                     className={cn(
-                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pt-7 pb-2 pl-2',
+                      'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
+                      density === 'compact' ? 'pt-7' : 'pt-8',
                     )}
                   >
                     {line.statusId === null && line.glyph === null ? (

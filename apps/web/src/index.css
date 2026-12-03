@@ -4439,6 +4439,69 @@
       break-inside: avoid;
       box-shadow: none;
     }
+    /* No app controls on paper: a list shows all of its rows instead (PM-2), and nothing there can be pressed. */
+    & [data-d~='att-show'],
+    & [data-d~='due-all'],
+    & [data-d~='att-more'] [data-d~='link'],
+    & [data-d~='w-foot'] [data-d~='link'],
+    & [data-d~='wk-w'] [data-d~='link'],
+    & [data-d~='later'] button,
+    & details {
+      display: none;
+    }
+    /* A long card runs on to the next page, row by row, never leaving the first page half blank. */
+    & [data-d~='wid-att'],
+    & [data-d~='wid-week'],
+    & [data-d~='wid-stage'] {
+      break-inside: auto;
+    }
+    & [data-d~='att-list'] > li,
+    & [data-d~='sp-row'] > *,
+    & [data-d~='wk-ch'],
+    & [data-d~='att-group'] {
+      break-inside: avoid;
+    }
+    & [data-d~='att-group'],
+    & [data-d~='wk1'] h3 {
+      break-after: avoid;
+    }
+    /* Paper cannot be hovered: a name or a count is printed whole, wrapping where it must, never cut with an ellipsis. */
+    & [data-d~='w-h'] {
+      flex-wrap: wrap;
+    }
+    & [data-d~='w-sub'] {
+      flex-basis: 100%;
+      order: 3;
+    }
+    &
+      :is(
+        [data-d~='w-sub'],
+        [data-d~='st-name'],
+        [data-d~='chg'] [data-d~='t1'],
+        [data-d~='chg'] [data-d~='t2'],
+        [data-d~='tl-lane'] span:last-child,
+        [data-d~='tl-ev'] [data-d~='t'],
+        [data-d~='sp-name'] span:last-child,
+        [data-d~='sp-cur'] [data-d~='a'],
+        [data-d~='sp-cur'] [data-d~='b'],
+        [data-d~='wk-person'] [data-d~='nm'],
+        [data-d~='wk-next'] [data-d~='a1'],
+        [data-d~='wk-next'] [data-d~='a1'] span,
+        [data-d~='wk-next'] [data-d~='a2'],
+        [data-d~='hleg2'] [data-d~='lb'],
+        [data-d~='wk-ch'] [data-d~='t1'],
+        [data-d~='att-next'] > span
+      ) {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+    /* A lane as tall as its name, wrapped. */
+    & [data-d~='tl-lane'],
+    & [data-d~='tl-c'] {
+      height: auto;
+      min-height: var(--space-10);
+    }
     & [data-d~='hseg'][data-d~='risk'],
     & [data-d~='mk'][data-d~='risk'],
     & [data-d~='sp-seg'][data-d~='cur'][data-d~='risk'] {

@@ -11,7 +11,7 @@
  * A chunk of its own: only the Overview's Dashboard view asks for it.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { OverviewRow, User } from '@purlay/types';
 import { dashboardWindow } from '@purlay/types';
 import { useMembers } from '../../../data/queries';
@@ -268,6 +268,33 @@ const OverviewDashboard = ({
     };
   }, [drill]);
 
+  // On paper (the menu's Print, the browser's own, PM-2): every list shows all of its rows, and the page is printed light, dark
+  // ink on white, whatever the theme on screen; both are put back once the print is done.
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    let theme: string | undefined;
+    const before = (): void => {
+      theme = root.dataset['theme'];
+      root.dataset['theme'] = 'light';
+      flushSync(() => {
+        setPrinting(true);
+      });
+    };
+    const after = (): void => {
+      if (theme !== undefined) root.dataset['theme'] = theme;
+      theme = undefined;
+      setPrinting(false);
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return (): void => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+      after();
+    };
+  }, []);
+
   const context: DashboardContextValue = {
     today,
     since,
@@ -353,6 +380,7 @@ const OverviewDashboard = ({
     range: state.range,
     spot,
     phone,
+    printing,
     failed: query.isError && query.data === undefined,
     retry: () => {
       void query.refetch();

@@ -175,6 +175,7 @@ const dashboard = (
   range: 14,
   spot: null,
   phone: false,
+  printing: false,
   failed: false,
   retry: nothing,
   openExport: nothing,

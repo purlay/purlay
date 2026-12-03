@@ -192,13 +192,13 @@ export const NeedsAttention = ({
   readonly full?: boolean;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
-  const { rows, filters, openTable, startReview, phone, today } = useDashboard();
+  const { rows, filters, openTable, startReview, phone, today, printing } = useDashboard();
   const [all, setAll] = useState(false);
   const list = narrowed(rows, filters).filter(
     ({ row }) => row.health === 'late' || row.health === 'at_risk',
   );
   const limit = phone ? ATTENTION_ROWS_PHONE : ATTENTION_ROWS;
-  const visible = all ? list : list.slice(0, limit);
+  const visible = all || printing ? list : list.slice(0, limit);
   const groups = (['late', 'at_risk'] as const)
     .map((health) => ({
       health,
@@ -479,7 +479,7 @@ const stageTip = (
  */
 export const StageProgress = (): React.JSX.Element => {
   const { t, locale, format } = useI18n();
-  const { rows, filters, today, openProject, failed } = useDashboard();
+  const { rows, filters, today, openProject, failed, printing } = useDashboard();
   const [all, setAll] = useState(false);
   if (failed)
     return (
@@ -492,7 +492,7 @@ export const StageProgress = (): React.JSX.Element => {
   const withStages = list.filter(({ counts }) => counts.stages.length > 0);
   const without = list.filter(({ counts }) => counts.stages.length === 0);
   const focus = withStages.filter(({ row }) => row.health === 'late' || row.health === 'at_risk');
-  const showEvery = all || focus.length === 0 || filters.health !== null;
+  const showEvery = all || printing || focus.length === 0 || filters.health !== null;
   const shown = showEvery ? withStages : focus;
   const hidden = withStages.length - shown.length;
   return (

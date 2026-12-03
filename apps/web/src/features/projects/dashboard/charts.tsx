@@ -221,7 +221,9 @@ const BurnUp = ({
     const hovered = hover === null ? null : (points[hover] ?? null);
     chart = (
       // Keyed by the range's changes, so each one starts its draw-in again rather than snapping to its end.
-      <svg key={run} aria-hidden="true">
+      // Its own box as its view box: the same on screen, and on paper, where the card is narrower and no resize is read, it
+      // scales down whole instead of running past the card's edge (PM-2).
+      <svg key={run} aria-hidden="true" viewBox={`0 0 ${String(width)} ${String(height)}`}>
         <g data-d="grid">
           {ticks.map((tick) => (
             <line

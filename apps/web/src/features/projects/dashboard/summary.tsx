@@ -34,6 +34,7 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
     startReview,
     phone,
     failed,
+    printing,
   } = useDashboard();
   const [allChanges, setAllChanges] = useState(false);
   const [allPeople, setAllPeople] = useState(false);
@@ -97,7 +98,10 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
           {moves.length === 0 ? (
             <p data-d="wk-equal">{t('projects.dashboard.week.noMoves')}</p>
           ) : (
-            <ChangeRows moves={allChanges ? moves : moves.slice(0, changeLimit)} list={list} />
+            <ChangeRows
+              moves={allChanges || printing ? moves : moves.slice(0, changeLimit)}
+              list={list}
+            />
           )}
           {moves.length > changeLimit ? (
             <button
@@ -122,7 +126,7 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
           {people.length === 0 ? (
             <p data-d="wk-equal">{t('projects.dashboard.week.noOverdue')}</p>
           ) : (
-            (allPeople ? people : people.slice(0, peopleLimit)).map((each, index) => {
+            (allPeople || printing ? people : people.slice(0, peopleLimit)).map((each, index) => {
               const person = personOf(each.assigneeId);
               const name = nameOf(each.assigneeId);
               return (

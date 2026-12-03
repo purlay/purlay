@@ -45,6 +45,8 @@ export interface DashboardContextValue {
   readonly spot: string | null;
   /** The dashboard is phone width (its container at most 600px): lists show fewer rows (spec v1.6 §1.11). */
   readonly phone: boolean;
+  /** The page is being printed: every list shows all of its rows (spec v1.6 §3, Print: "every widget expanded"). */
+  readonly printing: boolean;
   /**
    * The dashboard's counts could not be read: every widget that needs them says so and shows no number; what the overview's
    * rows alone answer (health, the reasons) stays.

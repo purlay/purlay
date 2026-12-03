@@ -76,6 +76,10 @@ export const dashboardItemsOf = async (
     throw refused('zone', 'A time zone by its IANA name, such as Europe/Istanbul.');
   const limit = query.limit ?? DASHBOARD_ITEMS_PAGE_MAX;
 
+  // A finished task has no open status to tell: its list reads none of them.
+  if (query.kind === 'finished')
+    return await finishedPage(executor, context, today, query.zone ?? 'UTC', query.after, limit);
+
   const statuses = await executor
     .selectFrom('project_statuses')
     .innerJoin('projects', 'projects.id', 'project_statuses.project_id')
@@ -89,9 +93,6 @@ export const dashboardItemsOf = async (
     .where('projects.archived_at', 'is', null)
     .execute();
   const kindOf = kindsOf(statuses);
-
-  if (query.kind === 'finished')
-    return await finishedPage(executor, context, today, query.zone ?? 'UTC', query.after, limit);
 
   let select = executor
     .selectFrom('work_items')

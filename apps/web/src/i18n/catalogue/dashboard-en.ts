@@ -446,7 +446,10 @@ export const dashboardEn = {
   },
   'projects.dashboard.hero.units': 'items',
   'projects.dashboard.hero.unit': 'item',
-  'projects.dashboard.hero.unitProject': 'item, 1 project',
+  'projects.dashboard.hero.unitProject': {
+    one: 'item, {count} project',
+    other: 'item, {count} projects',
+  },
   'projects.dashboard.hero.unitsProjects': {
     one: 'items, {count} project',
     other: 'items, {count} projects',

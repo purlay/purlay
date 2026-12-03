@@ -197,7 +197,7 @@ export const PortfolioHero = (): React.JSX.Element => {
           {finishedProjects === 0
             ? t(finished === 1 ? 'projects.dashboard.hero.unit' : 'projects.dashboard.hero.units')
             : finished === 1
-              ? t('projects.dashboard.hero.unitProject')
+              ? t('projects.dashboard.hero.unitProject', { count: finishedProjects })
               : t('projects.dashboard.hero.unitsProjects', { count: finishedProjects })}
         </span>
         <span data-d="go">

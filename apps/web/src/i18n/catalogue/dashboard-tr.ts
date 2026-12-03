@@ -404,7 +404,7 @@ export const dashboardTr: Words = {
   },
   'projects.dashboard.hero.units': 'iş',
   'projects.dashboard.hero.unit': 'iş',
-  'projects.dashboard.hero.unitProject': 'iş, 1 proje',
+  'projects.dashboard.hero.unitProject': { other: 'iş, {count} proje' },
   'projects.dashboard.hero.unitsProjects': { other: 'iş, {count} proje' },
   'projects.dashboard.hero.failed': 'Yüklenemedi',
   'projects.dashboard.hero.noHistory':

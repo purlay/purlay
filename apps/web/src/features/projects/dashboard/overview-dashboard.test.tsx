@@ -1200,6 +1200,30 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     expect(figure(view, /^Finished in the last 7 days 2 items and 0 projects/)).toBeTruthy();
   });
 
+  test('one item finished beside two projects delivered says two projects', async () => {
+    const finish = (projectId: string): Partial<ProjectEvent> => ({
+      projectId,
+      kind: 'finished',
+      fromHealth: 'on_track',
+      toHealth: 'done',
+      cause: 'items_done',
+    });
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [{ ...counts(id(1)), finished: [{ day: TODAY, count: 1 }] }, counts(id(2))],
+          }),
+        projectEvents: () => Promise.resolve(recordedWeek([finish(id(1)), finish(id(2))])),
+      }),
+    );
+    expect(
+      figure(view, /^Finished in the last 7 days 1 item and 2 projects/).textContent,
+    ).toContain('item, 2 projects');
+  });
+
   test('This week’s big figure opens the same list', async () => {
     const view = await visit(
       '/w/acme/projects',

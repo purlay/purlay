@@ -148,9 +148,17 @@ const NO_FILTER: DashboardFilters = { lead: null, type: null, health: null };
 
 const nothing = (): void => undefined;
 
+/** The meeting's own words: a note and a tick, as the Weekly review keeps them on this device. */
+interface Meeting {
+  readonly review?: boolean;
+  readonly notes?: Readonly<Record<string, string>>;
+  readonly discussed?: ReadonlySet<string>;
+}
+
 const dashboard = (
   filters: DashboardFilters,
   rows: readonly DashRow[] = ROWS,
+  { review = false, notes = {}, discussed = new Set() }: Meeting = {},
 ): DashboardContextValue => ({
   today: TODAY,
   since: '2026-11-24',
@@ -168,8 +176,8 @@ const dashboard = (
   startReview: nothing,
   hide: nothing,
   copyLink: nothing,
-  notes: {},
-  discussed: new Set(),
+  notes,
+  discussed,
   setNote: nothing,
   toggleDiscussed: nothing,
   range: 14,
@@ -179,6 +187,7 @@ const dashboard = (
   failed: false,
   retry: nothing,
   openExport: nothing,
+  review,
 });
 
 /** An opener and the dialog it opens, as the Overview's head has them. */
@@ -231,16 +240,18 @@ const open = async (
     locale,
     ports = PORTS,
     rows = ROWS,
+    meeting = {},
   }: {
     filters?: DashboardFilters;
     locale?: 'tr';
     ports?: ContentPorts;
     rows?: readonly DashRow[];
+    meeting?: Meeting;
   } = {},
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   const view = await renderApp(
     <ContentPortsContext.Provider value={ports}>
-      <DashboardProvider value={dashboard(filters, rows)}>
+      <DashboardProvider value={dashboard(filters, rows, meeting)}>
         <Opener format={format} />
       </DashboardProvider>
       <WorkToaster />
@@ -464,8 +475,9 @@ describe('the export dialog', () => {
       expect(text).toContain('## On track: Website redesign');
       expect(text).toContain('## No work yet: Yeni proje');
       expect(text).toContain('## Done: Eski site');
-      expect(text).toContain('- Depo taşıma: became late \\(Dec 1\\)');
-      expect(text).toContain('- Eski site: finished \\(Dec 1\\)');
+      // Words the app wrote are written as they read: no escape shows in the file.
+      expect(text).toContain('- Depo taşıma: became late (Dec 1)');
+      expect(text).toContain('- Eski site: finished (Dec 1)');
       expect(text).toContain(
         '## Due in the next 14 days\n\n- 2026-12-05: Depo taşıma, stage Kurulum',
       );
@@ -490,8 +502,55 @@ describe('the export dialog', () => {
       fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
       await settle();
       const text = await (created[0] ?? new Blob()).text();
-      expect(text).toContain('- Kargo anlaşması: became at risk \\(Nov 29\\)');
+      expect(text).toContain('- Kargo anlaşması: became at risk (Nov 29)');
       expect(text).not.toContain('Kargo anlaşması: finished');
+    });
+
+    test('from the Weekly review the title is the review’s, in the file and in the summary', async () => {
+      catchDownloads();
+      const view = await open('md', { meeting: { review: true } });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text.split('\n')[0]).toBe('# Weekly review, Nov 24 to Dec 1');
+    });
+
+    test('from the Weekly review the spreadsheet keeps the meeting note and Discussed, in Turkish too', async () => {
+      catchDownloads();
+      const depo = '0199155c-7303-7b7f-8c11-2a4d3f9e1b70';
+      const view = await open('csv', {
+        locale: 'tr',
+        meeting: {
+          review: true,
+          notes: { [depo]: 'Karar: kurulum 12 Ara’ya kayar; Çağla üstleniyor' },
+          discussed: new Set([depo]),
+        },
+      });
+      const columns = within(within(dialogOf(view)).getByRole('group', { name: 'Sütunlar' }));
+      expect(columns.getByRole('checkbox', { name: 'Toplantı notu' })).toHaveProperty(
+        'checked',
+        true,
+      );
+      expect(columns.getByRole('checkbox', { name: 'Konuşuldu' })).toHaveProperty('checked', true);
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: '.csv indir' }));
+      await settle();
+      const lines = (await (created[0] ?? new Blob()).text()).split('\r\n');
+      expect(lines[2]?.split(';').slice(-2)).toEqual(['Toplantı notu', 'Konuşuldu']);
+      const depoLine = lines.find((each) => each.startsWith('Depo taşıma;')) ?? '';
+      expect(depoLine).toContain('"Karar: kurulum 12 Ara’ya kayar; Çağla üstleniyor";evet');
+    });
+
+    test('from the Overview a note or a tick turns those columns on; with neither they start off', async () => {
+      const depo = '0199155c-7303-7b7f-8c11-2a4d3f9e1b70';
+      const noted = await open('csv', { meeting: { discussed: new Set([depo]) } });
+      const boxes = within(within(dialogOf(noted)).getByRole('group', { name: 'Columns' }));
+      expect(boxes.getByRole('checkbox', { name: 'Meeting note' })).toHaveProperty('checked', true);
+      expect(boxes.getByRole('checkbox', { name: 'Discussed' })).toHaveProperty('checked', true);
+      noted.unmount();
+      const plain = await open('csv');
+      const none = within(within(dialogOf(plain)).getByRole('group', { name: 'Columns' }));
+      expect(none.getByRole('checkbox', { name: 'Meeting note' })).toHaveProperty('checked', false);
+      expect(none.getByRole('checkbox', { name: 'Discussed' })).toHaveProperty('checked', false);
     });
 
     test('done projects and projects with no work yet can be left out: the count and the file follow', async () => {
@@ -532,7 +591,8 @@ describe('the export dialog', () => {
       fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Copy summary' }));
       await settle();
       const [first, line] = (copied[0] ?? '').split('\n');
-      expect(first).toBe('Weekly review, Nov 24 to Dec 1');
+      // Made from the Overview, it is the overview's summary: only the Weekly review's is titled so.
+      expect(first).toBe('Purlay overview, Nov 24 to Dec 1');
       expect(line).toBe(
         '2 late, 0 at risk, 1 on track, 1 with no work yet, 1 done this month. 0 items finished, 5 items overdue.',
       );

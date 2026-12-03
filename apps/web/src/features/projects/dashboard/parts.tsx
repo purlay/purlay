@@ -53,6 +53,8 @@ export interface DashboardContextValue {
    */
   readonly failed: boolean;
   readonly retry: () => void;
+  /** The Weekly review is on: what is exported is the review's, titled so, with the meeting's columns. */
+  readonly review: boolean;
   /** Opens the Export dialog on a format (the head's Export, the Weekly review's buttons). */
   readonly openExport: (format: 'csv' | 'md' | 'copy' | 'print') => void;
 }

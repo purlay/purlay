@@ -68,6 +68,7 @@ export const dashboardExportEn = {
   'projects.dashboard.xd.fileFiltered': '-filtered',
   'projects.dashboard.xd.yes': 'yes',
   'projects.dashboard.xd.reviewTitle': 'Weekly review, {from} to {to}',
+  'projects.dashboard.xd.overviewTitle': 'Purlay overview, {from} to {to}',
   'projects.dashboard.xd.summary.health':
     '{late} late, {risk} at risk, {onTrack} on track, {empty} with no work yet, {done} done this month.',
   'projects.dashboard.xd.summary.finished': {

@@ -15,7 +15,6 @@ import { WorkDialog } from '../parts/work-dialog';
 import { WorkGlyph } from '../parts/work-glyph';
 import { useWorkToast } from '../parts/work-toast';
 import {
-  DEFAULT_COLUMNS,
   EXPORT_COLUMNS,
   asText,
   cellOf,
@@ -38,6 +37,7 @@ import {
   type ExportRow,
   type ExportWords,
   type Include,
+  startingColumns,
   type Separator,
   type Sheet,
 } from './export';
@@ -91,7 +91,7 @@ export const useExport = (): {
   const { t, locale, format } = useI18n();
   const { copy } = useContentPorts();
   const toast = useWorkToast();
-  const { rows, filters, today, since, nameOf, notes, discussed, range } = useDashboard();
+  const { rows, filters, today, since, nameOf, notes, discussed, range, review } = useDashboard();
   const list = narrowed(rows, filters);
   const exportRows: readonly ExportRow[] = list.map(({ row, counts }) => {
     const group = groupOf(row);
@@ -131,7 +131,8 @@ export const useExport = (): {
     list.find(({ row }) => row.projectId === projectId)?.row.name ?? '';
   const words: ExportWords = {
     locale,
-    title: t('projects.dashboard.xd.reviewTitle', {
+    // Only the Weekly review's own export is titled so; the Overview's is the overview's.
+    title: t(review ? 'projects.dashboard.xd.reviewTitle' : 'projects.dashboard.xd.overviewTitle', {
       from: shortDay(locale, since),
       to: shortDay(locale, today),
     }),
@@ -145,28 +146,30 @@ export const useExport = (): {
     note: t('projects.dashboard.xd.md.note'),
     discussed: t('projects.dashboard.xd.md.discussed'),
     changedTitle: t('projects.dashboard.xd.md.changed'),
-    changes: healthMoves(list, today, since, dayOf).map(
-      (move) =>
-        `${nameOfProject(move.projectId)}: ${moveWord(t, move.kind).toLocaleLowerCase(locale)} (${shortDay(locale, move.day)})`,
-    ),
+    changes: healthMoves(list, today, since, dayOf).map((move) => ({
+      project: nameOfProject(move.projectId),
+      what: `${moveWord(t, move.kind).toLocaleLowerCase(locale)} (${shortDay(locale, move.day)})`,
+    })),
     dueTitle: t('projects.dashboard.xd.md.dueTitle', { count: range }),
     dues: dueEvents(list, today, range)
       .filter((event) => !event.overdue)
-      .map(
-        (event) =>
-          `${event.day}: ${nameOfProject(event.projectId)}, ${
-            event.kind === 'stage'
-              ? t('projects.dashboard.xd.md.dueStage', { stage: event.label })
-              : t('projects.dashboard.xd.md.dueProject')
-          }`,
-      ),
+      .map((event) => ({
+        day: event.day,
+        project: nameOfProject(event.projectId),
+        what:
+          event.kind === 'stage'
+            ? t('projects.dashboard.xd.md.dueStage', { stage: event.label })
+            : t('projects.dashboard.xd.md.dueProject'),
+      })),
   };
   const names = Object.fromEntries(
     EXPORT_COLUMNS.map((column) => [column, t(COLUMN_WORD[column])]),
   ) as Record<ExportColumn, string>;
+  // A meeting to tell (the review, or a note or a tick on this device) starts the sheet with its columns on (M5).
+  const meeting = review || exportRows.some((row) => row.note !== '' || row.discussed);
   const defaults: ExportChoice = {
     separator: defaultSeparator(locale),
-    columns: DEFAULT_COLUMNS,
+    columns: startingColumns(meeting),
     include: EVERYTHING,
   };
   const rowsOf = (include: Include): readonly ExportRow[] => included(exportRows, include);
@@ -174,7 +177,7 @@ export const useExport = (): {
     separator: choice.separator,
     columns: choice.columns,
     meta: [
-      t('projects.dashboard.xd.csvTitle'),
+      review ? words.title : t('projects.dashboard.xd.csvTitle'),
       today,
       filterLine === '' ? t('projects.dashboard.xd.noFilter') : filterLine,
     ],
@@ -406,7 +409,7 @@ export const ExportDialog = ({
   const separatorName = useId();
   const [kind, setKind] = useState<ExportFormat>(format);
   const [separator, setSeparator] = useState<Separator>(() => defaultSeparator(locale));
-  const [columns, setColumns] = useState<readonly ExportColumn[]>(DEFAULT_COLUMNS);
+  const [columns, setColumns] = useState<readonly ExportColumn[]>(exporter.defaults.columns);
   const [include, setInclude] = useState<Include>(EVERYTHING);
   const choice: ExportChoice = { separator, columns, include };
   const rows = exporter.rowsOf(include);

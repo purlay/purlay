@@ -402,8 +402,8 @@ describe('the Markdown file', () => {
       {
         ...WORDS,
         filter: 'Filter: Lead = Ayşe Kaya',
-        changes: ['Calm: finished (Nov 30)'],
-        dues: ['2026-12-04: Calm, project due'],
+        changes: [{ project: 'Calm', what: 'finished (Nov 30)' }],
+        dues: [{ day: '2026-12-04', project: 'Calm', what: 'project due' }],
       },
     );
     expect(md.split('\n').slice(0, 5)).toEqual([
@@ -417,7 +417,8 @@ describe('the Markdown file', () => {
     expect(md).toContain('- Lead: Ayşe Kaya, due 2026-12-19, stage Kira ve tadilat');
     expect(md).toContain('- Start with: IZM-14 Tadilat');
     expect(md).toContain('## On track: Calm');
-    expect(md).toContain('## Changed in the last 7 days\n\n- Calm: finished \\(Nov 30\\)');
+    // The app's own words are written as they read: no escape shows in the file.
+    expect(md).toContain('## Changed in the last 7 days\n\n- Calm: finished (Nov 30)');
     expect(md).toContain('## Due in the next 14 days\n\n- 2026-12-04: Calm, project due');
   });
 
@@ -439,7 +440,8 @@ describe('the Markdown file', () => {
       {
         ...WORDS,
         filter: 'Filter: Lead = [x](http://evil.example)',
-        changes: ['[x](http://evil.example): became late'],
+        changes: [{ project: '[x](http://evil.example)', what: 'became late (Dec 1)' }],
+        dues: [{ day: '2026-12-04', project: 'Calm', what: 'stage [y](http://evil.example)' }],
       },
     );
     expect(md).not.toContain('](http');

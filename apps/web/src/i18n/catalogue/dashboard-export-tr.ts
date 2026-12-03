@@ -74,6 +74,7 @@ export const dashboardExportTr: Words = {
   'projects.dashboard.xd.fileFiltered': '-filtreli',
   'projects.dashboard.xd.yes': 'evet',
   'projects.dashboard.xd.reviewTitle': 'Haftalık değerlendirme, {from} – {to}',
+  'projects.dashboard.xd.overviewTitle': 'Purlay genel bakış, {from} – {to}',
   'projects.dashboard.xd.summary.health':
     '{late} gecikmiş, {risk} riskte, {onTrack} yolunda, {empty} henüz işi yok, bu ay {done} biten.',
   'projects.dashboard.xd.summary.finished': { other: '{count} iş bitti' },

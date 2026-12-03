@@ -46,11 +46,18 @@ export const EXPORT_COLUMNS = [
 ] as const;
 export type ExportColumn = (typeof EXPORT_COLUMNS)[number];
 
-/** The meeting's own words stay on this device unless asked for: off at first. */
+/** The meeting's own words stay on this device unless there is a meeting to tell: off at first otherwise. */
 const OFF_AT_FIRST: ReadonlySet<ExportColumn> = new Set(['note', 'discussed']);
 export const DEFAULT_COLUMNS: readonly ExportColumn[] = EXPORT_COLUMNS.filter(
   (column) => !OFF_AT_FIRST.has(column),
 );
+
+/**
+ * The columns a sheet starts with: every one when there is a meeting to tell (the Weekly review, or a note or a tick kept on
+ * this device), so its decisions are never left out of the file sent on; else the meeting's columns start off.
+ */
+export const startingColumns = (meeting: boolean): readonly ExportColumn[] =>
+  meeting ? EXPORT_COLUMNS : DEFAULT_COLUMNS;
 
 /** A column switched on or off, the order kept; a sheet with no column is never made, so the last one off leaves Project. */
 export const toggleColumn = (
@@ -238,9 +245,15 @@ export interface ExportWords {
   readonly note: string;
   readonly discussed: string;
   readonly changedTitle: string;
-  readonly changes: readonly string[];
+  /** Each move: the project (a person's words) and what happened (the app's words: the move and its day). */
+  readonly changes: readonly { readonly project: string; readonly what: string }[];
   readonly dueTitle: string;
-  readonly dues: readonly string[];
+  /** Each date ahead: its ISO day, the project, and what is due (it may hold a stage's name, a person's words). */
+  readonly dues: readonly {
+    readonly day: string;
+    readonly project: string;
+    readonly what: string;
+  }[];
 }
 
 /** Plain text to paste: the title and the summary line, then each project that needs the meeting. */
@@ -275,8 +288,9 @@ const mdLine = (text: string): string =>
     .replace(/^(\s*)([-+])/, '$1\\$2')
     .replace(/^(\s*\d+)\./, '$1\\.');
 
-const mdList = (items: readonly string[]): string =>
-  items.length === 0 ? '-' : items.map((item) => `- ${mdLine(item)}`).join('\n');
+/** A list of lines already made safe; an empty one is a dash. */
+const mdList = (lines: readonly string[]): string =>
+  lines.length === 0 ? '-' : lines.map((line) => `- ${line}`).join('\n');
 
 /** A Markdown file: the title, the filter, the summary line, every project included, then what changed and what is due. */
 export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): string => {
@@ -303,11 +317,12 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
     ...projects,
     `## ${words.changedTitle}`,
     '',
-    mdList(words.changes),
+    // Only a person's words are escaped: the app's own ("became late (Dec 1)") are written as they read.
+    mdList(words.changes.map((change) => `${mdLine(change.project)}: ${change.what}`)),
     '',
     `## ${words.dueTitle}`,
     '',
-    mdList(words.dues),
+    mdList(words.dues.map((due) => `${due.day}: ${mdLine(due.project)}, ${mdLine(due.what)}`)),
     '',
   ].join('\n');
 };

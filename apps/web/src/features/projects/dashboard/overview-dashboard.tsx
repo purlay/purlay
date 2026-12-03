@@ -393,6 +393,7 @@ const OverviewDashboard = ({
     openExport: (format) => {
       setExporting(format);
     },
+    review: state.review,
   };
 
   // The printout is the dashboard's (or the review's) whole length, its own content only: the document carries the mark the

@@ -159,13 +159,13 @@ const OWN_SET = [
   'work_item_comments',
   'work_item_followers',
   'project_templates',
-  'project_events',
 ] as const;
 
 export const projectsExport = {
   id: 'projects',
   tables,
-  ownSet: OWN_SET,
+  // The log (`projects/0019`) is asked after too, so a database before it exports the rest and leaves the log out.
+  ownSet: [...OWN_SET, 'project_events'],
   people: (scope: Scope): RawBuilder<unknown>[] =>
     OWN_SET.some((table) => scope.absent?.includes(table) === true)
       ? []
@@ -178,7 +178,10 @@ export const projectsExport = {
           namedInWorkspace('project_templates', 'created_by', scope),
           namedInWorkspace('work_item_comments', 'author_id', scope),
           namedInWorkspace('work_item_followers', 'user_id', scope),
-          namedInWorkspace('project_events', 'actor_id', scope),
+          // A database at `projects/0018` has no log yet: it alone is left out of the people then.
+          ...(scope.absent?.includes('project_events') === true
+            ? []
+            : [namedInWorkspace('project_events', 'actor_id', scope)]),
         ],
   excluded: {
     project_events_since: 'one row, when recording began: no workspace’s',

@@ -570,8 +570,9 @@ const watchesOf = async (
   projectIds: readonly (string | null)[],
 ): Promise<readonly ProjectWatch[]> => {
   const watches: ProjectWatch[] = [];
-  for (const projectId of new Set(projectIds)) {
-    if (projectId === null) continue;
+  // By id, as the date check takes them: two moves between the same two projects take their logs in one order (`lock-order.ts`).
+  const ids = [...new Set(projectIds)].filter((id): id is string => id !== null).toSorted();
+  for (const projectId of ids) {
     const watch = await watchProject(transaction, clock, context.workspaceId, projectId);
     if (watch !== null) watches.push(watch);
   }

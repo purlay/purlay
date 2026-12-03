@@ -15,7 +15,7 @@ rather than ship an "as things stand today" label first.
   (`project_events_since`), and a week that starts before it is said to be recorded in part.
 - A line is written **in the transaction of the change** (an item's make, delete, status, due date or place; a project's due date,
   archive or restore), after every row the change holds, under a transaction-level advisory lock on the project taken last of all
-  (`lock-order.ts` level 5), so two writers of one project take turns at its last recorded health and neither repeats nor skips a
+  (`lock-order.ts` level 5; two projects' logs by id), so two writers of one project take turns at its last recorded health and neither repeats nor skips a
   line. A project with nothing recorded is judged against its health just before the change; a move between no work yet and on
   track is not news and writes nothing.
 - **The day a change is judged on is the project's**: today in its lead's profile zone (`users.time_zone`), UTC without a lead or

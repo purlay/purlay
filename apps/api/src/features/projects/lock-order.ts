@@ -14,7 +14,10 @@
  *    off, by id. They are never locked on their own but by the statement that writes them, after the item rows above.
  * 5. a project's recorded week (`events.ts`, D-375): a transaction-level advisory lock on the project, taken last of all, after
  *    every row the write holds, by a write that records what it did to the project's health or dates, and by the daily date
- *    check, which holds no row. It is never held while a row is asked for, so nothing waits on it in a circle.
+ *    check, which holds no row. After it a writer asks only for the key share its line's keys take of the project, the
+ *    workspace and the person (an insert's foreign keys), which only a delete of one of them conflicts with; a project's delete
+ *    takes its row first and records nothing, so it never waits on a log it would then hold up. Two projects' logs are taken by
+ *    id, as the date check takes them.
  *
  * A reorder (design §6.28, `rank.ts`) holds the project's row for no key update while it reads its neighbours, taken at level 2
  * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,

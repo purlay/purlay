@@ -1,6 +1,7 @@
 /**
  * What the tests that walk every module need of projects (`MODULES.md` §9): `seedLifecycle` writes a row of each table it owns
- * into a workspace — a project with its type and status, an item in it with a comment, and a template — so that erasure, purge and export
+ * into a workspace — a project with its type and status, an item in it with a comment, a line of its recorded week, and a
+ * template — so that erasure, purge and export
  * are proven on something (`module-lifecycle.integration.test.ts` finds this file by its folder). The rows name nobody: what
  * projects keeps of a person is seeded by that test's own probe. Test code: nothing in the product imports it.
  */
@@ -88,6 +89,21 @@ export const seedLifecycle = async (
       .values({ ...inWorkspace, item_id: itemId, user_id: member.user_id })
       .execute();
   }
+  // A line of the project's recorded week (D-375), written by the date check, so it names nobody.
+  await transaction
+    .insertInto('project_events')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      project_id: projectId,
+      occurred_at: SEEDED_AT,
+      kind: 'health_changed',
+      from_health: 'on_track',
+      to_health: 'at_risk',
+      cause: 'item_overdue',
+      cause_ref: itemId,
+    })
+    .execute();
   await transaction
     .insertInto('project_templates')
     .values({

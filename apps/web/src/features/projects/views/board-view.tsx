@@ -25,8 +25,10 @@ import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { ItemMenu, useCopyItemLink } from '../parts/item-menu';
 import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
-import { branchOf, currentStageOf, isContainer, statusOfKey } from '../project-work';
+import { branchOf, currentStageOf, isContainer } from '../project-work';
 import { screenParentChange, useMoveUnder } from '../item-moves';
+import { useStatusMove } from '../status-moves';
+import { itemKeyFrom, pressOf } from '../keys';
 import { removeFromSnapshot } from '../project-store';
 import { useProjectsApi } from '../projects-api';
 import { WorkConfirmDialog } from '../parts/work-dialog';
@@ -404,6 +406,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
+  const moveStatus = useStatusMove(work, actions);
   // The card whose Delete is being asked about.
   const [deleting, setDeleting] = useState<SnapshotItem | null>(null);
   const reduced = useReducedMotion();
@@ -429,9 +432,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const [settling, setSettling] = useState<string | null>(null);
   const press = useRef<{ itemId: string; x: number; y: number; box: DOMRect } | null>(null);
   const dragged = useRef(false);
-  // The items as they are now, for an Undo pressed after later changes: it puts back the card as it is then.
-  const latestItems = useRef(work.items);
-  latestItems.current = work.items;
   // The box a card left from, played to where it lands once it is drawn there.
   const from = useRef<{ readonly itemId: string; readonly box: DOMRect } | null>(null);
   useLayoutEffect(() => {
@@ -469,44 +469,24 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   };
 
   const move = (item: SnapshotItem, to: ProjectStatus, box?: DOMRect): void => {
-    const was = statuses.find((status) => status.id === item.statusId);
     remember(item.id, box);
     setSettling(item.id);
-    const key = itemKeyOf(work.project.key, item.number);
-    // Said moved, with its Undo, once the server has taken it: a refused move is told only as the refusal (G0 M3).
-    actions.change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
-      if (end !== 'accepted') {
-        // Refused: the card is back where it was, and a later render must not take the focus to it.
-        if (following.current?.itemId === item.id) following.current = null;
-        return;
-      }
-      show({
-        glyph: 'check',
-        message: t('projects.board.movedTo', { key, status: to.name }),
-        // One toast a card: a later move takes the earlier one's place, so no Undo says one move and takes back two (G0a B3).
-        tag: `move:${item.id}`,
-        ...(was === undefined
-          ? {}
-          : {
-              actionLabel: t('projects.board.undo'),
-              onAction: (): void => {
-                const now = latestItems.current.find((each) => each.id === item.id) ?? item;
-                // Moved on since, from elsewhere (the List, the panel): this Undo no longer says where the card is, so it takes
-                // nothing back.
-                if (now !== item && now.statusId !== to.id) return;
-                actions.change(
-                  { ...now, statusId: to.id, state: to.category },
-                  { statusId: was.id, state: was.category },
-                  { status: was.id },
-                );
-              },
-            }),
-      });
+    moveStatus(item, to, (end) => {
+      // Refused: the card is back where it was, and a later render must not take the focus to it.
+      if (end !== 'accepted' && following.current?.itemId === item.id) following.current = null;
     });
   };
 
   // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
   useLayoutEffect(() => {
+    if (actions.stepItem !== undefined) {
+      // J and K in the panel: the next or the previous card, down a column and on into the next.
+      actions.stepItem.current = (itemId, by): string | null => {
+        const order = statuses.flatMap((status) => columns.get(status.id) ?? []);
+        const at = order.findIndex((card) => card.id === itemId);
+        return at === -1 ? null : (order[at + by]?.id ?? null);
+      };
+    }
     actions.focusItem.current = (itemId): void => {
       const item = work.items.find((each) => each.id === itemId);
       if (item === undefined) return;
@@ -588,8 +568,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       go();
       return;
     }
-    // A number moves the card to that status, as its menu's keys say.
-    const to = work.rights.edit ? statusOfKey(statuses, event.key) : undefined;
+    // A number moves the card to that status, as its menu's keys say: the module's one layer of keys reads it (`keys.ts`).
+    const asked = itemKeyFrom(pressOf(event), 'card');
+    const to = work.rights.edit && asked?.kind === 'status' ? statuses[asked.index] : undefined;
     if (to !== undefined) {
       if (to.id === item.statusId) return;
       event.preventDefault();
@@ -686,6 +667,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           else cards.current.set(card.id, element);
         }}
         role={fixed ? 'gridcell' : 'listitem'}
+        data-item-id={card.id}
+        data-board-card=""
         aria-label={t('projects.board.card', { key: cardFacts.key, title: card.title })}
         tabIndex={card.id === tabStop ? 0 : -1}
         item={card}

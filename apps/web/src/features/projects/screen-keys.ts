@@ -1,0 +1,78 @@
+/**
+ * The single keys a project's screen answers (`keys.ts`, G1.3): one listener on the document while the screen is drawn. It finds
+ * the target — the focused row or card, or the open panel — and does what the key asks: I assigns the item to the viewer, D
+ * opens its due date in the panel, C opens the add line of the current stage, J and K open the next or the previous item in the
+ * view's order. The number keys are the views' own, on their rows and cards.
+ */
+import { useEffect, useRef } from 'react';
+import type { SnapshotItem } from '@purlay/types';
+import { itemKeyFrom, typingAt, type KeyPlace } from './keys';
+import type { ProjectWork, WorkActions } from './views/project-views';
+
+interface ScreenKeys {
+  readonly work: ProjectWork | null;
+  readonly actions: WorkActions;
+  readonly openId: string | null;
+  readonly me: string;
+  /** C: the add line of the current stage; absent where the viewer may make nothing. */
+  readonly onNewItem: (() => void) | undefined;
+}
+
+/** Where a key landed: the item it is for and the kind of place, or the screen at large. */
+const placeOf = (
+  target: EventTarget | null,
+  openId: string | null,
+): { readonly place: KeyPlace; readonly itemId: string | null } => {
+  const element = target instanceof Element ? target : null;
+  const holder = element?.closest<HTMLElement>('[data-item-id]');
+  const itemId = holder?.dataset['itemId'];
+  // Only the row or the card itself: a key on a control inside it (its pill, its menu's button) is that control's.
+  if (holder !== null && holder !== undefined && holder === element && itemId !== undefined)
+    return { place: holder.dataset['boardCard'] === undefined ? 'row' : 'card', itemId };
+  if (
+    openId !== null &&
+    (element === null || element === document.body || element.closest('[data-item-panel]') !== null)
+  )
+    return { place: 'panel', itemId: openId };
+  return { place: 'screen', itemId: null };
+};
+
+export const useScreenKeys = (keys: ScreenKeys): void => {
+  const latest = useRef(keys);
+  latest.current = keys;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (typingAt(event.target)) return;
+      const { work, actions, openId, me, onNewItem } = latest.current;
+      if (work === null) return;
+      const { place, itemId } = placeOf(event.target, openId);
+      const asked = itemKeyFrom(event, place);
+      if (asked === null || asked.kind === 'status') return;
+      if (asked.kind === 'new-item') {
+        if (onNewItem === undefined) return;
+        event.preventDefault();
+        onNewItem();
+        return;
+      }
+      if (itemId === null) return;
+      if (asked.kind === 'step') {
+        const next = actions.stepItem?.current?.(itemId, asked.by) ?? null;
+        event.preventDefault();
+        if (next !== null) actions.open(next);
+        return;
+      }
+      if (!work.rights.edit) return;
+      const item: SnapshotItem | undefined = (work.allItems ?? work.items).find(
+        (each) => each.id === itemId,
+      );
+      if (item === undefined) return;
+      event.preventDefault();
+      if (asked.kind === 'due') actions.open(item.id, 'due');
+      else if (item.assigneeId !== me) actions.change(item, { assigneeId: me }, { assigneeId: me });
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return (): void => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+};

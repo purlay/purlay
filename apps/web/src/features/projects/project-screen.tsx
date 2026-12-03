@@ -45,6 +45,7 @@ import { useTabPlace } from '../shell/tab-title';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf } from './conflict';
 import { useOptimisticChanges } from './optimistic-change';
+import { useScreenKeys } from './screen-keys';
 import { WorkGlyph } from './parts/work-glyph';
 import {
   WorkMenu,
@@ -490,6 +491,7 @@ const WorkScreen = ({
   const [said, setSaid] = useState('');
   const focusItem = useRef<((itemId: string) => void) | null>(null);
   const revealItem = useRef<((itemId: string) => void) | null>(null);
+  const stepItem = useRef<((itemId: string, by: 1 | -1) => string | null) | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
   const offlineNotes = useRef(new Set<string>());
@@ -725,9 +727,24 @@ const WorkScreen = ({
         : {}),
       focusItem,
       revealItem,
+      stepItem,
     }),
     [addsContainer, note],
   );
+
+  useScreenKeys({
+    work,
+    actions,
+    openId,
+    me: user.id,
+    onNewItem:
+      rights.edit && (taskType ?? addTypes[0]) !== undefined
+        ? (): void => {
+            const type = taskType ?? addTypes[0];
+            if (type !== undefined) setAdding(type.id);
+          }
+        : undefined,
+  });
 
   // The tab names the project (QC m3e minor 11), not only the workspace.
   useTabPlace(shape?.name ?? null);

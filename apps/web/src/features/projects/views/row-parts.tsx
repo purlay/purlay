@@ -3,7 +3,7 @@
  * assignee's face, and a row's height read from its token, since a window's arithmetic needs it in pixels.
  */
 import { startTransition, useMemo, useRef, useState } from 'react';
-import type { SnapshotItem } from '@purlay/types';
+import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
@@ -18,7 +18,7 @@ import {
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
 import { statusOfKey } from '../project-work';
-import type { ItemChange, ProjectWork } from './project-views';
+import type { ProjectWork } from './project-views';
 
 /** A pixel length from a token on the root (`--size-row`): the windows are arithmetic on it, so it is read, not written. */
 export const tokenPixels = (name: string): number =>
@@ -48,13 +48,14 @@ export const lookOf = (
  */
 export const StatusMenu = ({
   work,
-  change,
+  move,
   item,
   tabIndex,
   onBeforeChange,
 }: {
   readonly work: ProjectWork;
-  readonly change: ItemChange;
+  /** Sets the item's status, said as every status change is (`status-moves.ts`). */
+  readonly move: (item: SnapshotItem, to: ProjectStatus) => void;
   readonly item: SnapshotItem;
   readonly tabIndex: 0 | -1;
   /** Told before the change is shown, so a view can measure what will move. */
@@ -79,7 +80,7 @@ export const StatusMenu = ({
     if (chosen === undefined || chosen.id === item.statusId) return;
     setLeaving(item.statusId);
     onBeforeChange?.();
-    change(item, { statusId, state: chosen.category }, { status: statusId });
+    move(item, chosen);
   };
   const chooseNow = useRef(choose);
   chooseNow.current = choose;

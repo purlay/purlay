@@ -1,6 +1,6 @@
 /** An item's row of the List (`tree-view.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
 import { memo } from 'react';
-import type { SnapshotItem } from '@purlay/types';
+import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
@@ -48,6 +48,8 @@ export interface RowContext {
   readonly askDelete: (id: string) => void;
   /** Moves an item under a place, said as every move is (`item-moves.ts`). */
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
+  /** Sets an item's status, said with its Undo (`status-moves.ts`). */
+  readonly moveStatus: (item: SnapshotItem, to: ProjectStatus) => void;
   /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
   readonly itemsNow: () => readonly SnapshotItem[];
 }
@@ -358,7 +360,7 @@ export const RowBody = memo(function RowBody({
       >
         <StatusMenu
           work={work}
-          change={actions.change}
+          move={ctx.moveStatus}
           item={item}
           tabIndex={stop}
           // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot

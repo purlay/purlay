@@ -24,6 +24,8 @@ import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { screenParentChange, useMoveUnder } from '../item-moves';
+import { itemKeyFrom, pressOf } from '../keys';
+import { useStatusMove } from '../status-moves';
 import { useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
@@ -227,6 +229,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     () => new Set([...chosen].filter((id) => tree.byId.has(id))),
     [chosen, tree],
   );
+  /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
+  const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;
   const choose = (id: string): void => {
     setChosen((was) => {
       const next = new Set(was);
@@ -266,6 +270,18 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       const at = indexOf.current.get(itemId);
       if (at !== undefined) handle.current?.focusRow(at);
     };
+    if (actions.stepItem !== undefined) {
+      // J and K in the panel: the next or the previous row drawn, a stage's heading among them.
+      actions.stepItem.current = (itemId, by): string | null => {
+        const at = indexOf.current.get(itemId);
+        if (at === undefined) return null;
+        for (let next = at + by; next >= 0 && next < lines.length; next += by) {
+          const line = lines[next];
+          if (line?.kind === 'item' || line?.kind === 'stage') return line.item.id;
+        }
+        return null;
+      };
+    }
     if (actions.revealItem === undefined) return;
     // An item moved elsewhere is shown where it went: every branch above it opens.
     actions.revealItem.current = (itemId): void => {
@@ -440,8 +456,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // every row draws alike — the project's shape, the people, the day, the rights. What one row shows of its own (its note, its
   // move back, its children) is given to that row, so a change of one item draws that row again and not the window's every row.
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
-  const latest = useRef({ choose, open, measure, copyLink, work, moveUnder });
-  latest.current = { choose, open, measure, copyLink, work, moveUnder };
+  const moveStatus = useStatusMove(work, actions);
+  const latest = useRef({ choose, open, measure, copyLink, work, moveUnder, moveStatus });
+  latest.current = { choose, open, measure, copyLink, work, moveUnder, moveStatus };
   const stageLatest = useRef({ open, reopen, measure, toggle });
   stageLatest.current = { open, reopen, measure, toggle };
   const stageActions = useMemo(
@@ -499,6 +516,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       },
       moveUnder: (item, parent): void => {
         latest.current.moveUnder(item, parent);
+      },
+      moveStatus: (item, to): void => {
+        latest.current.moveStatus(item, to);
       },
       itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
     }),
@@ -742,6 +762,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 aria-expanded={line.hasChildren ? line.expanded : undefined}
                 aria-selected={opened}
                 data-item-row=""
+                data-item-id={item.id}
                 onClick={(event) => {
                   // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
                   if (!event.currentTarget.contains(event.target as Node)) return;
@@ -755,6 +776,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
                     choose(item.id);
+                  } else {
+                    // A number sets the row's status, as its menu shows and as a card's does (`keys.ts`).
+                    const asked = itemKeyFrom(pressOf(event), 'row');
+                    const to =
+                      asked?.kind === 'status' && work.rights.edit
+                        ? work.project.statuses[asked.index]
+                        : undefined;
+                    if (to === undefined) return;
+                    event.preventDefault();
+                    const now = rowNow(item);
+                    if (now.statusId === to.id) return;
+                    if (view.grouping === 'status') measure();
+                    moveStatus(now, to);
                   }
                 }}
                 className={cn(

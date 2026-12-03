@@ -100,6 +100,11 @@ export interface WorkActions {
   readonly focusItem: { current: ((itemId: string) => void) | null };
   /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
   readonly revealItem?: { current: ((itemId: string) => void) | null };
+  /**
+   * The item after (`1`) or before (`-1`) this one in the view's order, as it is drawn — what J and K open in the panel; `null`
+   * at an end. Set by the view.
+   */
+  readonly stepItem?: { current: ((itemId: string, by: 1 | -1) => string | null) | null };
 }
 
 export interface ProjectViewProps {

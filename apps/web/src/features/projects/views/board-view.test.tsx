@@ -309,6 +309,18 @@ describe('the board', () => {
     expect(view.getAllByText('IZM-19 can’t be done yet: 2 sub-items are open.').length).toBe(2);
   });
 
+  test('a refused move says why under reduced motion too, where no card slides back', async () => {
+    // With less motion the screen plays no move back (`useOptimisticChanges`), so nothing is moving back: the refusal alone.
+    const { view } = await draw({
+      movingBack: new Set(),
+      notes: new Map([
+        [id(19), { words: 'IZM-19 can’t be done yet: 3 sub-items are open.', refused: true }],
+      ]),
+    });
+    const toasts = view.container.ownerDocument.querySelector<HTMLElement>('[aria-live="polite"]');
+    expect(toasts?.textContent).toContain('IZM-19 can’t be done yet: 3 sub-items are open.');
+  });
+
   test('what is typed while a card saves is kept, and sent with the next Enter (G0c CO-P1)', async () => {
     const made: string[] = [];
     const parents: (string | undefined)[] = [];

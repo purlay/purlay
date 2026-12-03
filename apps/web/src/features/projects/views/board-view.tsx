@@ -483,24 +483,27 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     playFlip(new Map([[element, leaving.box]]), layoutMotion(reduced));
   });
 
-  // A refused move: said in a toast once, as it starts back; with less motion there is no slide to wait for.
+  // A refusal is said in a toast once, as the List says it: from its note, whether or not a card slides back, since with less
+  // motion the screen plays no move back at all (`useOptimisticChanges`).
   const told = useRef(new Set<string>());
   useEffect(() => {
-    for (const itemId of work.movingBack) {
-      if (told.current.has(itemId)) continue;
+    for (const [itemId, note] of work.notes) {
+      if (!note.refused || told.current.has(itemId)) continue;
       told.current.add(itemId);
-      const note = work.notes.get(itemId);
-      if (note !== undefined)
-        show({
-          tone: 'error',
-          message: note.words,
-          ...(note.more === undefined ? {} : { detail: note.more }),
-        });
-      if (reduced) actions.movedBack(itemId);
+      show({
+        tone: 'error',
+        message: note.words,
+        ...(note.more === undefined ? {} : { detail: note.more }),
+      });
     }
     for (const itemId of told.current)
-      if (!work.movingBack.has(itemId)) told.current.delete(itemId);
-  }, [work, reduced, show]);
+      if (work.notes.get(itemId)?.refused !== true) told.current.delete(itemId);
+  }, [work.notes, show]);
+  // With less motion there is no slide to wait for: a card asked back is back at once.
+  useEffect(() => {
+    if (!reduced) return;
+    for (const itemId of work.movingBack) actions.movedBack(itemId);
+  }, [work.movingBack, reduced, actions]);
 
   const remember = (itemId: string, box?: DOMRect): void => {
     const element = cards.current.get(itemId);

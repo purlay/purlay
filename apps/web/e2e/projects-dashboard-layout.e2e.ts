@@ -210,6 +210,37 @@ const expectAligned = (layout: Layout, state: string): string[] => {
   return notes;
 };
 
+/** The widgets a person can hide, by id and title. */
+const WIDGETS = [
+  ['health', 'Portfolio health'],
+  ['att', 'Needs attention'],
+  ['week', 'This week'],
+  ['burn', 'Items done against scope'],
+  ['status', 'Open items by status'],
+  ['heat', 'Items due, next 6 weeks'],
+  ['plan', 'Plan checks'],
+] as const;
+
+/** Hides a widget through its own menu, as a person does. */
+const hide = async (page: Page, id: string, title: string): Promise<void> => {
+  await page.setViewportSize(SIZES[0]);
+  await page
+    .locator(`#w-${id}`)
+    .getByRole('button', { name: `${title}: options` })
+    .click();
+  await page.getByRole('menuitem', { name: 'Hide from my dashboard' }).click();
+  await expect(page.locator(`#w-${id}`)).toHaveCount(0);
+};
+
+/** Every widget back, as the View menu's Show hidden widgets does. */
+const showAll = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('purlay.projects.dashboard.hidden.')) localStorage.removeItem(key);
+  });
+  await page.reload();
+};
+
 const ready = async (page: Page): Promise<void> => {
   await expect(page.locator('#w-health')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -238,7 +269,7 @@ const atEverySize = async (page: Page, state: string): Promise<void> => {
 test.describe('the Overview dashboard’s cards line up', () => {
   test.use({ reducedMotion: 'reduce' });
   // Each state is read at three sizes, after a world is made.
-  test.describe.configure({ timeout: 120_000 });
+  test.describe.configure({ timeout: 240_000 });
 
   test('with full data, a widget hidden, the counts failed, and while they load', async ({
     page,
@@ -263,16 +294,12 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await ready(page);
     await atEverySize(page, 'full');
 
-    // A widget hidden from the dashboard: the other of its pair takes the row.
-    await page.setViewportSize(SIZES[0]);
-    await page.locator('#w-week').getByRole('button', { name: 'This week: options' }).click();
-    await page.getByRole('menuitem', { name: 'Hide from my dashboard' }).click();
-    await expect(page.locator('#w-week')).toHaveCount(0);
-    await atEverySize(page, 'This week hidden');
-    await page.evaluate(() => {
-      for (const key of Object.keys(localStorage))
-        if (key.startsWith('purlay.projects.dashboard.hidden.')) localStorage.removeItem(key);
-    });
+    // Each widget hidden in turn: the other of its pair takes the row, and no column is left empty.
+    for (const [id, title] of WIDGETS) {
+      await hide(page, id, title);
+      await atEverySize(page, `${title} hidden`);
+      await showAll(page);
+    }
 
     // The counts fail: every compact card is the same, the grid as tidy.
     await page.route('**/project-dashboard?*', (route) =>
@@ -281,6 +308,10 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await page.reload();
     await expect(page.getByRole('alert')).toContainText(/couldn’t load/);
     await atEverySize(page, 'counts failed');
+    // Failed, and Plan checks hidden: the calendar's column would be empty, so the calendar takes the row.
+    await hide(page, 'plan', 'Plan checks');
+    await atEverySize(page, 'counts failed, Plan checks hidden');
+    await showAll(page);
 
     // While they load: the skeleton's cards stand where the cards land.
     let release: () => void = () => undefined;

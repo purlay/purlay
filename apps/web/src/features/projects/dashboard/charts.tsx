@@ -885,12 +885,19 @@ const HEAT_STEP: Readonly<Record<string, number>> = {
 };
 
 /** The due calendar, or its own error when the counts failed (spec v1.6 §1.13). */
-export const DueHeat = ({ selected }: { readonly selected: string | null }): React.JSX.Element => {
+export const DueHeat = ({
+  selected,
+  full = false,
+}: {
+  readonly selected: string | null;
+  /** Nothing beside it: the whole row. */
+  readonly full?: boolean;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const { failed } = useDashboard();
-  if (!failed) return <Heat selected={selected} />;
+  if (!failed) return <Heat selected={selected} full={full} />;
   return (
-    <Widget id="heat" span="s8" mini>
+    <Widget id="heat" span={full ? undefined : 's8'} mini>
       <WidgetHead id="heat" title={t('projects.dashboard.heat.title')} />
       <LocalError text={t('projects.dashboard.failed.numbers')} />
     </Widget>
@@ -901,7 +908,13 @@ export const DueHeat = ({ selected }: { readonly selected: string | null }): Rea
  * Items due, next 6 weeks (spec v1.6 §1.6): five shades on a log scale of the window's own busiest day, the numbers in the key;
  * one tab stop, the arrow keys walk the days and weeks, Home and End go to the first and last day (spec v1.6 §1.14).
  */
-const Heat = ({ selected }: { readonly selected: string | null }): React.JSX.Element => {
+const Heat = ({
+  selected,
+  full,
+}: {
+  readonly selected: string | null;
+  readonly full: boolean;
+}): React.JSX.Element => {
   const { t, locale, format } = useI18n();
   const { rows, filters, today, openDrill } = useDashboard();
   const list = narrowed(rows, filters);
@@ -929,7 +942,7 @@ const Heat = ({ selected }: { readonly selected: string | null }): React.JSX.Ele
     grid.current?.querySelector<HTMLElement>(`[data-hidx="${String(next)}"]`)?.focus();
   };
   return (
-    <Widget id="heat" span="s8">
+    <Widget id="heat" span={full ? undefined : 's8'}>
       <WidgetHead
         id="heat"
         title={t('projects.dashboard.heat.title')}

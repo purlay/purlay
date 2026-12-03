@@ -249,7 +249,11 @@ const OverviewDashboard = ({
       if (open?.trigger?.isConnected === true) open.trigger.focus();
       return null;
     });
-    if (readDrillMark()) window.history.back();
+    // After this turn: a row or "Open in the table" closes the list and goes on at once, and takes the list's step itself
+    // (`leaveDrill`), so there is nothing left to step back over and Back never bounces to the dashboard.
+    setTimeout(() => {
+      if (readDrillMark()) window.history.back();
+    }, 0);
   }, []);
   useEffect(() => {
     if (drill === null) return;
@@ -279,9 +283,11 @@ const OverviewDashboard = ({
     nameOf,
     personOf,
     openProject: (projectId) => {
+      leaveDrill();
       navigate(href('project', { slug: workspace.slug, projectId }));
     },
     openItem: (projectId, itemId) => {
+      leaveDrill();
       navigate(projectItemHref(workspace.slug, projectId, itemId));
     },
     openDrill: (next: Drill, count, trigger) => {
@@ -301,7 +307,7 @@ const OverviewDashboard = ({
     openTable: (focus) => {
       // From the drill list, the table takes the drill's step in the history: Back from the table returns to the dashboard,
       // never to a drill list that bounces back to the table.
-      if (readDrillMark()) window.history.replaceState(withoutDrillMark(), '');
+      leaveDrill();
       onTable(focus);
     },
     startReview: () => {
@@ -649,6 +655,8 @@ const OverviewDashboard = ({
   // A widget hidden from the dashboard leaves no hole: the other of its pair takes the whole row.
   const firstPair = pair(shown('att'), shown('week'));
   const secondPair = pair(shown('burn'), shown('status'));
+  // The calendar's column holds its tiles (not drawn when the counts failed) and Plan checks: with neither, no column.
+  const stackShown = !failed || shown('plan');
   let body: React.ReactNode;
   if (query.isPending) {
     body = <DashboardSkeleton />;
@@ -713,18 +721,23 @@ const OverviewDashboard = ({
             />
           ) : null}
           {shown('status') ? (
-            <div data-d={dd('w-stack solo', !secondPair.right && 's4')}>
+            <div data-d={dd('w-stack solo', secondPair.right && 'wide')}>
               <StatusWidget />
             </div>
           ) : null}
           {shown('due') ? <DueTimeline range={state.range} /> : null}
           {shown('heat') ? (
-            <DueHeat selected={drill?.drill.kind === 'due' ? drill.drill.due : null} />
+            <DueHeat
+              selected={drill?.drill.kind === 'due' ? drill.drill.due : null}
+              full={!stackShown}
+            />
           ) : null}
-          <div data-d={dd('w-stack solo', !shown('heat') && 'wide')}>
-            <HeatTiles />
-            {shown('plan') ? <PlanChecks /> : null}
-          </div>
+          {stackShown ? (
+            <div data-d={dd('w-stack solo', !shown('heat') && 'wide')}>
+              <HeatTiles />
+              {shown('plan') ? <PlanChecks /> : null}
+            </div>
+          ) : null}
           {shown('stage') ? <StageProgress /> : null}
           <ComingLater />
         </div>
@@ -820,5 +833,9 @@ const readState = (): Record<string, unknown> => {
 const readDrillMark = (): boolean => readState()[DRILL_MARK] === true;
 const withoutDrillMark = (): Record<string, unknown> =>
   Object.fromEntries(Object.entries(readState()).filter(([key]) => key !== DRILL_MARK));
+/** Going on from the drill list: its step in the history is the one gone on from, never one to step back over. */
+const leaveDrill = (): void => {
+  if (readDrillMark()) window.history.replaceState(withoutDrillMark(), '');
+};
 
 export default OverviewDashboard;

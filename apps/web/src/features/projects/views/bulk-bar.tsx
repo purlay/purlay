@@ -273,7 +273,7 @@ const DuePicker = ({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <WorkButton tier="ghost" glyph="calendar" className="max-phone:hidden">
-          {t('projects.panel.due')}
+          {t('projects.bulk.due')}
         </WorkButton>
       </Popover.Trigger>
       <Popover.Portal>
@@ -281,11 +281,11 @@ const DuePicker = ({
           side="top"
           sideOffset={4}
           collisionPadding={8}
-          aria-label={t('projects.panel.due')}
+          aria-label={t('projects.bulk.due')}
           className={cn(workMenuContentClasses, 'flex flex-col gap-1 p-2')}
         >
           <label className="flex flex-col gap-1">
-            <VisuallyHidden>{t('projects.panel.due')}</VisuallyHidden>
+            <VisuallyHidden>{t('projects.bulk.due')}</VisuallyHidden>
             <input
               ref={field}
               type="date"

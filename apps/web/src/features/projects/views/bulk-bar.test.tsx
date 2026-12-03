@@ -79,8 +79,8 @@ describe('the bar', () => {
     await person().keyboard('{Control>}a{/Control}');
     await settle();
     expect(chosenCount(world)).toBe('12 selected');
-    await person().click(within(bar(world)).getByRole('button', { name: 'Due' }));
-    const field = await world.view.findByLabelText('Due', { selector: 'input' });
+    await person().click(within(bar(world)).getByRole('button', { name: 'Due date' }));
+    const field = await world.view.findByLabelText('Due date', { selector: 'input' });
     fireEvent.change(field, { target: { value: '2026-12-15' } });
     await person().click(world.view.getByRole('button', { name: 'Set' }));
     await waitFor(

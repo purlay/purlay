@@ -2409,6 +2409,7 @@ export const en = {
   'projects.bulk.underItself': 'that place is under it',
   'projects.bulk.placeDone': 'that place is done',
   'projects.bulk.tooDeep': 'it would be too deep there',
+  'projects.bulk.due': 'Due date',
   'projects.bulk.move': 'Move',
   'projects.bulk.noDue': 'No due date',
   'projects.bulk.setDue': 'Set',

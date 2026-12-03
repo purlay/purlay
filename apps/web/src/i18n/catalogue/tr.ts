@@ -2373,6 +2373,7 @@ export const tr = {
   'projects.bulk.underItself': 'o yer bu işin altında',
   'projects.bulk.placeDone': 'o yer bitmiş',
   'projects.bulk.tooDeep': 'orada fazla derine iner',
+  'projects.bulk.due': 'Son tarih',
   'projects.bulk.move': 'Taşı',
   'projects.bulk.noDue': 'Son tarih yok',
   'projects.bulk.setDue': 'Uygula',

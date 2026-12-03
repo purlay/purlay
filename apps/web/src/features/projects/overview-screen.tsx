@@ -385,7 +385,8 @@ export const OverviewScreen = (): React.JSX.Element => {
             data-view-tab={each}
             type="button"
             role="tab"
-            aria-selected={view === each && !review}
+            // The Weekly review is on top of a view, and goes back to it: that view's tab stays the selected one.
+            aria-selected={view === each}
             tabIndex={view === each ? 0 : -1}
             // The other view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
             onPointerEnter={() => {
@@ -403,7 +404,7 @@ export const OverviewScreen = (): React.JSX.Element => {
               event.preventDefault();
               setView(each === 'dashboard' ? 'table' : 'dashboard');
             }}
-            className={segmentLook(view === each && !review, 'control')}
+            className={segmentLook(view === each, 'control')}
           >
             <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
             {each === 'dashboard'

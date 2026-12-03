@@ -682,6 +682,23 @@ describe('the dashboard', () => {
     ]);
   });
 
+  test('in the Weekly review the layout tabs still have one selected: the view the review goes back to', async () => {
+    for (const [path, selected] of [
+      ['/w/acme/projects?review=1', 'Dashboard'],
+      ['/w/acme/projects?review=1&view=table', 'Table'],
+    ] as const) {
+      const view = await visit(path);
+      const tablist = view.getAllByRole('tablist', { name: 'Overview layout' })[0];
+      if (tablist === undefined) throw new Error('no tablist');
+      const chosen = within(tablist)
+        .getAllByRole('tab')
+        .filter((tab) => tab.getAttribute('aria-selected') === 'true')
+        .map((tab) => tab.textContent.trim());
+      expect(chosen).toEqual([selected]);
+      view.unmount();
+    }
+  });
+
   test('with its counts failed, the Weekly review offers no summary or file to take away', async () => {
     const view = await visit(
       '/w/acme/projects?review=1',

@@ -11,7 +11,7 @@ const TAB_STOPS =
 /** The panel while it covers the page; none beside it. */
 export const MODAL_PANEL = '[data-item-panel][aria-modal="true"]';
 /** The Projects toasts' stack (`work-toast.tsx`). */
-export const TOAST_STACK = '[data-work-toasts]';
+const TOAST_STACK = '[data-work-toasts]';
 
 const stopsIn = (holder: Element | null): HTMLElement[] =>
   holder === null

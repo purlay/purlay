@@ -49,7 +49,7 @@ export const useCopyItemLink = (projectId: string): ((itemId: string) => void) =
 const NO_PLACES: readonly Place[] = [];
 
 /** Where the menu is: what decides whether Open is offered. */
-export type ItemMenuPlace = 'row' | 'card' | 'panel';
+type ItemMenuPlace = 'row' | 'card' | 'panel';
 
 interface ItemMenuProps {
   readonly work: ProjectWork;

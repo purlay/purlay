@@ -13,7 +13,7 @@ import { useWorkToast } from '../parts/work-toast';
 import type { ItemChange, ProjectWork, WorkActions } from './project-views';
 
 /** How many changes go at once, and how often a batch may start: the server's ten writes a second. */
-export const WRITES_PER_BATCH = 10;
+const WRITES_PER_BATCH = 10;
 const BATCH_EVERY_MS = 1_000;
 /** How many refused items the toast names before it counts the rest. */
 const NAMED_MAX = 3;
@@ -33,7 +33,7 @@ export type BulkStep =
   | { readonly kind: 'refuse'; readonly reason: string };
 
 /** Sends `send` for each item, ten at a time, a batch a second at most; resolves with whether each was taken. */
-export const paced = async <T>(
+const paced = async <T>(
   items: readonly T[],
   send: (item: T) => Promise<boolean>,
   wait: (ms: number) => Promise<void> = (ms) =>

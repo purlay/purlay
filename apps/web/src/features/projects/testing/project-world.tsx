@@ -76,7 +76,7 @@ export const TODO = id(800);
 export const DOING = id(801);
 export const DONE = id(802);
 export const PROJECT_ID = id(700);
-export const AYSE = { ...aUser('ayse', IDS.alice), displayName: 'Ayşe Yılmaz' };
+const AYSE = { ...aUser('ayse', IDS.alice), displayName: 'Ayşe Yılmaz' };
 
 export const PROJECT: ProjectDetail = {
   id: PROJECT_ID,
@@ -152,7 +152,7 @@ export const ITEMS: readonly SnapshotItem[] = [
   item(6, { parentId: id(2), depth: 2, title: 'Raf montajı', dueOn: '2026-11-20' }),
 ];
 
-export const MEMBERS: readonly WorkspaceMember[] = [
+const MEMBERS: readonly WorkspaceMember[] = [
   { user: AYSE, role: 'member', joinedAt: WHEN, profile: NO_PROFILE },
   {
     user: { ...aUser('dogancan', IDS.me), displayName: 'Dogancan' },
@@ -162,7 +162,7 @@ export const MEMBERS: readonly WorkspaceMember[] = [
   },
 ];
 
-export const ROW: ProjectOverview['rows'][number] = {
+const ROW: ProjectOverview['rows'][number] = {
   projectId: PROJECT_ID,
   name: PROJECT.name,
   leadId: IDS.alice,

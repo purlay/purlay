@@ -104,7 +104,7 @@ export const WorkState = ({
  * The request a failure names (design §6.34; the approved design's error state): "Request ID" and the first nine characters of
  * the `x-request-id` the server answered with, quiet beside Retry; selecting it copies the whole id, for the person to quote.
  */
-export const RequestId = ({ id }: { readonly id: string }): React.JSX.Element => {
+const RequestId = ({ id }: { readonly id: string }): React.JSX.Element => {
   const { t } = useI18n();
   const copy = useWorkCopier();
   return (

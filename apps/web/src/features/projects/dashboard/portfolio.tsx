@@ -280,7 +280,7 @@ export const NeedsAttention = ({
         </div>
       ) : (
         groups.map((group) => (
-          <div key={group.health}>
+          <div key={group.health} data-d="att-g">
             <div data-d="att-group">
               <Pill hue={HEALTH_HUE[group.health]}>
                 <Glyph health={group.health} />

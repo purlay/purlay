@@ -2485,6 +2485,8 @@ export const en = {
   'projects.board.addPlaceholder': 'Item title, then Enter',
   'projects.board.addFailed': 'The item couldn’t be added.',
   'projects.board.cardMenu': 'More for {key}',
+  'projects.board.columnMenu': 'More for {status}',
+  'projects.board.addHere': 'Add item here',
   'projects.board.moveTo': 'Move to',
   'projects.board.subDone': {
     one: '{done} of {count} sub-item done',

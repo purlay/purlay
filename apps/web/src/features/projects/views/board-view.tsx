@@ -24,7 +24,13 @@ import { StatusGlyph, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { ItemMenu, useCopyItemLink } from '../parts/item-menu';
-import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuLabel,
+  WorkMenuSeparator,
+} from '../parts/work-menu';
 import { branchOf, currentStageOf, isContainer } from '../project-work';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useStatusMove } from '../status-moves';
@@ -331,15 +337,42 @@ const Column = ({
           {format.number(cards.length)}
         </span>
         {!work.rights.edit ? null : (
-          <WorkIconButton
-            glyph="plus"
-            size="sm"
-            className="ml-auto"
-            label={t('projects.board.addTo', { status: status.name })}
-            onClick={() => {
-              setAdding(true);
-            }}
-          />
+          <>
+            <WorkIconButton
+              glyph="plus"
+              size="sm"
+              className="ml-auto"
+              label={t('projects.board.addTo', { status: status.name })}
+              onClick={() => {
+                setAdding(true);
+              }}
+            />
+            {/* The column's menu (design §6.34): Add item here; Collapse column waits for its drawing (owner question Q5). */}
+            <WorkMenu
+              align="end"
+              label={t('projects.board.columnMenu', { status: status.name })}
+              trigger={
+                <WorkIconButton
+                  glyph="more"
+                  size="sm"
+                  label={t('projects.board.columnMenu', { status: status.name })}
+                />
+              }
+            >
+              <WorkMenuItem
+                glyph="plus"
+                onSelect={() => {
+                  // Opened once the menu has gone, so the menu's return of focus does not take it from the new field, whose
+                  // leaving empty would close it again.
+                  window.setTimeout(() => {
+                    setAdding(true);
+                  }, 0);
+                }}
+              >
+                {t('projects.board.addHere')}
+              </WorkMenuItem>
+            </WorkMenu>
+          </>
         )}
       </header>
       <div

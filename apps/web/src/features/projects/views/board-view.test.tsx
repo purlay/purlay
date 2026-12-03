@@ -200,6 +200,19 @@ describe('the board', () => {
     ).toEqual(['IZM-14 Tadilat firması seçimi', 'IZM-19 Elektrik projesi']);
   });
 
+  test('a column’s menu adds an item there; a guest is offered no menu', async () => {
+    const { view } = await draw();
+    const [first] = columns(view);
+    if (first === undefined) throw new Error('no column');
+    await person().click(within(first).getByRole('button', { name: 'More for To do' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Add item here' }));
+    expect(await within(first).findByRole('textbox')).toBeDefined();
+    view.unmount();
+    const guest = await draw({ rights: { edit: false, containers: false } });
+    expect(guest.view.queryByRole('button', { name: 'More for To do' })).toBeNull();
+    guest.view.unmount();
+  });
+
   test('a card says its key, what it is in, its priority when high or urgent, its due day, sub-items, comments and assignee', async () => {
     const { view } = await draw();
     const task = card(view, 'IZM-14');

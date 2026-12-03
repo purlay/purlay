@@ -2444,6 +2444,8 @@ export const tr = {
   'projects.board.addPlaceholder': 'İşin başlığı, sonra Enter',
   'projects.board.addFailed': 'İş eklenemedi.',
   'projects.board.cardMenu': '{key} için diğer işlemler',
+  'projects.board.columnMenu': '{status} sütunu için diğer işlemler',
+  'projects.board.addHere': 'Buraya iş ekle',
   'projects.board.moveTo': 'Şuraya taşı',
   'projects.board.subDone': { other: '{count} alt işin {done} tanesi bitti' },
   'projects.board.comments': { other: '{count} yorum' },

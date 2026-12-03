@@ -185,6 +185,50 @@ test.describe('acting on items', () => {
   });
 });
 
+test.describe('an item from New item', () => {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test(`lands in sight in a long current stage, folded first, the focus kept in the add line (${String(width)})`, async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(90_000);
+      const owner = api('dogancan');
+      const name = uniqueName('Uzun aşama');
+      const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+      const [plan] = made.stages;
+      if (plan === undefined) throw new Error('no stages');
+      for (let at = 1; at <= 20; at += 1)
+        await addItem(owner, tenant.workspaceId, made.detail.id, `Görev ${String(at)}`, {
+          parentId: plan.id,
+        });
+      await page.setViewportSize({ width, height });
+      await signIn();
+      await page.goto(made.path);
+      await projectReady(page, name);
+      // The current stage folded: the new item must open it to be seen.
+      await page
+        .getByRole('main')
+        .locator('[data-stage-row]', { hasText: 'Plan' })
+        .locator('button[aria-expanded="true"]')
+        .first()
+        .click();
+      await page.goto(`${made.path}?new=item`);
+      const field = page.getByRole('main').getByPlaceholder('Add an item and press Enter');
+      await expect(field).toBeFocused();
+      await field.fill('Yeni gelen iş — İzmir');
+      await page.keyboard.press('Enter');
+      await expect(toasts(page).getByText(/^[A-Z0-9]+-[0-9]+ added$/)).toBeVisible();
+      await expect(itemRow(page, 'Yeni gelen iş — İzmir')).toBeInViewport();
+      await expect(field).toBeFocused();
+    });
+  }
+});
+
 test.describe('at a phone’s width', () => {
   test('with the item panel over the page, Tab reaches the toast’s Undo, and Undo puts the status back', async ({
     page,

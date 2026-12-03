@@ -106,7 +106,7 @@ const MOST_STOPS = 200;
  */
 const overviewWorld = async (
   newcomer: (label: string) => Promise<Newcomer>,
-): Promise<Newcomer & { readonly slug: string }> => {
+): Promise<Newcomer & { readonly slug: string; readonly workspaceId: string }> => {
   const person = await newcomer('rings');
   const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
     name: 'Halka Atölyesi',
@@ -121,7 +121,7 @@ const overviewWorld = async (
       templateId: 'simple-list',
       leadId: person.userId,
     });
-  return { ...person, slug: workspace.slug };
+  return { ...person, slug: workspace.slug, workspaceId: workspace.id };
 };
 
 /**
@@ -595,6 +595,77 @@ test.describe('projects focus', () => {
     // A control the focus leaves partly out of view is a scroll the focus did not make, not a ring short of room: named here,
     // held by the phone filter bar's own test below.
     test.info().annotations.push({ type: 'left out of view', description: unscrolled.join('\n') });
+  });
+
+  test('in the sheet of the week’s changes no keyboard ring is cut, at 1440 and 390, light and dark (D-375)', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(120_000);
+    const own = await overviewWorld(newcomer);
+    const page = await own.page();
+    // A week of eight recorded lines, so the card shows four and offers the sheet: the server's own week is too young for it.
+    // Today as the page reads it (the e2e's zone is UTC): its navigation's own clock, not this process's.
+    await page.goto(`/w/${own.slug}/projects?view=table`);
+    const now = await page.evaluate(() => performance.timeOrigin + performance.now());
+    const today = new Date(now).toISOString().slice(0, 10);
+    await page.route('**/project-events?*', async (route) => {
+      const real = (await (await route.fetch()).json()) as { projects: { id: string }[] };
+      const overview = (await (
+        await page.request.get(`/api/workspaces/${own.workspaceId}/project-overview?today=${today}`)
+      ).json()) as { rows: { projectId: string; name: string }[] };
+      const projects = overview.rows.slice(0, 2).map((row) => ({
+        id: row.projectId,
+        name: row.name,
+        key: 'WK',
+        leadId: null,
+        templateName: null,
+        archived: false,
+      }));
+      await route.fulfill({
+        json: {
+          ...real,
+          recordedSince: '2026-01-01T00:00:00.000Z',
+          projects,
+          people: [],
+          nextCursor: null,
+          events: Array.from({ length: 8 }, (_, index) => ({
+            id: `0199155c-e${String(900 - index).padStart(3, '0')}-7b7f-8c11-2a4d3f9e1b70`,
+            projectId: projects[index % projects.length]?.id ?? '',
+            occurredAt: `${today}T0${String(index)}:05:00.000Z`,
+            kind: 'health_changed',
+            fromHealth: index % 2 === 0 ? 'on_track' : 'at_risk',
+            toHealth: index % 2 === 0 ? 'at_risk' : 'on_track',
+            cause: index % 2 === 0 ? 'project_window' : 'due_moved',
+            subject: null,
+            fromDate: null,
+            toDate: null,
+            actorId: null,
+          })),
+        },
+      });
+    });
+    await page.goto(`/w/${own.slug}/projects?view=dashboard`);
+    await expect(page.locator('#w-week')).toBeVisible();
+    const cut: string[] = [];
+    for (const size of [RING_SIZES[0], RING_SIZES.at(-1)])
+      for (const theme of THEMES) {
+        if (size === undefined) continue;
+        await page.setViewportSize(size);
+        await setTheme(page, theme);
+        const more = page
+          .locator('#w-week')
+          .getByRole('button', { name: /^Show all \d+ changes$/ });
+        await more.click();
+        const sheet = page.locator('[aria-labelledby="changes-title"]');
+        await expect(sheet).toHaveAttribute('aria-hidden', 'false');
+        cut.push(
+          ...(await ringWalk(page, `changes sheet, ${theme}, ${String(size.width)}`, 20)).cut,
+        );
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveAttribute('aria-hidden', 'true');
+        await expect(more).toBeFocused();
+      }
+    expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
   test('a check box clicked in the export dialog draws no edge of a field; from the keyboard its ring sits on it', async ({

@@ -444,6 +444,7 @@ const fullPortfolio = (
 ): {
   readonly rows: readonly Record<string, unknown>[];
   readonly counts: readonly Record<string, unknown>[];
+  readonly events: Record<string, unknown>;
 } => {
   const healths = [
     'late',
@@ -547,7 +548,80 @@ const fullPortfolio = (
       lateForStage: { count: 0, first: null },
     });
   });
-  return { rows, counts };
+  // The week as recorded (D-375), as the design's example: eleven lines over five days, every kind, one project twice.
+  const projectOf = (at: number): string =>
+    `0199155c-7300-7b7f-8c11-${String(at + 1).padStart(12, '0')}`;
+  const line = (
+    n: number,
+    at: number,
+    ago: number,
+    given: Record<string, unknown>,
+  ): Record<string, unknown> => ({
+    id: `0199155c-e${String(900 - n).padStart(3, '0')}-7b7f-8c11-2a4d3f9e1b70`,
+    projectId: projectOf(at),
+    occurredAt: `${dayAfter(today, -ago)}T09:00:00.000Z`,
+    kind: 'health_changed',
+    fromHealth: 'on_track',
+    toHealth: 'at_risk',
+    cause: 'stage_window',
+    subject: { id: projectOf(at).replace('7300', '7400'), number: 4, title: 'Veri taşıma' },
+    fromDate: null,
+    toDate: null,
+    actorId: null,
+    ...given,
+  });
+  const events = {
+    recordedSince: '2026-01-01T00:00:00.000Z',
+    events: [
+      line(1, 2, 0, {}),
+      line(2, 0, 0, { toHealth: 'late', cause: 'project_overdue', subject: null }),
+      line(3, 14, 0, {
+        kind: 'finished',
+        toHealth: 'done',
+        cause: 'items_done',
+        toDate: dayAfter(today, 3),
+      }),
+      line(4, 15, 1, {
+        kind: 'finished',
+        toHealth: 'done',
+        cause: 'items_done',
+        toDate: dayAfter(today, -5),
+      }),
+      line(5, 7, 1, { fromHealth: 'at_risk', toHealth: 'on_track', cause: 'stage_closed' }),
+      line(6, 8, 3, { fromHealth: 'at_risk', toHealth: 'on_track', cause: 'stage_closed' }),
+      line(7, 0, 4, {
+        kind: 'due_moved',
+        fromHealth: null,
+        toHealth: null,
+        cause: null,
+        subject: null,
+        fromDate: dayAfter(today, 13),
+        toDate: dayAfter(today, -1),
+      }),
+      line(8, 3, 4, {}),
+      line(9, 4, 4, { cause: 'item_overdue' }),
+      line(10, 1, 5, {
+        kind: 'stage_due_moved',
+        fromHealth: null,
+        toHealth: null,
+        cause: null,
+        fromDate: dayAfter(today, -17),
+        toDate: dayAfter(today, -10),
+      }),
+      line(11, 7, 5, { cause: 'item_overdue' }),
+    ],
+    projects: rows.map((row) => ({
+      id: row['projectId'],
+      name: row['name'],
+      key: 'PRT',
+      leadId: row['leadId'] ?? null,
+      templateName: null,
+      archived: false,
+    })),
+    people: [],
+    nextCursor: null,
+  };
+  return { rows, counts, events };
 };
 
 /** The widgets a person can hide, by id and title. */
@@ -808,6 +882,9 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await page.route('**/project-dashboard?*', async (route) => {
       const real = (await (await route.fetch()).json()) as Record<string, unknown>;
       await route.fulfill({ json: { ...real, projects: portfolio.counts } });
+    });
+    await page.route('**/project-events?*', async (route) => {
+      await route.fulfill({ json: portfolio.events });
     });
     await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
     await ready(page);

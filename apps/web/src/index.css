@@ -3859,8 +3859,10 @@
   }
 
   /* A widget's own error: never zeros as facts. */
+  /* On a narrow card (Turkish at 1280) Retry goes under the message, inside the box, never past the card's edge (U1-H2). */
   & [data-d~='lerr'] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2-5);
     padding: var(--space-3) var(--space-3-5);

@@ -47,7 +47,7 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
   );
   if (failed)
     return (
-      <Widget id="week" span={full ? undefined : 's4'} part="wk-w">
+      <Widget id="week" span={full ? undefined : 's4'} part="wk-w" mini>
         {head}
         <LocalError text={t('projects.dashboard.failed.local')} />
         <p data-d="wk-equal wk-failed">{t('projects.dashboard.week.failed')}</p>

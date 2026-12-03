@@ -672,7 +672,8 @@ const OverviewDashboard = ({
     right: right && !left,
   });
   // A widget hidden from the dashboard leaves no hole: the other of its pair takes the whole row.
-  const firstPair = pair(shown('att'), shown('week'));
+  // With the counts failed, This week holds one line: a compact card under Needs attention, never a 470px hole beside it.
+  const firstPair = failed ? { left: true, right: true } : pair(shown('att'), shown('week'));
   const secondPair = pair(shown('burn'), shown('status'));
   // The calendar's column holds its tiles (not drawn when the counts failed) and Plan checks: with neither, no column.
   const stackShown = !failed || shown('plan');

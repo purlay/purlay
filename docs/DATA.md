@@ -319,6 +319,13 @@ table holds on a real instance. The benchmark that found `0058` and `0060` (the 
 measurement. Run a migration that touches a growing table against it, or against a copy at that size, before the
 pull request says it is safe.
 
+**A constraint the old code would break needs the old instances drained first.** `projects/0017` ranks every item of a
+project, then adds `work_items_rank_in_project` `NOT VALID` and validates it: a project item made without a rank is refused
+by that check (`23514`) or makes `VALIDATE` fail. An instance that still runs the image from before `0017` inserts exactly
+such items, so a rolling deploy stops the old instances, or drains them, before the migration runs; a deploy that runs old
+and new side by side is not supported for this release. The same holds for any later migration that adds a check the
+previous release's writes would fail.
+
 **When the table is small or empty on every instance** (a table a module creates in the same release, or
 one that holds a handful of rows by decision), the file says so, with a reason, instead of following the recipe:
 

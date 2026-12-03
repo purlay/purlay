@@ -33,6 +33,7 @@ import { WorkspaceScopeProvider, useWorkspace } from '../shell/workspace';
 import { forgetUnsavedCommentDrafts } from './comment-drafts';
 import ItemPanel from './item-panel';
 import { WorkToaster } from './parts/work-toast';
+import { useOptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
@@ -148,6 +149,8 @@ const Harness = ({
     initialData: { projectId: PROJECT.id, items },
     staleTime: Infinity,
   });
+  // The screen's one way of changing items, which the panel shares (as the screen's views do).
+  const changes = useOptimisticChanges(PROJECT.id, () => undefined);
   const work: Omit<ProjectWork, 'rights'> = {
     project: PROJECT,
     items: snapshot.data.items,
@@ -155,6 +158,7 @@ const Harness = ({
     today: '2026-11-30',
     notes: new Map(),
     movingBack: new Set(),
+    changes,
   };
   const actions: WorkActions = {
     open: onOpen,

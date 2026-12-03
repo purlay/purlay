@@ -60,6 +60,12 @@ export interface ProjectWork {
   /** Items whose refused change is moving back now: a view plays `move-back` on their row once. */
   readonly movingBack: ReadonlySet<string>;
   /**
+   * The screen's one way of changing its items at once (`optimistic-change.ts`): the views and the panel share it, so one
+   * person's changes to an item go one after another, each against the item as their own last write left it, and are never
+   * refused as somebody else's.
+   */
+  readonly changes: OptimisticChanges;
+  /**
    * The items in no project, drawn as a project (`no-project.ts`): nothing sits under another, and the panel sends its changes
    * through `changes`, which speak to the server as it takes them for those items. Absent for a project.
    */

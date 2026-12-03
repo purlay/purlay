@@ -681,6 +681,7 @@ const WorkScreen = ({
             rights,
             notes,
             movingBack,
+            changes,
             ...(noProject ? { noProject: { changes } } : {}),
           },
     [shape, items, allItems, people, today, rights, notes, movingBack, noProject, changes],

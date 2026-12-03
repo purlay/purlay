@@ -39,7 +39,7 @@ import { useWorkspace } from '../shell/workspace';
 import { conflictOf, type ConflictField } from './conflict';
 import { FollowButton } from './follow-button';
 import { useCanDelete } from './item-change';
-import { useOptimisticChanges, type ChangeOutcome } from './optimistic-change';
+import type { ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
 import { DOT_TEXT, PriorityMark, StatusGlyph, pillLook } from './parts/pill';
 import { Face } from './parts/face';
@@ -242,8 +242,7 @@ const ItemPanel = ({
     queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),
   });
   const overview = useProjectOverview();
-  const projectChanges = useOptimisticChanges(work.project.id, () => undefined);
-  const changes = work.noProject?.changes ?? projectChanges;
+  const changes = work.changes;
   // Everyone the panel may name: the members, and the people the project's answer tells, whom a guest's members list lacks.
   const people = useMemo(
     () => knownPeople(work.members, work.project.people) ?? [],

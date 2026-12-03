@@ -48,6 +48,7 @@ their platform does. The word is the same.
 | Key (of a project, an item) | Key | Anahtar | `IZM`, `IZM-14`: capitals and digits, the same in both languages (design §6.26) |
 | Priority | Priority: Urgent, High, Medium, Low, None | Öncelik: Acil, Yüksek, Orta, Düşük, Yok | Set by a person; *None* is every item's until then (design §6.26) |
 | Manual order | Manual order, Move up, Move down | Elle sıralama, Yukarı taşı, Aşağı taşı | The order a person sets by dragging rows or by the keyboard, a rank per item among its siblings (design §6.28); the List's default sort |
+| Hide finished, More filters | Hide finished, More filters… | Bitti olanları gizle, Diğer filtreler… | The List's Filter menu: the finished items left out; the other clauses of a filter (design §6.34) |
 | Health (of a project) | Health | Gidişat | Derived; never *Durum* |
 | Needs attention | Needs attention | Dikkat isteyenler | The Overview's late and at-risk projects; never *İlgi bekleyenler* |
 | Items due (on a day) | Items due | Son tarihi gelen işler | Counted by due date; never *bitecek işler*, which forecasts a finish |

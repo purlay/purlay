@@ -792,6 +792,16 @@ test.describe('projects focus', () => {
         await setTheme(page, theme);
         cut.push(...(await ringWalk(page, `table, ${theme}, ${String(size.width)}`)).cut);
       }
+    // Filtered and sorted (spec v1.7 §3): the line's chips, Clear filters, Group by health, the sorting headers and the
+    // phone's menu are walked too.
+    await page.goto(`/w/${own.slug}/projects?view=table&lead=${own.userId}&sort=due&dir=desc`);
+    await expect(page.locator('[data-d~="tline"] [data-d~="fchip"]')).toBeVisible();
+    for (const size of [RING_SIZES[0], RING_SIZES[2]])
+      for (const theme of THEMES) {
+        await page.setViewportSize(size);
+        await setTheme(page, theme);
+        cut.push(...(await ringWalk(page, `table sorted, ${theme}, ${String(size.width)}`)).cut);
+      }
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 

@@ -1160,3 +1160,181 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
     }
   });
 });
+
+/** Where each head control, and Lead, Type and View, stand: `x,y,width,height` by name. */
+const headPlaces = (page: Page): Promise<Readonly<Record<string, string>>> =>
+  page.evaluate(() => {
+    const place = (element: Element): string => {
+      const box = element.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height].map((each) => Math.round(each)).join(',');
+    };
+    const out: Record<string, string> = {};
+    const head = [
+      ...document.querySelectorAll('[data-d~="head-actions"] button, [data-d~="head-actions"] a'),
+    ].filter((each) => each instanceof HTMLElement && each.offsetParent !== null);
+    head.forEach((each, at) => {
+      out[`head ${String(at)} ${each.getAttribute('aria-label') ?? each.textContent.trim()}`] =
+        place(each);
+    });
+    const bar = [
+      ...document.querySelectorAll(
+        '[data-d~="fbar"] > button, [data-d~="fbar"] [data-d~="f-end"] button',
+      ),
+    ].filter((each) => each instanceof HTMLElement && each.offsetParent !== null);
+    const [lead, type] = bar;
+    const view = bar.at(-1);
+    if (lead !== undefined) out['Lead'] = place(lead);
+    if (type !== undefined) out['Type'] = place(type);
+    if (view !== undefined) out['View'] = place(view);
+    return out;
+  });
+
+/** The Table's line and what sits around it: its box, the tabs' and the header row's, and whether anything runs past the page. */
+const tableLineOf = (
+  page: Page,
+): Promise<{
+  readonly line: { readonly top: number; readonly height: number } | null;
+  readonly tabsBottom: number;
+  readonly headTop: number;
+  readonly wide: boolean;
+}> =>
+  page.evaluate(() => {
+    const line = document.querySelector('[data-d~="tline"]')?.getBoundingClientRect();
+    const tabs = document
+      .querySelector('main [role="group"][aria-label] [aria-pressed]')
+      ?.getBoundingClientRect();
+    const head = document.querySelector('main thead')?.getBoundingClientRect();
+    const main = document.querySelector('main .overflow-auto') ?? document.documentElement;
+    return {
+      line: line === undefined ? null : { top: line.top, height: line.height },
+      tabsBottom: tabs?.bottom ?? 0,
+      headTop: head?.top ?? 0,
+      wide: main.scrollWidth > main.clientWidth + 1,
+    };
+  });
+
+test.describe('the Table under the Dashboard’s head (v1.7 §3, §6)', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test.describe.configure({ timeout: 240_000 });
+
+  test('the head’s controls and Lead, Type and View hold still from Dashboard to Table and back, at 1440 and 1280, in English and Turkish', async ({
+    browser,
+    context,
+    baseURL,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Sabit baş'),
+      { leadId: tenant.userIds.dogancan },
+    );
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    // A project nobody leads, so the Lead menu has its No lead.
+    await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Sahipsiz'),
+      {
+        templateId: 'simple-list',
+      },
+    );
+    await signIn();
+    for (const locale of ['en-US', 'tr-TR'] as const) {
+      const own = await browser.newContext({
+        ...(baseURL === undefined ? {} : { baseURL }),
+        reducedMotion: 'reduce',
+        locale,
+        storageState: await context.storageState(),
+      });
+      await skipReleaseNotes(own);
+      const page = await own.newPage();
+      for (const size of SIZES.slice(0, 2)) {
+        await page.setViewportSize(size);
+        await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+        await ready(page);
+        const dashboard = await headPlaces(page);
+        await page.locator('[data-view-tab="table"]:visible').click();
+        await expect(page.locator('[data-d~="tline"]')).toBeVisible();
+        const table = await headPlaces(page);
+        await page.locator('[data-view-tab="dashboard"]:visible').click();
+        await ready(page);
+        const back = await headPlaces(page);
+        const where = `${locale}, ${String(size.width)}`;
+        // Export among them: in both views, in one place (spec v1.7 §6, 0 px).
+        expect(
+          Object.keys(dashboard).some(
+            (name) => name.includes('Export') || name.includes('Dışa aktar'),
+          ),
+          where,
+        ).toBe(true);
+        expect(table, `${where}: Dashboard → Table`).toEqual(dashboard);
+        expect(back, `${where}: Table → Dashboard`).toEqual(dashboard);
+      }
+      await own.close();
+    }
+  });
+
+  test('the line under the tabs is 40 high with the header row under it, plain, filtered and sorted, at every size', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Sıralı depo'),
+      { leadId: tenant.userIds.dogancan },
+    );
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Sahipsiz'),
+      {
+        templateId: 'simple-list',
+      },
+    );
+    await signIn();
+    const base = `/w/${tenant.slug}/projects?view=table`;
+    for (const [state, query] of [
+      ['plain', ''],
+      ['No lead, due date first', '&lead=none&sort=due&dir=asc'],
+      ['a lead, lead Z to A', `&lead=${tenant.userIds.dogancan}&sort=lead&dir=desc`],
+    ] as const) {
+      await page.goto(`${base}${query}`);
+      await expect(page.locator('[data-d~="tline"]')).toBeVisible();
+      for (const size of SIZES) {
+        await page.setViewportSize(size);
+        const where = `${state}, ${String(size.width)}`;
+        const read = await tableLineOf(page);
+        expect(read.wide, `${where}: nothing past the page`).toBe(false);
+        if (size.width > 720) {
+          expect(read.line?.height, `${where}: the line is 40 high`).toBe(40);
+          // The tabs' line meets the filter line, and the header row starts under it.
+          expect(
+            Math.abs((read.line?.top ?? 0) - read.tabsBottom - 2),
+            `${where}: under the tabs`,
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(read.headTop - (read.line?.top ?? 0) - 40),
+            `${where}: the header row`,
+          ).toBeLessThanOrEqual(1);
+        } else {
+          await expect(page.getByRole('combobox', { name: 'Sort the projects' })).toBeVisible();
+        }
+      }
+    }
+    // A sorted column says so; the default is the health's own order.
+    await page.setViewportSize(SIZES[0]);
+    await page.goto(`${base}&sort=due&dir=asc`);
+    await expect(page.locator('main th[aria-sort="ascending"]')).toHaveText(/Due/);
+    await page.goto(base);
+    await expect(page.locator('main th[aria-sort="other"]')).toHaveText(/Health/);
+  });
+});

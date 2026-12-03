@@ -801,7 +801,8 @@
   --size-avatar-lg: 36px;
   --size-rail-item: 40px;
   --size-row: 32px;
-  --size-card-row: 170px;
+  --size-card-row: 182px;
+  --size-card-row-compact: 166px;
   --size-board-column: 240px;
   --size-item-panel: 540px;
   --size-dialog-wide: 720px;

@@ -252,6 +252,7 @@
   --outline-offset-focus: var(--size-focus-offset);
   --height-row: var(--size-row);
   --height-card-row: var(--size-card-row);
+  --height-card-row-compact: var(--size-card-row-compact);
   --container-board-column: var(--size-board-column);
   --container-item-panel: var(--size-item-panel);
   --container-dialog-wide: var(--size-dialog-wide);

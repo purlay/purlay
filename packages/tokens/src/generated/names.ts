@@ -293,6 +293,7 @@ export const sizeTokens = [
   'size-rail-item',
   'size-row',
   'size-card-row',
+  'size-card-row-compact',
   'size-board-column',
   'size-item-panel',
   'size-dialog-wide',

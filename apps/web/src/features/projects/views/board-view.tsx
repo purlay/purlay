@@ -308,7 +308,9 @@ const Column = ({
 }: ColumnProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const compact = useDensity() === 'compact';
-  const rowHeight = useRowHeight('--size-card-row', '--size-card-row');
+  // A windowed row is the card and the gap under it, so the density's air is the same as in a column that is not windowed.
+  const cardRow = compact ? '--size-card-row-compact' : '--size-card-row';
+  const rowHeight = useRowHeight(cardRow, cardRow);
   const [adding, setAdding] = useState(false);
   const look = lookOf(work, status.id);
   const label = t('projects.board.column', { status: status.name, count: cards.length });
@@ -392,7 +394,11 @@ const Column = ({
               handle={handle}
               rowKey={(card) => card.id}
               renderRow={(card, attributes) => (
-                <div {...attributes} role="row" className={cn(attributes.className, 'pb-2')}>
+                <div
+                  {...attributes}
+                  role="row"
+                  className={cn(attributes.className, compact ? 'pb-2' : 'pb-3')}
+                >
                   {renderCard(card, true)}
                 </div>
               )}

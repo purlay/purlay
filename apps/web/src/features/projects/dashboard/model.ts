@@ -313,6 +313,16 @@ const lateBy = (dueOn: string | null, day: string): number | null => {
 };
 
 /**
+ * The one rule of a delivered project, which "Done this month", "Finished, last 7 days", This week, the Finished list and every
+ * export count by: it is done now, on the day of its newest finish. A project reopened since is not delivered, whenever it
+ * finished.
+ */
+export const isDelivered = (
+  row: OverviewRow,
+): row is OverviewRow & { readonly finishedAt: string } =>
+  row.health === 'done' && row.finishedAt !== null;
+
+/**
  * The projects finished in the viewer's month, newest first: what the legend's "Done this month" counts and its list draws. Read
  * from the overview's rows, so a finish before the recorded week began is still in it.
  */
@@ -324,7 +334,7 @@ export const deliveredThisMonth = (
   const month = today.slice(0, 7);
   return rows
     .flatMap(({ row }): Delivered[] => {
-      if (row.health !== 'done' || row.finishedAt === null) return [];
+      if (!isDelivered(row)) return [];
       const day = dayOf(row.finishedAt);
       if (day.slice(0, 7) !== month) return [];
       return [

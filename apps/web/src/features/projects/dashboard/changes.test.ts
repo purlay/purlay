@@ -217,8 +217,48 @@ describe('the projects delivered in the week', () => {
       PROJECT,
     ]);
     expect(deliveredOf(week, known('done'), 'at_risk')).toEqual([]);
-    expect(deliveredOf(week, known('at_risk'), 'at_risk').map((each) => each.projectId)).toEqual([
-      PROJECT,
+  });
+
+  test('a project reopened since its finish is not delivered, as Done this month says: the one rule is "done now"', () => {
+    const reopened = changesOf(
+      page([
+        line(2, {
+          kind: 'reopened',
+          occurredAt: '2026-12-01T10:00:00.000Z',
+          fromHealth: 'done',
+          toHealth: 'on_track',
+          cause: null,
+        }),
+        finish(1, { occurredAt: '2026-12-01T09:00:00.000Z', toDate: '2026-11-26' }),
+      ]),
+      ALL,
+      () => null,
+      dayOf,
+    );
+    expect(deliveredOf(reopened, known('on_track'), null)).toEqual([]);
+    expect(deliveredOf(reopened, known('at_risk'), 'at_risk')).toEqual([]);
+    expect(deliveredOf(week, known('at_risk'), null).map((each) => each.projectId)).toEqual([
+      OTHER,
     ]);
+  });
+
+  test('an archived project, whose health the overview no longer holds, is delivered only if no reopen came after its finish', () => {
+    const archived = changesOf(
+      page([
+        line(2, {
+          projectId: OTHER,
+          kind: 'reopened',
+          occurredAt: '2026-12-01T10:00:00.000Z',
+          fromHealth: 'done',
+          toHealth: 'on_track',
+          cause: null,
+        }),
+        finish(1, { projectId: OTHER, occurredAt: '2026-12-01T09:00:00.000Z', toDate: null }),
+      ]),
+      ALL,
+      () => null,
+      dayOf,
+    );
+    expect(deliveredOf(archived, [], null)).toEqual([]);
   });
 });

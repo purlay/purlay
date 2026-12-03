@@ -92,6 +92,17 @@ const rowAt = (at: number): ProjectOverview['rows'][number] => {
   return found;
 };
 
+/** A row of the fixture as a project finished on `day` and done now: what a finish in the recorded week leaves. */
+const doneAt = (at: number, day: string): ProjectOverview['rows'][number] => ({
+  ...rowAt(at),
+  health: 'done',
+  reason: { code: 'all_done' },
+  openItems: 0,
+  overdueItems: 0,
+  doneItems: rowAt(at).totalItems,
+  finishedAt: `${day}T09:00:00.000Z`,
+});
+
 const counts = (projectId: string): ProjectDashboard['projects'][number] => ({
   projectId,
   templateName: null,
@@ -1218,6 +1229,8 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     const view = await visit(
       '/w/acme/projects',
       serving({
+        projectOverview: () =>
+          Promise.resolve({ ...OVERVIEW, rows: [rowAt(0), doneAt(1, daysAgo(1))] }),
         projectEvents: () =>
           Promise.resolve(
             recordedWeek([
@@ -1260,7 +1273,7 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     expect(within(rows).getAllByText(/^Finished \w{3}, /)).toHaveLength(1);
     expect(footOf(view)).toContain('2 items');
 
-    // Under Late only the delivered on-track project leaves the figure and the list alike.
+    // Under Late the delivered project, done now, leaves the figure and the list alike.
     fireEvent.click(legend(view, /^Late/));
     await settle();
     expect(within(sheet).queryByRole('button', { name: /Website redesign/ })).toBeNull();
@@ -1279,6 +1292,8 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     const view = await visit(
       '/w/acme/projects',
       serving({
+        projectOverview: () =>
+          Promise.resolve({ ...OVERVIEW, rows: [doneAt(0, TODAY), doneAt(1, TODAY)] }),
         projectDashboard: () =>
           Promise.resolve({
             ...DASHBOARD,
@@ -1290,6 +1305,37 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     expect(
       figure(view, /^Finished in the last 7 days 1 item and 2 projects/).textContent,
     ).toContain('item, 2 projects');
+  });
+
+  test('a project finished and reopened in the week is not delivered: the figure, This week and Done this month all say none', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                projectId: id(2),
+                kind: 'reopened',
+                fromHealth: 'done',
+                toHealth: 'on_track',
+                cause: 'item_reopened',
+              },
+              {
+                projectId: id(2),
+                occurredAt: `${daysAgo(1)}T09:00:00.000Z`,
+                kind: 'finished',
+                fromHealth: 'on_track',
+                toHealth: 'done',
+                cause: 'items_done',
+              },
+            ]),
+          ),
+      }),
+    );
+    expect(figure(view, /^Finished in the last 7 days 2 items and 0 projects/)).toBeTruthy();
+    expect(part(view, '#w-week').textContent).not.toMatch(/project delivered/);
+    expect(legend(view, /this month 0 projects/)).toBeTruthy();
   });
 
   test('This week’s big figure opens the same list', async () => {

@@ -16,6 +16,7 @@ import {
   type DashRow,
   type Delivered,
   type HealthFilter,
+  isDelivered,
 } from './model';
 
 /** What a line says, as the card counts and the sheet's chips filter it. */
@@ -97,9 +98,11 @@ export const recordedFrom = (
 
 /**
  * The projects the week delivered (dashboard v1.7 §2), one row a project at its newest finish, newest first: what the hero's
- * "Finished, last 7 days", This week's big figure and the Finished list all count, so each says the same number. The changes
- * already keep the Lead and Type filters; a health filter keeps a project whose health now is the one filtered (a project
- * reopened since is no longer done), and an archived one, whose health the overview no longer holds, only with no health filter.
+ * "Finished, last 7 days", This week's big figure, the Finished list and the exports all count, so each says the same number.
+ * A project counts by the one rule "Done this month" counts by (`isDelivered`): it is done now, so one reopened since its finish
+ * is not delivered. An archived one, whose health the overview no longer holds, is judged by its lines: delivered unless a reopen
+ * came after its finish, and only with no health filter. The changes already keep the Lead and Type filters; a health filter
+ * keeps a project whose health now is the one filtered.
  */
 export const deliveredOf = (
   changes: readonly Change[],
@@ -107,15 +110,19 @@ export const deliveredOf = (
   health: HealthFilter | null,
 ): readonly Delivered[] => {
   const known = new Map(rows.map(({ row }) => [row.projectId, row]));
-  const seen = new Set<string>();
+  // Newest first, so a project's first line among its finishes and reopens says where it stands.
+  const judged = new Set<string>();
   return changes.flatMap((change): Delivered[] => {
-    if (change.group !== 'fin' || seen.has(change.project.id)) return [];
-    seen.add(change.project.id);
-    const row = known.get(change.project.id);
+    const projectId = change.project.id;
+    const reopen = change.event.kind === 'reopened';
+    if ((change.group !== 'fin' && !reopen) || judged.has(projectId)) return [];
+    judged.add(projectId);
+    const row = known.get(projectId);
+    if (reopen || (row !== undefined && !isDelivered(row))) return [];
     if (health !== null && (row === undefined || healthGroupOf(row) !== health)) return [];
     return [
       {
-        projectId: change.project.id,
+        projectId,
         name: change.project.name,
         day: change.day,
         dueOn: change.event.toDate,

@@ -1,0 +1,263 @@
+/** The List's rows (`tree-view.tsx`): what a tree or its groups draw, in order, derived from the project's work. */
+import {
+  flattenTree,
+  groupItems,
+  overdueBelow,
+  type ItemTree,
+  type SnapshotItem,
+  type TreeRow,
+} from '@purlay/types';
+import type { Hue } from '../parts/pill';
+import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
+import type { ProjectWork } from './project-views';
+import { lookOf } from './row-parts';
+
+export type Line =
+  | {
+      readonly kind: 'group';
+      readonly key: string;
+      readonly title: string;
+      readonly count: number;
+      readonly hue: Hue;
+      readonly statusId: string | null;
+      /** A person's group draws a person; the heading of items in no stage draws nothing beside its words. */
+      readonly glyph: 'user' | null;
+    }
+  | ({ readonly kind: 'stage' } & TreeRow)
+  | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow)
+  | { readonly kind: 'add'; readonly key: string; readonly stage: SnapshotItem }
+  | { readonly kind: 'add-stage'; readonly key: string }
+  | {
+      readonly kind: 'refusal';
+      readonly key: string;
+      readonly stage: SnapshotItem;
+      readonly words: string;
+      readonly more: string | undefined;
+    };
+
+export const keyOfLine = (line: Line): string =>
+  line.kind === 'item' || line.kind === 'stage' ? line.item.id : line.key;
+
+/** The rows the tree or the groups show, in order: a stage's heading, its items, its add line. */
+export const linesOf = (
+  work: ProjectWork,
+  tree: ItemTree,
+  expanded: ReadonlySet<string>,
+  compare: (a: string, b: string) => number,
+  words: { readonly nobody: string; readonly noStage: string },
+  adding: boolean,
+  me: string,
+): Line[] => {
+  if (work.grouping === null) {
+    const rows = flattenTree(tree, expanded, work.today);
+    const lines: Line[] = [];
+    let stage: SnapshotItem | null = null;
+    // Where the project has stages, the items in none sit under a heading of their own, so they are never read as the last
+    // stage's (G0c UX-H4): one heading for each run of them, counting the run.
+    const staged = tree.roots.some((root) => isContainer(work.project, root));
+    let loose: number | null = null;
+    const closeStage = (): void => {
+      // A closed stage takes nothing new: its add line is drawn only while it is open (G0 M1).
+      if (stage !== null && adding && stage.state === 'open' && expanded.has(stage.id)) {
+        lines.push({ kind: 'add', key: `add:${stage.id}`, stage });
+      }
+      stage = null;
+    };
+    rows.forEach((row, at) => {
+      const container = row.level === 1 && isContainer(work.project, row.item);
+      if (row.level === 1) closeStage();
+      if (row.level === 1 && (container || !staged)) loose = null;
+      if (row.level === 1 && !container && staged) {
+        if (loose === null) {
+          loose = lines.length;
+          lines.push({
+            kind: 'group',
+            key: `group:loose:${row.item.id}`,
+            title: words.noStage,
+            count: 0,
+            hue: 'neutral',
+            statusId: null,
+            glyph: null,
+          });
+        }
+        const heading = lines[loose];
+        if (heading?.kind === 'group') lines[loose] = { ...heading, count: heading.count + 1 };
+      }
+      if (container) {
+        lines.push({ kind: 'stage', ...row });
+        stage = row.item;
+        const refused = work.notes.get(row.item.id);
+        if (refused?.refused === true) {
+          lines.push({
+            kind: 'refusal',
+            key: `refusal:${row.item.id}`,
+            stage: row.item,
+            words: refused.words,
+            more: refused.more,
+          });
+        }
+        return;
+      }
+      const depth = stage === null ? row.level : row.level - 1;
+      const next = rows[at + 1];
+      lines.push({
+        kind: 'item',
+        depth,
+        last: next === undefined || next.level < row.level,
+        ...row,
+      });
+    });
+    closeStage();
+    // The design's Add stage, after the last stage, for one who may add one.
+    if (work.addContainer !== undefined) lines.push({ kind: 'add-stage', key: 'add-stage' });
+    return lines;
+  }
+  const grouping = work.grouping;
+  // The people as a person looks for them: themself first, then everyone by name in the screen's language; nobody last.
+  const people = work.members
+    .map((member) => member.user)
+    .toSorted((a, b) =>
+      a.id === me ? -1 : b.id === me ? 1 : compare(a.displayName, b.displayName),
+    );
+  const order =
+    grouping === 'status'
+      ? work.project.statuses.map((status) => status.id)
+      : grouping === 'assignee'
+        ? people.map((person) => person.id)
+        : tree.roots.map((root) => root.id);
+  // Grouped across levels, a group holds work only: a stage is never a row, nor counted, under a status or a person (G0 M2).
+  // (Grouped by stage, a stage heads its group and is no row there either; its items are found under it through the stages.)
+  const workItems =
+    grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
+  const groups = groupItems(workItems, grouping, {
+    sort: work.sort,
+    compareTitles: compare,
+    order,
+    isStage: (item) => isContainer(work.project, item),
+  });
+  const titleOf = (key: string | null): string => {
+    if (grouping === 'status')
+      return work.project.statuses.find((status) => status.id === key)?.name ?? '';
+    if (grouping === 'assignee')
+      return key === null
+        ? words.nobody
+        : (work.members.find((member) => member.user.id === key)?.user.displayName ?? words.nobody);
+    return key === null ? words.noStage : (tree.byId.get(key)?.title ?? words.noStage);
+  };
+  return groups.flatMap((group): Line[] => [
+    {
+      kind: 'group',
+      key: `group:${group.key ?? 'none'}`,
+      title: titleOf(group.key),
+      count: group.items.length,
+      hue: grouping === 'status' && group.key !== null ? lookOf(work, group.key).hue : 'neutral',
+      statusId: grouping === 'status' ? group.key : null,
+      glyph: grouping === 'status' ? null : 'user',
+    },
+    ...group.items.map((item, index): Line => ({
+      kind: 'item',
+      item,
+      level: 1,
+      depth: 1,
+      last: index === group.items.length - 1,
+      hasChildren: false,
+      expanded: false,
+      overdueBelow: 0,
+    })),
+  ]);
+};
+
+/** What the List's rows were drawn from, kept so the next draw can tell what changed (`useLines`). */
+export interface Drawn {
+  readonly tree: ItemTree;
+  readonly items: readonly SnapshotItem[];
+  readonly expanded: ReadonlySet<string>;
+  readonly shape: readonly unknown[];
+  readonly lines: Line[];
+  readonly index: ReadonlyMap<string, number>;
+}
+
+/** Whether a change of an item leaves it where it was in an ungrouped tree under this sort: its parent and its sort key. */
+const staysPut = (was: SnapshotItem, now: SnapshotItem, sort: ProjectWork['sort']): boolean =>
+  was.id === now.id &&
+  was.parentId === now.parentId &&
+  was.number === now.number &&
+  (sort !== 'due' || was.dueOn === now.dueOn) &&
+  (sort !== 'start' || was.startsOn === now.startsOn) &&
+  (sort !== 'title' || was.title === now.title) &&
+  (sort !== 'remaining' || was.remainingMinutes === now.remainingMinutes);
+
+/**
+ * The rows after a change of a few items that moved nothing (D-369, a status change at 5 000 items): the last rows with those
+ * items swapped into their own rows, and the overdue count of every row above them made again, instead of the whole tree walked
+ * anew. `null` when the change can move rows: an item added, removed or moved, a container changed (its add line comes and
+ * goes), or a grouped List, where a status or a person is the group.
+ */
+export const patchedLines = (
+  drawn: Drawn,
+  tree: ItemTree,
+  items: readonly SnapshotItem[],
+  work: ProjectWork,
+): Line[] | null => {
+  if (work.grouping !== null || items.length !== drawn.items.length) return null;
+  const changed: SnapshotItem[] = [];
+  // The items whose lateness changed: only above those does a row's overdue count move, so a stage of thousands is not
+  // counted again for a status change between two open statuses.
+  const late = (item: SnapshotItem): boolean => isOverdue(item, work.today);
+  const lateChanged = new Set<string>();
+  for (let at = 0; at < items.length; at++) {
+    const item = items[at];
+    const was = drawn.items[at];
+    if (was === item || item === undefined) continue;
+    if (was === undefined || !staysPut(was, item, work.sort) || isContainer(work.project, item))
+      return null;
+    changed.push(item);
+    if (late(was) !== late(item)) lateChanged.add(item.id);
+  }
+  const lines = drawn.lines.slice();
+  const above = new Set<string>();
+  for (const item of changed) {
+    const at = drawn.index.get(item.id);
+    const line = at === undefined ? undefined : lines[at];
+    if (at !== undefined && line?.kind === 'item') lines[at] = { ...line, item };
+    if (!lateChanged.has(item.id)) continue;
+    for (let up = item.parentId; up !== null; up = tree.byId.get(up)?.parentId ?? null)
+      above.add(up);
+  }
+  for (const id of above) {
+    const at = drawn.index.get(id);
+    const line = at === undefined ? undefined : lines[at];
+    if (at === undefined || (line?.kind !== 'item' && line?.kind !== 'stage')) continue;
+    const count = overdueBelow(tree, id, work.today);
+    if (count !== line.overdueBelow) lines[at] = { ...line, overdueBelow: count };
+  }
+  return lines;
+};
+
+/** A stage's numbers from the tree the List draws: every item below it, how many are done, its share done. */
+export const stageCount = (tree: ItemTree, stageId: string): StageProgress => {
+  let total = 0;
+  let done = 0;
+  const walk = (id: string): void => {
+    for (const child of tree.children.get(id) ?? []) {
+      total += 1;
+      if (child.state === 'done') done += 1;
+      walk(child.id);
+    }
+  };
+  walk(stageId);
+  return { total, done, share: total === 0 ? 0 : Math.round((done / total) * 100) };
+};
+
+/**
+ * The tree with its stages in the plan's order whatever the sort (G0 minor 2): Sort orders the items in each stage and the loose
+ * ones at the top, never the stages themselves, which keep the order the project numbered them in, each in a place a stage held.
+ */
+export const inPlanOrder = (tree: ItemTree, isStage: (item: SnapshotItem) => boolean): ItemTree => {
+  const stages = tree.roots.filter(isStage);
+  const planned = stages.toSorted((a, b) => a.number - b.number);
+  if (planned.every((stage, at) => stage === stages[at])) return tree;
+  let next = 0;
+  const roots = tree.roots.map((root) => (isStage(root) ? (planned[next++] ?? root) : root));
+  return { ...tree, roots };
+};

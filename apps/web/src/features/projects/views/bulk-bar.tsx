@@ -1,43 +1,147 @@
-/** The List's bar for the chosen items (`tree-view.tsx`). */
-import { useState } from 'react';
-import type { ProjectStatus } from '@purlay/types';
+/**
+ * The List's bar for the chosen items (`tree-view.tsx`, design §6.34): how many, their status, their assignee, their due date,
+ * where they go, deleting them, letting them go. Each change is one per item, paced to the server's writes (`bulk-changes.ts`),
+ * said once with one Undo; what is refused is listed with its reason, the rest kept. Escape lets the chosen rows go.
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useMemo, useRef, useState } from 'react';
+import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Face } from '../parts/face';
 import { DOT_TEXT, StatusGlyph, hueOfTone } from '../parts/pill';
+import { PlacePicker } from '../parts/place-picker';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
-import { statusOfKey } from '../project-work';
-import type { ItemChange, ProjectWork } from './project-views';
+import {
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuLabel,
+  workMenuContentClasses,
+} from '../parts/work-menu';
+import {
+  allowedParents,
+  branchOf,
+  isContainer,
+  noContainerWords,
+  placesInPlanOrder,
+  stageType,
+  statusOfKey,
+  type Place,
+} from '../project-work';
+import { useBulkChange, type BulkStep } from './bulk-changes';
+import type { ProjectWork, WorkActions } from './project-views';
 
-/** The bar the chosen items share: how many, their status, their assignee, deleting them, letting them go. */
+/** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
+const NOWHERE = '';
+
 export const BulkBar = ({
   work,
-  change,
+  actions,
   selected,
   onClear,
   onDelete,
 }: {
   readonly work: ProjectWork;
-  readonly change: ItemChange;
+  readonly actions: WorkActions;
   readonly selected: ReadonlySet<string>;
   readonly onClear: () => void;
   readonly onDelete: () => void;
 }): React.JSX.Element => {
-  const { t } = useI18n();
-  const items = work.items.filter((item) => selected.has(item.id));
+  const { t, locale } = useI18n();
+  const all = work.allItems ?? work.items;
+  const items = all.filter((item) => selected.has(item.id));
+  const bulk = useBulkChange(work, actions);
   const [statusOpen, setStatusOpen] = useState(false);
   const setStatus = (status: ProjectStatus): void => {
-    for (const item of items) {
-      if (item.statusId !== status.id) {
-        change(item, { statusId: status.id, state: status.category }, { status: status.id });
-      }
-    }
+    void bulk(
+      items,
+      (item): BulkStep =>
+        item.statusId === status.id
+          ? { kind: 'skip' }
+          : {
+              kind: 'change',
+              shown: { statusId: status.id, state: status.category },
+              request: { status: status.id },
+              back: {
+                shown: { statusId: item.statusId, state: item.state },
+                request: { status: item.statusId },
+              },
+            },
+      (count) => t('projects.bulk.moved', { count, status: status.name }),
+    );
+  };
+  const setDue = (day: string | null): void => {
+    void bulk(
+      items,
+      (item): BulkStep =>
+        item.dueOn === day
+          ? { kind: 'skip' }
+          : day !== null && item.startsOn !== null && day < item.startsOn
+            ? { kind: 'refuse', reason: t('projects.bulk.startsAfter') }
+            : {
+                kind: 'change',
+                shown: { dueOn: day },
+                request: { dueOn: day },
+                back: { shown: { dueOn: item.dueOn }, request: { dueOn: item.dueOn } },
+              },
+      (count) =>
+        day === null ? t('projects.bulk.undated', { count }) : t('projects.bulk.dated', { count }),
+    );
+  };
+  const staged = stageType(work.project) !== undefined;
+  const outLabel = staged
+    ? noContainerWords(t, locale, stageType(work.project))
+    : t('projects.panel.parent.none');
+  const [placing, setPlacing] = useState(false);
+  // Every place some chosen item may go, in the plan's order; each item is held to its own rules when it is moved.
+  const places = useMemo((): readonly Place[] => {
+    if (!placing) return [];
+    const may = new Map<string, SnapshotItem>();
+    for (const item of all.filter((each) => selected.has(each.id)))
+      for (const parent of allowedParents(work.project, all, item)) may.set(parent.id, parent);
+    return placesInPlanOrder(work.project, all, [...may.values()]);
+  }, [placing, all, selected, work.project]);
+  const moveUnder = (parentId: string | null): void => {
+    const parent = parentId === null ? null : (all.find((each) => each.id === parentId) ?? null);
+    const placeWords = parent === null ? outLabel : parent.title;
+    void bulk(
+      items,
+      (item): BulkStep => {
+        if (item.parentId === parentId) return { kind: 'skip' };
+        if (isContainer(work.project, item))
+          return { kind: 'refuse', reason: t('projects.bulk.stageStays') };
+        if (parent !== null && !allowedParents(work.project, all, item).includes(parent))
+          return {
+            kind: 'refuse',
+            reason: branchOf(all, item.id).has(parent.id)
+              ? t('projects.bulk.underItself')
+              : parent.state === 'done'
+                ? t('projects.bulk.placeDone')
+                : t('projects.bulk.tooDeep'),
+          };
+        return {
+          kind: 'change',
+          shown: { parentId },
+          request: { parentId },
+          back: { shown: { parentId: item.parentId }, request: { parentId: item.parentId } },
+        };
+      },
+      (count) => t('projects.bulk.movedUnder', { count, place: placeWords }),
+    ).then(() => {
+      if (parentId !== null) actions.revealItem?.current?.(items[0]?.id ?? parentId);
+    });
   };
   return (
     <div
       role="toolbar"
       aria-label={t('projects.list.bulk')}
+      onKeyDown={(event) => {
+        // Escape lets the chosen rows go, from anywhere on the bar but an open menu or picker, which keeps its own.
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        onClear();
+      }}
       className="absolute bottom-6 left-1/2 z-popover flex -translate-x-1/2 animate-rise-in items-center gap-1 rounded-xl bg-table-surface py-1-5 pr-1-5 pl-3-5 whitespace-nowrap shadow-float-edge max-phone:inset-x-0 max-phone:translate-x-0"
     >
       <span className="mr-2 text-control font-semibold tabular-nums">
@@ -96,17 +200,45 @@ export const BulkBar = ({
             checked={items.every((item) => item.assigneeId === member.user.id)}
             mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
             onSelect={() => {
-              for (const item of items) {
-                if (item.assigneeId !== member.user.id) {
-                  change(item, { assigneeId: member.user.id }, { assigneeId: member.user.id });
-                }
-              }
+              void bulk(
+                items,
+                (item): BulkStep =>
+                  item.assigneeId === member.user.id
+                    ? { kind: 'skip' }
+                    : {
+                        kind: 'change',
+                        shown: { assigneeId: member.user.id },
+                        request: { assigneeId: member.user.id },
+                        back: {
+                          shown: { assigneeId: item.assigneeId },
+                          request: { assigneeId: item.assigneeId },
+                        },
+                      },
+                (count) => t('projects.bulk.assigned', { count, name: member.user.displayName }),
+              );
             }}
           >
             {member.user.displayName}
           </WorkMenuChoice>
         ))}
       </WorkMenu>
+      <DuePicker onDue={setDue} />
+      {work.noProject === undefined ? (
+        <PlacePicker
+          label={t('projects.bulk.move')}
+          projectKey={work.project.key}
+          places={places}
+          outLabel={outLabel}
+          value={NOWHERE}
+          onOpenChange={setPlacing}
+          onChange={moveUnder}
+          trigger={
+            <WorkButton tier="ghost" glyph="arrow-right" className="max-phone:hidden">
+              {t('projects.bulk.move')}
+            </WorkButton>
+          }
+        />
+      ) : null}
       <WorkButton tier="quiet" glyph="trash" onClick={onDelete} className="max-phone:hidden">
         {t('projects.list.delete')}
       </WorkButton>
@@ -116,5 +248,79 @@ export const BulkBar = ({
         <span role="status">{t('projects.list.selected', { count: selected.size })}</span>
       </VisuallyHidden>
     </div>
+  );
+};
+
+/**
+ * The bar's Due date: the product's menu card holding the date field the panel uses, Set and No due date (built from drawn
+ * parts; the design draws the button, not what it opens — owner question Q3).
+ */
+const DuePicker = ({
+  onDue,
+}: {
+  readonly onDue: (day: string | null) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  // Read when it is taken: a browser's date field says its value as it pleases while it is typed in.
+  const field = useRef<HTMLInputElement>(null);
+  const take = (chosen: string | null): void => {
+    if (chosen === '') return;
+    onDue(chosen);
+    setOpen(false);
+  };
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <WorkButton tier="ghost" glyph="calendar" className="max-phone:hidden">
+          {t('projects.panel.due')}
+        </WorkButton>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side="top"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={t('projects.panel.due')}
+          className={cn(workMenuContentClasses, 'flex flex-col gap-1 p-2')}
+        >
+          <label className="flex flex-col gap-1">
+            <VisuallyHidden>{t('projects.panel.due')}</VisuallyHidden>
+            <input
+              ref={field}
+              type="date"
+              // The field is what the button asked for: it takes focus when it opens.
+              autoFocus
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                take(event.currentTarget.value);
+              }}
+              className="h-small rounded-md border-hairline border-table-border bg-table-surface px-2 text-control font-normal text-ink outline-none focus:border-accent focus:shadow-input-focus"
+            />
+          </label>
+          <div className="flex items-center justify-end gap-1">
+            <WorkButton
+              tier="ghost"
+              height="small"
+              onClick={() => {
+                take(null);
+              }}
+            >
+              {t('projects.bulk.noDue')}
+            </WorkButton>
+            <WorkButton
+              tier="primary"
+              height="small"
+              onClick={() => {
+                take(field.current?.value ?? '');
+              }}
+            >
+              {t('projects.bulk.setDue')}
+            </WorkButton>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 };

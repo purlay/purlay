@@ -40,7 +40,8 @@ export interface RowContext {
   readonly reduced: boolean;
   readonly me: string;
   readonly inner: { readonly current: Map<string, HTMLElement> };
-  readonly choose: (id: string) => void;
+  /** Chooses a row; with `range` (Shift held), every row from the last one chosen to it. */
+  readonly choose: (id: string, range?: boolean) => void;
   readonly open: (line: Line & { kind: 'item' | 'stage' }, to: boolean) => void;
   readonly measure: () => void;
   readonly copyLink: (item: SnapshotItem) => void;
@@ -141,7 +142,7 @@ export const RowBody = memo(function RowBody({
             aria-label={t('projects.list.select', { title: item.title })}
             onClick={(event) => {
               event.stopPropagation();
-              choose(item.id);
+              choose(item.id, event.shiftKey);
             }}
             className={cn(
               // The box is 16; the press it takes is 26, over the row's own padding (polish v5.2: no target under 24).

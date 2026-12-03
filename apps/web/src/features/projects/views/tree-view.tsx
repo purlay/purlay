@@ -231,13 +231,31 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
   /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
   const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;
-  const choose = (id: string): void => {
+  // The row a range is chosen from: the last one chosen by itself.
+  const anchor = useRef<string | null>(null);
+  /** Chooses a row, or with `range` (Shift) every row between the last one chosen and it, in the List's order. */
+  const choose = (id: string, range = false): void => {
+    const from = anchor.current;
+    const fromAt = from === null ? undefined : lineIndex.get(from);
+    const toAt = lineIndex.get(id);
+    if (range && fromAt !== undefined && toAt !== undefined) {
+      const between = lines
+        .slice(Math.min(fromAt, toAt), Math.max(fromAt, toAt) + 1)
+        .flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
+      setChosen((was) => new Set([...was, ...between]));
+      return;
+    }
+    anchor.current = id;
     setChosen((was) => {
       const next = new Set(was);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
+  /** Every row shown chosen (Ctrl or ⌘ A on a row). */
+  const chooseAll = (): void => {
+    setChosen(new Set(lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : []))));
   };
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
@@ -513,8 +531,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       reduced,
       me: user.id,
       inner: inner,
-      choose: (id): void => {
-        latest.current.choose(id);
+      choose: (id, range): void => {
+        latest.current.choose(id, range);
       },
       open: (line, to): void => {
         latest.current.open(line, to);
@@ -791,7 +809,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     actions.open(item.id);
                   } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
-                    choose(item.id);
+                    choose(item.id, event.shiftKey);
+                  } else if (
+                    event.key.toLowerCase() === 'a' &&
+                    (event.metaKey || event.ctrlKey) &&
+                    !event.altKey &&
+                    work.rights.edit
+                  ) {
+                    event.preventDefault();
+                    chooseAll();
+                  } else if (event.key === 'Escape' && selected.size > 0) {
+                    // The chosen rows go first; a second Escape is the page's again.
+                    event.preventDefault();
+                    setChosen(new Set());
                   } else {
                     // A number sets the row's status, as its menu shows and as a card's does (`keys.ts`).
                     const asked = itemKeyFrom(pressOf(event), 'row');
@@ -831,7 +861,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       {selected.size > 0 && work.rights.edit && (
         <BulkBar
           work={work}
-          change={actions.change}
+          actions={actions}
           selected={selected}
           onClear={() => {
             setChosen(new Set());

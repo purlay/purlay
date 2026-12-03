@@ -1085,6 +1085,13 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 | `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `Space`, `Shift+Space`, `Ctrl/⌘ A`, `Esc` | A List row | Choose it, choose the rows from the last one chosen, choose every row shown, let them go |
+| `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there. Also **Move up** / **Move down** in the item menu |
+
+**Order and filters of a project's List**: *Manual order* is the default sort (absent from the address), then Due, Priority
+(urgent first, none last, ties in manual order), Start, Title and Created; the Board's columns follow the List's sort. Filter
+offers Assigned to me, Overdue and **Hide finished** (`done=hide`); More filters' clauses live in the address (`status=`,
+`assignee=`, `priority=`, `type=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is
+dropped and said. A search or a filter shows what it finds inside folded stages and parents.
 
 `T` is kept for the timer (G3) and binds nothing yet. **What a change says**: a status, a stage move, a bulk change, Follow and a
 new item are each said in the Projects toast once the server took them, with Undo (or Open for a new item); a refusal is said in

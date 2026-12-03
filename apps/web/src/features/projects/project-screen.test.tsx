@@ -639,6 +639,31 @@ describe('the List', () => {
     await leave(world);
   });
 
+  test('the bar’s status menu takes a status’s number key, as a row’s does, and closes', async () => {
+    const world = await open();
+    await person().click(
+      within(rowOf(world, 'Raf montajı')).getByRole('checkbox', { name: 'Select Raf montajı' }),
+    );
+    await person().click(
+      within(rowOf(world, 'Kira sözleşmesi')).getByRole('checkbox', {
+        name: 'Select Kira sözleşmesi',
+      }),
+    );
+    const bar = within(world.view.getByRole('toolbar', { name: 'Selected items' }));
+    await person().click(bar.getByRole('button', { name: 'Status' }));
+    await world.view.findByRole('menuitemradio', { name: /In progress/ });
+    await person().keyboard('2');
+    await settle();
+    expect(world.updated.map((each) => [each.itemId, each.request.status]).toSorted()).toEqual(
+      [
+        [id(3), DOING],
+        [id(6), DOING],
+      ].toSorted(),
+    );
+    expect(world.view.queryByRole('menu', { name: 'Status' })).toBeNull();
+    await leave(world);
+  });
+
   test('Clear selection lets the chosen rows go', async () => {
     const world = await open();
     await person().click(

@@ -1,4 +1,6 @@
 /** The List's bar for the chosen items (`tree-view.tsx`). */
+import { useState } from 'react';
+import type { ProjectStatus } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Face } from '../parts/face';
@@ -23,6 +25,14 @@ export const BulkBar = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const items = work.items.filter((item) => selected.has(item.id));
+  const [statusOpen, setStatusOpen] = useState(false);
+  const setStatus = (status: ProjectStatus): void => {
+    for (const item of items) {
+      if (item.statusId !== status.id) {
+        change(item, { statusId: status.id, state: status.category }, { status: status.id });
+      }
+    }
+  };
   return (
     <div
       role="toolbar"
@@ -34,7 +44,19 @@ export const BulkBar = ({
       </span>
       <WorkMenu
         side="top"
+        open={statusOpen}
+        onOpenChange={setStatusOpen}
         label={t('projects.work.status')}
+        onKeyDown={(event) => {
+          // A status's number chooses it, as the menu shows beside each and as a row's menu does (`row-parts.tsx`).
+          const status = /^[1-9]$/.test(event.key)
+            ? work.project.statuses[Number(event.key) - 1]
+            : undefined;
+          if (status === undefined) return;
+          event.preventDefault();
+          setStatus(status);
+          setStatusOpen(false);
+        }}
         trigger={
           <WorkButton tier="ghost" glyph="task">
             {t('projects.list.column.status')}
@@ -53,15 +75,7 @@ export const BulkBar = ({
               </span>
             }
             onSelect={() => {
-              for (const item of items) {
-                if (item.statusId !== status.id) {
-                  change(
-                    item,
-                    { statusId: status.id, state: status.category },
-                    { status: status.id },
-                  );
-                }
-              }
+              setStatus(status);
             }}
           >
             {status.name}

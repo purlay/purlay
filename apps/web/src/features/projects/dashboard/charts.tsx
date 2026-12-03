@@ -26,6 +26,7 @@ import {
   type TrendWeeks,
   PACE_WEEKS,
   TREND_WEEKS,
+  isFiltered,
 } from './model';
 import { CountUp, Glyph, Icon, LocalError, Widget, WidgetHead, useDashboard, dd } from './parts';
 import { WorkButton } from '../parts/work-button';
@@ -675,7 +676,14 @@ const Timeline = ({ range }: { readonly range: DueRange }): React.JSX.Element =>
         sub={t('projects.dashboard.due.sub', { dates: events.length, count: lanes.length })}
       />
       {events.length === 0 ? (
-        <p data-d="w-foot flush">{t('projects.dashboard.due.none', { count: range })}</p>
+        <p data-d="w-foot flush">
+          {t(
+            isFiltered(filters) ? 'projects.dashboard.due.none' : 'projects.dashboard.due.noneAll',
+            {
+              count: range,
+            },
+          )}
+        </p>
       ) : (
         <>
           <div
@@ -958,7 +966,13 @@ const Heat = ({
       {empty ? (
         <div data-d="nodata">
           <WorkGlyph name="calendar" size="md" />
-          <span>{t('projects.dashboard.heat.empty')}</span>
+          <span>
+            {t(
+              isFiltered(filters)
+                ? 'projects.dashboard.heat.empty'
+                : 'projects.dashboard.heat.emptyAll',
+            )}
+          </span>
         </div>
       ) : (
         <>
@@ -1074,7 +1088,7 @@ export const HeatTiles = (): React.JSX.Element | null => {
     <section id="w-tiles" data-d="w heat-tiles" aria-label={t('projects.dashboard.heat.tiles')}>
       <button
         type="button"
-        data-d="heat-tile od"
+        data-d={dd('heat-tile', overdue > 0 && 'od')}
         onClick={(event) => {
           openDrill({ kind: 'overdue' }, overdue, event.currentTarget);
         }}
@@ -1088,7 +1102,7 @@ export const HeatTiles = (): React.JSX.Element | null => {
       </button>
       <button
         type="button"
-        data-d="heat-tile nd"
+        data-d={dd('heat-tile', undated > 0 && 'nd')}
         onClick={(event) => {
           openDrill({ kind: 'no_due' }, undated, event.currentTarget);
         }}

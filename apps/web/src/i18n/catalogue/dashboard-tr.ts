@@ -108,8 +108,8 @@ export const dashboardTr: Words = {
   'projects.dashboard.week.noOverdue': 'Kimsenin gecikmiş işi yok.',
   'projects.dashboard.week.personAria': { other: '{name}: {count} gecikmiş. Göster' },
   'projects.dashboard.week.next': 'Sırada ne var',
-  'projects.dashboard.week.inWeek': { other: '7 günde {count}' },
-  'projects.dashboard.week.noNext': 'Önümüzdeki 14 günde tarih yok.',
+  'projects.dashboard.week.inWeek': { other: '7 günde {count} tarih' },
+  'projects.dashboard.week.noNext': 'Önümüzdeki 14 günde aşama ya da proje tarihi yok.',
   'projects.dashboard.move.late': 'Gecikmeye düştü',
   'projects.dashboard.move.done': 'Bitti',
   'projects.dashboard.att.title': 'Dikkat isteyenler',
@@ -125,6 +125,8 @@ export const dashboardTr: Words = {
   'projects.dashboard.att.seeAll': 'Tümünü tabloda gör',
   'projects.dashboard.att.calmTitle': 'Geciken ya da riskte proje yok',
   'projects.dashboard.att.calmBody': 'Buradaki her proje yolunda.',
+  'projects.dashboard.att.calmNoWork':
+    'Henüz işi olmayan bir proje, işleri olunca gidişat kazanır.',
   'projects.dashboard.att.calmFilteredBody':
     'Bu liste karar bekleyenleri tutar: gecikmiş ve riskteki projeler. Gerisi için tabloyu açın.',
   'projects.dashboard.fig.late': 'gün gecikti',
@@ -191,6 +193,9 @@ export const dashboardTr: Words = {
   'projects.dashboard.due.none': {
     other: 'Bu filtrelerde önümüzdeki {count} günde aşama ya da proje tarihi yok.',
   },
+  'projects.dashboard.due.noneAll': {
+    other: 'Önümüzdeki {count} günde aşama ya da proje tarihi yok.',
+  },
   'projects.dashboard.due.label': 'Günlere göre aşama ve proje tarihleri',
   'projects.dashboard.due.project': 'Proje',
   'projects.dashboard.due.projectDue': 'Proje son tarihi',
@@ -247,11 +252,13 @@ export const dashboardTr: Words = {
   'projects.dashboard.drill.status': '{status}: açık işler',
   'projects.dashboard.drill.due': 'Son günü {date}',
   'projects.dashboard.drill.countSub': { other: '{projects} projede {count} iş' },
+  'projects.dashboard.drill.countSubOne': { other: '1 projede {count} iş' },
   'projects.dashboard.drill.close': 'Listeyi kapat',
   'projects.dashboard.drill.byProject': 'Projeye göre süz',
   'projects.dashboard.drill.loading': 'Liste yükleniyor',
   'projects.dashboard.drill.error': 'Liste yüklenemedi.',
   'projects.dashboard.drill.empty': 'Bu filtrelerde bir şey yok.',
+  'projects.dashboard.drill.emptyAll': 'Burada bir şey yok.',
   'projects.dashboard.drill.windowed': 'kaydırdıkça çizilir',
   'projects.dashboard.drill.table': 'Tabloda aç',
   'projects.dashboard.export.button': 'Dışa aktar',
@@ -266,6 +273,7 @@ export const dashboardTr: Words = {
     'Geçen haftadan bu yana gidişatı göstermek için günlük kayıt gerekir; bu henüz tutulmuyor.',
   'projects.dashboard.review.emptyTitle': 'Bu hafta değerlendirilecek bir şey yok',
   'projects.dashboard.review.emptyBody': 'Bu filtrelerde gecikmiş ya da riskte proje yok.',
+  'projects.dashboard.review.emptyBodyAll': 'Gecikmiş ya da riskte proje yok.',
   // v1.6 (onaylı 2026-12-03): ilk ekran genel bakıştır.
   'projects.dashboard.head.count': { other: '{count} etkin proje' },
   'projects.dashboard.head.countOf': '{all} etkin projeden {shown}',
@@ -291,6 +299,8 @@ export const dashboardTr: Words = {
   'projects.dashboard.hero.finShort': '7 günde biten',
   'projects.dashboard.hero.finAria': { other: 'Son 7 günde biten {count}. Bu haftaya git' },
   'projects.dashboard.hero.units': 'iş',
+  'projects.dashboard.hero.unit': 'iş',
+  'projects.dashboard.hero.unitProject': 'iş, 1 proje',
   'projects.dashboard.hero.unitsProjects': { other: 'iş, {count} proje' },
   'projects.dashboard.hero.failed': 'Yüklenemedi',
   'projects.dashboard.hero.noHistory':
@@ -303,6 +313,8 @@ export const dashboardTr: Words = {
   'projects.dashboard.att.worst': { other: 'En kötü {count} projeyi göster' },
   'projects.dashboard.att.notListed':
     '{on} yolunda, {none} henüz işi olmayan ve {done} biten proje listede yok.',
+  'projects.dashboard.att.notListedAlso':
+    '{other} {health}, {on} yolunda, {none} henüz işi olmayan ve {done} biten proje listede yok.',
   'projects.dashboard.att.inTable': '{health} projeler tabloda',
   'projects.dashboard.att.openTable': 'Tabloyu aç',
   'projects.dashboard.att.nextDate': 'Sıradaki tarih {date}, {label}.',
@@ -346,6 +358,7 @@ export const dashboardTr: Words = {
     'Henüz yeterli geçmiş yok. Çizgi, iki farklı haftada iş bitince başlar.',
   'projects.dashboard.heat.scale': 'Tonlar bu aralığın en yoğun gününe göre',
   'projects.dashboard.heat.empty': 'Bu filtrelerde önümüzdeki 6 haftada son günü gelen iş yok.',
+  'projects.dashboard.heat.emptyAll': 'Önümüzdeki 6 haftada son günü gelen iş yok.',
   'projects.dashboard.heat.keys': 'Ok tuşları günler arasında gezer',
   'projects.dashboard.heat.tiles': 'Gecikmiş ve tarihsiz işler',
   'projects.dashboard.stage.focus': 'Önce geciken ve riskteki projeler',
@@ -356,6 +369,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.stage.showFocus': 'Yalnız geciken ve riskteki',
   'projects.dashboard.stage.withoutStages': { other: '{count} projenin henüz aşaması yok:' },
   'projects.dashboard.stage.noneMatch': 'Bu filtrelerde aşamalı proje yok.',
+  'projects.dashboard.stage.noneAll': 'Henüz aşamalı proje yok.',
   'projects.dashboard.stage.place': '{of} aşamadan {at}.',
   'projects.dashboard.stage.wasDue': '{date} bitmeliydi',
   'projects.dashboard.stage.dueOn': 'son günü {date}',

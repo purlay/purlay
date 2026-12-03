@@ -91,6 +91,10 @@ export const scoped = (rows: readonly DashRow[], filters: DashboardFilters): rea
   );
 
 /** And the health filter: what every other widget reads. */
+/** Whether any filter is on: a sentence about "these filters" is only true then. */
+export const isFiltered = (filters: DashboardFilters): boolean =>
+  filters.health !== null || filters.lead !== null || filters.type !== null;
+
 export const narrowed = (rows: readonly DashRow[], filters: DashboardFilters): readonly DashRow[] =>
   scoped(rows, filters).filter(
     ({ row }) => filters.health === null || groupOf(row) === filters.health,

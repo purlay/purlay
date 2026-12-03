@@ -79,6 +79,13 @@ const ROWS: ProjectOverview['rows'] = [
   },
 ];
 
+/** A row of the overview the tests start from, by its place: the fixture is fixed, so it is there. */
+const rowAt = (at: number): ProjectOverview['rows'][number] => {
+  const found = ROWS[at];
+  if (found === undefined) throw new Error(`no row ${String(at)}`);
+  return found;
+};
+
 const counts = (projectId: string): ProjectDashboard['projects'][number] => ({
   projectId,
   templateName: null,
@@ -454,6 +461,81 @@ describe('the dashboard', () => {
     const view = await visit('/w/acme/projects?health=on_track');
     expect(figure(view, /^Overdue items 0/)).toBeTruthy();
     expect(within(part(view, '#w-week')).getByText('0 items')).toBeTruthy();
+  });
+
+  test('a project with no work yet: nothing claims it is on track, a zero is never in an alarm colour, nothing names a filter', async () => {
+    const empty: ProjectOverview['rows'][number] = {
+      ...rowAt(1),
+      projectId: id(3),
+      name: 'Boş proje',
+      openItems: 0,
+      totalItems: 0,
+      doneItems: 0,
+    };
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectOverview: () =>
+          Promise.resolve({ rows: [empty], noProjectCount: 0, myOpenCount: 0 }),
+        projectDashboard: () => Promise.resolve({ ...DASHBOARD, projects: [counts(id(3))] }),
+      }),
+    );
+    const attention = part(view, '#w-att');
+    expect(attention.textContent).not.toContain('Every project here is on track');
+    expect(attention.textContent).toContain('gets its health once it has items');
+    expect(figure(view, /^Overdue items 0/).dataset['d']?.split(' ')).not.toContain('od');
+    for (const tile of view.container.querySelectorAll<HTMLElement>('[data-d~="heat-tile"]'))
+      expect(tile.dataset['d']?.split(' ').some((word) => word === 'od' || word === 'nd')).toBe(
+        false,
+      );
+    expect(view.container.textContent).not.toContain('these filters');
+    expect(part(view, '#w-heat').textContent).toContain('Nothing is due in the next 6 weeks.');
+  });
+
+  test('one item is an item; the dates of This week say they are dates', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [
+              {
+                ...counts(id(1)),
+                finished: [{ day: TODAY, count: 1 }],
+                due: [{ day: TODAY, count: 1 }],
+              },
+              counts(id(2)),
+            ],
+          }),
+      }),
+    );
+    expect(figure(view, /^Due in the next 7 days 1/).textContent).toMatch(/1item$/);
+    expect(part(view, '#w-heat').textContent).toContain('1 item');
+    expect(part(view, '#w-heat').textContent).not.toContain('1 items');
+    expect(part(view, '#w-week').textContent).toMatch(/dates? in 7 days|No stage or project dates/);
+  });
+
+  test('under Late only, the footnote names the at-risk projects the filter hides too', async () => {
+    const risky: ProjectOverview['rows'][number] = {
+      ...rowAt(0),
+      projectId: id(4),
+      name: 'Kargo',
+      health: 'at_risk',
+      reason: { code: 'items_overdue', count: 1, date: daysAgo(1), title: null },
+    };
+    const view = await visit(
+      '/w/acme/projects?health=late',
+      serving({
+        projectOverview: () =>
+          Promise.resolve({ rows: [...ROWS, risky], noProjectCount: 0, myOpenCount: 0 }),
+        projectDashboard: () =>
+          Promise.resolve({ ...DASHBOARD, projects: [...DASHBOARD.projects, counts(id(4))] }),
+      }),
+    );
+    expect(part(view, '#w-att [data-d~="att-more"]').textContent).toContain(
+      '1 at risk, 1 on track, 0 with no work yet and 0 done are not listed.',
+    );
   });
 
   test('both answers are read again when the window comes back into focus', async () => {

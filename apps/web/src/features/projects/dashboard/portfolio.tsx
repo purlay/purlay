@@ -25,6 +25,7 @@ import {
   type DashRow,
   type HealthMove,
   type StageSegment,
+  isFiltered,
 } from './model';
 import {
   CountUp,
@@ -210,6 +211,16 @@ export const NeedsAttention = ({
     const group = groupOf(row);
     if (group === 'on_track' || group === 'empty' || group === 'done') counts[group] += 1;
   }
+  // Late only hides the at-risk projects too, and At risk only the late ones: the line names them with the rest.
+  const otherNeed: 'late' | 'at_risk' | null =
+    filters.health === 'late' ? 'at_risk' : filters.health === 'at_risk' ? 'late' : null;
+  const hiddenByFilter =
+    otherNeed === null
+      ? null
+      : {
+          health: otherNeed,
+          count: scoped(rows, filters).filter(({ row }) => row.health === otherNeed).length,
+        };
   const calmFilter =
     filters.health === 'on_track' || filters.health === 'done' || filters.health === 'empty'
       ? filters.health
@@ -247,7 +258,9 @@ export const NeedsAttention = ({
               {calmFilter !== null
                 ? t('projects.dashboard.att.calmFilteredBody')
                 : nextDate?.dueOn == null
-                  ? t('projects.dashboard.att.calmBody')
+                  ? counts.empty > 0
+                    ? t('projects.dashboard.att.calmNoWork')
+                    : t('projects.dashboard.att.calmBody')
                   : t('projects.dashboard.att.nextDate', {
                       label: nextDate.name,
                       date: shortDay(locale, nextDate.dueOn),
@@ -301,11 +314,19 @@ export const NeedsAttention = ({
       <div data-d="att-more">
         <Icon name="info" />
         <span>
-          {t('projects.dashboard.att.notListed', {
-            on: format.number(counts.on_track),
-            none: format.number(counts.empty),
-            done: format.number(counts.done),
-          })}
+          {hiddenByFilter === null
+            ? t('projects.dashboard.att.notListed', {
+                on: format.number(counts.on_track),
+                none: format.number(counts.empty),
+                done: format.number(counts.done),
+              })
+            : t('projects.dashboard.att.notListedAlso', {
+                other: format.number(hiddenByFilter.count),
+                health: healthWord(t, hiddenByFilter.health).toLocaleLowerCase(locale),
+                on: format.number(counts.on_track),
+                none: format.number(counts.empty),
+                done: format.number(counts.done),
+              })}
         </span>
         <button
           type="button"
@@ -500,7 +521,13 @@ export const StageProgress = (): React.JSX.Element => {
         </span>
       </div>
       {shown.length === 0 ? (
-        <p data-d="w-foot flush">{t('projects.dashboard.stage.noneMatch')}</p>
+        <p data-d="w-foot flush">
+          {t(
+            isFiltered(filters)
+              ? 'projects.dashboard.stage.noneMatch'
+              : 'projects.dashboard.stage.noneAll',
+          )}
+        </p>
       ) : (
         <div data-d="sp">
           {shown.map((item, rowIndex) => {

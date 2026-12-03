@@ -11,7 +11,7 @@ import { shortDay, daysFrom } from '../health-words';
 import { Face } from '../parts/face';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { Glyph, useDashboard, dd } from './parts';
-import { drillByProject, narrowed } from './model';
+import { drillByProject, isFiltered, narrowed } from './model';
 import { drillKey, useDashboardItems, type Drill } from './queries';
 import { weekdayDay } from './days';
 
@@ -130,10 +130,12 @@ export const DrillSheet = ({
         return t('projects.dashboard.drill.noDueSub');
       case 'status':
       case 'due':
-        return t('projects.dashboard.drill.countSub', {
-          count: open.count,
-          projects: byProject.length,
-        });
+        return byProject.length === 1
+          ? t('projects.dashboard.drill.countSubOne', { count: open.count })
+          : t('projects.dashboard.drill.countSub', {
+              count: open.count,
+              projects: byProject.length,
+            });
     }
   })();
 
@@ -229,7 +231,13 @@ export const DrillSheet = ({
             // A project's rows may all be on pages not read yet: they are being read, not missing.
             <div data-d="drill-empty">{t('projects.dashboard.drill.loading')}</div>
           ) : items.length === 0 ? (
-            <div data-d="drill-empty">{t('projects.dashboard.drill.empty')}</div>
+            <div data-d="drill-empty">
+              {t(
+                isFiltered(filters)
+                  ? 'projects.dashboard.drill.empty'
+                  : 'projects.dashboard.drill.emptyAll',
+              )}
+            </div>
           ) : (
             <div data-d="spacer-v" style={{ height: items.length * ROW_HEIGHT }}>
               {items.slice(from, to).map((item, offset) => {

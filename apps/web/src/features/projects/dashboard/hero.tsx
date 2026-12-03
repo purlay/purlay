@@ -136,7 +136,7 @@ export const PortfolioHero = (): React.JSX.Element => {
     <>
       <button
         type="button"
-        data-d="hfig od"
+        data-d={dd('hfig', overdue > 0 && 'od')}
         aria-label={t('projects.dashboard.hero.overdueAria', {
           count: overdue,
           projects: t('projects.dashboard.hero.overdueIn', { count: overdueProjects }),
@@ -169,7 +169,9 @@ export const PortfolioHero = (): React.JSX.Element => {
         <span data-d="v">
           <CountUp value={due} roll />
         </span>
-        <span data-d="s">{t('projects.dashboard.hero.units')}</span>
+        <span data-d="s">
+          {t(due === 1 ? 'projects.dashboard.hero.unit' : 'projects.dashboard.hero.units')}
+        </span>
         <span data-d="go">
           <Icon name="chevron-right" />
         </span>
@@ -191,8 +193,10 @@ export const PortfolioHero = (): React.JSX.Element => {
         </span>
         <span data-d="s">
           {finishedProjects === 0
-            ? t('projects.dashboard.hero.units')
-            : t('projects.dashboard.hero.unitsProjects', { count: finishedProjects })}
+            ? t(finished === 1 ? 'projects.dashboard.hero.unit' : 'projects.dashboard.hero.units')
+            : finished === 1
+              ? t('projects.dashboard.hero.unitProject')
+              : t('projects.dashboard.hero.unitsProjects', { count: finishedProjects })}
         </span>
         <span data-d="go">
           <Icon name="chevron-right" />

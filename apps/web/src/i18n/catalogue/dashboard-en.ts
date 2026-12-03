@@ -102,8 +102,11 @@ export const dashboardEn = {
   'projects.dashboard.week.noOverdue': 'Nobody has an overdue item.',
   'projects.dashboard.week.personAria': { other: '{name}: {count} overdue. Show them' },
   'projects.dashboard.week.next': 'What is due next',
-  'projects.dashboard.week.inWeek': { other: '{count} in 7 days' },
-  'projects.dashboard.week.noNext': 'No dates in the next 14 days.',
+  'projects.dashboard.week.inWeek': {
+    one: '{count} date in 7 days',
+    other: '{count} dates in 7 days',
+  },
+  'projects.dashboard.week.noNext': 'No stage or project dates in the next 14 days.',
   'projects.dashboard.move.late': 'Became late',
   'projects.dashboard.move.done': 'Finished',
   'projects.dashboard.att.title': 'Needs attention',
@@ -119,6 +122,8 @@ export const dashboardEn = {
   'projects.dashboard.att.seeAll': 'See all in the table',
   'projects.dashboard.att.calmTitle': 'Nothing is late or at risk',
   'projects.dashboard.att.calmBody': 'Every project here is on track.',
+  'projects.dashboard.att.calmNoWork':
+    'A project with no work yet gets its health once it has items.',
   'projects.dashboard.att.calmFilteredBody':
     'This list holds what needs a decision: late and at-risk projects. Open the table to see the rest.',
   'projects.dashboard.fig.late': 'days late',
@@ -193,6 +198,9 @@ export const dashboardEn = {
   'projects.dashboard.due.none': {
     other: 'No stage or project dates in the next {count} days for these filters.',
   },
+  'projects.dashboard.due.noneAll': {
+    other: 'No stage or project dates in the next {count} days.',
+  },
   'projects.dashboard.due.label': 'Stage and project dates by day',
   'projects.dashboard.due.project': 'Project',
   'projects.dashboard.due.projectDue': 'Project due',
@@ -204,7 +212,10 @@ export const dashboardEn = {
   'projects.dashboard.due.legendProject': 'Project due date',
   'projects.dashboard.due.weekends': 'Weekends shaded',
   'projects.dashboard.heat.title': 'Items due, next 6 weeks',
-  'projects.dashboard.heat.busiest': { other: 'Busiest: {date}, {count} items' },
+  'projects.dashboard.heat.busiest': {
+    one: 'Busiest: {date}, {count} item',
+    other: 'Busiest: {date}, {count} items',
+  },
   'projects.dashboard.heat.label': 'Items due per day from today to {date}',
   'projects.dashboard.heat.due': { one: '{count} item due', other: '{count} items due' },
   'projects.dashboard.heat.key': 'Weekends hatched, today outlined',
@@ -252,11 +263,16 @@ export const dashboardEn = {
   'projects.dashboard.drill.status': '{status}: open items',
   'projects.dashboard.drill.due': 'Due {date}',
   'projects.dashboard.drill.countSub': { other: '{count} items across {projects} projects' },
+  'projects.dashboard.drill.countSubOne': {
+    one: '{count} item in 1 project',
+    other: '{count} items in 1 project',
+  },
   'projects.dashboard.drill.close': 'Close list',
   'projects.dashboard.drill.byProject': 'Filter by project',
   'projects.dashboard.drill.loading': 'Loading the list',
   'projects.dashboard.drill.error': 'The list could not be loaded.',
   'projects.dashboard.drill.empty': 'Nothing here for these filters.',
+  'projects.dashboard.drill.emptyAll': 'Nothing here.',
   'projects.dashboard.drill.windowed': 'drawn as you scroll',
   'projects.dashboard.drill.table': 'Open in the table',
   'projects.dashboard.export.button': 'Export',
@@ -271,6 +287,7 @@ export const dashboardEn = {
     'How it went since last week needs a daily record, which is not kept yet.',
   'projects.dashboard.review.emptyTitle': 'Nothing to review this week',
   'projects.dashboard.review.emptyBody': 'No project is late or at risk for these filters.',
+  'projects.dashboard.review.emptyBodyAll': 'No project is late or at risk.',
   // v1.6 (approved 2026-12-03): the first screen is the overview.
   'projects.dashboard.head.count': {
     one: '{count} active project',
@@ -303,6 +320,8 @@ export const dashboardEn = {
     other: 'Finished in the last 7 days {count}. Go to This week',
   },
   'projects.dashboard.hero.units': 'items',
+  'projects.dashboard.hero.unit': 'item',
+  'projects.dashboard.hero.unitProject': 'item, 1 project',
   'projects.dashboard.hero.unitsProjects': {
     one: 'items, {count} project',
     other: 'items, {count} projects',
@@ -318,6 +337,8 @@ export const dashboardEn = {
   'projects.dashboard.att.worst': { other: 'Show the worst {count}' },
   'projects.dashboard.att.notListed':
     '{on} on track, {none} with no work yet and {done} done are not listed.',
+  'projects.dashboard.att.notListedAlso':
+    '{other} {health}, {on} on track, {none} with no work yet and {done} done are not listed.',
   'projects.dashboard.att.inTable': '{health} projects are in the table',
   'projects.dashboard.att.openTable': 'Open the table',
   'projects.dashboard.att.nextDate': 'The next date is {label} on {date}.',
@@ -372,6 +393,7 @@ export const dashboardEn = {
     'Not enough history yet. The line starts once items have been finished in two different weeks.',
   'projects.dashboard.heat.scale': 'Shades scale to this window’s busiest day',
   'projects.dashboard.heat.empty': 'Nothing is due in the next 6 weeks for these filters.',
+  'projects.dashboard.heat.emptyAll': 'Nothing is due in the next 6 weeks.',
   'projects.dashboard.heat.keys': 'Arrow keys move between days',
   'projects.dashboard.heat.tiles': 'Overdue and undated items',
   'projects.dashboard.stage.focus': 'Late and at-risk projects first',
@@ -386,6 +408,7 @@ export const dashboardEn = {
     other: '{count} projects have no stages yet:',
   },
   'projects.dashboard.stage.noneMatch': 'No project with stages matches these filters.',
+  'projects.dashboard.stage.noneAll': 'No project has stages yet.',
   'projects.dashboard.stage.place': 'Stage {at} of {of}',
   'projects.dashboard.stage.wasDue': 'was due {date}',
   'projects.dashboard.stage.dueOn': 'due {date}',

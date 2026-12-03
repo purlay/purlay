@@ -10,7 +10,15 @@ import { HealthPill } from '../parts/health-pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { useExport } from './export-dialog';
-import { finishedSince, healthMoves, healthRing, kpis, narrowed, scoped } from './model';
+import {
+  finishedSince,
+  healthMoves,
+  healthRing,
+  isFiltered,
+  kpis,
+  narrowed,
+  scoped,
+} from './model';
 import { Changes, Figure, StartWith } from './portfolio';
 import { DueTimeline } from './charts';
 import { Glyph, Icon, useDashboard, dd } from './parts';
@@ -60,7 +68,7 @@ const Summary = (): React.JSX.Element => {
               <b>{format.number(newlyLate)}</b>
               {t('projects.dashboard.review.newlyLate')}
             </span>
-            <span data-d="od">
+            <span data-d={dd(overdue > 0 && 'od')}>
               <b>{format.number(overdue)}</b>
               {t('projects.dashboard.review.itemsOverdue')}
             </span>
@@ -140,7 +148,13 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
             </span>
             <div>
               <h2>{t('projects.dashboard.review.emptyTitle')}</h2>
-              <p>{t('projects.dashboard.review.emptyBody')}</p>
+              <p>
+                {t(
+                  isFiltered(filters)
+                    ? 'projects.dashboard.review.emptyBody'
+                    : 'projects.dashboard.review.emptyBodyAll',
+                )}
+              </p>
             </div>
           </div>
         </div>

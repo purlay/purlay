@@ -10,7 +10,6 @@
  * A filter (lead, type, health) narrows the projects first; every widget then reads the same projects.
  */
 import {
-  AT_RISK_WINDOW_DAYS,
   addDays,
   mondayOf,
   type DashboardProject,
@@ -305,8 +304,11 @@ export interface Delivered {
   readonly leadId: string | null;
 }
 
-/** The days after its due date a project finished on `day`; `null` on time, early or with no due date. */
-const lateBy = (dueOn: string | null, day: string): number | null => {
+/**
+ * The days after its due date a project finished on `day` (the reader's day): `null` on time, early or with no due date. The one
+ * count the lists, What changed and the exports all say.
+ */
+export const daysLateOf = (dueOn: string | null, day: string): number | null => {
   if (dueOn === null) return null;
   const late = daysFrom(dueOn, day);
   return late > 0 ? late : null;
@@ -343,7 +345,7 @@ export const deliveredThisMonth = (
           name: row.name,
           day,
           dueOn: row.dueOn,
-          lateDays: lateBy(row.dueOn, day),
+          lateDays: daysLateOf(row.dueOn, day),
           items: row.totalItems,
           leadId: row.leadId,
         },
@@ -666,86 +668,6 @@ export const dueEvents = (
     (a, b) => Number(b.overdue) - Number(a.overdue) || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0),
   );
 };
-
-type MoveKind = 'late' | 'at_risk' | 'done';
-
-/**
- * How many days after its due date a project finished, for a finish move (its day is the finish day as the reader's zone has
- * it); `null` for any other move, a finish on time or early, or a project with no due date. Screen and export both say it.
- */
-export const daysFinishedLate = (row: OverviewRow, move: HealthMove): number | null => {
-  if (move.kind !== 'done' || row.dueOn === null) return null;
-  const late = daysFrom(row.dueOn, move.day);
-  return late > 0 ? late : null;
-};
-
-export interface HealthMove {
-  readonly projectId: string;
-  readonly kind: MoveKind;
-  /**
-   * The day it happened: the day after the date that made it late; for at risk the day after its oldest overdue item's date,
-   * or the day its stage or project came within the at-risk window; the day it finished.
-   */
-  readonly day: string;
-}
-
-/** The day a project's at-risk reason began, from its dates alone; `null` when the reason is not one dates can date. */
-const riskSince = (row: OverviewRow, today: string): string | null => {
-  const reason = row.reason;
-  if (reason?.code === 'items_overdue') return addDays(reason.date, 1);
-  if (reason?.code === 'stage_due_soon' || reason?.code === 'project_due_soon')
-    return addDays(today, reason.days - AT_RISK_WINDOW_DAYS);
-  return null;
-};
-
-/**
- * The day a project first held work, when its counts can tell: every task it has now was made within the history they hold,
- * so the first of those days is when its first task was made. `null` when older work is beyond that history (or no counts).
- * A move is never dated before it: a project made on Dec 3 with an item due Nov 28 became at risk on Dec 3, not Nov 29.
- */
-const workSince = (row: OverviewRow, counts: DashboardProject): string | null => {
-  const first = counts.created[0];
-  if (first === undefined) return null;
-  return sum(counts.created, (each) => each.count) >= row.totalItems ? first.day : null;
-};
-
-const latest = (day: string, floor: string | null): string =>
-  floor !== null && floor > day ? floor : day;
-
-/**
- * What changed this week that the dates can show (G0b: no daily snapshot): projects that became late since `since` (the date
- * that made them late is within the week), that became at risk since (spec v1.6: the reason's own date says when), and
- * projects finished since `since`. Moves back to On track need history.
- */
-export const healthMoves = (
-  rows: readonly DashRow[],
-  today: string,
-  since: string,
-  dayOf: DayOfInstant,
-): readonly HealthMove[] =>
-  rows
-    .flatMap(({ row, counts }): HealthMove[] => {
-      const work = workSince(row, counts);
-      if (row.health === 'late' && row.date !== null) {
-        const became = latest(addDays(row.date, 1), work);
-        return became >= since && became <= today
-          ? [{ projectId: row.projectId, kind: 'late', day: became }]
-          : [];
-      }
-      if (row.health === 'at_risk') {
-        const reason = riskSince(row, today);
-        const became = reason === null ? null : latest(reason, work);
-        return became !== null && became >= since && became <= today
-          ? [{ projectId: row.projectId, kind: 'at_risk', day: became }]
-          : [];
-      }
-      if (row.health === 'done' && row.finishedAt !== null) {
-        const day = dayOf(row.finishedAt);
-        return day >= since ? [{ projectId: row.projectId, kind: 'done', day }] : [];
-      }
-      return [];
-    })
-    .toSorted((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
 
 export interface ClosedStage {
   readonly projectId: string;

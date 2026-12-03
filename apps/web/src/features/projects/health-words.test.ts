@@ -8,7 +8,7 @@ import { en } from '../../i18n/catalogue/en';
 import { tr } from '../../i18n/catalogue/tr';
 import { createFormatters } from '../../i18n/format';
 import { createTranslate } from '../../i18n/translate';
-import { daysFinishedLate } from './dashboard/model';
+import { daysLateOf } from './dashboard/model';
 import { dueWords, healthWords, reasonIsQuiet, reasonWords } from './health-words';
 import { healthShapeOf } from './projects-sidebar';
 
@@ -171,8 +171,7 @@ describe('a finished project, and dates near or past', () => {
     ] as const) {
       const dayOf = createFormatters('en', zone).isoDay;
       // What changed (the screen and the Markdown) dates the finish by the zone; the Why, the pill and the Due must agree.
-      const move = { projectId: project.projectId, kind: 'done', day: dayOf(finishedAt) } as const;
-      expect(daysFinishedLate(project, move)).toBe(late);
+      expect(daysLateOf(project.dueOn, dayOf(finishedAt))).toBe(late);
       expect(reasonWords(EN, 'en', project, dayOf)).toBe(
         late === null
           ? 'All 6 items done, on the due date'

@@ -9,7 +9,6 @@ import {
   dueEvents,
   finishedSince,
   groupOf,
-  healthMoves,
   heatBins,
   heatCells,
   heatLevel,
@@ -500,79 +499,6 @@ describe('dates and changes', () => {
       ['ofs', 'stage', '2026-12-04', false],
     ]);
     expect(dueEvents(JOINED, TODAY, 30).some((event) => event.label === 'Açılış')).toBe(true);
-  });
-
-  test('moves the dates show: became late within the week, finished within the week', () => {
-    // Ofis's stage, due in 3 days, came within the 7-day window on Nov 27 (spec v1.6: at-risk moves the dates explain).
-    expect(healthMoves(JOINED, TODAY, SINCE, dayOf)).toEqual([
-      { projectId: 'anf', kind: 'late', day: '2026-12-01' },
-      { projectId: 'kim', kind: 'done', day: '2026-11-28' },
-      { projectId: 'ofs', kind: 'at_risk', day: '2026-11-27' },
-    ]);
-    // An item overdue since Nov 26 put its project at risk the day after; one overdue since long before is not a move.
-    const overdue = (projectId: string, date: string): OverviewRow =>
-      row({
-        projectId,
-        health: 'at_risk',
-        reason: { code: 'items_overdue', count: 2, date, title: 'Sync' },
-        overdueItems: 2,
-      });
-    expect(
-      healthMoves(
-        joinRows([overdue('mob', '2026-11-26'), overdue('old', '2026-10-01')], undefined),
-        TODAY,
-        SINCE,
-        dayOf,
-      ),
-    ).toEqual([{ projectId: 'mob', kind: 'at_risk', day: '2026-11-27' }]);
-  });
-
-  test('a move is never dated before the project had work: a project made this week is at risk or late from its first task', () => {
-    // Made on Nov 30 with two tasks, one due Nov 27: it could not be at risk on Nov 28, before it held the item.
-    const made = (projectId: string, given: Partial<OverviewRow>): DashRow => ({
-      row: row({ projectId, totalItems: 2, ...given }),
-      counts: counts({ projectId, created: [{ day: '2026-11-30', count: 2 }] }),
-    });
-    expect(
-      healthMoves(
-        [
-          made('new', {
-            health: 'at_risk',
-            reason: { code: 'items_overdue', count: 1, date: '2026-11-27', title: 'Kurulum' },
-          }),
-          made('lte', {
-            health: 'late',
-            reason: { code: 'project_overdue', date: '2026-11-25' },
-            date: '2026-11-25',
-          }),
-        ],
-        TODAY,
-        SINCE,
-        dayOf,
-      ),
-    ).toEqual([
-      { projectId: 'new', kind: 'at_risk', day: '2026-11-30' },
-      { projectId: 'lte', kind: 'late', day: '2026-11-30' },
-    ]);
-    // Work older than the history the counts hold (fewer made in the window than it has): its date stands as it was.
-    expect(
-      healthMoves(
-        [
-          {
-            row: row({
-              projectId: 'old',
-              totalItems: 5,
-              health: 'at_risk',
-              reason: { code: 'items_overdue', count: 1, date: '2026-11-27', title: 'Kurulum' },
-            }),
-            counts: counts({ projectId: 'old', created: [{ day: '2026-11-30', count: 2 }] }),
-          },
-        ],
-        TODAY,
-        SINCE,
-        dayOf,
-      ),
-    ).toEqual([{ projectId: 'old', kind: 'at_risk', day: '2026-11-28' }]);
   });
 
   test('stages closed since the week began', () => {

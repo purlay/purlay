@@ -9,13 +9,14 @@ import type {
   ProjectEventPage,
   ProjectEventProject,
 } from '@purlay/types';
-import { daysFrom, type DayOfInstant } from '../health-words';
+import type { DayOfInstant } from '../health-words';
 import {
   groupOf as healthGroupOf,
   type DashboardFilters,
   type DashRow,
   type Delivered,
   type HealthFilter,
+  daysLateOf,
   isDelivered,
 } from './model';
 
@@ -73,9 +74,8 @@ export const changesOf = (
     if (filters.type !== null && (typeOf(project.id) ?? project.templateName) !== filters.type)
       return [];
     const day = dayOf(event.occurredAt);
-    const late =
-      event.kind === 'finished' && event.toDate !== null ? daysFrom(event.toDate, day) : 0;
-    return [{ event, project, group, day, lateDays: late > 0 ? late : null }];
+    const lateDays = event.kind === 'finished' ? daysLateOf(event.toDate, day) : null;
+    return [{ event, project, group, day, lateDays }];
   });
 };
 

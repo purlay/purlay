@@ -367,7 +367,7 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
 };
 
 /** A part of the sheet under the projects: its title on a line of its own, then a line for each of its rows. */
-export interface SheetSection {
+interface SheetSection {
   readonly title: string;
   readonly rows: readonly (readonly string[])[];
 }

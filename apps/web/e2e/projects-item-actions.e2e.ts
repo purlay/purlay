@@ -1,0 +1,232 @@
+/**
+ * Acting on items, end to end (G1.2, G1.3, G1.8, G1.9): the one item menu moves a task to a stage, said with the stage's words
+ * and undone; single keys assign, set a status and open the next item; the bar gives chosen items a due date at once and one Undo
+ * takes it back; and on a phone, with the item panel over the page, Tab reaches a toast's Undo.
+ *
+ * Each test makes its own project through the API, and every claim of the page is held against the server's snapshot.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
+import { WEBKIT_TAB, isNarrow, onEngine, uniqueName } from './support';
+
+const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
+const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
+
+test.describe('acting on items', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(isNarrow(page), 'the flows are the same at every width; the phone has its own below');
+  });
+
+  test('a row’s menu moves a task to a stage, the toast names the stage, and Undo puts it back', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Menü taşıma');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan, prepare] = made.stages;
+    if (plan === undefined || prepare === undefined) throw new Error('no stages');
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Iğdır şubesi ölçüsü', {
+      parentId: plan.id,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Iğdır şubesi ölçüsü');
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem')).toHaveText([
+      /^Open/,
+      /^Assign to me/,
+      /^Change due date/,
+      'Copy link',
+      'Add sub-item',
+      'Move to stage…',
+      'Delete',
+    ]);
+    await menu.getByRole('menuitem', { name: 'Move to stage…' }).click();
+    const picker = page.getByRole('listbox', { name: 'Move to stage…' });
+    await expect(picker.getByRole('option')).toHaveText([
+      'No stage',
+      'Plan',
+      'Prepare',
+      'Trial',
+      'Approval',
+      'Handover',
+    ]);
+    await picker.getByRole('option', { name: 'Prepare' }).click();
+    const said = toasts(page).getByText(`Moved ${keyOf(made.detail, task)} to Prepare`);
+    await expect(said).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+            (item) => item.id === task.id,
+          )?.parentId,
+      )
+      .toBe(prepare.id);
+    await toasts(page).getByRole('button', { name: 'Undo' }).click();
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+            (item) => item.id === task.id,
+          )?.parentId,
+      )
+      .toBe(plan.id);
+  });
+
+  test('I assigns the focused row to me, a number sets its status with Undo, D opens its date, J the next item', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Tek tuş');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const first = await addItem(owner, tenant.workspaceId, made.detail.id, 'Birinci iş', {
+      parentId: plan.id,
+    });
+    const second = await addItem(owner, tenant.workspaceId, made.detail.id, 'İkinci iş', {
+      parentId: plan.id,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Birinci iş');
+    await row.focus();
+    await page.keyboard.press('i');
+    const itemNow = async (
+      id: string,
+    ): Promise<{ assigneeId: string | null; statusId: string }> => {
+      const found = (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+        (item) => item.id === id,
+      );
+      return { assigneeId: found?.assigneeId ?? null, statusId: found?.statusId ?? '' };
+    };
+    await expect.poll(async () => (await itemNow(first.id)).assigneeId).not.toBeNull();
+    const inProgress = made.detail.statuses[1];
+    if (inProgress === undefined) throw new Error('no second status');
+    await row.focus();
+    await page.keyboard.press('2');
+    await expect.poll(async () => (await itemNow(first.id)).statusId).toBe(inProgress.id);
+    await expect(
+      toasts(page).getByText(`Moved ${keyOf(made.detail, first)} to ${inProgress.name}`),
+    ).toBeVisible();
+    await toasts(page).getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await itemNow(first.id)).statusId).toBe(first.statusId);
+
+    await row.focus();
+    await page.keyboard.press('d');
+    const panel = panelOf(page);
+    await expect(panel.locator('input[type="date"]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await panel.getByRole('textbox', { name: 'Title' }).focus();
+    await panel.getByRole('textbox', { name: 'Title' }).blur();
+    await page.keyboard.press('j');
+    await expect(panel.getByRole('textbox', { name: 'Title' })).toHaveValue(second.title);
+    await page.keyboard.press('k');
+    await expect(panel.getByRole('textbox', { name: 'Title' })).toHaveValue(first.title);
+  });
+
+  test('the bar gives two chosen rows a due date at once, and one Undo takes it back from both', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Toplu tarih');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const one = await addItem(owner, tenant.workspaceId, made.detail.id, 'Çay ocağı', {
+      parentId: plan.id,
+    });
+    const two = await addItem(owner, tenant.workspaceId, made.detail.id, 'Şömine', {
+      parentId: plan.id,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await itemRow(page, 'Çay ocağı').hover();
+    await itemRow(page, 'Çay ocağı').getByRole('checkbox').click();
+    await itemRow(page, 'Şömine')
+      .getByRole('checkbox')
+      .click({ modifiers: ['Shift'] });
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    await expect(bar.getByText('2 selected', { exact: true }).first()).toBeVisible();
+    await bar.getByRole('button', { name: 'Due date' }).click();
+    await page
+      .getByRole('dialog', { name: 'Due date' })
+      .locator('input[type="date"]')
+      .fill('2026-12-24');
+    await page.getByRole('button', { name: 'Set', exact: true }).click();
+    const dues = async (): Promise<(string | null)[]> =>
+      (await snapshotOf(owner, tenant.workspaceId, made.detail.id))
+        .filter((item) => item.id === one.id || item.id === two.id)
+        .map((item) => item.dueOn);
+    await expect.poll(dues).toEqual(['2026-12-24', '2026-12-24']);
+    await expect(toasts(page).getByText('Due date set on 2 items')).toBeVisible();
+    await toasts(page).getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(dues).toEqual([null, null]);
+  });
+});
+
+test.describe('at a phone’s width', () => {
+  test('with the item panel over the page, Tab reaches the toast’s Undo, and Undo puts the status back', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }, info) => {
+    test.skip(onEngine(info, 'webkit'), WEBKIT_TAB);
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Telefon geri al');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Kapı kilidi', {
+      parentId: plan.id,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn();
+    await page.goto(`${made.path}?item=${task.id}`);
+    const panel = panelOf(page);
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: /^Status of Kapı kilidi/ }).click();
+    const done = made.detail.statuses.find((status) => status.category === 'done');
+    if (done === undefined) throw new Error('no done status');
+    await page.getByRole('menuitemradio', { name: new RegExp(`^${done.name}`) }).click();
+    const undo = toasts(page).getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeVisible();
+    // Tab, as many times as it takes, from the panel's Close: the round goes through the toast's Undo.
+    await panel.getByRole('button', { name: 'Close' }).focus();
+    let reached = false;
+    for (let press = 0; press < 60 && !reached; press += 1) {
+      await page.keyboard.press('Tab');
+      reached = await undo.evaluate((button) => document.activeElement === button);
+    }
+    expect(reached).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+            (item) => item.id === task.id,
+          )?.statusId,
+      )
+      .toBe(task.statusId);
+  });
+});

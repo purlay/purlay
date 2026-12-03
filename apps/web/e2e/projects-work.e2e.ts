@@ -101,8 +101,13 @@ test.describe('work inside a project', () => {
     await expect(key).toHaveValue(/^[A-Z][A-Z0-9]{1,9}$/);
     await key.fill(`G${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`);
     await dialog.getByRole('button', { name: 'Create project' }).click();
-    await expect(page).toHaveURL(new RegExp(`/w/${tenant.slug}/projects/p/[0-9a-f-]{36}$`));
+    // Back on the Overview, which says it was made, with Open (the owner's answer, 2026-12-02).
+    await expect(page).toHaveURL(new RegExp(`/w/${tenant.slug}/projects$`));
     await expect(dialog).toBeHidden();
+    const made = page.locator('[data-work-toasts]').getByText(`Created ${name}`);
+    await expect(made).toBeVisible();
+    await page.locator('[data-work-toasts]').getByRole('button', { name: 'Open' }).click();
+    await expect(page).toHaveURL(new RegExp(`/w/${tenant.slug}/projects/p/[0-9a-f-]{36}$`));
     await expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
     // Its five stages, in the order the template makes them (all five are made in one millisecond).
     await expect.poll(() => stageTitles(page)).toEqual([...STAGED_DELIVERY_STAGES]);

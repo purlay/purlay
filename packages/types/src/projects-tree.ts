@@ -4,10 +4,13 @@
  * snapshot (`ProjectSnapshot`), so the browser derives every view from the one answer it holds, and a test reads each rule
  * case by case. Every sort is stable: items that compare equal keep the order they were numbered in.
  */
-import type { SnapshotItem } from './projects';
+import { WORK_ITEM_PRIORITIES, type SnapshotItem, type WorkItemPriority } from './projects';
 
-/** What a list is sorted by: the due day, the start, when it was made, its title, or what is left of it. */
-export type TreeSort = 'due' | 'start' | 'created' | 'title' | 'remaining';
+/**
+ * What a list is sorted by: the manual order people set by hand (design §6.28), the priority (urgent first, none last, ties in
+ * manual order, design §6.34), the due day, the start, when it was made, its title, or what is left of it.
+ */
+export type TreeSort = 'manual' | 'priority' | 'due' | 'start' | 'created' | 'title' | 'remaining';
 
 /** What a list is grouped by: its status, its assignee, or the item at the top of its branch (a stage). */
 export type TreeGrouping = 'status' | 'assignee' | 'stage';
@@ -32,6 +35,17 @@ const byNullable = <Value>(
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/** Higher first: `WORK_ITEM_PRIORITIES` holds them lowest first. */
+const priorityPlace = new Map<WorkItemPriority, number>(
+  WORK_ITEM_PRIORITIES.map((priority, at) => [priority, at]),
+);
+const byPriority = (a: SnapshotItem, b: SnapshotItem): number =>
+  (priorityPlace.get(b.priority) ?? 0) - (priorityPlace.get(a.priority) ?? 0);
+
+/** Siblings in the manual order: by rank, compared byte by byte as the database compares it, ties by id (design §6.28). */
+const byRank = (a: SnapshotItem, b: SnapshotItem): number =>
+  byText(a.rank, b.rank) || byText(a.id, b.id);
+
 /**
  * What is left of an item, in minutes, as the sort by remaining reads it: none for a done item, the remaining set by hand, or
  * its estimate. Logged time joins this with time entries (design §6.13).
@@ -44,6 +58,9 @@ export const compareBy = (
   sort: TreeSort,
   compareTitles: CompareTitles,
 ): ((a: SnapshotItem, b: SnapshotItem) => number) => {
+  if (sort === 'manual') return byRank;
+  if (sort === 'priority')
+    return (a: SnapshotItem, b: SnapshotItem): number => byPriority(a, b) || byRank(a, b);
   const primary =
     sort === 'due'
       ? byNullable((item) => item.dueOn, byText)
@@ -150,6 +167,8 @@ class OverlayMap implements ReadonlyMap<string, SnapshotItem> {
 /** Whether a change of an item can move it in the tree under a sort: its parent, or what the sort reads. */
 const placedAlike = (a: SnapshotItem, b: SnapshotItem, sort: TreeSort): boolean => {
   if (a.parentId !== b.parentId || a.number !== b.number) return false;
+  if (sort === 'manual') return a.rank === b.rank;
+  if (sort === 'priority') return a.rank === b.rank && a.priority === b.priority;
   if (sort === 'due') return a.dueOn === b.dueOn;
   if (sort === 'start') return a.startsOn === b.startsOn;
   if (sort === 'title') return a.title === b.title;
@@ -289,6 +308,31 @@ const topOf = (item: SnapshotItem, byId: ReadonlyMap<string, SnapshotItem>): Sna
 };
 
 /**
+ * How a group's items, taken from every level, are ordered: by the sort; under manual order, and for the ties of priority, by
+ * each item's place in the tree read depth first — a parent's place, then its children's (design §6.28) — since a rank orders an
+ * item only among its siblings.
+ */
+const groupCompare = (
+  items: readonly SnapshotItem[],
+  sort: TreeSort,
+  compareTitles: CompareTitles,
+): ((a: SnapshotItem, b: SnapshotItem) => number) => {
+  if (sort !== 'manual' && sort !== 'priority') return compareBy(sort, compareTitles);
+  const tree = buildTree(items, 'manual', compareTitles);
+  const place = new Map<string, number>();
+  const visit = (item: SnapshotItem): void => {
+    place.set(item.id, place.size);
+    for (const child of tree.children.get(item.id) ?? []) visit(child);
+  };
+  for (const root of tree.roots) visit(root);
+  const byPlace = (a: SnapshotItem, b: SnapshotItem): number =>
+    (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0);
+  return sort === 'manual'
+    ? byPlace
+    : (a: SnapshotItem, b: SnapshotItem): number => byPriority(a, b) || byPlace(a, b);
+};
+
+/**
  * The items grouped across every level: by status, by assignee, or by the stage at the top of their branch (an item at the top
  * that is no stage, and everything under it, is in the group of none). `isStage` says which items at the top are stages, by
  * their type; `order` is the groups' order (the statuses' positions, the people as the list shows them), with any key it does
@@ -319,7 +363,7 @@ export const groupItems = (
     if (group === undefined) groups.set(key, [item]);
     else group.push(item);
   }
-  const compare = compareBy(options.sort, options.compareTitles);
+  const compare = groupCompare(items, options.sort, options.compareTitles);
   const rank = new Map(options.order.map((key, at) => [key, at]));
   const placeOf = (key: string | null): number =>
     key === null ? Number.POSITIVE_INFINITY : (rank.get(key) ?? options.order.length);

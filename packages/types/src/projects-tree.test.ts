@@ -169,6 +169,94 @@ describe('the sorts, each stable by when an item was made', () => {
   });
 });
 
+describe('manual order and priority (design §6.28, §6.34)', () => {
+  /** The same seven, given a hand order that is not the order they were made in. */
+  const HAND = [
+    { ...STAGE, rank: 'k' },
+    { ...TASK, rank: 'm' },
+    { ...SUB, rank: 'V' },
+    { ...TASK_TWO, rank: 'c' },
+    { ...EMPTY_STAGE, rank: 'C' },
+    { ...LOOSE, rank: 'V' },
+    { ...LOOSE_SUB, rank: 'V' },
+  ];
+
+  test('the tree reads each sibling set by its rank, compared byte by byte, ties by id', () => {
+    const tree = buildTree(HAND, 'manual', turkish);
+    expect(tree.roots.map((one) => one.id)).toEqual([id(5), id(6), id(1)]);
+    expect(tree.children.get(id(1))?.map((one) => one.id)).toEqual([id(4), id(2)]);
+    const tied = buildTree([item(9, { rank: 'V' }), item(8, { rank: 'V' })], 'manual', turkish);
+    expect(tied.roots.map((one) => one.id)).toEqual([id(8), id(9)]);
+  });
+
+  test('a flat or grouped list under manual order reads the tree’s order: a parent’s place, then its children’s', () => {
+    const [none] = groupItems(HAND, 'assignee', {
+      sort: 'manual',
+      compareTitles: turkish,
+      order: [],
+      isStage,
+    });
+    expect(none?.items.map((one) => one.id)).toEqual([
+      id(5),
+      id(6),
+      id(7),
+      id(1),
+      id(4),
+      id(2),
+      id(3),
+    ]);
+  });
+
+  test('by priority, urgent first and none last; ties in manual order', () => {
+    const items = [
+      item(1, { priority: 'none', rank: 'a' }),
+      item(2, { priority: 'urgent', rank: 'z' }),
+      item(3, { priority: 'low', rank: 'b' }),
+      item(4, { priority: 'urgent', rank: 'c' }),
+      item(5, { priority: 'high', rank: 'd' }),
+      item(6, { priority: 'medium', rank: 'e' }),
+    ];
+    expect(buildTree(items, 'priority', turkish).roots.map((one) => one.number)).toEqual([
+      4, 2, 5, 6, 3, 1,
+    ]);
+  });
+
+  test('by priority in groups, ties in the tree’s order, a Turkish title no matter', () => {
+    const items = [
+      item(1, { title: 'İş', priority: 'high', rank: 'z' }),
+      item(2, { title: 'ışık', priority: 'high', rank: 'a' }),
+      item(3, { title: 'Iğdır', priority: 'urgent', parentId: id(1), depth: 2, rank: 'V' }),
+    ];
+    const [group] = groupItems(items, 'status', {
+      sort: 'priority',
+      compareTitles: turkish,
+      order: [],
+      isStage,
+    });
+    expect(group?.items.map((one) => one.number)).toEqual([3, 2, 1]);
+  });
+
+  test('a change of status under manual order or priority keeps the tree; a change of rank or priority builds it anew', () => {
+    for (const sort of ['manual', 'priority'] as const) {
+      const tree = buildTree(HAND, sort, turkish);
+      const statusChanged = HAND.map((one) =>
+        one.id === id(2) ? { ...one, statusId: 'status-done' } : one,
+      );
+      const kept = updateTree({ items: HAND, tree }, statusChanged, sort, turkish);
+      expect(kept.roots).toBe(tree.roots);
+      const reordered = HAND.map((one) => (one.id === id(2) ? { ...one, rank: 'a' } : one));
+      const rebuilt = updateTree({ items: HAND, tree }, reordered, sort, turkish);
+      // Every priority here is none: under priority as under manual order, the rank decides.
+      expect(rebuilt.children.get(id(1))?.map((one) => one.id)).toEqual([id(2), id(4)]);
+      const raised = HAND.map((one) =>
+        one.id === id(2) ? { ...one, priority: 'urgent' as const } : one,
+      );
+      const again = updateTree({ items: HAND, tree }, raised, sort, turkish);
+      expect(again === tree).toBe(false);
+    }
+  });
+});
+
 describe('groups across the levels', () => {
   const options = {
     sort: 'created' as const,

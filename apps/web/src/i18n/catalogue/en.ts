@@ -2324,6 +2324,8 @@ export const en = {
   'projects.work.group.stage': 'Stage',
   'projects.work.group.noStage': 'No stage',
   'projects.work.sort': 'Sort',
+  'projects.work.sort.manual': 'Manual order',
+  'projects.work.sort.priority': 'Priority',
   'projects.work.sort.created': 'Created',
   'projects.work.sort.due': 'Due',
   'projects.work.sort.start': 'Start',

@@ -2289,6 +2289,8 @@ export const tr = {
   'projects.work.group.stage': 'Aşama',
   'projects.work.group.noStage': 'Aşamasız',
   'projects.work.sort': 'Sırala',
+  'projects.work.sort.manual': 'Elle sıralama',
+  'projects.work.sort.priority': 'Öncelik',
   'projects.work.sort.created': 'Oluşturulma',
   'projects.work.sort.due': 'Son tarih',
   'projects.work.sort.start': 'Başlangıç',

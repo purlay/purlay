@@ -1080,11 +1080,12 @@ product; an invisible focus ring is a broken product, not a style choice. (`PRD.
 ring on changes only its style and width and never fades it in from the text's own colour
 (`apps/web/e2e/focus.e2e.ts` holds it).
 
-**Projects' focus** (owner, 2026-12-01), set once in `apps/web/src/index.css` for everything under `work-type` (the
+**Projects' focus** (owner, 2026-12-01; the gap 2026-12-03), set once in `apps/web/src/index.css` for everything under `work-type` (the
 Projects screens, the item panel, their dialogs, menus and toasts, the rail and the left menu), never by a component:
 
 - **What is pressed** — buttons, links, tabs, segmented switches, checkboxes, chips — shows a crisp solid 2px outline
-  sitting on it (no gap, `outline-offset: 0`), following its own corners, in `work-focus` (light `#2563eb`, dark
+  2px outside it (`outline-offset: 2px`, the owner's standing rule, which the Overview dashboard's review of 2026-12-03 put
+  back in place of the earlier "on it, no gap"), following its own corners, in `work-focus` (light `#2563eb`, dark
   `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
   Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, and
   everything in the packed navigation columns — draws it 2px inward, where outside it would land on a neighbour or be cut.
@@ -1095,12 +1096,12 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
 - **Forced colours**: shadows are not drawn there, so a focused field takes a real 2px `Highlight` outline, inset.
 
 `apps/web/e2e/projects-focus.e2e.ts` holds it in light and dark: the outline on keyboard focus and none after a click,
-the field's border and its unblurred inset edge, 3:1 for both, a filled button's one-pixel gap
+the field's border and its unblurred inset edge, 3:1 for both, the same 2px gap on a filled button and a secondary,
 and the toolbar's one height.
 
-A filled control — the primary, a destructive button, a checked checkbox — keeps one pixel of the page between it and the
-outline (`outline-offset-filled`, `size-focus-offset-filled`): a blue line on a blue fill at no gap would only read as a
-bigger button. Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
+A filled control — the primary, a destructive button — takes the same 2px gap, so the page between them keeps a blue line
+apart from a blue fill; a checked checkbox inside a packed row keeps its one pixel (`size-focus-offset-filled`), where 2px
+would reach the next row. Inside the dark toast the line is `focus-on-inverse`, the light blue that reads on it.
 
 **Projects' finish** (polish v5.2, approved by the owner 2026-12-01; the archive's `v5.2-20261201-2307.html` and
 `polish-spec-20261201-1945.md`), in the tokens and nowhere else:

@@ -14,6 +14,7 @@ import type {
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { expectNoAxeViolations } from '../../../testing/axe';
+import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
 import { IDS, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -540,11 +541,11 @@ describe('the dashboard', () => {
     first.focus();
     fireEvent.keyDown(first, { key: 'ArrowRight' });
     fireEvent.keyDown(document.activeElement ?? first, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(days[8] ?? null);
+    expectFocusOn(days[8] ?? null);
     fireEvent.keyDown(document.activeElement ?? first, { key: 'End' });
-    expect(document.activeElement).toBe(days.at(-1) ?? null);
+    expectFocusOn(days.at(-1) ?? null);
     fireEvent.keyDown(document.activeElement ?? first, { key: 'Home' });
-    expect(document.activeElement).toBe(first);
+    expectFocusOn(first);
     expect(days.filter((day) => day.tabIndex === 0)).toEqual([first]);
   });
 });

@@ -4919,6 +4919,7 @@ projects/0012_projects_priority.sql       work_items: priority, the type work_it
 projects/0013_projects_comment_count.sql  work_items: comment_count, backfilled in batches by item, its check NOT VALID then validated; outside a transaction  (design §6.26)
 projects/0014_projects_status_looks.sql   project_statuses: tone and glyph, each status given the look its place gives  (design §6.26)
 projects/0015_projects_search_bare.sql    purlay_fold_bare and the trigram indexes of the title, the body and the name with their marks folded away; CONCURRENTLY  (G0a B4)
+projects/0016_projects_search_drop_folded.sql  drops the three trigram indexes of purlay_fold of 0002 and 0004, which nothing reads since 0015; CONCURRENTLY
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

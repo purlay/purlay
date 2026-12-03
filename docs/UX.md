@@ -1074,6 +1074,24 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `Cmd/Ctrl+Shift+D` | Toggle Deep Work — on for an hour; another while is the account menu's or the palette's |
 | `Shift+Esc` | Mark all channels read — every channel of the workspace the person is in, each to its newest message; an answer waiting in a thread still waits (D-147). Anywhere in the page, the composer included, but inside a dialog or a menu, whose Escape is its own; also **Mark all channels read** in the palette and the workspace menu (D-238) |
 
+**Projects' single keys** (design §6.34, `apps/web/src/features/projects/keys.ts`): one layer for the module, never while a
+field, a menu or a dialog (the item panel excepted) has the focus, never with a modifier, never a key chat binds on a message.
+
+| Key | Where | What |
+|---|---|---|
+| `I` | A focused row or card, the open panel | Assign the item to me (a Turkish layout's `ı` too) |
+| `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open |
+| `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen; No project's elsewhere |
+| `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
+| `J` `K` | The open panel | The next / previous item in the view's order |
+| `Space`, `Shift+Space`, `Ctrl/⌘ A`, `Esc` | A List row | Choose it, choose the rows from the last one chosen, choose every row shown, let them go |
+
+`T` is kept for the timer (G3) and binds nothing yet. **What a change says**: a status, a stage move, a bulk change, Follow and a
+new item are each said in the Projects toast once the server took them, with Undo (or Open for a new item); a refusal is said in
+a toast as well as beside its row; a failed request's state and toast say "Request ID" and its first nine characters, and the
+state's copies the whole id. On a phone, with the item panel over the page, Tab goes round the panel and the toasts, so a toast's
+Undo is reached by the keyboard.
+
 Focus is **always visible** — a 2px ring, never `outline: none`. This is a keyboard-first
 product; an invisible focus ring is a broken product, not a style choice. (`PRD.md` §5) The ring is the
 `focus-ring` colour from its first frame, in both themes: the colour is set on every element, so switching the

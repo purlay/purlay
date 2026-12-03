@@ -55,6 +55,8 @@ their platform does. The word is the same.
 | Board, List, Calendar | Board, List, Calendar | Pano, Liste, Takvim | A project's views |
 | Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
 | Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |
+| Request ID | Request ID | İstek kimliği | The id the server gave a failed request, shown by its first nine characters for a person to quote (design §6.34) |
+| Undo | Undo | Geri al | A toast's way back from the change it says |
 | Blocks, Blocked by, Related | Blocks, Blocked by, Related | Engelliyor, Engelleniyor, İlişkili | *Engellendi* as the state word, *Engellenen işler* for the items; never *Engelli*, which means disabled (a person) |
 | Finish anyway | Finish anyway | Yine de bitir | Finishing a blocked item, by the lead or an admin, with a reason (D-366) |
 | Start, Estimate, Logged, Remaining | Start, Estimate, Logged, Remaining | Başlangıç, Tahmin, Harcanan, Kalan | Hours and minutes as *3 sa 30 dk* |

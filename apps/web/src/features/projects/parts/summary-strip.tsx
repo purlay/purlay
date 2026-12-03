@@ -144,5 +144,5 @@ const SummaryStripView = ({
   );
 };
 
-/** Drawn again only when what it is given changes; its counts follow a change from the rows the patch told (`useWorkSummary`). */
+/** A patch gives it new items, so it runs on every change; its counts are weighed from the told rows alone (`useWorkSummary`). */
 export const SummaryStrip = memo(SummaryStripView);

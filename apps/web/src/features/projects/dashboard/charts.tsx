@@ -662,7 +662,7 @@ const Timeline = ({ range }: { readonly range: DueRange }): React.JSX.Element =>
         ? t('projects.dashboard.due.stage', { stage: event.label })
         : t('projects.dashboard.due.project');
     const sub = event.overdue
-      ? t('projects.dashboard.due.lateOpen', { days, count: event.open })
+      ? t('projects.dashboard.due.lateOpen', { count: days, open: event.open })
       : t('projects.dashboard.due.open', { count: event.open });
     return `${what}, ${weekdayDay(locale, event.day)}: ${sub}. ${t(HEALTH_WORD[event.health])}.`;
   };
@@ -676,7 +676,10 @@ const Timeline = ({ range }: { readonly range: DueRange }): React.JSX.Element =>
       <WidgetHead
         id="due"
         title={t('projects.dashboard.due.title', { count: range })}
-        sub={t('projects.dashboard.due.sub', { dates: events.length, count: lanes.length })}
+        sub={t('projects.dashboard.due.sub', {
+          dates: t('projects.dashboard.due.dates', { count: events.length }),
+          count: lanes.length,
+        })}
       />
       {events.length === 0 ? (
         <p data-d="w-foot flush">

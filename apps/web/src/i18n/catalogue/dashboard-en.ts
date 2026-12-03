@@ -42,6 +42,9 @@ export const dashboardEn = {
   'projects.dashboard.nobody': 'Nobody',
   'projects.dashboard.items': { one: '{count} item', other: '{count} items' },
   'projects.dashboard.leadsNone': '{name} leads no projects',
+  'projects.dashboard.noneMatch': 'No project matches these filters',
+  'projects.dashboard.noneMatchBody':
+    'Pick another lead or type, or clear the filters to see the whole portfolio.',
   'projects.dashboard.leadsNoneBody':
     'Leads are set on each project. Pick another person, or clear the filter to see the whole portfolio.',
   'projects.dashboard.filters.label': 'Filters',
@@ -117,6 +120,7 @@ export const dashboardEn = {
   'projects.dashboard.week.noNext': 'No stage or project dates in the next 14 days.',
   'projects.dashboard.move.late': 'Became late',
   'projects.dashboard.move.done': 'Finished',
+  'projects.dashboard.move.doneLate': 'Finished late',
   'projects.dashboard.att.title': 'Needs attention',
   'projects.dashboard.att.sub': 'Worst first: days late, then days left',
   'projects.dashboard.att.review': 'Review in meeting order',
@@ -130,6 +134,7 @@ export const dashboardEn = {
   'projects.dashboard.att.seeAll': 'See all in the table',
   'projects.dashboard.att.calmTitle': 'Nothing is late or at risk',
   'projects.dashboard.att.calmBody': 'Every project here is on track.',
+  'projects.dashboard.att.calmAllDone': 'Every project here is done.',
   'projects.dashboard.att.calmNoWork':
     'A project with no work yet gets its health once it has items.',
   'projects.dashboard.att.calmFilteredBody':
@@ -181,6 +186,7 @@ export const dashboardEn = {
   },
   'projects.dashboard.burn.filtered': 'For the filtered projects',
   'projects.dashboard.burn.nothing': {
+    one: 'Nothing finished yet. The line of done items starts with the first item someone finishes. Scope is {count} item.',
     other:
       'Nothing finished yet. The line of done items starts with the first item someone finishes. Scope is {count} items.',
   },
@@ -197,12 +203,13 @@ export const dashboardEn = {
   'projects.dashboard.status.flowLabel': 'Moved this week',
   'projects.dashboard.status.finished': 'finished',
   'projects.dashboard.status.note':
-    'Started, sent to review and time in review need item history (G4).',
+    'Started, sent to review and time in review need item history, which is not kept yet.',
   'projects.dashboard.due.title': { other: 'Due in the next {count} days' },
   'projects.dashboard.due.sub': {
-    one: '{dates} dates across {count} project, overdue first',
-    other: '{dates} dates across {count} projects, overdue first',
+    one: '{dates} across {count} project, overdue first',
+    other: '{dates} across {count} projects, overdue first',
   },
+  'projects.dashboard.due.dates': { one: '{count} date', other: '{count} dates' },
   'projects.dashboard.due.none': {
     other: 'No stage or project dates in the next {count} days for these filters.',
   },
@@ -215,7 +222,10 @@ export const dashboardEn = {
   'projects.dashboard.due.overdue': 'Overdue',
   'projects.dashboard.due.stage': 'Stage {stage}',
   'projects.dashboard.due.open': { other: '{count} open' },
-  'projects.dashboard.due.lateOpen': { other: '{days} days late, {count} open' },
+  'projects.dashboard.due.lateOpen': {
+    one: '{count} day late, {open} open',
+    other: '{count} days late, {open} open',
+  },
   'projects.dashboard.due.legendStage': 'Stage date',
   'projects.dashboard.due.legendProject': 'Project due date',
   'projects.dashboard.due.weekends': 'Weekends shaded',
@@ -248,7 +258,7 @@ export const dashboardEn = {
     '{project}: {item} is due {date}, its stage “{stage}” ends {due}',
   'projects.dashboard.plan.more': { other: 'And {count} more.' },
   'projects.dashboard.plan.clear': 'Every item has a date and every date fits its stage.',
-  'projects.dashboard.plan.note': 'Not part of health yet; G5.1 makes them reasons.',
+  'projects.dashboard.plan.note': 'Not part of health yet; later they will count as reasons.',
   'projects.dashboard.stage.title': 'Stage progress',
   'projects.dashboard.stage.closed': 'Closed',
   'projects.dashboard.stage.current': 'Current, in its health colour',
@@ -301,7 +311,10 @@ export const dashboardEn = {
     one: '{count} active project',
     other: '{count} active projects',
   },
-  'projects.dashboard.head.countOf': '{shown} of {all} active projects',
+  'projects.dashboard.head.countOf': {
+    one: '{shown} of {count} active project',
+    other: '{shown} of {count} active projects',
+  },
   'projects.dashboard.head.byLead': 'led by {name}',
   'projects.dashboard.head.byType': 'type {type}',
   'projects.dashboard.head.byHealth': '{health} only',
@@ -309,7 +322,10 @@ export const dashboardEn = {
   'projects.dashboard.head.weekShort': 'Last 7 days, as of {time}',
   'projects.dashboard.head.weekNoTime': 'Last 7 days, {date} to today',
   'projects.dashboard.head.reviewShort': 'Review',
-  'projects.dashboard.health.sub': '{need} of {count} active projects need a decision',
+  'projects.dashboard.health.sub': {
+    one: '{need} of {count} active project needs a decision',
+    other: '{need} of {count} active projects need a decision',
+  },
   'projects.dashboard.health.legend': 'Health. Each row filters the dashboard',
   'projects.dashboard.health.rowFilter': '{health} {count}, {share}. Filter the dashboard',
   'projects.dashboard.health.rowAll': '{health} {count}, {share}. Show all',
@@ -343,10 +359,11 @@ export const dashboardEn = {
   'projects.dashboard.att.overdueSince': 'overdue since {date}',
   'projects.dashboard.att.more': { other: 'Show {count} more' },
   'projects.dashboard.att.worst': { other: 'Show the worst {count}' },
-  'projects.dashboard.att.notListed':
-    '{on} on track, {none} with no work yet and {done} done are not listed.',
-  'projects.dashboard.att.notListedAlso':
-    '{other} {health}, {on} on track, {none} with no work yet and {done} done are not listed.',
+  'projects.dashboard.att.notListed': 'Not listed: {list}.',
+  'projects.dashboard.att.leftHealth': { other: '{count} {health}' },
+  'projects.dashboard.att.leftOnTrack': { other: '{count} on track' },
+  'projects.dashboard.att.leftNoWork': { other: '{count} with no work yet' },
+  'projects.dashboard.att.leftDone': { other: '{count} done' },
   'projects.dashboard.att.inTable': '{health} projects are in the table',
   'projects.dashboard.att.openTable': 'Open the table',
   'projects.dashboard.att.nextDate': 'The next date is {label} on {date}.',
@@ -366,7 +383,12 @@ export const dashboardEn = {
   'projects.dashboard.move.risk': 'Became at risk',
   'projects.dashboard.chg.stagePassed': { other: '{stage} was due {date} with {count} open' },
   'projects.dashboard.chg.projectPassed': {
+    one: 'Its due date, {date}, passed with {count} item open',
     other: 'Its due date, {date}, passed with {count} items open',
+  },
+  'projects.dashboard.chg.doneLate': {
+    one: 'Every item done, {count} day after the due date',
+    other: 'Every item done, {count} days after the due date',
   },
   'projects.dashboard.chg.stageSoon': { other: '{stage} came within 7 days with {count} open' },
   'projects.dashboard.chg.projectSoon': {
@@ -387,7 +409,7 @@ export const dashboardEn = {
     'Blocked items, team workload and an activity feed appear here once dependencies, time estimates and item history are tracked.',
   'projects.dashboard.later.what': 'What each needs',
   'projects.dashboard.later.needs':
-    'Blocked items need dependencies between items (G2). Workload needs time estimates (G3). The activity feed needs a history of each item (G4).',
+    'Blocked items need dependencies between items. Workload needs time estimates. The activity feed needs a history of each item.',
   'projects.dashboard.burn.paceAbout': { other: 'At about {count} a week' },
   'projects.dashboard.burn.paceNote': {
     other:

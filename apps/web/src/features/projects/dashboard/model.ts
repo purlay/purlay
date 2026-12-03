@@ -600,6 +600,16 @@ export const dueEvents = (
 
 type MoveKind = 'late' | 'at_risk' | 'done';
 
+/**
+ * How many days after its due date a project finished, for a finish move (its day is the finish day as the reader's zone has
+ * it); `null` for any other move, a finish on time or early, or a project with no due date. Screen and export both say it.
+ */
+export const daysFinishedLate = (row: OverviewRow, move: HealthMove): number | null => {
+  if (move.kind !== 'done' || row.dueOn === null) return null;
+  const late = daysFrom(row.dueOn, move.day);
+  return late > 0 ? late : null;
+};
+
 export interface HealthMove {
   readonly projectId: string;
   readonly kind: MoveKind;

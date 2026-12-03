@@ -135,14 +135,19 @@ export const daysLeft = (row: OverviewRow, today: string): number | null => {
 export const healthWord = (t: Translate, group: HealthFilter): string =>
   group === 'empty' ? t('projects.overview.group.noWork') : t(HEALTH_WORD[group]);
 
-/** A change of health this week as the dashboard and its files say it: one word a kind, so no file says a move another way. */
-export const moveWord = (t: Translate, kind: HealthMove['kind']): string =>
+/**
+ * A change of health this week as the dashboard and its files say it: one word a kind, so no file says a move another way; a
+ * finish after the due date is "Finished late" in both.
+ */
+export const moveWord = (t: Translate, kind: HealthMove['kind'], finishedLate = false): string =>
   t(
     kind === 'late'
       ? 'projects.dashboard.move.late'
       : kind === 'at_risk'
         ? 'projects.dashboard.move.risk'
-        : 'projects.dashboard.move.done',
+        : finishedLate
+          ? 'projects.dashboard.move.doneLate'
+          : 'projects.dashboard.move.done',
   );
 
 /** The shipped templates' names, by the key the Type filter keeps (`typeOf`). */

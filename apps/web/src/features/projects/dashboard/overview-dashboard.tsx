@@ -36,6 +36,7 @@ import {
   TREND_WEEKS,
   headCounts,
   joinRows,
+  scoped,
   typeOf,
   type DashboardFilters,
   type DueRange,
@@ -686,16 +687,29 @@ const OverviewDashboard = ({
   let body: React.ReactNode;
   if (query.isPending) {
     body = <DashboardSkeleton />;
-  } else if (state.lead !== null && !rows.some((row) => row.leadId === state.lead)) {
+  } else if (
+    (filters.lead !== null || filters.type !== null) &&
+    scoped(joined, filters).length === 0
+  ) {
+    // The Lead and Type keep no project: one calm line and the way out, never a page of widgets counting zeros.
+    const leadAlone = filters.lead !== null && filters.type === null;
     body = (
       <div data-d="w top">
         <div data-d="calm">
           <span data-d="art">
-            <Icon name="user" />
+            <Icon name={leadAlone ? 'user' : 'filter'} />
           </span>
           <div>
-            <h2>{t('projects.dashboard.leadsNone', { name: nameOf(state.lead) })}</h2>
-            <p>{t('projects.dashboard.leadsNoneBody')}</p>
+            <h2>
+              {filters.lead !== null && leadAlone
+                ? t('projects.dashboard.leadsNone', { name: nameOf(filters.lead) })
+                : t('projects.dashboard.noneMatch')}
+            </h2>
+            <p>
+              {leadAlone
+                ? t('projects.dashboard.leadsNoneBody')
+                : t('projects.dashboard.noneMatchBody')}
+            </p>
             <WorkButton
               tier="primary"
               height="control"
@@ -793,7 +807,7 @@ const OverviewDashboard = ({
       <b>
         {named.length === 0
           ? t('projects.dashboard.head.count', { count: allProjects })
-          : t('projects.dashboard.head.countOf', { shown: shownProjects, all: allProjects })}
+          : t('projects.dashboard.head.countOf', { shown: shownProjects, count: allProjects })}
       </b>
       {named.length === 0 ? null : `, ${named.join(', ')}`}.{' '}
       {/* Under a filter the week is said short, so the line keeps to one line and the page never moves under the pointer. */}

@@ -190,7 +190,10 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
         <section aria-label={t('projects.dashboard.week.next')}>
           <h3>
             {t('projects.dashboard.week.next')}
-            <span data-d="n">{t('projects.dashboard.week.inWeek', { count: inWeek })}</span>
+            {/* With no date ahead the line under says so: no "0 dates in 7 days" over "none in 14 days". */}
+            {ahead.length === 0 ? null : (
+              <span data-d="n">{t('projects.dashboard.week.inWeek', { count: inWeek })}</span>
+            )}
           </h3>
           {ahead.length === 0 ? (
             <p data-d="wk-equal">{t('projects.dashboard.week.noNext')}</p>

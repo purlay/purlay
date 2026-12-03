@@ -18,8 +18,14 @@ export const weekdayDay = (locale: 'en' | 'tr', day: string): string =>
     ? `${shortDay(locale, day)} ${weekday(locale, day)}`
     : `${weekday(locale, day)}, ${shortDay(locale, day)}`;
 
-/** A share (0 to 1) as the language writes a whole percentage: "43%", "%43". */
+/**
+ * A share (0 to 1) as the language writes a whole percentage: "43%", "%43". A share above nothing that rounds to 0 is "<1%"
+ * ("<%1"): a count that is there is never drawn as nothing.
+ */
 export const percentOf = (
   format: { readonly percent: (share: number) => string },
   share: number,
-): string => format.percent(Math.round(share * 100));
+): string => {
+  const whole = Math.round(share * 100);
+  return share > 0 && whole === 0 ? `<${format.percent(1)}` : format.percent(whole);
+};

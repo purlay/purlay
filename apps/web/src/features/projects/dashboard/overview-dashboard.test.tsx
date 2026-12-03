@@ -12,6 +12,10 @@ import type {
   ProjectOverview,
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
+import { dashboardEn } from '../../../i18n/catalogue/dashboard-en';
+import { dashboardExportEn } from '../../../i18n/catalogue/dashboard-export-en';
+import { dashboardExportTr } from '../../../i18n/catalogue/dashboard-export-tr';
+import { dashboardTr } from '../../../i18n/catalogue/dashboard-tr';
 import type { Api } from '../../../data/api';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
@@ -219,7 +223,7 @@ describe('the dashboard', () => {
     const what = within(later).getByRole('button', { name: 'What each needs' });
     fireEvent.click(what);
     expect(what.getAttribute('aria-expanded')).toBe('true');
-    expect(later.textContent).toContain('(G2)');
+    expect(later.textContent).toContain('Blocked items need dependencies between items.');
     // "No history yet" is said once.
     expect(
       view.getAllByText(/No history yet, so nothing here is compared with last week/),
@@ -588,7 +592,7 @@ describe('the dashboard', () => {
       }),
     );
     expect(part(view, '#w-att [data-d~="att-more"]').textContent).toContain(
-      '1 at risk, 1 on track, 0 with no work yet and 0 done are not listed.',
+      'Not listed: 1 at risk and 1 on track.',
     );
   });
 
@@ -735,5 +739,125 @@ describe('the dashboard', () => {
     fireEvent.keyDown(document.activeElement ?? first, { key: 'Home' });
     expectFocusOn(first);
     expect(days.filter((day) => day.tabIndex === 0)).toEqual([first]);
+  });
+});
+
+const daysAhead = (n: number): string => daysAgo(-n);
+
+/** The overview and the counts of the given rows alone, each project counting nothing unless told. */
+const only = (
+  rows: ProjectOverview['rows'],
+  projects: ProjectDashboard['projects'] = rows.map((row) => counts(row.projectId)),
+): Api =>
+  serving({
+    projectOverview: () => Promise.resolve({ rows, noProjectCount: 0, myOpenCount: 0 }),
+    projectDashboard: () => Promise.resolve({ ...DASHBOARD, projects }),
+  });
+
+describe('the words say what the numbers are', () => {
+  test('one date across one project is one date', async () => {
+    const soon = { ...rowAt(1), dueOn: daysAhead(3), date: daysAhead(3) };
+    const view = await visit('/w/acme/projects', only([soon]));
+    expect(part(view, '#w-due').textContent).toContain('1 date across 1 project');
+    expect(part(view, '#w-due').textContent).not.toContain('1 dates');
+  });
+
+  test('a due date passed with one item open says one item, and one day late is a day', async () => {
+    const late = {
+      ...rowAt(0),
+      reason: { code: 'project_overdue' as const, date: daysAgo(1) },
+      dueOn: daysAgo(1),
+      date: daysAgo(1),
+      daysOver: 1,
+      openItems: 1,
+      overdueItems: 0,
+    };
+    const view = await visit('/w/acme/projects', only([late]));
+    expect(part(view, '#w-week').textContent).toContain('passed with 1 item open');
+    expect(part(view, '#w-due').textContent).toContain('1 day late, 1 open');
+    expect(part(view, '#w-due').textContent).not.toContain('1 days late');
+  });
+
+  test('a project finished after its due date says so on screen, as its export does', async () => {
+    const finished: ProjectOverview['rows'][number] = {
+      ...rowAt(1),
+      name: 'Ofis taşıma',
+      health: 'done',
+      reason: { code: 'all_done' },
+      dueOn: daysAgo(5),
+      date: daysAgo(5),
+      daysOver: null,
+      openItems: 0,
+      totalItems: 3,
+      doneItems: 3,
+      finishedAt: `${daysAgo(1)}T12:00:00.000Z`,
+    };
+    const view = await visit('/w/acme/projects', only([rowAt(0), finished]));
+    const week = part(view, '#w-week').textContent;
+    expect(week).toContain('Finished late.');
+    expect(week).toContain('Every item done, 4 days after the due date');
+  });
+
+  test('a status with a few items is never drawn as 0%', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [{ ...counts(id(1)), status: { todo: 300, doing: 0, review: 1 } }],
+          }),
+      }),
+    );
+    const status = part(view, '#w-status').textContent;
+    expect(status).toContain('<1%');
+    expect(status).not.toMatch(/(^|[^\d<])0%/);
+  });
+
+  test('with only finished projects nothing claims a project is on track, and no "0 dates" heads an empty list', async () => {
+    const finished: ProjectOverview['rows'][number] = {
+      ...rowAt(1),
+      health: 'done',
+      reason: { code: 'all_done' },
+      openItems: 0,
+      doneItems: 3,
+      finishedAt: `${daysAgo(30)}T12:00:00.000Z`,
+    };
+    const view = await visit('/w/acme/projects', only([finished]));
+    expect(part(view, '#w-att').textContent).not.toContain('on track');
+    expect(part(view, '#w-week').textContent).not.toContain('0 dates in 7 days');
+  });
+
+  test('the footnote names only what it leaves out: no zero clause', async () => {
+    const view = await visit();
+    expect(part(view, '#w-att [data-d~="att-more"]').textContent).toMatch(
+      /^Not listed: 1 on track\.See all/,
+    );
+  });
+
+  test('a Type no project has: one calm line in place of a page of zeros', async () => {
+    const view = await visit('/w/acme/projects?type=software-team');
+    expect(view.getByRole('heading', { name: 'No project matches these filters' })).toBeTruthy();
+    expect(view.container.querySelector('#w-att')).toBeNull();
+    expect(view.container.querySelector('#w-health')).toBeNull();
+  });
+
+  test('one of one project is one project', async () => {
+    const view = await visit(`/w/acme/projects?lead=${IDS.alice}`, only([rowAt(0)]));
+    expect(view.container.querySelector('[data-d~="sub"]')?.textContent).toMatch(
+      /^1 of 1 active project, led by /,
+    );
+  });
+
+  test('no internal plan code reaches a reader, in either language', () => {
+    const messages = [dashboardEn, dashboardTr, dashboardExportEn, dashboardExportTr].flatMap(
+      (catalogue): readonly (string | Readonly<Record<string, string>>)[] =>
+        Object.values(catalogue),
+    );
+    const words = messages.flatMap((message) =>
+      typeof message === 'string' ? [message] : Object.values(message),
+    );
+    expect(words.length).toBeGreaterThan(300);
+    expect(words.filter((each) => /\bG\d/.test(each))).toEqual([]);
   });
 });

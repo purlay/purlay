@@ -41,7 +41,15 @@ import {
   type Separator,
   type Sheet,
 } from './export';
-import { dueEvents, groupOf, healthMoves, narrowed } from './model';
+import {
+  daysFinishedLate,
+  dueEvents,
+  groupOf,
+  healthMoves,
+  narrowed,
+  type DashRow,
+  type HealthMove,
+} from './model';
 import { dd, useDashboard } from './parts';
 
 /** What a spreadsheet or a Markdown file is made with: the dialog's choices, or the defaults without it. */
@@ -127,8 +135,13 @@ export const useExport = (): {
   );
   const filterLine = filter === '' ? '' : t('projects.dashboard.xd.filterLine', { filter });
   const dayOf = (instant: string): string => format.isoDay(instant);
-  const nameOfProject = (projectId: string): string =>
-    list.find(({ row }) => row.projectId === projectId)?.row.name ?? '';
+  const rowOf = (projectId: string): DashRow['row'] | undefined =>
+    list.find(({ row }) => row.projectId === projectId)?.row;
+  const nameOfProject = (projectId: string): string => rowOf(projectId)?.name ?? '';
+  const finishedLate = (move: HealthMove): boolean => {
+    const row = rowOf(move.projectId);
+    return row !== undefined && daysFinishedLate(row, move) !== null;
+  };
   const words: ExportWords = {
     locale,
     // Only the Weekly review's own export is titled so; the Overview's is the overview's.
@@ -148,7 +161,7 @@ export const useExport = (): {
     changedTitle: t('projects.dashboard.xd.md.changed'),
     changes: healthMoves(list, today, since, dayOf).map((move) => ({
       project: nameOfProject(move.projectId),
-      what: `${moveWord(t, move.kind).toLocaleLowerCase(locale)} (${shortDay(locale, move.day)})`,
+      what: `${moveWord(t, move.kind, finishedLate(move)).toLocaleLowerCase(locale)} (${shortDay(locale, move.day)})`,
     })),
     dueTitle: t('projects.dashboard.xd.md.dueTitle', { count: range }),
     dues: dueEvents(list, today, range)

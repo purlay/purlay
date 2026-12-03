@@ -16,6 +16,7 @@ import { WorkButton } from '../parts/work-button';
 import {
   attentionFigure,
   currentStageOf,
+  daysFinishedLate,
   groupOf,
   healthMoves,
   narrowed,
@@ -227,6 +228,26 @@ export const NeedsAttention = ({
           health: otherNeed,
           count: scoped(rows, filters).filter(({ row }) => row.health === otherNeed).length,
         };
+  // What the list leaves out, each kind named only when there is one: never "0 done are not listed".
+  const left = [
+    ...(hiddenByFilter === null
+      ? []
+      : [
+          {
+            count: hiddenByFilter.count,
+            words: t('projects.dashboard.att.leftHealth', {
+              count: hiddenByFilter.count,
+              health: healthWord(t, hiddenByFilter.health).toLocaleLowerCase(locale),
+            }),
+          },
+        ]),
+    {
+      count: counts.on_track,
+      words: t('projects.dashboard.att.leftOnTrack', { count: counts.on_track }),
+    },
+    { count: counts.empty, words: t('projects.dashboard.att.leftNoWork', { count: counts.empty }) },
+    { count: counts.done, words: t('projects.dashboard.att.leftDone', { count: counts.done }) },
+  ].filter((each) => each.count > 0);
   const calmFilter =
     filters.health === 'on_track' || filters.health === 'done' || filters.health === 'empty'
       ? filters.health
@@ -266,7 +287,9 @@ export const NeedsAttention = ({
                 : nextDate?.dueOn == null
                   ? counts.empty > 0
                     ? t('projects.dashboard.att.calmNoWork')
-                    : t('projects.dashboard.att.calmBody')
+                    : counts.on_track > 0
+                      ? t('projects.dashboard.att.calmBody')
+                      : t('projects.dashboard.att.calmAllDone')
                   : t('projects.dashboard.att.nextDate', {
                       label: nextDate.name,
                       date: shortDay(locale, nextDate.dueOn),
@@ -318,22 +341,16 @@ export const NeedsAttention = ({
         </div>
       ) : null}
       <div data-d="att-more">
-        <Icon name="info" />
-        <span>
-          {hiddenByFilter === null
-            ? t('projects.dashboard.att.notListed', {
-                on: format.number(counts.on_track),
-                none: format.number(counts.empty),
-                done: format.number(counts.done),
-              })
-            : t('projects.dashboard.att.notListedAlso', {
-                other: format.number(hiddenByFilter.count),
-                health: healthWord(t, hiddenByFilter.health).toLocaleLowerCase(locale),
-                on: format.number(counts.on_track),
-                none: format.number(counts.empty),
-                done: format.number(counts.done),
+        {left.length === 0 ? null : (
+          <>
+            <Icon name="info" />
+            <span>
+              {t('projects.dashboard.att.notListed', {
+                list: format.list(left.map((each) => each.words)),
               })}
-        </span>
+            </span>
+          </>
+        )}
         <button
           type="button"
           data-d="link"
@@ -351,7 +368,13 @@ export const NeedsAttention = ({
 /** The reason a date gives for a move, in one sentence (spec v1.6 §1.5): a missed date, a window entered, all done. */
 const moveWords = (t: Translate, locale: Locale, row: OverviewRow, move: HealthMove): string => {
   const reason = row.reason;
-  if (move.kind === 'done') return t('projects.dashboard.chg.allDone', { count: row.totalItems });
+  if (move.kind === 'done') {
+    // A finish after the due date says by how much, as the export's Why does.
+    const late = daysFinishedLate(row, move);
+    return late === null
+      ? t('projects.dashboard.chg.allDone', { count: row.totalItems })
+      : t('projects.dashboard.chg.doneLate', { count: late });
+  }
   switch (reason?.code) {
     case 'stage_overdue':
       return t('projects.dashboard.chg.stagePassed', {
@@ -416,7 +439,8 @@ export const ChangeRows = ({
               {move.day === today ? t('projects.dashboard.today') : shortDay(locale, move.day)}
             </time>
             <span data-d="t2">
-              <b>{moveWord(t, move.kind)}.</b> {moveWords(t, locale, row, move)}
+              <b>{moveWord(t, move.kind, daysFinishedLate(row, move) !== null)}.</b>{' '}
+              {moveWords(t, locale, row, move)}
             </span>
           </button>
         );

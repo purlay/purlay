@@ -256,7 +256,6 @@ export const createWorkItem = async (
     container: await isContainerType(transaction, row.type_id),
     from: null,
     to: row.state,
-    dueMoved: false,
   });
   return { item: toWorkItem(row), told };
 };
@@ -604,8 +603,7 @@ const recordItemChange = async (
       container,
       from: before.state,
       to: row.state,
-      dueMoved: from !== to,
-      ...(container && from !== to ? { stageDue: { from, to } } : {}),
+      ...(from === to ? {} : { due: { from, to } }),
     });
   }
 };
@@ -674,6 +672,5 @@ export const deleteWorkItem = async (
     container,
     from: item.state,
     to: null,
-    dueMoved: false,
   });
 };

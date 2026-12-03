@@ -17,7 +17,10 @@ rather than ship an "as things stand today" label first.
   archive or restore), after every row the change holds, under a transaction-level advisory lock on the project taken last of all
   (`lock-order.ts` level 5; two projects' logs by id), so two writers of one project take turns at its last recorded health and neither repeats nor skips a
   line. A project with nothing recorded is judged against its health just before the change; a move between no work yet and on
-  track is not news and writes nothing.
+  track is not news and writes nothing. An archived project has no health and the date check passes it by, so **a restore judges
+  it again** against the last health recorded and writes the change as the restorer's, never as the next editor's (review round
+  3, M10). A health line a task's moved date made better carries that task's two days (`from_date`, `to_date`), since a task's
+  date has no line of its own; a project's or a stage's move keeps them on its own line (M4).
 - **The day a change is judged on is the project's**: today in its lead's profile zone (`users.time_zone`), UTC without a lead or
   a zone. One rule for every writer of a project, so a person's change and the date check never disagree about the day. The web
   still draws every moment on the viewer's day in their profile zone (the one rule of the round-2 audit, F2); a finish's days late

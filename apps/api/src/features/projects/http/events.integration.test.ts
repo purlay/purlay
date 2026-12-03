@@ -27,17 +27,23 @@ interface World {
   readonly clock: ReturnType<typeof aMovableClock>;
   readonly workspaceId: string;
   readonly ada: SignedInUser;
-  readonly call: (
-    method: string,
-    path: string,
-    body?: unknown,
-    headers?: Record<string, string>,
-  ) => Promise<{ readonly status: number; readonly body: unknown; readonly etag: string | null }>;
+  /** A member of the workspace beside its owner. */
+  readonly ben: SignedInUser;
+  readonly call: Call;
+  readonly callAs: (user: SignedInUser) => Call;
 }
+
+type Call = (
+  method: string,
+  path: string,
+  body?: unknown,
+  headers?: Record<string, string>,
+) => Promise<{ readonly status: number; readonly body: unknown; readonly etag: string | null }>;
 
 const aWorld = async (db: Executor, start: Date = NOW): Promise<World> => {
   const clock = aMovableClock(start);
   const ada = await aSignedInUser(db, clock, 'ada');
+  const ben = await aSignedInUser(db, clock, 'ben');
   const workspace = await db
     .insertInto('workspaces')
     .values({ name: 'Events', slug: aUniqueSlug('ev') })
@@ -45,30 +51,35 @@ const aWorld = async (db: Executor, start: Date = NOW): Promise<World> => {
     .executeTakeFirstOrThrow();
   await db
     .insertInto('workspace_members')
-    .values({ workspace_id: workspace.id, user_id: ada.userId, role: 'owner' })
+    .values([
+      { workspace_id: workspace.id, user_id: ada.userId, role: 'owner' },
+      { workspace_id: workspace.id, user_id: ben.userId, role: 'member' },
+    ])
     .execute();
-  const call: World['call'] = async (method, path, body, headers = {}) => {
-    clock.advance(5);
-    const app = createApp(testDependencies({ database: db, clock, composition }));
-    const response = await app.handle(
-      new Request(`https://purlay.test/api/workspaces/${workspace.id}${path}`, {
-        method,
-        headers: {
-          cookie: ada.cookie,
-          ...headers,
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
-    );
-    const text = await response.text();
-    return {
-      status: response.status,
-      body: text === '' ? null : (JSON.parse(text) as unknown),
-      etag: response.headers.get('etag'),
+  const callAs =
+    (user: SignedInUser): Call =>
+    async (method, path, body, headers = {}) => {
+      clock.advance(5);
+      const app = createApp(testDependencies({ database: db, clock, composition }));
+      const response = await app.handle(
+        new Request(`https://purlay.test/api/workspaces/${workspace.id}${path}`, {
+          method,
+          headers: {
+            cookie: user.cookie,
+            ...headers,
+            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      );
+      const text = await response.text();
+      return {
+        status: response.status,
+        body: text === '' ? null : (JSON.parse(text) as unknown),
+        etag: response.headers.get('etag'),
+      };
     };
-  };
-  return { db, clock, workspaceId: workspace.id, ada, call };
+  return { db, clock, workspaceId: workspace.id, ada, ben, call: callAs(ada), callAs };
 };
 
 const aProject = async (
@@ -216,6 +227,125 @@ describe('integration: a change writes its line in its own transaction', () => {
         'health_changed',
         'archived',
         'restored',
+      ]);
+    });
+  });
+
+  test('a task’s moved date that moves the health carries who, which task and its two days, on the line and over HTTP', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project, { dueOn: '2026-09-01' });
+      const ben = world.callAs(world.ben);
+      expect((await ben('PATCH', `/work-items/${item.id}`, { dueOn: '2026-09-20' })).status).toBe(
+        200,
+      );
+      expect((await linesOf(world, project.id)).at(-1)).toEqual({
+        kind: 'health_changed',
+        from_health: 'at_risk',
+        to_health: 'on_track',
+        cause: 'due_moved',
+        cause_ref: item.id,
+        actor_id: world.ben.userId,
+        dedupe_key: null,
+        from: '2026-09-01',
+        to: '2026-09-20',
+      });
+      const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
+      expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
+      expect((read.body as ProjectEventPage).events[0]).toMatchObject({
+        kind: 'health_changed',
+        cause: 'due_moved',
+        subject: { id: item.id, number: item.number, title: 'Montaj' },
+        fromDate: '2026-09-01',
+        toDate: '2026-09-20',
+        actorId: world.ben.userId,
+      });
+    });
+  });
+
+  test('a restore judges the health again, by who restored it, so what the calendar did meanwhile is never the next editor’s', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project);
+      await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-05' });
+      await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-30' });
+      expect((await linesOf(world, project.id)).at(-1)?.to_health).toBe('on_track');
+      expect(
+        (await world.call('PATCH', `/projects/${project.id}`, { archived: true })).status,
+      ).toBe(200);
+      // Archived, the date check passes it by while its due date goes by.
+      world.clock.advance(30 * DAY_MS);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
+      const before = (await linesOf(world, project.id)).length;
+      expect(
+        (await world.call('PATCH', `/projects/${project.id}`, { archived: false })).status,
+      ).toBe(200);
+      // Another member's next change moves nothing more: the late is the restore's.
+      const ben = world.callAs(world.ben);
+      expect((await ben('PATCH', `/work-items/${item.id}`, { dueOn: '2026-10-20' })).status).toBe(
+        200,
+      );
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
+      const by = { actor_id: world.ada.userId, dedupe_key: null, from: null };
+      expect((await linesOf(world, project.id)).slice(before)).toEqual([
+        {
+          kind: 'restored',
+          from_health: null,
+          to_health: null,
+          cause: null,
+          cause_ref: null,
+          to: null,
+          ...by,
+        },
+        {
+          kind: 'health_changed',
+          from_health: 'on_track',
+          to_health: 'late',
+          cause: 'project_overdue',
+          cause_ref: null,
+          to: null,
+          ...by,
+        },
+      ]);
+    });
+  });
+
+  test('an archive or a restore that moves the due date records the move; a project never judged gets no health from its restore', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project);
+      await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-30' });
+      await world.call('PATCH', `/projects/${project.id}`, { archived: true, dueOn: '2026-09-25' });
+      world.clock.advance(30 * DAY_MS);
+      expect(
+        (
+          await world.call('PATCH', `/projects/${project.id}`, {
+            archived: false,
+            dueOn: '2026-10-30',
+          })
+        ).status,
+      ).toBe(200);
+      // Nothing recorded of its health yet: the next change is judged against its health just before it, as ever.
+      const ben = world.callAs(world.ben);
+      expect((await ben('PATCH', `/work-items/${item.id}`, { dueOn: '2026-10-20' })).status).toBe(
+        200,
+      );
+      expect(
+        (await linesOf(world, project.id)).map(({ kind, from, to, actor_id }) => ({
+          kind,
+          from,
+          to,
+          actor_id,
+        })),
+      ).toEqual([
+        { kind: 'due_moved', from: null, to: '2026-09-30', actor_id: world.ada.userId },
+        { kind: 'due_moved', from: '2026-09-30', to: '2026-09-25', actor_id: world.ada.userId },
+        { kind: 'archived', from: null, to: null, actor_id: world.ada.userId },
+        { kind: 'restored', from: null, to: null, actor_id: world.ada.userId },
+        { kind: 'due_moved', from: '2026-09-25', to: '2026-10-30', actor_id: world.ada.userId },
       ]);
     });
   });

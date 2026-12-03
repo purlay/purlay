@@ -602,7 +602,9 @@ export const updateProject = async (
   }
   const project = await detailOf(transaction, row);
   const told = await tellLeadOfDue(transaction, inbox, context, before, row);
-  // Last, after every row the change holds (`events.ts`): the archive, or the moved date and what it did to the health.
+  // Last, after every row the change holds (`events.ts`): the archive or the restore with the date it moved (a restore judges
+  // the health again), or the moved date and what it did to the health.
+  const due = { from: dayOf(before.due_on), to: dayOf(row.due_on) };
   if (isArchived !== wasArchived)
     await recordArchive(
       transaction,
@@ -611,12 +613,12 @@ export const updateProject = async (
       context.workspaceId,
       row.id,
       isArchived ? 'archived' : 'restored',
+      due,
     );
-  if (!isArchived)
+  else if (!isArchived)
     await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
       kind: 'project_due',
-      from: dayOf(before.due_on),
-      to: dayOf(row.due_on),
+      ...due,
     });
   return { project, told };
 };

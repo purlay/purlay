@@ -36,9 +36,8 @@ export type ProjectTrigger =
       /** Its state before and after: `null` for an item made or deleted. */
       readonly from: 'open' | 'done' | null;
       readonly to: 'open' | 'done' | null;
-      /** A stage's due date moved: the two days. */
-      readonly stageDue?: { readonly from: string | null; readonly to: string | null };
-      readonly dueMoved: boolean;
+      /** Its due date moved: the two days, either `null` for a date set or cleared. */
+      readonly due?: { readonly from: string | null; readonly to: string | null };
     }
   | { readonly kind: 'project_due'; readonly from: string | null; readonly to: string | null }
   | { readonly kind: 'archived' }
@@ -108,21 +107,40 @@ const causeOfReason = (reason: HealthReason | null): ProjectEventCause | null =>
   }
 };
 
-/** The change that made a health better, as a cause and what it names. */
-const causeOfTrigger = (
-  trigger: ProjectTrigger,
-  next: ProjectEventHealth,
-): { readonly cause: ProjectEventCause | null; readonly ref: string | null } => {
-  if (next === 'empty') return { cause: 'no_items', ref: null };
-  if (trigger.kind === 'project_due') return { cause: 'due_moved', ref: null };
-  if (trigger.kind !== 'item') return { cause: null, ref: null };
+/** The change that made a health better: its cause, what it names, and for an item's moved date the two days. */
+interface Clearing {
+  readonly cause: ProjectEventCause | null;
+  readonly ref: string | null;
+  readonly fromDate: string | null;
+  readonly toDate: string | null;
+}
+
+const clearing = (cause: ProjectEventCause | null, ref: string | null = null): Clearing => ({
+  cause,
+  ref,
+  fromDate: null,
+  toDate: null,
+});
+
+const causeOfTrigger = (trigger: ProjectTrigger, next: ProjectEventHealth): Clearing => {
+  if (next === 'empty') return clearing('no_items');
+  // A project's moved date has a line of its own with its two days (`dateLines`).
+  if (trigger.kind === 'project_due') return clearing('due_moved');
+  if (trigger.kind !== 'item') return clearing(null);
   if (trigger.from === 'open' && trigger.to === 'done')
-    return { cause: trigger.container ? 'stage_closed' : 'items_done', ref: trigger.itemId };
+    return clearing(trigger.container ? 'stage_closed' : 'items_done', trigger.itemId);
   if (trigger.from === 'done' && trigger.to === 'open')
-    return { cause: 'item_reopened', ref: trigger.itemId };
-  if (trigger.dueMoved || trigger.stageDue !== undefined)
-    return { cause: 'due_moved', ref: trigger.itemId };
-  return { cause: null, ref: null };
+    return clearing('item_reopened', trigger.itemId);
+  if (trigger.due === undefined) return clearing(null);
+  // A stage's moved date has a line of its own; a task's has none, so the health line it moved says from which day to which.
+  return trigger.container
+    ? clearing('due_moved', trigger.itemId)
+    : {
+        cause: 'due_moved',
+        ref: trigger.itemId,
+        fromDate: trigger.due.from,
+        toDate: trigger.due.to,
+      };
 };
 
 /**
@@ -142,8 +160,8 @@ export const healthLine = (
     next.health === 'done' ? 'finished' : previous === 'done' ? 'reopened' : 'health_changed';
   // A finish and a reopen are said by what did them; a health that got worse otherwise by the rule behind it.
   const worse = kind === 'health_changed' && SEVERITY[next.health] > SEVERITY[previous];
-  const { cause, ref } = worse
-    ? { cause: causeOfReason(next.reason), ref: next.stageId }
+  const { cause, ref, fromDate, toDate } = worse
+    ? clearing(causeOfReason(next.reason), next.stageId)
     : causeOfTrigger(trigger, next.health);
   return {
     kind,
@@ -151,9 +169,9 @@ export const healthLine = (
     toHealth: next.health,
     cause,
     causeRef: ref,
-    fromDate: null,
+    fromDate: kind === 'health_changed' ? fromDate : null,
     // A finish keeps the date it was due by, so its days late survive a later move of the date.
-    toDate: kind === 'finished' ? next.dueOn : null,
+    toDate: kind === 'finished' ? next.dueOn : kind === 'health_changed' ? toDate : null,
   };
 };
 
@@ -177,10 +195,11 @@ export const dateLines = (trigger: ProjectTrigger): readonly EventLine[] => {
     return [moved('due_moved', trigger.from, trigger.to, null)];
   if (
     trigger.kind === 'item' &&
-    trigger.stageDue !== undefined &&
-    trigger.stageDue.from !== trigger.stageDue.to
+    trigger.container &&
+    trigger.due !== undefined &&
+    trigger.due.from !== trigger.due.to
   )
-    return [moved('stage_due_moved', trigger.stageDue.from, trigger.stageDue.to, trigger.itemId)];
+    return [moved('stage_due_moved', trigger.due.from, trigger.due.to, trigger.itemId)];
   return [];
 };
 
@@ -403,7 +422,12 @@ export const recordProjectChange = async (
   );
 };
 
-/** Records a project's archive or its restore, by `actorId`; a restore's health is judged again from then on. */
+/**
+ * Records a project's archive or its restore by `actorId`, with what the same write did to its due date. While archived a
+ * project has no health and the date check passes it by, so the calendar may have moved it meanwhile: a restore judges it again
+ * against the last health recorded and writes the change as the restore's, so the next writer is not credited with it. With
+ * nothing recorded yet there is nothing to judge against, and the next write reads its baseline as ever (`watchProject`).
+ */
 export const recordArchive = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -411,11 +435,12 @@ export const recordArchive = async (
   workspaceId: string,
   projectId: string,
   kind: 'archived' | 'restored',
+  due: { readonly from: string | null; readonly to: string | null },
 ): Promise<void> => {
   const project = await watchedRow(transaction, workspaceId, projectId);
   if (project === undefined) return;
   await lockLog(transaction, project.id);
-  const line: EventLine = {
+  const archive: EventLine = {
     kind,
     fromHealth: null,
     toHealth: null,
@@ -424,7 +449,26 @@ export const recordArchive = async (
     fromDate: null,
     toDate: null,
   };
-  await insertLines(transaction, clock, project, [line], actorId, () => null);
+  const moved = dateLines({ kind: 'project_due', ...due });
+  if (kind === 'archived') {
+    await insertLines(transaction, clock, project, [...moved, archive], actorId, () => null);
+    return;
+  }
+  const previous = await lastRecorded(transaction, project.id);
+  const health =
+    previous === null
+      ? null
+      : await judgedLine(transaction, project, previous, dayIn(project.zone, clock.now()), {
+          kind: 'restored',
+        });
+  await insertLines(
+    transaction,
+    clock,
+    project,
+    [archive, ...moved, ...(health === null ? [] : [health])],
+    actorId,
+    () => null,
+  );
 };
 
 /** The moment `months` calendar months before `now`, in UTC. */

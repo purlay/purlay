@@ -111,7 +111,10 @@ export const ProjectEvent = /* @__PURE__ */ Type.Object({
   toHealth: /* @__PURE__ */ Type.Union([HealthSchema, /* @__PURE__ */ Type.Null()]),
   cause: /* @__PURE__ */ Type.Union([CauseSchema, /* @__PURE__ */ Type.Null()]),
   subject: /* @__PURE__ */ Type.Union([ProjectEventSubject, /* @__PURE__ */ Type.Null()]),
-  /** A moved date's two days; for a finish, `toDate` is the project's due date when it was finished. */
+  /**
+   * A moved date's two days, either `null` for a date set or cleared; on a change of health a task's moved date made, that
+   * task's two days (its date has no line of its own). For a finish, `toDate` is the project's due date when it was finished.
+   */
   fromDate: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   toDate: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   /** Who made the change; `null` for the daily date check. */

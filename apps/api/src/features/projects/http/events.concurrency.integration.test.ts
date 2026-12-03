@@ -298,6 +298,34 @@ describe('integration: a project log written by transactions that commit', () =>
     }
   }, 120_000);
 
+  test(`a restore beside the date check writes the late it finds once, as the restore's, in ${String(ROUNDS)} races`, async () => {
+    const owner = await anOwner();
+    const archive = (made: Made, archived: boolean, at: () => Clock) => (): Promise<string> =>
+      asOwner(owner, archived ? 'archived' : 'restored', async (transaction, context) => {
+        await updateProject(transaction, at(), context, permissions, noInbox, made.project.id, {
+          archived,
+        });
+      });
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const made = await anOnTrackProject(owner);
+      expect(await archive(made, true, now)()).toBe('archived');
+      const before = await linesOf(made.project.id);
+      // Two weeks on, its due date passed while it was archived: the restore finds it late, the check may find it restored.
+      const settled = await throughHeldLog(made.project.id, [
+        archive(made, false, twoWeeksOn),
+        dateCheck(owner),
+      ]);
+      expect({ round, settled }).toEqual({ round, settled: ['restored', 'checked'] });
+      expect({ round, lines: await linesSince(made.project.id, before) }).toEqual({
+        round,
+        lines: [
+          { kind: 'restored', from_health: null, to_health: null },
+          { kind: 'health_changed', from_health: 'on_track', to_health: 'late' },
+        ],
+      });
+    }
+  }, 120_000);
+
   test(`two opposite moves between two projects at once take turns, in ${String(ROUNDS)} races`, async () => {
     const owner = await anOwner();
     for (let round = 0; round < ROUNDS; round += 1) {

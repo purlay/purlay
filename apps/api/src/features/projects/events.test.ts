@@ -23,7 +23,6 @@ const itemDone = {
   container: false,
   from: 'open',
   to: 'done',
-  dueMoved: false,
 } as const;
 
 const facts = (given: Partial<ProjectFacts>): ProjectFacts => ({
@@ -82,6 +81,41 @@ describe('a change of health', () => {
     ).toBe('due_moved');
   });
 
+  test('a better health a task’s moved date cleared carries its two days; a stage’s and a project’s keep them on their own line', () => {
+    const moved = {
+      ...itemDone,
+      from: 'open',
+      to: 'open',
+      due: { from: '2026-11-01', to: null },
+    } as const;
+    expect(healthLine('at_risk', judged({}), moved)).toEqual<EventLine>({
+      kind: 'health_changed',
+      fromHealth: 'at_risk',
+      toHealth: 'on_track',
+      cause: 'due_moved',
+      causeRef: ITEM,
+      fromDate: '2026-11-01',
+      toDate: null,
+    });
+    expect(
+      healthLine('late', judged({}), { ...moved, itemId: STAGE, container: true }),
+    ).toMatchObject({ cause: 'due_moved', causeRef: STAGE, fromDate: null, toDate: null });
+    expect(
+      healthLine('late', judged({}), { kind: 'project_due', from: '2026-11-01', to: '2026-12-20' }),
+    ).toMatchObject({ cause: 'due_moved', fromDate: null, toDate: null });
+    // A worse health is said by its rule: the moved task's days are not the overdue item's.
+    expect(
+      healthLine(
+        'on_track',
+        judged({
+          health: 'late',
+          reason: { code: 'items_overdue', count: 1, date: '2026-11-01', title: null },
+        }),
+        { ...moved, due: { from: '2026-12-01', to: '2026-11-01' } },
+      ),
+    ).toMatchObject({ cause: 'item_overdue', fromDate: null, toDate: null });
+  });
+
   test('a finish keeps the date it was due by; a reopen is said by what reopened it', () => {
     expect(
       healthLine('late', judged({ health: 'done', dueOn: '2026-11-26' }), itemDone),
@@ -118,12 +152,12 @@ describe('a moved date', () => {
         ...itemDone,
         container: true,
         itemId: STAGE,
-        stageDue: { from: null, to: '2026-12-01' },
+        due: { from: null, to: '2026-12-01' },
       }),
     ).toMatchObject([
       { kind: 'stage_due_moved', causeRef: STAGE, fromDate: null, toDate: '2026-12-01' },
     ]);
-    expect(dateLines({ ...itemDone, dueMoved: true })).toEqual([]);
+    expect(dateLines({ ...itemDone, due: { from: null, to: '2026-12-01' } })).toEqual([]);
   });
 });
 

@@ -599,33 +599,6 @@ const OverviewDashboard = ({
           </WorkMenuChoice>
         ))}
       </WorkMenu>
-      {state.review ? null : (
-        <WorkMenu
-          label={t('projects.dashboard.trend.menu')}
-          trigger={
-            <WorkButton glyph="timeline" data-d="trend-menu">
-              {t('projects.dashboard.trend.short')}{' '}
-              <span data-d="val">{t('projects.dashboard.trend.last', { count: state.trend })}</span>
-              <Icon name="chevron" />
-            </WorkButton>
-          }
-        >
-          <WorkMenuLabel>{t('projects.dashboard.trend.menu')}</WorkMenuLabel>
-          {TREND_WEEKS.map((weeks) => (
-            <WorkMenuChoice
-              key={weeks}
-              checked={state.trend === weeks}
-              onSelect={() => {
-                changeTrend(weeks);
-              }}
-            >
-              {t('projects.dashboard.trend.last', { count: weeks })}
-            </WorkMenuChoice>
-          ))}
-          <WorkMenuSeparator />
-          <p data-d="m-note">{t('projects.dashboard.trend.note')}</p>
-        </WorkMenu>
-      )}
       <span data-d="tb-sep" aria-hidden="true" />
       <WorkMenu
         label={t('projects.dashboard.saved.menu')}

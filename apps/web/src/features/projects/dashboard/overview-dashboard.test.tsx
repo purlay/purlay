@@ -1099,3 +1099,15 @@ describe('What changed, as recorded (D-375)', () => {
     expect(part(view, '#w-week').textContent).toContain('The week’s changes could not be read.');
   });
 });
+
+describe('the filter line (spec v1.7 §0 item 9)', () => {
+  test('holds no Trend button: the burn-up’s own 4 / 8 / 12 wk control sets the trend', async () => {
+    const view = await visit('/w/acme/projects');
+    expect(view.queryByRole('button', { name: /^Trend/ })).toBeNull();
+    const control = within(part(view, '#w-burn')).getByRole('group', { name: /trend/i });
+    const twelve = within(control).getByRole('button', { name: /12/ });
+    await person().click(twelve);
+    await settle();
+    expect(twelve.getAttribute('aria-pressed')).toBe('true');
+  });
+});

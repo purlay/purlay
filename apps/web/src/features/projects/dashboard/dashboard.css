@@ -3464,7 +3464,6 @@
       grid-column: 3;
       grid-row: 1;
     }
-    & [data-d~='fbar'] [data-d~='trend-menu'],
     & [data-d~='fbar'] [data-d~='tb-sep'] {
       display: none;
     }

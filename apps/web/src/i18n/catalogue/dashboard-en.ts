@@ -62,13 +62,10 @@ export const dashboardEn = {
   'projects.dashboard.filters.everyHealth': 'Show every health',
   'projects.dashboard.filters.clear': 'Clear filters',
   'projects.dashboard.trend.short': 'Trend',
-  'projects.dashboard.trend.menu': 'Trend lines and history',
   'projects.dashboard.trend.label': 'Trend range',
   'projects.dashboard.trend.last': { one: 'Last {count} week', other: 'Last {count} weeks' },
   'projects.dashboard.trend.weeks': { one: 'Last {count} week', other: 'Last {count} weeks' },
   'projects.dashboard.trend.wk': { other: '{count} wk' },
-  'projects.dashboard.trend.note':
-    'The burn-up reads finish dates. Health a week ago needs history, which is not kept yet.',
   'projects.dashboard.saved.view': 'View',
   'projects.dashboard.saved.menu': 'Saved views',
   'projects.dashboard.saved.weekly': 'Weekly',

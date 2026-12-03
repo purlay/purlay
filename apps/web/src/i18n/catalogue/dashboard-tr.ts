@@ -67,13 +67,10 @@ export const dashboardTr: Words = {
   'projects.dashboard.filters.everyHealth': 'Tüm gidişatları göster',
   'projects.dashboard.filters.clear': 'Filtreleri temizle',
   'projects.dashboard.trend.short': 'Eğilim',
-  'projects.dashboard.trend.menu': 'Eğilim çizgileri ve geçmiş',
   'projects.dashboard.trend.label': 'Eğilim aralığı',
   'projects.dashboard.trend.last': { other: 'Son {count} hafta' },
   'projects.dashboard.trend.weeks': { other: 'Son {count} hafta' },
   'projects.dashboard.trend.wk': { other: '{count} hf' },
-  'projects.dashboard.trend.note':
-    'Biten işler grafiği bitiş tarihlerini okur. Bir hafta önceki gidişatı göstermek için günlük kayıt gerekir; bu henüz tutulmuyor.',
   'projects.dashboard.saved.view': 'Görünüm',
   'projects.dashboard.saved.menu': 'Kayıtlı görünümler',
   'projects.dashboard.saved.weekly': 'Haftalık',

@@ -484,13 +484,13 @@ describe('integration: the dashboard', () => {
         .execute();
       expect((await asked()).status).toBe(304);
       const changes: readonly (() => Promise<unknown>)[] = [
-        () =>
+        (): Promise<unknown> =>
           db
             .updateTable('projects')
             .set({ key: 'RLX' })
             .where('id', '=', world.main.projectId)
             .execute(),
-        () =>
+        (): Promise<unknown> =>
           db
             .updateTable('project_statuses')
             .set({ category: 'done' })
@@ -498,25 +498,25 @@ describe('integration: the dashboard', () => {
             .where('category', '=', 'open')
             .where('position', '=', 1)
             .execute(),
-        () =>
+        (): Promise<unknown> =>
           db
             .updateTable('users')
             .set({ display_name: 'Ada Yeni' })
             .where('id', '=', world.ada)
             .execute(),
-        () =>
+        (): Promise<unknown> =>
           db
             .updateTable('work_items')
             .set({ assignee_id: world.bob })
             .where('project_id', '=', world.plain.projectId)
             .execute(),
-        () =>
+        (): Promise<unknown> =>
           db
             .updateTable('projects')
             .set({ archived_at: NOW.toISOString() })
             .where('id', '=', world.plain.projectId)
             .execute(),
-        () =>
+        (): Promise<unknown> =>
           db
             .deleteFrom('work_items')
             .where('project_id', '=', world.main.projectId)

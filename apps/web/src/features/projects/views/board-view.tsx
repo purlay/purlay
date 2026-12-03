@@ -524,7 +524,15 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const card = column[Math.min(index, column.length - 1)];
     if (card === undefined) return;
     setFocused(card.id);
-    cards.current.get(card.id)?.focus();
+    const element = cards.current.get(card.id);
+    element?.focus({ preventScroll: true });
+    // The whole card is brought into view: on a phone a focus alone left the next column's card mostly past the screen's edge,
+    // its ring a sliver (r2 M7). The columns snap, so the scroller settles on the card's column.
+    element?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: reduced ? 'instant' : 'smooth',
+    });
   };
 
   const onKey = (event: React.KeyboardEvent<HTMLElement>, item: SnapshotItem): void => {

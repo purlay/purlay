@@ -575,4 +575,55 @@ test.describe('at a phone’s width', () => {
     await expect(panel).toBeHidden();
     await expect(row).toBeFocused();
   });
+
+  test('the Board’s arrows bring the card they reach into view', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }, info) => {
+    test.skip(onEngine(info, 'webkit'), WEBKIT_TAB);
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Telefon panosu');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const under = { parentId: made.stages[0]?.id };
+    const statusNamed = (status: string): string =>
+      made.detail.statuses.find((each) => each.name === status)?.id ?? '';
+    const first = await addItem(owner, tenant.workspaceId, made.detail.id, 'Başlanmadı', under);
+    const second = await addItem(owner, tenant.workspaceId, made.detail.id, 'Sürüyor', {
+      ...under,
+      statusId: statusNamed('In progress'),
+    });
+    const third = await addItem(owner, tenant.workspaceId, made.detail.id, 'Bekliyor', {
+      ...under,
+      statusId: statusNamed('Waiting'),
+    });
+    await page.setViewportSize(PHONE);
+    await signIn();
+    await page.goto(`${made.path}?view=board`);
+    await projectReady(page, name);
+    const main = page.getByRole('main');
+    const card = (item: WorkItem): Locator =>
+      main.getByRole('listitem', { name: `${keyOf(made.detail, item)} ${item.title}` });
+    /** The share of the card's box that is on the screen, side to side. */
+    const shown = (item: WorkItem): Promise<number> =>
+      card(item).evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const seen = Math.min(box.right, window.innerWidth) - Math.max(box.left, 0);
+        return Math.max(0, seen) / box.width;
+      });
+
+    await card(first).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(card(second)).toBeFocused();
+    await expect.poll(() => shown(second)).toBe(1);
+    await page.keyboard.press('ArrowRight');
+    await expect(card(third)).toBeFocused();
+    await expect.poll(() => shown(third)).toBe(1);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(card(first)).toBeFocused();
+    await expect.poll(() => shown(first)).toBe(1);
+  });
 });

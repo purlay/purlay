@@ -3918,21 +3918,12 @@
     & [data-d~='att-w'] [data-d~='w-sub'] {
       display: none;
     }
-    /* Its own block, so the line's negative ring-room margins below stay inside it rather than move it. */
-    & [data-d~='att-next'] {
-      display: flow-root;
-    }
+    /*
+     * The "Start with" line wraps, never cut by an ellipsis (spec v1.7, the ring fixes): its button is an atomic box an
+     * ellipsis cannot shorten, so a long title would run past the card, and nothing clips the button's ring.
+     */
     & [data-d~='att-next'] > svg {
       display: none;
-    }
-    /* Clipped for its ellipsis: 2px of room above and below keep the "Start with" button's ring whole, the line where it was. */
-    & [data-d~='att-next'] > span {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      margin-block: calc(var(--stroke-focus) * -1);
-      padding-block: var(--stroke-focus);
     }
     & [data-d~='agenda'] + [data-d~='due-all'] {
       display: inline-flex;
@@ -4080,7 +4071,6 @@
         [data-d~='wk-next'] [data-d~='a2'],
         [data-d~='hleg2'] [data-d~='lb'],
         [data-d~='wk-ch'] [data-d~='t1'],
-        [data-d~='att-next'] > span,
         [data-d~='sp-none'] [data-d~='link']
       ) {
       white-space: normal;

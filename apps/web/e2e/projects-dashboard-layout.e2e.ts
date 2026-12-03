@@ -18,7 +18,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { deliveriesWorld, todayOf, makeProject, populate } from './projects-world';
+import { addItem, deliveriesWorld, todayOf, makeProject, populate } from './projects-world';
 import { skipReleaseNotes, uniqueName } from './support';
 
 interface Box {
@@ -1005,6 +1005,51 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await own.reload();
     await ready(own);
     await atEverySize(own, 'one project and one with no work');
+  });
+
+  test('a long “Start with” title wraps inside its row on a phone, never cut or past the card (v1.7 ring fixes)', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('start-with');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Uzun Başlık Atölyesi',
+      slug: `uzun-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const made = await makeProject(person.api, workspace, 'Uzun başlık', {
+      leadId: person.userId,
+    });
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stages');
+    // The earliest date in the project, so it is the one to start with: longer than a phone's line.
+    await addItem(
+      person.api,
+      workspace.id,
+      made.detail.id,
+      'Raf sistemi kurulumu ve yangın tüpü denetimi — Iğdır şubesi',
+      { parentId: plan.id, priority: 'urgent', dueOn: '2020-01-06', assigneeId: person.userId },
+    );
+    const own = await person.page();
+    await own.goto(`/w/${workspace.slug}/projects?view=dashboard`);
+    await ready(own);
+    await atEverySize(own, 'a long title to start with');
+    await own.setViewportSize(SIZES[2]);
+    const read = await own.locator('#w-att [data-d~="att-next"]').evaluate((line) => {
+      const button = line.querySelector<HTMLElement>('[data-d~="nx"]');
+      const column = line.closest('[data-d~="min0"]')?.getBoundingClientRect();
+      const box = button?.getBoundingClientRect();
+      return {
+        inside:
+          box !== undefined &&
+          column !== undefined &&
+          box.left >= column.left - 0.5 &&
+          box.right <= column.right + 0.5,
+        whole: button !== null && button.scrollWidth <= button.clientWidth,
+        lines: Math.round(line.getBoundingClientRect().height / 18),
+      };
+    });
+    expect(read.inside, 'the title stays inside its row’s column').toBe(true);
+    expect(read.whole, 'the title is shown whole, not cut').toBe(true);
+    expect(read.lines, 'the line wraps').toBeGreaterThan(1);
   });
 });
 

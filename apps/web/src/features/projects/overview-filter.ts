@@ -90,8 +90,10 @@ export const withSort = (params: URLSearchParams, sort: TableSort): void => {
 export const nextSort = (current: TableSort, key: SortKey): TableSort =>
   current.key === key ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' };
 
-/** Names and project titles in the Turkish alphabet in both languages (Ç after C, İ after I), numbers by their value. */
-const collator = new Intl.Collator('tr', { numeric: true });
+/** Names and project titles in the Turkish alphabet in both languages (Ç after C, İ after I), numbers by their value: the
+ * Table's sort and the Lead menu read names in one order. */
+export const nameCollator = new Intl.Collator('tr', { numeric: true });
+const collator = nameCollator;
 const healthRank = (row: OverviewRow): number => GROUPS.indexOf(groupOf(row));
 /** A date no project has, after every real one: no due date sorts last. */
 const NO_DATE = '9999-12-31';

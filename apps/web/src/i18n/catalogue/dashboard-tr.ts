@@ -52,7 +52,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.head.dashboard': 'Pano',
   'projects.dashboard.head.table': 'Tablo',
   'projects.dashboard.head.tableNone':
-    'Bu filtrelere uyan proje yok. Filtreleri Pano görünümünde temizleyebilirsiniz.',
+    'Bu filtrelere uyan proje yok. Tablo yanlış projeleri göstermek yerine boş kalıyor.',
   'projects.dashboard.loading': 'Pano yükleniyor',
   'projects.dashboard.error': 'Panonun bazı sayıları yüklenemedi. Yukarıdaki gidişat günceldir.',
   'projects.dashboard.today': 'Bugün',

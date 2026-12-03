@@ -617,7 +617,7 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
     expect(within(view.getByRole('main')).queryByRole('table')).toBeNull();
     expect(
       within(view.getByRole('main')).getByText(
-        'No project matches these filters. Clear them on the Dashboard.',
+        'No project matches these filters. The table is empty rather than showing the wrong projects.',
       ),
     ).toBeDefined();
   });

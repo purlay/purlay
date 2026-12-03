@@ -819,13 +819,14 @@ const FilterLine = ({
     },
   );
   return (
-    <div data-d="tline" role="status">
+    <div data-d="tline">
+      {/* Only the words are said when they change, never the controls beside them. */}
       {narrowed ? (
-        <span>
+        <span role="status">
           <WithBold sentence={t('projects.overview.tline.showing', { part })} bold={part} />
         </span>
       ) : (
-        <b>{count}</b>
+        <b role="status">{count}</b>
       )}
       {chips.map((chip) => (
         <span key={chip.key} data-d="fchip">
@@ -863,7 +864,7 @@ const FilterLine = ({
         </select>
         <WorkGlyph name="chevron" size="xs" />
       </label>
-      <span data-d="sortdesc">
+      <span data-d="sortdesc" role="status">
         <WithBold sentence={sorted} bold={order} />
       </span>
       {grouped ? null : (
@@ -979,7 +980,9 @@ const OverviewTable = ({
     go(params);
     if (focus === undefined) return;
     requestAnimationFrame(() => {
-      table.current?.querySelector<HTMLElement>(`[data-sort-key="${focus}"]`)?.focus();
+      // The Health header, or with its column hidden the first header that sorts: never the page's body.
+      const headers = [...(table.current?.querySelectorAll<HTMLElement>('[data-sort-key]') ?? [])];
+      (headers.find((each) => each.dataset['sortKey'] === focus) ?? headers[0])?.focus();
     });
   };
   const clearFilters = (): void => {

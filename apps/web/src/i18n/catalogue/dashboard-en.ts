@@ -47,7 +47,7 @@ export const dashboardEn = {
   'projects.dashboard.head.dashboard': 'Dashboard',
   'projects.dashboard.head.table': 'Table',
   'projects.dashboard.head.tableNone':
-    'No project matches these filters. Clear them on the Dashboard.',
+    'No project matches these filters. The table is empty rather than showing the wrong projects.',
   'projects.dashboard.loading': 'Loading the dashboard',
   'projects.dashboard.error':
     'Some of the dashboard’s numbers could not be loaded. The health above is current.',

@@ -64,7 +64,14 @@ import { WeeklyReview } from './weekly-review';
 import { DashboardSkeleton } from './skeleton';
 import { ChartTips } from './chart-tips';
 import { ExportDialog } from './export-dialog';
-import { HEALTH_PARAM, LEAD_PARAM, NO_LEAD, OVERDUE_PARAM, TYPE_PARAM } from '../overview-filter';
+import {
+  HEALTH_PARAM,
+  LEAD_PARAM,
+  NO_LEAD,
+  OVERDUE_PARAM,
+  TYPE_PARAM,
+  nameCollator,
+} from '../overview-filter';
 import { readStored, writeStored } from './stored';
 import { markMomentPlayed, momentPlayed } from './moment';
 
@@ -459,9 +466,8 @@ const OverviewDashboard = ({
     const counts = new Map<string, number>();
     for (const row of rows)
       if (row.leadId !== null) counts.set(row.leadId, (counts.get(row.leadId) ?? 0) + 1);
-    const collator = new Intl.Collator(locale);
-    return [...counts].toSorted((a, b) => collator.compare(nameOf(a[0]), nameOf(b[0])));
-  }, [rows, nameOf, locale]);
+    return [...counts].toSorted((a, b) => nameCollator.compare(nameOf(a[0]), nameOf(b[0])));
+  }, [rows, nameOf]);
   const unled = useMemo(() => rows.filter((row) => row.leadId === null).length, [rows]);
   // One Type a template, whatever language its projects were made in, named in the reader's language; a name no shipped
   // template has is its own Type, as it was written.
@@ -632,7 +638,10 @@ const OverviewDashboard = ({
         </WorkMenu>
       )}
       {/* The health filter is no chip here (spec v1.7 §6): the legend's pressed row, the Table's tab and the head say it. */}
-      {state.lead === null && state.type === null && filters.health === null ? null : (
+      {state.lead === null &&
+      state.type === null &&
+      filters.health === null &&
+      new URLSearchParams(search).get(OVERDUE_PARAM) === null ? null : (
         <WorkButton
           tier="ghost"
           height="small"
@@ -670,6 +679,7 @@ const OverviewDashboard = ({
                 [PARAM.type]: null,
                 [PARAM.health]: null,
                 [PARAM.range]: null,
+                [OVERDUE_PARAM]: null,
               });
             }}
           >

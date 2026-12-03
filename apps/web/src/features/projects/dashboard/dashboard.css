@@ -2162,6 +2162,17 @@
     gap: var(--space-1-5);
     align-items: center;
   }
+  /* Its parts keep their width, and the last (the project's name) gives way with an ellipsis: an ellipsis on the line itself is
+     never drawn over flex items, so a long name was cut mid-word. */
+  & [data-d~='drow'] [data-d~='m'] > * {
+    flex: none;
+  }
+  & [data-d~='drow'] [data-d~='m'] > :last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   & [data-d~='drow'] [data-d~='m'] [data-d~='od'] {
     color: var(--pill-red-ink);
     font-weight: var(--weight-medium);

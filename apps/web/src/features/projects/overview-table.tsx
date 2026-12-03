@@ -47,6 +47,7 @@ import { HealthGlyph, Pill } from './parts/pill';
 import { useProjectOverview } from './overview-query';
 import { knownPeople } from './projects-api';
 import { WorkGlyph } from './parts/work-glyph';
+import { revealFocused } from './reveal';
 import { useToday } from './today';
 import { typeName } from './dashboard/export';
 import { FilterChip } from './dashboard/no-match-card';
@@ -437,6 +438,9 @@ const ColumnMenu = ({
   );
 };
 
+/** The share of the tab scroller its end's fade covers (`mask-r-from-85%`): a tab under it reads as out of view. */
+const TAB_FADE_SHARE = 0.15;
+
 /**
  * The health counts as the table's filters, All before them, as tabs over the table: the chosen one underlined. No work yet has
  * its tab while a project has none (or the address asks for it), so the tabs always add up to All (G0a).
@@ -534,6 +538,13 @@ const HealthFilter = ({
         role="group"
         aria-label={t('projects.overview.filter.label')}
         data-more={more ? '' : undefined}
+        // The tab the keyboard reaches is brought whole into view, its ring too, clear of the fade at the end (WCAG 2.4.11).
+        onFocus={(event) => {
+          const node = event.currentTarget;
+          revealFocused(node, event.target, {
+            fadeRight: node.dataset['more'] === undefined ? 0 : node.clientWidth * TAB_FADE_SHARE,
+          });
+        }}
         // Where the healths do not all fit (a narrow window, Turkish words), they scroll, and their end fades to say so. A scroller
         // clips on every side, so it keeps 2px round the chips for the keyboard's ring, its margin taking them back: nothing moves.
         className="-m-0-5 flex min-w-0 flex-1 gap-1 overflow-x-auto p-0-5 data-more:mask-r-from-85% max-phone:mb-0 max-phone:basis-full max-phone:border-b-hairline max-phone:border-table-divider"

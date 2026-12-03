@@ -1233,6 +1233,84 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
   });
 });
 
+/**
+ * The rows of an open list whose second line is cut with no ellipsis: the line clips (it is wider than its box) while none of
+ * its parts truncates. A line whose last part ends in an ellipsis inside its box is whole.
+ */
+const metaCut = (page: Page): Promise<readonly string[]> =>
+  page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-d~="drill"][data-d~="on"] [data-d~="drow"] [data-d~="m"]',
+      ),
+    ]
+      .filter((meta) => {
+        if (meta.scrollWidth > meta.clientWidth + 1) return true;
+        return [...meta.children].some(
+          (part) =>
+            part instanceof HTMLElement &&
+            part.scrollWidth > part.clientWidth + 1 &&
+            getComputedStyle(part).textOverflow !== 'ellipsis',
+        );
+      })
+      .map(
+        (meta) => `${meta.textContent} (${String(meta.scrollWidth)} > ${String(meta.clientWidth)})`,
+      ),
+  );
+
+test.describe('a list row’s second line ends in an ellipsis, never cut mid-word (r3 M13)', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test.describe.configure({ timeout: 240_000 });
+
+  test('Due in 7 days with a long project name, in Turkish on a phone and in English at a desk', async ({
+    browser,
+    context,
+    baseURL,
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Tedarikçi sözleşmeleri yenileme ve bölge bayileriyle ortak açılış hazırlığı'),
+      { templateId: 'simple-list', leadId: tenant.userIds.dogancan },
+    );
+    await signIn();
+    const today = await todayOf(page);
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Bayi sözleşmesi taslağını hazırla', {
+      dueOn: today,
+    });
+    const path = `/w/${tenant.slug}/projects?view=dashboard`;
+    const turkish = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      reducedMotion: 'reduce',
+      locale: 'tr-TR',
+      storageState: await context.storageState(),
+    });
+    await skipReleaseNotes(turkish);
+    const tr = await turkish.newPage();
+    for (const [where, view, size, name] of [
+      ['TR 390', tr, SIZES[2], /^7 günde son günü \d+ iş/],
+      ['EN 1440', page, SIZES[0], /^Due in the next 7 days \d+ items?/],
+    ] as const) {
+      await view.setViewportSize(size);
+      await view.goto(path);
+      await ready(view);
+      await view
+        .getByRole('group', { name: /Work numbers|İş sayıları/ })
+        .getByRole('button', { name })
+        .click();
+      const sheet = view.locator('[data-d~="drill"][data-d~="on"]');
+      await expect(sheet.locator('[data-d~="drow"]').first()).toBeVisible();
+      expect(await metaCut(view), `${where}: a second line cut with no ellipsis`).toEqual([]);
+    }
+    await turkish.close();
+  });
+});
+
 /** Where each head control, and Lead, Type and View, stand: `x,y,width,height` by name. */
 const headPlaces = (page: Page): Promise<Readonly<Record<string, string>>> =>
   page.evaluate(() => {

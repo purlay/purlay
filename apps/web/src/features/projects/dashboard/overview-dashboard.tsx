@@ -25,6 +25,7 @@ import { useRoute } from '../../../router/router-provider';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { knownPeople } from '../projects-api';
+import { revealFocused } from '../reveal';
 import { useToday } from '../today';
 import { shortDay } from '../health-words';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
@@ -503,24 +504,7 @@ const OverviewDashboard = ({
       // On a phone the bar scrolls sideways, and a browser leaves a control already partly in it where it is: the one the
       // keyboard reaches is brought whole into view, its ring too (at once under reduced motion).
       onFocus={(event) => {
-        const bar = event.currentTarget;
-        const control = event.target;
-        if (!(control instanceof HTMLElement) || !control.matches(':focus-visible')) return;
-        const look = getComputedStyle(control);
-        const ring = Math.max(
-          0,
-          parseFloat(look.outlineWidth) + parseFloat(look.outlineOffset) || 0,
-        );
-        const edge = bar.getBoundingClientRect();
-        const box = control.getBoundingClientRect();
-        const past =
-          box.right + ring > edge.right
-            ? box.right + ring - edge.right
-            : box.left - ring < edge.left
-              ? box.left - ring - edge.left
-              : 0;
-        if (past === 0) return;
-        bar.scrollBy({ left: past, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        revealFocused(event.currentTarget, event.target);
       }}
     >
       <WorkMenu
@@ -932,7 +916,7 @@ const OverviewDashboard = ({
         : createPortal(
             <span data-d="icon-phone">
               <WorkButton
-                glyph="copy"
+                glyph="export"
                 aria-label={t('projects.dashboard.export.button')}
                 disabled={query.data === undefined}
                 onClick={() => {

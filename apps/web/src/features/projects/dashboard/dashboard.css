@@ -3171,6 +3171,20 @@
     flex: 1;
     min-width: 0;
   }
+  /*
+   * The names run on as words in the sentence, with no padding before their commas. A name is one unbroken piece kept a
+   * comma's width short of the line, so its comma never starts the next line alone; one longer than the line ends in an
+   * ellipsis on screen (its button still says it whole) and wraps on paper, starting at the line's start.
+   */
+  & [data-d~='sp-none'] [data-d~='link'] {
+    max-width: calc(100% - 1ch);
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start;
+    vertical-align: top;
+  }
 
   /* One slim line instead of three "Not tracked yet" cards. */
   & [data-d~='later'] {
@@ -3615,9 +3629,35 @@
     & [data-d~='sp-cur'] [data-d~='a'] {
       display: none;
     }
+    /*
+     * A phone's line holds a long name or two at most, so the names stand one under another, each a finger's press tall and
+     * wrapping from its own start; the commas between them, said by a screen reader, take no room.
+     */
+    & [data-d~='sp-none'] > span > span {
+      display: block;
+      font-size: 0;
+    }
+    & [data-d~='sp-none'] [data-d~='link'] {
+      max-width: 100%;
+      min-height: var(--space-6);
+      padding-block: var(--space-1);
+      white-space: normal;
+    }
+    /* The text takes the width beside the clock; "What each needs" goes under it, starting where the text starts. */
     & [data-d~='later'] {
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      row-gap: var(--space-1);
       padding: var(--space-3);
+    }
+    & [data-d~='later'] > svg {
+      margin-top: var(--space-0-5);
+    }
+    & [data-d~='later'] > button {
+      grid-column: 2;
+      justify-self: start;
+      margin-inline-start: calc(var(--space-1-5) * -1);
     }
     /* A long "Show all" in Turkish wraps inside its button rather than cross the card's edge. */
     & [data-d~='att-show'] > button {
@@ -3718,7 +3758,8 @@
         [data-d~='wk-next'] [data-d~='a2'],
         [data-d~='hleg2'] [data-d~='lb'],
         [data-d~='wk-ch'] [data-d~='t1'],
-        [data-d~='att-next'] > span
+        [data-d~='att-next'] > span,
+        [data-d~='sp-none'] [data-d~='link']
       ) {
       white-space: normal;
       overflow: visible;

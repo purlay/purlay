@@ -340,6 +340,82 @@ const expectAligned = (
   return notes;
 };
 
+/** Projects with no stages, one short and two long enough to wrap on a phone, as a team names them. */
+const STAGELESS = [
+  'Ofis taşıma',
+  'Çağrı merkezi yazılımının yenilenmesi ve tüm ekibin eğitimi',
+  'Yıl sonu stok sayımı ve depo düzeni — Gaziantep, Şanlıurfa, Diyarbakır',
+] as const;
+
+interface Sentence {
+  /** Commas that start a line alone. */
+  readonly commaFirst: readonly string[];
+  /** Names with a gap between their last letter and their comma. */
+  readonly gapped: readonly string[];
+  /** Names whose lines do not start at the name's own start: a wrapped name centred. */
+  readonly centred: readonly string[];
+  readonly lines: number;
+}
+
+/** Reads Stage progress's "N projects have no stages yet: a, b, c" as it is laid out. */
+const sentenceOf = (page: Page): Promise<Sentence> =>
+  page.evaluate(() => {
+    const text = document.querySelector<HTMLElement>('[data-d~="sp-none"] > span');
+    if (text === null) throw new Error('no list of projects with no stages');
+    const start = text.getBoundingClientRect().left;
+    const names = [...text.querySelectorAll<HTMLElement>('[data-d~="link"]')];
+    const linesOf = (element: HTMLElement): DOMRect[] => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return [...range.getClientRects()].filter((rect) => rect.width > 0);
+    };
+    const commaFirst: string[] = [];
+    const gapped: string[] = [];
+    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if (node.parentElement?.closest('[data-d~="link"]') !== null) continue;
+      const value = node.textContent ?? '';
+      for (let at = value.indexOf(','); at !== -1; at = value.indexOf(',', at + 1)) {
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const comma = range.getBoundingClientRect();
+        // A comma drawn at no size (the phone's names stand one under another) is said, not seen.
+        if (comma.width === 0) continue;
+        const before = names
+          .filter(
+            (name) => (name.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+          )
+          .at(-1);
+        const said = before?.textContent ?? '?';
+        if (comma.left - start < 1) commaFirst.push(said);
+        const last = before === undefined ? undefined : linesOf(before).at(-1);
+        if (
+          last !== undefined &&
+          Math.abs(last.bottom - comma.bottom) < 4 &&
+          comma.left - last.right > 1
+        )
+          gapped.push(`${said} (${(comma.left - last.right).toFixed(1)}px)`);
+      }
+    }
+    const centred = names
+      .filter((name) => {
+        const left =
+          name.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(name).paddingLeft);
+        const lines = linesOf(name);
+        return lines.length > 1 && lines.some((line) => line.left - left > 1);
+      })
+      .map((name) => name.textContent);
+    return {
+      commaFirst,
+      gapped,
+      centred,
+      lines: Math.round(
+        text.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(text).lineHeight),
+      ),
+    };
+  });
+
 const DAY_MS = 86_400_000;
 const dayAfter = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
@@ -732,6 +808,58 @@ test.describe('the Overview dashboard’s cards line up', () => {
         { holes: 'hold' },
       );
       test.info().annotations.push({ type: 'layout', description: notes.join('\n') });
+    }
+  });
+
+  test('the projects with no stages read as one sentence, and “Coming later” keeps its text wide on a phone, on screen and on paper', async ({
+    newcomer,
+  }) => {
+    const person = await newcomer('sentence');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Cümle Atölyesi',
+      slug: `cumle-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const made = await makeProject(person.api, workspace, 'Depo açılışı', {
+      leadId: person.userId,
+    });
+    await populate(person.api, workspace.id, made, person.userId);
+    for (const name of STAGELESS)
+      await makeProject(person.api, workspace, name, {
+        templateId: 'simple-list',
+        leadId: person.userId,
+      });
+    const own = await person.page();
+    await own.goto(`/w/${workspace.slug}/projects?view=dashboard`);
+    await ready(own);
+    for (const media of ['screen', 'print'] as const) {
+      await own.emulateMedia({ media });
+      for (const size of SIZES) {
+        await own.setViewportSize(size);
+        const where = `${media}, ${String(size.width)}`;
+        await expect(own.locator('[data-d~="sp-none"] [data-d~="link"]')).toHaveCount(
+          STAGELESS.length,
+        );
+        const sentence = await sentenceOf(own);
+        expect(sentence.commaFirst, `${where}: no line starts with a comma`).toEqual([]);
+        expect(sentence.gapped, `${where}: no gap between a name and its comma`).toEqual([]);
+        expect(sentence.centred, `${where}: a wrapped name starts at the line's start`).toEqual([]);
+        test
+          .info()
+          .annotations.push({
+            type: 'sentence',
+            description: `${where}: ${String(sentence.lines)} lines`,
+          });
+        if (media === 'screen' && size.width <= 600) {
+          const later = await own.locator('#w-later').evaluate((line) => ({
+            line: line.getBoundingClientRect().width,
+            text: line.querySelector(':scope > span')?.getBoundingClientRect().width ?? 0,
+          }));
+          expect(
+            later.text,
+            `${where}: “Coming later”'s text takes at least half the line (${later.text.toFixed(0)} of ${later.line.toFixed(0)})`,
+          ).toBeGreaterThanOrEqual(later.line / 2);
+        }
+      }
     }
   });
 

@@ -291,4 +291,13 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   work_item_comments: decided('anonymised', 'with-parent'),
   // A follow is a person's live wish to be told: it goes with them, and with the item.
   work_item_followers: decided('deleted', 'with-parent'),
+  // A project's recorded week names who made a change; it stays under the anonymised account, as the trail does, and goes with
+  // its project or after thirteen months (the daily date check's sweep, D-375).
+  project_events: decided('anonymised', 'swept'),
+  project_events_since: decided(
+    { nobody: 'one row: when recording began' },
+    {
+      kept: 'one row, the start of every workspace’s recorded week',
+    },
+  ),
 };

@@ -167,6 +167,18 @@ const fill = async (
     .insertInto('work_item_followers')
     .values({ ...inWorkspace, item_id: item, user_id: author.userId })
     .execute();
+  // A recorded change of the project, by the author (D-375).
+  await db
+    .insertInto('project_events')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      project_id: project,
+      occurred_at: NOW,
+      kind: 'archived',
+      actor_id: author.userId,
+    })
+    .execute();
   const template = messageId(next());
   await db
     .insertInto('project_templates')
@@ -872,6 +884,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'messages.ndjson',
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
+      'project_events.ndjson',
       'project_statuses.ndjson',
       'project_templates.ndjson',
       'project_types.ndjson',
@@ -1137,6 +1150,24 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_events: {
+        rows: 1,
+        columns: [
+          'actor_id',
+          'cause',
+          'cause_ref',
+          'dedupe_key',
+          'from_date',
+          'from_health',
+          'id',
+          'kind',
+          'occurred_at',
+          'project_id',
+          'to_date',
+          'to_health',
+          'workspace_id',
+        ],
       },
       project_statuses: {
         rows: 1,
@@ -1249,6 +1280,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'messages.ndjson',
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
+      'project_events.ndjson',
       'project_statuses.ndjson',
       'project_templates.ndjson',
       'project_types.ndjson',
@@ -1514,6 +1546,24 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_events: {
+        rows: 1,
+        columns: [
+          'actor_id',
+          'cause',
+          'cause_ref',
+          'dedupe_key',
+          'from_date',
+          'from_health',
+          'id',
+          'kind',
+          'occurred_at',
+          'project_id',
+          'to_date',
+          'to_health',
+          'workspace_id',
+        ],
       },
       project_statuses: {
         rows: 1,

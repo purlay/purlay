@@ -1,6 +1,6 @@
 /**
  * What projects puts in a workspace's export (D-140, D-250, D-364): every project of the workspace with its types and
- * statuses, every work item, and the workspace's own templates, whole — they are the team's, so nothing of them is a
+ * statuses, every work item, the projects' recorded changes (D-375), and the workspace's own templates, whole — they are the team's, so nothing of them is a
  * person's own state to leave out. The people they name (who made or last changed an item, who made a project, who it was given to, who leads
  * it, who saved a template) are named in the export's people, so a reader can say who each one is.
  */
@@ -118,6 +118,25 @@ const tables = [
     (scope) => ({ ...inWorkspace(scope), order: 'item_id, user_id' }),
   ),
   tableExport(
+    'project_events',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      occurred_at: 'export',
+      kind: 'export',
+      from_health: 'export',
+      to_health: 'export',
+      cause: 'export',
+      cause_ref: 'export',
+      from_date: 'export',
+      to_date: 'export',
+      actor_id: 'export',
+      dedupe_key: 'export',
+    },
+    inWorkspace,
+  ),
+  tableExport(
     'project_templates',
     {
       id: 'export',
@@ -140,6 +159,7 @@ const OWN_SET = [
   'work_item_comments',
   'work_item_followers',
   'project_templates',
+  'project_events',
 ] as const;
 
 export const projectsExport = {
@@ -158,7 +178,11 @@ export const projectsExport = {
           namedInWorkspace('project_templates', 'created_by', scope),
           namedInWorkspace('work_item_comments', 'author_id', scope),
           namedInWorkspace('work_item_followers', 'user_id', scope),
+          namedInWorkspace('project_events', 'actor_id', scope),
         ],
+  excluded: {
+    project_events_since: 'one row, when recording began: no workspace’s',
+  },
   audit: (rows: Readonly<Record<string, number>>): Record<string, string> => ({
     work_items: String(rows['work_items'] ?? 0),
   }),

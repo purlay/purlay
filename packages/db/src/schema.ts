@@ -33,6 +33,12 @@ export type NotificationLevel = "all" | "mentions" | "none";
 
 export type NotificationType = "channel_message" | "direct_message" | "mention" | "reminder" | "thread_reply" | "thread_resolved";
 
+export type ProjectEventCause = "due_moved" | "item_overdue" | "item_reopened" | "items_done" | "no_items" | "project_overdue" | "project_window" | "stage_closed" | "stage_overdue" | "stage_window";
+
+export type ProjectEventHealth = "at_risk" | "done" | "empty" | "late" | "on_track";
+
+export type ProjectEventKind = "archived" | "due_moved" | "finished" | "health_changed" | "reopened" | "restored" | "stage_due_moved";
+
 export type SavedState = "archived" | "completed" | "in_progress";
 
 export type ScheduledMessageState = "failed" | "pending" | "sent";
@@ -641,6 +647,27 @@ export interface PinnedMessages {
   pinned_at: Generated<Timestamp>;
   pinned_by: string | null;
   workspace_id: string;
+}
+
+export interface ProjectEvents {
+  actor_id: string | null;
+  cause: ProjectEventCause | null;
+  cause_ref: string | null;
+  dedupe_key: string | null;
+  from_date: Timestamp | null;
+  from_health: ProjectEventHealth | null;
+  id: string;
+  kind: ProjectEventKind;
+  occurred_at: Timestamp;
+  project_id: string;
+  to_date: Timestamp | null;
+  to_health: ProjectEventHealth | null;
+  workspace_id: string;
+}
+
+export interface ProjectEventsSince {
+  one: Generated<boolean>;
+  recorded_since: Generated<Timestamp>;
 }
 
 export interface Projects {
@@ -1649,6 +1676,8 @@ export interface DB {
   outgoing_webhooks: OutgoingWebhooks;
   personal_exports: PersonalExports;
   pinned_messages: PinnedMessages;
+  project_events: ProjectEvents;
+  project_events_since: ProjectEventsSince;
   project_statuses: ProjectStatuses;
   project_templates: ProjectTemplates;
   project_types: ProjectTypes;

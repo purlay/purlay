@@ -1,0 +1,41 @@
+# D-375. Projects record what happened to a project as it happens: an append-only log, judged on the lead's day — amends D-364
+
+**Decided (the owner, 2026-12-03).** The Overview's "What changed" and the weekly review rebuilt the week from today's dates
+(dashboard v1.6): a project that recovered dropped out of the week, a moved date read as a miss, and a finish never read as late,
+so the owner's report could not be reconciled with what the team lived (review round 2, PM N1 and N7). The owner approved the
+v1.7 dashboard with its recommendation to record the week now (spec `dashboard-spec-v1.7-20261203-2042.md` §1.2, decision 1),
+rather than ship an "as things stand today" label first.
+
+**What changed.**
+
+- `projects/0019` adds `project_events`, append-only: a line per change of a project's health (a change, a finish, a reopen), per
+  moved project or stage due date, and per archive or restore, with who made it (`actor_id`, `null` for the daily date check), the
+  cause and the item or stage it names. Health stays derived on read for every screen (D-364 (4)); the log keeps only what the
+  health was recorded as when it moved, so its line never changes later. Nothing is backfilled: the log starts on the release day
+  (`project_events_since`), and a week that starts before it is said to be recorded in part.
+- A line is written **in the transaction of the change** (an item's make, delete, status, due date or place; a project's due date,
+  archive or restore), after every row the change holds, under a transaction-level advisory lock on the project taken last of all
+  (`lock-order.ts` level 5), so two writers of one project take turns at its last recorded health and neither repeats nor skips a
+  line. A project with nothing recorded is judged against its health just before the change; a move between no work yet and on
+  track is not news and writes nothing.
+- **The day a change is judged on is the project's**: today in its lead's profile zone (`users.time_zone`), UTC without a lead or
+  a zone. One rule for every writer of a project, so a person's change and the date check never disagree about the day. The web
+  still draws every moment on the viewer's day in their profile zone (the one rule of the round-2 audit, F2); a finish's days late
+  are counted there from the finish and the due date the line keeps (`to_date`), not stored.
+- **The daily date check** is a worker of the module (`check:dates`, every 15 minutes, per granted workspace): each active project
+  judged on its own today, a line written where the calendar moved its health past the last recorded one, keyed
+  `project:date_check:day` so a restart writes one line a day. It deletes lines older than thirteen months.
+- `GET /api/workspaces/:workspaceId/project-events?today=&zone=` reads the seven days to the viewer's today, newest first, with a
+  validator of its own; the dashboard's validator does not read the log.
+
+**Rejected.**
+
+- *Rebuild the week from state (v1.6), with a label.* It keeps the report unreconcilable, which is the defect.
+- *The workspace's zone.* Workspaces have none; adding one is a settings change for every workspace, out of this cut.
+- *The actor's zone.* Two people in different zones would judge one project on different days, and its health would flap at
+  midnight between their changes.
+- *A backfill from `completed_at` and the trail.* It would invent the dates of misses and recoveries nobody recorded.
+- *Netting a project's lines per week.* The meeting needs the scare and the recovery both.
+
+**Cost of reversing.** Drop the two tables and three types in a later migration and remove the worker and the route; the screens
+fall back to the v1.6 rebuild, which is still the shape of the dashboard's answer. Lines written until then are lost.

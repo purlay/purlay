@@ -205,6 +205,8 @@ describe('the tables a module names', () => {
       'project_templates',
       'work_item_comments',
       'work_item_followers',
+      'project_events',
+      'project_events_since',
     ]);
     expect(ownTablesOf('chat')).toContain('messages');
     expect(coreTables).toContain('users');

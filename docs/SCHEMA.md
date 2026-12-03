@@ -3352,6 +3352,46 @@ CREATE TABLE work_item_followers (
 );
 CREATE INDEX idx_work_item_followers_user      ON work_item_followers (user_id);
 CREATE INDEX idx_work_item_followers_workspace ON work_item_followers (workspace_id);
+
+-- projects/0019 (D-375, dashboard v1.7 §1.2): what happened to a project, as it happened; append-only, never backfilled
+CREATE TYPE project_event_kind AS ENUM (
+    'health_changed', 'finished', 'reopened', 'due_moved', 'stage_due_moved', 'archived', 'restored'
+);
+CREATE TYPE project_event_health AS ENUM ('late', 'at_risk', 'on_track', 'empty', 'done');
+CREATE TYPE project_event_cause AS ENUM (
+    'item_overdue', 'stage_window', 'stage_overdue', 'project_window', 'project_overdue',
+    'stage_closed', 'items_done', 'item_reopened', 'due_moved', 'no_items'
+);
+
+CREATE TABLE project_events (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the application: time-ordered, the page's cursor
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    occurred_at  TIMESTAMPTZ NOT NULL,
+    kind         project_event_kind NOT NULL,
+    from_health  project_event_health,
+    to_health    project_event_health,                  -- what the health was recorded as after the change
+    cause        project_event_cause,
+    cause_ref    UUID,                                  -- the item or stage it names; no key, a deleted one leaves the line
+    from_date    DATE,
+    to_date      DATE,                                  -- a finish: the project's due date when it was finished
+    actor_id     UUID REFERENCES users(id) ON DELETE SET NULL,   -- NULL: the daily date check
+    dedupe_key   TEXT UNIQUE CHECK (char_length(dedupe_key) <= 120),   -- project:date_check:day
+    CONSTRAINT project_events_health_shape CHECK (
+        (kind IN ('health_changed', 'finished', 'reopened')) = (to_health IS NOT NULL)
+    ),
+    CONSTRAINT project_events_dates_shape CHECK (
+        kind NOT IN ('due_moved', 'stage_due_moved') OR from_date IS NOT NULL OR to_date IS NOT NULL
+    )
+);
+CREATE INDEX idx_project_events_workspace ON project_events (workspace_id, occurred_at DESC);
+CREATE INDEX idx_project_events_project   ON project_events (project_id, occurred_at DESC);
+CREATE INDEX idx_project_events_actor     ON project_events (actor_id) WHERE actor_id IS NOT NULL;
+
+CREATE TABLE project_events_since (
+    one            BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one),   -- one row
+    recorded_since TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 ```
 
 ## 8. GitHub Integration
@@ -4935,6 +4975,7 @@ projects/0015_projects_search_bare.sql    purlay_fold_bare and the trigram index
 projects/0016_projects_search_drop_folded.sql  drops the three trigram indexes of purlay_fold of 0002 and 0004, which nothing reads since 0015; CONCURRENTLY
 projects/0017_projects_item_rank.sql      work_items: rank, each sibling set given evenly spaced keys in the order it was numbered, a project at a time; its two checks NOT VALID then validated; outside a transaction  (design §6.28)
 projects/0018_projects_item_rank_index.sql  work_items: the sibling index (project_id, parent_id, rank, id); CONCURRENTLY  (design §6.28)
+projects/0019_projects_events.sql          project_events, append-only, a line per change of a project's health, moved due date, archive or restore, with its types; project_events_since, one row, when recording began; no backfill  (D-375)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

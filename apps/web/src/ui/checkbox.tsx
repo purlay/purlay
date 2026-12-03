@@ -9,6 +9,10 @@
  *
  * The edge is `border-strong`, the colour the contrast gate holds to 3:1 for the edge of a control; the
  * keyboard ring is the global one, inset over the edge like every bordered control's (`index.css`).
+ *
+ * A choice drawn as a whole card (a tile) is the one radio that draws nothing of its own: `TileRadio` is the input
+ * alone, unseen, and the label around it is its drawing, chosen and focused by `:has(input:checked)` and
+ * `:has(input:focus-visible)`. It is still the browser's radio, so the group's arrow keys and its name are the platform's.
  */
 import { Icon } from '../components/icon';
 import { cn } from './cn';
@@ -35,4 +39,13 @@ export const Radio = ({ className, ...rest }: InputProps): React.JSX.Element => 
       className="pointer-events-none absolute inset-0 m-auto size-icon-sm scale-0 rounded-pill bg-on-accent transition-transform duration-hover ease-standard peer-checked:scale-50"
     />
   </span>
+);
+
+/** A radio whose label is drawn as a card (a tile): the input alone, unseen and out of the pointer's way (D-182). */
+export const TileRadio = ({ className, ...rest }: InputProps): React.JSX.Element => (
+  <input
+    {...rest}
+    type="radio"
+    className={cn('pointer-events-none absolute m-0 opacity-0', className)}
+  />
 );

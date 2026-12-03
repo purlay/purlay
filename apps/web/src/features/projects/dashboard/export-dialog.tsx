@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { useContentPorts } from '../../content/content-ports';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey } from '../../../i18n/types';
+import { Checkbox, TileRadio } from '../../../ui/checkbox';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { reasonWords, shortDay } from '../health-words';
 import { WorkButton } from '../parts/work-button';
@@ -371,8 +372,7 @@ const OptionTile = ({
   readonly line: string;
 }): React.JSX.Element => (
   <label data-d="opt">
-    <input
-      type="radio"
+    <TileRadio
       name={name}
       value={value}
       checked={checked}
@@ -398,8 +398,7 @@ const Check = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
   <label data-d="chk">
-    <input
-      type="checkbox"
+    <Checkbox
       checked={checked}
       onChange={(event) => {
         onToggle(event.currentTarget.checked);

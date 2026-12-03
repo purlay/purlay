@@ -1215,7 +1215,7 @@
 /*
  * The Overview's export dialog (approved design v1.6, spec §3): its body inside the product dialog, which portals out of
  * `.work-dash`, so the parts are named by `data-d` under this one class. Tiles are radios with a 1px edge, the chosen one
- * accent-edged on the selected fill; a keyboard's focus is the tile's own 2px ring, never a glow. Motion lengths are tokens,
+ * accent-edged on the selected fill (`TileRadio`, D-182); a keyboard's focus is the tile's own 2px ring, never a glow. Motion lengths are tokens,
  * 0ms when motion is reduced.
  */
 @utility work-dash-export {
@@ -1286,11 +1286,6 @@
     border-color: var(--control-edge-hover);
     background: var(--button-hover);
   }
-  & [data-d~='opt'] input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
   & [data-d~='opt']:has(input:checked) {
     border-color: var(--accent);
     background: var(--table-selected);
@@ -1346,12 +1341,9 @@
     color: var(--ink);
     cursor: pointer;
   }
-  & [data-d~='chk'] input {
-    flex: none;
-    width: var(--space-4);
-    height: var(--space-4);
-    margin: 0;
-    accent-color: var(--accent);
+  /* The product's check box (D-182), centred on its words: its own top margin is for a box set against a first line. */
+  & [data-d~='chk'] > span:has(> input) {
+    margin-top: 0;
   }
   & [data-d~='chk'] input:focus-visible {
     outline-offset: var(--size-focus-offset-filled);

@@ -11,6 +11,11 @@ and the screen reader are the platform's and nothing is reimplemented; the tick 
 contrast gate holds to 3:1; the keyboard ring is the global one, inset over the edge (one line, not two).
 `ui/checkbox.test.tsx` scans the screens and fails on a native check box or radio outside the primitive.
 
+**A choice drawn as a whole card (2026-12-03).** The Overview's export dialog (approved design v1.6) draws each format
+and separator as a tile, with no dot: the card is the radio's drawing. That input is `TileRadio`, in the same file: the
+browser's radio, unseen, with the tile chosen and focused by `:has(input:checked)` and `:has(input:focus-visible)`. The
+dialog's column picker uses `Checkbox`; its earlier native box with `accent-color` was the alternative rejected below.
+
 **Considered and rejected.** `accent-color` on the native input (still a light box in the dark theme and
 sized by the browser); a Radix checkbox (a button with a role: it loses the form, the label and the
 platform's keys, and adds a dependency for what one input does).

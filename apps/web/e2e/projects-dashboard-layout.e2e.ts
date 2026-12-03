@@ -16,7 +16,7 @@
  * - while the overview or the counts load, the skeleton's cards stand where the cards land, at every size;
  * - under a filter the head's line keeps to one line, so the page does not move under the pointer.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { deliveriesWorld, todayOf, makeProject, populate } from './projects-world';
 import { skipReleaseNotes, uniqueName } from './support';
@@ -67,6 +67,10 @@ const BLANK_UNDER = 32;
 const BLANK_BAND = 64;
 /** A pixel either way: boxes are fractional. */
 const SLACK = 1.5;
+/** The widest dashboard that is a phone's. */
+const PHONE_WIDTH = 600;
+/** The compact hero at a desk (spec v1.7 §5): a 32px title row, the legend's five 28px rows, the card's edges. */
+const HERO_HEIGHT = 222;
 
 const layoutOf = (page: Page): Promise<Layout> =>
   page.evaluate(() => {
@@ -230,6 +234,13 @@ const expectAligned = (
       Math.max(...layout.figures) - Math.min(...layout.figures),
       `${state}: the hero's three values stand on one line`,
     ).toBeLessThanOrEqual(SLACK);
+  // The hero is the compact one at a desk, whatever its figures hold: full, sparse or failed (spec v1.7 §5).
+  const hero = cells.find((cell) => cell.name === 'w-health');
+  if (hero !== undefined && width > PHONE_WIDTH)
+    expect(
+      Math.abs(hero.bottom - hero.y - HERO_HEIGHT),
+      `${state}: the hero is ${String(HERO_HEIGHT)} tall`,
+    ).toBeLessThanOrEqual(SLACK);
   // Needs attention keeps its rows at their own height for the first screen (v1.7 §5): the room under its last row is reported,
   // not held (an open question for the owner), as "Coming later" is.
   const blanks = layout.slack.filter((each) => each.name !== 'w-later' && each.name !== 'w-att');
@@ -335,8 +346,12 @@ const expectAligned = (
         two.y < one.bottom - SLACK;
       expect(overlaps, `${state}: ${one.name} and ${two.name} do not overlap`).toBe(false);
     }
-  // One inner padding for every full card, one for every compact card (the line "Coming later" is not a card).
-  const framed = cards.filter((card) => card.name !== 'w-later');
+  // One inner padding for every full card, one for every compact card (the line "Coming later" is not a card; the hero, compact
+  // in v1.7 §5 with a shorter bottom, is held to its own height above).
+  const framed = cards.filter(
+    (card) =>
+      card.name !== 'w-later' && card.name !== 'w-health' && !card.name.split(' ').includes('hero'),
+  );
   for (const group of [framed.filter((card) => !card.mini), framed.filter((card) => card.mini)]) {
     const paddings = new Set(group.map((card) => card.padding));
     expect(
@@ -446,31 +461,25 @@ const dayAfter = (day: string, days: number): string =>
  * Sixteen projects against `today`, as the preview's portfolio is drawn: two late, five at risk, seven on track, two with no
  * work yet; stages, twelve weeks of finished and made items, items due in the next six weeks, overdue work by person.
  */
+type PortfolioHealth = 'late' | 'at_risk' | 'on_track' | 'empty';
+const healthsOf = (mix: Readonly<Record<PortfolioHealth, number>>): readonly PortfolioHealth[] =>
+  (['late', 'at_risk', 'on_track', 'empty'] as const).flatMap((health) =>
+    Array.from({ length: mix[health] }, () => health),
+  );
+/** The preview's sixteen. */
+const PREVIEW_MIX = { late: 2, at_risk: 5, on_track: 7, empty: 2 } as const;
+/** The prototype's eighteen, whose first screen the spec measures (v1.7 §5): three late, so three rows before a group's pill. */
+const PROTOTYPE_MIX = { late: 3, at_risk: 4, on_track: 9, empty: 2 } as const;
+
 const fullPortfolio = (
   today: string,
+  mix: Readonly<Record<PortfolioHealth, number>> = PREVIEW_MIX,
 ): {
   readonly rows: readonly Record<string, unknown>[];
   readonly counts: readonly Record<string, unknown>[];
   readonly events: Record<string, unknown>;
 } => {
-  const healths = [
-    'late',
-    'late',
-    'at_risk',
-    'at_risk',
-    'at_risk',
-    'at_risk',
-    'at_risk',
-    'on_track',
-    'on_track',
-    'on_track',
-    'on_track',
-    'on_track',
-    'on_track',
-    'on_track',
-    'empty',
-    'empty',
-  ] as const;
+  const healths = healthsOf(mix);
   const person = (n: number): string => `0199155c-7400-7b7f-8c11-${String(n).padStart(12, '0')}`;
   const rows: Record<string, unknown>[] = [];
   const counts: Record<string, unknown>[] = [];
@@ -631,6 +640,32 @@ const fullPortfolio = (
   return { rows, counts, events };
 };
 
+/**
+ * A portfolio as the preview's: sixteen projects of every health, stages, history, dates ahead and overdue work. The
+ * overview, the counts and the week are answered with it, against today, so the rows' fill is held where content can fill
+ * them. Today is the page's (the e2e's zone is UTC): its navigation's own clock, not this process's.
+ */
+const answerWithPortfolio = async (
+  page: Page,
+  slug: string,
+  mix: Readonly<Record<PortfolioHealth, number>> = PREVIEW_MIX,
+): Promise<void> => {
+  await page.goto(`/w/${slug}/projects?view=table`);
+  const now = await page.evaluate(() => performance.timeOrigin + performance.now());
+  const portfolio = fullPortfolio(new Date(now).toISOString().slice(0, 10), mix);
+  await page.route('**/project-overview*', async (route) => {
+    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+    await route.fulfill({ json: { ...real, rows: portfolio.rows } });
+  });
+  await page.route('**/project-dashboard?*', async (route) => {
+    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+    await route.fulfill({ json: { ...real, projects: portfolio.counts } });
+  });
+  await page.route('**/project-events?*', async (route) => {
+    await route.fulfill({ json: portfolio.events });
+  });
+};
+
 /** The widgets a person can hide, by id and title. */
 const WIDGETS = [
   ['health', 'Portfolio health'],
@@ -742,6 +777,11 @@ const skeletonHolds = async (
   await ready(page);
   await page.unroute(read);
   const loaded = await layoutOf(page);
+  // Said before it is held, so a failure carries the two heights.
+  test.info().annotations.push({
+    type: 'skeleton',
+    description: `${what}: hero ${String(Math.round((loading.cells[0]?.bottom ?? 0) - (loading.cells[0]?.y ?? 0)))} → ${String(Math.round((loaded.cells[0]?.bottom ?? 0) - (loaded.cells[0]?.y ?? 0)))} px tall`,
+  });
   // On a phone the cards stack, so the third stands under the second, wherever the second's content ends.
   for (const at of size.width <= 600 ? [0, 1] : [0, 1, 2]) {
     const before = loading.cells[at];
@@ -761,10 +801,6 @@ const skeletonHolds = async (
       ).toBeLessThanOrEqual(SLACK);
   }
   expect(await controls(), `${what}: the head's controls stay where they were`).toBe(head);
-  test.info().annotations.push({
-    type: 'skeleton',
-    description: `${what}: hero ${String(Math.round((loading.cells[0]?.bottom ?? 0) - (loading.cells[0]?.y ?? 0)))} → ${String(Math.round((loaded.cells[0]?.bottom ?? 0) - (loaded.cells[0]?.y ?? 0)))} px tall`,
-  });
 };
 
 test.describe('the Overview dashboard’s cards line up', () => {
@@ -876,23 +912,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
     tenant,
   }) => {
     await signIn();
-    // A portfolio as the preview's: sixteen projects of every health, stages, history, dates ahead and overdue work. Both
-    // reads are answered with it, against today, so the rows' fill is held where content can fill them.
-    // Today as the page reads it (the e2e's zone is UTC): its navigation's own clock, not this process's.
-    await page.goto(`/w/${tenant.slug}/projects?view=table`);
-    const now = await page.evaluate(() => performance.timeOrigin + performance.now());
-    const portfolio = fullPortfolio(new Date(now).toISOString().slice(0, 10));
-    await page.route('**/project-overview*', async (route) => {
-      const real = (await (await route.fetch()).json()) as Record<string, unknown>;
-      await route.fulfill({ json: { ...real, rows: portfolio.rows } });
-    });
-    await page.route('**/project-dashboard?*', async (route) => {
-      const real = (await (await route.fetch()).json()) as Record<string, unknown>;
-      await route.fulfill({ json: { ...real, projects: portfolio.counts } });
-    });
-    await page.route('**/project-events?*', async (route) => {
-      await route.fulfill({ json: portfolio.events });
-    });
+    await answerWithPortfolio(page, tenant.slug);
     await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
     await ready(page);
     for (const size of SIZES.slice(0, 2)) {
@@ -1343,6 +1363,420 @@ test.describe('the Table under the Dashboard’s head (v1.7 §3, §6)', () => {
     await expect(page.locator('main th[aria-sort="ascending"]')).toHaveText(/Due/);
     await page.goto(base);
     await expect(page.locator('main th[aria-sort="other"]')).toHaveText(/Health/);
+  });
+});
+
+/** The first screen at scroll 0: the head, the filter line, the hero's parts and Needs attention's title and rows. */
+interface Fold {
+  readonly viewport: number;
+  readonly headBottom: number;
+  readonly filtersBottom: number;
+  readonly hero: { readonly bottom: number; readonly height: number };
+  readonly titleRow: number;
+  /** The history note in the title row, and the line under the figures: their words when shown. */
+  readonly note: string | null;
+  readonly foot: string | null;
+  readonly ring: number;
+  readonly legendRows: readonly number[];
+  readonly shares: number;
+  readonly attention: { readonly titleBottom: number; readonly rows: readonly number[][] };
+}
+
+const foldOf = (page: Page): Promise<Fold> =>
+  page.evaluate(() => {
+    const box = (selector: string): DOMRect => {
+      const element = document.querySelector(selector);
+      if (element === null) throw new Error(`no ${selector}`);
+      return element.getBoundingClientRect();
+    };
+    const shown = (selector: string): string | null => {
+      const element = document.querySelector<HTMLElement>(selector);
+      return element === null || element.getClientRects().length === 0
+        ? null
+        : element.innerText.trim();
+    };
+    const hero = box('#w-health');
+    return {
+      viewport: innerHeight,
+      headBottom: box('.work-dash-head').bottom,
+      filtersBottom: box('.work-dash [data-d~="fbar"]').bottom,
+      hero: { bottom: hero.bottom, height: hero.height },
+      titleRow: box('#w-health > [data-d~="w-h"]').height,
+      note: shown('#w-health > [data-d~="w-h"] [data-d~="hnote"]'),
+      foot: shown('#w-health > [data-d~="hero-foot"]'),
+      ring: box('#w-health [data-d~="ring"]').width,
+      legendRows: [...document.querySelectorAll('#w-health [data-d~="hleg2"] button')].map(
+        (each) => each.getBoundingClientRect().height,
+      ),
+      shares: [
+        ...document.querySelectorAll<HTMLElement>('#w-health [data-d~="hleg2"] [data-d~="p"]'),
+      ].filter((each) => each.getClientRects().length > 0 && each.innerText.trim() !== '').length,
+      attention: {
+        titleBottom: box('#w-att > [data-d~="w-h"]').bottom,
+        rows: [...document.querySelectorAll('#w-att [data-d~="att-row"]')].map((each) => {
+          const row = each.getBoundingClientRect();
+          return [row.top, row.bottom];
+        }),
+      },
+    };
+  });
+
+/**
+ * The first screen's promise (spec v1.7 §5): how many Needs attention rows a desk shows whole. In Turkish at 1440 the card's
+ * line ("En kötüsü önce: …") takes its own line under the title, whole, as every card's does (U1-M2), where the prototype cut
+ * it with an ellipsis: 16px lower, the third row ends 6px past the fold, so two are held there (an open question for the owner).
+ */
+const FOLD = [
+  {
+    width: 1440,
+    height: 900,
+    rows: { 'en-US': 3, 'tr-TR': 2 },
+    ring: 120,
+    note: 'No history yet, nothing compared with last week',
+  },
+  { width: 1280, height: 800, rows: { 'en-US': 2, 'tr-TR': 2 }, ring: 112, note: 'No history yet' },
+] as const;
+const FOLD_TR_NOTE = {
+  1440: 'Henüz geçmiş yok, geçen haftayla karşılaştırılmıyor',
+  1280: 'Henüz geçmiş yok',
+} as const;
+
+test.describe('the first screen is the overview (v1.7 §5)', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test.describe.configure({ timeout: 240_000 });
+
+  test('a desk shows the head, the filters, the compact hero and whole Needs attention rows; a phone the hero and the first row’s top, in English and Turkish', async ({
+    browser,
+    context,
+    baseURL,
+    signIn,
+    tenant,
+  }) => {
+    await signIn();
+    for (const locale of ['en-US', 'tr-TR'] as const) {
+      const own = await browser.newContext({
+        ...(baseURL === undefined ? {} : { baseURL }),
+        reducedMotion: 'reduce',
+        locale,
+        storageState: await context.storageState(),
+      });
+      await skipReleaseNotes(own);
+      const page = await own.newPage();
+      await answerWithPortfolio(page, tenant.slug, PROTOTYPE_MIX);
+      for (const size of FOLD) {
+        await page.setViewportSize(size);
+        await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+        await ready(page);
+        const fold = await foldOf(page);
+        const where = `${locale} at ${String(size.width)}`;
+        test
+          .info()
+          .annotations.push({ type: 'fold', description: `${where}: ${JSON.stringify(fold)}` });
+        await test.info().attach(`fold ${where}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+        expect
+          .soft(Math.abs(fold.hero.height - HERO_HEIGHT), `${where}: the hero's height`)
+          .toBeLessThanOrEqual(SLACK);
+        expect.soft(Math.round(fold.titleRow), `${where}: the title row`).toBe(32);
+        expect
+          .soft(fold.note, `${where}: the note in the title row`)
+          .toBe(locale === 'en-US' ? size.note : FOLD_TR_NOTE[size.width]);
+        expect.soft(fold.foot, `${where}: no line under the hero`).toBeNull();
+        expect.soft(Math.round(fold.ring), `${where}: the ring`).toBe(size.ring);
+        expect
+          .soft(fold.legendRows.map(Math.round), `${where}: five legend rows of 28`)
+          .toEqual([28, 28, 28, 28, 28]);
+        expect.soft(fold.headBottom, `${where}: the head`).toBeLessThanOrEqual(fold.viewport);
+        expect
+          .soft(fold.filtersBottom, `${where}: the filter line`)
+          .toBeLessThanOrEqual(fold.viewport);
+        expect
+          .soft(fold.hero.bottom, `${where}: the whole hero`)
+          .toBeLessThanOrEqual(fold.viewport);
+        expect
+          .soft(
+            fold.attention.rows.filter(([, bottom]) => (bottom ?? Infinity) <= fold.viewport)
+              .length,
+            `${where}: whole Needs attention rows`,
+          )
+          .toBeGreaterThanOrEqual(size.rows[locale]);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+      await ready(page);
+      const phone = await foldOf(page);
+      const where = `${locale} at 390`;
+      test
+        .info()
+        .annotations.push({ type: 'fold', description: `${where}: ${JSON.stringify(phone)}` });
+      await test
+        .info()
+        .attach(`fold ${where}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect.soft(Math.round(phone.ring), `${where}: the ring`).toBe(88);
+      expect
+        .soft(phone.legendRows.map(Math.round), `${where}: five legend rows of 26`)
+        .toEqual([26, 26, 26, 26, 26]);
+      expect.soft(phone.shares, `${where}: no share in the legend`).toBe(0);
+      expect.soft(phone.note, `${where}: the note leaves the title row`).toBeNull();
+      expect
+        .soft(phone.foot, `${where}: one line under the figures`)
+        .toBe(
+          locale === 'en-US'
+            ? 'No history yet: nothing is compared with last week.'
+            : 'Henüz geçmiş yok: geçen haftayla karşılaştırma yok.',
+        );
+      expect
+        .soft(phone.hero.bottom, `${where}: the whole hero`)
+        .toBeLessThanOrEqual(phone.viewport);
+      expect
+        .soft(phone.attention.titleBottom, `${where}: Needs attention's title`)
+        .toBeLessThanOrEqual(phone.viewport);
+      expect
+        .soft(phone.attention.rows[0]?.[0] ?? Infinity, `${where}: the top of its first row`)
+        .toBeLessThan(phone.viewport);
+      await own.close();
+    }
+  });
+});
+
+/** One frame of a view switch: the root's old and new views' opacity, the head's and the filter line's, when drawn. */
+interface Frame {
+  readonly at: number;
+  readonly old: number | null;
+  readonly new: number | null;
+  readonly head: number | null;
+  readonly filters: number | null;
+  readonly oldFilters: string;
+  /** The widths of the head's and the filter line's own groups: theirs when captured, the page's when not. */
+  readonly headWidth: number;
+  readonly filtersWidth: number;
+}
+
+/**
+ * Films the next view switch frame by frame (the browser's own frames, `requestAnimationFrame`): each frame's opacity of the
+ * view-transition's parts, until its last animation ends. Call before the click; await the answer after it.
+ */
+const filmSwitch = async (page: Page): Promise<() => Promise<readonly Frame[]>> => {
+  await page.evaluate(() => {
+    const html = document.documentElement;
+    const read = (pseudo: string): number | null => {
+      const look = getComputedStyle(html, pseudo);
+      return look.display === 'none' ? null : Number(look.opacity);
+    };
+    const switching = (): boolean =>
+      document
+        .getAnimations()
+        .some((each) =>
+          (each.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition'),
+        );
+    (window as unknown as { __film: Promise<Frame[]> }).__film = new Promise((resolve) => {
+      const frames: Frame[] = [];
+      let seen = false;
+      const started = performance.now();
+      const tick = (now: number): void => {
+        if (switching()) {
+          seen = true;
+          frames.push({
+            at: now,
+            old: read('::view-transition-old(root)'),
+            new: read('::view-transition-new(root)'),
+            head: read('::view-transition-new(vt-head)'),
+            filters: read('::view-transition-new(vt-fbar)'),
+            oldFilters: getComputedStyle(html, '::view-transition-old(vt-fbar)').display,
+            headWidth: parseFloat(getComputedStyle(html, '::view-transition-group(vt-head)').width),
+            filtersWidth: parseFloat(
+              getComputedStyle(html, '::view-transition-group(vt-fbar)').width,
+            ),
+          });
+        } else if (seen || now - started > 3_000) {
+          resolve(frames);
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { __film: Promise<Frame[]> }).__film);
+};
+
+/** A view switch in frames: every frame's length, those drawn while it crossfades, and the press to its first frame. */
+interface SwitchFrames {
+  /** Every frame from the press to 100ms after the last animation: the update's frame included. */
+  readonly all: readonly number[];
+  /** The frames between two frames of the crossfade: the motion itself. */
+  readonly crossfade: readonly number[];
+  /** From the press to the first frame of the crossfade: the new view's render and the browser's two captures. */
+  readonly latency: number;
+}
+
+/** Measures the next view switch, from the next pointer press: call before the click; await the answer after it. */
+const switchFrames = async (page: Page): Promise<() => Promise<SwitchFrames>> => {
+  await page.evaluate(() => {
+    (window as unknown as { __frames: Promise<SwitchFrames> }).__frames = new Promise((resolve) => {
+      const all: number[] = [];
+      const crossfade: number[] = [];
+      let pressed = 0;
+      let first = 0;
+      let last = 0;
+      let wasSwitching = false;
+      let seen = 0;
+      const started = performance.now();
+      addEventListener(
+        'pointerdown',
+        (event) => {
+          pressed = event.timeStamp;
+        },
+        { once: true, capture: true },
+      );
+      const tick = (now: number): void => {
+        const switching = document
+          .getAnimations()
+          .some((each) =>
+            (each.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition'),
+          );
+        if (pressed > 0 && last > 0) all.push(now - last);
+        if (switching && wasSwitching) crossfade.push(now - last);
+        if (switching && first === 0) first = now;
+        if (switching) seen = now;
+        wasSwitching = switching;
+        last = now;
+        if ((seen > 0 && now - seen > 100) || now - started > 3_000) {
+          resolve({ all, crossfade, latency: first - pressed });
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { __frames: Promise<SwitchFrames> }).__frames);
+};
+
+/** The ink below which a view reads as gone (spec v1.7 §6: a dip is a frame where both views are at most 30 %). */
+const DIP_INK = 0.3;
+/** D-369's frame lines, with a vsync timestamp's jitter (as `projects-performance.e2e.ts`). */
+const SWITCH_PROFILES = [
+  { cpu: 1, frameP95: 16.7 },
+  { cpu: 4, frameP95: 33.4 },
+] as const;
+const FRAME_JITTER_MS = 0.5;
+const SWITCHES_PER_SPEED = 6;
+
+const p95 = (values: readonly number[]): number => {
+  const sorted = values.toSorted((a, b) => a - b);
+  return sorted[Math.max(0, Math.ceil(0.95 * sorted.length) - 1)] ?? Number.NaN;
+};
+
+test.describe('Dashboard ⇄ Table moves as option C (v1.7 §6)', () => {
+  // The motion itself is what is measured.
+  test.use({ reducedMotion: 'no-preference' });
+  test.describe.configure({ timeout: 240_000 });
+
+  test('the head and the filter line hold at full ink while only the content dips; the frames hold at 1× and 4× CPU', async ({
+    page,
+    signIn,
+    tenant,
+  }, info) => {
+    test.skip(
+      info.project.name.includes('webkit') || info.project.name.includes('firefox'),
+      'the CPU is slowed through CDP',
+    );
+    await signIn();
+    await answerWithPortfolio(page, tenant.slug);
+    await page.setViewportSize(SIZES[0]);
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await ready(page);
+    const tab = (view: 'dashboard' | 'table'): Locator =>
+      page.locator(`[data-view-tab="${view}"]:visible`);
+
+    const widths = await page.evaluate(() => ({
+      head: document.querySelector('.work-dash-head')?.getBoundingClientRect().width ?? 0,
+      filters:
+        document.querySelector('.work-dash [data-d~="fbar"]')?.getBoundingClientRect().width ?? 0,
+    }));
+    // The film: Dashboard → Table and back, every frame's ink.
+    for (const [to, wait] of [
+      ['table', '[data-d~="tline"]'],
+      ['dashboard', '#w-health'],
+    ] as const) {
+      const film = await filmSwitch(page);
+      await tab(to).click();
+      const frames = await film();
+      await expect(page.locator(wait)).toBeVisible();
+      const dips = frames.filter(
+        (frame) => (frame.old ?? 0) <= DIP_INK && (frame.new ?? 0) <= DIP_INK,
+      ).length;
+      const both = frames.filter(
+        (frame) => (frame.old ?? 0) > DIP_INK && (frame.new ?? 0) > DIP_INK,
+      ).length;
+      test.info().annotations.push({
+        type: 'film',
+        description: `to ${to}: ${String(frames.length)} frames, ${String(dips)} dip (both ≤ 30 %), ${String(both)} both > 30 %; ${frames
+          .map(
+            (frame) =>
+              `${(frame.at - (frames[0]?.at ?? 0)).toFixed(0)}ms old ${frame.old?.toFixed(2) ?? '–'} new ${frame.new?.toFixed(2) ?? '–'}`,
+          )
+          .join(' | ')}`,
+      });
+      expect(frames.length, `to ${to}: the switch is filmed`).toBeGreaterThan(0);
+      // The old view leaves: its last frames are near nothing; the new one arrives whole.
+      expect(
+        Math.min(...frames.map((frame) => frame.old ?? 1)),
+        `to ${to}: the old view leaves`,
+      ).toBeLessThan(0.05);
+      for (const frame of frames) {
+        // Each is its own group, as wide as itself: held out of the page's crossfade, not merely hidden in it.
+        expect(
+          Math.abs(frame.headWidth - widths.head),
+          `to ${to}: the head is its own group`,
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(frame.filtersWidth - widths.filters),
+          `to ${to}: the filter line is its own group`,
+        ).toBeLessThanOrEqual(1);
+        expect(frame.head ?? 1, `to ${to}: the head at full ink`).toBe(1);
+        expect(frame.filters ?? 1, `to ${to}: the filter line at full ink`).toBe(1);
+        expect(frame.oldFilters, `to ${to}: the old filter line is not drawn`).toBe('none');
+      }
+      // About two frames of dip at 60 Hz (spec v1.7 §6); never the four of option A.
+      expect(dips, `to ${to}: frames where both views are faint`).toBeLessThanOrEqual(3);
+    }
+
+    // The frame gate: six switches at each speed, every frame of each.
+    const cdp = await page.context().newCDPSession(page);
+    for (const profile of SWITCH_PROFILES) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu });
+      const taken: SwitchFrames[] = [];
+      for (let turn = 0; turn < SWITCHES_PER_SPEED; turn++) {
+        const to = turn % 2 === 0 ? 'table' : 'dashboard';
+        const measured = await switchFrames(page);
+        await tab(to).click();
+        taken.push(await measured());
+        await expect(
+          page.locator(to === 'table' ? '[data-d~="tline"]' : '#w-health'),
+        ).toBeVisible();
+      }
+      const line = profile.frameP95 + FRAME_JITTER_MS;
+      const crossfade = taken.flatMap((each) => each.crossfade);
+      const all = taken.flatMap((each) => each.all);
+      const latencies = taken.map((each) => Math.round(each.latency));
+      test.info().annotations.push({
+        type: 'switch frames',
+        description: `${String(profile.cpu)}× CPU, ${String(SWITCHES_PER_SPEED)} switches: crossfade ${String(crossfade.length)} frames, p95 ${p95(crossfade).toFixed(1)} ms, max ${Math.max(...crossfade).toFixed(1)} ms, ${String(crossfade.filter((each) => each > line).length)} over the line; press to first frame ${latencies.join(', ')} ms; every frame with the update's ${String(all.length)}, p95 ${p95(all).toFixed(1)} ms, max ${Math.max(...all).toFixed(1)} ms`,
+      });
+      // D-49: the line on a person's machine; a shared runner's numbers are judged by `budget:browser`. The motion is held to
+      // the frame line; the new view's render before it is the switch's latency, written beside it.
+      if (process.env['CI'] === undefined)
+        expect(
+          p95(crossfade),
+          `${String(profile.cpu)}× CPU: the crossfade's frame p95`,
+        ).toBeLessThanOrEqual(line);
+    }
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   });
 });
 

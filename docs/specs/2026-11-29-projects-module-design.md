@@ -1662,22 +1662,28 @@ the grouped table of §6.5 stays as its **Table** view, one switch away (*Dashbo
   weak content `ETag`, `304` with no body), beside the overview's rows the screen already holds, and `GET project-dashboard/items`
   for the lists behind its numbers, keyset pages of 200. Each project names its shipped template by key (`templateId`), so the
   Type filter is one entry a template in either language. No migration. Timed by `budget-latency` and on §6.23's volume world.
-- **The widgets, and what G0b draws in each.** KPI strip (Active, Late, At risk, On track, Done this month, Overdue items live;
-  Blocked items *Not tracked yet*, G2; deltas *No history yet*). This week (finished, the moves the dates show, who has overdue
-  items, what is due next, Export). Needs attention (worst first, the Why, stage, Start with). Portfolio health (a ring of the
-  active projects: late, at risk, on track and no work yet, which add up to its centre and to Active; Done beside it, not
-  active). Changed in the last 7 days (became late, finished). Blocked (*Not tracked yet*, G2). Items done against scope (a
-  burn-up, approximate from creation and finish dates; its pace is always the last four weeks', whatever range is drawn, and no
-  projection is drawn when one week holds most of what finished). Open items by status. Due in the next 7/14 days. Items due,
-  next 6 weeks (a calendar, with Overdue now and No due date). Plan checks. Workload (*Not tracked yet*, G3). Finished and recent
-  activity (the feed *Not tracked yet*, G4). Stage progress. A drill list behind every number, whose per-project counts come
-  from the answer, never from the pages read.
+- **The widgets, and what G0b draws in each (dashboard v1.6, approved 2026-12-03).** Portfolio health first: a ring of the
+  active projects (late, at risk, on track and no work yet, which add up to its centre; whole-percent shares that add up to
+  100), its legend as the health filter, Done this month beside it, and three figures that follow every filter — Overdue items
+  (opens its drill list), Due in the next 7 days, Finished in the last 7 days; "No history yet" said once under it. Needs
+  attention (worst first; the number always days — late, overdue since the oldest item, left — and Today for zero; one sentence
+  of Why; Start with; five rows, three on a phone). This week in one column (finished, every move the dates explain — became
+  late, became at risk, finished — with its date and reason; who has overdue items, neutral bars, none when all are equal; what
+  is due next). Items done against scope (approximate from creation and finish dates; the pace is the median of the last six
+  weeks whatever range is drawn; no projection when one week holds more than half, and a sentence names that week; "not enough
+  history" until two weeks have finished work). Open items by status. Due in the next 7/14 days. Items due, next 6 weeks
+  (shades on the window's own busiest day; one tab stop), with Overdue now and No due date above Plan checks. Stage progress
+  (late and at-risk first). Blocked (G2), workload (G3) and the activity feed (G4) are one Coming later line. When the counts
+  fail, every widget that needs them says so with Retry and shows no digit; health and its reasons stay. A drill list behind
+  every number, a step in the history, whose per-project counts come from the answer, never from the pages read. Export is a
+  dialog (CSV with ISO dates, a separator choice that defaults to `;` in Turkish, a column picker, the filter in its first line;
+  Markdown; Copy summary; Print). A row's cards end on one line.
 - **Freshness.** Both reads are asked again whenever the window takes the focus back (a `304` while nothing changed).
 - **Motion.** One load moment (≤ 1 s, UX §9's exception), once a session, never on a return from the Table, a filter or a
   refetch; a change of the trend range redraws the burn-up alone.
 - **Table.** §6.5's table, one switch away: Project, Progress, Health and why, Lead and Due by default, Open items in a Columns
-  menu kept per person; comfortable rows, Compact that works; group heads that show each project's progress. The dashboard's
-  Overdue tile opens it on "With overdue items", without making it the remembered view.
+  menu kept per person; comfortable rows, Compact that works; group heads that show each project's progress. The drill list's
+  "Open in the table" opens it on "With overdue items", without making it the remembered view.
 - **Kept on the device for now:** the Weekly review's notes and Discussed, said as such on the screen; on the server is the owner's
   call (a task of its own).
 

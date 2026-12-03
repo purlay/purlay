@@ -2415,6 +2415,8 @@ export const en = {
   'projects.bulk.setDue': 'Set',
   'projects.menu.changeDue': 'Change due date',
   'projects.menu.moveToStage': 'Move to stage…',
+  'projects.menu.moveUp': 'Move up',
+  'projects.menu.moveDown': 'Move down',
   'projects.menu.moveToContainer': 'Move to {type}…',
   'projects.list.selected': { one: '{count} selected', other: '{count} selected' },
   'projects.list.bulk': 'Selected items',

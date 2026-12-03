@@ -323,6 +323,21 @@ describe('the window of a long list', () => {
     expect(grid.scrollTop).toBe(0);
   });
 
+  test('an arrow held with Alt, Ctrl or ⌘ is not the list’s: it is left to the screen (a row moved among its siblings)', () => {
+    const view = aList(50, 320);
+    act(() => {
+      view.getByText('Row 2').focus();
+    });
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey'] as const) {
+      const event = fireEvent.keyDown(document.activeElement ?? view.getByRole('grid'), {
+        key: 'ArrowDown',
+        [modifier]: true,
+      });
+      expect(event).toBe(true);
+      expect(document.activeElement?.textContent).toBe('Row 2');
+    }
+  });
+
   test('↑ and the page keys walk by a row and by a screen, stop at the ends, and a key the list does not know is left alone', () => {
     const view = aList(5000, 320);
     const grid = view.getByRole('grid');

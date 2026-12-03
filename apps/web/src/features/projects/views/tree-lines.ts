@@ -196,7 +196,9 @@ const staysPut = (was: SnapshotItem, now: SnapshotItem, sort: WorkView['sort']):
   (sort !== 'due' || was.dueOn === now.dueOn) &&
   (sort !== 'start' || was.startsOn === now.startsOn) &&
   (sort !== 'title' || was.title === now.title) &&
-  (sort !== 'remaining' || was.remainingMinutes === now.remainingMinutes);
+  (sort !== 'remaining' || was.remainingMinutes === now.remainingMinutes) &&
+  (sort !== 'manual' || was.rank === now.rank) &&
+  (sort !== 'priority' || (was.rank === now.rank && was.priority === now.priority));
 
 /**
  * The rows after a change of a few items that moved nothing (D-369, a status change at 5 000 items): the last rows with those

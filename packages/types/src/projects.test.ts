@@ -113,6 +113,7 @@ describe('a work item on the wire', () => {
       number: null,
       priority: 'none',
       depth: 1,
+      rank: null,
       startsOn: null,
       dueOn: null,
       estimateMinutes: null,
@@ -144,6 +145,7 @@ describe('a work item on the wire', () => {
       number: 14,
       priority: 'urgent',
       depth: 3,
+      rank: 'V0k',
       startsOn: '2028-02-01',
       dueOn: '2028-02-29',
       estimateMinutes: 90,
@@ -153,6 +155,10 @@ describe('a work item on the wire', () => {
     };
     expect(Value.Check(WorkItem, placed)).toBe(true);
     expect(Value.Check(WorkItem, { ...placed, number: 0 })).toBe(false);
+    // A rank is base-62 digits, one to forty-eight of them (design §6.28).
+    expect(Value.Check(WorkItem, { ...placed, rank: 'a-b' })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, rank: '' })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, rank: 'V'.repeat(49) })).toBe(false);
     expect(Value.Check(WorkItem, { ...placed, commentCount: -1 })).toBe(false);
     expect(Value.Check(WorkItem, { ...placed, dueOn: '2026-02-30' })).toBe(false);
     // Three levels at most, and no fraction of a minute.

@@ -38,7 +38,11 @@ const CHANGED_FIELDS = [
   'priority',
 ] as const satisfies readonly (keyof SnapshotItem)[];
 
-type ChangedField = (typeof CHANGED_FIELDS)[number];
+/**
+ * A field a change shows at once, the rank among them (a reorder, design §6.28): an item's place, which is never "somebody else's
+ * change" of its content, so it is not one of `CHANGED_FIELDS`.
+ */
+type ChangedField = (typeof CHANGED_FIELDS)[number] | 'rank';
 
 /** What a change shown at once looks like on its row: the fields it sets. */
 type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>>;

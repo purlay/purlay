@@ -25,7 +25,10 @@ export type ChangeEnd = 'accepted' | 'refused';
 export type ItemChange = (
   item: SnapshotItem,
   shown: Partial<
-    Pick<SnapshotItem, 'title' | 'statusId' | 'state' | 'assigneeId' | 'dueOn' | 'parentId'>
+    Pick<
+      SnapshotItem,
+      'title' | 'statusId' | 'state' | 'assigneeId' | 'dueOn' | 'parentId' | 'rank'
+    >
   >,
   request: UpdateWorkItemRequest,
   then?: (end: ChangeEnd) => void,
@@ -139,8 +142,16 @@ export const PROJECT_VIEWS: readonly [ItemView<ProjectViewProps>, ...ItemView<Pr
   ];
 
 export const GROUPINGS: readonly TreeGrouping[] = ['status', 'assignee', 'stage'];
-// What is left (`remaining`) is not offered: nothing in the product sets it yet, so it would sort by nothing (QC m3e M3).
-export const SORTS: readonly TreeSort[] = ['created', 'due', 'start', 'title'];
+// The design's three first — Manual order (the default, design §6.28), Due date, Priority — then the extras. What is left
+// (`remaining`) is not offered: nothing in the product sets it yet, so it would sort by nothing (QC m3e M3).
+export const SORTS: readonly TreeSort[] = [
+  'manual',
+  'due',
+  'priority',
+  'start',
+  'title',
+  'created',
+];
 
 /** The grouping an address names (`?group=`), none for anything else. */
 export const groupingIn = (search: string): TreeGrouping | null => {
@@ -148,10 +159,10 @@ export const groupingIn = (search: string): TreeGrouping | null => {
   return GROUPINGS.find((grouping) => grouping === named) ?? null;
 };
 
-/** The sort an address names (`?sort=`), the order items were made in for anything else. */
+/** The sort an address names (`?sort=`), manual order for anything else; an old address's `sort=created` still opens. */
 export const sortIn = (search: string): TreeSort => {
   const named = new URLSearchParams(search).get('sort');
-  return SORTS.find((sort) => sort === named) ?? 'created';
+  return SORTS.find((sort) => sort === named) ?? 'manual';
 };
 
 /** The filter in the address (`?only=mine|overdue`), or none. */

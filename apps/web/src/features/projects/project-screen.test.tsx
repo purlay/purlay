@@ -9,6 +9,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ChangedWorkItem, ProjectDetail } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { IDS, WHEN, aUser } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import {
@@ -1167,15 +1168,100 @@ describe('the toolbar', () => {
     await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
     expect(
       (await world.view.findAllByRole('menuitemradio')).map((each) => each.textContent),
-    ).toEqual(['Created', 'Due', 'Start', 'Title']);
+    ).toEqual(['Manual order', 'Due', 'Priority', 'Start', 'Title', 'Created']);
     await person().click(world.view.getByRole('menuitemradio', { name: 'Due' }));
     await settle();
     expect(world.here()).toContain('sort=due');
     await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
     await person().click(await world.view.findByRole('menuitemradio', { name: 'Created' }));
     await settle();
+    expect(world.here()).toContain('sort=created');
+    // Manual order is the default, and leaves the address.
+    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: 'Manual order' }));
+    await settle();
     expect(world.here()).not.toContain('sort=');
     await leave(world);
+  });
+});
+
+describe('manual order (design §6.28)', () => {
+  // The same world, each item given a key in the order it was made, so a step moves it among distinct neighbours.
+  const RANKED = ITEMS.map((each) => ({ ...each, rank: String.fromCharCode(64 + each.number) }));
+  const titlesUnderPlan = (world: World): string[] =>
+    [...world.main().querySelectorAll('[data-item-row]')]
+      .map((row) => row.textContent)
+      .filter((text) => text.includes('Kira') || text.includes('Tadilat'))
+      .map((text) => (text.includes('Kira') ? 'Kira' : 'Tadilat'));
+
+  test('Move down from a row’s menu puts it after its next sibling at once, keeps it there, and leaves the change time', async () => {
+    const world = await open({ items: RANKED });
+    expect(titlesUnderPlan(world)).toEqual(['Kira', 'Tadilat']);
+    await person().click(
+      within(
+        within(rowOf(world, 'Kira sözleşmesi')).getByRole('group', { name: 'Quick actions' }),
+      ).getByRole('button', { name: 'More' }),
+    );
+    await person().click(await world.view.findByRole('menuitem', { name: /Move down/ }));
+    await settle();
+    expect(world.updated.at(-1)).toEqual({ itemId: id(3), request: { after: id(4) } });
+    expect(titlesUnderPlan(world)).toEqual(['Tadilat', 'Kira']);
+    await leave(world);
+  });
+
+  test('Alt+↑ on a focused row moves it up among its siblings, and the row keeps the focus', async () => {
+    const world = await open({ items: RANKED });
+    const row = rowOf(world, 'Tadilat firması seçimi');
+    act(() => {
+      row.focus();
+    });
+    fireEvent.keyDown(row, { key: 'ArrowUp', altKey: true });
+    await settle();
+    expect(world.updated.at(-1)).toEqual({ itemId: id(4), request: { after: null } });
+    expect(titlesUnderPlan(world)).toEqual(['Tadilat', 'Kira']);
+    expectFocusOn(rowOf(world, 'Tadilat firması seçimi'));
+    // At the top, Alt+↑ again sends nothing.
+    fireEvent.keyDown(rowOf(world, 'Tadilat firması seçimi'), { key: 'ArrowUp', altKey: true });
+    await settle();
+    expect(world.updated).toHaveLength(1);
+    await leave(world);
+  });
+
+  test('a reorder the server refuses moves back', async () => {
+    const asked: unknown[] = [];
+    const world = await open({
+      items: RANKED,
+      over: {
+        updateWorkItem: (_workspace, _item, request) => {
+          asked.push(request);
+          return Promise.reject(
+            new ApiError(400, 'VALIDATION_FAILED', 'The request did not match the contract.'),
+          );
+        },
+      },
+    });
+    fireEvent.keyDown(rowOf(world, 'Kira sözleşmesi'), { key: 'ArrowDown', altKey: true });
+    await settle();
+    expect(asked).toEqual([{ after: id(4) }]);
+    expect(titlesUnderPlan(world)).toEqual(['Kira', 'Tadilat']);
+    await leave(world);
+  });
+
+  test('Priority puts urgent first and none last, ties in manual order; an old address’s sort=created still opens', async () => {
+    const prioritised = RANKED.map((each) =>
+      each.id === id(4) ? { ...each, priority: 'urgent' as const } : each,
+    );
+    const world = await open({ items: prioritised, path: '?sort=priority' });
+    expect(titlesUnderPlan(world)).toEqual(['Tadilat', 'Kira']);
+    await leave(world);
+    const old = await open({ items: RANKED, path: '?sort=created' });
+    await person().click(within(old.main()).getByRole('button', { name: /^Sort/ }));
+    expect(
+      (await old.view.findByRole('menuitemradio', { name: 'Created' })).getAttribute(
+        'aria-checked',
+      ),
+    ).toBe('true');
+    await leave(old);
   });
 });
 

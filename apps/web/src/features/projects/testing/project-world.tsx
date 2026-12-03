@@ -17,6 +17,7 @@ import type {
   WorkItem,
   WorkspaceMember,
 } from '@purlay/types';
+import { compareBy, rankBetween } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../../testing/fixtures';
@@ -199,6 +200,19 @@ export const recordOf = (row: SnapshotItem): WorkItem => ({
   projectId: PROJECT_ID,
 });
 
+/** The key the server gives an item placed right after `after` (`null`: first) among its siblings, as `rank.ts` makes it. */
+const rankAfterSibling = (
+  items: readonly SnapshotItem[],
+  moved: SnapshotItem,
+  after: string | null,
+): string => {
+  const siblings = items
+    .filter((each) => each.parentId === moved.parentId && each.id !== moved.id)
+    .toSorted(compareBy('manual', () => 0));
+  const at = after === null ? -1 : siblings.findIndex((each) => each.id === after);
+  return rankBetween(siblings[at]?.rank ?? null, siblings[at + 1]?.rank ?? null);
+};
+
 export const open = async ({
   path = '',
   project = PROJECT,
@@ -264,7 +278,14 @@ export const open = async ({
           ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
           ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
           ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
-          updatedAt: '2026-12-01T09:00:00.000Z',
+          ...(request.after === undefined
+            ? {}
+            : { rank: rankAfterSibling(snapshot, was, request.after) }),
+          // A reorder alone is no change of the item's content: its time stays, as the server keeps it (design §6.28).
+          updatedAt:
+            request.after !== undefined && Object.keys(request).length === 1
+              ? was.updatedAt
+              : '2026-12-01T09:00:00.000Z',
         };
         snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
         return Promise.resolve({ ...recordOf(now), previousUpdatedBy: null } as ChangedWorkItem);

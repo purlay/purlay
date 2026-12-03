@@ -61,7 +61,7 @@ import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { Skeleton } from '../../ui/skeleton';
 import { WorkButton } from './parts/work-button';
 import { ProjectHead, ViewRow, useAssigneeIds, useProgress, type Toolbar } from './project-head';
-import { rowChangesBetween, useProjectSnapshot } from './project-store';
+import { projectSnapshotKey, rowChangesBetween, useProjectSnapshot } from './project-store';
 import {
   NO_PROJECT_ID,
   noProjectDetail,
@@ -630,8 +630,18 @@ const WorkScreen = ({
         [
           ...new Set(fields.map((field) => t(FIELD_WORDS[field] ?? 'projects.work.field.title'))),
         ].join(', ');
-      void changes.change(item.id, shown, request, true).then((outcome) => {
+      // A reorder alone is the item's place, not its content (design §6.28): no write of its words makes it stale.
+      const reorder = request.after !== undefined && Object.keys(request).length === 1;
+      void changes.change(item.id, shown, request, !reorder).then((outcome) => {
         if (outcome.kind === 'settled') then?.('accepted');
+        // The server's key differs from the one shown when it renumbered the siblings to make room: they are read again.
+        if (
+          request.after !== undefined &&
+          (outcome.kind !== 'settled' || outcome.item.rank !== shown.rank)
+        )
+          void client.invalidateQueries({
+            queryKey: projectSnapshotKey(workspace.id, projectId),
+          });
         if (outcome.kind === 'refused') {
           then?.('refused');
           const { words, more } = refusalLines(
@@ -682,7 +692,7 @@ const WorkScreen = ({
         });
       });
     },
-    [changes, client, describe, allItems, members, note, shape, t, workspace.id],
+    [changes, client, describe, allItems, members, note, shape, t, workspace.id, projectId],
   );
 
   const rights = useWorkRights(shape);
@@ -922,7 +932,7 @@ const WorkScreen = ({
       },
       sort,
       onSort: (next): void => {
-        go({ sort: next === 'created' ? null : next }, true);
+        go({ sort: next === 'manual' ? null : next }, true);
       },
       ...(newItemType === undefined
         ? {}

@@ -319,6 +319,8 @@ export const WindowedRows = <Row,>({
         event.target.getAttribute('aria-rowindex') === null
       )
         return;
+      // A key held with a modifier is the screen's (Alt+↑ moves a row among its siblings), never a step of the focus.
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
       const page = Math.max(1, Math.floor(element.clientHeight / rowHeight));
       const next = moveFrom?.(event.key, current) ?? nextIndex(event.key, current, count, page);
       if (next === null || next < 0 || next >= count) return;

@@ -8,7 +8,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
-import { itemKeyOf } from '@purlay/types';
+import { itemKeyOf, itemOrder } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -432,7 +432,8 @@ const Column = ({
 };
 
 const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   const { show } = useWorkToast();
   const { user } = useSession();
   const { workspace } = useWorkspace();
@@ -454,9 +455,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       if (isContainer(work.project, item)) continue;
       by.get(item.statusId)?.push(item);
     }
-    for (const cards of by.values()) cards.sort(byDue);
+    // In the List's chosen order (design §6.28), manual by default; by due date, the undated last, as the Board always was.
+    const order = view.sort === 'due' ? byDue : itemOrder(work.items, view.sort, collator.compare);
+    for (const cards of by.values()) cards.sort(order);
     return by;
-  }, [work.items, work.project, statuses]);
+  }, [work.items, work.project, statuses, view.sort, collator]);
 
   const cards = useRef(new Map<string, HTMLElement>());
   const bodies = useRef(new Map<string, HTMLElement>());

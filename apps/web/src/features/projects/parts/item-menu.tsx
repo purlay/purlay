@@ -16,6 +16,7 @@
  *   panel's Move under… and Move to project….
  */
 import { useMemo, useState } from 'react';
+import { currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
 import { WORK_ITEM_DEPTH_MAX, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -28,6 +29,7 @@ import {
   stageType,
   type Place,
 } from '../project-work';
+import { stepItem, stepTarget, type Step } from '../views/manual-order';
 import type { ProjectWork, WorkActions } from '../views/project-views';
 import { PlacePicker } from './place-picker';
 import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from './work-menu';
@@ -47,6 +49,44 @@ export const useCopyItemLink = (projectId: string): ((itemId: string) => void) =
 };
 
 const NO_PLACES: readonly Place[] = [];
+
+/**
+ * Move up and Move down (design §6.28: no action is drag-only), worked out only while the menu is open, from the whole project:
+ * off at the first and the last place among the item's siblings.
+ */
+const StepEntries = ({
+  item,
+  items,
+  actions,
+}: {
+  readonly item: SnapshotItem;
+  readonly items: () => readonly SnapshotItem[];
+  readonly actions: WorkActions;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const all = items();
+  const entry = (step: Step): React.JSX.Element => (
+    <WorkMenuItem
+      glyph={step === 'up' ? 'arrow-up' : 'arrow-down'}
+      shortcut={formatShortcut(
+        step === 'up' ? 'Alt+ArrowUp' : 'Alt+ArrowDown',
+        currentPlatformIsMac(),
+      ).join(currentPlatformIsMac() ? '' : '+')}
+      disabled={stepTarget(all, item, step) === null}
+      onSelect={() => {
+        stepItem(actions.change, items(), item, step);
+      }}
+    >
+      {t(step === 'up' ? 'projects.menu.moveUp' : 'projects.menu.moveDown')}
+    </WorkMenuItem>
+  );
+  return (
+    <>
+      {entry('up')}
+      {entry('down')}
+    </>
+  );
+};
 
 /** Where the menu is: what decides whether Open is offered. */
 type ItemMenuPlace = 'row' | 'card' | 'panel';
@@ -108,6 +148,8 @@ export const ItemMenu = ({
   const staged = containerType !== undefined;
   // Nothing sits under another item in no project, and a container is only ever at the top.
   const canMove = edit && governs && !container && work.noProject === undefined;
+  // Its place among its siblings: anyone's for an item, the lead's or an admin's for a stage; no manual order in no project.
+  const canStep = edit && governs && work.noProject === undefined;
   // Worked out only while the picker is open, from the whole project: a filter hides no place.
   const places = useMemo((): readonly Place[] => {
     if (!placing) return NO_PLACES;
@@ -180,7 +222,7 @@ export const ItemMenu = ({
           <WorkMenuItem glyph="link" onSelect={onCopyLink}>
             {t('projects.list.copyLink')}
           </WorkMenuItem>
-          {canAddUnder || canMove ? <WorkMenuSeparator /> : null}
+          {canAddUnder || canMove || canStep ? <WorkMenuSeparator /> : null}
           {!canAddUnder ? null : (
             <WorkMenuItem
               glyph="sub"
@@ -203,6 +245,13 @@ export const ItemMenu = ({
             >
               {moveLabel}
             </WorkMenuItem>
+          )}
+          {!canStep ? null : (
+            <StepEntries
+              item={item}
+              items={() => itemsNow?.() ?? work.allItems ?? work.items}
+              actions={actions}
+            />
           )}
           {onDelete === undefined || !edit || !governs ? null : (
             <>

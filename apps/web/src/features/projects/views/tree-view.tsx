@@ -61,6 +61,7 @@ import {
   type Drawn,
   type Line,
 } from './tree-lines';
+import { reorderKeyFrom, stepItem } from './manual-order';
 import { useRevealed } from './revealed';
 import { COL, NO_ITEMS, RowBody, type RowContext } from './tree-row';
 
@@ -105,7 +106,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           )
         : buildTree(work.items, view.sort, collator.compare);
     built.current = { items: work.items, sort: view.sort, compare: collator.compare, tree: next };
-    return inPlanOrder(next, (item) => isContainer(work.project, item));
+    // Under manual order the stages are where people put them (design §6.28); under any other sort, in the plan's order.
+    return view.sort === 'manual'
+      ? next
+      : inPlanOrder(next, (item) => isContainer(work.project, item));
   }, [work.items, view.sort, collator, work.project]);
   // A stage's numbers count every item of the project, so a search or a filter never makes a stage read as one with nothing
   // done (G0 minor 3); with nothing filtered the tree holds them all and is counted as it is drawn.
@@ -238,6 +242,23 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   );
   /** An item as the tree holds it now: a row's line may be older than a change of it that moved nothing. */
   const rowNow = (item: SnapshotItem): SnapshotItem => tree.byId.get(item.id) ?? item;
+  /**
+   * Alt+↑ / Alt+↓ on a focused row (Option on macOS): its place among its siblings (design §6.28), the row keeping the focus.
+   * Taken here, by the row, and kept from the page: the same chord elsewhere is chat's next unread conversation.
+   */
+  const reorderByKey = (
+    event: React.KeyboardEvent,
+    item: SnapshotItem,
+    governs: boolean,
+  ): boolean => {
+    const step = reorderKeyFrom(pressOf(event), 'row');
+    if (step === null) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (work.rights.edit && governs && work.noProject === undefined)
+      stepItem(actions.change, work.allItems ?? work.items, item, step);
+    return true;
+  };
   // The row a range is chosen from: the last one chosen by itself.
   const anchor = useRef<string | null>(null);
   /** Chooses a row, or with `range` (Shift) every row between the last one chosen and it, in the List's order. */
@@ -777,8 +798,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   aria-expanded={line.hasChildren ? line.expanded : undefined}
                   data-stage-row=""
                   onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (reorderByKey(event, item, work.rights.containers)) return;
                     // Enter on a stage's heading opens the stage in the panel, as on any item's row.
-                    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+                    if (event.key !== 'Enter') return;
                     event.preventDefault();
                     actions.open(item.id);
                   }}
@@ -821,6 +844,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 }}
                 onKeyDown={(event) => {
                   if (event.target !== event.currentTarget) return;
+                  if (reorderByKey(event, rowNow(item), true)) return;
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     actions.open(item.id);

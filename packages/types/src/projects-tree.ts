@@ -308,11 +308,11 @@ const topOf = (item: SnapshotItem, byId: ReadonlyMap<string, SnapshotItem>): Sna
 };
 
 /**
- * How a group's items, taken from every level, are ordered: by the sort; under manual order, and for the ties of priority, by
+ * How items taken from every level — a group's, a Board column's — are ordered: by the sort; under manual order, and for the ties of priority, by
  * each item's place in the tree read depth first — a parent's place, then its children's (design §6.28) — since a rank orders an
  * item only among its siblings.
  */
-const groupCompare = (
+export const itemOrder = (
   items: readonly SnapshotItem[],
   sort: TreeSort,
   compareTitles: CompareTitles,
@@ -363,7 +363,7 @@ export const groupItems = (
     if (group === undefined) groups.set(key, [item]);
     else group.push(item);
   }
-  const compare = groupCompare(items, options.sort, options.compareTitles);
+  const compare = itemOrder(items, options.sort, options.compareTitles);
   const rank = new Map(options.order.map((key, at) => [key, at]));
   const placeOf = (key: string | null): number =>
     key === null ? Number.POSITIVE_INFINITY : (rank.get(key) ?? options.order.length);

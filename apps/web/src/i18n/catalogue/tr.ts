@@ -2379,6 +2379,8 @@ export const tr = {
   'projects.bulk.setDue': 'Uygula',
   'projects.menu.changeDue': 'Son tarihi değiştir',
   'projects.menu.moveToStage': 'Aşamaya taşı…',
+  'projects.menu.moveUp': 'Yukarı taşı',
+  'projects.menu.moveDown': 'Aşağı taşı',
   'projects.menu.moveToContainer': 'Bir {type} altına taşı…',
   'projects.list.selected': { other: '{count} seçili' },
   'projects.list.bulk': 'Seçili işler',

@@ -28,6 +28,11 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
     mutationFn: (following: boolean) => api.setItemFollow(workspace.id, itemId, following),
     onSuccess: (answer) => {
       client.setQueryData(key, answer);
+      // What following does, said once it is so (design §6.34).
+      show({
+        glyph: 'eye',
+        message: t(answer.following ? 'projects.follow.on' : 'projects.follow.off'),
+      });
     },
     onError: (failure) => {
       show({ message: `${t('projects.follow.failed')} ${describe(failure)}` });

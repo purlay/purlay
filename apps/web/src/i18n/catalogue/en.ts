@@ -2542,6 +2542,8 @@ export const en = {
   'projects.follow.follow': 'Follow',
   'projects.follow.following': 'Following',
   'projects.follow.failed': 'Following was not changed.',
+  'projects.follow.on': 'You’ll be told about comments and when this item finishes',
+  'projects.follow.off': 'You won’t be told about this item any more',
   'projects.newProject.title': 'New project',
   'projects.newProject.about':
     'Start from a template. You can rename stages and statuses afterwards.',
@@ -2552,6 +2554,12 @@ export const en = {
   'projects.newProject.due': 'Due',
   'projects.newProject.create': 'Create project',
   'projects.newProject.failed': 'The project was not made.',
+  'projects.newProject.created': 'Created {name}',
+  'projects.newProject.createdStages': {
+    one: '{count} stage from {start} to the due date',
+    other: '{count} stages from {start} to the due date',
+  },
+  'projects.newProject.open': 'Open',
   'projects.newProject.name.empty': 'Write a name.',
   'projects.newProject.name.invalid':
     'The name holds a character that cannot be saved, or nothing that can be seen. Write it again.',

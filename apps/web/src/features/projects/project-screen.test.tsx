@@ -580,10 +580,14 @@ describe('a stage that cannot close', () => {
     expect(alert.textContent).not.toContain('not needed');
     await person().click(within(alert).getByRole('button', { name: 'Close' }));
     await settle();
+    // The line under the stage goes; the toast that said it too (design §6.34) keeps its own time.
     expect(
       within(world.main())
         .queryAllByRole('alert')
-        .filter((each) => each.textContent.includes('can’t close')),
+        .filter(
+          (each) =>
+            each.closest('[aria-live]') === null && each.textContent.includes('can’t close'),
+        ),
     ).toHaveLength(0);
     await leave(world);
   });

@@ -2499,6 +2499,8 @@ export const tr = {
   'projects.follow.follow': 'Takip et',
   'projects.follow.following': 'Takip ediliyor',
   'projects.follow.failed': 'Takip değiştirilemedi.',
+  'projects.follow.on': 'Yorumlar geldiğinde ve bu iş bittiğinde size haber verilecek',
+  'projects.follow.off': 'Bu işle ilgili artık size haber verilmeyecek',
   'projects.newProject.title': 'Yeni proje',
   'projects.newProject.about':
     'Bir şablonla başlayın. Aşamaların ve durumların adını sonra değiştirebilirsiniz.',
@@ -2509,6 +2511,12 @@ export const tr = {
   'projects.newProject.due': 'Son tarih',
   'projects.newProject.create': 'Projeyi oluştur',
   'projects.newProject.failed': 'Proje oluşturulmadı.',
+  'projects.newProject.created': '{name} oluşturuldu',
+  'projects.newProject.createdStages': {
+    one: '{start} tarihinden son tarihe {count} aşama',
+    other: '{start} tarihinden son tarihe {count} aşama',
+  },
+  'projects.newProject.open': 'Aç',
   'projects.newProject.name.empty': 'Bir ad yazın.',
   'projects.newProject.name.invalid':
     'Ad, kaydedilemeyen bir karakter içeriyor ya da görülebilecek bir şey içermiyor. Yeniden yazın.',

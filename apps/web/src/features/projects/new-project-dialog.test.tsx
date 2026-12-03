@@ -308,6 +308,27 @@ describe('what the New project dialog is told and says', () => {
   });
 });
 
+describe('a project made', () => {
+  test('goes back to the Overview and says so: its name, its stages from the start to the due date, and Open', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const made = { id: '0199155c-9700-7b7f-8c11-2a4d3f9e1b70', name: 'Ofis' } as ProjectDetail;
+    const view = await open(asked, made);
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis');
+    await person().clear(dialog.getByLabelText('Start'));
+    await person().type(dialog.getByLabelText('Start'), '2026-12-01');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    // The Projects toasts outlive a screen: an earlier test's may still be there, and this one is the newest.
+    const toast = (await view.findAllByText('Created Ofis')).at(-1)?.parentElement;
+    expect(toast?.textContent).toContain('5 stages from Dec 1 to the due date');
+    await person().click(view.getAllByRole('button', { name: 'Open' }).at(-1) ?? document.body);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/p/${made.id}`);
+  });
+});
+
 describe('a due date months after a start', () => {
   test('keeps the day, or the month’s last day when the month is shorter', () => {
     expect(monthsAfter('2026-12-01', 4)).toBe('2027-04-01');

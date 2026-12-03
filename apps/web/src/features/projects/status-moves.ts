@@ -8,7 +8,7 @@ import { useRef } from 'react';
 import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
-import type { ChangeEnd, ProjectWork, WorkActions } from './views/project-views';
+import type { ChangeEnd, ItemChange, ProjectWork, WorkActions } from './views/project-views';
 
 export type StatusMove = (
   item: SnapshotItem,
@@ -16,7 +16,15 @@ export type StatusMove = (
   then?: (end: ChangeEnd) => void,
 ) => void;
 
-export const useStatusMove = (work: ProjectWork, actions: WorkActions): StatusMove => {
+/**
+ * `change` is how the asking place sends its changes, where it is not the screen's (the panel says a refusal in itself); the Undo
+ * always goes through the screen's.
+ */
+export const useStatusMove = (
+  work: ProjectWork,
+  actions: WorkActions,
+  change: ItemChange = actions.change,
+): StatusMove => {
   const { t } = useI18n();
   const { show } = useWorkToast();
   // The items as they are now, for an Undo pressed after later changes: it puts back the item as it is then.
@@ -26,7 +34,7 @@ export const useStatusMove = (work: ProjectWork, actions: WorkActions): StatusMo
     const statuses = latest.current.project.statuses;
     const was = statuses.find((status) => status.id === item.statusId);
     const key = itemKeyOf(latest.current.project.key, item.number);
-    actions.change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
+    change(item, { statusId: to.id, state: to.category }, { status: to.id }, (end) => {
       then?.(end);
       if (end !== 'accepted') return;
       show({

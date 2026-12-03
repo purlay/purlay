@@ -32,6 +32,7 @@ import { WorkDialog } from './parts/work-dialog';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
+import { useWorkToast } from './parts/work-toast';
 import { useProjectOverview } from './overview-query';
 import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { shortDay } from './health-words';
@@ -252,6 +253,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const api = useProjectsApi();
   const client = useQueryClient();
   const { navigate } = useRoute();
+  const { show } = useWorkToast();
   const describe = useDescribeWorkFailure();
   const members = useMembers(workspace.id).data ?? [];
   const nameId = useId();
@@ -318,7 +320,26 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
       })
       .then(async (project) => {
         await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-        navigate(href('project', { slug: workspace.slug, projectId: project.id }));
+        // Back on the Overview, where the new project takes its place among the others, with Open beside its name (the
+        // owner's answer, 2026-12-02; design §12 question 19).
+        const stages = template === 'staged-delivery' ? STAGED_DELIVERY_STAGE_DUE_DAYS.length : 0;
+        navigate(href('projectsOverview', { slug: workspace.slug }));
+        show({
+          glyph: 'check',
+          message: t('projects.newProject.created', { name: name.trim() }),
+          ...(stages === 0 || start === ''
+            ? {}
+            : {
+                detail: t('projects.newProject.createdStages', {
+                  count: stages,
+                  start: shortDay(locale, start),
+                }),
+              }),
+          actionLabel: t('projects.newProject.open'),
+          onAction: (): void => {
+            navigate(href('project', { slug: workspace.slug, projectId: project.id }));
+          },
+        });
       })
       .catch((failure: unknown) => {
         const field =

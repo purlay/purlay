@@ -69,6 +69,7 @@ import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { ItemMenu, useCopyItemLink } from './parts/item-menu';
 import { useMoveUnder } from './item-moves';
+import { useStatusMove } from './status-moves';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
 import {
   ChangedChip,
@@ -436,7 +437,7 @@ const ItemPanel = ({
     const choose = (statusId: string): void => {
       const chosen = statuses.find((each) => each.id === statusId);
       if (chosen === undefined || chosen.id === row.statusId) return;
-      change(row, { statusId, state: chosen.category }, { status: statusId });
+      moveStatus(row, chosen);
     };
     const priority = row.priority;
     const assigneeWords =
@@ -807,6 +808,12 @@ const ItemPanel = ({
       }
     })();
   };
+  /** A status set here, said with its Undo as everywhere (`status-moves.ts`); a refusal is said here. */
+  const moveStatus = useStatusMove(work, actions, (item, shown, request, then) => {
+    change(item, shown, request, () => {
+      then?.('accepted');
+    });
+  });
   /** A move under another item (or out of every stage, `null`), said as every move is; a refusal is said here. */
   const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted) => {
     change(item, shown, request, accepted);

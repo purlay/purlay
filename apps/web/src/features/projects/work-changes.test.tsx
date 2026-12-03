@@ -4,7 +4,7 @@
  * refused as somebody else's.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import type { ChangedWorkItem, SnapshotItem, UpdateWorkItemRequest, WorkItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
@@ -13,6 +13,7 @@ import { person } from '../../testing/user';
 import {
   ITEMS,
   PROJECT,
+  TODO,
   clearToasts,
   id,
   leave,
@@ -109,6 +110,70 @@ describe('one person’s changes to one item', () => {
     await settle();
     expect(server.stale).toEqual([]);
     expect(rowOf(world, 'Raf montajı').textContent).toContain('Done');
+    await leave(world);
+  });
+});
+
+describe('what a change says (design §6.34)', () => {
+  test('a status changed in the panel says “Moved IZM-6 to Done” with Undo, which puts it back', async () => {
+    const world = await open({ path: `?item=${id(6)}` });
+    const panel = world.view.container.querySelector<HTMLElement>('[data-item-panel]');
+    if (panel === null) throw new Error('no panel');
+    await person().click(within(panel).getByRole('button', { name: /^Status of Raf montajı/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    const undo = await world.view.findByRole('button', { name: 'Undo' });
+    expect(undo.parentElement?.textContent).toContain('Moved IZM-6 to Done');
+    await person().click(undo);
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { status: TODO } });
+    await leave(world);
+  });
+
+  test('Follow and Unfollow each say what they do', async () => {
+    let following = false;
+    const world = await open({
+      path: `?item=${id(6)}`,
+      over: {
+        itemFollow: () => Promise.resolve({ following }),
+        setItemFollow: (_workspace, _item, to) => {
+          following = to;
+          return Promise.resolve({ following });
+        },
+      },
+    });
+    await person().click(world.view.getByRole('button', { name: 'Follow' }));
+    await settle();
+    expect(
+      await world.view.findByText('You’ll be told about comments and when this item finishes'),
+    ).toBeDefined();
+    await person().click(world.view.getByRole('button', { name: 'Following' }));
+    await settle();
+    expect(await world.view.findByText('You won’t be told about this item any more')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a finish the server refuses is said in a toast as well as beside the row', async () => {
+    const world = await open({
+      over: {
+        updateWorkItem: () => Promise.reject(new ApiError(409, 'CONTAINER_DONE', 'open below')),
+      },
+    });
+    await person().click(
+      within(rowOf(world, 'Tadilat firması seçimi')).getByRole('button', {
+        name: /^Status of Tadilat firması seçimi/,
+      }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    const toast = await waitFor(() => {
+      const found = document.querySelector('[aria-live="polite"] [role="alert"]');
+      if (found === null) throw new Error('no toast');
+      return found;
+    });
+    const words = toast.textContent.slice(0, 20);
+    expect(words.length).toBeGreaterThan(0);
+    expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain(words);
     await leave(world);
   });
 });

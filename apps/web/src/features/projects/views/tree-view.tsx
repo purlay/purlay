@@ -240,6 +240,22 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     });
   };
 
+  // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
+  const toldRefusals = useRef(new Set<string>());
+  useEffect(() => {
+    for (const [itemId, note] of work.notes) {
+      if (!note.refused || toldRefusals.current.has(itemId)) continue;
+      toldRefusals.current.add(itemId);
+      show({
+        tone: 'error',
+        message: note.words,
+        ...(note.more === undefined ? {} : { detail: note.more }),
+      });
+    }
+    for (const itemId of toldRefusals.current)
+      if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
+  }, [work.notes, show]);
+
   // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played after it is drawn.
   const inner = useRef(new Map<string, HTMLElement>());
   const pending = useRef<Boxes | null>(null);

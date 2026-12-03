@@ -1,19 +1,25 @@
 /**
  * The Overview dashboard's cards line up in every state (owner, 2026-12-03; approved design v1.6): with full data, with one
- * project, with a project that has no work yet, with a widget hidden, when its counts fail and while they load. At 1440, 1280
- * and 390, every card's box is read and the grid is held to one rhythm:
+ * project, with a project that has no work yet, with a widget hidden, when its counts fail and while they load, in English and
+ * in Turkish. At 1440, 1280 and 390, every card's box is read and the grid is held to one rhythm:
  *
  * - each row starts on the grid's left edge and ends on its right one, so no widget leaves a hole;
- * - the gutters between cards, across and down, are the design's 24px (16px on a phone), and inside a column of two the same;
+ * - the gutters between cards, across and down, are the design's 24px (16px on a phone: a literal, never the grid's own gap,
+ *   which once said 24 on a phone and so could not catch it), and inside a column of two the same;
  * - the cards of a row end on one line, and their titles start on one;
- * - no card overlaps another, and nothing scrolls sideways;
+ * - no card overlaps another, nothing scrolls sideways, and nothing inside a card crosses its edge or spills out of its box;
  * - every full card has the same inner padding, and every compact (failed) card the same as the others;
- * - while the counts load, the skeleton's cards stand where the cards land.
+ * - the hero's three values stand on one line, and no card's line is cut with an ellipsis (a count never is);
+ * - a stretched card leaves no more than 32px blank under its content and no band of more than 64px inside it (owner,
+ *   2026-12-03), held where the content can fill the row (the counts failed: This week once stood 473px empty beside Needs
+ *   attention); this world's few projects are a sparse state, the design's to fill, so there the blanks are reported only;
+ * - while the overview or the counts load, the skeleton's cards stand where the cards land, at every size;
+ * - under a filter the head's line keeps to one line, so the page does not move under the pointer.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { makeProject, populate } from './projects-world';
-import { uniqueName } from './support';
+import { skipReleaseNotes, uniqueName } from './support';
 
 interface Box {
   readonly name: string;
@@ -28,6 +34,20 @@ interface Box {
 
 interface Layout {
   readonly grid: { readonly x: number; readonly right: number; readonly gap: number };
+  /** The tops of the hero's three values (or their errors). */
+  readonly figures: readonly number[];
+  /** Lines cut with an ellipsis, by their card. */
+  readonly cut: readonly string[];
+  /** What crosses its card's edge or spills out of its own box, by its card. */
+  readonly crossing: readonly string[];
+  /** Per full card: the blank under its content, and its largest blank band, in px. */
+  readonly slack: readonly {
+    readonly name: string;
+    readonly bottom: number;
+    readonly band: number;
+  }[];
+  /** The head's line, in lines. */
+  readonly headLines: number;
   /** A grid cell each: a card, or a column of cards. */
   readonly cells: readonly (Box & { readonly stack: readonly Box[] })[];
   readonly sideways: boolean;
@@ -40,6 +60,11 @@ const SIZES = [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },
 ] as const;
+/** The design's gutter: 24px, 16px where the dashboard is a phone's (its container at most 600px). */
+const gutterAt = (width: number): number => (width <= 600 ? 16 : 24);
+/** The most a stretched card may leave blank under its content (owner, 2026-12-03), and inside it between two parts. */
+const BLANK_UNDER = 32;
+const BLANK_BAND = 64;
 /** A pixel either way: boxes are fractional. */
 const SLACK = 1.5;
 
@@ -64,12 +89,86 @@ const layoutOf = (page: Page): Promise<Layout> =>
     };
     const rect = grid.getBoundingClientRect();
     const scroller = document.querySelector('main .overflow-auto');
+    const cards = [...document.querySelectorAll<HTMLElement>('.work-dash [data-d~="w"]')].filter(
+      (card) => card.getClientRects().length > 0,
+    );
+    const nameOf = (element: Element): string => element.closest('[id]')?.id ?? '?';
+    const crossing: string[] = [];
+    for (const card of cards) {
+      const edge = card.getBoundingClientRect();
+      for (const each of card.querySelectorAll<HTMLElement>('*')) {
+        const box = each.getBoundingClientRect();
+        if (box.width === 0) continue;
+        if (box.right > edge.right + 0.5 || box.left < edge.left - 0.5)
+          crossing.push(`${nameOf(each)}: ${each.tagName.toLowerCase()} past the card's edge`);
+        // Text that runs out of its own box, which shows its overflow: "Nov 30" in a 40px column.
+        if (each.children.length > 0 || each.textContent.trim() === '') continue;
+        if (getComputedStyle(each).overflow !== 'visible') continue;
+        const text = document.createRange();
+        text.selectNodeContents(each);
+        const drawn = text.getBoundingClientRect();
+        if (drawn.right > box.right + 0.5 || drawn.left < box.left - 0.5)
+          crossing.push(
+            `${nameOf(each)}: “${each.textContent.slice(0, 20)}” spills out of its box`,
+          );
+      }
+    }
+    const slackOf = (card: HTMLElement): { name: string; bottom: number; band: number } => {
+      const style = getComputedStyle(card);
+      const box = card.getBoundingClientRect();
+      const top = box.top + Number.parseFloat(style.paddingTop);
+      const bottom = box.bottom - Number.parseFloat(style.paddingBottom);
+      const spans: [number, number][] = [];
+      const walk = (element: Element): void => {
+        for (const child of element.children) {
+          const childStyle = getComputedStyle(child);
+          if (childStyle.display === 'none' || childStyle.visibility === 'hidden') continue;
+          const at = child.getBoundingClientRect();
+          if (child.tagName.toLowerCase() === 'svg' || child.children.length === 0) {
+            if (at.width > 0 && at.height > 0) spans.push([at.top, at.bottom]);
+          } else walk(child);
+        }
+      };
+      walk(card);
+      spans.sort((a, b) => a[0] - b[0]);
+      let reached = top;
+      let band = 0;
+      for (const [from, to] of spans) {
+        band = Math.max(band, from - reached);
+        reached = Math.max(reached, to);
+      }
+      return { name: card.id, bottom: Math.max(0, bottom - reached), band };
+    };
+    const head = document.querySelector<HTMLElement>('.work-dash-head [data-d~="sub"]');
     return {
       grid: {
         x: rect.left,
         right: rect.right,
         gap: Number.parseFloat(getComputedStyle(grid).rowGap),
       },
+      figures: [
+        ...document.querySelectorAll(
+          '#w-health [data-d~="hfig"] [data-d~="v"], #w-health [data-d~="hfig"] [data-d~="ferr"]',
+        ),
+      ].map((value) => value.getBoundingClientRect().top),
+      cut: [
+        ...document.querySelectorAll<HTMLElement>(
+          '.work-dash [data-d~="w-sub"], .work-dash-head [data-d~="sub"]',
+        ),
+      ]
+        .filter((line) => line.scrollWidth > line.clientWidth + 1)
+        .map((line) => `${nameOf(line)}: “${line.textContent}”`),
+      crossing: crossing.slice(0, 6),
+      slack: cards
+        .filter((card) => !(card.dataset['d'] ?? '').split(' ').includes('w-mini'))
+        .map(slackOf),
+      headLines:
+        head === null
+          ? 0
+          : Math.round(
+              head.getBoundingClientRect().height /
+                Number.parseFloat(getComputedStyle(head).lineHeight),
+            ),
       cells: [...grid.children]
         .filter(
           (child): child is HTMLElement =>
@@ -108,12 +207,43 @@ const layoutOf = (page: Page): Promise<Layout> =>
     };
   });
 
-/** Holds the layout to the grid's rhythm; returns the rows' measures for the report. */
-const expectAligned = (layout: Layout, state: string): string[] => {
-  const { grid, cells } = layout;
+/** Holds the layout to the grid's rhythm at a width; returns the rows' measures for the report. */
+const expectAligned = (
+  layout: Layout,
+  state: string,
+  width: number,
+  { holes = 'report' }: { readonly holes?: 'hold' | 'report' } = {},
+): string[] => {
+  const { grid: measured, cells } = layout;
+  // The design's gutter, never the grid's own: a gap that does not apply would otherwise be held to itself.
+  const grid = { ...measured, gap: gutterAt(width) };
   const notes: string[] = [];
   expect(layout.sideways, `${state}: nothing scrolls sideways`).toBe(false);
   expect(cells.length, `${state}: the grid holds cards`).toBeGreaterThan(0);
+  expect(
+    layout.crossing,
+    `${state}: nothing crosses its card's edge or spills out of its box`,
+  ).toEqual([]);
+  expect(layout.cut, `${state}: no line is cut with an ellipsis`).toEqual([]);
+  if (layout.figures.length > 0)
+    expect(
+      Math.max(...layout.figures) - Math.min(...layout.figures),
+      `${state}: the hero's three values stand on one line`,
+    ).toBeLessThanOrEqual(SLACK);
+  const blanks = layout.slack.filter((each) => each.name !== 'w-later');
+  notes.push(
+    `${state}: blank under / largest band ${blanks.map((card) => `${card.name} ${card.bottom.toFixed(0)}/${card.band.toFixed(0)}`).join(', ')}`,
+  );
+  if (holes === 'hold')
+    for (const card of blanks) {
+      expect(
+        card.bottom,
+        `${state}: ${card.name} leaves no blank under its content`,
+      ).toBeLessThanOrEqual(BLANK_UNDER);
+      expect(card.band, `${state}: ${card.name} has no blank band inside it`).toBeLessThanOrEqual(
+        BLANK_BAND,
+      );
+    }
   // Rows: cells that start on the same line.
   const rows: (typeof cells)[number][][] = [];
   for (const cell of cells.toSorted((a, b) => a.y - b.y || a.x - b.x)) {
@@ -247,7 +377,11 @@ const ready = async (page: Page): Promise<void> => {
 };
 
 /** Each size in turn, the layout read and held after the page settles there. */
-const atEverySize = async (page: Page, state: string): Promise<void> => {
+const atEverySize = async (
+  page: Page,
+  state: string,
+  options: { readonly holes?: 'hold' | 'report' } = {},
+): Promise<void> => {
   for (const size of SIZES) {
     await page.setViewportSize(size);
     // A resize redraws the burn-up from its observer; one frame later the grid is still.
@@ -261,9 +395,85 @@ const atEverySize = async (page: Page, state: string): Promise<void> => {
         message: `${state} at ${String(size.width)}: nothing reaches past the right edge`,
       })
       .toBe('');
-    const notes = expectAligned(await layoutOf(page), `${state} at ${String(size.width)}`);
+    const notes = expectAligned(
+      await layoutOf(page),
+      `${state} at ${String(size.width)}`,
+      size.width,
+      options,
+    );
     test.info().annotations.push({ type: 'layout', description: notes.join('\n') });
   }
+};
+
+/**
+ * While a read is held (the counts, or the overview before them), the page at one size: the skeleton is the dashboard's, its
+ * first three cards stand where the cards land, and the head's controls do not move when the answer comes.
+ */
+const skeletonHolds = async (
+  page: Page,
+  read: string,
+  size: (typeof SIZES)[number],
+): Promise<void> => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(read, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.setViewportSize(size);
+  await page.reload();
+  const what = `${read.includes('overview') ? 'the overview' : 'the counts'} loading at ${String(size.width)}`;
+  await expect(
+    page.locator('.work-dash [aria-busy="true"]'),
+    `${what}: the dashboard's skeleton`,
+  ).toBeVisible();
+  const exportButton = page.locator('.work-dash-head').getByRole('button', { name: 'Export' });
+  await expect(exportButton.first(), `${what}: Export holds its place, disabled`).toBeDisabled();
+  const controls = (): Promise<string> =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          '.work-dash-head [role="tablist"], .work-dash-head [role="switch"]',
+        ),
+      ]
+        .map((each) => {
+          const box = each.getBoundingClientRect();
+          return `${String(Math.round(box.left))},${String(Math.round(box.top))}`;
+        })
+        .join(' '),
+    );
+  const loading = await layoutOf(page);
+  const head = await controls();
+  expectAligned(loading, what, size.width);
+  release();
+  await ready(page);
+  await page.unroute(read);
+  const loaded = await layoutOf(page);
+  // On a phone the cards stack, so the third stands under the second, wherever the second's content ends.
+  for (const at of size.width <= 600 ? [0, 1] : [0, 1, 2]) {
+    const before = loading.cells[at];
+    const after = loaded.cells[at];
+    if (before === undefined || after === undefined) continue;
+    const card = `${what}: the card ${String(at + 1)}`;
+    expect(
+      Math.abs(before.y - after.y),
+      `${card} lands where its skeleton stood`,
+    ).toBeLessThanOrEqual(SLACK);
+    expect(Math.abs(before.x - after.x), `${card}, its left`).toBeLessThanOrEqual(SLACK);
+    expect(Math.abs(before.right - after.right), `${card}, its right`).toBeLessThanOrEqual(SLACK);
+    if (at === 0)
+      expect(
+        Math.abs(before.bottom - before.y - (after.bottom - after.y)),
+        `${card}: the hero is as tall as its skeleton`,
+      ).toBeLessThanOrEqual(SLACK);
+  }
+  expect(await controls(), `${what}: the head's controls stay where they were`).toBe(head);
+  test.info().annotations.push({
+    type: 'skeleton',
+    description: `${what}: hero ${String(Math.round((loading.cells[0]?.bottom ?? 0) - (loading.cells[0]?.y ?? 0)))} → ${String(Math.round((loaded.cells[0]?.bottom ?? 0) - (loaded.cells[0]?.y ?? 0)))} px tall`,
+  });
 };
 
 test.describe('the Overview dashboard’s cards line up', () => {
@@ -307,45 +517,66 @@ test.describe('the Overview dashboard’s cards line up', () => {
     );
     await page.reload();
     await expect(page.getByRole('alert')).toContainText(/couldn’t load/);
-    await atEverySize(page, 'counts failed');
+    await atEverySize(page, 'counts failed', { holes: 'hold' });
     // Failed, and Plan checks hidden: the calendar's column would be empty, so the calendar takes the row.
     await hide(page, 'plan', 'Plan checks');
-    await atEverySize(page, 'counts failed, Plan checks hidden');
+    await atEverySize(page, 'counts failed, Plan checks hidden', { holes: 'hold' });
     await showAll(page);
 
-    // While they load: the skeleton's cards stand where the cards land.
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    // While the counts load, and before that while the overview itself is read: at every size the skeleton's cards stand
+    // where the cards land, and the head's controls where they will be (Export is there, disabled, from the first frame).
     await page.unroute('**/project-dashboard?*');
-    await page.route('**/project-dashboard?*', async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.setViewportSize(SIZES[0]);
-    await page.reload();
-    await expect(page.locator('.work-dash [aria-busy="true"]')).toBeVisible();
-    const loading = await layoutOf(page);
-    expectAligned(loading, 'loading at 1440');
-    release();
-    await ready(page);
-    const loaded = await layoutOf(page);
-    for (const at of [0, 1, 2]) {
-      const before = loading.cells[at];
-      const after = loaded.cells[at];
-      if (before === undefined || after === undefined) continue;
+    for (const read of ['**/project-dashboard?*', '**/project-overview*'] as const)
+      for (const size of SIZES) await skeletonHolds(page, read, size);
+
+    // Under a filter the head's line keeps to one line at a desk: the page does not move under the pointer.
+    for (const size of SIZES.slice(0, 2)) {
+      await page.setViewportSize(size);
+      await page.goto(`${path}&health=late`);
+      await ready(page);
       expect(
-        Math.abs(before.y - after.y),
-        `the card ${String(at + 1)} lands where its skeleton stood`,
-      ).toBeLessThanOrEqual(SLACK);
-      expect(Math.abs(before.x - after.x)).toBeLessThanOrEqual(SLACK);
-      expect(Math.abs(before.right - after.right)).toBeLessThanOrEqual(SLACK);
+        (await layoutOf(page)).headLines,
+        `the head's line under Late only at ${String(size.width)}`,
+      ).toBe(1);
     }
-    test.info().annotations.push({
-      type: 'skeleton',
-      description: `hero ${String(Math.round((loading.cells[0]?.bottom ?? 0) - (loading.cells[0]?.y ?? 0)))} → ${String(Math.round((loaded.cells[0]?.bottom ?? 0) - (loaded.cells[0]?.y ?? 0)))} px tall`,
+  });
+
+  test('in Turkish: full data and the counts failed hold the same grid, nothing crossing or cut', async ({
+    browser,
+    context,
+    baseURL,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Türkçe depo'),
+      { leadId: tenant.userIds.dogancan },
+    );
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    const turkish = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      reducedMotion: 'reduce',
+      locale: 'tr-TR',
+      storageState: await context.storageState(),
     });
+    await skipReleaseNotes(turkish);
+    const page = await turkish.newPage();
+    const path = `/w/${tenant.slug}/projects?view=dashboard`;
+    await page.goto(path);
+    await ready(page);
+    await atEverySize(page, 'Turkish, full');
+    await page.route('**/project-dashboard?*', (route) =>
+      route.fulfill({ status: 503, body: '{}' }),
+    );
+    await page.reload();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await atEverySize(page, 'Turkish, counts failed', { holes: 'hold' });
+    await turkish.close();
   });
 
   test('with one project, and with a project that has no work yet', async ({ newcomer }) => {

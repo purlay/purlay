@@ -103,7 +103,7 @@ const layoutOf = (page: Page): Promise<Layout> =>
               .slice(0, 6)
               .map(
                 (each) =>
-                  `${each.tagName.toLowerCase()}[${each.dataset['d'] ?? each.className}] ${(each.textContent ?? '').slice(0, 30)}`,
+                  `${each.tagName.toLowerCase()}[${each.dataset['d'] ?? each.className}] ${each.textContent.slice(0, 30)}`,
               ),
     };
   });

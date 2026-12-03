@@ -101,6 +101,7 @@ describe('the New project dialog', () => {
       'true',
       'false',
       'false',
+      'false',
     ]);
     expect(dialog.getByText(/^Creates 5 stages:/)).toBeDefined();
     expect(dialog.getByText('Handover')).toBeDefined();
@@ -108,7 +109,33 @@ describe('the New project dialog', () => {
     expect(dialog.getByText(/^Creates 6 statuses:/)).toBeDefined();
     await person().click(cards[2] ?? document.body);
     expect(dialog.getByText('Creates an empty list with To do and Done.')).toBeDefined();
+    await person().click(cards[3] ?? document.body);
+    expect(cards[3]?.textContent).toContain('Blank');
+    expect(cards[3]?.textContent).toContain('Four statuses and nothing else.');
+    expect(
+      dialog.getByText('Creates an empty project with To do, In progress, In review and Done.'),
+    ).toBeDefined();
     await expectNoAxeViolations(dialogOf(view));
+  });
+
+  test('four cards to a row, two by two on a narrower screen (design §6.33)', async () => {
+    const view = await open();
+    const group = within(dialogOf(view)).getByRole('radiogroup');
+    expect(group.className).toContain('grid-cols-4');
+    expect(group.className).toContain('max-laptop:grid-cols-2');
+    for (const card of within(group).getAllByRole('radio'))
+      expect(card.className).not.toContain('col-span');
+  });
+
+  test('Blank is sent as its key', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked);
+    const dialog = within(dialogOf(view));
+    await person().click(dialog.getByRole('radio', { name: /Blank/ }));
+    await person().type(dialog.getByLabelText('Name'), 'Boş başlangıç');
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(asked[0]).toMatchObject({ templateId: 'blank', name: 'Boş başlangıç' });
   });
 
   test('makes the key from the name until one is written, and waits for a valid name, key and dates', async () => {

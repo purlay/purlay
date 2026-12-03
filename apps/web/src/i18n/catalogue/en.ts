@@ -2572,6 +2572,8 @@ export const en = {
   'projects.template.software-team': 'Software team',
   'projects.template.software-team.about':
     'Epics and milestones over tasks and bugs, from backlog to done.',
+  'projects.template.blank': 'Blank',
+  'projects.template.blank.about': 'Four statuses and nothing else.',
   'projects.template.staged-delivery': 'Staged delivery',
   'projects.template.staged-delivery.about':
     'Five dated stages from plan to handover, each closed by the lead.',
@@ -2598,6 +2600,8 @@ export const en = {
   'projects.template.simple-list.preview': 'Creates an empty list with To do and Done.',
   'projects.template.staged-delivery.stage1': 'Plan',
   'projects.template.staged-delivery.stage2': 'Prepare',
+  'projects.template.blank.preview':
+    'Creates an empty project with To do, In progress, In review and Done.',
   'projects.template.staged-delivery.stage3': 'Trial',
   'projects.template.staged-delivery.stage4': 'Approval',
   'projects.template.staged-delivery.stage5': 'Handover',

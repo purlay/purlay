@@ -2530,6 +2530,8 @@ export const tr = {
   'projects.template.software-team': 'Yazılım ekibi',
   'projects.template.software-team.about':
     'Görevler ve hatalar üstünde epikler ve kilometre taşları; bekleme listesinden bitene.',
+  'projects.template.blank': 'Boş',
+  'projects.template.blank.about': 'Dört durum, başka hiçbir şey.',
   'projects.template.staged-delivery': 'Aşamalı teslim',
   'projects.template.staged-delivery.about':
     'Planlamadan teslime tarihli beş aşama; her birini sorumlu kapatır.',
@@ -2551,6 +2553,8 @@ export const tr = {
   'projects.template.simple-list.preview':
     'Yapılacak ve Bitti durumlarıyla boş bir liste oluşturur.',
   'projects.template.staged-delivery.stage1': 'Planlama',
+  'projects.template.blank.preview':
+    'Yapılacak, Sürüyor, İncelemede ve Bitti durumlarıyla boş bir proje oluşturur.',
   'projects.template.staged-delivery.stage2': 'Hazırlık',
   'projects.template.staged-delivery.stage3': 'Deneme',
   'projects.template.staged-delivery.stage4': 'Onay',

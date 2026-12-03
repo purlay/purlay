@@ -15,14 +15,45 @@ const template = (id: string): NonNullable<ReturnType<typeof shippedTemplate>> =
 };
 
 describe('the shipped templates (design §6.2, D-366)', () => {
-  test('there are three, and nothing is wrong with any of them', () => {
-    expect(SHIPPED_TEMPLATE_IDS).toEqual(['simple-list', 'software-team', 'staged-delivery']);
+  test('there are four, and nothing is wrong with any of them', () => {
+    expect(SHIPPED_TEMPLATE_IDS).toEqual([
+      'simple-list',
+      'software-team',
+      'staged-delivery',
+      'blank',
+    ]);
     for (const id of SHIPPED_TEMPLATE_IDS) {
       expect({ id, problems: templateDefinitionProblems(template(id).definition) }).toEqual({
         id,
         problems: [],
       });
     }
+  });
+
+  test('Blank (design §6.33): one type Task; To do, In progress and In review open, Done done, each with its look; nothing ready-made', () => {
+    const rows = rowsFromTemplate(template('blank').definition, null, 'en', counting());
+    expect(rows.types.map((type) => [type.name, type.glyph, type.contains])).toEqual([
+      ['Task', 'task', false],
+    ]);
+    expect(
+      rows.statuses.map((status) => [status.name, status.category, status.tone, status.glyph]),
+    ).toEqual([
+      ['To do', 'open', 'neutral', 'dashed'],
+      ['In progress', 'open', 'blue', 'half'],
+      ['In review', 'open', 'violet', 'three_quarters'],
+      ['Done', 'done', 'green', 'check'],
+    ]);
+    expect(rows.items).toEqual([]);
+    const turkish = rowsFromTemplate(template('blank').definition, null, 'tr', counting());
+    expect(turkish.types.map((type) => type.name)).toEqual(['Görev']);
+    expect(turkish.statuses.map((status) => status.name)).toEqual([
+      'Yapılacak',
+      'Sürüyor',
+      'İncelemede',
+      'Bitti',
+    ]);
+    expect(shippedTemplateNamed('Boş')).toBe('blank');
+    expect(shippedTemplateNamed('Blank')).toBe('blank');
   });
 
   test('Software team: Epic and Milestone hold others, Task and Bug do not; four open statuses and two done; nothing ready-made', () => {

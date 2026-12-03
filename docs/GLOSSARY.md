@@ -39,6 +39,7 @@ their platform does. The word is the same.
 | Work item | Item | İş | *Yeni iş*. Never *görev*. A finished item is *Bitti*, never *Biten* (D-348) |
 | No project | No project | Projesiz | The items that belong to no project |
 | Project, template | Project, Template | Proje, Şablon | *Şablon olarak kaydet* |
+| Blank (template) | Blank | Boş | The template of one type and four statuses, nothing ready-made (design §6.33) |
 | Stage | Stage | Aşama | The Overview's word for a container; a template may name its type otherwise |
 | Overview, My work | Overview, My work | Genel bakış, İşlerim | Sidebar entries |
 | Lead (of a project), due date | Lead, Due | Proje sorumlusu, Son tarih | *Proje sorumlusu* as a label (a filter, a column, a field), so it is never read as the person doing an item; *Sorumlu* only inside a sentence about the project. Never *Bitiş* for a due date |

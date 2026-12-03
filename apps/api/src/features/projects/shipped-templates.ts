@@ -199,7 +199,55 @@ const STAGED_DELIVERY: ShippedTemplate = {
   },
 };
 
-const SHIPPED_TEMPLATES: readonly ShippedTemplate[] = [SIMPLE_LIST, SOFTWARE_TEAM, STAGED_DELIVERY];
+/**
+ * A project to shape from nothing (design §6.33): one type and the four statuses most teams start with, three open and one done,
+ * and nothing ready-made. Its words are Software team's, so one status reads the same in every project.
+ */
+const BLANK: ShippedTemplate = {
+  id: 'blank',
+  name: { en: 'Blank', tr: 'Boş' },
+  definition: {
+    types: [{ key: 'task', name: { en: 'Task', tr: 'Görev' }, glyph: 'task', contains: false }],
+    statuses: [
+      {
+        key: 'to-do',
+        name: { en: 'To do', tr: 'Yapılacak' },
+        category: 'open',
+        tone: 'neutral',
+        glyph: 'dashed',
+      },
+      {
+        key: 'in-progress',
+        name: { en: 'In progress', tr: 'Sürüyor' },
+        category: 'open',
+        tone: 'blue',
+        glyph: 'half',
+      },
+      {
+        key: 'in-review',
+        name: { en: 'In review', tr: 'İncelemede' },
+        category: 'open',
+        tone: 'violet',
+        glyph: 'three_quarters',
+      },
+      {
+        key: 'done',
+        name: { en: 'Done', tr: 'Bitti' },
+        category: 'done',
+        tone: 'green',
+        glyph: 'check',
+      },
+    ],
+    items: [],
+  },
+};
+
+const SHIPPED_TEMPLATES: readonly ShippedTemplate[] = [
+  SIMPLE_LIST,
+  SOFTWARE_TEAM,
+  STAGED_DELIVERY,
+  BLANK,
+];
 
 /** Every shipped template's key, in the order a person is offered them. */
 export const SHIPPED_TEMPLATE_IDS: readonly string[] = SHIPPED_TEMPLATES.map(

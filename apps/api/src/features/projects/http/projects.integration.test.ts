@@ -290,6 +290,7 @@ describe('integration: making a project', () => {
             ['Başlamadı', 'Sürüyor', 'Bekliyor', 'Bitti', 'Gerekmiyor'],
             ['Planlama', 'Hazırlık', 'Deneme', 'Onay', 'Teslim'],
           ],
+          blank: ['Boş', ['Görev'], ['Yapılacak', 'Sürüyor', 'İncelemede', 'Bitti'], []],
         },
         en: {
           'simple-list': ['Simple list', ['Task'], ['To do', 'Done'], []],
@@ -305,6 +306,7 @@ describe('integration: making a project', () => {
             ['Not started', 'In progress', 'Waiting', 'Done', 'Not needed'],
             ['Plan', 'Prepare', 'Trial', 'Approval', 'Handover'],
           ],
+          blank: ['Blank', ['Task'], ['To do', 'In progress', 'In review', 'Done'], []],
         },
       };
       for (const locale of ['tr', 'en'] as const) {

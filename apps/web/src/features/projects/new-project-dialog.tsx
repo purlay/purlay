@@ -41,7 +41,8 @@ import { characters, titleProblem } from './work-item-text';
 
 /**
  * The shipped templates, in the design's order (the staged one first and chosen), each with the drawing on its card: bars of
- * the heights the design gives it, and what it makes, in the words of the server's template (`shipped-templates.ts`).
+ * the heights the design gives it, and what it makes, in the words of the server's template (`shipped-templates.ts`). Four
+ * cards, as the design draws them; the third is Simple list until Event takes its place (design §6.33).
  */
 const TEMPLATES = [
   {
@@ -71,6 +72,12 @@ const TEMPLATES = [
   },
   {
     id: 'simple-list',
+    art: ['h-2', 'h-2', 'h-2', 'h-2', 'h-2'],
+    creates: null,
+    parts: [],
+  },
+  {
+    id: 'blank',
     art: ['h-2', 'h-2', 'h-2', 'h-2', 'h-2'],
     creates: null,
     parts: [],
@@ -132,13 +139,10 @@ const dayAfter = (day: string, days: number): string =>
 /** A template as a radio card: its drawing, its name, its line; the chosen one edged in the accent, with a tick. */
 const TemplateCard = ({
   template,
-  wide,
   chosen,
   onChoose,
 }: {
   readonly template: (typeof TEMPLATES)[number];
-  /** The last card of an odd row on a phone: it takes the whole row, so no hole is left beside it. */
-  readonly wide: boolean;
   readonly chosen: boolean;
   readonly onChoose: () => void;
 }): React.JSX.Element => {
@@ -151,7 +155,6 @@ const TemplateCard = ({
       onClick={onChoose}
       className={cn(
         'relative flex min-h-template flex-col gap-2 rounded-2xl border-hairline p-3 text-left shadow-card transition duration-hover ease-standard',
-        wide && 'max-phone:col-span-2',
         chosen
           ? 'border-accent bg-accent-soft shadow-selected-template'
           : 'border-table-border bg-table-surface hover:border-edge-strong',
@@ -394,13 +397,12 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         <div
           role="radiogroup"
           aria-labelledby={templatesLabel}
-          // Three templates fill a row of three; on a phone two share a row and the third takes the next whole.
-          className="grid grid-cols-3 gap-2-5 max-phone:grid-cols-2"
+          // Four templates fill a row of four; two by two below the laptop width, as the design draws them.
+          className="grid grid-cols-4 gap-2-5 max-laptop:grid-cols-2"
         >
-          {TEMPLATES.map((each, at) => (
+          {TEMPLATES.map((each) => (
             <TemplateCard
               key={each.id}
-              wide={at === TEMPLATES.length - 1}
               template={each}
               chosen={template === each.id}
               onChoose={() => {
@@ -411,7 +413,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1-5 text-meta-loose text-ink-tertiary">
           {chosen.creates === null ? (
-            t('projects.template.simple-list.preview')
+            t(`projects.template.${chosen.id}.preview`)
           ) : (
             <>
               {t(chosen.creates, { count: chosen.parts.length })}

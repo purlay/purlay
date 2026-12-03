@@ -56,6 +56,8 @@ import {
   dd,
 } from './parts';
 import { PortfolioHero } from './hero';
+import { noMatchOf, type NoMatchFilter } from './no-match';
+import { NoMatchCard } from './no-match-card';
 import { healthWord, typeName as typeNameOf } from './export';
 import { NeedsAttention, StageProgress } from './portfolio';
 import { useProjectDashboard, type Drill } from './queries';
@@ -70,6 +72,7 @@ import {
   NO_LEAD,
   OVERDUE_PARAM,
   TYPE_PARAM,
+  listedIn,
   nameCollator,
 } from '../overview-filter';
 import { readStored, writeStored } from './stored';
@@ -523,7 +526,7 @@ const OverviewDashboard = ({
       <WorkMenu
         label={t('projects.dashboard.filters.leadMenu')}
         trigger={
-          <WorkButton glyph="user">
+          <WorkButton glyph="user" data-filter="lead">
             {t('projects.dashboard.filters.lead')}{' '}
             <span data-d="val">
               {state.lead === null ? t('projects.dashboard.filters.anyone') : nameOf(state.lead)}
@@ -577,7 +580,7 @@ const OverviewDashboard = ({
       <WorkMenu
         label={t('projects.dashboard.filters.typeMenu')}
         trigger={
-          <WorkButton glyph="folder">
+          <WorkButton glyph="folder" data-filter="type">
             {t('projects.dashboard.filters.type')}{' '}
             <span data-d="val">
               {state.type === null
@@ -724,48 +727,58 @@ const OverviewDashboard = ({
   const secondPair = pair(shown('burn'), shown('status'));
   // The calendar's column holds its tiles (not drawn when the counts failed) and Plan checks: with neither, no column.
   const stackShown = !failed || shown('plan');
+  // A filter that keeps nothing (spec v1.7 §4): each nearer result counts what its view would then show, the Table's own list
+  // (done included, With overdue items kept) or the head's count on the Dashboard.
+  const shownWith = (other: DashboardFilters): number => {
+    if (table === null) return headCounts(joined, other).shown;
+    const params = new URLSearchParams(search);
+    if (other.health === null) params.delete(PARAM.health);
+    else params.set(PARAM.health, other.health);
+    const kept = scoped(joined, { ...other, health: null }).map(({ row }) => row);
+    return listedIn(kept, params.toString()).length;
+  };
+  const noMatch = noMatchOf(joined, filters, shownWith);
+  // Every control of the card takes it away: the keyboard's place goes to the filter it named, else to the first filter.
+  const focusFilter = (filter: 'lead' | 'type'): void => {
+    requestAnimationFrame(() => {
+      root.current?.querySelector<HTMLElement>(`[data-filter="${filter}"]`)?.focus();
+    });
+  };
+  const clearAll = (): void => {
+    setParams({
+      [PARAM.lead]: null,
+      [PARAM.type]: null,
+      [PARAM.health]: null,
+      [OVERDUE_PARAM]: null,
+    });
+    focusFilter('lead');
+  };
+  const noMatchCard =
+    noMatch === null ? null : (
+      <NoMatchCard
+        noMatch={noMatch}
+        where={table === null ? 'dashboard' : 'table'}
+        filters={filters}
+        leadName={(lead) =>
+          lead === NO_LEAD || personOf(lead) !== undefined ? nameOf(lead) : null
+        }
+        onRemove={(filter: NoMatchFilter) => {
+          setParams({ [PARAM[filter]]: null });
+          focusFilter(filter === 'type' ? 'type' : 'lead');
+        }}
+        onClear={clearAll}
+      />
+    );
   let body: React.ReactNode;
   if (table !== null) {
     // The Table lists from the overview's rows alone: it never waits on the dashboard's counts (a Type waits in the screen).
-    body = table.node;
+    // When the Lead and Type keep nothing, the card takes the tabs' and the table's place (spec v1.7 §3).
+    body = noMatch?.place === 'whole' ? noMatchCard : table.node;
   } else if (query.isPending) {
     body = <DashboardSkeleton />;
-  } else if (
-    (filters.lead !== null || filters.type !== null) &&
-    scoped(joined, filters).length === 0
-  ) {
-    // The Lead and Type keep no project: one calm line and the way out, never a page of widgets counting zeros.
-    const leadAlone = filters.lead !== null && filters.lead !== NO_LEAD && filters.type === null;
-    body = (
-      <div data-d="w top">
-        <div data-d="calm">
-          <span data-d="art">
-            <Icon name={leadAlone ? 'user' : 'filter'} />
-          </span>
-          <div>
-            <h2>
-              {filters.lead !== null && leadAlone
-                ? t('projects.dashboard.leadsNone', { name: nameOf(filters.lead) })
-                : t('projects.dashboard.noneMatch')}
-            </h2>
-            <p>
-              {leadAlone
-                ? t('projects.dashboard.leadsNoneBody')
-                : t('projects.dashboard.noneMatchBody')}
-            </p>
-            <WorkButton
-              tier="primary"
-              height="control"
-              onClick={() => {
-                setParams({ [PARAM.lead]: null, [PARAM.type]: null });
-              }}
-            >
-              {t('projects.dashboard.filters.clear')}
-            </WorkButton>
-          </div>
-        </div>
-      </div>
-    );
+  } else if (noMatch?.place === 'whole') {
+    // Never a page of widgets counting zeros.
+    body = noMatchCard;
   } else if (state.review) {
     body = <WeeklyReview range={state.range} />;
   } else {
@@ -791,38 +804,45 @@ const OverviewDashboard = ({
         ) : null}
         <div data-d="dgrid">
           {shown('health') ? <PortfolioHero /> : null}
-          {shown('att') ? <NeedsAttention full={firstPair.left} /> : null}
-          {shown('week') ? <ThisWeek full={firstPair.right} /> : null}
-          {shown('burn') ? (
-            <BurnUpWidget
-              weeks={state.trend}
-              run={trendRun}
-              full={secondPair.left}
-              onWeeks={(weeks) => {
-                changeTrend(weeks);
-              }}
-            />
-          ) : null}
-          {shown('status') ? (
-            <div data-d={dd('w-stack solo', secondPair.right && 'wide')}>
-              <StatusWidget />
-            </div>
-          ) : null}
-          {shown('due') ? <DueTimeline range={state.range} /> : null}
-          {shown('heat') ? (
-            <DueHeat
-              selected={drill?.drill.kind === 'due' ? drill.drill.due : null}
-              full={!stackShown}
-            />
-          ) : null}
-          {stackShown ? (
-            <div data-d={dd('w-stack solo', !shown('heat') && 'wide')}>
-              <HeatTiles />
-              {shown('plan') ? <PlanChecks /> : null}
-            </div>
-          ) : null}
-          {shown('stage') ? <StageProgress /> : null}
-          <ComingLater />
+          {/* The health alone keeps nothing: the hero stays, its legend undoes it, and the card takes everything under it. */}
+          {noMatch?.place === 'underHero' ? (
+            <div data-d="nomatch-cell">{noMatchCard}</div>
+          ) : (
+            <>
+              {shown('att') ? <NeedsAttention full={firstPair.left} /> : null}
+              {shown('week') ? <ThisWeek full={firstPair.right} /> : null}
+              {shown('burn') ? (
+                <BurnUpWidget
+                  weeks={state.trend}
+                  run={trendRun}
+                  full={secondPair.left}
+                  onWeeks={(weeks) => {
+                    changeTrend(weeks);
+                  }}
+                />
+              ) : null}
+              {shown('status') ? (
+                <div data-d={dd('w-stack solo', secondPair.right && 'wide')}>
+                  <StatusWidget />
+                </div>
+              ) : null}
+              {shown('due') ? <DueTimeline range={state.range} /> : null}
+              {shown('heat') ? (
+                <DueHeat
+                  selected={drill?.drill.kind === 'due' ? drill.drill.due : null}
+                  full={!stackShown}
+                />
+              ) : null}
+              {stackShown ? (
+                <div data-d={dd('w-stack solo', !shown('heat') && 'wide')}>
+                  <HeatTiles />
+                  {shown('plan') ? <PlanChecks /> : null}
+                </div>
+              ) : null}
+              {shown('stage') ? <StageProgress /> : null}
+              <ComingLater />
+            </>
+          )}
         </div>
       </>
     );

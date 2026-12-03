@@ -49,6 +49,7 @@ import { knownPeople } from './projects-api';
 import { WorkGlyph } from './parts/work-glyph';
 import { useToday } from './today';
 import { typeName } from './dashboard/export';
+import { FilterChip } from './dashboard/no-match-card';
 import {
   GROUPS,
   HEALTH_PARAM,
@@ -829,12 +830,13 @@ const FilterLine = ({
         <b role="status">{count}</b>
       )}
       {chips.map((chip) => (
-        <span key={chip.key} data-d="fchip">
-          <span data-d="k">{chip.name}</span> {chip.value}
-          <button type="button" aria-label={chip.remove} onClick={chip.onRemove}>
-            <WorkGlyph name="close" size="xs" />
-          </button>
-        </span>
+        <FilterChip
+          key={chip.key}
+          name={chip.name}
+          value={chip.value}
+          remove={chip.remove}
+          onRemove={chip.onRemove}
+        />
       ))}
       {chips.length > 0 ? (
         <button type="button" data-d="lk" onClick={onClear}>
@@ -1072,12 +1074,9 @@ const OverviewTable = ({
       />
       {listed.length === 0 ? (
         <p className="py-12 text-center text-row text-ink-tertiary">
-          {/* No row at all: the Lead or Type keeps none. The no-match card (spec v1.7 §4) is to take this place. */}
-          {rows.length === 0
-            ? t('projects.dashboard.head.tableNone')
-            : chosen === null
-              ? t('projects.overview.filter.empty.overdue')
-              : t(FILTER_EMPTY[chosen])}
+          {/* A tab or With overdue items keeps none; the Lead and Type keeping none is the no-match card, drawn in the
+              Table's place (spec v1.7 §4). */}
+          {chosen === null ? t('projects.overview.filter.empty.overdue') : t(FILTER_EMPTY[chosen])}
         </p>
       ) : (
         <>

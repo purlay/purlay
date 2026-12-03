@@ -51,20 +51,35 @@ export const dashboardTr: Words = {
   'projects.dashboard.head.views': 'Genel bakış düzeni',
   'projects.dashboard.head.dashboard': 'Pano',
   'projects.dashboard.head.table': 'Tablo',
-  'projects.dashboard.head.tableNone':
-    'Bu filtrelere uyan proje yok. Tablo yanlış projeleri göstermek yerine boş kalıyor.',
   'projects.dashboard.loading': 'Pano yükleniyor',
   'projects.dashboard.error': 'Panonun bazı sayıları yüklenemedi. Yukarıdaki gidişat günceldir.',
   'projects.dashboard.today': 'Bugün',
   'projects.dashboard.todayLower': 'bugün',
   'projects.dashboard.nobody': 'Kimse',
   'projects.dashboard.items': { other: '{count} iş' },
-  'projects.dashboard.leadsNone': '{name} hiçbir projenin sorumlusu değil',
   'projects.dashboard.noneMatch': 'Bu filtrelere uyan proje yok',
-  'projects.dashboard.noneMatchBody':
-    'Başka bir sorumlu ya da tür seçin veya tüm portföyü görmek için filtreleri temizleyin.',
-  'projects.dashboard.leadsNoneBody':
-    'Proje sorumlusu her projede ayrı seçilir. Başka birini seçin ya da tüm portföyü görmek için filtreyi temizleyin.',
+  'projects.dashboard.noneMatch.leadType': {
+    other: '{name}, {count} etkin projenin sorumlusu; hiçbirinin türü {type} değil.',
+  },
+  'projects.dashboard.noneMatch.late': {
+    other: '{name}, {count} etkin projenin sorumlusu; hiçbiri gecikmiş değil.',
+  },
+  'projects.dashboard.noneMatch.at_risk': {
+    other: '{name}, {count} etkin projenin sorumlusu; hiçbiri riskte değil.',
+  },
+  'projects.dashboard.noneMatch.on_track': {
+    other: '{name}, {count} etkin projenin sorumlusu; hiçbiri yolunda değil.',
+  },
+  'projects.dashboard.noneMatch.leadsNone': '{name} hiçbir projenin sorumlusu değil.',
+  'projects.dashboard.noneMatch.every':
+    'Yanlışlıkla gizlenen bir şey yok: hiçbir etkin proje tüm filtrelere aynı anda uymuyor.',
+  'projects.dashboard.noneMatch.onDashboard': 'Pano on kart sıfır göstermek yerine boş kalıyor.',
+  'projects.dashboard.noneMatch.onTable': 'Tablo yanlış projeleri göstermek yerine boş kalıyor.',
+  'projects.dashboard.noneMatch.removeHealth': 'Tüm gidişatları göster',
+  'projects.dashboard.noneMatch.closest': 'En yakın:',
+  'projects.dashboard.noneMatch.withoutLead': { other: 'Proje sorumlusu olmadan: {count} proje' },
+  'projects.dashboard.noneMatch.withoutType': { other: 'Tür olmadan: {count} proje' },
+  'projects.dashboard.noneMatch.everyHealth': { other: 'Tüm gidişatlar: {count} proje' },
   'projects.dashboard.filters.label': 'Filtreler',
   'projects.dashboard.filters.lead': 'Proje sorumlusu',
   'projects.dashboard.filters.leadMenu': 'Proje sorumlusu',
@@ -410,6 +425,10 @@ export const dashboardTr: Words = {
   'projects.dashboard.hero.noHistory':
     'Henüz geçmiş yok, bu yüzden burada geçen haftayla karşılaştırma yok.',
   'projects.dashboard.hero.noHistoryShort': 'Henüz geçmiş yok: geçen haftayla karşılaştırma yok.',
+  'projects.dashboard.hero.note': 'Henüz geçmiş yok, geçen haftayla karşılaştırılmıyor',
+  'projects.dashboard.hero.noteShort': 'Henüz geçmiş yok',
+  'projects.dashboard.hero.noteTip':
+    'Günlük kayıt bir haftayı doldurana kadar bu karttaki hiçbir şey geçen haftayla karşılaştırılmaz.',
   'projects.dashboard.fig.today': 'Bugün',
   'projects.dashboard.fig.todayUnit': 'son gün',
   'projects.dashboard.att.overdueSince': '{date} tarihinden beri gecikmiş',

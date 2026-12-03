@@ -612,14 +612,29 @@ describe('the dashboard’s Lead and Type filters, kept in the address', () => {
     expect(headLineOf(view)).not.toContain('Staged delivery');
   });
 
-  test('a lead with no project says so in place of an empty table', async () => {
+  test('a lead with no project: the no-match card takes the tabs’ and the table’s place, and says the table is empty on purpose', async () => {
     const view = await visit(`/w/acme/projects?view=table&lead=${LEFT_THE_WORKSPACE}x`);
-    expect(within(view.getByRole('main')).queryByRole('table')).toBeNull();
-    expect(
-      within(view.getByRole('main')).getByText(
-        'No project matches these filters. The table is empty rather than showing the wrong projects.',
-      ),
-    ).toBeDefined();
+    const main = within(view.getByRole('main'));
+    expect(main.queryByRole('table')).toBeNull();
+    expect(main.queryByRole('tab', { name: /^All/ })).toBeNull();
+    expect(view.container.querySelector('[data-d~="tline"]')).toBeNull();
+    expect(main.getByRole('heading', { name: 'No project matches these filters' })).toBeDefined();
+    expect(view.container.querySelector('[data-d~="nomatch"] p')?.textContent).toBe(
+      'Nothing is hidden by mistake: no active project meets every filter at once. The table is empty rather than showing the wrong projects.',
+    );
+  });
+
+  test('in Turkish the Table’s card names the lead, her projects and the Type none of them has', async () => {
+    const view = await visit(
+      `/w/acme/projects?view=table&lead=${IDS.alice}&type=software-team`,
+      serving({ projectDashboard: () => Promise.resolve(DASHBOARD) }),
+      'tr',
+    );
+    const card = view.container.querySelector('[data-d~="nomatch"]');
+    expect(card?.querySelector('h2')?.textContent).toBe('Bu filtrelere uyan proje yok');
+    expect(card?.querySelector('p')?.textContent).toMatch(
+      /^Alice, \d+ etkin projenin sorumlusu; hiçbirinin türü Yazılım ekibi değil\. Tablo yanlış projeleri göstermek yerine boş kalıyor\.$/,
+    );
   });
 });
 

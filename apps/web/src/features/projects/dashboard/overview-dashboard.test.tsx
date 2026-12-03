@@ -259,10 +259,14 @@ describe('the dashboard', () => {
     fireEvent.click(what);
     expect(what.getAttribute('aria-expanded')).toBe('true');
     expect(later.textContent).toContain('Blocked items need dependencies between items.');
-    // "No history yet" is said once.
+    // "No history yet" is said once per card: in the hero's title row (its whole in the tip), and This week's phone line.
+    const note = view.getByText('No history yet, nothing compared with last week');
+    expect(note.closest('[data-tip]')?.getAttribute('data-tip')).toBe(
+      'Nothing on this card is compared with last week until the daily record has a week behind it.',
+    );
     expect(
       view.getAllByText(/No history yet, so nothing here is compared with last week/),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   test('a legend row narrows the dashboard, is kept in the address and named in the head', async () => {
@@ -892,11 +896,59 @@ describe('the words say what the numbers are', () => {
     );
   });
 
-  test('a Type no project has: one calm line in place of a page of zeros', async () => {
+  test('a Type no project has: the card is the whole body, says why, and its chip takes the Type away', async () => {
     const view = await visit('/w/acme/projects?type=software-team');
-    expect(view.getByRole('heading', { name: 'No project matches these filters' })).toBeTruthy();
+    const card = part(view, '[data-d~="nomatch"]');
+    expect(
+      within(card).getByRole('heading', { name: 'No project matches these filters' }),
+    ).toBeTruthy();
     expect(view.container.querySelector('#w-att')).toBeNull();
     expect(view.container.querySelector('#w-health')).toBeNull();
+    expect(card.querySelector('p')?.textContent).toBe(
+      'Nothing is hidden by mistake: no active project meets every filter at once. The dashboard shows nothing rather than ten cards of zeros.',
+    );
+    // Taking the only filter away is Clear filters: no Closest line.
+    expect(card.textContent).not.toContain('Closest');
+    await person().click(within(card).getByRole('button', { name: 'Remove the Type filter' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+    expectFocusOn(view.getByRole('button', { name: /^Type/ }));
+  });
+
+  test('a lead and a Type that keep nothing: her active projects named, and each nearer result one press away', async () => {
+    const view = await visit(
+      `/w/acme/projects?lead=${IDS.alice}&type=simple-list`,
+      serving({
+        projectDashboard: () =>
+          Promise.resolve({
+            ...DASHBOARD,
+            projects: [
+              { ...counts(id(1)), templateId: 'staged-delivery' },
+              { ...counts(id(2)), templateId: 'simple-list' },
+            ],
+          }),
+      }),
+    );
+    const card = part(view, '[data-d~="nomatch"]');
+    expect(card.querySelector('p')?.textContent).toBe(
+      'Alice leads 1 active project, and it is not of type Simple list. The dashboard shows nothing rather than ten cards of zeros.',
+    );
+    expect(
+      within(card)
+        .getAllByRole('button')
+        .map((each) => each.textContent.trim() || each.getAttribute('aria-label')),
+    ).toEqual([
+      'Remove the Lead filter',
+      'Remove the Type filter',
+      'Clear filters',
+      'Without Lead: 1 project',
+      'Without Type: 1 project',
+    ]);
+    await person().click(within(card).getByRole('button', { name: 'Without Type: 1 project' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects?lead=${IDS.alice}`);
+    expect(view.container.querySelector('[data-d~="nomatch"]')).toBeNull();
+    await expectNoAxeViolations(view.container);
   });
 
   test('one of one project is one project', async () => {
@@ -920,18 +972,34 @@ describe('the words say what the numbers are', () => {
 });
 
 describe('the words stay true under a filter and through the screen', () => {
-  test('Late only over an at-risk project: Needs attention says none is late, and claims nothing else', async () => {
+  test('Late only over an at-risk project: the hero stays, the card takes everything under it, and claims nothing else', async () => {
     const risky = {
       ...rowAt(0),
       health: 'at_risk' as const,
       reason: { code: 'items_overdue' as const, count: 1, date: daysAgo(1), title: null },
     };
     const view = await visit('/w/acme/projects?health=late', only([risky]));
-    const attention = part(view, '#w-att');
-    expect(within(attention).getByRole('heading', { name: 'No project is late.' })).toBeTruthy();
-    expect(attention.textContent).not.toContain('Nothing is late or at risk');
-    expect(attention.textContent).not.toContain('Every project here is done');
-    expect(attention.textContent).toContain('Not listed: 1 at risk.');
+    expect(view.container.querySelector('#w-health')).not.toBeNull();
+    expect(view.container.querySelector('#w-att')).toBeNull();
+    expect(view.container.querySelector('#w-week')).toBeNull();
+    const card = part(view, '[data-d~="dgrid"] [data-d~="nomatch"]');
+    expect(card.textContent).toContain('Nothing is hidden by mistake');
+    expect(view.container.textContent).not.toContain('Every project here');
+    expect(within(card).getByRole('button', { name: 'Show every health' })).toBeTruthy();
+    await person().click(within(card).getByRole('button', { name: 'Clear filters' }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
+  });
+
+  test('a lead with no late project: the sentence names her projects and the health, the Closest counts what each link shows', async () => {
+    const view = await visit(`/w/acme/projects?lead=${IDS.bob}&health=late`);
+    const card = part(view, '[data-d~="dgrid"] [data-d~="nomatch"]');
+    expect(card.querySelector('p')?.textContent).toBe(
+      'Bob leads 1 active project, and it is not late. The dashboard shows nothing rather than ten cards of zeros.',
+    );
+    expect(card.querySelector('[data-d~="near"]')?.textContent).toBe(
+      'Closest:Without Lead: 1 projectEvery health: 1 project',
+    );
   });
 
   test('one project under a lead is one project in the Table’s line', async () => {

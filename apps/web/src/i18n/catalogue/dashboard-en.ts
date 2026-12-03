@@ -46,8 +46,6 @@ export const dashboardEn = {
   'projects.dashboard.head.views': 'Overview layout',
   'projects.dashboard.head.dashboard': 'Dashboard',
   'projects.dashboard.head.table': 'Table',
-  'projects.dashboard.head.tableNone':
-    'No project matches these filters. The table is empty rather than showing the wrong projects.',
   'projects.dashboard.loading': 'Loading the dashboard',
   'projects.dashboard.error':
     'Some of the dashboard’s numbers could not be loaded. The health above is current.',
@@ -55,12 +53,44 @@ export const dashboardEn = {
   'projects.dashboard.todayLower': 'today',
   'projects.dashboard.nobody': 'Nobody',
   'projects.dashboard.items': { one: '{count} item', other: '{count} items' },
-  'projects.dashboard.leadsNone': '{name} leads no projects',
   'projects.dashboard.noneMatch': 'No project matches these filters',
-  'projects.dashboard.noneMatchBody':
-    'Pick another lead or type, or clear the filters to see the whole portfolio.',
-  'projects.dashboard.leadsNoneBody':
-    'Leads are set on each project. Pick another person, or clear the filter to see the whole portfolio.',
+  'projects.dashboard.noneMatch.leadType': {
+    one: '{name} leads {count} active project, and it is not of type {type}.',
+    other: '{name} leads {count} active projects; none is of type {type}.',
+  },
+  'projects.dashboard.noneMatch.late': {
+    one: '{name} leads {count} active project, and it is not late.',
+    other: '{name} leads {count} active projects; none is late.',
+  },
+  'projects.dashboard.noneMatch.at_risk': {
+    one: '{name} leads {count} active project, and it is not at risk.',
+    other: '{name} leads {count} active projects; none is at risk.',
+  },
+  'projects.dashboard.noneMatch.on_track': {
+    one: '{name} leads {count} active project, and it is not on track.',
+    other: '{name} leads {count} active projects; none is on track.',
+  },
+  'projects.dashboard.noneMatch.leadsNone': '{name} leads no project.',
+  'projects.dashboard.noneMatch.every':
+    'Nothing is hidden by mistake: no active project meets every filter at once.',
+  'projects.dashboard.noneMatch.onDashboard':
+    'The dashboard shows nothing rather than ten cards of zeros.',
+  'projects.dashboard.noneMatch.onTable':
+    'The table is empty rather than showing the wrong projects.',
+  'projects.dashboard.noneMatch.removeHealth': 'Show every health',
+  'projects.dashboard.noneMatch.closest': 'Closest:',
+  'projects.dashboard.noneMatch.withoutLead': {
+    one: 'Without Lead: {count} project',
+    other: 'Without Lead: {count} projects',
+  },
+  'projects.dashboard.noneMatch.withoutType': {
+    one: 'Without Type: {count} project',
+    other: 'Without Type: {count} projects',
+  },
+  'projects.dashboard.noneMatch.everyHealth': {
+    one: 'Every health: {count} project',
+    other: 'Every health: {count} projects',
+  },
   'projects.dashboard.filters.label': 'Filters',
   'projects.dashboard.filters.lead': 'Lead',
   'projects.dashboard.filters.leadMenu': 'Project lead',
@@ -458,6 +488,10 @@ export const dashboardEn = {
   'projects.dashboard.hero.noHistory':
     'No history yet, so nothing here is compared with last week.',
   'projects.dashboard.hero.noHistoryShort': 'No history yet: nothing is compared with last week.',
+  'projects.dashboard.hero.note': 'No history yet, nothing compared with last week',
+  'projects.dashboard.hero.noteShort': 'No history yet',
+  'projects.dashboard.hero.noteTip':
+    'Nothing on this card is compared with last week until the daily record has a week behind it.',
   'projects.dashboard.fig.today': 'Today',
   'projects.dashboard.fig.todayUnit': 'due today',
   'projects.dashboard.att.overdueSince': 'overdue since {date}',

@@ -340,11 +340,21 @@ const expectAligned = (
   return notes;
 };
 
-/** Projects with no stages, one short and two long enough to wrap on a phone, as a team names them. */
+/** The preview's eight projects with no stages (R2 audit): short names, an emoji, and two longer than a phone's line. */
 const STAGELESS = [
   'Ofis taşıma',
-  'Çağrı merkezi yazılımının yenilenmesi ve tüm ekibin eğitimi',
-  'Yıl sonu stok sayımı ve depo düzeni — Gaziantep, Şanlıurfa, Diyarbakır',
+  'Aylık bülten hazırlığı',
+  'Iğdır deposu düzenleme',
+  '🚀 Mobil uygulama lansmanı',
+  'İç eğitim programı: yeni çalışanlar için oryantasyon, mentorluk eşleştirmesi ve ilk doksan günün takibi',
+  'Merkez ofis, İzmir ve Iğdır depoları için ortak çalışma düzeni: ışıklandırma, güvenlik, temizlik ve bakım sözleşmeleri..',
+  'Boş proje — henüz iş eklenmedi',
+  'ışık sistemi bakımı',
+] as const;
+/** The sizes the sentence is printed at: a desk's window and an A4 page's width. */
+const PRINT_SIZES = [
+  { width: 1440, height: 900 },
+  { width: 794, height: 1123 },
 ] as const;
 
 interface Sentence {
@@ -355,6 +365,8 @@ interface Sentence {
   /** Names whose lines do not start at the name's own start: a wrapped name centred. */
   readonly centred: readonly string[];
   readonly lines: number;
+  /** Names that end in an ellipsis: longer than the line. */
+  readonly shortened: number;
 }
 
 /** Reads Stage progress's "N projects have no stages yet: a, b, c" as it is laid out. */
@@ -389,7 +401,9 @@ const sentenceOf = (page: Page): Promise<Sentence> =>
           .at(-1);
         const said = before?.textContent ?? '?';
         if (comma.left - start < 1) commaFirst.push(said);
-        const last = before === undefined ? undefined : linesOf(before).at(-1);
+        // A name longer than the line ends in an ellipsis: its comma follows its box, not its last letter.
+        const whole = before !== undefined && before.scrollWidth <= before.clientWidth + 1;
+        const last = before === undefined || !whole ? undefined : linesOf(before).at(-1);
         if (
           last !== undefined &&
           Math.abs(last.bottom - comma.bottom) < 4 &&
@@ -410,6 +424,7 @@ const sentenceOf = (page: Page): Promise<Sentence> =>
       commaFirst,
       gapped,
       centred,
+      shortened: names.filter((name) => name.scrollWidth > name.clientWidth + 1).length,
       lines: Math.round(
         text.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(text).lineHeight),
       ),
@@ -833,7 +848,7 @@ test.describe('the Overview dashboard’s cards line up', () => {
     await ready(own);
     for (const media of ['screen', 'print'] as const) {
       await own.emulateMedia({ media });
-      for (const size of SIZES) {
+      for (const size of media === 'screen' ? SIZES : PRINT_SIZES) {
         await own.setViewportSize(size);
         const where = `${media}, ${String(size.width)}`;
         await expect(own.locator('[data-d~="sp-none"] [data-d~="link"]')).toHaveCount(
@@ -843,12 +858,14 @@ test.describe('the Overview dashboard’s cards line up', () => {
         expect(sentence.commaFirst, `${where}: no line starts with a comma`).toEqual([]);
         expect(sentence.gapped, `${where}: no gap between a name and its comma`).toEqual([]);
         expect(sentence.centred, `${where}: a wrapped name starts at the line's start`).toEqual([]);
-        test
-          .info()
-          .annotations.push({
-            type: 'sentence',
-            description: `${where}: ${String(sentence.lines)} lines`,
-          });
+        // The R2 audit read 12 lines here on a phone, 15 with these names: never more lines than names.
+        expect(sentence.lines, `${where}: the sentence's lines`).toBeLessThanOrEqual(
+          STAGELESS.length,
+        );
+        test.info().annotations.push({
+          type: 'sentence',
+          description: `${where}: ${String(sentence.lines)} lines, ${String(sentence.shortened)} names shortened`,
+        });
         if (media === 'screen' && size.width <= 600) {
           const later = await own.locator('#w-later').evaluate((line) => ({
             line: line.getBoundingClientRect().width,

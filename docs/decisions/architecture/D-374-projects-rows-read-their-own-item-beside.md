@@ -1,0 +1,38 @@
+# D-374. Projects rows read their own item beside the snapshot cache
+
+**Decided (the pre-G1 architecture refactor, 2026-12-03, from the architecture audit's first finding; the owner reviews it).**
+A status change at 5 000 items was drawn top-down: the snapshot patch replaced the cached snapshot, the project's screen and
+the List rendered again for one row, and four places walked all 5 000 items by identity to find which row had changed. The
+header's progress was a fifth full pass. Measured at 4x CPU in `projects-performance.e2e.ts`: the change was in the document
+at p95 20.3 ms against D-369's 16 ms line. The first change of a page was the slowest (24-29 ms), because those walks ran
+before the engine had optimised them.
+
+**What changed.**
+- **The query cache stays the one state and `patchSnapshot` the one write path** (`project-store.ts`). Beside a patch that
+  replaces a row in place, the store does two things:
+  - it tells that project's row readers at once;
+  - it records the step: the items the patch was made from and the row it replaced (`rowChangesBetween`).
+
+  Only the newest step is kept, so no chain of older item lists stays alive.
+- **A List row reads its own item by id** (`useSnapshotRow`, `useSyncExternalStore`), so a change of it is drawn in that row
+  in the change's own task. The screen, which may move other rows, counts or groups, renders when the cache tells it, on the
+  cache's own timer. The microtask swap of the cache's scheduler is gone.
+- **What a change moves around its row is worked out from the told rows, not by a walk.** That covers the tree, the List's
+  lines, the overdue count, the assignees, the progress and the current stage. Where the step is unknown (a read from the
+  server, a row added or removed, two patches before a render), each still walks the items as before.
+- **A view takes three things, not one bag**: `ProjectWork` (data), `WorkView` (the address's grouping, sort and open item),
+  and `WorkActions` (open, change, dismiss and the focus handles). `WorkActions` is one object while the screen shows the
+  project. Views set their handles once drawn, in a layout effect.
+- **A row takes the workspace from the List's shared row context, never from the workspace's React context.** That context's
+  value is made anew on every navigation. Read in each row, it drew every row again when the panel opened, measured as
+  +15 ms at 4x.
+
+**Rejected.**
+- **Rows reading their item while the screen does not render at all.** This needs every reader of `work.items` re-plumbed:
+  the Board, the panel, the filters and the stage counts. A change that moves a row (grouped by status, a sort key, a filter)
+  must still move it in the same render.
+- **Deferring the screen with `useDeferredValue` alone.** The four walks stay, only later.
+- **A store separate from the cache.** That is a second source of truth beside the snapshot's `ETag` and `304`.
+
+**Cost of reversing.** Put the scheduler swap back in `change()`, read `line.item` in `RowBody`, and drop the `told`
+arguments. The walks they replaced are still there as the fallback.

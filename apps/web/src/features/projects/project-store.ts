@@ -150,7 +150,7 @@ export interface RowChange {
 }
 
 /**
- * What a patch replaced in place, beside the items it made: the items it was made from and the rows it changed (D-369). A reader
+ * What a patch replaced in place, beside the items it made: the items it was made from and the rows it changed (D-374). A reader
  * that drew those items learns what changed without walking 5 000 rows to find it. Only the newest step of a project is kept, so
  * no chain of older item lists stays alive behind it.
  */
@@ -189,7 +189,7 @@ const readersOf = (
 };
 
 /**
- * An item's row as the held snapshot has it now, read by its id (D-369). It is told of a row replaced in place in the change's own
+ * An item's row as the held snapshot has it now, read by its id (D-374). It is told of a row replaced in place in the change's own
  * task, so a status changed in a row is drawn in that row at once; what the change moves around it (a count, an order, a group)
  * follows when the cache tells its readers, a task later. The row given is kept while the snapshot holds no newer one: a row
  * patched since is found by the held positions, never by a walk.

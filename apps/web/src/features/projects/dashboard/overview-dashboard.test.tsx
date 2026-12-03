@@ -290,6 +290,7 @@ describe('the dashboard', () => {
           status: 'İncelemede',
           kind: 'review',
           dueOn: daysAgo(3),
+          completedOn: null,
         },
       ],
       nextCursor: null,
@@ -445,6 +446,7 @@ describe('the dashboard', () => {
         status: 'To do',
         kind: 'todo' as const,
         dueOn: null,
+        completedOn: null,
       }));
     const view = await visit(
       '/w/acme/projects',
@@ -528,6 +530,7 @@ describe('the dashboard', () => {
                 status: 'İncelemede',
                 kind: 'review',
                 dueOn: daysAgo(3),
+                completedOn: null,
               },
             ],
             nextCursor: null,

@@ -222,6 +222,8 @@ export const DashboardDrillKind = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ Type.Literal('status'),
   /* @__PURE__ */ Type.Literal('due'),
   /* @__PURE__ */ Type.Literal('person'),
+  /* @__PURE__ */ Type.Literal('finished'),
+  /* @__PURE__ */ Type.Literal('due7'),
 ]);
 export type DashboardDrillKind = Static<typeof DashboardDrillKind>;
 
@@ -231,7 +233,11 @@ export const DASHBOARD_ITEMS_PAGE_MAX = 200;
 /**
  * `GET /api/workspaces/:workspaceId/project-dashboard/items` — the open tasks a number counts, in projects in use: `overdue`
  * (due before `today`), `person` (those of them given to `person`, or to nobody with `none`), `no_due`, `status` (of `status`'s
- * kind) and `due` (due on `due`). Longest late first, then by due day, the undated last, then by id; `after` goes on from a page.
+ * kind), `due` (due on `due`) and `due7` (due from `today` through the six days after it). Longest late first, then by due day,
+ * the undated last, then by id; `after` goes on from a page.
+ *
+ * `finished` (dashboard v1.7 §2) lists the tasks done since the start of the viewer's day six days before `today` in `zone`, the
+ * week the hero's "Finished, last 7 days" counts: newest day first, then by id.
  */
 export const DashboardItemsQuery = /* @__PURE__ */ FromClient({
   today: Day,
@@ -240,6 +246,10 @@ export const DashboardItemsQuery = /* @__PURE__ */ FromClient({
   due: /* @__PURE__ */ Type.Optional(Day),
   person: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Literal('none')]),
+  ),
+  /** Where the viewer is, which puts a finish on its day: needed with `finished`, refused with any other kind. */
+  zone: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.String({ minLength: 1, maxLength: ZONE_MAX }),
   ),
   after: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.String({ pattern: '^(\\d{4}-\\d{2}-\\d{2}|-)_[0-9a-f-]{36}$' }),
@@ -258,8 +268,11 @@ export const DashboardItem = /* @__PURE__ */ Type.Object({
   title: /* @__PURE__ */ Type.String(),
   assigneeId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
   status: /* @__PURE__ */ Type.String(),
+  /** Where an open task stands; a finished one, whose row says when it finished instead, is `todo`. */
   kind: DashboardStatusKind,
   dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  /** The viewer's day it was finished on, in a `finished` list; `null` in every other. */
+  completedOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
 });
 export type DashboardItem = Static<typeof DashboardItem>;
 

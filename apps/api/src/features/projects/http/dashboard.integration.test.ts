@@ -656,6 +656,113 @@ describe('integration: the dashboard’s drill lists', () => {
     });
   });
 
+  test('Finished and Due in 7 days list as many tasks as the dashboard counts, newest finish first, soonest due first', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const world = await aWorld(db);
+      const cem = person(world.w, 'cem');
+      const dashboard = (await call(dashboardPath(world.w), cem)).body as ProjectDashboard;
+      const sinceDay = dashboard.window.since;
+      const lastDue = '2026-09-15';
+      const sum = (pick: (project: DashboardProject) => number): number =>
+        dashboard.projects.reduce((total, project) => total + pick(project), 0);
+      const list = async (query: string): Promise<DashboardItemPage> => {
+        const answer = await call(itemsPath(world.w, query), cem);
+        expect(answer.status).toBe(200);
+        expect(Value.Check(DashboardItemPage, answer.body)).toBe(true);
+        return answer.body as DashboardItemPage;
+      };
+      const finished = await list(`kind=finished&zone=${encodeURIComponent(ZONE)}`);
+      expect(finished.data.length).toBe(
+        sum((project) =>
+          project.finished
+            .filter((each) => each.day >= sinceDay)
+            .reduce((total, each) => total + each.count, 0),
+        ),
+      );
+      // Sep 8's sub-task under Plan, then Sep 4's loose task; the stage closed on Aug 2 holds others and is no task.
+      expect(finished.data.map((item) => [item.completedOn, item.dueOn])).toEqual([
+        ['2026-09-08', null],
+        ['2026-09-04', null],
+      ]);
+      expect(finished.data[1]).toMatchObject({ title: 'Done this week', status: 'Done' });
+      const due = await list('kind=due7');
+      expect(due.data.length).toBe(
+        sum((project) =>
+          project.due
+            .filter((each) => each.day >= TODAY && each.day <= lastDue)
+            .reduce((total, each) => total + each.count, 0),
+        ),
+      );
+      expect(due.data.map((item) => [item.title, item.dueOn, item.completedOn])).toEqual([
+        ['Due today', TODAY, null],
+        ['An item', '2026-09-10', null],
+      ]);
+    });
+  });
+
+  for (const zone of ['Europe/Istanbul', 'Pacific/Honolulu', 'Pacific/Auckland']) {
+    test(`Finished starts at the viewer's midnight six days ago: a minute after is listed, a minute before is not (${zone})`, async () => {
+      await withRollback(async (db) => {
+        const call = caller(db);
+        const w = await aWorkspace(db, { ada: 'owner' });
+        const project = await aProject(db, w, 'Zones');
+        const start = new Date(midnightIn('2026-09-03', zone));
+        await anItem(db, w, project, {
+          title: 'In',
+          finishedAt: new Date(start.getTime() + 60_000).toISOString(),
+        });
+        await anItem(db, w, project, {
+          title: 'Out',
+          finishedAt: new Date(start.getTime() - 60_000).toISOString(),
+        });
+        const answer = await call(
+          itemsPath(w, `kind=finished&zone=${encodeURIComponent(zone)}`),
+          person(w, 'ada'),
+        );
+        expect((answer.body as DashboardItemPage).data.map((item) => item.title)).toEqual(['In']);
+        expect((answer.body as DashboardItemPage).data[0]?.completedOn).toBe('2026-09-03');
+      });
+    });
+  }
+
+  test('Finished pages follow on from their cursor across tasks of one day, nothing twice and nothing missed', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const project = await aProject(db, w, 'Paged');
+      const moments = [
+        '2026-09-09T08:00:00.000Z',
+        '2026-09-07T08:00:00.000Z',
+        '2026-09-07T08:00:00.000Z',
+        '2026-09-07T09:30:00.000Z',
+        '2026-09-05T08:00:00.000Z',
+      ];
+      for (const [index, finishedAt] of moments.entries())
+        await anItem(db, w, project, { title: `F${String(index)}`, finishedAt });
+      const seen: string[] = [];
+      let after: string | null = null;
+      for (let page = 0; page < 10; page += 1) {
+        const answer = await call(
+          itemsPath(w, `kind=finished&zone=UTC&limit=1${after === null ? '' : `&after=${after}`}`),
+          person(w, 'ada'),
+        );
+        expect(answer.status).toBe(200);
+        const body = answer.body as DashboardItemPage;
+        seen.push(...body.data.map((item) => `${item.completedOn ?? ''} ${item.title}`));
+        after = body.nextCursor;
+        if (after === null) break;
+      }
+      expect(seen).toEqual([
+        '2026-09-09 F0',
+        '2026-09-07 F1',
+        '2026-09-07 F2',
+        '2026-09-07 F3',
+        '2026-09-05 F4',
+      ]);
+    });
+  });
+
   test('the value a kind needs is required with it and refused with any other', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
@@ -672,6 +779,18 @@ describe('integration: the dashboard’s drill lists', () => {
       expect(fieldsOf(await call(itemsPath(w, 'kind=person&person=someone'), ada))).toEqual({
         status: 400,
         fields: ['person'],
+      });
+      expect(fieldsOf(await call(itemsPath(w, 'kind=finished'), ada))).toEqual({
+        status: 400,
+        fields: ['zone'],
+      });
+      expect(fieldsOf(await call(itemsPath(w, 'kind=due7&zone=UTC'), ada))).toEqual({
+        status: 400,
+        fields: ['zone'],
+      });
+      expect(fieldsOf(await call(itemsPath(w, 'kind=finished&zone=Mars/Base'), ada))).toEqual({
+        status: 400,
+        fields: ['zone'],
       });
     });
   });

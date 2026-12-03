@@ -8,6 +8,58 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, stageRow } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+/** The summary strip's measures (dashboard spec v1.7 §8), the same in both densities and on the List and the Board. */
+const strip = async (
+  page: Page,
+): Promise<{
+  height: number;
+  radius: string;
+  border: string;
+  padding: string;
+  gap: string;
+  above: number;
+  barHeight: number;
+  segmentGaps: number[];
+  below: number;
+}> => {
+  const shown = page.locator('[data-work-summary]');
+  await expect(shown).toBeVisible();
+  return await shown.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+    const before = element.previousElementSibling?.getBoundingClientRect();
+    const bar = element.querySelector('[data-summary-bar]');
+    const parts = [...(bar?.children ?? [])].map((part) => part.getBoundingClientRect());
+    // What follows: the Board's first column, or the List's top, in the place the screen gives the view.
+    const after = (
+      document.querySelector('[data-board-column]') ?? element.nextElementSibling?.firstElementChild
+    )?.getBoundingClientRect();
+    return {
+      height: Math.round(box.height),
+      radius: style.borderTopLeftRadius,
+      border: style.borderTopWidth,
+      padding: style.padding,
+      gap: `${style.rowGap} ${style.columnGap}`,
+      above: Math.round(box.top - (before?.bottom ?? box.top)),
+      barHeight: Math.round(bar?.getBoundingClientRect().height ?? 0),
+      segmentGaps: parts
+        .slice(1)
+        .map((part, at) => Math.round(part.left - (parts[at]?.right ?? 0))),
+      below: Math.round((after?.top ?? box.bottom) - box.bottom),
+    };
+  });
+};
+
+const STRIP = {
+  height: 48,
+  radius: '12px',
+  border: '1px',
+  padding: '12px 16px',
+  gap: '8px 24px',
+  above: 20,
+  barHeight: 8,
+};
+
 const box = async (page: Page, selector: string, nth = 0): Promise<DOMRect> =>
   await page
     .locator(selector)
@@ -45,9 +97,17 @@ test.describe('the density of a project’s List and Board', () => {
       );
     expect(await rowHeight()).toBe(48);
     expect(await aboveHeading()).toBe(32);
+    // Four tasks, none done, none dated; the stages are Plan, Prepare and on, the first the current one.
+    await expect(page.locator('[data-work-summary]')).toHaveText(
+      /^4 open\s*0 overdue\s*0 due this week\s*1 of \d+ stages\s*0 of 4 items done$/,
+    );
+    const comfortable = await strip(page);
+    expect(comfortable).toMatchObject({ ...STRIP, below: 16 });
 
     await page.goto(`${made.path}?view=board`);
     await expect(page.locator('[data-board-column]').first()).toBeVisible();
+    // The Board stands 20 below it, the List 16, as the prototype draws them.
+    expect(await strip(page)).toMatchObject({ ...STRIP, below: 20 });
     const first = await box(page, '[data-board-column]', 0);
     const second = await box(page, '[data-board-column]', 1);
     expect(Math.round(second.x - (first.x + first.width))).toBe(20);
@@ -77,5 +137,52 @@ test.describe('the density of a project’s List and Board', () => {
     expect(await rowHeight()).toBe(34);
     // Compact keeps the product's polished 28 (v5.2), not the comfortable 32.
     expect(await aboveHeading()).toBe(28);
+    // The strip is the same in compact.
+    expect(await strip(page)).toEqual(comfortable);
+  });
+
+  test('the strip’s bar parts stand 2 px apart, furthest along first, and its numbers follow a status change', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const owner = api('dogancan');
+    const name = uniqueName('Şerit');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('Staged delivery made no stages');
+    const statusOf = (word: string): string => {
+      const found = made.detail.statuses.find((status) => status.name === word);
+      if (found === undefined) throw new Error(`No status ${word}`);
+      return found.id;
+    };
+    const titles = ['Bitti iş', 'Bekleyen iş', 'Süren iş', 'Başlanmamış iş'];
+    const statuses = ['Done', 'Waiting', 'In progress', 'Not started'];
+    for (const [at, title] of titles.entries())
+      await addItem(owner, tenant.workspaceId, made.detail.id, title, {
+        parentId: plan.id,
+        statusId: statusOf(statuses[at] ?? 'Not started'),
+      });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const measured = await strip(page);
+    expect(measured.segmentGaps).toEqual([2, 2, 2]);
+    await expect(page.locator('[data-summary-bar] [data-segment]')).toHaveCount(4);
+    expect(
+      await page
+        .locator('[data-summary-bar] [data-segment]')
+        .evaluateAll((parts) => parts.map((part) => part.getAttribute('data-segment'))),
+    ).toEqual(['Done', 'Waiting', 'In progress', 'Not started']);
+    await expect(page.locator('[data-work-summary]')).toContainText('1 of 4 items done');
+    await expect(page.locator('[data-work-summary]')).toContainText('3 open');
+    // A status changed in the List moves the strip at once, as it moves the head's progress.
+    await itemRow(page, 'Başlanmamış iş')
+      .getByRole('button', { name: /^Status of Başlanmamış iş/ })
+      .click();
+    await page.getByRole('menuitemradio', { name: /Done/ }).click();
+    await expect(page.locator('[data-work-summary]')).toContainText('2 of 4 items done');
+    await expect(page.locator('[data-work-summary]')).toContainText('2 open');
   });
 });

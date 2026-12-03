@@ -34,7 +34,7 @@ afterEach(async () => {
 const entries = async (world: World): Promise<string[]> => {
   const menu = await world.view.findByRole('menu');
   return [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) =>
-    entry.textContent.replace(/(↵|[A-Z0-9])$/, '').trim(),
+    entry.textContent.replace(/(↵|[A-Z0-9]|(Alt\+|⌥)[↑↓])$/, '').trim(),
   );
 };
 
@@ -56,6 +56,8 @@ const SHARED = [
   'Copy link',
   'Add sub-item',
   'Move to stage…',
+  'Move up',
+  'Move down',
   'Delete',
 ];
 

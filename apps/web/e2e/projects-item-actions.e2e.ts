@@ -47,6 +47,8 @@ test.describe('acting on items', () => {
       'Copy link',
       'Add sub-item',
       'Move to stage…',
+      /^Move up/,
+      /^Move down/,
       'Delete',
     ]);
     await menu.getByRole('menuitem', { name: 'Move to stage…' }).click();

@@ -142,161 +142,169 @@ export const DrillSheet = ({
       ? (open?.count ?? 0)
       : (byProject.find(([projectId]) => projectId === project)?.[1] ?? items.length);
   return (
-    <aside
-      data-d={dd('drill', open !== null && 'on')}
-      aria-hidden={open === null}
-      aria-labelledby="drill-title"
-      {...(open === null ? { inert: true } : {})}
-    >
-      <div data-d="drill-h">
-        <div data-d="min0">
-          <h2 id="drill-title">{title}</h2>
-          <div data-d="sub">{sub}</div>
-        </div>
-        <WorkIconButton
-          ref={close}
-          glyph="close"
-          label={t('projects.dashboard.drill.close')}
-          onClick={onClose}
-        />
-      </div>
-      {byProject.length > 1 ? (
-        <div data-d="drill-chips" role="group" aria-label={t('projects.dashboard.drill.byProject')}>
-          <button
-            type="button"
-            data-d="dchip"
-            aria-pressed={project === null}
-            onClick={() => {
-              setProject(null);
-            }}
-          >
-            {t('projects.overview.filter.all')}
-            <span data-d="n">{format.number(listed)}</span>
-          </button>
-          {byProject.map(([projectId, count]) => {
-            const row = names.get(projectId);
-            return (
-              <button
-                key={projectId}
-                type="button"
-                data-d="dchip"
-                aria-pressed={project === projectId}
-                onClick={() => {
-                  setProject(projectId);
-                }}
-              >
-                {row === undefined ? null : <Glyph health={row.health} />}
-                <span data-d="nm" title={row?.name}>
-                  {row?.name.split(' — ')[0]}
-                </span>
-                <span data-d="n">{format.number(count)}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-      <div
-        ref={list}
-        data-d="drill-list"
-        role="group"
+    // The sheet slides in from past the window's right edge: a frame the size of the window clips it there, so while it is
+    // closed it never makes the page scroll sideways.
+    <div data-d="drill-frame">
+      <aside
+        data-d={dd('drill', open !== null && 'on')}
+        aria-hidden={open === null}
         aria-labelledby="drill-title"
-        aria-busy={query.isPending && open !== null}
-        onScroll={(event) => {
-          setScrollTop(event.currentTarget.scrollTop);
-        }}
+        {...(open === null ? { inert: true } : {})}
       >
-        {open === null ? null : query.isError && loaded.length === 0 ? (
-          <div data-d="drill-empty">
-            {t('projects.dashboard.drill.error')}{' '}
+        <div data-d="drill-h">
+          <div data-d="min0">
+            <h2 id="drill-title">{title}</h2>
+            <div data-d="sub">{sub}</div>
+          </div>
+          <WorkIconButton
+            ref={close}
+            glyph="close"
+            label={t('projects.dashboard.drill.close')}
+            onClick={onClose}
+          />
+        </div>
+        {byProject.length > 1 ? (
+          <div
+            data-d="drill-chips"
+            role="group"
+            aria-label={t('projects.dashboard.drill.byProject')}
+          >
             <button
               type="button"
-              data-d="link"
+              data-d="dchip"
+              aria-pressed={project === null}
               onClick={() => {
-                void query.refetch();
+                setProject(null);
               }}
             >
-              {t('common.retry')}
+              {t('projects.overview.filter.all')}
+              <span data-d="n">{format.number(listed)}</span>
             </button>
-          </div>
-        ) : query.isPending || (items.length === 0 && query.hasNextPage) ? (
-          // A project's rows may all be on pages not read yet: they are being read, not missing.
-          <div data-d="drill-empty">{t('projects.dashboard.drill.loading')}</div>
-        ) : items.length === 0 ? (
-          <div data-d="drill-empty">{t('projects.dashboard.drill.empty')}</div>
-        ) : (
-          <div data-d="spacer-v" style={{ height: items.length * ROW_HEIGHT }}>
-            {items.slice(from, to).map((item, offset) => {
-              const index = from + offset;
-              const person =
-                personOf(item.assigneeId) ??
-                query.data?.pages
-                  .flatMap((page) => page.people)
-                  .find((each) => each.id === item.assigneeId);
-              const late = item.dueOn !== null && item.dueOn < today;
+            {byProject.map(([projectId, count]) => {
+              const row = names.get(projectId);
               return (
                 <button
-                  key={item.id}
+                  key={projectId}
                   type="button"
-                  data-d="drow"
-                  style={{ top: index * ROW_HEIGHT }}
+                  data-d="dchip"
+                  aria-pressed={project === projectId}
                   onClick={() => {
-                    openItem(item.projectId, item.id);
-                    onClose();
+                    setProject(projectId);
                   }}
                 >
-                  <span data-d="k">{item.key}</span>
-                  <span data-d="t">{item.title}</span>
-                  <span data-d="m">
-                    {item.dueOn === null ? (
-                      <span data-d="nd">{t('projects.dashboard.heat.noDate')}</span>
-                    ) : late ? (
-                      <span data-d="od">
-                        {t('projects.dashboard.att.daysLate', {
-                          count: daysFrom(item.dueOn, today),
-                        })}
-                      </span>
-                    ) : (
-                      <span>
-                        {t('projects.dashboard.att.due', { date: shortDay(locale, item.dueOn) })}
-                      </span>
-                    )}
-                    <span>{item.status}</span>
-                    <span>{names.get(item.projectId)?.name.split(' — ')[0]}</span>
+                  {row === undefined ? null : <Glyph health={row.health} />}
+                  <span data-d="nm" title={row?.name}>
+                    {row?.name.split(' — ')[0]}
                   </span>
-                  <span data-d="av">
-                    {person === undefined ? null : (
-                      <Face
-                        name={person.displayName}
-                        username={person.username}
-                        size="sm"
-                        label={person.displayName}
-                      />
-                    )}
-                  </span>
+                  <span data-d="n">{format.number(count)}</span>
                 </button>
               );
             })}
           </div>
-        )}
-      </div>
-      <div data-d="drill-f">
-        <span>
-          {t('projects.dashboard.items', { count: total })}
-          {total > WINDOWED_ABOVE ? `, ${t('projects.dashboard.drill.windowed')}` : ''}
-        </span>
-        <span data-d="spacer" />
-        <WorkButton
-          height="small"
-          glyph="list"
-          onClick={() => {
-            const overdue = open?.drill.kind === 'overdue' || open?.drill.kind === 'person';
-            onClose();
-            openTable(overdue ? 'overdue' : undefined);
+        ) : null}
+        <div
+          ref={list}
+          data-d="drill-list"
+          role="group"
+          aria-labelledby="drill-title"
+          aria-busy={query.isPending && open !== null}
+          onScroll={(event) => {
+            setScrollTop(event.currentTarget.scrollTop);
           }}
         >
-          {t('projects.dashboard.drill.table')}
-        </WorkButton>
-      </div>
-    </aside>
+          {open === null ? null : query.isError && loaded.length === 0 ? (
+            <div data-d="drill-empty">
+              {t('projects.dashboard.drill.error')}{' '}
+              <button
+                type="button"
+                data-d="link"
+                onClick={() => {
+                  void query.refetch();
+                }}
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : query.isPending || (items.length === 0 && query.hasNextPage) ? (
+            // A project's rows may all be on pages not read yet: they are being read, not missing.
+            <div data-d="drill-empty">{t('projects.dashboard.drill.loading')}</div>
+          ) : items.length === 0 ? (
+            <div data-d="drill-empty">{t('projects.dashboard.drill.empty')}</div>
+          ) : (
+            <div data-d="spacer-v" style={{ height: items.length * ROW_HEIGHT }}>
+              {items.slice(from, to).map((item, offset) => {
+                const index = from + offset;
+                const person =
+                  personOf(item.assigneeId) ??
+                  query.data?.pages
+                    .flatMap((page) => page.people)
+                    .find((each) => each.id === item.assigneeId);
+                const late = item.dueOn !== null && item.dueOn < today;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-d="drow"
+                    style={{ top: index * ROW_HEIGHT }}
+                    onClick={() => {
+                      openItem(item.projectId, item.id);
+                      onClose();
+                    }}
+                  >
+                    <span data-d="k">{item.key}</span>
+                    <span data-d="t">{item.title}</span>
+                    <span data-d="m">
+                      {item.dueOn === null ? (
+                        <span data-d="nd">{t('projects.dashboard.heat.noDate')}</span>
+                      ) : late ? (
+                        <span data-d="od">
+                          {t('projects.dashboard.att.daysLate', {
+                            count: daysFrom(item.dueOn, today),
+                          })}
+                        </span>
+                      ) : (
+                        <span>
+                          {t('projects.dashboard.att.due', { date: shortDay(locale, item.dueOn) })}
+                        </span>
+                      )}
+                      <span>{item.status}</span>
+                      <span>{names.get(item.projectId)?.name.split(' — ')[0]}</span>
+                    </span>
+                    <span data-d="av">
+                      {person === undefined ? null : (
+                        <Face
+                          name={person.displayName}
+                          username={person.username}
+                          size="sm"
+                          label={person.displayName}
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div data-d="drill-f">
+          <span>
+            {t('projects.dashboard.items', { count: total })}
+            {total > WINDOWED_ABOVE ? `, ${t('projects.dashboard.drill.windowed')}` : ''}
+          </span>
+          <span data-d="spacer" />
+          <WorkButton
+            height="small"
+            glyph="list"
+            onClick={() => {
+              const overdue = open?.drill.kind === 'overdue' || open?.drill.kind === 'person';
+              onClose();
+              openTable(overdue ? 'overdue' : undefined);
+            }}
+          >
+            {t('projects.dashboard.drill.table')}
+          </WorkButton>
+        </div>
+      </aside>
+    </div>
   );
 };

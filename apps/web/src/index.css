@@ -3342,8 +3342,16 @@
   & [data-d~='k-spk'] {
     display: inline-flex;
   }
-  & [data-d~='drill'] {
+  & [data-d~='drill-frame'] {
     position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  & [data-d~='drill'] {
+    position: absolute;
+    pointer-events: auto;
     top: 0;
     right: 0;
     bottom: 0;
@@ -4795,6 +4803,8 @@
       grid-column: span 4;
       display: flex;
       flex-direction: column;
+      /* Its cards take the column's width, never their content's (a long count would push past the grid). */
+      align-items: stretch;
     }
     & [data-d~='w-stack'][data-d~='wide'] {
       grid-column: span 12;
@@ -4980,6 +4990,15 @@
       flex-wrap: wrap;
       padding: var(--space-3);
     }
+    /* A long "Show all" in Turkish wraps inside its button rather than cross the card's edge. */
+    & [data-d~='att-show'] > button {
+      max-width: 100%;
+      height: auto;
+      min-height: var(--size-control);
+      padding-block: var(--space-1-5);
+      white-space: normal;
+      text-align: left;
+    }
     & [data-d~='wr-sum'] {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -5009,6 +5028,7 @@
     & [data-d~='fbar'],
     & [data-d~='w-act'],
     & [data-d~='dash-tools'],
+    & [data-d~='drill-frame'],
     & [data-d~='drill'],
     & [data-d~='rng'],
     & [data-d~='wr-bar'] button {

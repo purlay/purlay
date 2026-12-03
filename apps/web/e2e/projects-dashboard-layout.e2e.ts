@@ -31,6 +31,8 @@ interface Layout {
   /** A grid cell each: a card, or a column of cards. */
   readonly cells: readonly (Box & { readonly stack: readonly Box[] })[];
   readonly sideways: boolean;
+  /** What reaches past the page's right edge, when something does: named in the failure. */
+  readonly wide: readonly string[];
 }
 
 const SIZES = [
@@ -87,6 +89,22 @@ const layoutOf = (page: Page): Promise<Layout> =>
       sideways:
         document.documentElement.scrollWidth > document.documentElement.clientWidth ||
         (scroller !== null && scroller.scrollWidth > scroller.clientWidth),
+      wide:
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
+        (scroller === null || scroller.scrollWidth <= scroller.clientWidth)
+          ? []
+          : [...document.body.querySelectorAll<HTMLElement>('*')]
+              .filter(
+                (each) =>
+                  each.getBoundingClientRect().right > document.documentElement.clientWidth + 1,
+              )
+              // The closed drill sheet waits past the edge inside a frame that clips it: it scrolls nothing.
+              .filter((each) => each.closest('[data-d~="drill-frame"]') === null)
+              .slice(0, 6)
+              .map(
+                (each) =>
+                  `${each.tagName.toLowerCase()}[${each.dataset['d'] ?? each.className}] ${(each.textContent ?? '').slice(0, 30)}`,
+              ),
     };
   });
 
@@ -205,6 +223,13 @@ const atEverySize = async (page: Page, state: string): Promise<void> => {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
+    // The burn-up takes its new width from a resize observer and a render: wait until the page has settled at this size.
+    await expect
+      .poll(async () => (await layoutOf(page)).wide.join(' | '), {
+        timeout: 5_000,
+        message: `${state} at ${String(size.width)}: nothing reaches past the right edge`,
+      })
+      .toBe('');
     const notes = expectAligned(await layoutOf(page), `${state} at ${String(size.width)}`);
     test.info().annotations.push({ type: 'layout', description: notes.join('\n') });
   }

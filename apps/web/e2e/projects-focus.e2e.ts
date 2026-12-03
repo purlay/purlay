@@ -130,7 +130,10 @@ test.describe('projects focus', () => {
       if (keyed === null) return;
       expect(keyed.outlineStyle, say('the tab’s outline')).toBe('solid');
       expect(keyed.outlineWidth, say('the outline’s width')).toBe('2px');
-      expect(keyed.outlineOffset, say('the outline is 2px outside the tab')).toBe('2px');
+      // The view tabs sit in a well that scrolls sideways: outside, the line would be cut there, so it is drawn inward.
+      expect(keyed.outlineOffset, say('the outline is drawn inside the tab, in its scroller')).toBe(
+        '-2px',
+      );
       expect(
         ratio(keyed.outlineColor, keyed.ground),
         say('the outline against its ground'),

@@ -4,6 +4,7 @@
  * one switch away, *Dashboard | Table*, in the address (`view=table`) and remembered for the person on this device. Both read
  * the overview against the viewer's own day, with one set of filters. With no project in use, the overview's empty state.
  */
+import { useNewItemKey } from './new-item';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -110,6 +111,8 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
 
 export const OverviewScreen = (): React.JSX.Element => {
   const { t, format } = useI18n();
+  // C makes an item here too, in No project's add line (G1.4).
+  useNewItemKey();
   const { search, navigate } = useRoute();
   const { workspace } = useWorkspace();
   const opened = projectInSearch(search);

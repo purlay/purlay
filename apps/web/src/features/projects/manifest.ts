@@ -29,6 +29,10 @@ export const projects = defineModule({
     load: async (): Promise<{ readonly default: React.ComponentType }> => ({
       default: (await import('./projects-sidebar')).default,
     }),
+    // New item, beside the workspace's name (design §6.34): in the sidebar's own chunk.
+    head: async (): Promise<{ readonly default: React.ComponentType }> => ({
+      default: (await import('./projects-sidebar')).NewItemHead,
+    }),
   },
   palette: [
     { route: 'projectsOverview', glyph: 'table', label: 'projects.overview.title' },

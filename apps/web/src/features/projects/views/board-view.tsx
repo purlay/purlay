@@ -480,6 +480,19 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
   useLayoutEffect(() => {
+    if (actions.showItem !== undefined) {
+      actions.showItem.current = (itemId): void => {
+        const item = work.items.find((each) => each.id === itemId);
+        if (item === undefined) return;
+        const column = columns.get(item.statusId) ?? [];
+        if (column.length >= WINDOW_ALL_BELOW) {
+          // A column of thousands draws a window: the card is its row there.
+          handles.current.get(item.statusId)?.showRow(column.indexOf(item));
+          return;
+        }
+        cards.current.get(itemId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      };
+    }
     if (actions.stepItem !== undefined) {
       // J and K in the panel: the next or the previous card, down a column and on into the next.
       actions.stepItem.current = (itemId, by): string | null => {

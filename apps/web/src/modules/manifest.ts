@@ -121,7 +121,11 @@ export interface ModuleManifest {
    * module is open, and on a core screen where the workspace has no chat. A chunk of its own, as a settings page is (D-305);
    * a module without one leaves the column to chat's lists.
    */
-  readonly sidebar?: { readonly load: () => Promise<{ readonly default: React.ComponentType }> };
+  readonly sidebar?: {
+    readonly load: () => Promise<{ readonly default: React.ComponentType }>;
+    /** What the module adds to the band at the column's head, beside the workspace's name (Projects' New item). */
+    readonly head?: () => Promise<{ readonly default: React.ComponentType }>;
+  };
   /** The places the palette lists; its id is `view:<route>`. */
   readonly palette: readonly ModuleLink[];
   /**

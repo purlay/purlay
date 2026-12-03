@@ -105,6 +105,11 @@ export interface WorkActions {
    * at an end. Set by the view.
    */
   readonly stepItem?: { current: ((itemId: string, by: 1 | -1) => string | null) | null };
+  /**
+   * Brings an item into sight where the view draws it, opening what holds it, without taking the focus: an item just made
+   * elsewhere (New item) is shown where it landed. Set by the view.
+   */
+  readonly showItem?: { current: ((itemId: string) => void) | null };
 }
 
 export interface ProjectViewProps {

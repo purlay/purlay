@@ -28,6 +28,7 @@ import {
   type ProjectSnapshot,
   type SnapshotItem,
   type UpdateWorkItemRequest,
+  type WorkItem,
   type WorkspaceMember,
 } from '@purlay/types';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
@@ -333,6 +334,7 @@ const NewItem = ({
   typeId,
   onType,
   onClose,
+  onMade,
 }: {
   /** None for an item in no project, which is sent with no project and no type. */
   readonly projectId: string | null;
@@ -343,6 +345,8 @@ const NewItem = ({
   readonly typeId: string;
   readonly onType: (typeId: string) => void;
   readonly onClose: () => void;
+  /** What follows a made item: the items read again, the item shown where it landed and said. */
+  readonly onMade: (item: WorkItem) => Promise<void>;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
@@ -381,6 +385,7 @@ const NewItem = ({
                 message: `${t('projects.items.new.failed')} ${describe(failure)}`,
                 ...requestDetail(t, failure),
               }),
+              made: onMade,
             },
           );
         }}
@@ -507,6 +512,7 @@ const WorkScreen = ({
   const focusItem = useRef<((itemId: string) => void) | null>(null);
   const revealItem = useRef<((itemId: string) => void) | null>(null);
   const stepItem = useRef<((itemId: string, by: 1 | -1) => string | null) | null>(null);
+  const showItem = useRef<((itemId: string) => void) | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The notes that say a change was lost to the connection: when it comes back they are no longer true, and go (G0a B6).
   const offlineNotes = useRef(new Set<string>());
@@ -743,6 +749,7 @@ const WorkScreen = ({
       focusItem,
       revealItem,
       stepItem,
+      showItem,
     }),
     [addsContainer, note],
   );
@@ -794,6 +801,29 @@ const WorkScreen = ({
       true,
     );
   }, [missing, unknownView, show, t, go]);
+
+  /**
+   * An item New item made (G1.4): the items read again, then the item shown where it landed — its stage opened, its row scrolled
+   * to, the focus left in the add line for the next title — and said, with Open, as a row far down a long stage is out of sight.
+   */
+  const madeHere = useCallback(
+    async (item: WorkItem): Promise<void> => {
+      await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+      showItem.current?.(item.id);
+      show({
+        glyph: 'check',
+        message:
+          item.number === null || shape === undefined || noProject
+            ? t('projects.work.addedTitled', { title: item.title })
+            : t('projects.work.added', { key: itemKeyOf(shape.key, item.number) }),
+        actionLabel: t('projects.newProject.open'),
+        onAction: (): void => {
+          actions.open(item.id);
+        },
+      });
+    },
+    [client, workspace.id, show, t, shape, noProject, actions],
+  );
 
   const closePanel = useCallback((): void => {
     const was = openId;
@@ -1014,6 +1044,7 @@ const WorkScreen = ({
             onClose={() => {
               setAdding(null);
             }}
+            onMade={madeHere}
           />
         )}
         <div className="mt-4 flex min-h-0 flex-1 flex-col">

@@ -43,3 +43,22 @@ export const ModuleSidebar = ({
     </Suspense>
   );
 };
+
+const heads = new Map<string, React.LazyExoticComponent<React.ComponentType>>();
+
+/** What a module adds to the band at its column's head, loaded with its sidebar; nothing while it comes. */
+export const ModuleSidebarHead = ({
+  module,
+}: {
+  readonly module: { readonly id: string; readonly sidebar: SidebarSlot };
+}): React.JSX.Element | null => {
+  const load = module.sidebar.head;
+  if (load === undefined) return null;
+  const Head = heads.get(module.id) ?? lazy(load);
+  heads.set(module.id, Head);
+  return (
+    <Suspense fallback={null}>
+      <Head />
+    </Suspense>
+  );
+};

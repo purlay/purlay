@@ -316,6 +316,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         return null;
       };
     }
+    if (actions.showItem !== undefined) {
+      actions.showItem.current = (itemId): void => {
+        actions.revealItem?.current?.(itemId);
+        // Drawn once its branch is open: the row is scrolled to a frame later, its focus left where it is.
+        window.requestAnimationFrame(() => {
+          const at = indexOf.current.get(itemId);
+          if (at !== undefined) handle.current?.showRow(at);
+        });
+      };
+    }
     if (actions.revealItem === undefined) return;
     // An item moved elsewhere is shown where it went: every branch above it opens.
     actions.revealItem.current = (itemId): void => {

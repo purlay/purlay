@@ -2287,6 +2287,8 @@ export const en = {
   'projects.work.archiveFailed': 'The project was not changed.',
   'projects.work.newItem.inStage': 'In “{stage}”',
   'projects.work.newItem.placeholder': 'Add an item and press Enter',
+  'projects.work.added': '{key} added',
+  'projects.work.addedTitled': '“{title}” added',
   'projects.head.crumbActive': 'Active',
   'projects.head.crumbArchived': 'Archived',
   'projects.head.due': 'Due',

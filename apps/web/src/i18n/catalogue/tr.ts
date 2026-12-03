@@ -2255,6 +2255,8 @@ export const tr = {
   'projects.work.archiveFailed': 'Proje değiştirilmedi.',
   'projects.work.newItem.inStage': '“{stage}” içinde',
   'projects.work.newItem.placeholder': 'Bir iş yazın ve Enter’a basın',
+  'projects.work.added': '{key} eklendi',
+  'projects.work.addedTitled': '“{title}” eklendi',
   'projects.head.crumbActive': 'Etkin',
   'projects.head.crumbArchived': 'Arşivlenmiş',
   'projects.head.due': 'Son tarih',

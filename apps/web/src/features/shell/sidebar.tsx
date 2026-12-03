@@ -27,7 +27,7 @@ import { WorkspaceMenu } from '../chat/sidebar/workspace-menu';
 import { useRoute } from '../../router/router-provider';
 import { isModuleMatch, moduleOf } from '../../router/routes';
 import { sidebarModule } from '../../modules/registry';
-import { ModuleSidebar } from './module-sidebar';
+import { ModuleSidebar, ModuleSidebarHead } from './module-sidebar';
 import { LazySettingsNav } from '../settings/load';
 import { WhenRun } from './module-gate';
 
@@ -69,6 +69,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         <>
           <div className="work-type flex h-header shrink-0 items-center gap-2 pr-3 pl-4">
             <WorkspaceMenu />
+            <ModuleSidebarHead module={own} />
           </div>
           <ModuleSidebar module={own} />
         </>

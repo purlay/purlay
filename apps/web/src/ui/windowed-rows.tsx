@@ -170,6 +170,8 @@ export interface WindowedRowsProps<Row> {
 
 export interface WindowedRowsHandle {
   readonly focusRow: (index: number) => void;
+  /** Scrolls a row into sight without moving the focus or the tab stop: a row made elsewhere, shown where it landed. */
+  readonly showRow: (index: number) => void;
 }
 
 /** The row a key moves the focus to, or none for a key the list does not take. */
@@ -263,8 +265,8 @@ export const WindowedRows = <Row,>({
   // The row with the tab stop stays in the page wherever the list is scrolled.
   if (count > 0 && (current < start || current >= end)) drawn.unshift(current);
 
-  /** Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. */
-  const goTo = useCallback(
+  /** Scrolls `next` into sight, the least that shows it whole. */
+  const show = useCallback(
     (next: number): void => {
       const element = viewport.current;
       if (element === null) return;
@@ -276,10 +278,17 @@ export const WindowedRows = <Row,>({
       else if (bottom > scrolled + element.clientHeight) scrolled = bottom - element.clientHeight;
       element.scrollTop = scrolled;
       setScrollTop(scrolled);
+    },
+    [topOf, heightAt, flowing],
+  );
+  /** Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. */
+  const goTo = useCallback(
+    (next: number): void => {
+      show(next);
       setActive(next);
       setToFocus(next);
     },
-    [topOf, heightAt, flowing],
+    [show],
   );
 
   useImperativeHandle(
@@ -288,8 +297,16 @@ export const WindowedRows = <Row,>({
       focusRow: (index): void => {
         if (index >= 0 && index < count) goTo(index);
       },
+      showRow: (index): void => {
+        if (index < 0 || index >= count) return;
+        show(index);
+        // Flowing in the page (a short list on a phone), the page is what scrolls; the focus moves its own way there.
+        const drawnRow = flowing ? elements.current.get(index) : undefined;
+        if (typeof drawnRow?.scrollIntoView === 'function')
+          drawnRow.scrollIntoView({ block: 'nearest' });
+      },
     }),
-    [count, goTo],
+    [count, goTo, show, flowing],
   );
 
   const onKeyDown = useCallback(

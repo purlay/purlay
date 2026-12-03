@@ -32,7 +32,8 @@ import {
 } from './overview-query';
 import { HealthGlyph, type HealthShape } from './parts/pill';
 import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
-import { WorkButton } from './parts/work-button';
+import { WorkButton, WorkIconButton } from './parts/work-button';
+import { useNewItem } from './new-item';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 
 /**
@@ -46,6 +47,29 @@ const hereClasses =
 const glyphClasses = 'text-nav-ink-muted';
 const headClasses =
   'flex h-7 items-center pr-1 pl-2-5 text-fine-loose font-semibold text-nav-ink-muted';
+
+/**
+ * New item at the column's head, beside the workspace's name (design §6.34; tooltip "New item  C"): on a project's screen it opens
+ * the add line of the current stage, as C does there (`screen-keys.ts`); elsewhere in Projects it opens No project with its add
+ * line, and C does the same — an item in no project is moved to a project from its panel (owner question Q6: the New item
+ * dialog is not drawn yet). A guest makes nothing and is offered nothing.
+ */
+export const NewItemHead = (): React.JSX.Element | null => {
+  const { t } = useI18n();
+  const canEdit = useCanEditProjects();
+  const open = useNewItem();
+  if (!canEdit) return null;
+  return (
+    <WorkIconButton
+      glyph="edit"
+      inNav
+      label={t('projects.toolbar.newItem')}
+      shortcut="C"
+      className="ml-auto"
+      onClick={open}
+    />
+  );
+};
 
 /** A list's failure where the list stands: what failed and Retry, nothing more. */
 const ListFailure = ({

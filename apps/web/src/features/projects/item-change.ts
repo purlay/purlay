@@ -163,6 +163,8 @@ export const useNewTitle = (t: Translate): NewTitle => {
 export interface CreateFailure {
   readonly message: string;
   readonly tone?: 'error';
+  /** A quieter line under it: the request's id (`requestDetail`). */
+  readonly detail?: string;
 }
 
 /**

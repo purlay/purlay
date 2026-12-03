@@ -1013,26 +1013,32 @@
 }
 
 /*
- * The Overview's head (approved design v1.6 §2): the title at 28 on 32, one line that names the filters and the week, and one
- * row of actions — Weekly review, Dashboard | Table, Export, New project. It holds still while the views morph. On a phone the
- * mobile bar already says the title, so it is kept for the keyboard and the reader only, and the actions stay on one row, Export
- * and New project as icons.
+ * The Overview's head (approved design v1.6 §2, a grid in v1.7 §6): the title at 28 on 32 with one row of actions beside it —
+ * Weekly review, Dashboard | Table, Export, New project — and under both the line that names the filters and the week. The
+ * actions keep the title's row at every desk width, so nothing in the head moves between the views, and it holds still while
+ * they morph. Below 860 the switch says "Review". On a phone the mobile bar already says the title, so it is kept for the
+ * keyboard and the reader only; the actions take the first row, Export and New project as icons, and the line the second.
  */
 @utility work-dash-head {
   --dash-head-title: 28px;
   --dash-head-icon: 40px;
-  --dash-head-basis: 300px;
   --dash-head-track: -0.02em;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-4);
+  container: dash-head / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title actions'
+    'sentence sentence';
+  align-items: center;
+  column-gap: var(--space-4);
   view-transition-name: vt-head;
+  /* The title and the line are the grid's own cells; their wrapper only groups them for the reader. */
   & [data-d~='head-text'] {
-    flex: 1 1 var(--dash-head-basis);
-    min-width: 0;
+    display: contents;
   }
   & h1 {
+    grid-area: title;
+    min-width: 0;
     margin: 0;
     font-size: var(--dash-head-title);
     line-height: var(--space-8);
@@ -1040,6 +1046,7 @@
     letter-spacing: var(--dash-head-track);
   }
   & [data-d~='sub'] {
+    grid-area: sentence;
     min-height: var(--space-4-5);
     margin-top: var(--space-1);
     font-size: var(--text-control-size);
@@ -1055,10 +1062,19 @@
     display: none;
   }
   & [data-d~='head-actions'] {
+    grid-area: actions;
     display: flex;
-    flex: none;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-2);
+  }
+  @container dash-head (max-width: 860px) {
+    & [data-d~='switch'] [data-d~='long'] {
+      display: none;
+    }
+    & [data-d~='switch'] [data-d~='short'] {
+      display: inline;
+    }
   }
   & [data-d~='slot'],
   & [data-d~='icon-phone'] {
@@ -1074,6 +1090,10 @@
     }
   }
   @media (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'actions'
+      'sentence';
     row-gap: var(--space-2-5);
     & h1 {
       position: absolute;
@@ -1093,8 +1113,6 @@
       display: inline;
     }
     & [data-d~='head-actions'] {
-      flex: 1 1 100%;
-      flex-wrap: nowrap;
       gap: var(--space-1-5);
     }
     /* One row on a phone (spec v1.7 decision 2): the tabs are their glyphs, 40 wide, their names read to a screen reader. */

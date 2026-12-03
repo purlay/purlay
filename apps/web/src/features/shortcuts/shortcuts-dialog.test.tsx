@@ -173,7 +173,14 @@ describe('the platform', () => {
       [en['shortcuts.projects.branch'], ['←', '→']],
       [en['shortcuts.projects.open'], ['Enter']],
       [en['shortcuts.projects.choose'], ['Space']],
+      [en['shortcuts.projects.range'], ['Shift', 'Space']],
+      [en['shortcuts.projects.all'], ['Ctrl', 'A']],
       [en['shortcuts.projects.status'], ['1…9']],
+      [en['shortcuts.projects.assignMe'], ['I']],
+      [en['shortcuts.projects.due'], ['D']],
+      [en['shortcuts.projects.newItem'], ['C']],
+      [en['shortcuts.projects.step'], ['J', 'K']],
+      [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
       [en['shortcuts.projects.close'], ['Esc']],
     ]);
   });

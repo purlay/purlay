@@ -286,6 +286,8 @@
   --container-col-open: var(--size-col-open);
   --container-col-progress: var(--size-col-progress);
   --container-group-bar: var(--size-group-bar);
+  --container-summary-bar: var(--size-summary-bar);
+  --container-summary-bar-min: var(--size-summary-bar-min);
   --height-group-pill: var(--size-group-pill);
   --height-sub-row: var(--size-sub-row);
   --height-composer: var(--size-composer);
@@ -562,6 +564,14 @@
   line-height: var(--text-group-pill-leading);
   font-weight: var(--text-group-pill-weight);
   letter-spacing: var(--text-group-pill-tracking);
+}
+
+@utility text-summary-figure {
+  font-family: var(--text-summary-figure-family);
+  font-size: var(--text-summary-figure-size);
+  line-height: var(--text-summary-figure-leading);
+  font-weight: var(--text-summary-figure-weight);
+  letter-spacing: var(--text-summary-figure-tracking);
 }
 
 @utility text-pill-small {

@@ -845,6 +845,8 @@
   --size-col-open: 104px;
   --size-col-progress: 144px;
   --size-group-bar: 176px;
+  --size-summary-bar: 160px;
+  --size-summary-bar-min: 120px;
   --size-group-pill: 28px;
   --size-sub-row: 30px;
   --size-composer: 42px;
@@ -1043,6 +1045,11 @@
   --text-group-pill-leading: 1.2308;
   --text-group-pill-weight: var(--weight-semibold);
   --text-group-pill-tracking: 0em;
+  --text-summary-figure-family: var(--font-work);
+  --text-summary-figure-size: 16px;
+  --text-summary-figure-leading: 1.375;
+  --text-summary-figure-weight: var(--weight-semibold);
+  --text-summary-figure-tracking: 0em;
   --text-pill-small-family: var(--font-work);
   --text-pill-small-size: 12px;
   --text-pill-small-leading: 1.3334;

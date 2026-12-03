@@ -115,6 +115,7 @@ import { VIEW_PARAM, viewIn } from './views/item-views';
 import { componentOf, preloadView } from './views/view-tabs';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
+import { SummaryStrip } from './parts/summary-strip';
 
 const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
   () => import('./item-panel'),
@@ -1087,6 +1088,18 @@ const WorkScreen = ({
           />
         )}
         <ViewRow onView={onView} toolbar={toolbar} />
+        {noProject || work === null || allItems === undefined || allItems.length === 0 ? null : (
+          <SummaryStrip
+            project={shape}
+            items={allItems}
+            today={today}
+            done={progress.done}
+            total={progress.total}
+            overdue={overdueCount}
+            currentStageId={currentStage?.id}
+            board={view.id === 'board'}
+          />
+        )}
         {adding !== null && rights.edit && (
           <NewItem
             projectId={noProject ? null : projectId}

@@ -3732,7 +3732,8 @@
     font-size: var(--dash-fs-kpi);
     line-height: var(--space-8);
   }
-  & [data-d~='fig'] [data-d~='n'][data-d~='word'] {
+  & [data-d~='fig'] [data-d~='n'][data-d~='word'],
+  & [data-d~='fig'] [data-d~='n'][data-d~='long'] {
     font-size: var(--text-page-title-narrow-size);
   }
   & [data-d~='fig'] [data-d~='u'] {
@@ -4440,8 +4441,9 @@
       font-size: var(--text-page-title-narrow-size);
       line-height: var(--space-6);
     }
-    /* A word in the figure's place ("Bugün", "Today") within its 56px column. */
-    & [data-d~='fig'] [data-d~='n'][data-d~='word'] {
+    /* A word in the figure's place ("Bugün", "Today"), or four digits, within its 56px column. */
+    & [data-d~='fig'] [data-d~='n'][data-d~='word'],
+    & [data-d~='fig'] [data-d~='n'][data-d~='long'] {
       font-size: var(--text-title-size);
     }
     & [data-d~='att-stage'] {

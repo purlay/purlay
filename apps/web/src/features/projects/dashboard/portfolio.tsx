@@ -56,6 +56,9 @@ const figureUnit = (t: Translate, figure: AttentionFigure): string => {
 };
 
 /** Needs attention's number: days, or "Today" for a date due today, never a bare 0 (spec v1.6 §1.4). */
+/** From this many days a figure is drawn a size smaller (`index.css`). */
+const LONG_FIGURE = 1000;
+
 export const Figure = ({
   row,
   count = true,
@@ -76,7 +79,10 @@ export const Figure = ({
         </>
       ) : (
         <>
-          <span data-d="n">{count ? <CountUp value={figure.n} /> : format.number(figure.n)}</span>
+          {/* Four digits and more ("2,523" days) are drawn a size smaller, so they keep to the figure's column. */}
+          <span data-d={dd('n', figure.n >= LONG_FIGURE && 'long')}>
+            {count ? <CountUp value={figure.n} /> : format.number(figure.n)}
+          </span>
           <span data-d="u">{figureUnit(t, figure)}</span>
         </>
       )}

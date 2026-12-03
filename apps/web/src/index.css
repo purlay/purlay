@@ -4689,12 +4689,34 @@
   }
 }
 
-/* Dashboard ⇄ Table: each project's name moves to its new place, the rest crossfades (View Transitions). */
-::view-transition-old(root),
-::view-transition-new(root),
+/*
+ * Dashboard ⇄ Table: each project's name moves to its new place in the morph's length; the rest crossfades in the root's own
+ * lengths above (out in 120ms, in from 90ms), so the two layouts overlap for 30ms, never 190 (U2-H1).
+ */
 ::view-transition-group(*) {
   animation-duration: var(--duration-dash-morph);
   animation-timing-function: var(--easing-standard);
+}
+/* The Table's names fly at their own size too, both ways (U2-H2): never stretched to the other view's box. */
+[data-project-name] {
+  view-transition-class: pn;
+}
+/* The rail and the sidebar do not change between the two views: held still for the morph, never crossfaded with the page. */
+:root[data-morph] [data-shell='rail'] {
+  view-transition-name: vt-rail;
+}
+:root[data-morph] [data-shell='sidebar'] {
+  view-transition-name: vt-side;
+}
+::view-transition-group(vt-rail),
+::view-transition-new(vt-rail),
+::view-transition-group(vt-side),
+::view-transition-new(vt-side) {
+  animation: none;
+}
+::view-transition-old(vt-rail),
+::view-transition-old(vt-side) {
+  display: none;
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),

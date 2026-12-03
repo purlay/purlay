@@ -51,6 +51,7 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
   return (
     <aside
       aria-label={t('sidebar.label')}
+      data-shell="sidebar"
       className={cn(
         // The work face (the variable cut) down the whole column, as on the rail and Projects' sidebar (QC m3e minor 21).
         'work-type flex w-sidebar shrink-0 flex-col bg-nav-surface',

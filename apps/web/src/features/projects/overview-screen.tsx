@@ -71,9 +71,17 @@ const morph = (update: () => void): void => {
     update();
     return;
   }
-  viewing.startViewTransition(() => {
+  // The rail and the sidebar are named for the morph's length only (`index.css`): held still, not crossfaded with the page.
+  const root = document.documentElement;
+  root.dataset['morph'] = '';
+  const transition = viewing.startViewTransition(() => {
     flushSync(update);
-  });
+  }) as { readonly finished?: Promise<unknown> } | undefined;
+  const done = (): void => {
+    delete root.dataset['morph'];
+  };
+  if (transition?.finished === undefined) done();
+  else void transition.finished.then(done, done);
 };
 // Its own chunk, as on No project: only an address that opens an item in a project asks for it.
 const OpenedItem = lazy(() => import('./opened-item'));

@@ -600,9 +600,8 @@ test.describe('projects focus', () => {
   test('on a phone the Overview’s filter bar brings the chip the keyboard reaches whole into view', async ({
     newcomer,
   }) => {
-    // Chromium does not scroll a sideways row for a control already partly in it: "Dates" stays 136px past the edge until the
-    // dashboard scrolls the focused chip into view itself (`overview-dashboard.tsx`, its own brief).
-    test.fail(true, 'the filter bar does not scroll a partly shown chip into view yet');
+    // Chromium does not scroll a sideways row for a control already partly in it ("Dates" stayed 136px past the edge): the
+    // dashboard scrolls the focused chip into view itself.
     test.setTimeout(120_000);
     const own = await overviewWorld(newcomer);
     const page = await own.page();
@@ -616,8 +615,6 @@ test.describe('projects focus', () => {
   test('on the Overview’s Table no keyboard ring is cut by a box that clips it, at 1440, 1280 and 390, light and dark', async ({
     newcomer,
   }) => {
-    // The health chips' sideways scroller is flush with the chips (`overview-table.tsx`, its own brief): cut until it has room.
-    test.fail(true, 'the Table’s health chips scroller gives its chips no room yet');
     test.setTimeout(300_000);
     const own = await overviewWorld(newcomer);
     const page = await own.page();

@@ -8,7 +8,7 @@
  * came back) keeps what they hold; a second delivery finds nothing assigned and changes nothing.
  */
 import { CORE_MEMBER_LEFT } from '@purlay/types';
-import { recordAudit } from '../../modules/audit/audit';
+import { recordAudits } from '../../modules/audit/audit';
 import { fixedClock } from '../../platform/clock';
 import { consumerOf, type FactConsumers } from '../../platform/fact-consumers';
 import { lockItems, lockProjectsLedBy } from './lock-order';
@@ -28,16 +28,18 @@ export const projectsFactConsumers: FactConsumers = {
       .where('lead_id', '=', payload.userId)
       .returning('id')
       .execute();
-    for (const { id } of unled) {
-      await recordAudit(transaction, fixedClock(deliveredAt), {
+    await recordAudits(
+      transaction,
+      fixedClock(deliveredAt),
+      unled.map(({ id }) => ({
         workspaceId,
         actorUserId: null,
         action: 'project.lead_changed',
         targetType: 'project',
         targetId: id,
         metadata: { from: payload.userId, to: '' },
-      });
-    }
+      })),
+    );
     await lockItems(transaction, 'no key update', {
       workspaceId,
       assigneeId: payload.userId,
@@ -53,16 +55,18 @@ export const projectsFactConsumers: FactConsumers = {
       .returning('id')
       .execute();
     // On the trail as a taking back by hand is, with nobody as the actor: the core's fact did it, not a person (D-254 §5).
-    for (const { id } of unassigned) {
-      await recordAudit(transaction, fixedClock(deliveredAt), {
+    await recordAudits(
+      transaction,
+      fixedClock(deliveredAt),
+      unassigned.map(({ id }) => ({
         workspaceId,
         actorUserId: null,
         action: 'work_item.assigned',
         targetType: 'work_item',
         targetId: id,
         metadata: { from: payload.userId, to: '' },
-      });
-    }
+      })),
+    );
     // Their follows of the workspace's items go with them; their comments stay (design §6.21).
     await transaction
       .deleteFrom('work_item_followers')

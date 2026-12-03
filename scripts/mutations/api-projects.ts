@@ -558,8 +558,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-member-left-not-audited',
     why: 'a leaving takes a person off an item and the trail says nothing of it (D-355)',
     file: 'apps/api/src/features/projects/facts.ts',
-    find: '    for (const { id } of unassigned) {\n',
-    replace: '    for (const { id } of unassigned.slice(0, 0)) {\n',
+    find: '      unassigned.map(({ id }) => ({\n',
+    replace: '      unassigned.slice(0, 0).map(({ id }) => ({\n',
     tests: ['apps/api/src/features/projects/http/member-left.integration.test.ts'],
   },
   {

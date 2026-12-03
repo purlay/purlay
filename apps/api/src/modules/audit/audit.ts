@@ -57,36 +57,58 @@ export const recordAudit = async (
   clock: Clock,
   entry: AuditEntry,
 ): Promise<void> => {
+  await recordAudits(executor, clock, [entry]);
+};
+
+/** How many entries one statement writes at most: nine values a row, far under the database's limit on parameters. */
+const AUDIT_ROWS_PER_STATEMENT = 1000;
+
+/**
+ * Entries of one moment, written together: one statement for up to a thousand of them, not one each, for what one change did to
+ * many records (a member who left is taken off every open item they held, under the items' locks).
+ */
+export const recordAudits = async (
+  executor: Executor,
+  clock: Clock,
+  entries: readonly AuditEntry[],
+): Promise<void> => {
   const now = clock.now();
+  // The session the request was made with; none for what no request did (D-116).
+  const sessionId = currentRequest()?.sessionId ?? null;
   // Application-generated, as a message's: the trail is read newest first by keyset (D-8), and a
   // window of time is a range of these (`trailPage`).
-  const id = messageId(now);
-  await executor
-    .insertInto('audit_log')
-    .values({
-      id,
-      workspace_id: entry.workspaceId,
-      actor_user_id: entry.actorUserId,
+  const written = entries.map((entry) => ({ id: messageId(now), entry }));
+  for (let at = 0; at < written.length; at += AUDIT_ROWS_PER_STATEMENT) {
+    await executor
+      .insertInto('audit_log')
+      .values(
+        written.slice(at, at + AUDIT_ROWS_PER_STATEMENT).map(({ id, entry }) => ({
+          id,
+          workspace_id: entry.workspaceId,
+          actor_user_id: entry.actorUserId,
+          action: entry.action,
+          target_type: entry.targetType,
+          target_id: entry.targetId,
+          metadata: JSON.stringify(entry.metadata ?? {}),
+          session_id: sessionId,
+          created_at: now,
+        })),
+      )
+      .execute();
+  }
+  for (const { id, entry } of written) {
+    writeAuditLine({
+      trail: 'workspace',
+      entryId: id,
       action: entry.action,
-      target_type: entry.targetType,
-      target_id: entry.targetId,
-      metadata: JSON.stringify(entry.metadata ?? {}),
-      // The session the request was made with; none for what no request did (D-116).
-      session_id: currentRequest()?.sessionId ?? null,
-      created_at: now,
-    })
-    .execute();
-  writeAuditLine({
-    trail: 'workspace',
-    entryId: id,
-    action: entry.action,
-    actorId: entry.actorUserId,
-    workspaceId: entry.workspaceId,
-    targetType: entry.targetType,
-    targetId: entry.targetId,
-    at: now,
-    ...(entry.metadata === undefined ? {} : { metadata: entry.metadata }),
-  });
+      actorId: entry.actorUserId,
+      workspaceId: entry.workspaceId,
+      targetType: entry.targetType,
+      targetId: entry.targetId,
+      at: now,
+      ...(entry.metadata === undefined ? {} : { metadata: entry.metadata }),
+    });
+  }
 };
 
 /**

@@ -16,6 +16,7 @@ import { isApiError } from '../../../data/errors';
 import { useContentPorts } from '../../content/content-ports';
 import { Face } from './face';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
+import { MODAL_PANEL, tabRound } from './phone-cycle';
 
 interface WorkToastInput {
   readonly message: string;
@@ -144,7 +145,16 @@ export const WorkToaster = (): React.JSX.Element => {
     ...live.map((toast) => ({ toast, out: false })),
   ];
   return (
-    <div aria-live="polite" className={stackClasses}>
+    <div
+      aria-live="polite"
+      data-work-toasts=""
+      className={stackClasses}
+      onKeyDown={(event) => {
+        // While the item panel covers a phone's page, Tab goes from a toast back into it, round (`phone-cycle.ts`).
+        const panel = document.querySelector(MODAL_PANEL);
+        if (panel !== null) tabRound(event, panel);
+      }}
+    >
       {drawn.map(({ toast, out }) => (
         <div
           key={toast.id}

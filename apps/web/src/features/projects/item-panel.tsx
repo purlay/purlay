@@ -68,6 +68,7 @@ import { PersonPicker } from './parts/person-picker';
 import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { ItemMenu, useCopyItemLink } from './parts/item-menu';
+import { tabRound } from './parts/phone-cycle';
 import { useMoveUnder } from './item-moves';
 import { useStatusMove } from './status-moves';
 import { CONFLICT_TOAST_MS, Description } from './item-description';
@@ -104,36 +105,6 @@ const VIEW_TAB_STOP =
 /** Focus fell to the page, or is still in the panel that is closing: nothing that stays holds it. */
 const focusLost = (): boolean =>
   focusFell() || document.activeElement?.closest('[data-item-panel]') !== null;
-
-/** What Tab stops on inside the panel: its enabled controls and whatever joined the order by its own `tabindex`. */
-const TAB_STOPS =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/**
- * On a phone the panel covers the page, so Tab and Shift+Tab go round inside it rather than on to the List hidden under it
- * (WCAG 2.4.11, r2 M3): past its last stop to its first, before its first (or its heading) to its last. A key from a menu
- * or a dialog portaled out of the panel reaches this through React and is left to its own; so is any key but Tab.
- */
-const keepTabInside = (event: React.KeyboardEvent<HTMLElement>): void => {
-  const panel = event.currentTarget;
-  const from = event.target;
-  if (event.key !== 'Tab' || !(from instanceof Node) || !panel.contains(from)) return;
-  const stops = [...panel.querySelectorAll<HTMLElement>(TAB_STOPS)].filter(
-    (stop) => stop.tabIndex >= 0 && stop.getClientRects().length > 0,
-  );
-  const next = event.shiftKey
-    ? stops.findLast(
-        (stop) => (from.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
-      )
-    : stops.find(
-        (stop) => (from.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-      );
-  if (next !== undefined) return;
-  const around = event.shiftKey ? stops.at(-1) : stops[0];
-  if (around === undefined) return;
-  event.preventDefault();
-  around.focus();
-};
 
 /** A sub-menu's card, as the design's menu draws it. */
 const subContentClasses =
@@ -868,7 +839,8 @@ const ItemPanel = ({
           close();
       }}
       onKeyDown={(event) => {
-        if (phone) keepTabInside(event);
+        // On a phone Tab goes round the panel and the toasts beside it (`phone-cycle.ts`).
+        if (phone) tabRound(event, event.currentTarget);
         if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing)
           return;
         event.preventDefault();

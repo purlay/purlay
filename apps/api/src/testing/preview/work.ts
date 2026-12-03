@@ -5,8 +5,11 @@
  * - *Müşteri kurulumu* from Staged delivery, started on the seed's day: five dated stages, the owner its lead; under *Plan*, two
  *   tasks with sub-tasks (three levels), assigned to members; comments on a task mentioning a member, who answers.
  * - *Mobil uygulama* from Software team: an epic with a task and its sub-tasks, and a bug.
+ * - *Ofis düzeni* from Blank (G1.12): its four statuses in use, and the owner's open items in every group My work draws —
+ *   overdue, today, this week (where the week has a day left), later and with no date (G1.15).
  * - *Orta boy proje* (300 items over three levels), made by SQL as the tests' worlds are (`testing/projects-volume.ts`), the
- *   owner its lead, so a list and a board are seen at a working team's size. Its items were made and finished over the last
+ *   owner its lead, so a list and a board are seen at a working team's size. Its tasks and sub-tasks are in a hand order that is
+ *   not the order they were made in (design §6.28), so Manual order is seen to be one. Its items were made and finished over the last
  *   twelve weeks, a few a day, so the Overview's dashboard reads a portfolio's pace and calendar, not one bulk day (G0b.5).
  *   The 5 000-item project lives in the volume tests' worlds only: in the preview it was one day of 2 345 finishes that every
  *   chart drew as the portfolio's history.
@@ -151,6 +154,39 @@ export const seedWork: PreviewSeeder = async (context) => {
     assigneeId: context.people.get('oliver')?.userId,
   });
 
+  const blank = (await context.expectOk(VIEWER, 'POST', projects, {
+    templateId: 'blank',
+    name: 'Ofis düzeni',
+    locale: 'tr',
+    leadId: owner.userId,
+    dueOn: dayFrom(start, 21),
+  })) as ProjectDetail;
+  const inBlank = { projectId: blank.id, path };
+  const statusAt = (position: number): string | undefined =>
+    blank.statuses.find((status) => status.position === position)?.id;
+  // Days left in the seed's week (Monday to Sunday): "this week" is drawn only while the week has one.
+  const weekLeft = 7 - (((new Date(`${start}T00:00:00Z`).getUTCDay() + 6) % 7) + 1);
+  const mine: readonly (readonly [string, number | null, number])[] = [
+    ['Toplantı odası için perde seç', -3, 1],
+    ['Yazıcı kartuşlarını sipariş et', 0, 0],
+    ...(weekLeft > 0 ? [['Masa yerleşim planını paylaş', Math.min(2, weekLeft), 2] as const] : []),
+    ['Yeni dolapların montajı', 14, 0],
+    ['Bitki bakımı için firma araştır', null, 0],
+  ];
+  for (const [title, due, position] of mine) {
+    await item(context, VIEWER, inBlank, {
+      title,
+      assigneeId: owner.userId,
+      statusId: statusAt(position),
+      ...(due === null ? {} : { dueOn: dayFrom(start, due) }),
+    });
+  }
+  await item(context, 'ayse', inBlank, {
+    title: 'Eski mobilyaların bağışı',
+    assigneeId: context.people.get('ayse')?.userId,
+    statusId: statusAt(3),
+  });
+
   // Its members, not its guests, hold the large projects' items and last changed them, so rows name people, not the owner alone.
   const people = (
     await context.database
@@ -218,5 +254,12 @@ export const seedWork: PreviewSeeder = async (context) => {
               where project_id = ${world.projectId} and completed_at is null`.execute(
       context.database,
     );
+    // A hand order (design §6.28): under each stage and each task, its items in an order a person set, not the one they were
+    // made in. The stages keep the plan's; each key four hexadecimal digits and a digit, so none ends on zero.
+    await sql`update work_items as item set rank = placed.rank
+              from (select id, lpad(to_hex(row_number() over (partition by parent_id
+                                                               order by (number * 37) % 97, number)), 4, '0') || 'V' as rank
+                      from work_items where project_id = ${world.projectId} and parent_id is not null) as placed
+              where item.id = placed.id`.execute(context.database);
   }
 };

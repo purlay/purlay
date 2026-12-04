@@ -571,7 +571,9 @@ test.describe('projects focus', () => {
     await page.goto(made.path);
     await shellReady(page);
     await projectReady(page, name);
-    const options = page.getByRole('main').getByRole('button', { name: 'View options' });
+    const options = page
+      .getByRole('main')
+      .getByRole('button', { name: 'View options', exact: true });
     await expect(options).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(options).toBeVisible();

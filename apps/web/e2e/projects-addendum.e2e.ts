@@ -638,7 +638,7 @@ test('on a phone the bulk bar folds Priority away and More filters opens from th
   await signIn();
   await page.goto(made.path);
   await projectReady(page, made.detail.name);
-  await page.getByRole('main').getByRole('button', { name: 'View options' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'View options', exact: true }).click();
   await page.getByRole('menuitem', { name: 'More filters…' }).click();
   const panel = page.getByRole('dialog', { name: 'More filters' });
   await expect(panel).toBeVisible();

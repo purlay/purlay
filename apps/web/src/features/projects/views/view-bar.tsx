@@ -499,7 +499,7 @@ export const ViewBar = ({
         ref={strip}
         onScroll={edges}
         data-view-tabs=""
-        className="flex min-w-0 items-end gap-0-5 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:px-0-5 max-phone:pt-0-5"
+        className="flex min-w-0 items-end gap-0-5 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-0-5 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-0-5"
       >
         {standard.map(renderTab)}
         {savedTabs.length > 0 && savedShown ? (

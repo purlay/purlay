@@ -195,6 +195,18 @@ const ItemPanel = ({
   const { user } = useSession();
   const { show } = useWorkToast();
   const heading = useRef<HTMLDivElement>(null);
+  // Its neighbours in the view's order, read once the view has drawn (it sets the step), and again as the items change.
+  const [{ previousId, nextId }, setNeighbours] = useState<{
+    readonly previousId: string | null;
+    readonly nextId: string | null;
+  }>({ previousId: null, nextId: null });
+  useEffect(() => {
+    const step = actions.stepItem?.current;
+    setNeighbours({
+      previousId: step?.(itemId, -1) ?? null,
+      nextId: step?.(itemId, 1) ?? null,
+    });
+  }, [actions.stepItem, itemId, work.items]);
   const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -962,6 +974,25 @@ const ItemPanel = ({
             }
           />
         )}
+        {/* The previous and the next item in the view's order, as K and J walk them; disabled at the ends (addendum Q7). */}
+        <WorkIconButton
+          glyph="chevron-up"
+          label={t('projects.panel.prev')}
+          shortcut="K"
+          disabled={previousId === null}
+          onClick={() => {
+            if (previousId !== null) actions.open(previousId);
+          }}
+        />
+        <WorkIconButton
+          glyph="chevron"
+          label={t('projects.panel.next')}
+          shortcut="J"
+          disabled={nextId === null}
+          onClick={() => {
+            if (nextId !== null) actions.open(nextId);
+          }}
+        />
         <WorkIconButton
           glyph="close"
           label={t('projects.panel.close')}

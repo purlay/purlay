@@ -103,6 +103,34 @@ describe('a single key on a project’s screen', () => {
     await leave(world);
   });
 
+  test('the panel’s ↑ and ↓ before Close open the previous and the next item, as K and J do, and stop at the ends (addendum Q7)', async () => {
+    const world = await open({ path: `?item=${id(3)}` });
+    const panel = (): HTMLElement => {
+      const found = document.querySelector<HTMLElement>('[data-item-panel]');
+      if (found === null) throw new Error('no panel');
+      return found;
+    };
+    await person().click(within(panel()).getByRole('button', { name: /^Next item/ }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(4)}`);
+    await person().click(within(panel()).getByRole('button', { name: /^Previous item/ }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(3)}`);
+    // Up to the first line: Previous is disabled there.
+    for (let step = 0; step < 10; step++) {
+      const previous = within(panel()).getByRole<HTMLButtonElement>('button', {
+        name: /^Previous item/,
+      });
+      if (previous.disabled) break;
+      await person().click(previous);
+      await settle();
+    }
+    expect(
+      within(panel()).getByRole<HTMLButtonElement>('button', { name: /^Previous item/ }).disabled,
+    ).toBe(true);
+    await leave(world);
+  });
+
   test('no key fires while typing in a field: the search keeps its c, i and d', async () => {
     const world = await open();
     const search = within(world.main()).getByRole('searchbox');

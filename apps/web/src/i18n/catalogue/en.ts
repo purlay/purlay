@@ -4987,6 +4987,8 @@ export const en = {
   'projects.items.title.lines':
     'That’s {count} lines, and a title is one. Paste the lines one at a time.',
   'projects.toolbar.noFilterMatch': 'No items match these filters.',
+  'projects.panel.prev': 'Previous item',
+  'projects.panel.next': 'Next item',
   ...dashboardEn,
   ...dashboardExportEn,
 } as const satisfies Record<string, Message>;

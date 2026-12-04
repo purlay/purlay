@@ -4924,6 +4924,8 @@ export const tr = {
   'projects.items.title.lines':
     'Bu {count} satır; bir başlık tek satırdır. Satırları tek tek yapıştırın.',
   'projects.toolbar.noFilterMatch': 'Bu filtrelere uyan iş yok.',
+  'projects.panel.prev': 'Önceki iş',
+  'projects.panel.next': 'Sonraki iş',
   ...dashboardTr,
   ...dashboardExportTr,
 } as const satisfies Catalogue;

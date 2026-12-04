@@ -64,6 +64,7 @@ const head = [
       storage_quota_bytes: 'omit',
       storage_used_bytes: 'omit',
       urgent_messages_enabled: 'omit',
+      time_zone: 'omit',
       access_policy_epoch: 'omit',
       purge_started_at: 'omit',
       purged_at: 'omit',

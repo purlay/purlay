@@ -18,6 +18,7 @@ import {
   DeleteWorkspaceRequest,
   SetDeepWorkRequest,
   SetUrgentMessagesRequest,
+  SetWorkspaceTimeZoneRequest,
   type AuditPage,
   UpdateMemberRoleRequest,
   UpdateWorkspaceRequest,
@@ -27,6 +28,7 @@ import {
   type Membership,
   type Workspace,
   type UrgentMessagesSetting,
+  type WorkspaceTimeZoneSetting,
   type WorkspaceDeletion,
   type WorkspaceMember,
   type RetentionSetting,
@@ -46,6 +48,7 @@ import {
   workspaceIn,
 } from '../../modules/workspaces/workspaces';
 import { setUrgentMessages } from '../../modules/workspaces/urgent-messages';
+import { setWorkspaceTimeZone } from '../../modules/workspaces/time-zone';
 import { requireLiveSession } from '../../modules/auth/sessions';
 import { setDeepWork } from '../../modules/workspaces/deep-work';
 import {
@@ -297,6 +300,32 @@ export const updateUrgentMessages = async (
       ],
     ]);
   return { enabled };
+};
+
+/** Sets the zone the workspace's days are read in and refreshes its members' workspace memberships. */
+export const updateWorkspaceTimeZone = async (
+  dependencies: MemberWriteDependencies,
+  request: Request,
+  workspaceId: string,
+  body: unknown,
+): Promise<WorkspaceTimeZoneSetting> => {
+  const { database, clock, bus, log = NO_LOG } = dependencies;
+  const { userId, sessionId } = await requireSession(dependencies.auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  const { timeZone } = validated(SetWorkspaceTimeZoneRequest, body);
+  const change = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    return await setWorkspaceTimeZone(transaction, clock, context, timeZone);
+  });
+  if (change.memberIds.length > 0)
+    await publishAfterCommit(log, [
+      [
+        publication('WORKSPACE_UPDATED', () =>
+          publishWorkspaceUpdated(bus, clock, change.memberIds, workspaceId),
+        ),
+      ],
+    ]);
+  return { timeZone: change.timeZone };
 };
 
 /** `PATCH /api/workspaces/:workspaceId/members/:userId` — a member's new role (§7.4, I-2). */

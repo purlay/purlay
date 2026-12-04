@@ -367,6 +367,7 @@ describe('integration: upgrading from the previous release', () => {
         '0136_push_repeat_source',
         '0137_validate_push_repeat_source',
         '0138_projects_absorb_issues',
+        '0139_workspace_time_zone',
         'chat/0001_message_attachments',
         'chat/0002_scheduled_messages',
         'chat/0003_message_reminders',
@@ -924,6 +925,7 @@ describe('integration: APNs joins the durable push queue', () => {
         '0136_push_repeat_source',
         '0137_validate_push_repeat_source',
         '0138_projects_absorb_issues',
+        '0139_workspace_time_zone',
       ]);
       expect(await heap()).toBe(originalHeap);
       const deliveries = async (): Promise<
@@ -1143,6 +1145,7 @@ describe('integration — server legal addresses on upgrade', () => {
           '0136_push_repeat_source',
           '0137_validate_push_repeat_source',
           '0138_projects_absorb_issues',
+          '0139_workspace_time_zone',
         ]);
         expect(await preferences()).toEqual({ ...older, privacy_url: null, terms_url: null });
       } finally {
@@ -1307,6 +1310,7 @@ describe('integration: the core forgets the id issues', () => {
         expect(upgraded.error).toBeUndefined();
         expect(upgraded.results?.map(({ migrationName }) => migrationName)).toEqual([
           '0138_projects_absorb_issues',
+          '0139_workspace_time_zone',
         ]);
 
         const rows = async (query: string): Promise<unknown[]> =>

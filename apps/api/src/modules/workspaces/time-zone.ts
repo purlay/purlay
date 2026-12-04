@@ -1,0 +1,86 @@
+/**
+ * The zone a workspace's days are read in (D-375, amended 2026-12-04): an owner's or an admin's setting, an IANA name the
+ * runtime knows and stored as it spells it, or none. What reads it reads it through `zoneOfDays`, so an unset zone falls back
+ * the same way everywhere.
+ */
+import type { Transaction } from '@purlay/db';
+import { canonicalTimeZone } from '@purlay/types';
+import type { Clock } from '../../platform/clock';
+import { AppError } from '../../platform/errors';
+import {
+  requireWorkspaceMembership,
+  workspaceNotFound,
+  type WorkspaceContext,
+} from '../../platform/tenancy';
+import { recordAudit } from '../audit/audit';
+
+const managersOnly = (): AppError =>
+  new AppError({
+    code: 'FORBIDDEN',
+    message: 'Only an owner or admin can change the workspace time zone.',
+  });
+
+const unknownZone = (): AppError =>
+  new AppError({
+    code: 'VALIDATION_FAILED',
+    message: 'That time zone is not one we know.',
+    details: { fields: { timeZone: 'is not a known time zone' } },
+  });
+
+/** What a change of the zone did: the zone as saved, and the members to tell, nobody when it was already that one. */
+export interface TimeZoneChange {
+  readonly timeZone: string | null;
+  readonly memberIds: readonly string[];
+}
+
+export const setWorkspaceTimeZone = async (
+  transaction: Transaction,
+  clock: Clock,
+  context: WorkspaceContext,
+  requested: string | null,
+): Promise<TimeZoneChange> => {
+  if (context.role === 'member') throw managersOnly();
+  const zone = requested === null ? null : canonicalTimeZone(requested.trim());
+  if (requested !== null && zone === null) throw unknownZone();
+  // The workspace's row first, as every writer that holds several rows takes it (role changes, projects' `lock-order.ts`
+  // level 1), so two changes take turns and the trail's "from" is the zone the change replaced.
+  const workspace = await transaction
+    .selectFrom('workspaces')
+    .select('time_zone')
+    .where('id', '=', context.workspaceId)
+    .where('deleted_at', 'is', null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (workspace === undefined) throw workspaceNotFound();
+  const current = await requireWorkspaceMembership(
+    transaction,
+    context.userId,
+    context.workspaceId,
+  );
+  if (current.role === 'member') throw managersOnly();
+  if (workspace.time_zone === zone) return { timeZone: zone, memberIds: [] };
+
+  await transaction
+    .updateTable('workspaces')
+    .set({ time_zone: zone, updated_at: clock.now() })
+    .where('id', '=', context.workspaceId)
+    .execute();
+  await recordAudit(transaction, clock, {
+    workspaceId: context.workspaceId,
+    actorUserId: context.userId,
+    action: 'workspace.time_zone_changed',
+    targetType: 'workspace',
+    targetId: context.workspaceId,
+    // A side left out is no zone: set from none, or cleared.
+    metadata: {
+      ...(workspace.time_zone === null ? {} : { from: workspace.time_zone }),
+      ...(zone === null ? {} : { to: zone }),
+    },
+  });
+  const members = await transaction
+    .selectFrom('workspace_members')
+    .select('user_id')
+    .where('workspace_id', '=', context.workspaceId)
+    .execute();
+  return { timeZone: zone, memberIds: members.map((member) => member.user_id) };
+};

@@ -31,6 +31,8 @@ have it.
 
 - **Sign-in** — a forgotten password is reset by a link mailed to the account's address: it works once for thirty minutes, ends every session of the account, leaves two-step verification on, and opens no session; the server's `admin:reset-password` stays the way back where no mail can be sent (D-363)
 
+- **Workspaces** — an owner or admin sets the workspace's time zone in Settings → General: the day a project's change is recorded on and a finish is counted late by, the same in the log, on screen and in exports; left unset, a project's lead's zone, then UTC, decides as before (D-375)
+
 ### Changed
 
 - **Operations** — upgrading from a release that ran issues needs a backup first, and every old node stopped before the new one migrates: the issues table becomes projects' in place, and only the backup goes back; `scripts/deploy.sh` stops the old scheduler itself, and Dockhand's per-container schedule must be off for that update (D-364)

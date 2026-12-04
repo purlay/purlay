@@ -15,7 +15,12 @@
  *   so nothing has to run at the instant and no reader sees a stale line.
  */
 import type { Executor, Transaction } from '@purlay/db';
-import { STATUS_UNTIL_MAX_DAYS, type Profile, type UpdateProfileRequest } from '@purlay/types';
+import {
+  STATUS_UNTIL_MAX_DAYS,
+  canonicalTimeZone,
+  type Profile,
+  type UpdateProfileRequest,
+} from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { requireEndAhead } from '../../platform/ends-ahead';
 import { AppError } from '../../platform/errors';
@@ -98,22 +103,6 @@ const statusLine = (
   };
 };
 
-/**
- * The zone's own name, as the runtime spells it — `europe/istanbul` is `Europe/Istanbul` — or null
- * for a zone it cannot format in. Stored spelled so, every reader gets the one name, and an offset
- * typed as a zone (`+05`) is not a zone.
- */
-const canonicalZone = (zone: string): string | null => {
-  let resolved: string;
-  try {
-    resolved = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
-  } catch (error) {
-    if (error instanceof RangeError) return null;
-    throw error;
-  }
-  return resolved.includes('/') || resolved === 'UTC' ? resolved : null;
-};
-
 /** A field's words as stored: trimmed, and nothing for words that trim to nothing. */
 const stored = (value: string | null): string | null => {
   if (value === null) return null;
@@ -136,7 +125,7 @@ export const updateProfile = async (
 ): Promise<ProfileChange> => {
   const line = statusLine(clock, input);
   const now = clock.now();
-  const zone = input.timeZone == null ? input.timeZone : canonicalZone(input.timeZone);
+  const zone = input.timeZone == null ? input.timeZone : canonicalTimeZone(input.timeZone);
   if (zone === null && input.timeZone != null) {
     throw new AppError({
       code: 'VALIDATION_FAILED',

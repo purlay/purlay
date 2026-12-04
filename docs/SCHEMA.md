@@ -961,6 +961,8 @@ CREATE TABLE workspaces (
     -- Monotonic retained marker: deleting a policy row cannot make a previously governed workspace implicit off (D-310).
     access_policy_epoch BIGINT NOT NULL DEFAULT 0,
     urgent_messages_enabled BOOLEAN NOT NULL DEFAULT TRUE,  -- new Urgent sends (D-337)
+    -- The zone its days are read in, an IANA name an owner or admin set (0139, D-375); NULL: the project lead's, then UTC.
+    time_zone   VARCHAR(64) CONSTRAINT workspaces_time_zone_named CHECK (time_zone IS NULL OR btrim(time_zone) <> ''),
 
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -4939,6 +4941,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0136_push_repeat_source.sql  push_intents.repeat_notification_id and a slot check for repeat delivery (D-358)
 0137_validate_push_repeat_source.sql  validates the repeat source check after releasing the column-add lock (D-358)
 0138_projects_absorb_issues.sql  the stored id issues becomes projects in grants, suspensions, guests' modules, undelivered facts, notices, push intents and budgets, and the quota kind `projects:items`; history and GitHub's issues untouched  (D-364)
+0139_workspace_time_zone.sql  workspaces.time_zone: the zone the workspace's days are read in, NULL until an owner or admin sets it  (D-375)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

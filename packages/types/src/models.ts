@@ -201,6 +201,11 @@ export const Membership = Type.Object({
   role: UserRole,
   /** An older server omits this and allows urgent messages. */
   urgentMessagesEnabled: Type.Optional(Type.Boolean()),
+  /**
+   * The zone the workspace's days are read in, as an owner or admin set it (D-375), or null when unset; read with `zoneOfDays`.
+   * An older server omits this.
+   */
+  timeZone: Type.Optional(Type.Union([Type.String({ maxLength: 64 }), Type.Null()])),
   /** Workspace-scoped delegation only. An older server omits this and grants no custom actions. */
   workspaceCapabilities: Type.Optional(
     Type.Array(WorkspaceAccessAction, { maxItems: 3, uniqueItems: true }),

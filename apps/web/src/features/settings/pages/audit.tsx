@@ -341,6 +341,13 @@ export const AuditPage = (): React.JSX.Element => {
           return t('audit.action.workspace.urgent_messages_disabled', { actor });
         return t('audit.action.workspace.urgent_messages_changed', { actor });
       }
+      case 'workspace.time_zone_changed': {
+        // A side left out is no zone: the change set one, or cleared it.
+        const to = entry.metadata['to'];
+        return to === undefined
+          ? t('audit.action.workspace.time_zone_cleared', { actor })
+          : t('audit.action.workspace.time_zone_set', { actor, to });
+      }
       case 'retention.changed':
         return t('audit.action.retention.changed', {
           actor,

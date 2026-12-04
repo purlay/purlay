@@ -26,6 +26,8 @@ const head = [
       retention_days: 'export',
       storage_quota_bytes: 'export',
       storage_used_bytes: 'export',
+      // The zone its days are read in, as an owner or admin set it: the workspace's own setting, as its retention.
+      time_zone: 'export',
       // Workspace policy for future delivery, managed in settings.
       urgent_messages_enabled: 'omit',
       // The deletion's job (D-242): null in every workspace that can still be exported.

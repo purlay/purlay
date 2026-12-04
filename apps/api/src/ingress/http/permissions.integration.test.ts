@@ -410,6 +410,10 @@ const ACTIONS: Readonly<Record<string, (world: World, as: SignedInUser) => Promi
     await call(world, 'PUT', `/api/workspaces/${world.workspaceId}/urgent-messages`, as, {
       enabled: false,
     }),
+  'set the workspace time zone': async (world, as) =>
+    await call(world, 'PUT', `/api/workspaces/${world.workspaceId}/time-zone`, as, {
+      timeZone: 'Europe/Istanbul',
+    }),
   'read how long the history is kept': async (world, as) =>
     await call(world, 'GET', `/api/workspaces/${world.workspaceId}/retention`, as),
   'set how long the history is kept': async (world, as) =>

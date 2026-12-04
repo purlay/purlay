@@ -11,6 +11,7 @@ import {
   WorkspaceGuestPage,
   UpdatedGuestAccess,
   UrgentMessagesSetting,
+  WorkspaceTimeZoneSetting,
   type WorkspaceGuestQuery,
   type UpdateGuestAccessRequest,
   type ConvertGuestRequest,
@@ -34,6 +35,11 @@ export interface WorkspacesApi {
     workspaceId: string,
     enabled: boolean,
   ) => Promise<UrgentMessagesSetting>;
+  /** The zone the workspace's days are read in (D-375), an owner's or an admin's; `null` clears it. */
+  readonly setWorkspaceTimeZone: (
+    workspaceId: string,
+    timeZone: string | null,
+  ) => Promise<WorkspaceTimeZoneSetting>;
   readonly members: (workspaceId: string, signal?: AbortSignal) => Promise<WorkspaceMemberList>;
   readonly guests: (
     workspaceId: string,
@@ -95,6 +101,13 @@ export const createWorkspacesApi = (http: Http): WorkspacesApi => ({
       `/api/workspaces/${at(workspaceId)}/urgent-messages`,
       UrgentMessagesSetting,
       options({ body: { enabled } }),
+    ),
+  setWorkspaceTimeZone: (workspaceId, timeZone) =>
+    http.request(
+      'PUT',
+      `/api/workspaces/${at(workspaceId)}/time-zone`,
+      WorkspaceTimeZoneSetting,
+      options({ body: { timeZone } }),
     ),
   members: (workspaceId, signal) =>
     http.request(

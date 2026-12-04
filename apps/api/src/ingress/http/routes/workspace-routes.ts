@@ -19,6 +19,7 @@ import {
   readWorkspace,
   updateWorkspace,
   updateUrgentMessages,
+  updateWorkspaceTimeZone,
   readRetentionSetting,
   readStorageUsage,
   updateRetentionSetting,
@@ -86,6 +87,11 @@ export const workspaceRoutes = (
       '/api/workspaces/:workspaceId/urgent-messages',
       async ({ request, params, body }) =>
         await updateUrgentMessages(sending, request, params.workspaceId, body),
+    )
+    .put(
+      '/api/workspaces/:workspaceId/time-zone',
+      async ({ request, params, body }) =>
+        await updateWorkspaceTimeZone(sending, request, params.workspaceId, body),
     )
     .get(
       '/api/workspaces/:workspaceId/members',

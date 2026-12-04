@@ -277,6 +277,23 @@ describe('the endpoints', () => {
     ).toBe('MALFORMED');
   });
 
+  test('sets or clears the workspace time zone and validates the saved result', async () => {
+    for (const timeZone of ['Europe/Istanbul', null]) {
+      const saved = harness({ timeZone });
+      expect(await saved.api.setWorkspaceTimeZone(ID, timeZone)).toEqual({ timeZone });
+      expect(saved.calls).toEqual([
+        { method: 'PUT', url: `/api/workspaces/${ID}/time-zone`, body: { timeZone } },
+      ]);
+    }
+    const malformed = harness({ timeZone: 3 });
+    expect(
+      await malformed.api.setWorkspaceTimeZone(ID, 'UTC').then(
+        () => 'accepted',
+        (error: unknown) => (error instanceof ApiError ? error.code : 'unexpected'),
+      ),
+    ).toBe('MALFORMED');
+  });
+
   test('guest paging and access edits use scoped paths and validate accepted receipts', async () => {
     const guest = {
       user,

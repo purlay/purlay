@@ -1239,6 +1239,7 @@ export const tr = {
   'audit.action.identity.unlinked': '{actor} şirket hesabının bağlantısını kaldırdı',
   'audit.kind.workspace.renamed': 'Çalışma alanının adı değişti',
   'audit.kind.workspace.urgent_messages_changed': 'Acil mesaj teslimi değişti',
+  'audit.kind.workspace.time_zone_changed': 'Çalışma alanı saat dilimi değişti',
   'audit.kind.retention.changed': 'Saklama süresi değişti',
   'audit.kind.account.erased': 'Hesap silindi',
   'audit.kind.content.erased': 'Yazılanlar istek üzerine silindi',
@@ -1344,6 +1345,8 @@ export const tr = {
   'audit.action.workspace.urgent_messages_changed': '{actor} acil mesaj teslimini değiştirdi',
   'audit.action.workspace.urgent_messages_enabled': '{actor} acil mesajlara izin verdi',
   'audit.action.workspace.urgent_messages_disabled': '{actor} acil mesajları kapattı',
+  'audit.action.workspace.time_zone_set': '{actor} çalışma alanının saat dilimini {to} yaptı',
+  'audit.action.workspace.time_zone_cleared': '{actor} çalışma alanının saat dilimini kaldırdı',
   'audit.action.retention.changed': '{actor} geçmişin saklanma süresini {from} yerine {to} yaptı',
   'audit.workspaceWindow': 'çalışma alanının süresi',
   'audit.action.channel.retention_changed':
@@ -3788,6 +3791,15 @@ export const tr = {
   'settings.general.title': 'Genel',
   'settings.general.description': 'Çalışma alanının adı ve adresi.',
   'settings.general.workspace': 'Çalışma alanı',
+  'settings.timeZone.title': 'Saat dilimi',
+  'settings.timeZone.label': 'Çalışma alanı saat dilimi',
+  'settings.timeZone.hint':
+    'Bir projedeki değişikliklerin hangi güne yazılacağını ve bir bitişin kaç gün geç sayılacağını belirler. Boş bırakılırsa her proje liderinin saat dilimini, o da yoksa UTC’yi kullanır.',
+  'settings.timeZone.unset': 'Ayarlanmadı',
+  'settings.timeZone.here': 'Bu cihazın dilimi',
+  'settings.timeZone.save': 'Saat dilimini kaydet',
+  'settings.timeZone.invalid': 'Bu saat dilimini tanımıyoruz.',
+  'settings.timeZone.failed': 'Saat dilimi değiştirilemedi.',
   'settings.general.urgentMessages.title': 'Mesaj teslimi',
   'settings.general.urgentMessages.allow': 'Acil mesajlara izin ver',
   'settings.general.urgentMessages.hint':

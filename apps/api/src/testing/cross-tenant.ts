@@ -462,6 +462,11 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     body: () => ({ enabled: false }),
     visibility: { kind: 'none', reason: 'a workspace setting independent of any channel' },
   },
+  'PUT /api/workspaces/:workspaceId/time-zone': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ timeZone: 'Europe/Istanbul' }),
+    visibility: { kind: 'none', reason: 'a workspace setting independent of any channel' },
+  },
   'POST /api/workspaces/:workspaceId/exports': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: {

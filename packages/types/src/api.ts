@@ -195,6 +195,20 @@ export const SetUrgentMessagesRequest = FromClient({ enabled: Type.Boolean() });
 export type SetUrgentMessagesRequest = Static<typeof SetUrgentMessagesRequest>;
 
 /**
+ * `PUT /api/workspaces/:workspaceId/time-zone` — an owner or admin sets the zone the workspace's days are read in (D-375): the day
+ * a project's change is recorded on and a finish is late by. An IANA name the server's runtime knows, answered as the runtime
+ * spells it; `null` clears it, and the days fall back to the project lead's profile zone, then UTC (`zoneOfDays`).
+ */
+export const WorkspaceTimeZoneSetting = Type.Object({
+  timeZone: Type.Union([Type.String({ minLength: 1, maxLength: 64 }), Type.Null()]),
+});
+export type WorkspaceTimeZoneSetting = Static<typeof WorkspaceTimeZoneSetting>;
+export const SetWorkspaceTimeZoneRequest = FromClient({
+  timeZone: Type.Union([Type.String({ minLength: 1, maxLength: 64 }), Type.Null()]),
+});
+export type SetWorkspaceTimeZoneRequest = Static<typeof SetWorkspaceTimeZoneRequest>;
+
+/**
  * How long a workspace whose deletion was asked for waits before its content is erased (D-242): any owner
  * can take it back until then. A week, so an owner away for a few days, or a deletion nobody else agreed
  * to, is still in time — and short enough that a team that meant it is not kept waiting for the erasure.
@@ -917,6 +931,7 @@ export const AUDIT_ACTIONS = [
   'message.removed_by_moderator',
   'workspace.renamed',
   'workspace.urgent_messages_changed',
+  'workspace.time_zone_changed',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',
@@ -1029,6 +1044,7 @@ export const CORE_AUDIT_ACTIONS = [
   'invitation.revoked',
   'workspace.renamed',
   'workspace.urgent_messages_changed',
+  'workspace.time_zone_changed',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',

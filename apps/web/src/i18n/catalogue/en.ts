@@ -1231,6 +1231,7 @@ export const en = {
   'audit.action.identity.unlinked': '{actor} unlinked their company identity',
   'audit.kind.workspace.renamed': 'Workspace renamed',
   'audit.kind.workspace.urgent_messages_changed': 'Urgent message delivery changed',
+  'audit.kind.workspace.time_zone_changed': 'Workspace time zone changed',
   'audit.kind.retention.changed': 'History window changed',
   'audit.kind.account.erased': 'Account erased',
   'audit.kind.content.erased': 'Writing erased on request',
@@ -1330,6 +1331,8 @@ export const en = {
   'audit.action.workspace.urgent_messages_changed': '{actor} changed urgent message delivery',
   'audit.action.workspace.urgent_messages_enabled': '{actor} allowed urgent messages',
   'audit.action.workspace.urgent_messages_disabled': '{actor} turned off urgent messages',
+  'audit.action.workspace.time_zone_set': '{actor} set the workspace time zone to {to}',
+  'audit.action.workspace.time_zone_cleared': '{actor} cleared the workspace time zone',
   'audit.action.retention.changed': '{actor} changed how long history is kept from {from} to {to}',
   'audit.workspaceWindow': 'the workspace’s window',
   'audit.action.channel.retention_changed':
@@ -3861,6 +3864,15 @@ export const en = {
   'settings.general.title': 'General',
   'settings.general.description': 'The workspace’s name and address.',
   'settings.general.workspace': 'Workspace',
+  'settings.timeZone.title': 'Time zone',
+  'settings.timeZone.label': 'Workspace time zone',
+  'settings.timeZone.hint':
+    'The day a project’s changes are recorded on, and a finish is counted late by. Left empty, each project uses its lead’s time zone, else UTC.',
+  'settings.timeZone.unset': 'Not set',
+  'settings.timeZone.here': 'Use this device’s zone',
+  'settings.timeZone.save': 'Save time zone',
+  'settings.timeZone.invalid': 'That is not a time zone we know.',
+  'settings.timeZone.failed': 'Could not change the time zone.',
   'settings.general.urgentMessages.title': 'Message delivery',
   'settings.general.urgentMessages.allow': 'Allow urgent messages',
   'settings.general.urgentMessages.hint':

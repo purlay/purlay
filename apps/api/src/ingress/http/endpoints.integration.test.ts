@@ -181,6 +181,15 @@ const STEPS: readonly Step[] = [
     status: 200,
   },
   {
+    id: 'setWorkspaceTimeZone',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { timeZone: 'Europe/Istanbul' },
+    }),
+    status: 200,
+  },
+
+  {
     id: 'listWorkspaceMembers',
     spec: (c) => ({ params: { workspaceId: c.workspaceId } }),
     status: 200,

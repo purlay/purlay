@@ -319,6 +319,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   signOut: unexpected('signOut'),
   renameWorkspace: unexpected('renameWorkspace'),
   setUrgentMessages: unexpected('setUrgentMessages'),
+  setWorkspaceTimeZone: unexpected('setWorkspaceTimeZone'),
   signOutEverywhere: unexpected('signOutEverywhere'),
   pushKey: unexpected('pushKey'),
   subscribePush: unexpected('subscribePush'),

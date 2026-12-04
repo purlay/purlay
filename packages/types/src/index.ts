@@ -43,6 +43,7 @@ export * from './projects-health';
 export * from './projects-keys';
 export * from './projects-rank';
 export * from './projects-tree';
+export * from './time-zone';
 export * from './find';
 export * from './releases';
 export * from './server-administration';

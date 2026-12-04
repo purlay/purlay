@@ -145,6 +145,10 @@ export const PERMISSIONS: Readonly<Record<string, PermissionCase>> = {
     endpoint: 'PUT /api/workspaces/:workspaceId/urgent-messages',
     allowed: { owner: true, admin: true, member: false },
   },
+  'set the workspace time zone': {
+    endpoint: 'PUT /api/workspaces/:workspaceId/time-zone',
+    allowed: { owner: true, admin: true, member: false },
+  },
   'read how long the history is kept': {
     endpoint: 'GET /api/workspaces/:workspaceId/retention',
     allowed: { owner: true, admin: false, member: false },

@@ -1046,7 +1046,7 @@ telling the inbox and appearing in the find; every item is a defect or a gap of 
 the typed lifecycle decision per table (#990), the core-enum guard (#994), the member-of-two-workspaces list check
 (#988), its non-vacuous form (#1010), the purge coverage (#1009), the set-keyed enum allowance (#1007) and the row-level
 lifecycle proof for `deleted` and `window` decisions (#1011) are merged, and every `anonymised` lifecycle decision is
-probed (all 41; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
+probed (all 42; the allow-list of unprobed tables is empty and capped at 0). A statement that reads a table by columns
 no index starts with is held too (`query-columns.integration.test.ts`, seven reasoned exceptions, capped at 7), but
 only as far as a source scan sees: a `where` or `orderBy` with a literal column on a chain it can follow to its table.
 For an upsert’s guard it also reads the unique target columns of that same `onConflict` callback: a
@@ -1189,7 +1189,9 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   nobody whose access no longer reaches projects. A retitle, a move between open statuses, an unassignment, an assignment to
   oneself and an item with nobody tell nobody; finishing or reopening an item tells its followers. An item's comments and its
   followers are tables of the module's own (`projects/0009`): a member who leaves, or is erased, stops following; their comments
-  stay; both are purged and exported, the person's own in their export.
+  stay; both are purged and exported, the person's own in their export. A sixth kind, `work_item_unblocked` (D-378), is an inbox
+  line for the assignee and followers of an item whose last open blocker finished or went, the actor never; links between items
+  (`projects/0024`) are the work's, anonymised under an erased maker, exported with the workspace and purged.
 - **Facts.** Projects consumes the core's `core.member-left` (`facts.ts`, D-355): a person who stops being a member is taken off the
   workspace's open work items, each on the trail as `work_item.assigned` with no actor, unless they may be given an item again by the time
   it is delivered; a finished item keeps its assignee. Its `outbox:consume` worker delivers it. It publishes `projects.item-status-changed`

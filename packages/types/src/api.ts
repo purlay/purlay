@@ -1030,6 +1030,17 @@ export const AUDIT_ACTIONS = [
   'saved_view.updated',
   'saved_view.shared',
   'saved_view.deleted',
+  /**
+   * A link between two items made or removed (plan G2): the target is one end, `linkId` the link, `other` the other end's id, `kind` the link's
+   * (`blocks`, `relates`) and `role` which end the target is (`source`, `target`).
+   */
+  'work_item.link_added',
+  'work_item.link_removed',
+  /**
+   * An item finished over an open blocker by the lead's word (plan G2, design §6.12): `blockers`, the open blockers' ids joined
+   * by `,`, and `comment`, the id of the reason posted on the item.
+   */
+  'work_item.block_overridden',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -1153,6 +1164,9 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'saved_view.updated',
   'saved_view.shared',
   'saved_view.deleted',
+  'work_item.link_added',
+  'work_item.link_removed',
+  'work_item.block_overridden',
 ] as const satisfies readonly AuditAction[];
 
 export const PROJECTS_HISTORICAL_AUDIT_ACTIONS = [

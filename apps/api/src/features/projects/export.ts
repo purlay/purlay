@@ -1,6 +1,6 @@
 /**
  * What projects puts in a workspace's export (D-140, D-250, D-364): every project of the workspace with its types and
- * statuses, every work item, the projects' recorded changes (D-375), their shared views (D-377), and the workspace's own templates, whole — they are the team's, so nothing of them is a
+ * statuses, every work item and the links between them (plan G2), the projects' recorded changes (D-375), their shared views (D-377), and the workspace's own templates, whole — they are the team's, so nothing of them is a
  * person's own state to leave out. The people they name (who made or last changed an item, who made a project, who it was given to, who leads
  * it, who saved a template) are named in the export's people, so a reader can say who each one is.
  */
@@ -125,6 +125,20 @@ const tables = [
     },
     (scope) => ({ ...inWorkspace(scope), order: 'item_id, user_id' }),
   ),
+  // The links between items, blocking or related (plan G2): the work's, as its items are.
+  tableExport(
+    'work_item_links',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      kind: 'export',
+      source_id: 'export',
+      target_id: 'export',
+      created_by: 'export',
+      created_at: 'export',
+    },
+    inWorkspace,
+  ),
   tableExport(
     'project_events',
     {
@@ -194,9 +208,9 @@ const OWN_SET = [
 export const projectsExport = {
   id: 'projects',
   tables,
-  // The log (`projects/0019`) and the saved views (`projects/0023`) are asked after too, so a database before them exports the
-  // rest and leaves them out.
-  ownSet: [...OWN_SET, 'project_events', 'project_saved_views'],
+  // The log (`projects/0019`), the saved views (`projects/0023`) and the links (`projects/0024`) are asked after too, so a
+  // database before them exports the rest and leaves them out.
+  ownSet: [...OWN_SET, 'project_events', 'project_saved_views', 'work_item_links'],
   people: (scope: Scope): RawBuilder<unknown>[] =>
     OWN_SET.some((table) => scope.absent?.includes(table) === true)
       ? []
@@ -221,6 +235,9 @@ export const projectsExport = {
                   value: SHARED,
                 }),
               ]),
+          ...(scope.absent?.includes('work_item_links') === true
+            ? []
+            : [namedInWorkspace('work_item_links', 'created_by', scope)]),
         ],
   excluded: {
     project_events_since: 'one row, when recording began: no workspace’s',

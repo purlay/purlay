@@ -220,7 +220,7 @@ const projectDelete: Writer = async (people, round) =>
 
 const stageDeleteOf = async (people: People, stageId: string): Promise<string> =>
   await asOwner(people, 'deleted', async (transaction, context) => {
-    await deleteWorkItem(transaction, clock, context, permissions, stageId);
+    await deleteWorkItem(transaction, clock, context, permissions, stageId, noInbox);
   });
 
 const stageDelete: Writer = async (people, round) => await stageDeleteOf(people, round.stageId);

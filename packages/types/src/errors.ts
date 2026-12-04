@@ -163,6 +163,18 @@ export const ErrorCode = Type.Union([
   Type.Literal('SAVED_VIEW_NAME_TAKEN'),
   /** A view changed against an older reading of it (`expectedUpdatedAt`), or an order that is not the part as it stands (D-377). */
   Type.Literal('SAVED_VIEW_CHANGED'),
+  /** A link between items that is not there, or not in this workspace (plan G2). */
+  Type.Literal('LINK_NOT_FOUND'),
+  /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
+  Type.Literal('LINK_EXISTS'),
+  /** The link would close a cycle in the wait graph; `details.path` names the items round it (plan G2, design §6.12). */
+  Type.Literal('LINK_CYCLE'),
+  /** The wait graph is too large to check a link against; some links are removed first (plan G2, design §6.12). */
+  Type.Literal('WAIT_GRAPH_TOO_LARGE'),
+  /** An item, or the workspace, already has as many links as it may (plan G2). */
+  Type.Literal('LINKS_LIMIT'),
+  /** An item finishes while something that blocks it is open; `details.blockers` names them (plan G2, design §6.12). */
+  Type.Literal('BLOCKED_BY_OPEN_ITEM'),
   /** An item already holds as many comments as it may (D-366). */
   Type.Literal('COMMENTS_LIMIT'),
   /** An item already has as many followers as it may (D-366). */
@@ -434,6 +446,12 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   SAVED_VIEWS_LIMIT: 409,
   SAVED_VIEW_NAME_TAKEN: 409,
   SAVED_VIEW_CHANGED: 409,
+  LINK_NOT_FOUND: 404,
+  LINK_EXISTS: 409,
+  LINK_CYCLE: 409,
+  WAIT_GRAPH_TOO_LARGE: 409,
+  LINKS_LIMIT: 409,
+  BLOCKED_BY_OPEN_ITEM: 409,
   COMMENTS_LIMIT: 409,
   FOLLOWERS_LIMIT: 409,
   THREAD_NOT_RESOLVABLE: 409,
@@ -637,6 +655,49 @@ export const ContainerDoneDetails = Type.Object({
 });
 export type ContainerDoneDetails = Static<typeof ContainerDoneDetails>;
 
+/** An item a refusal names (plan G2): by its key (`null` in no project) and title. */
+const RefusalItem = Type.Object({
+  id: Uuid,
+  key: Type.Union([Type.String(), Type.Null()]),
+  title: Type.String(),
+});
+
+/** The link two items already have, in either direction and of either kind (`409 LINK_EXISTS`, plan G2). */
+export const LinkExistsDetails = Type.Object({
+  link: Type.Object({
+    id: Uuid,
+    kind: Type.Union([Type.Literal('blocks'), Type.Literal('relates')]),
+    sourceId: Uuid,
+    targetId: Uuid,
+  }),
+});
+export type LinkExistsDetails = Static<typeof LinkExistsDetails>;
+
+/**
+ * The items round the cycle a link would close (`409 LINK_CYCLE`, design §6.12): from the link's target, through what it waits
+ * on, to the link's source; at most `LINK_CYCLE_PATH_MAX`.
+ */
+export const LinkCycleDetails = Type.Object({ path: Type.Array(RefusalItem) });
+export type LinkCycleDetails = Static<typeof LinkCycleDetails>;
+
+/**
+ * What blocks an item that was to finish (`409 BLOCKED_BY_OPEN_ITEM`, design §6.12): the first `BLOCKERS_NAMED_MAX` open
+ * blockers by due date with their project and whether it is archived, how many there are in all, and whether the caller may
+ * finish it anyway with a reason (`override`): its project's lead, or whoever holds `projects.override-block`.
+ */
+export const BlockedByOpenItemDetails = Type.Object({
+  blockers: Type.Array(
+    Type.Object({
+      ...RefusalItem.properties,
+      projectId: Type.Union([Uuid, Type.Null()]),
+      archived: Type.Boolean(),
+    }),
+  ),
+  count: Type.Integer({ minimum: 1 }),
+  mayOverride: Type.Boolean(),
+});
+export type BlockedByOpenItemDetails = Static<typeof BlockedByOpenItemDetails>;
+
 export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
@@ -700,6 +761,21 @@ export const AppErrorBody = Type.Union([
     details: ContainerDoneDetails,
   }),
   Type.Object({
+    code: Type.Literal('LINK_EXISTS'),
+    message: Type.String(),
+    details: LinkExistsDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('LINK_CYCLE'),
+    message: Type.String(),
+    details: LinkCycleDetails,
+  }),
+  Type.Object({
+    code: Type.Literal('BLOCKED_BY_OPEN_ITEM'),
+    message: Type.String(),
+    details: BlockedByOpenItemDetails,
+  }),
+  Type.Object({
     // Derived, so the codes are listed once. A new code lands here automatically
     // rather than in a second list somebody has to remember to update.
     code: Type.Exclude(
@@ -717,6 +793,9 @@ export const AppErrorBody = Type.Union([
         Type.Literal('STAGE_HAS_OPEN_ITEMS'),
         Type.Literal('DEPTH_LIMIT'),
         Type.Literal('CONTAINER_DONE'),
+        Type.Literal('LINK_EXISTS'),
+        Type.Literal('LINK_CYCLE'),
+        Type.Literal('BLOCKED_BY_OPEN_ITEM'),
       ]),
     ),
     message: Type.String(),

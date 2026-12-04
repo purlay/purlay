@@ -96,6 +96,10 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly commentId?: string;
   /** A view of the project shared with it: what changing, sharing, ordering and deleting one act on (D-377). */
   readonly viewId?: string;
+  /** An item in the project, which the work item is not yet linked to: what a link's make names (plan G2). */
+  readonly placedItemId?: string;
+  /** A link from the work item to another: what removing one acts on (plan G2). */
+  readonly linkId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -137,6 +141,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'commentId') return ids.commentId ?? crypto.randomUUID();
     // A saved view of the project (D-377); a crossing made of ids that never existed names a fresh one.
     if (name === 'viewId') return ids.viewId ?? crypto.randomUUID();
+    // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
+    if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
     if (name === 'deliveryId') return ids.deliveryId;
     if (name === 'webhookId') return ids.webhookId;
@@ -183,6 +189,7 @@ type Visibility =
  */
 export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   readonly viewId?: string;
+  readonly placedItemId?: string;
   readonly projectTypeId?: string;
   readonly projectToDoId?: string;
   readonly projectDoneId?: string;
@@ -918,6 +925,23 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   'DELETE /api/workspaces/:workspaceId/work-item-comments/:commentId': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own comment; no channel is named' },
+  },
+  // Links between items (plan G2). The owner's make links the work item to the project's, which nothing linked yet.
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/links': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the workspace’s own item’s links; no channel is named' },
+  },
+  'POST /api/workspaces/:workspaceId/work-items/:itemId/links': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({
+      kind: 'relates',
+      otherId: owner.placedItemId ?? crypto.randomUUID(),
+    }),
+    visibility: { kind: 'none', reason: 'the workspace’s own items; no channel is named' },
+  },
+  'DELETE /api/workspaces/:workspaceId/work-item-links/:linkId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: { kind: 'none', reason: 'the workspace’s own link; no channel is named' },
   },
   'GET /api/workspaces/:workspaceId/work-items/:itemId/follow': {
     refusal: 'WORKSPACE_NOT_FOUND',

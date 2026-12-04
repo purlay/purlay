@@ -204,7 +204,7 @@ The stack, layers, protocol, realtime, API shape, the module platform, performan
 | [D-376](architecture/D-376-modules-declare-their-sidebar-navigation-registry.md) | Modules declare their sidebar in the navigation registry, and the shell draws every level | 2026-12-04 | D-378 |
 | [D-378](architecture/D-378-projects-views-move-to-a-bar-sidebar-project-level-dropped.md) | Projects' views move to a bar above the tasks; the sidebar's project level is dropped | 2026-12-04 |  |
 
-### data (28)
+### data (29)
 
 Schema, migrations, identifiers, storage, retention, export, search
 
@@ -238,6 +238,7 @@ Schema, migrations, identifiers, storage, retention, export, search
 | [D-275](data/D-275-core-table-module-column-listed.md) | A column of a core table that exists for one module is acceptable only if it is listed, and a new one is a table of the module's own |  |  |
 | [D-375](data/D-375-projects-recorded-week-event-log.md) | Projects record what happened to a project as it happens: an append-only log, judged on the workspace's day | 2026-12-03 |  |
 | [D-377](data/D-377-projects-keep-saved-views-personal-by-default.md) | Projects keep saved views, personal by default and shared by choice, beside a person's and the project's default view | 2026-12-04 |  |
+| [D-378](data/D-378-projects-link-items-as-blocking-or-related.md) | Projects link items as blocking or related and an item cannot finish over an open blocker | 2026-12-04 |  |
 
 ### security (49)
 

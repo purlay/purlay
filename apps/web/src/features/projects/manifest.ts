@@ -148,5 +148,11 @@ export const projects = defineModule({
       titled: 'projects.notice.dueChangedTitled',
       path: projectPath,
     },
+    // Plan G2: an item's last open blocker finished or went.
+    work_item_unblocked: {
+      words: 'projects.items.notice.unblocked',
+      titled: 'projects.items.notice.unblockedTitled',
+      path: itemPath,
+    },
   },
 });

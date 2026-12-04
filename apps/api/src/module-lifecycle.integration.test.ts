@@ -992,7 +992,8 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
             );
             expect(workspaceExport.manifest.blobs.count).toBe(world.chat === undefined ? 0 : 2);
             // Projects' rows leave with the workspace where its tables are there, whatever the process runs; where not, none.
-            // The two people's items and their projects, and a row of each table from the seeder.
+            // The two people's items and their projects, and a row of each table from the seeder (two items, one blocking the
+            // other).
             expect(
               Object.fromEntries(
                 PROJECTS_TABLES.map((table) => [table, workspaceExport.manifest.tables[table]]),
@@ -1004,7 +1005,7 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
                     projects: 3,
                     project_types: 1,
                     project_statuses: 1,
-                    work_items: 3,
+                    work_items: 4,
                     project_templates: 1,
                   },
             );

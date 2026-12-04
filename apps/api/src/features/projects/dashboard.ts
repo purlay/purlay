@@ -65,6 +65,7 @@ interface Draft {
   readonly stages: DashboardStage[];
   next: DashboardProject['next'];
   lateForStage: DashboardProject['lateForStage'];
+  blocked: NonNullable<DashboardProject['blocked']>;
 }
 
 /**
@@ -101,6 +102,7 @@ export const dashboardOf = async (
         stages: [],
         next: null,
         lateForStage: { count: 0, first: null },
+        blocked: { count: 0, first: null },
       },
     ]),
   );
@@ -245,6 +247,7 @@ export const dashboardOf = async (
 
   await addStages(executor, context, zone, drafts);
   await addLateForStage(executor, context, drafts);
+  await addBlocked(executor, context, drafts);
 
   const next = await tasks
     .distinctOn('work_items.project_id')
@@ -302,6 +305,7 @@ export const dashboardOf = async (
       stages: draft.stages,
       next: draft.next,
       lateForStage: draft.lateForStage,
+      blocked: draft.blocked,
     })),
     people: await membersAmong(executor, context, assignees),
   };
@@ -434,6 +438,103 @@ const addLateForStage = async (
   }
 };
 
+/**
+ * Each project's open tasks with an open blocker (plan G2, design §6.12): counted, and the one due first named with its first open
+ * blocker by due day. Two statements whatever the number of projects: the blocked tasks in order, then the blockers of the
+ * first of each project.
+ */
+const addBlocked = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  drafts: ReadonlyMap<string, Draft>,
+): Promise<void> => {
+  const blocked = await executor
+    .selectFrom('work_items as item')
+    .innerJoin('projects', 'projects.id', 'item.project_id')
+    .innerJoin('project_types', 'project_types.id', 'item.type_id')
+    .select([
+      'item.id',
+      'item.project_id as projectId',
+      'item.number',
+      'item.title',
+      'item.due_on as dueOn',
+    ])
+    .where('item.workspace_id', '=', context.workspaceId)
+    .where('projects.archived_at', 'is', null)
+    .where('project_types.contains', '=', false)
+    .where('item.state', '=', 'open')
+    .where((where) =>
+      where.exists(
+        where
+          .selectFrom('work_item_links')
+          .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+          .select('work_item_links.id')
+          .whereRef('work_item_links.target_id', '=', 'item.id')
+          .where('work_item_links.kind', '=', 'blocks')
+          .where('blocker.state', '=', 'open'),
+      ),
+    )
+    .orderBy('item.project_id')
+    .orderBy('item.due_on', (order) => order.asc().nullsLast())
+    .orderBy('item.number')
+    .$narrowType<{ projectId: string }>()
+    .execute();
+  const firsts = new Map<string, (typeof blocked)[number]>();
+  for (const row of blocked) {
+    const draft = drafts.get(row.projectId);
+    if (draft === undefined) continue;
+    draft.blocked = { count: draft.blocked.count + 1, first: null };
+    if (!firsts.has(row.projectId)) firsts.set(row.projectId, row);
+  }
+  if (firsts.size === 0) return;
+  const blockers = await executor
+    .selectFrom('work_item_links')
+    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+    .leftJoin('projects', 'projects.id', 'blocker.project_id')
+    .distinctOn('work_item_links.target_id')
+    .select([
+      'work_item_links.target_id as blockedId',
+      'blocker.id',
+      'blocker.title',
+      'blocker.number',
+      'projects.key',
+    ])
+    .where(
+      'work_item_links.target_id',
+      'in',
+      [...firsts.values()].map((row) => row.id),
+    )
+    .where('work_item_links.kind', '=', 'blocks')
+    .where('blocker.state', '=', 'open')
+    .orderBy('work_item_links.target_id')
+    .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
+    .orderBy('blocker.id')
+    .execute();
+  const blockerOf = new Map(blockers.map((row) => [row.blockedId, row]));
+  for (const [projectId, row] of firsts) {
+    const draft = drafts.get(projectId);
+    const blocker = blockerOf.get(row.id);
+    if (draft === undefined || blocker === undefined) continue;
+    draft.blocked = {
+      count: draft.blocked.count,
+      first: {
+        id: row.id,
+        key: `${draft.key}-${String(row.number ?? 0)}`,
+        title: row.title,
+        dueOn: dayOf(row.dueOn),
+        blocker: {
+          id: blocker.id,
+          key:
+            blocker.key === null || blocker.number === null
+              ? null
+              : `${blocker.key}-${String(blocker.number)}`,
+          title: blocker.title,
+        },
+      },
+    };
+  }
+};
+
 /** The people named who are current members of the workspace, by id: one statement. */
 export const membersAmong = async (
   executor: ProjectsDb,
@@ -529,6 +630,19 @@ export const dashboardVersion = async (
           )
           .where('workspace_id', '=', workspaceId)
           .as('items'),
+        // The links decide what is blocked (plan G2).
+        eb
+          .selectFrom('work_item_links')
+          .select((inner) =>
+            hashOf([
+              inner.ref('id'),
+              inner.ref('kind'),
+              inner.ref('source_id'),
+              inner.ref('target_id'),
+            ]).as('hash'),
+          )
+          .where('workspace_id', '=', workspaceId)
+          .as('links'),
         eb
           .selectFrom('workspace_members')
           .innerJoin('users', 'users.id', 'workspace_members.user_id')
@@ -556,6 +670,7 @@ export const dashboardVersion = async (
         read.statuses,
         read.types,
         read.items,
+        read.links,
         read.people,
       ]),
     )

@@ -53,6 +53,8 @@ import {
   type ItemRow,
   type Place,
 } from './item-row';
+import { openDependantsOf, passBlockers, recordOverride, tellUnblocked } from './blocking';
+import { requireNoCycle } from './links';
 import { lockItems, lockProjectForNumbers, lockWorkspace, type LockedItem } from './lock-order';
 import { nextItemNumber, placeAfter, placeOfNew } from './place';
 import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
@@ -388,6 +390,9 @@ export const updateWorkItem = async (
   requireWriter(context);
   if (input.state !== undefined && input.status !== undefined)
     throw invalid('status', 'Give a status or a state, not both.');
+  // A reason the lead gives is words, kept trimmed: one of spaces alone is no reason (design §6.12).
+  if (input.override?.reason.trim() === '')
+    throw invalid('override', 'Give the reason this is finished while something blocks it.');
   const changes: Changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),
@@ -443,7 +448,22 @@ export const updateWorkItem = async (
     });
   requireDatesInOrder(before, changes);
   const place = await placeAfter(transaction, context, before, input, branch);
+  // A new parent adds an edge to the wait graph, the parent waiting on the child (design §6.12): refused when the child already waits,
+  // through links, on the new parent. The walk a link's write runs, under the workspace's row this
+  // change already holds.
+  if (place.parent_id !== null && place.parent_id !== before.parent_id)
+    await requireNoCycle(transaction, before.id, place.parent_id);
   await passContainerGate(transaction, context, permissions, before, place);
+  // After the gate, so a gate's refusal comes first (design §6.12).
+  const override = await passBlockers(
+    transaction,
+    context,
+    permissions,
+    before,
+    place,
+    input.override,
+    before.id,
+  );
   const rank = await rankFor(transaction, before, place, input.after);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
@@ -553,10 +573,21 @@ export const updateWorkItem = async (
             params: { title: row.title, state: row.state },
           })),
         );
+  if (override !== null) await recordOverride(transaction, clock, context, row.id, override);
+  // Finished, it may have been the last open blocker of the items it blocks (design §6.21).
+  const unblocked =
+    row.state === 'done' && before.state === 'open'
+      ? await tellUnblocked(
+          transaction,
+          inbox,
+          context,
+          await openDependantsOf(transaction, row.id),
+        )
+      : [];
   await recordItemChange(transaction, clock, context, watches, before, row);
   return {
     item: toWorkItem(row),
-    told: [...assigned, ...categoryTold],
+    told: [...assigned, ...categoryTold, ...unblocked],
     previousUpdatedBy: before.updated_by,
   };
 };
@@ -624,7 +655,8 @@ export const deleteWorkItem = async (
   context: WorkspaceContext,
   permissions: PermissionTable,
   itemId: string,
-): Promise<void> => {
+  inbox: NotificationSink,
+): Promise<readonly WrittenNotice[]> => {
   requireItemId(itemId);
   requireWriter(context);
   // An item's branch is deleted with it, and an item's write locks the item and then its parent (`requireOpenParent`): so the
@@ -655,17 +687,24 @@ export const deleteWorkItem = async (
     item.project_id === null
       ? null
       : await watchProject(transaction, clock, context.workspaceId, item.project_id);
+  // The links its branch held go with it by their keys; the trail counts them. An item that holds no others, deleted on its own,
+  // may have been the last open blocker of the items it blocks; a branch's delete tells nobody (design §6.21).
+  const ids = branch.map((row) => row.id);
+  const links = await linksOfItems(transaction, ids);
+  const dependants =
+    held === 0
+      ? (await openDependantsOf(transaction, itemId)).filter((row) => !ids.includes(row.id))
+      : [];
   await transaction.deleteFrom('work_items').where('id', '=', itemId).execute();
   await recordAudit(
     transaction,
     clock,
-    audit(
-      context,
-      'work_item.deleted',
-      itemId,
-      children === null ? {} : { children: String(children) },
-    ),
+    audit(context, 'work_item.deleted', itemId, {
+      ...(children === null ? {} : { children: String(children) }),
+      ...(links === 0 ? {} : { links: String(links) }),
+    }),
   );
+  const told = await tellUnblocked(transaction, inbox, context, dependants);
   await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
     kind: 'item',
     itemId,
@@ -673,4 +712,16 @@ export const deleteWorkItem = async (
     from: item.state,
     to: null,
   });
+  return told;
+};
+
+/** How many links have an end among `ids`, each once. */
+const linksOfItems = async (transaction: ProjectsTx, ids: readonly string[]): Promise<number> => {
+  if (ids.length === 0) return 0;
+  const counted = await transaction
+    .selectFrom('work_item_links')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where((where) => where.or([where('source_id', 'in', ids), where('target_id', 'in', ids)]))
+    .executeTakeFirstOrThrow();
+  return Number(counted.count);
 };

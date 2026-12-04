@@ -22,6 +22,7 @@ import type { Batch, WorkspacePurge } from '../../modules/workspaces/deletion-pu
 import { projectsBudget } from './budget';
 import type { PermissionDeclaration } from '../../platform/module-kit/manifest';
 import type { CapabilityPorts } from '../../platform/ports/module-ports';
+import { PROJECTS_OVERRIDE_BLOCK } from './blocking';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
 import { PROJECTS_DELETE_ANY } from './work-items';
 import { projectsExport } from './export';
@@ -106,6 +107,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
   before: [],
   after: [{ batch: purgeWorkItems, size: Number.POSITIVE_INFINITY, messages: false }],
   tables: [
+    'work_item_links',
     'work_item_followers',
     'work_item_comments',
     'work_items',
@@ -135,6 +137,7 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/work-items',
       '/api/workspaces/:workspaceId/work-items/**',
       '/api/workspaces/:workspaceId/work-item-comments/**',
+      '/api/workspaces/:workspaceId/work-item-links/**',
       '/api/workspaces/:workspaceId/projects',
       '/api/workspaces/:workspaceId/projects/**',
       '/api/workspaces/:workspaceId/project-overview',
@@ -147,6 +150,8 @@ export const projectsModule = {
       { name: PROJECTS_DELETE_ANY, minimumRole: 'admin' },
       // Changing a project's lead without being it, and passing a gate (design §6.7).
       { name: PROJECTS_CLOSE_ANY_STAGE, minimumRole: 'admin' },
+      // Finishing an item over an open blocker without leading its project (plan G2, design §6.12).
+      { name: PROJECTS_OVERRIDE_BLOCK, minimumRole: 'admin' },
     ] satisfies readonly PermissionDeclaration[],
     // Its own actions, and the issues module's it absorbed, which the trail still holds and reads (D-364).
     auditActions: [

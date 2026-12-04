@@ -344,6 +344,12 @@ const uploadRefusal = (
     case 'SAVED_VIEWS_LIMIT':
     case 'SAVED_VIEW_NAME_TAKEN':
     case 'SAVED_VIEW_CHANGED':
+    case 'LINK_NOT_FOUND':
+    case 'LINK_EXISTS':
+    case 'LINK_CYCLE':
+    case 'WAIT_GRAPH_TOO_LARGE':
+    case 'LINKS_LIMIT':
+    case 'BLOCKED_BY_OPEN_ITEM':
     case 'COMMENTS_LIMIT':
     case 'FOLLOWERS_LIMIT':
     case 'USER_NOT_FOUND':

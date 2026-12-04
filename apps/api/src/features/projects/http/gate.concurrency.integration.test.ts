@@ -281,7 +281,7 @@ describe('integration: a stage closed while its item is reopened', () => {
       });
       await new Promise((resolve) => setTimeout(resolve, HOLD_MS / 3));
       const remove = side(setting, 'deleted', async (transaction, context) => {
-        await deleteWorkItem(transaction, clock, context, permissions, stageId);
+        await deleteWorkItem(transaction, clock, context, permissions, stageId, noInbox);
       });
       expect((await Promise.all([reopen, remove])).sort()).toEqual(['deleted', 'reopened']);
       const left = await cloned.db

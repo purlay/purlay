@@ -8,9 +8,14 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
-import { uniqueName } from './support';
+import { WEBKIT_TAB, uniqueName } from './support';
 
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
+
+// The rings are reached with Tab, which WebKit does not take to buttons as Chromium does.
+test.beforeEach(({ browserName }) => {
+  test.skip(browserName === 'webkit', WEBKIT_TAB);
+});
 
 /** The focused element's ring: its line, and whether it stands whole inside the nearest box that clips it. */
 const ringOfFocused = (
@@ -358,4 +363,39 @@ test('on a phone the bulk bar folds Priority away and More filters opens from th
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expectRing(page, 'a choice on a phone');
+});
+
+test('at 390 a collapsed column’s strip and the New item dialog’s buttons take the ring whole', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const owner = api('dogancan');
+  const { made } = await threeTasks(owner, tenant, 'Telefon şerit');
+  const first = made.detail.statuses[0];
+  if (first === undefined) throw new Error('no status');
+  await signIn();
+  await page.goto(`${made.path}?view=board`);
+  await projectReady(page, made.detail.name);
+  await page
+    .locator(`[data-board-column="${first.id}"]`)
+    .getByRole('button', { name: `More for ${first.name}` })
+    .click();
+  await page.getByRole('menuitem', { name: 'Collapse column' }).click();
+  const strip = page.getByRole('button', { name: new RegExp(`^${first.name}, .*Expand column$`) });
+  await expect(strip).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(strip).toBeFocused();
+  await expectRing(page, 'strip at 390');
+  await page.goto(`/w/${tenant.slug}/projects?new=item`);
+  const dialog = page.getByRole('dialog', { name: 'New item' });
+  await expect(dialog).toBeVisible();
+  // Title has the focus; four stops on: the two selects, Cancel, Create.
+  for (let stop = 0; stop < 4; stop++) await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Create' })).toBeFocused();
+  await expectRing(page, 'Create at 390');
 });

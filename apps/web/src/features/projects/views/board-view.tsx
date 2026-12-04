@@ -687,8 +687,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const firstCard = open
     .map((status) => columns.get(status.id)?.[0])
     .find((card) => card !== undefined);
+  // A focused card in a column folded since is not drawn: the stop goes back to the first card shown.
   const tabStop =
-    focused !== null && work.items.some((item) => item.id === focused)
+    focused !== null &&
+    work.items.some((item) => item.id === focused && !collapsed.has(item.statusId))
       ? focused
       : (firstCard?.id ?? null);
 

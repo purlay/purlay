@@ -112,8 +112,11 @@ describe('dragging a List row (addendum A4)', () => {
     await settle();
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.pointerUp(window, { pointerType: 'mouse', clientX: 300, clientY: below });
+    // The release's click, on the row it is over, is still the drag's: it opens nothing.
+    fireEvent.click(within(rowOf(world, 'Kira sözleşmesi')).getByText('Kira sözleşmesi'));
     await settle();
     expect(world.updated).toEqual([]);
+    expect(world.here()).not.toContain('item=');
     expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('');
     await leave(world);
   });

@@ -165,11 +165,6 @@ export const useListDrag = ({
       carried.current = null;
       gap.current = null;
       setState(null);
-      // The click a release fires lands on whatever is under it (the rows ignore the pointer while carrying): it is the drag's
-      // only for this turn, so the next click anywhere is a click again.
-      window.setTimeout(() => {
-        dragged.current = false;
-      }, 0);
       if (!drop || moving === null || landing === null || landing.after === moving.before) return;
       latest.current.onDrop(moving.item, landing.after);
     };
@@ -203,15 +198,27 @@ export const useListDrag = ({
       place();
       if (frame === 0) frame = window.requestAnimationFrame(edgeScroll);
     };
+    // The click a release fires lands on whatever is under it (the rows ignore the pointer while carrying): it is the drag's for
+    // that turn only, so the next click anywhere is a click again. A drag Escape ended is still released later.
+    let releasing = false;
+    const afterRelease = (): void => {
+      releasing = false;
+      window.setTimeout(() => {
+        dragged.current = false;
+      }, 0);
+    };
     const onUp = (): void => {
       if (carried.current === null) {
         press.current = null;
+        if (releasing) afterRelease();
         return;
       }
       end(true);
+      afterRelease();
     };
     const onCancel = (): void => {
       end(false);
+      afterRelease();
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || carried.current === null) return;
@@ -219,6 +226,7 @@ export const useListDrag = ({
       event.preventDefault();
       event.stopPropagation();
       end(false);
+      releasing = true;
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);

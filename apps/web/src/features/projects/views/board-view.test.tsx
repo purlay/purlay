@@ -450,4 +450,20 @@ describe('a collapsed column (addendum Q5)', () => {
     view.unmount();
     localStorage.clear();
   });
+
+  test('a focused card whose column is collapsed leaves the tab stop on a card still shown', async () => {
+    localStorage.clear();
+    const { view } = await draw();
+    act(() => {
+      card(view, 'IZM-15').focus();
+    });
+    const done = columns(view)[2];
+    if (done === undefined) throw new Error('no column');
+    await person().click(within(done).getByRole('button', { name: 'More for Done' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Collapse column' }));
+    await settle();
+    expect(card(view, 'IZM-14').tabIndex).toBe(0);
+    view.unmount();
+    localStorage.clear();
+  });
 });

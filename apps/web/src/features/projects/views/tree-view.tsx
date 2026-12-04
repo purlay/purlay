@@ -79,6 +79,8 @@ const OPEN_AT_FIRST_UP_TO = 300;
 const LEFT_BEHIND = 0.35;
 /** How long rows measured before a change wait for it to be drawn: longer, and the move would start from where they no longer are. */
 const FLIP_KEPT_MS = 1_000;
+/** How long a new row's tint shows, fading as it goes (addendum Q8, left menu spec §11). */
+const NEW_ROW_TINT_MS = 1_200;
 /** The carried copy, as drawn: a little see-through, turned a little. */
 const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
@@ -736,6 +738,33 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     );
   }
   rowsNow.current = shown;
+  // A row this person just made is tinted once, the tint fading over 1.2 s; under reduced motion it shows as long and goes at
+  // once (addendum Q8). Items read on the first draw, or made by others, are not new to the eye.
+  const knownIds = useRef<{
+    readonly from: ItemTree['byId'];
+    readonly ids: ReadonlySet<string>;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const known = knownIds.current;
+    if (known?.from === tree.byId) return;
+    // As many items as before (a status change, a move): none is new, and five thousand ids are not walked for it.
+    if (known !== null && known.ids.size === tree.byId.size) {
+      knownIds.current = { ...known, from: tree.byId };
+      return;
+    }
+    knownIds.current = { from: tree.byId, ids: new Set(tree.byId.keys()) };
+    if (known === null) return;
+    const was = known.ids;
+    for (const [id, item] of tree.byId) {
+      const row = inner.current.get(id);
+      if (was.has(id) || item.createdBy !== user.id || typeof row?.animate !== 'function') continue;
+      row.animate(reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
+        duration: NEW_ROW_TINT_MS,
+        easing: 'ease-out',
+        pseudoElement: '::after',
+      });
+    }
+  });
   // The focus a carried row had comes back to it once the drag is over: its place was inert while it was carried.
   const lastDrag = useRef<ListDragState | null>(null);
   useLayoutEffect(() => {

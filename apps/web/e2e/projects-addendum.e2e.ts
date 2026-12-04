@@ -500,6 +500,44 @@ test('Alt+↓ trades two rows by the same move; under reduced motion a drag and 
   expect(await page.evaluate(() => Reflect.get(window, '__moves') as string[])).toEqual([]);
 });
 
+test('a row this person just made is tinted once, the tint fading over 1.2 s; rows read on arrival are not (addendum Q8)', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const owner = api('dogancan');
+  const { made } = await threeTasks(owner, tenant, 'Yeni satır');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  /** The tints running: on which row, and how long. */
+  const tints = (): Promise<{ row: string; duration: number }[]> =>
+    page.evaluate(() =>
+      document.getAnimations().flatMap((animation) => {
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect) || effect.pseudoElement !== '::after') return [];
+        const row = effect.target?.closest('[data-item-row]');
+        return [{ row: row?.textContent ?? '', duration: Number(effect.getTiming().duration) }];
+      }),
+    );
+  expect(await tints()).toEqual([]);
+  const stage = made.stages[0];
+  if (stage === undefined) throw new Error('no stage');
+  await page.getByRole('button', { name: `Add item to ${stage.title}` }).click();
+  await page.keyboard.type('Vitrin camı');
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(tints)
+    .toEqual([
+      { row: expect.stringContaining('Vitrin camı') as unknown as string, duration: 1200 },
+    ]);
+  await expect.poll(tints, { timeout: 3_000 }).toEqual([]);
+});
+
 test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter keeps it open, Escape closes it; its controls take the ring', async ({
   page,
   signIn,

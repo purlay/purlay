@@ -122,7 +122,8 @@ export const RowBody = memo(function RowBody({
         if (movingBack) actions.movedBack(item.id);
       }}
       className={cn(
-        'relative flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard max-phone:items-start max-phone:py-2-5',
+        // Its tint layer, under its words: a new row's highlight plays on it (`tree-view.tsx`, addendum Q8).
+        'relative isolate flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2-5',
         opened
           ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
           : isChosen

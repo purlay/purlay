@@ -703,8 +703,8 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
         );
       }
       if (showRoot) {
-        // Back: the thing's row is brought into view first, and the root comes from the left at the moment a drill-in's pages
-        // come from the right, once the level going has all but gone, so the two levels' words are never drawn over each other.
+        // Back: the thing's row is brought into view first, and the root comes from the left once the level going has gone, so
+        // the two levels' words are never drawn over each other.
         const row = entryItem(rootElement, was.slice('context:'.length));
         row?.scrollIntoView({ block: 'nearest' });
         arrive(
@@ -712,7 +712,7 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
           { opacity: 0, transform: shiftX(-motion.shift) },
           {
             duration: motion.level,
-            delay: motion.delay,
+            delay: motion.levelOut,
             easing: motion.standard,
           },
         );

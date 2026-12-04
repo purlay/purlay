@@ -397,7 +397,7 @@ test.describe('the left menu on a wide window', () => {
     }
   });
 
-  test('Back is the reverse of a drill-in: the root arrives as the level goes, never drawn over it', async ({
+  test('Back is the reverse of a drill-in: the root arrives once the level has gone, never drawn over it', async ({
     page,
     signIn,
     api,
@@ -408,21 +408,44 @@ test.describe('the left menu on a wide window', () => {
     await signIn();
     await page.goto(first.path);
     await projectReady(page, first.name);
-    await levelOf(page, 'context').getByRole('button', { name: 'Back to all projects' }).click();
-    // Every motion the press started, held at 120 ms: a drill-in's pages only begin to come then, and so does the root here.
-    const drawn = await page.evaluate(() => {
-      for (const animation of document.getAnimations()) {
-        animation.pause();
-        animation.currentTime = 120;
-      }
+    // Every motion the press starts, read in the same task as the click and held at moments across it: the two levels'
+    // opacities at each.
+    await page.evaluate(() => {
+      const frames: { at: number; root: number; context: number }[] = [];
+      (window as unknown as { frames: typeof frames }).frames = frames;
       const opacityOf = (level: string): number => {
         const element = document.querySelector(`[data-nav-level="${level}"]`);
         return element === null ? Number.NaN : Number(getComputedStyle(element).opacity);
       };
-      return { root: opacityOf('root'), context: opacityOf('context') };
+      document.addEventListener(
+        'click',
+        () => {
+          queueMicrotask(() => {
+            requestAnimationFrame(() => {
+              const animations = document.getAnimations();
+              for (const animation of animations) animation.pause();
+              for (const at of [60, 120, 140, 200]) {
+                for (const animation of animations) animation.currentTime = at;
+                frames.push({ at, root: opacityOf('root'), context: opacityOf('context') });
+              }
+            });
+          });
+        },
+        { capture: true, once: true },
+      );
     });
-    expect(drawn.context).toBeGreaterThan(0);
-    expect(drawn.root).toBe(0);
+    await levelOf(page, 'context').getByRole('button', { name: 'Back to all projects' }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { frames: unknown[] }).frames.length))
+      .toBe(4);
+    const frames = await page.evaluate(
+      () =>
+        (window as unknown as { frames: { at: number; root: number; context: number }[] }).frames,
+    );
+    for (const frame of frames)
+      expect(Math.min(frame.root, frame.context), `at ${String(frame.at)} ms`).toBe(0);
+    expect(frames.find((frame) => frame.at === 120)?.context).toBeGreaterThan(0);
+    expect(frames.find((frame) => frame.at === 200)?.root).toBeGreaterThan(0);
   });
 
   test('the switcher opens on the checked project, wherever it is in the list', async ({

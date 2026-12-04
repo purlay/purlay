@@ -103,9 +103,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   project's header (its health mark, name on two lines at most, key, state and one fact), which opens a **switcher** (a find
   over every project, Turkish-aware, the same page kept, that opens with the current project checked and active), a
   hairline, then its pages, **List** and **Board** (`?view=board`); a page appears in the release that builds it, never as
-  "soon". Back is a peek: the projects show again with the open one marked and the page kept; they come in from the left as
-  a drill-in's pages come in from the right, 120 ms after the press, once the project's level has all but gone, so the two
-  levels' words are never drawn over each other (the header's sink toward its row, in the prototype's Back, is not built). Each level is **one Tab stop**: ↑ ↓ walk, Home and End jump, → opens a project or unfolds, ←
+  "soon". Back is a peek: the projects show again with the open one marked and the page kept; they come in from the left
+  once the project's level has gone (160 ms after the press), so the two levels' words are never drawn over each other (the header's sink toward its row, in the prototype's Back, is not built). Each level is **one Tab stop**: ↑ ↓ walk, Home and End jump, → opens a project or unfolds, ←
   folds or goes back; no type-ahead. On a wide window the sidebar's pages own List and Board and the project's head shows no
   view switch; below the narrow line, and while the sidebar is hidden, the head shows a compact one instead, so the two are
   never drawn together. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open module's door or

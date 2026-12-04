@@ -49,11 +49,21 @@ const ringOfFocused = (
     };
   });
 
-const expectRing = async (page: Page, what: string): Promise<void> => {
+/**
+ * Where the ring sits, exactly (`docs/UX.md` §7, owner 2026-12-01 and 2026-12-03): a control that stands alone — a button, a strip,
+ * a check box — takes it on itself, `outline-offset: 0`; one of many packed in a list — a filter's choice, a menu's item — draws it
+ * 2px inward, where outside it would land on a neighbour.
+ */
+const RING_OFFSET = { control: 0, packed: -2 } as const;
+
+const expectRing = async (
+  page: Page,
+  what: string,
+  kind: keyof typeof RING_OFFSET,
+): Promise<void> => {
   const ring = await ringOfFocused(page);
   expect(ring?.width, what).toBe(2);
-  // On the control: no gap between it and its ring.
-  expect(ring?.offset ?? 1, what).toBeLessThanOrEqual(0);
+  expect(ring?.offset, what).toBe(RING_OFFSET[kind]);
   expect(ring?.inside, what).toBe(true);
 };
 
@@ -122,7 +132,7 @@ for (const width of [1440, 1280] as const) {
       await bar.getByRole('button', { name: 'Assignee' }).focus();
       await page.keyboard.press('Tab');
       await expect(bar.getByRole('button', { name: 'Priority' })).toBeFocused();
-      await expectRing(page, 'Priority');
+      await expectRing(page, 'Priority', 'control');
       await page.keyboard.press('Enter');
       await page.keyboard.press('2');
       await expect(toasts(page).getByText('Priority set to High on 2 items')).toBeVisible();
@@ -171,7 +181,7 @@ for (const width of [1440, 1280] as const) {
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
       await expect(strip).toBeFocused();
-      await expectRing(page, 'strip');
+      await expectRing(page, 'strip', 'control');
       await page.keyboard.press('Enter');
       await expect(column.getByRole('button', { name: `More for ${done.name}` })).toBeFocused();
     });
@@ -206,7 +216,7 @@ for (const width of [1440, 1280] as const) {
       const panel = page.getByRole('dialog', { name: 'More filters' });
       await expect(panel).toBeVisible();
       await expect(panel.getByText('2 of 3 items shown')).toBeVisible();
-      await expectRing(page, 'the first choice of More filters');
+      await expectRing(page, 'the first choice of More filters', 'packed');
       // ↓ walks the choices: the statuses, then Nobody (a bounded walk, so a regression fails here, not by timing out).
       const nobody = panel.getByRole('checkbox', { name: 'Nobody' });
       for (let step = 0; step < 20; step++) {
@@ -214,7 +224,7 @@ for (const width of [1440, 1280] as const) {
         await page.keyboard.press('ArrowDown');
       }
       await expect(nobody).toBeFocused();
-      await expectRing(page, 'Nobody');
+      await expectRing(page, 'Nobody', 'packed');
       await page.keyboard.press('Space');
       await expect(page).toHaveURL(/assignee=none/);
       await page.keyboard.press('Escape');
@@ -333,7 +343,7 @@ test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter k
   for (const control of ['Cancel', 'Create']) {
     await page.keyboard.press('Tab');
     await expect(dialog.getByRole('button', { name: control })).toBeFocused();
-    await expectRing(page, control);
+    await expectRing(page, control, 'control');
   }
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -362,7 +372,7 @@ test('on a phone the bulk bar folds Priority away and More filters opens from th
   // Reached from the keyboard, as the ring is drawn for it.
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  await expectRing(page, 'a choice on a phone');
+  await expectRing(page, 'a choice on a phone', 'packed');
 });
 
 test('More filters too tall for its room scrolls under a footer that sits on the panel’s bottom edge, no choice showing below it', async ({
@@ -431,12 +441,12 @@ test('at 390 a collapsed column’s strip and the New item dialog’s buttons ta
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(strip).toBeFocused();
-  await expectRing(page, 'strip at 390');
+  await expectRing(page, 'strip at 390', 'control');
   await page.goto(`/w/${tenant.slug}/projects?new=item`);
   const dialog = page.getByRole('dialog', { name: 'New item' });
   await expect(dialog).toBeVisible();
   // Title has the focus; four stops on: the two selects, Cancel, Create.
   for (let stop = 0; stop < 4; stop++) await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Create' })).toBeFocused();
-  await expectRing(page, 'Create at 390');
+  await expectRing(page, 'Create at 390', 'control');
 });

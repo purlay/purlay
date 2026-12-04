@@ -525,6 +525,13 @@ test('a row this person just made is tinted once, the tint fading over 1.2 s; ro
       }),
     );
   expect(await tints()).toEqual([]);
+  // Rows a search let go and then shows again are not new.
+  const search = page.getByRole('main').getByRole('searchbox', { name: 'Search items' });
+  await search.fill('Kira');
+  await expect(itemRow(page, 'Raf montajı')).toHaveCount(0);
+  await search.fill('');
+  await expect(itemRow(page, 'Raf montajı')).toBeVisible();
+  expect(await tints()).toEqual([]);
   const stage = made.stages[0];
   if (stage === undefined) throw new Error('no stage');
   await page.getByRole('button', { name: `Add item to ${stage.title}` }).click();

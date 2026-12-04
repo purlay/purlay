@@ -306,14 +306,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     });
   };
   /** The rows shown, by item: what Ctrl or ⌘ A and the head's box choose. */
-  const shownItemIds = useMemo(
-    () => lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : [])),
-    [lines],
-  );
-  const allChosen = shownItemIds.length > 0 && shownItemIds.every((id) => selected.has(id));
+  const shownItemIds = (): string[] =>
+    lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : []));
+  // Walked only while something is chosen: a status change at five thousand rows does not pay for the head's box.
+  const allChosen = selected.size > 0 && shownItemIds().every((id) => selected.has(id));
   /** Every row shown chosen (Ctrl or ⌘ A on a row, the head's box). */
   const chooseAll = (): void => {
-    setChosen(new Set(shownItemIds));
+    setChosen(new Set(shownItemIds()));
   };
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
@@ -745,25 +744,28 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   }
   rowsNow.current = shown;
   // A row this person just made is tinted once, the tint fading over 1.2 s; under reduced motion it shows as long and goes at
-  // once (addendum Q8). Items read on the first draw, or made by others, are not new to the eye.
+  // once (addendum Q8). Items read on the first draw, made by others, or shown again as a search or a filter lets go, are not
+  // new: they are counted among every item of the project, not the ones shown.
+  const everyItem = work.allItems ?? work.items;
   const knownIds = useRef<{
-    readonly from: ItemTree['byId'];
+    readonly from: readonly SnapshotItem[];
     readonly ids: ReadonlySet<string>;
   } | null>(null);
   useLayoutEffect(() => {
     const known = knownIds.current;
-    if (known?.from === tree.byId) return;
+    if (known?.from === everyItem) return;
     // As many items as before (a status change, a move): none is new, and five thousand ids are not walked for it.
-    if (known !== null && known.ids.size === tree.byId.size) {
-      knownIds.current = { ...known, from: tree.byId };
+    if (known !== null && known.ids.size === everyItem.length) {
+      knownIds.current = { ...known, from: everyItem };
       return;
     }
-    knownIds.current = { from: tree.byId, ids: new Set(tree.byId.keys()) };
+    knownIds.current = { from: everyItem, ids: new Set(everyItem.map((item) => item.id)) };
     if (known === null) return;
     const was = known.ids;
-    for (const [id, item] of tree.byId) {
-      const row = inner.current.get(id);
-      if (was.has(id) || item.createdBy !== user.id || typeof row?.animate !== 'function') continue;
+    for (const item of everyItem) {
+      const row = inner.current.get(item.id);
+      if (was.has(item.id) || item.createdBy !== user.id || typeof row?.animate !== 'function')
+        continue;
       row.animate(reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
         duration: NEW_ROW_TINT_MS,
         easing: 'ease-out',
@@ -798,7 +800,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
         <div className={cn(COL.check, 'flex h-full items-center px-2')}>
           {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
-          {!work.rights.edit || shownItemIds.length === 0 ? null : (
+          {!work.rights.edit || !lines.some((line) => line.kind === 'item') ? null : (
             <button
               type="button"
               role="checkbox"

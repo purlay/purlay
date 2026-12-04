@@ -1,0 +1,123 @@
+/**
+ * Dragging a List row (addendum A4): offered only in Manual order, ungrouped and unfiltered, the Sort menu saying why otherwise; a
+ * row carried past a few pixels lands after the sibling above the gap it is let go at, one change with one Undo; Escape puts it
+ * back. The rows' boxes are laid out here as the window draws them: a row's height apart, by their place in the List.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
+import { fireEvent, waitFor, within } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { person } from '../../../testing/user';
+import {
+  clearToasts,
+  id,
+  leave,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+  type World,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+const ROW = 48;
+const LIST_TOP = 200;
+let restore = (): void => undefined;
+
+beforeAll(() => {
+  // Put back on the same prototype, which outlives the page's globals at the end of the file.
+  const prototype = Element.prototype;
+  const real = Object.getOwnPropertyDescriptor(prototype, 'getBoundingClientRect');
+  restore = (): void => {
+    if (real !== undefined) Object.defineProperty(prototype, 'getBoundingClientRect', real);
+  };
+  // A row's box from its place in the window; anything else is the List's box at the top.
+  Element.prototype.getBoundingClientRect = function box(this: Element): DOMRect {
+    const at = this.getAttribute('aria-rowindex');
+    const top = at === null ? LIST_TOP : LIST_TOP + (Number(at) - 1) * ROW;
+    return new DOMRect(0, top, 1000, at === null ? 600 : ROW);
+  };
+});
+
+afterAll(() => {
+  restore();
+});
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const rowTop = (world: World, title: string): number =>
+  LIST_TOP + (Number(rowOf(world, title).getAttribute('aria-rowindex')) - 1) * ROW;
+
+/** Presses a row's title and carries it to a height, as a mouse does. */
+const carry = (world: World, title: string, toY: number): void => {
+  const row = rowOf(world, title);
+  const from = rowTop(world, title) + ROW / 2;
+  const target = within(row).getByText(title);
+  fireEvent.pointerDown(target, { button: 0, pointerType: 'mouse', clientX: 300, clientY: from });
+  fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: from + 10 });
+  fireEvent.pointerMove(window, { pointerType: 'mouse', clientX: 300, clientY: toY });
+};
+
+describe('dragging a List row (addendum A4)', () => {
+  test('a row let go under its next sibling lands after it: one change, said with one Undo that puts it back', async () => {
+    const world = await open();
+    // Plan › Kira sözleşmesi, Tadilat firması seçimi (with Açılış daveti under it, folded or not).
+    const below = rowTop(world, 'Tadilat firması seçimi') + ROW + 4;
+    carry(world, 'Kira sözleşmesi', below);
+    await settle();
+    // Its place is faint, and a line marks where it would land.
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('0.35');
+    fireEvent.pointerUp(window, { pointerType: 'mouse', clientX: 300, clientY: below });
+    await settle();
+    expect(world.updated).toEqual([{ itemId: id(3), request: { after: id(4) } }]);
+    const said = await world.view.findByText('Moved IZM-3');
+    await person().click(
+      within(said.parentElement?.parentElement ?? document.body).getByRole('button', {
+        name: 'Undo',
+      }),
+    );
+    await waitFor(() => {
+      expect(world.updated.at(-1)).toEqual({ itemId: id(3), request: { after: null } });
+    });
+    await leave(world);
+  });
+
+  test('Escape puts it back, and the release asks for nothing', async () => {
+    const world = await open();
+    const below = rowTop(world, 'Tadilat firması seçimi') + ROW + 4;
+    carry(world, 'Kira sözleşmesi', below);
+    await settle();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerUp(window, { pointerType: 'mouse', clientX: 300, clientY: below });
+    await settle();
+    expect(world.updated).toEqual([]);
+    expect(rowOf(world, 'Kira sözleşmesi').style.opacity).toBe('');
+    await leave(world);
+  });
+
+  test('under another sort nothing is carried, and the Sort menu says to sort by Manual order', async () => {
+    const world = await open({ path: '?sort=due' });
+    carry(world, 'Kira sözleşmesi', rowTop(world, 'Tadilat firması seçimi') + ROW + 4);
+    fireEvent.pointerUp(window, { pointerType: 'mouse' });
+    await settle();
+    expect(world.updated).toEqual([]);
+    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
+    expect(await world.view.findByText('Sort by Manual order to drag')).toBeDefined();
+    await leave(world);
+  });
+
+  test('grouped or narrowed, the Sort menu says to remove grouping and filters', async () => {
+    const world = await open({ path: '?done=hide' });
+    await person().click(within(world.main()).getByRole('button', { name: /^Sort/ }));
+    expect(await world.view.findByText('To drag, remove grouping and filters')).toBeDefined();
+    await leave(world);
+    const ready = await open();
+    await person().click(within(ready.main()).getByRole('button', { name: /^Sort/ }));
+    await ready.view.findByRole('menu');
+    expect(ready.view.queryByText(/to drag/i)).toBeNull();
+    await leave(ready);
+  });
+});

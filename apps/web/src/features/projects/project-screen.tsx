@@ -100,6 +100,7 @@ import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
 import { filterAddress, filterIn, knownFilter } from './views/more-filters';
 import type { FilterChoices } from './views/more-filters-panel';
+import { listDrag } from './views/manual-order';
 import { NEW_PARAM, asksNewItem } from './new-item';
 import {
   ONLY_PARAM,
@@ -948,6 +949,8 @@ const WorkScreen = ({
   const showFinished = useCallback((): void => {
     go(filterAddress({ ...filter, hideFinished: false }), true);
   }, [go, filter]);
+  // A search or a filter keeps rows out: a dragged row would have hidden siblings (addendum A4).
+  const narrowed = items !== allItems;
   const toolbar = useMemo(
     (): Toolbar => ({
       view: view.id === 'board' ? 'board' : 'list',
@@ -981,6 +984,12 @@ const WorkScreen = ({
         go({ group: next }, true);
       },
       sort,
+      drag: listDrag({
+        sort,
+        grouping,
+        narrowed,
+        edit: rights.edit && !noProject,
+      }),
       onSort: (next): void => {
         go({ sort: next === 'manual' ? null : next }, true);
       },
@@ -1012,6 +1021,7 @@ const WorkScreen = ({
       sort,
       go,
       newItemType,
+      narrowed,
     ],
   );
 

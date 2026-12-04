@@ -48,7 +48,7 @@ import {
   type Place,
 } from '../project-work';
 import { outermostChosen, useBulkChange, type BulkBack, type BulkStep } from './bulk-changes';
-import { inManualOrder, placeBack, siblingBefore } from './manual-order';
+import { inManualOrder, placeAfter, siblingBefore } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
@@ -193,7 +193,7 @@ export const BulkBar = ({
             const place =
               before !== null && putBack.has(before)
                 ? { after: before, rank: null }
-                : placeBack(itemsNow, item.id, was, before);
+                : placeAfter(itemsNow, item.id, was, before);
             return {
               shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
               request: {

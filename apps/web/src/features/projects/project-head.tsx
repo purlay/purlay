@@ -39,6 +39,7 @@ import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
 import type { ItemFilter, TreeGrouping, TreeSort } from '@purlay/types';
 import { GROUPINGS, SORTS } from './views/project-views';
+import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
 
 const metaLabel = 'text-ink-tertiary';
@@ -381,6 +382,8 @@ export interface Toolbar {
   readonly onGrouping: (grouping: TreeGrouping | null) => void;
   readonly sort: TreeSort;
   readonly onSort: (sort: TreeSort) => void;
+  /** Whether a List row can be dragged, and if not why (`listDrag`): the Sort menu says it (addendum A4). */
+  readonly drag: ListDrag;
   /** Absent where an item cannot be added (an archived project, a guest). */
   readonly onNewItem?: () => void;
   /** Whether the person may move items (the Board's drag hint is for them). */
@@ -589,6 +592,18 @@ export const ViewRow = memo(function ViewRow({
           {t(`projects.work.sort.${sort}`)}
         </WorkMenuChoice>
       ))}
+      {toolbar.drag === 'sort' || toolbar.drag === 'narrowed' ? (
+        <>
+          <WorkMenuSeparator />
+          <WorkMenuLabel>
+            {t(
+              toolbar.drag === 'sort'
+                ? 'projects.toolbar.dragSort'
+                : 'projects.toolbar.dragNarrowed',
+            )}
+          </WorkMenuLabel>
+        </>
+      ) : null}
     </>
   );
   return (

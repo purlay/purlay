@@ -62,9 +62,10 @@ import {
   type Drawn,
   type Line,
 } from './tree-lines';
-import { reorderKeyFrom, stepItem } from './manual-order';
+import { listDrag, placeAfter, reorderKeyFrom, siblingBefore, stepItem } from './manual-order';
+import { useListDrag, type ListDragState } from './list-drag';
 import { useRevealed } from './revealed';
-import { COL, NO_ITEMS, RowBody, type RowContext } from './tree-row';
+import { COL, LiftedRow, NO_ITEMS, RowBody, type RowContext } from './tree-row';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;
@@ -72,6 +73,11 @@ const BATCH_EVERY_MS = 1_000;
 
 /** At most this many items, a project never opened here starts with its top level open. */
 const OPEN_AT_FIRST_UP_TO = 300;
+/** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card). */
+const LEFT_BEHIND = 0.35;
+/** The carried copy, as drawn: a little see-through, turned a little. */
+const LIFTED_OPACITY = 0.96;
+const LIFTED_TURN = 'rotate(-0.6deg)';
 
 const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale, format } = useI18n();
@@ -622,6 +628,48 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
   };
 
+  // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
+  const listBox = useRef<HTMLDivElement>(null);
+  const draggable =
+    listDrag({
+      sort: view.sort,
+      grouping: view.grouping,
+      narrowed: work.allItems !== undefined && work.items !== work.allItems,
+      edit: work.rights.edit && work.noProject === undefined,
+    }) === 'ready' && !phone;
+  const drag = useListDrag({
+    enabled: draggable,
+    box: listBox,
+    lines,
+    allItems: work.allItems ?? work.items,
+    isContainer: (item) => isContainer(work.project, item),
+    onDrop: (item, after) => {
+      const all = latest.current.work.allItems ?? latest.current.work.items;
+      // Where it was, for its Undo: after the sibling it followed.
+      const before = siblingBefore(all, item);
+      const place = placeAfter(all, item.id, item.parentId, after);
+      measure();
+      actions.change(item, place.rank === null ? {} : { rank: place.rank }, { after }, (end) => {
+        if (end !== 'accepted') return;
+        show({
+          glyph: 'check',
+          message: t('projects.list.reordered', { key: itemKeyOf(work.project.key, item.number) }),
+          actionLabel: t('projects.board.undo'),
+          onAction: (): void => {
+            const now = latest.current.work.allItems ?? latest.current.work.items;
+            const moved = now.find((each) => each.id === item.id);
+            if (moved === undefined) return;
+            const back = placeAfter(now, item.id, item.parentId, before);
+            measure();
+            actions.change(moved, back.rank === null ? {} : { rank: back.rank }, {
+              after: back.after ?? null,
+            });
+          },
+        });
+      });
+    },
+  });
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
@@ -637,7 +685,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         <div className={cn(COL.due, 'px-2')}>{t('projects.list.column.due')}</div>
         <div className={cn(COL.prio, 'px-2')}>{t('projects.list.column.priority')}</div>
       </div>
-      <div className="min-h-0 flex-1">
+      <div
+        ref={listBox}
+        className={cn(
+          'relative min-h-0 flex-1',
+          drag.state !== null && 'cursor-grabbing select-none',
+        )}
+      >
         <WindowedRows
           role={view.grouping === null ? 'treegrid' : 'grid'}
           label={label}
@@ -818,6 +872,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   aria-level={1}
                   aria-expanded={line.hasChildren ? line.expanded : undefined}
                   data-stage-row=""
+                  onPointerDown={(event) => {
+                    if (work.rights.containers) drag.pointerDown(event, item);
+                  }}
+                  onClickCapture={(event) => {
+                    // The end of a drag is not a click on the heading's controls.
+                    if (drag.consumeClick()) event.stopPropagation();
+                  }}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget) return;
                     if (reorderByKey(event, item, work.rights.containers)) return;
@@ -858,9 +919,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 aria-selected={opened}
                 data-item-row=""
                 data-item-id={item.id}
+                onPointerDown={(event) => {
+                  drag.pointerDown(event, rowNow(item));
+                }}
                 onClick={(event) => {
                   // A choice in the row's menus is drawn elsewhere in the page but bubbles here: not a click on the row.
                   if (!event.currentTarget.contains(event.target as Node)) return;
+                  // The end of a drag is not a click on the row.
+                  if (drag.consumeClick()) return;
                   actions.open(item.id);
                 }}
                 onKeyDown={(event) => {
@@ -917,6 +983,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   attributes.className,
                   'group cursor-default focus-visible:-outline-offset-focus',
                 )}
+                style={
+                  drag.state?.itemId === item.id
+                    ? { ...attributes.style, opacity: LEFT_BEHIND }
+                    : attributes.style
+                }
               >
                 <RowBody
                   line={line}
@@ -933,7 +1004,24 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             );
           }}
         />
+        {drag.state?.lineTop == null ? null : (
+          // Where the carried row would land: a 2px line in the focus colour across the title column (addendum A4).
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 left-11 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring"
+            style={{ top: drag.state.lineTop }}
+          />
+        )}
       </div>
+      {drag.state === null ? null : (
+        <DraggedCopy
+          state={drag.state}
+          lifted={drag.lifted}
+          reduced={reduced}
+          item={tree.byId.get(drag.state.itemId)}
+          work={work}
+        />
+      )}
       {selected.size > 0 && work.rights.edit && (
         <BulkBar
           work={work}
@@ -1032,6 +1120,37 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     </div>
   );
 };
+
+/** The carried row under the pointer: placed by the drag as the pointer moves, turned a little unless motion is reduced. */
+const DraggedCopy = ({
+  state,
+  lifted,
+  reduced,
+  item,
+  work,
+}: {
+  readonly state: ListDragState;
+  readonly lifted: React.RefObject<HTMLDivElement | null>;
+  readonly reduced: boolean;
+  readonly item: SnapshotItem | undefined;
+  readonly work: ProjectWork;
+}): React.JSX.Element | null =>
+  item === undefined ? null : (
+    <div
+      ref={lifted}
+      aria-hidden="true"
+      className="pointer-events-none fixed top-0 left-0 z-popover"
+      style={{
+        width: state.width,
+        opacity: LIFTED_OPACITY,
+        transform: `translate(${String(state.left)}px, ${String(state.top)}px)`,
+      }}
+    >
+      <div style={reduced ? {} : { transform: LIFTED_TURN }}>
+        <LiftedRow item={item} itemKey={itemKeyOf(work.project.key, item.number)} work={work} />
+      </div>
+    </div>
+  );
 
 /** Whether the window is a phone's (≤720px), where a row is two lines: its title, then its due date and face. */
 const usePhone = (): boolean => {

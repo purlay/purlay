@@ -10,7 +10,7 @@ import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purla
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
 import { isContainer, noContainerWords, stageType } from './project-work';
-import { placeBack, siblingBefore } from './views/manual-order';
+import { placeAfter, siblingBefore } from './views/manual-order';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
 /** A change of the item's parent, sent the way the asking place sends its changes; `accepted` once the server took it. */
@@ -69,7 +69,7 @@ export const useMoveUnder = (
         tag: `move:${item.id}`,
         actionLabel: t('projects.board.undo'),
         onAction: (): void => {
-          const place = placeBack(itemsNow(), item.id, was, before);
+          const place = placeAfter(itemsNow(), item.id, was, before);
           change(
             { ...item, parentId: to },
             { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },

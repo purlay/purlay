@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { SnapshotItem } from '@purlay/types';
 import type { KeyPress } from '../keys';
-import { reorderKeyFrom, stepTarget } from './manual-order';
+import { listDrag, nearestGap, placeAfter, reorderKeyFrom, stepTarget } from './manual-order';
 
 const item = (id: string, rank: string, parentId: string | null = 'stage'): SnapshotItem => ({
   id,
@@ -89,5 +89,37 @@ describe('Alt with an arrow on a row', () => {
     expect(reorderKeyFrom(press({ shiftKey: true }), 'row')).toBeNull();
     expect(reorderKeyFrom(press({ metaKey: true }), 'row')).toBeNull();
     expect(reorderKeyFrom(press({ defaultPrevented: true }), 'row')).toBeNull();
+  });
+});
+
+describe('dragging a List row (addendum A4)', () => {
+  test('is offered only in Manual order, ungrouped, with nothing narrowing the List, to one who may change it', () => {
+    const ready = { sort: 'manual', grouping: null, narrowed: false, edit: true } as const;
+    expect(listDrag(ready)).toBe('ready');
+    expect(listDrag({ ...ready, sort: 'due' })).toBe('sort');
+    expect(listDrag({ ...ready, grouping: 'status' })).toBe('narrowed');
+    expect(listDrag({ ...ready, narrowed: true })).toBe('narrowed');
+    expect(listDrag({ ...ready, edit: false })).toBe('none');
+    // Another sort is said first: Manual order is the first thing to choose.
+    expect(listDrag({ ...ready, sort: 'title', grouping: 'status' })).toBe('sort');
+  });
+
+  test('lands at the gap nearest the pointer, after the sibling above it', () => {
+    const gaps = [
+      { after: null, y: 100 },
+      { after: 'a', y: 148 },
+      { after: 'b', y: 196 },
+    ];
+    expect(nearestGap(gaps, 90)?.after).toBeNull();
+    expect(nearestGap(gaps, 130)?.after).toBe('a');
+    expect(nearestGap(gaps, 400)?.after).toBe('b');
+    expect(nearestGap([], 10)).toBeNull();
+  });
+
+  test('a drop is placed after its new sibling, with the key between it and the next', () => {
+    expect(placeAfter(ITEMS, C.id, 'stage', null)).toMatchObject({ after: null });
+    const between = placeAfter(ITEMS, C.id, 'stage', 'a');
+    expect(between.after).toBe('a');
+    expect(between.rank !== null && between.rank > 'G' && between.rank < 'V').toBe(true);
   });
 });

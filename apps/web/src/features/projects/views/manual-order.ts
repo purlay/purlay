@@ -3,7 +3,14 @@
  * its siblings — the items of its project under the same parent, in rank order — and the key shown at once for it, the same
  * pure key the server makes (`rankBetween`). No action is drag-only: these reach every place a drag would.
  */
-import { compareBy, rankBetween, rankFits, type SnapshotItem } from '@purlay/types';
+import {
+  compareBy,
+  rankBetween,
+  rankFits,
+  type SnapshotItem,
+  type TreeGrouping,
+  type TreeSort,
+} from '@purlay/types';
 import type { KeyPlace, KeyPress } from '../keys';
 import type { ItemChange } from './project-views';
 
@@ -29,12 +36,8 @@ export const stepTarget = (
   // The item's new index among the others: one later going down, one earlier going up.
   const to = step === 'down' ? at + 1 : at - 1;
   if (to < 0 || to > others.length) return null;
-  const before = others[to - 1] ?? null;
-  const next = others[to] ?? null;
-  const low = before?.rank ?? null;
-  const high = next?.rank ?? null;
-  const rank = low !== null && high !== null && low >= high ? null : rankBetween(low, high);
-  return { after: before?.id ?? null, rank: rank !== null && rankFits(rank) ? rank : null };
+  const after = others[to - 1]?.id ?? null;
+  return { after, rank: placeAfter(items, item.id, item.parentId, after).rank };
 };
 
 /** Alt (Option on macOS) with ↑ or ↓, on a focused List row and nowhere else, with no other modifier. */
@@ -77,11 +80,11 @@ export const siblingBefore = (
 };
 
 /**
- * Where an item goes back to under `parentId`, right after `after` (`null`: first): the place to ask for, and the key shown at
- * once, or `null` where the neighbours tie or the key would pass the bound (the server settles it). An `after` no longer under
- * that parent asks for no place: the item goes last, as any move does, rather than being refused.
+ * Where an item goes under `parentId`, right after `after` (`null`: first) — a step, a drop, or an Undo putting it back: the place
+ * to ask for, and the key shown at once, or `null` where the neighbours tie or the key would pass the bound (the server settles
+ * it). An `after` no longer under that parent asks for no place: the item goes last, as any move does, rather than being refused.
  */
-export const placeBack = (
+export const placeAfter = (
   items: readonly SnapshotItem[],
   itemId: string,
   parentId: string | null,
@@ -104,3 +107,35 @@ export const inManualOrder = (items: readonly SnapshotItem[]): readonly Snapshot
     const set = (a.parentId ?? '').localeCompare(b.parentId ?? '');
     return set === 0 ? byRank(a, b) : set;
   });
+
+/**
+ * Whether a List row can be dragged (addendum A4): only in Manual order, ungrouped and with nothing narrowing the List — a hidden
+ * sibling would make "after the row above" mean something else — and only for one who may change the items. One answer for the
+ * rows and for the Sort menu, which says why when it is not offered.
+ */
+export type ListDrag = 'ready' | 'sort' | 'narrowed' | 'none';
+
+export const listDrag = (asked: {
+  readonly sort: TreeSort;
+  readonly grouping: TreeGrouping | null;
+  /** A search, a filter or the finished hidden keeps rows out. */
+  readonly narrowed: boolean;
+  readonly edit: boolean;
+}): ListDrag => {
+  if (!asked.edit) return 'none';
+  if (asked.sort !== 'manual') return 'sort';
+  return asked.grouping !== null || asked.narrowed ? 'narrowed' : 'ready';
+};
+
+/** A place a dragged row can land: after a sibling (`null`: first), at a height on the screen. */
+export interface Gap {
+  readonly after: string | null;
+  readonly y: number;
+}
+
+/** The gap nearest the pointer, where the drop line is drawn. */
+export const nearestGap = (gaps: readonly Gap[], y: number): Gap | null =>
+  gaps.reduce<Gap | null>(
+    (best, gap) => (best === null || Math.abs(gap.y - y) < Math.abs(best.y - y) ? gap : best),
+    null,
+  );

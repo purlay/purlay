@@ -1146,10 +1146,17 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
 - **What is pressed** — buttons, links, tabs, segmented switches, checkboxes, chips — shows a crisp solid 2px outline
   sitting on it (no gap, `outline-offset: 0`), following its own corners, in `work-focus` (light `#2563eb`, dark
   `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
-  Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, and
-  everything in the packed navigation columns — draws it 2px inward, where outside it would land on a neighbour or be cut.
-  The tests hold the exact value per kind, 0 or −2px, never merely "not outside" (`left-menu.e2e.ts`: every stop in the phone
-  drawer is −2px).
+  Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, legend
+  rows, and the navigation column's rows (a page, a project, a fold, Back, the project's header) — draws it 2px inward,
+  where outside it would land on a neighbour or be cut.
+- **The shell's lone controls are not rows** (owner, 2026-12-04): every place on the rail (the products' doors, the places,
+  the account), everything in the sidebar's head band (the workspace's name and its switch, Hide sidebar or Close
+  navigation, New item, chat's Sidebar options) and an icon or a lone button among the column's rows (a section's add,
+  Retry, Show more) draw the ring on themselves, offset 0, as every standalone control does. The rail and the head band are
+  shell chrome Chat shares, so this holds there too; Chat's own lists and screens keep their rings until its redesign.
+- The tests hold the exact value per kind, 0 or −2px, never merely "not outside": `left-menu.e2e.ts` classes each stop of the
+  rail, the head band and the levels, at 1440, 1280 and in the phone drawer, by what it is and not by the rule that draws
+  it, and `focus.e2e.ts` holds the rail and head band at 0 in Chat with a channel's row at −2px.
 - **Room for the ring** (owner, 2026-12-03): the ring stays on the control and is never moved inward to escape a box that
   clips. A control the keyboard scrolls into view stops 8px short of its scroller's top or bottom (`scroll-margin-block`: the
   page, a dialog's body); a box that clips while not scrolled — a sideways row of chips, a line clipped for its ellipsis —

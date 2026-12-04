@@ -904,6 +904,8 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
               const current = contextPlace.context.sections
                 .flatMap((section) => section.pages ?? [])
                 .find((page) => page.id === currentPageOf(pagesOf(contextPlace.context), address));
+              // In the drawer the other thing's level is seen first, then the drawer closes (left menu v1 §6).
+              if (nav?.open === true) nav.closeLater.current = true;
               pageMotion.current = true;
               const to = addressOf(
                 current?.route ?? contextPlace.context.route,

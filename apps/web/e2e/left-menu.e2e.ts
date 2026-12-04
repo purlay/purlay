@@ -425,6 +425,34 @@ test.describe('the left menu on a wide window', () => {
     expect(drawn.root).toBe(0);
   });
 
+  test('the switcher opens on the checked project, wherever it is in the list', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const { first, second } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    // The project the list draws last, so the checked option is not the first one.
+    const rows = levelOf(page, 'root').getByRole('link', {
+      name: new RegExp(`^(${first.name}|${second.name})`),
+    });
+    await rows.last().click();
+    const header = levelOf(page, 'context').getByRole('button', { name: /, Switch project$/ });
+    await header.click();
+    const find = page.getByRole('combobox', { name: 'Find a project' });
+    await expect(find).toBeFocused();
+    const checked = page.getByRole('option', { selected: true });
+    await expect(checked).toHaveCount(1);
+    await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'false');
+    await expect(find).toHaveAttribute(
+      'aria-activedescendant',
+      (await checked.getAttribute('id')) ?? 'the checked option',
+    );
+  });
+
   test('chat keeps its own lists, and a module switch moves the column and comes back', async ({
     page,
     signIn,

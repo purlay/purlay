@@ -163,14 +163,28 @@ const Switcher = ({
   const { t } = useI18n();
   const listId = useId();
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
+  // Until the person moves it or types, the active option is the checked one: the switcher opens where they are.
+  const [active, setActive] = useState<number | null>(null);
   const shown = useMemo(() => findOptions(options ?? [], query), [options, query]);
-  const at = Math.min(active, Math.max(0, shown.length - 1));
+  const at = Math.min(
+    active ??
+      Math.max(
+        0,
+        shown.findIndex((option) => option.id === value),
+      ),
+    Math.max(0, shown.length - 1),
+  );
   const optionId = (index: number): string => `${listId}-${String(index)}`;
   const reached = shown[at]?.id;
   useEffect(() => {
     if (reached !== undefined) onReach?.(reached);
   }, [reached, onReach]);
+  // A long list opens scrolled to the checked option.
+  const opening = active === null && options !== null;
+  useEffect(() => {
+    if (opening)
+      document.getElementById(`${listId}-${String(at)}`)?.scrollIntoView({ block: 'nearest' });
+  }, [opening, listId, at]);
   return (
     <>
       <label className="relative flex items-center">

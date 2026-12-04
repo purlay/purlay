@@ -108,7 +108,7 @@ export const workButtonClasses = (tier: Tier, height?: ButtonHeight, outcome?: O
  * The two parts of a split primary at a toolbar's height (buttons v1 §7): one shape, corners on its outer sides only, a finger's
  * 44 on a phone. A focused part rises above the other inside the split's own stacking, so its ring is never under its neighbour.
  */
-export type SplitPart = 'main' | 'more';
+type SplitPart = 'main' | 'more';
 const SPLIT_PART: Readonly<Record<SplitPart, string>> = {
   main: 'rounded-r-none pr-3 pl-3-5',
   more: 'rounded-l-none px-2 max-phone:size-touch',
@@ -117,7 +117,7 @@ export const splitPartClasses = (part: SplitPart): string =>
   cn(
     FRAME,
     TIER.primary,
-    'relative h-control rounded-md focus-visible:z-sticky max-phone:h-touch',
+    'relative h-control rounded-md focus-visible:z-raised max-phone:h-touch',
     SPLIT_PART[part],
   );
 

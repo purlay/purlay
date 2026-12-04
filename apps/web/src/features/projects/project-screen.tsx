@@ -102,6 +102,8 @@ import {
 } from './projects-api';
 import { useToday } from './today';
 import { useNewTitle, useCreateItem } from './item-change';
+import { fallbackOrder, newItemContext, newItemKindOptions } from './new-item-kinds';
+import { useRememberedChoice } from './parts/remembered-choice';
 import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
 import type { KnownValues } from './views/more-filters';
@@ -760,8 +762,16 @@ const WorkScreen = ({
     () => (shape === undefined ? [] : typesToAdd(shape, rights)),
     [shape, rights],
   );
-  // New item makes the first type that holds nothing (a task); Add stage, the project's stage or other container.
-  const taskType = addTypes.find((type) => !type.contains);
+  // New item makes the kind the person last chose in this project, else the first type that holds nothing (a task) (buttons v1
+  // §7); Add stage, the project's stage or other container.
+  const kindOrder = useMemo(() => fallbackOrder(addTypes), [addTypes]);
+  const [newItemId, chooseNewItem] = useRememberedChoice(
+    user.id,
+    newItemContext(projectId),
+    kindOrder,
+  );
+  const newItemType = addTypes.find((type) => type.id === newItemId);
+  const kindOptions = useMemo(() => newItemKindOptions(addTypes), [addTypes]);
   const containerType =
     shape === undefined ? undefined : addTypes.find((type) => type.id === stageType(shape)?.id);
 
@@ -831,10 +841,9 @@ const WorkScreen = ({
     openId,
     me: user.id,
     onNewItem:
-      rights.edit && (taskType ?? addTypes[0]) !== undefined
+      rights.edit && newItemType !== undefined
         ? (): void => {
-            const type = taskType ?? addTypes[0];
-            if (type !== undefined) setAdding(type.id);
+            setAdding(newItemType.id);
           }
         : undefined,
   });
@@ -843,12 +852,11 @@ const WorkScreen = ({
   useTabPlace(shape?.name ?? null);
   // The palette's New item lands here with `?new=item`: the add row opens, and the address forgets it (Back does not reopen it).
   const asked = asksNewItem(search);
-  const firstType = taskType ?? addTypes[0];
   useEffect(() => {
     if (!asked || shape === undefined) return;
     go({ [NEW_PARAM]: null }, true);
-    if (firstType !== undefined) setAdding(firstType.id);
-  }, [asked, shape, firstType, go]);
+    if (newItemType !== undefined) setAdding(newItemType.id);
+  }, [asked, shape, newItemType, go]);
 
   // An address naming an item this project does not hold, or a view it does not have, says so and is put right (G0 minor 16),
   // rather than opening nothing and showing the List as if it had been asked for.
@@ -927,7 +935,6 @@ const WorkScreen = ({
   const latestItems = useRef(allItems ?? NO_ITEMS);
   latestItems.current = allItems ?? NO_ITEMS;
   const itemsNow = useCallback((): readonly SnapshotItem[] => latestItems.current, []);
-  const newItemType = taskType ?? addTypes[0];
   const staged = shape !== undefined && stageType(shape) !== undefined;
   const containerWord = shape === undefined ? '' : containerLabel(t, shape);
   const empty = allItems?.length === 0;
@@ -1014,6 +1021,12 @@ const WorkScreen = ({
             onNewItem: (): void => {
               setAdding(newItemType.id);
             },
+            newItemKinds: {
+              options: kindOptions,
+              defaultId: newItemType.id,
+              onRun: setAdding,
+              onChoose: chooseNewItem,
+            },
           }),
     }),
     [
@@ -1036,6 +1049,8 @@ const WorkScreen = ({
       changeView,
       viewState,
       newItemType,
+      kindOptions,
+      chooseNewItem,
       narrowed,
     ],
   );

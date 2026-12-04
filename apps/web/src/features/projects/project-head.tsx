@@ -24,6 +24,7 @@ import { useProjectOverview } from './overview-query';
 import { DensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
 import { HealthPill } from './parts/health-pill';
+import { SplitActionButton, type SplitOption } from './parts/split-action-button';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 import {
@@ -361,6 +362,14 @@ export const ProjectHead = ({
   );
 };
 
+/** New item's kinds, when it is a split: the options, the remembered default, and what running and choosing one do. */
+interface NewItemKinds {
+  readonly options: readonly SplitOption[];
+  readonly defaultId: string;
+  readonly onRun: (id: string) => void;
+  readonly onChoose: (id: string) => void;
+}
+
 export interface Toolbar {
   /** The type of the view on screen: the List's controls (group, sort, density) or the Board's. */
   readonly view: ProjectViewKind;
@@ -389,8 +398,13 @@ export interface Toolbar {
   readonly onSort: (sort: TreeSort) => void;
   /** Whether a List row can be dragged, and if not why (`listDrag`): the Sort menu says it (addendum A4). */
   readonly drag: ListDrag;
-  /** Absent where an item cannot be added (an archived project, a guest). */
+  /** Absent where an item cannot be added (an archived project, a guest). Makes the default kind. */
   readonly onNewItem?: () => void;
+  /**
+   * The kinds the person may add, where there are two or more (a task, a bug, an epic): New item is then a split whose menu
+   * makes any of them and remembers the last one as its default (buttons v1 §7).
+   */
+  readonly newItemKinds?: NewItemKinds;
   /** Whether the person may move items (the Board's drag hint is for them). */
   readonly editable: boolean;
   /** Whether the project has stages (a container type): without, the List ungrouped is no grouping, not "Stage". */
@@ -724,7 +738,16 @@ export const ViewRow = memo(function ViewRow({
               ) : null}
             </WorkMenu>,
           )}
-      {toolbar.onNewItem === undefined || toolbar.empty ? null : (
+      {toolbar.onNewItem === undefined || toolbar.empty ? null : toolbar.newItemKinds !==
+          undefined && toolbar.newItemKinds.options.length > 1 ? (
+        <SplitActionButton
+          {...toolbar.newItemKinds}
+          label={t('projects.toolbar.newItem')}
+          moreLabel={t('projects.toolbar.otherKinds')}
+          describeDefault={(option) => t('projects.toolbar.makesKind', { kind: option.label })}
+          className="ml-auto"
+        />
+      ) : (
         // A toolbar's primary is the toolbar's height (32); only a page's head keeps the 36 (polish v5.2).
         <WorkButton
           tier="primary"

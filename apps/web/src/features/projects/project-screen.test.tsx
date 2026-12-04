@@ -468,6 +468,28 @@ describe('New item and Add stage', () => {
     await leave(world);
   });
 
+  test('with two kinds New item is a split: its menu opens the add row on the kind chosen, which New item then opens on (buttons v1)', async () => {
+    const world = await open();
+    const main = within(world.main());
+    expect(main.getByRole('group', { name: 'New item' })).toBeDefined();
+    await person().click(main.getByRole('button', { name: 'Other kinds of item' }));
+    const choices = await world.view.findAllByRole('menuitemradio');
+    expect(choices.map((each) => [each.textContent, each.getAttribute('aria-checked')])).toEqual([
+      ['Stage1', 'false'],
+      ['Task', 'true'],
+    ]);
+    await person().click(world.view.getByRole('menuitemradio', { name: /Stage/ }));
+    await settle();
+    expect(main.getByRole('button', { name: 'Type of the new item: Stage' })).toBeDefined();
+    await person().type(main.getByPlaceholderText('Add an item and press Enter'), '{Escape}');
+    await settle();
+    await person().click(main.getByRole('button', { name: 'New item' }));
+    await settle();
+    expect(main.getByRole('button', { name: 'Type of the new item: Stage' })).toBeDefined();
+    localStorage.clear();
+    await leave(world);
+  });
+
   test('a member who does not lead the project makes tasks only, with no choice of type and no Add stage', async () => {
     const world = await open({ role: 'member' });
     await person().click(within(world.main()).getByRole('button', { name: 'New item' }));

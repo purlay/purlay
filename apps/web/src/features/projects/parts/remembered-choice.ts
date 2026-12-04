@@ -16,19 +16,21 @@ const inMemory = new Map<string, string>();
 const listeners = new Set<() => void>();
 
 const read = (key: string): string | null => {
+  if (inMemory.has(key)) return inMemory.get(key) ?? null;
   try {
-    return localStorage.getItem(key) ?? inMemory.get(key) ?? null;
+    return localStorage.getItem(key);
   } catch {
-    return inMemory.get(key) ?? null;
+    return null;
   }
 };
 
 const write = (key: string, value: string): void => {
-  inMemory.set(key, value);
   try {
     localStorage.setItem(key, value);
+    inMemory.delete(key);
   } catch {
     // Storage refused: kept in memory for this page.
+    inMemory.set(key, value);
   }
   for (const listener of listeners) listener();
 };

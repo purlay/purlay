@@ -392,8 +392,14 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       });
 
       // A branch: the first stage, Aşama 1 — Plan, at the top of the List, of 624 items, closed and opened again, ten times.
+      // The List is brought back to its top first: a click on a row under the fold in the panel's turns scrolls it into view,
+      // and how far depends on the head's height; the windowed List draws no heading scrolled that far past.
       const branch: Latency[] = [];
       const stageButton = '[data-stage-row] button[aria-expanded]';
+      await grid.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await expect(page.locator(stageButton).first()).toBeVisible();
       for (let turn = 0; turn < 10; turn++) {
         const opening = turn % 2 === 1;
         await arm(page, stageButton, 'aria-expanded', String(opening));

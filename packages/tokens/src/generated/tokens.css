@@ -793,6 +793,7 @@
   --size-palette: 560px;
   --size-palette-list: 360px;
   --size-switcher: 300px;
+  --size-dialog-small: 440px;
   --size-filter-panel: 300px;
   --size-switcher-option: 34px;
   --size-inbox-panel-list: 480px;
@@ -922,6 +923,7 @@
   --duration-drawer: 260ms;
   --duration-drawer-out: 200ms;
   --duration-page-delay: 70ms;
+  --duration-calm: 120ms;
   --duration-dash-cross: 90ms;
   --duration-dash-swap-out: 90ms;
   --duration-dash-swap-delay: 50ms;

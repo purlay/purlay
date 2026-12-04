@@ -248,6 +248,7 @@
   --container-palette: var(--size-palette);
   --height-palette-list: var(--size-palette-list);
   --container-switcher: var(--size-switcher);
+  --container-dialog-small: var(--size-dialog-small);
   --container-filter-panel: var(--size-filter-panel);
   --height-switcher-option: var(--size-switcher-option);
   --height-inbox-panel-list: var(--size-inbox-panel-list);
@@ -362,6 +363,7 @@
   --transition-duration-drawer: var(--duration-drawer);
   --transition-duration-drawer-out: var(--duration-drawer-out);
   --transition-duration-page-delay: var(--duration-page-delay);
+  --transition-duration-calm: var(--duration-calm);
   --transition-duration-dash-cross: var(--duration-dash-cross);
   --transition-duration-dash-swap-out: var(--duration-dash-swap-out);
   --transition-duration-dash-swap-delay: var(--duration-dash-swap-delay);

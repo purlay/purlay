@@ -5,10 +5,12 @@
  * starts from there, never from where the old one was going; nothing is left on an element once its motion is over. What leaves
  * goes first and faster; what arrives comes from the side it belongs to and leaves the same way.
  *
- * The lengths and curves are tokens read off the root, where reduced motion has already made every length 0: the change is then
- * drawn at once, the end state the same (the stylesheet's rule, D-366).
+ * The lengths and curves are tokens read off the root. Under reduced motion nothing slides: what arrives fades in at its place
+ * and what leaves fades out there, over the calm fade's 120 ms (`duration-calm`, the one length that rule keeps, D-376), and
+ * the page itself is drawn at its new place at once. The end state is the same.
  */
 import { parseDuration } from '../../ui/motion';
+import { prefersReducedMotion } from '../../ui/reduced-motion';
 
 const css = (name: string): string =>
   typeof document === 'undefined'
@@ -107,6 +109,31 @@ export const snapStill = (root: Element | null): void => {
   }
 };
 
+/** How a motion is asked to play. */
+export interface MotionOptions {
+  readonly duration: number;
+  readonly delay?: number;
+  readonly easing: string;
+  /**
+   * Under reduced motion: `fade` (the default) fades the element in or out at its place; `still` draws it there at once, for the
+   * page itself, which a fade would blank.
+   */
+  readonly calm?: 'fade' | 'still';
+}
+
+/** How a motion plays now: as asked, or as the calm fade under reduced motion; null when nothing is to play. */
+const timing = (
+  options: MotionOptions,
+): { readonly duration: number; readonly delay: number; readonly easing: string; readonly calm: boolean } | null => {
+  if (!prefersReducedMotion())
+    return options.duration > 0
+      ? { duration: options.duration, delay: options.delay ?? 0, easing: options.easing, calm: false }
+      : null;
+  const duration = ms('--duration-calm');
+  if (options.calm === 'still' || duration <= 0) return null;
+  return { duration, delay: 0, easing: css('--easing-standard') || 'ease', calm: true };
+};
+
 /**
  * Moves an element from `from` (or from where an interrupted motion left it) to its own place, and clears what it wrote when it
  * is done. Answers the motion, or null when there is nothing to play.
@@ -114,17 +141,21 @@ export const snapStill = (root: Element | null): void => {
 export const arrive = (
   element: Element | null,
   from: Keyframe,
-  options: { readonly duration: number; readonly delay?: number; readonly easing: string },
+  options: MotionOptions,
 ): Animation | null => {
-  if (element === null || !animates(element) || options.duration <= 0) {
+  const played = timing(options);
+  if (element === null || !animates(element) || played === null) {
     if (element instanceof HTMLElement) settle(element);
     return null;
   }
   const to: Keyframe = { transform: 'none', opacity: 1 };
-  const animation = element.animate(frozen(element) ? [to] : [from, to], {
-    duration: options.duration,
-    delay: options.delay ?? 0,
-    easing: options.easing,
+  const start: readonly Keyframe[] = frozen(element)
+    ? []
+    : [played.calm ? { opacity: 0, transform: 'none' } : from];
+  const animation = element.animate([...start, to], {
+    duration: played.duration,
+    delay: played.delay,
+    easing: played.easing,
     fill: 'backwards',
   });
   animation.addEventListener('finish', () => {
@@ -137,18 +168,19 @@ export const arrive = (
 export const leave = (
   element: Element | null,
   to: Keyframe,
-  options: { readonly duration: number; readonly delay?: number; readonly easing: string },
+  options: MotionOptions,
   done: () => void,
 ): Animation | null => {
-  if (element === null || !animates(element) || options.duration <= 0) {
+  const played = timing(options);
+  if (element === null || !animates(element) || played === null) {
     done();
     if (element instanceof HTMLElement) settle(element);
     return null;
   }
-  const animation = element.animate([to], {
-    duration: options.duration,
-    delay: options.delay ?? 0,
-    easing: options.easing,
+  const animation = element.animate([played.calm ? { opacity: 0 } : to], {
+    duration: played.duration,
+    delay: played.delay,
+    easing: played.easing,
     fill: 'forwards',
   });
   animation.addEventListener('finish', () => {

@@ -72,6 +72,13 @@ const MAX_CELEBRATION_MS = 5000;
 const REVEAL_FAMILY = 'duration-reveal-';
 const MAX_REVEAL_MS = 1000;
 
+/**
+ * The one length that stays under reduced motion: the plain fade that stands in for the left menu's moves there (left menu v1 §7,
+ * D-376), since a change of place the eye is not shown at all is harder to follow than one that fades. Opacity only, nothing
+ * slides.
+ */
+export const CALM_TOKEN = 'duration-calm';
+
 /** The spacing grid, in px. */
 const GRID = 4;
 /** Below this, a step may be any whole pixel: a nudge inside a control, measured from the approved design. */

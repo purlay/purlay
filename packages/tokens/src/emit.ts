@@ -15,7 +15,7 @@
  * in the order the file is written, so `tokens:check` can compare bytes.
  */
 import type { Model, PlainToken } from './model';
-import { WEIGHTS, schemeOf } from './model';
+import { CALM_TOKEN, WEIGHTS, schemeOf } from './model';
 
 /**
  * Where each size token goes in Tailwind's theme. Written out rather than guessed
@@ -52,6 +52,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-switcher': '--container-switcher',
   'size-switcher-option': '--height-switcher-option',
   'size-filter-panel': '--container-filter-panel',
+  'size-dialog-small': '--container-dialog-small',
   'size-inbox-panel-list': '--height-inbox-panel-list',
   'size-attachment-preview': '--height-attachment-preview',
   'size-toast': '--container-toast',
@@ -255,7 +256,9 @@ const emitTokensCss = (model: Model): string => {
   const reduced = [
     '@media (prefers-reduced-motion: reduce) {',
     '  :root {',
-    ...model.duration.map((token) => `  ${declaration(`--${token.name}`, '0ms')}`),
+    ...model.duration
+      .filter((token) => token.name !== CALM_TOKEN)
+      .map((token) => `  ${declaration(`--${token.name}`, '0ms')}`),
     '  }',
     '}',
   ];

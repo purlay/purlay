@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { audit } from './audit';
 import { contrastRatio } from './contrast';
 import { emit } from './emit';
-import { parseTokens, type Model } from './model';
+import { CALM_TOKEN, parseTokens, type Model } from './model';
 import { EXEMPT, PAIRS } from './pairs';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -490,10 +490,13 @@ describe('the generated CSS', () => {
     expect(files['tokens.css']).toContain('--danger-text: var(--danger);');
   });
 
-  test('turns every motion off under prefers-reduced-motion', () => {
+  test('turns every motion off under prefers-reduced-motion, but the calm fade that stands in for the left menu’s moves', () => {
     const css = files['tokens.css'];
     const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    for (const token of sound().duration) expect(block).toContain(`--${token.name}: 0ms;`);
+    for (const token of sound().duration.filter(({ name }) => name !== CALM_TOKEN))
+      expect(block).toContain(`--${token.name}: 0ms;`);
+    expect(block).not.toContain(`--${CALM_TOKEN}:`);
+    expect(css).toContain(`--${CALM_TOKEN}: 120ms;`);
   });
 
   test('defines every themed property in every theme, so no theme inherits another’s value', () => {

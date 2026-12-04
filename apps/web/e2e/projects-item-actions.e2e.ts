@@ -125,13 +125,10 @@ test.describe('acting on items', () => {
     await row.focus();
     await page.keyboard.press('2');
     await expect.poll(async () => (await itemNow(first.id)).statusId).toBe(inProgress.id);
-    const moved = toasts(page).getByText(
-      `Moved ${keyOf(made.detail, first)} to ${inProgress.name}`,
-    );
-    await expect(moved).toBeVisible();
+    const movedWords = `Moved ${keyOf(made.detail, first)} to ${inProgress.name}`;
+    await expect(toasts(page).getByText(movedWords)).toBeVisible();
     await toasts(page)
-      .locator('div', { has: moved })
-      .last()
+      .locator(':scope > div', { hasText: movedWords })
       .getByRole('button', { name: 'Undo' })
       .click();
     await expect.poll(async () => (await itemNow(first.id)).statusId).toBe(first.statusId);

@@ -645,7 +645,7 @@ describe('the export dialog', () => {
       fireEvent.click(within(dialogOf(view)).getByRole('button', { name: 'Download .md' }));
       await settle();
       const text = await (created[0] ?? new Blob()).text();
-      expect(text).toContain('## Delivered in the last 7 days\n\n-\n');
+      expect(text).toContain('## Delivered in the last 7 days\n\nNone\n');
       expect(text).toContain('- Eski site: reopened (2026-12-01)');
     });
 
@@ -683,10 +683,10 @@ describe('the export dialog', () => {
       expect(text).not.toContain('](https://e.x)');
       expect(text).not.toContain('](javascript');
       expect(text).toContain(
-        '- Depo taşıma: back on track (2026-12-01). Due date of KEY-3 Tadilat \\[a\\]\\(javascript:1\\) moved 2026-11-28 → 2026-12-20, by \\!\\[x\\]\\(https://e.x\\)',
+        '- Depo taşıma: back on track (2026-12-01). Due date of KEY-3 Tadilat \\[a\\]\\(javascript:1\\) moved 2026-11-28 → 2026-12-20, by \\!\\[x\\]\\(https\\://e.x\\)',
       );
       expect(text).toContain(
-        '- Depo taşıma: due date moved 2026-12-14 → 2026-12-21 (\\!\\[x\\]\\(https://e.x\\)), 2026-12-01',
+        '- Depo taşıma: due date moved 2026-12-14 → 2026-12-21 (\\!\\[x\\]\\(https\\://e.x\\)), 2026-12-01',
       );
     });
 

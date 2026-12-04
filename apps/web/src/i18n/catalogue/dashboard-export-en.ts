@@ -69,6 +69,7 @@ export const dashboardExportEn = {
   'projects.dashboard.xd.reviewFile': 'purlay-weekly-review',
   'projects.dashboard.xd.fileFiltered': '-filtered',
   'projects.dashboard.xd.yes': 'yes',
+  'projects.dashboard.xd.no': 'no',
   'projects.dashboard.xd.reviewTitle': 'Weekly review, {from} to {to}',
   'projects.dashboard.xd.overviewTitle': 'Purlay overview, {from} to {to}',
   'projects.dashboard.xd.summary.health':
@@ -88,6 +89,7 @@ export const dashboardExportEn = {
   'projects.dashboard.xd.md.start': 'Start with',
   'projects.dashboard.xd.md.note': 'Note',
   'projects.dashboard.xd.md.discussed': 'Discussed',
+  'projects.dashboard.xd.md.none': 'None',
   'projects.dashboard.xd.md.delivered': 'Delivered in the last 7 days',
   'projects.dashboard.xd.md.daysLate': { one: '{count} day late', other: '{count} days late' },
   'projects.dashboard.xd.md.changed': 'What changed, as recorded',

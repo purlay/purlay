@@ -75,6 +75,7 @@ export const dashboardExportTr: Words = {
   'projects.dashboard.xd.reviewFile': 'purlay-haftalik-degerlendirme',
   'projects.dashboard.xd.fileFiltered': '-filtreli',
   'projects.dashboard.xd.yes': 'evet',
+  'projects.dashboard.xd.no': 'hayır',
   'projects.dashboard.xd.reviewTitle': 'Haftalık değerlendirme, {from} – {to}',
   'projects.dashboard.xd.overviewTitle': 'Purlay genel bakış, {from} – {to}',
   'projects.dashboard.xd.summary.health':
@@ -88,6 +89,7 @@ export const dashboardExportTr: Words = {
   'projects.dashboard.xd.md.start': 'Önce',
   'projects.dashboard.xd.md.note': 'Not',
   'projects.dashboard.xd.md.discussed': 'Konuşuldu',
+  'projects.dashboard.xd.md.none': 'Yok',
   'projects.dashboard.xd.md.delivered': 'Son 7 günde teslim edilenler',
   'projects.dashboard.xd.md.daysLate': { other: '{count} gün geç' },
   'projects.dashboard.xd.md.changed': 'Ne değişti, kayda göre',

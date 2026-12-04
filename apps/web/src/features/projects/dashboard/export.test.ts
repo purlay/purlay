@@ -57,6 +57,7 @@ const WORDS: ExportWords = {
   start: 'Start with',
   note: 'Note',
   discussed: 'Discussed',
+  none: 'None',
   changedTitle: 'What changed, as recorded',
   changes: [],
   deliveredTitle: 'Delivered in the last 7 days',
@@ -75,6 +76,7 @@ const sheet = (given: Partial<Sheet> = {}): Sheet => ({
   meta: ['Purlay overview', '2026-12-01', 'No filter: every project'],
   names: NAMES,
   yes: 'yes',
+  no: 'no',
   recorded: '',
   sections: [],
   ...given,
@@ -214,13 +216,14 @@ describe('the spreadsheet', () => {
     expect(lines(csv)[0]).toBe(`'=cmd,2026-12-01,'@x`);
   });
 
-  test('only the columns chosen are written, in the column order; Discussed says yes', () => {
+  test('only the columns chosen are written, in the column order; Discussed says yes, or no when unticked (r5 PM 6)', () => {
     const csv = exportCsv(
-      [row({ note: 'Decide by Friday', discussed: true })],
+      [row({ note: 'Decide by Friday', discussed: true }), row({ project: 'Calm' })],
       sheet({ columns: ['discussed', 'project', 'note'] }),
     );
     expect(lines(csv)[2]).toBe('discussed,project,note');
     expect(lines(csv)[3]).toBe('yes,Yeni şube açılışı,Decide by Friday');
+    expect(lines(csv)[4]).toBe('no,Calm,');
   });
 });
 
@@ -496,10 +499,24 @@ describe('the Markdown file', () => {
     expect(md).toContain('## Due in the next 14 days\n\n- 2026-12-04: Calm, project due');
   });
 
-  test('no filter, no filter line; an empty section says so with a dash', () => {
+  test('no filter, no filter line; an empty section says None, never a lone dash (r5 PM 3)', () => {
     const md = exportMarkdown([row()], WORDS);
     expect(md.split('\n').slice(0, 3)).toEqual([`# ${WORDS.title}`, '', WORDS.summary]);
-    expect(md).toContain('## What changed, as recorded\n\n-\n');
+    expect(md).toContain('## Delivered in the last 7 days\n\nNone\n');
+    expect(md).toContain('## What changed, as recorded\n\nNone\n');
+    expect(md).toContain('## Due in the next 14 days\n\nNone\n');
+    expect(md).not.toMatch(/^-$/m);
+  });
+
+  test('a bare address a person wrote is text, not a live link (r5 S4)', () => {
+    const md = exportMarkdown(
+      [row({ project: 'See https://evil.example and www.evil.example', note: 'HTTP://x.example' })],
+      WORDS,
+    );
+    expect(md).toContain('See https\\://evil.example and www\\.evil.example');
+    expect(md).toContain('HTTP\\://x.example');
+    expect(md).not.toMatch(/(^|[^\\])https?:\/\//im);
+    expect(md).not.toMatch(/(^|[^\\])www\.[a-z]/im);
   });
 
   test('text a person wrote is text, on one line: no live link, no heading, no tag, no list of its own', () => {
@@ -519,7 +536,7 @@ describe('the Markdown file', () => {
       },
     );
     expect(md).not.toContain('](http');
-    expect(md).toContain('## Late: \\# Ofis \\[taşıma\\]\\(http://evil.example\\)');
+    expect(md).toContain('## Late: \\# Ofis \\[taşıma\\]\\(http\\://evil.example\\)');
     expect(md).toContain('Lead: \\*Ayşe\\*');
     expect(md).not.toMatch(/(^|[^\\])<img/);
     // The note's lines are one line inside its bullet: none starts a list or a tag of its own.
@@ -561,7 +578,7 @@ describe('the recorded week in the files (D-375)', () => {
     expect(md).not.toContain('](https://e.x)');
     expect(md).not.toContain('](javascript');
     expect(md).toContain(
-      '- Kurulum: back on track (2026-12-01). Due date of KUR-3 \\[a\\]\\(javascript:1\\) moved, by \\!\\[x\\]\\(https://e.x\\)',
+      '- Kurulum: back on track (2026-12-01). Due date of KUR-3 \\[a\\]\\(javascript:1\\) moved, by \\!\\[x\\]\\(https\\://e.x\\)',
     );
     expect(summaryText([], words)).toContain(
       '  Kurulum: back on track (2026-12-01). Due date of KUR-3 [a](javascript:1) moved, by ![x](https://e.x)',

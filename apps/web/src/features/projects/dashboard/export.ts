@@ -259,6 +259,8 @@ export interface ExportWords {
   readonly start: string;
   readonly note: string;
   readonly discussed: string;
+  /** What an empty section says ("None"), so a file never shows a lone dash. */
+  readonly none: string;
   readonly changedTitle: string;
   /** Each recorded change (D-375): the project (a person's words) and what happened, its cause and its ISO day. */
   readonly changes: readonly { readonly project: string; readonly what: Phrase }[];
@@ -315,6 +317,9 @@ const mdLine = (text: string): string =>
   text
     .replace(/\s*[\r\n]+\s*/g, ' ')
     .replace(MARKUP, '\\$&')
+    // A bare address is a live link where the reader renders GFM's autolinks: its colon or its dot escaped, it reads the same.
+    .replace(/\b(https?):\/\//gi, '$1\\://')
+    .replace(/\bwww\./gi, (www) => `${www.slice(0, 3)}\\.`)
     .replace(/^(\s*)([-+])/, '$1\\$2')
     .replace(/^(\s*\d+)\./, '$1\\.');
 
@@ -322,9 +327,9 @@ const mdLine = (text: string): string =>
 const mdPhrase = (phrase: Phrase): string =>
   phrase.map((part) => (typeof part === 'string' ? part : mdLine(part.said))).join('');
 
-/** A list of lines already made safe; an empty one is a dash. */
-const mdList = (lines: readonly string[]): string =>
-  lines.length === 0 ? '-' : lines.map((line) => `- ${line}`).join('\n');
+/** A list of lines already made safe; an empty one says `none` (r5 PM 3: a lone dash read as a broken file). */
+const mdList = (lines: readonly string[], none: string): string =>
+  lines.length === 0 ? none : lines.map((line) => `- ${line}`).join('\n');
 
 /** A Markdown file: the title, the filter, the summary line, every project included, then what changed and what is due. */
 export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): string => {
@@ -352,16 +357,25 @@ export const exportMarkdown = (rows: readonly ExportRow[], words: ExportWords): 
     ...projects,
     `## ${words.deliveredTitle}`,
     '',
-    mdList(words.delivered.map((one) => `${mdLine(one.project)}: ${one.what}`)),
+    mdList(
+      words.delivered.map((one) => `${mdLine(one.project)}: ${one.what}`),
+      words.none,
+    ),
     '',
     `## ${words.changedTitle}`,
     '',
     // Only a person's words are escaped (a name, an item's title): the app's own ("became late") are written as they read.
-    mdList(words.changes.map((change) => `${mdLine(change.project)}: ${mdPhrase(change.what)}`)),
+    mdList(
+      words.changes.map((change) => `${mdLine(change.project)}: ${mdPhrase(change.what)}`),
+      words.none,
+    ),
     '',
     `## ${words.dueTitle}`,
     '',
-    mdList(words.dues.map((due) => `${due.day}: ${mdLine(due.project)}, ${mdLine(due.what)}`)),
+    mdList(
+      words.dues.map((due) => `${due.day}: ${mdLine(due.project)}, ${mdLine(due.what)}`),
+      words.none,
+    ),
     '',
   ].join('\n');
 };
@@ -384,6 +398,8 @@ export interface Sheet {
   readonly recorded: string;
   readonly names: Readonly<Record<ExportColumn, string>>;
   readonly yes: string;
+  /** What an unticked Discussed says: a blank read as not filled in (r5 PM 6). */
+  readonly no: string;
   readonly sections: readonly SheetSection[];
 }
 
@@ -395,7 +411,11 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 const NEEDS_QUOTES = /["\r\n;,\t]/;
 
 /** A cell's value: words, an ISO day, a number, or empty. */
-export const cellOf = (row: ExportRow, column: ExportColumn, yes: string): string | number => {
+export const cellOf = (
+  row: ExportRow,
+  column: ExportColumn,
+  { yes, no }: Pick<Sheet, 'yes' | 'no'>,
+): string | number => {
   switch (column) {
     case 'project':
       return row.project;
@@ -428,7 +448,7 @@ export const cellOf = (row: ExportRow, column: ExportColumn, yes: string): strin
     case 'note':
       return row.note;
     case 'discussed':
-      return row.discussed ? yes : '';
+      return row.discussed ? yes : no;
   }
 };
 
@@ -453,7 +473,7 @@ export const exportCsv = (rows: readonly ExportRow[], sheet: Sheet): string => {
     ...(sheet.recorded === '' ? [] : [line([sheet.recorded])]),
     '',
     line(sheet.columns.map((column) => sheet.names[column])),
-    ...rows.map((row) => line(sheet.columns.map((column) => cellOf(row, column, sheet.yes)))),
+    ...rows.map((row) => line(sheet.columns.map((column) => cellOf(row, column, sheet)))),
     ...sheet.sections
       .filter((part) => part.rows.length > 0)
       .flatMap((part) => ['', line([part.title]), ...part.rows.map(line)]),

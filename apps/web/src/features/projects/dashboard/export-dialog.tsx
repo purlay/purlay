@@ -176,6 +176,7 @@ export const useExport = (): {
     start: t('projects.dashboard.xd.md.start'),
     note: t('projects.dashboard.xd.md.note'),
     discussed: t('projects.dashboard.xd.md.discussed'),
+    none: t('projects.dashboard.xd.md.none'),
     changedTitle: t('projects.dashboard.xd.md.changed'),
     changes: week.changes.map((change) => ({
       project: change.project.name,
@@ -226,6 +227,7 @@ export const useExport = (): {
     recorded: words.recorded,
     names,
     yes: t('projects.dashboard.xd.yes'),
+    no: t('projects.dashboard.xd.no'),
     sections: [
       {
         title: words.deliveredTitle,
@@ -633,7 +635,7 @@ export const ExportDialog = ({
                   {rows.slice(0, PREVIEW_ROWS).map((row, index) => (
                     <tr key={index}>
                       {columns.map((column) => (
-                        <td key={column}>{asText(cellOf(row, column, sheet.yes))}</td>
+                        <td key={column}>{asText(cellOf(row, column, sheet))}</td>
                       ))}
                     </tr>
                   ))}

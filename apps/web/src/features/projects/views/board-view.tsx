@@ -346,7 +346,7 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch rounded-xl border-hairline border-table-border bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
           over && 'bg-accent-soft',
         )}
       >

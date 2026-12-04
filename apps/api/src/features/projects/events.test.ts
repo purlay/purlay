@@ -152,10 +152,10 @@ describe('a moved date', () => {
         ...itemDone,
         container: true,
         itemId: STAGE,
-        due: { from: null, to: '2026-12-01' },
+        due: { from: '2026-11-20', to: '2026-12-01' },
       }),
     ).toMatchObject([
-      { kind: 'stage_due_moved', causeRef: STAGE, fromDate: null, toDate: '2026-12-01' },
+      { kind: 'stage_due_moved', causeRef: STAGE, fromDate: '2026-11-20', toDate: '2026-12-01' },
     ]);
     expect(dateLines({ ...itemDone, due: { from: '2026-11-20', to: '2026-12-01' } })).toEqual([
       {
@@ -169,6 +169,28 @@ describe('a moved date', () => {
       },
     ]);
     expect(dateLines({ ...itemDone, due: { from: null, to: null } })).toEqual([]);
+  });
+
+  test('a first date is set, not moved: no line, for a project, a stage or a task (r5 PM 1)', () => {
+    expect(dateLines({ kind: 'project_due', from: null, to: '2026-12-10' })).toEqual([]);
+    expect(
+      dateLines({
+        ...itemDone,
+        container: true,
+        itemId: STAGE,
+        due: { from: null, to: '2026-12-10' },
+      }),
+    ).toEqual([]);
+    expect(dateLines({ ...itemDone, due: { from: null, to: '2026-12-10' } })).toEqual([]);
+  });
+
+  test('a date cleared is still a move, to none', () => {
+    expect(dateLines({ kind: 'project_due', from: '2026-12-10', to: null })).toMatchObject([
+      { kind: 'due_moved', fromDate: '2026-12-10', toDate: null },
+    ]);
+    expect(dateLines({ ...itemDone, due: { from: '2026-12-10', to: null } })).toMatchObject([
+      { kind: 'item_due_moved', causeRef: ITEM, fromDate: '2026-12-10', toDate: null },
+    ]);
   });
 });
 

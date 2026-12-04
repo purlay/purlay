@@ -168,6 +168,12 @@ export const healthLine = (
   };
 };
 
+/**
+ * Whether a date moved: it had one and now has another, or none. A first date is set, not moved, and is no news to the week:
+ * planning a project sets every date once, and a "moved from none" line each would bury the real moves (r5 PM 1).
+ */
+const movedFrom = (from: string | null, to: string | null): boolean => from !== null && from !== to;
+
 /** The lines a write's dates make, whatever the health did: a project's, a stage's or a task's due date moved. */
 export const dateLines = (trigger: ProjectTrigger): readonly EventLine[] => {
   const moved = (
@@ -184,9 +190,13 @@ export const dateLines = (trigger: ProjectTrigger): readonly EventLine[] => {
     fromDate: from,
     toDate: to,
   });
-  if (trigger.kind === 'project_due' && trigger.from !== trigger.to)
+  if (trigger.kind === 'project_due' && movedFrom(trigger.from, trigger.to))
     return [moved('due_moved', trigger.from, trigger.to, null)];
-  if (trigger.kind === 'item' && trigger.due !== undefined && trigger.due.from !== trigger.due.to)
+  if (
+    trigger.kind === 'item' &&
+    trigger.due !== undefined &&
+    movedFrom(trigger.due.from, trigger.due.to)
+  )
     return [
       moved(
         trigger.container ? 'stage_due_moved' : 'item_due_moved',

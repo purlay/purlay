@@ -142,7 +142,7 @@ const statusOf = (project: ProjectDetail, category: 'open' | 'done'): string => 
 };
 
 describe('integration: a change writes its line in its own transaction', () => {
-  test('a due date moved, a miss, a late finish and a reopen, each once, by who made it; a first item is no news', async () => {
+  test('a miss, a late finish and a reopen, each once, by who made it; a first item and a first due date are no news', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const project = await aProject(world);
@@ -167,17 +167,8 @@ describe('integration: a change writes its line in its own transaction', () => {
       ).toBe(200);
 
       const by = { actor_id: world.ada.userId, dedupe_key: null };
+      // The first due date is set, not moved: only the miss it made is written (r5 PM 1).
       expect(await linesOf(world, project.id)).toEqual([
-        {
-          kind: 'due_moved',
-          from_health: null,
-          to_health: null,
-          cause: null,
-          cause_ref: null,
-          from: null,
-          to: '2026-09-05',
-          ...by,
-        },
         {
           kind: 'health_changed',
           from_health: 'on_track',
@@ -280,7 +271,7 @@ describe('integration: a change writes its line in its own transaction', () => {
     });
   });
 
-  test('a task’s moved date that leaves the health as it was is still recorded: set, moved and cleared, by who did it (G1c)', async () => {
+  test('a task’s moved date that leaves the health as it was is still recorded, moved and cleared, by who did it; a first date set is not a move (G1c, r5 PM 1)', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const project = await aProject(world);
@@ -310,10 +301,8 @@ describe('integration: a change writes its line in its own transaction', () => {
         to,
       });
       expect(await linesOf(world, project.id)).toEqual([
-        moved(null, '2026-09-20', item.id),
         moved('2026-09-20', '2026-09-25', item.id),
         moved('2026-09-25', null, item.id),
-        moved(null, '2026-09-30', sub.id),
       ]);
     });
   });
@@ -361,9 +350,8 @@ describe('integration: a change writes its line in its own transaction', () => {
         toDate: '2026-09-28',
       });
       // The project's own moved date names no item.
-      expect(
-        (await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-10-30' })).status,
-      ).toBe(200);
+      for (const dueOn of ['2026-10-20', '2026-10-30'])
+        expect((await world.call('PATCH', `/projects/${project.id}`, { dueOn })).status).toBe(200);
       const again = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
       expect(
         (again.body as ProjectEventPage).events.find((event) => event.kind === 'due_moved'),
@@ -396,7 +384,7 @@ describe('integration: a change writes its line in its own transaction', () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const project = await aProject(world);
-      const item = await anItem(world, project);
+      const item = await anItem(world, project, { dueOn: '2026-10-15' });
       await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-05' });
       await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-09-30' });
       expect((await linesOf(world, project.id)).at(-1)?.to_health).toBe('on_track');
@@ -444,6 +432,7 @@ describe('integration: a change writes its line in its own transaction', () => {
           cause_ref: item.id,
           to: '2026-10-20',
           ...by,
+          from: '2026-10-15',
           actor_id: world.ben.userId,
         },
       ]);
@@ -479,12 +468,10 @@ describe('integration: a change writes its line in its own transaction', () => {
           actor_id,
         })),
       ).toEqual([
-        { kind: 'due_moved', from: null, to: '2026-09-30', actor_id: world.ada.userId },
         { kind: 'due_moved', from: '2026-09-30', to: '2026-09-25', actor_id: world.ada.userId },
         { kind: 'archived', from: null, to: null, actor_id: world.ada.userId },
         { kind: 'restored', from: null, to: null, actor_id: world.ada.userId },
         { kind: 'due_moved', from: '2026-09-25', to: '2026-10-30', actor_id: world.ada.userId },
-        { kind: 'item_due_moved', from: null, to: '2026-10-20', actor_id: world.ben.userId },
       ]);
     });
   });
@@ -632,7 +619,7 @@ describe('integration: the week over HTTP', () => {
       expect(read.status).toBe(200);
       expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
       const page = read.body as ProjectEventPage;
-      expect(page.events.map((line) => line.kind)).toEqual(['health_changed', 'due_moved']);
+      expect(page.events.map((line) => line.kind)).toEqual(['health_changed']);
       expect(page.events[0]).toMatchObject({
         projectId: project.id,
         fromHealth: 'on_track',
@@ -681,7 +668,7 @@ describe('integration: the week over HTTP', () => {
             cause_ref: item.id,
             subject_number: item.number,
             subject_title: item.title,
-            from_date: null,
+            from_date: '2026-09-01',
             to_date: '2026-09-30',
             actor_id: world.ada.userId,
           })),

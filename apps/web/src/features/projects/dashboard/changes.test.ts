@@ -4,9 +4,16 @@
  * said to be recorded in part.
  */
 import { describe, expect, test } from 'bun:test';
-import type { ProjectEvent, ProjectEventPage } from '@purlay/types';
+import type { ProjectEvent, ProjectEventPage, ProjectEventPageReceived } from '@purlay/types';
 import type { DashboardProject, OverviewRow } from '@purlay/types';
-import { changeCounts, changesOf, deliveredOf, recordedFrom, wholeWeek } from './changes';
+import {
+  WEEK_PAGES_MAX,
+  changeCounts,
+  changesOf,
+  deliveredOf,
+  recordedFrom,
+  wholeWeek,
+} from './changes';
 import type { DashRow } from './model';
 
 const PROJECT = '0199155c-a001-7b7f-8c11-2a4d3f9e1b70';
@@ -292,5 +299,44 @@ describe('the whole week', () => {
       }),
     ).toEqual(one);
     expect(asked).toBe(1);
+  });
+
+  test('a line of a kind this client does not know is passed over, and the rest of the week is read', async () => {
+    const future = { ...line(2, {}), kind: 'future_kind' };
+    const whole = await wholeWeek(() =>
+      Promise.resolve({ ...page([line(3, {})]), events: [line(3, {}), future, line(1, {})] }),
+    );
+    expect(whole.events.map((event) => event.id)).toEqual([line(3, {}).id, line(1, {}).id]);
+  });
+
+  test('a page of lines it does not know does not end the walk: the older pages are still read', async () => {
+    const unknown = { ...page([]), events: [{ ...line(2, {}), kind: 'future_kind' }] };
+    const pages = new Map<string | undefined, ProjectEventPageReceived>([
+      [undefined, { ...unknown, nextCursor: line(2, {}).id }],
+      [line(2, {}).id, page([line(1, {})])],
+    ]);
+    const whole = await wholeWeek((before) => Promise.resolve(pages.get(before) ?? page([])));
+    expect(whole.events.map((event) => event.id)).toEqual([line(1, {}).id]);
+  });
+
+  test('a cursor that comes back is refused, never walked for ever', async () => {
+    const looping = { ...page([line(1, {})]), nextCursor: line(1, {}).id };
+    let asked = 0;
+    const walk = wholeWeek(() => {
+      asked += 1;
+      return Promise.resolve(looping);
+    });
+    await expect(walk).rejects.toThrow();
+    expect(asked).toBe(2);
+  });
+
+  test('a week past the most pages a week can hold is refused, not cut short in silence', async () => {
+    let asked = 0;
+    const walk = wholeWeek(() => {
+      asked += 1;
+      return Promise.resolve({ ...page([line(asked, {})]), nextCursor: line(asked, {}).id });
+    });
+    await expect(walk).rejects.toThrow();
+    expect(asked).toBe(WEEK_PAGES_MAX);
   });
 });

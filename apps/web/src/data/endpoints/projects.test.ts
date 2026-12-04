@@ -331,3 +331,51 @@ describe('the projects endpoints', () => {
     ]);
   });
 });
+
+describe('the recorded week’s page (D-375, review round 5 F1)', () => {
+  const week = (
+    events: readonly unknown[],
+    recordedSince: unknown = '2026-11-01T00:00:00.000Z',
+  ): Record<string, unknown> => ({
+    recordedSince,
+    events,
+    projects: [
+      { id: ITEM, name: 'Kurulum', key: 'KUR', leadId: null, templateName: null, archived: false },
+    ],
+    people: [],
+    nextCursor: null,
+  });
+
+  test('a line of a kind this build does not know does not refuse the page: the reader reads each line on its own', async () => {
+    const future = {
+      id: ID,
+      projectId: ITEM,
+      occurredAt: '2026-12-01T09:00:00.000Z',
+      kind: 'future_kind',
+      fromHealth: null,
+      toHealth: null,
+      cause: null,
+      subject: null,
+      fromDate: null,
+      toDate: null,
+      actorId: null,
+    };
+    const read = harness(week([future]));
+    expect((await read.api.projectEvents(ID, '2026-12-01', 'UTC', undefined)).events).toEqual([
+      future,
+    ]);
+    expect(read.calls[0]?.url).toBe(
+      `/api/workspaces/${ID}/project-events?today=2026-12-01&zone=UTC`,
+    );
+  });
+
+  test('an envelope that breaks the contract is still refused', async () => {
+    const broken = await harness(week([], 3))
+      .api.projectEvents(ID, '2026-12-01', 'UTC', undefined)
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(broken).toBe('refused');
+  });
+});

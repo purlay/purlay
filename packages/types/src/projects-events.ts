@@ -168,3 +168,17 @@ export const ProjectEventPage = /* @__PURE__ */ Type.Object({
   nextCursor: UuidOrNull,
 });
 export type ProjectEventPage = Static<typeof ProjectEventPage>;
+
+/**
+ * A page as a client receives it, before each line is read on its own: the envelope is held to the contract, a line is not, so
+ * a kind added after the client was built (a tab left open across a deploy) passes that one line over and never refuses the
+ * week. The client keeps the lines that satisfy `ProjectEvent`.
+ */
+export const ProjectEventPageReceived = /* @__PURE__ */ Type.Object({
+  recordedSince: Timestamp,
+  events: /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.Unknown()),
+  projects: /* @__PURE__ */ Type.Array(ProjectEventProject),
+  people: /* @__PURE__ */ Type.Array(User),
+  nextCursor: UuidOrNull,
+});
+export type ProjectEventPageReceived = Static<typeof ProjectEventPageReceived>;

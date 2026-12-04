@@ -3,7 +3,7 @@ import {
   ChangedWorkItem,
   DashboardItemPage,
   ProjectDashboard,
-  ProjectEventPage,
+  ProjectEventPageReceived,
   ProjectDetail,
   ProjectOverview,
   ProjectPage,
@@ -74,7 +74,7 @@ export interface ProjectsApi {
     /** The page after this line, newest first; the first page without it. */
     before: string | undefined,
     signal?: AbortSignal,
-  ) => Promise<ProjectEventPage>;
+  ) => Promise<ProjectEventPageReceived>;
   /** The open tasks a number on the dashboard counts, a page at a time. */
   readonly projectDashboardItems: (
     workspaceId: string,
@@ -217,7 +217,8 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
     http.request(
       'GET',
       `/api/workspaces/${at(workspaceId)}/project-events`,
-      ProjectEventPage,
+      // Each line is read on its own (`wholeWeek`): one of a kind this build does not know never refuses the week.
+      ProjectEventPageReceived,
       options({ query: { today, zone, before } }, signal),
     ),
   projectDashboardItems: (workspaceId, query, signal) =>

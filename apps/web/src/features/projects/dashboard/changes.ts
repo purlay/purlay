@@ -3,11 +3,13 @@
  * what it says — got worse, back on track, finished, a date moved — under the Lead and Type filters, on the reader's day. Every
  * line stays its own row, newest first: a project that was at risk on Thursday and back on track on Monday shows both.
  */
-import type {
+import { Value } from '@sinclair/typebox/value';
+import {
   ProjectEvent,
-  ProjectEventHealth,
-  ProjectEventPage,
-  ProjectEventProject,
+  type ProjectEventHealth,
+  type ProjectEventPage,
+  type ProjectEventPageReceived,
+  type ProjectEventProject,
 } from '@purlay/types';
 import type { DayOfInstant } from '../health-words';
 import {
@@ -80,25 +82,38 @@ export const changesOf = (
   });
 };
 
-/** One page of the week, after the line `before`; the first without it. */
-export type WeekPageReader = (before: string | undefined) => Promise<ProjectEventPage>;
+/** One page of the week, after the line `before`; the first without it, each line not yet read. */
+export type WeekPageReader = (before: string | undefined) => Promise<ProjectEventPageReceived>;
+
+/**
+ * The most pages one week is read in: at the server's page of 500, twenty thousand lines, far past a busy workspace's week. A
+ * walk that would go further is refused, so the week is said to be unreadable rather than cut short in silence.
+ */
+export const WEEK_PAGES_MAX = 40;
+
+/** A line this client can read: one of a kind, health or cause added after it was built is passed over, never the week. */
+const isKnown = (line: unknown): line is ProjectEvent => Value.Check(ProjectEvent, line);
 
 /**
  * The whole week, every page of it in turn, newest first: a busy week (a bulk change of due dates is a line an item) passes one
- * page, and a card or an export counting from the first alone would leave the rest out. Each project and person once.
+ * page, and a card or an export counting from the first alone would leave the rest out. Each project and person once. The lines
+ * this client does not know are left out after the walk, so a page made only of them never ends it early.
  */
 export const wholeWeek = async (read: WeekPageReader): Promise<ProjectEventPage> => {
   const first = await read(undefined);
-  if (first.nextCursor === null) return first;
-  const events = [...first.events];
+  const lines: unknown[] = [...first.events];
   const projects = new Map(first.projects.map((project) => [project.id, project]));
   const people = new Map(first.people.map((person) => [person.id, person]));
-  let cursor: string | null = first.nextCursor;
-  while (cursor !== null) {
+  const asked = new Set<string>();
+  let cursor = first.nextCursor;
+  for (let pages = 1; cursor !== null; pages++) {
+    if (pages >= WEEK_PAGES_MAX) throw new Error('The week has more pages than one week can hold.');
+    if (asked.has(cursor)) throw new Error('The week’s pages came back to a cursor already read.');
+    asked.add(cursor);
     const next = await read(cursor);
-    // A page with nothing on it ends the walk, so a cursor that failed to move on can never spin.
+    // A page with nothing on it ends the walk: there is nothing older.
     if (next.events.length === 0) break;
-    events.push(...next.events);
+    lines.push(...next.events);
     for (const project of next.projects) projects.set(project.id, project);
     for (const person of next.people) people.set(person.id, person);
     cursor = next.nextCursor;
@@ -107,7 +122,7 @@ export const wholeWeek = async (read: WeekPageReader): Promise<ProjectEventPage>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   return {
     recordedSince: first.recordedSince,
-    events,
+    events: lines.filter(isKnown),
     projects: [...projects.values()].toSorted(byId),
     people: [...people.values()].toSorted(byId),
     nextCursor: null,

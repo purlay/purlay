@@ -1129,6 +1129,19 @@ describe('What changed, as recorded (D-375)', () => {
     expect(week.textContent).toContain('Back on track.');
   });
 
+  test('a line of a kind this build does not know is passed over: the rest of the week is told, never “could not be read”', async () => {
+    const future = { ...WEEK.events[0], id: id(90), kind: 'future_kind' };
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () => Promise.resolve({ ...WEEK, events: [future, ...WEEK.events] }),
+      }),
+    );
+    const week = part(view, '#w-week');
+    expect(week.textContent).toContain('5 changes');
+    expect(week.textContent).not.toContain('could not be read');
+  });
+
   test('a health that a moved item date cleared names the item, from and to when the line keeps them, and who moved it', async () => {
     const moved = (given: Partial<ProjectEvent>): Partial<ProjectEvent> => ({
       projectId: id(1),

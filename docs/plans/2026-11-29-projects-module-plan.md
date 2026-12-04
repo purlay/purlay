@@ -1867,9 +1867,9 @@ As the pipeline's step 4, on G1's screens; the owner's checkpoint: *anything to 
 
 Taken on the reviewers' and the consolidator's recommendations; each has a home so none is lost.
 
-- **Left menu:** the 12 decisions of the left-menu design v1 (project level in the sidebar, one navigation registry per module, roving tab stops, one dialog on a phone, animated transitions) are built as one task before G2. The G1 addendum (bulk Priority, Board column collapse, New item dialog outside a project, More filters, Hide finished, List drag, Alt+Up/Down) is built after it from the same design file.
-- **Workspace time zone:** one setting per workspace (falls back to the browser's zone, then UTC) decides the day of an event and of "finished late". Built with the event-log follow-up below.
-- **Event log follow-up (migration 0020):** an item's due-date move is logged even when it does not change health ("who, which item, from → to").
+- **Left menu:** the twelve choices of the left-menu design v1 (project level in the sidebar, one navigation registry per module, roving tab stops, one dialog on a phone, animated transitions) are built as one task before G2. The G1 addendum (bulk Priority, Board column collapse, New item dialog outside a project, More filters, Hide finished, List drag, Alt+Up/Down) is built after it from the same design file.
+- **Workspace time zone (built, core migration 0139, waits for the owner's approval):** one setting per workspace decides the day of an event and of "finished late"; with none set the server falls back to the lead's zone and the web to the viewer's, then UTC, so the two can still differ until a zone is set (owner question: start new workspaces with the creator's zone).
+- **Event log follow-up (built, projects migration 0021 after 0020, which keeps a deleted item's title 13 months: both wait for the owner's approval):** an item's due-date move is logged even when it does not change health ("who, which item, from → to").
 - **Bulk on the server (G8b, with the CSV import):** one request, one transaction, all or nothing, so a reload cannot drop the rest. Until then the browser warns before leaving a running change.
 - **Weekly review "finished":** same rule as the screen (a reopened project does not count).
 - **G5:** a project whose stages are open but have no open items reads "ready to close the stage", not "At risk, 0 open".

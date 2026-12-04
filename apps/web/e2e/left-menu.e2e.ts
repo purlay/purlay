@@ -638,5 +638,17 @@ test.describe('the left menu on a phone', () => {
     await page.getByRole('option', { name: new RegExp(second.name) }).click();
     await expect(dialog).toBeHidden();
     expect(await leftAfter(page)).toBeGreaterThanOrEqual(250);
+    // The open project chosen again goes nowhere and leaves no wait behind: the next page choice closes the drawer at once.
+    await projectReady(page, second.name);
+    await opener.click();
+    await dialog
+      .getByRole('button', { name: new RegExp(`^${second.name}.*, Switch project$`) })
+      .click();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: 'Find a project' })).toBeHidden();
+    await watchLeaving(page);
+    await dialog.getByRole('link', { name: 'Board' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await leftAfter(page)).toBeLessThan(150);
   });
 });

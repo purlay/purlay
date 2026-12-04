@@ -324,6 +324,180 @@ for (const width of [1440, 1280] as const) {
   });
 }
 
+/** A row's top on the screen as drawn now, its running move included. */
+const topOf = (page: Page, title: string): Promise<number> =>
+  itemRow(page, title).evaluate((row) => row.getBoundingClientRect().top);
+
+/** Every animation running in the page: what it moves and for how long. */
+const animations = (page: Page): Promise<{ property: string; duration: number }[]> =>
+  page.evaluate(() =>
+    document.getAnimations().flatMap((animation) => {
+      const effect = animation.effect;
+      if (!(effect instanceof KeyframeEffect)) return [];
+      const keys = effect.getKeyframes().flatMap((frame) => Object.keys(frame));
+      const property = [...new Set(keys)]
+        .filter((key) => !['offset', 'easing', 'composite', 'computedOffset'].includes(key))
+        .join(',');
+      return [{ property, duration: Number(effect.getTiming().duration) }];
+    }),
+  );
+
+test('a carried row parts the rows: its place stands in the gap, the siblings it passed move up a row, and nothing jumps back on the drop', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const owner = api('dogancan');
+  const { made } = await threeTasks(owner, tenant, 'Satır aralığı');
+  // The run asks for less motion; the move itself is what is held here.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  const kira = await itemRow(page, 'Kira sözleşmesi').boundingBox();
+  if (kira === null) throw new Error('rows not drawn');
+  const tadilatWas = await topOf(page, 'Tadilat firması seçimi');
+  const rafWas = await topOf(page, 'Raf montajı');
+  await page.mouse.move(kira.x + 300, kira.y + kira.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(kira.x + 300, kira.y + kira.height / 2 + 12, { steps: 3 });
+  // Two rows lower, the pointer still down.
+  await page.mouse.move(kira.x + 300, kira.y + kira.height / 2 + 2 * kira.height, { steps: 8 });
+  await expect.poll(() => animations(page)).toEqual([]);
+  // The rows it passed are a row higher, each where the one above it was; its place stands in the gap under them.
+  expect(await topOf(page, 'Tadilat firması seçimi')).toBeCloseTo(kira.y, 0);
+  expect(await topOf(page, 'Raf montajı')).toBeCloseTo(tadilatWas, 0);
+  const place = page.locator('[data-item-row][aria-hidden="true"]');
+  await expect(place).toHaveCount(1);
+  await expect(place).toContainText('Kira sözleşmesi');
+  expect(await place.evaluate((row) => row.getBoundingClientRect().top)).toBeCloseTo(rafWas, 0);
+  // Frame by frame through the drop: no sibling goes back to where it was.
+  await page.evaluate(() => {
+    const seen: number[][] = [];
+    Reflect.set(window, '__tops', seen);
+    const rows = (): HTMLElement[] => [
+      ...document.querySelectorAll<HTMLElement>('[data-item-row]'),
+    ];
+    const sample = (): void => {
+      seen.push(
+        rows()
+          .filter((row) => /Tadilat|Raf montajı/.test(row.textContent))
+          .map((row) => row.getBoundingClientRect().top),
+      );
+      if (seen.length < 40) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.mouse.up();
+  await expect(
+    toasts(page).getByText(
+      `Moved ${keyOf(made.detail, { number: (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find((item) => item.title === 'Kira sözleşmesi')?.number ?? null })}`,
+    ),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => (Reflect.get(window, '__tops') as number[][]).length))
+    .toBe(40);
+  const frames = await page.evaluate(() => Reflect.get(window, '__tops') as number[][]);
+  for (const [tadilat, raf] of frames) {
+    expect(Math.abs((tadilat ?? 0) - tadilatWas), 'Tadilat back at its old place').toBeGreaterThan(
+      4,
+    );
+    expect(Math.abs((raf ?? 0) - rafWas), 'Raf back at its old place').toBeGreaterThan(4);
+  }
+  // Settled: no move running, no transform left on a row, the row a row again, the order the server's.
+  await expect.poll(() => animations(page)).toEqual([]);
+  expect(
+    await page.evaluate(
+      () =>
+        [...document.querySelectorAll<HTMLElement>('[data-item-row], [data-item-row] > *')].filter(
+          (element) =>
+            element.style.opacity !== '' || /rotate|translate\(/.test(element.style.transform),
+        ).length,
+    ),
+  ).toBe(0);
+  await expect(page.locator('[data-item-row][aria-hidden="true"]')).toHaveCount(0);
+  await expect
+    .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
+    .toEqual(['Tadilat firması seçimi', 'Raf montajı', 'Kira sözleşmesi']);
+  // One Undo puts it back.
+  await toasts(page).getByRole('button', { name: 'Undo' }).last().click();
+  await expect
+    .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
+    .toEqual(['Kira sözleşmesi', 'Tadilat firması seçimi', 'Raf montajı']);
+});
+
+test('Alt+↓ trades two rows by the same move; under reduced motion a drag and a step move nothing but the place’s calm fade', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const owner = api('dogancan');
+  const { made } = await threeTasks(owner, tenant, 'Satır adımı');
+  // The run asks for less motion; the move itself is what is held here.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  const row = itemRow(page, 'Kira sözleşmesi');
+  await row.hover();
+  await row.getByRole('checkbox').focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  // Both rows move, on transform, for the layout token's length.
+  await expect
+    .poll(async () =>
+      (await animations(page)).filter(
+        (each) => each.property === 'transform' && each.duration === 240,
+      ),
+    )
+    .toHaveLength(2);
+  await expect
+    .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
+    .toEqual(['Tadilat firması seçimi', 'Kira sözleşmesi', 'Raf montajı']);
+  await expect.poll(() => animations(page)).toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Reflect.set(window, '__moves', seen);
+    const sample = (): void => {
+      for (const animation of document.getAnimations()) {
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect)) continue;
+        const keys = effect.getKeyframes().flatMap((frame) => Object.keys(frame));
+        if (
+          keys.some(
+            (key) =>
+              key !== 'opacity' &&
+              !['offset', 'easing', 'composite', 'computedOffset'].includes(key),
+          ) ||
+          Number(effect.getTiming().duration) > 120
+        )
+          seen.push(`${keys.join(',')} ${String(effect.getTiming().duration)}`);
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await row.getByRole('checkbox').focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  const raf = await itemRow(page, 'Raf montajı').boundingBox();
+  if (raf === null) throw new Error('rows not drawn');
+  await page.mouse.move(raf.x + 300, raf.y + raf.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(raf.x + 300, raf.y + raf.height / 2 - 12, { steps: 3 });
+  await page.mouse.move(raf.x + 300, raf.y + raf.height / 2 - 2 * raf.height, { steps: 8 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => Reflect.get(window, '__moves') as string[])).toEqual([]);
+});
+
 test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter keeps it open, Escape closes it; its controls take the ring', async ({
   page,
   signIn,

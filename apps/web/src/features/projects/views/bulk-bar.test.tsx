@@ -162,12 +162,11 @@ describe('the bar', () => {
     await person().click(box(world, 'Raf montajı'));
     await person().click(within(bar(world)).getByRole('button', { name: 'Assignee' }));
     const menu = await world.view.findByRole('menu', { name: 'Assignee' });
-    expect(
-      within(menu)
-        .getAllByRole('menuitemradio')
-        .map((choice) => choice.textContent),
-      // Each choice draws the person's face before the name.
-    ).toEqual([expect.stringMatching(/Dogancan$/), expect.stringMatching(/Ayşe Yılmaz$/)]);
+    // Each choice draws the person's face, their initials, before the name.
+    const names = within(menu)
+      .getAllByRole('menuitemradio')
+      .map((choice) => choice.textContent.slice(2));
+    expect(names).toEqual(['Dogancan', 'Ayşe Yılmaz']);
     await leave(world);
   });
 

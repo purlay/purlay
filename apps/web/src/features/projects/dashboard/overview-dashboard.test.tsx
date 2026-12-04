@@ -657,7 +657,7 @@ describe('the dashboard', () => {
           }),
       }),
     );
-    expect(figure(view, /^Due in the next 7 days 1/).textContent).toMatch(/1item$/);
+    expect(figure(view, /^Due in the next 7 days 1/).textContent).toMatch(/1 item$/);
     expect(part(view, '#w-heat').textContent).toContain('1 item');
     expect(part(view, '#w-heat').textContent).not.toContain('1 items');
     expect(part(view, '#w-week').textContent).toMatch(/dates? in 7 days|No stage or project dates/);

@@ -105,7 +105,11 @@ export const dashboardEn = {
   'projects.dashboard.trend.short': 'Trend',
   'projects.dashboard.trend.label': 'Trend range',
   'projects.dashboard.trend.last': { one: 'Last {count} week', other: 'Last {count} weeks' },
-  'projects.dashboard.trend.weeks': { one: 'Last {count} week', other: 'Last {count} weeks' },
+  // Starts with the visible "4 wk", so a person who says what they see reaches the button (WCAG 2.5.3).
+  'projects.dashboard.trend.weeks': {
+    one: '{count} wk, the last {count} week',
+    other: '{count} wk, the last {count} weeks',
+  },
   'projects.dashboard.trend.wk': { other: '{count} wk' },
   'projects.dashboard.saved.view': 'View',
   'projects.dashboard.saved.menu': 'Saved views',

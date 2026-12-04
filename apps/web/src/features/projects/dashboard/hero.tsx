@@ -151,10 +151,10 @@ export const PortfolioHero = (): React.JSX.Element => {
           openDrill({ kind: 'overdue' }, overdue, event.currentTarget);
         }}
       >
-        <span data-d="l">{t('projects.dashboard.kpi.overdue')}</span>
+        <span data-d="l">{t('projects.dashboard.kpi.overdue')}</span>{' '}
         <span data-d="v">
           <CountUp value={overdue} roll />
-        </span>
+        </span>{' '}
         <span data-d="s">{t('projects.dashboard.hero.overdueIn', { count: overdueProjects })}</span>
         <span data-d="go">
           <Icon name="chevron-right" />
@@ -174,10 +174,10 @@ export const PortfolioHero = (): React.JSX.Element => {
         <span data-d="l">
           <span data-d="long">{t('projects.dashboard.hero.due')}</span>
           <span data-d="short">{t('projects.dashboard.hero.dueShort')}</span>
-        </span>
+        </span>{' '}
         <span data-d="v">
           <CountUp value={due} roll />
-        </span>
+        </span>{' '}
         <span data-d="s">
           {t(due === 1 ? 'projects.dashboard.hero.unit' : 'projects.dashboard.hero.units')}
         </span>
@@ -200,10 +200,10 @@ export const PortfolioHero = (): React.JSX.Element => {
         <span data-d="l">
           <span data-d="long">{t('projects.dashboard.hero.fin')}</span>
           <span data-d="short">{t('projects.dashboard.hero.finShort')}</span>
-        </span>
+        </span>{' '}
         <span data-d="v">
           <CountUp value={finished} roll />
-        </span>
+        </span>{' '}
         <span data-d="s">
           {finishedProjects === 0
             ? t(finished === 1 ? 'projects.dashboard.hero.unit' : 'projects.dashboard.hero.units')
@@ -326,10 +326,12 @@ export const PortfolioHero = (): React.JSX.Element => {
               >
                 <span data-d="sw" style={{ background: VIZ[part.health] }} aria-hidden="true" />
                 <Glyph health={part.health} />
-                <span data-d="lb">{word}</span>
+                {/* Spaces between the parts, which the grid does not draw: read as words ("Late 1 50%"), the visible
+                    text is found in the button's name (WCAG 2.5.3), where run together it was not. */}
+                <span data-d="lb">{word}</span>{' '}
                 <span data-d="c">
                   <CountUp value={part.count} roll />
-                </span>
+                </span>{' '}
                 <span data-d="p">{share}</span>
               </button>
             </li>
@@ -348,7 +350,7 @@ export const PortfolioHero = (): React.JSX.Element => {
           >
             <span data-d="sw" style={{ background: VIZ.done }} aria-hidden="true" />
             <Glyph health="done" />
-            <span data-d="lb">{t('projects.dashboard.kpi.doneMonth')}</span>
+            <span data-d="lb">{t('projects.dashboard.kpi.doneMonth')}</span>{' '}
             <span data-d="c">{format.number(doneThisMonth)}</span>
             <span data-d="p" />
           </button>

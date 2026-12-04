@@ -94,7 +94,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.trend.short': 'Eğilim',
   'projects.dashboard.trend.label': 'Eğilim aralığı',
   'projects.dashboard.trend.last': { other: 'Son {count} hafta' },
-  'projects.dashboard.trend.weeks': { other: 'Son {count} hafta' },
+  'projects.dashboard.trend.weeks': { other: '{count} hf, son {count} hafta' },
   'projects.dashboard.trend.wk': { other: '{count} hf' },
   'projects.dashboard.saved.view': 'Görünüm',
   'projects.dashboard.saved.menu': 'Kayıtlı görünümler',

@@ -14,7 +14,7 @@
  *   choice takes it up mid-way); under reduced motion it jumps. A tab dragged moves 1:1 with the pointer and the others make
  *   way; Escape puts it back.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -104,7 +104,7 @@ const isRove = (element: Element): element is HTMLElement =>
 /** The words of "N more" at their widest: the most views that could go there. */
 const widestMoreCount = (tabs: readonly BarTab[]): number => Math.max(1, tabs.length - 1);
 
-export const ViewBar = ({
+export const ViewBar = memo(function ViewBar({
   tabs,
   currentId,
   changes,
@@ -119,7 +119,7 @@ export const ViewBar = ({
   hint,
   rename,
   reorder,
-}: ViewBarProps): React.JSX.Element => {
+}: ViewBarProps): React.JSX.Element {
   const { t } = useI18n();
   const bar = useRef<HTMLElement | null>(null);
   const measure = useRef<HTMLDivElement | null>(null);
@@ -128,8 +128,9 @@ export const ViewBar = ({
   const [fit, setFit] = useState<BarFit>({ hidden: new Set(), compact: new Set(), tight: false });
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const withMenu = menuOf !== null;
-  const standard = tabs.filter((tab) => tab.part === 'standard');
-  const savedTabs = tabs.filter((tab) => tab.part !== 'standard');
+  const standard = useMemo(() => tabs.filter((tab) => tab.part === 'standard'), [tabs]);
+  const savedTabs = useMemo(() => tabs.filter((tab) => tab.part !== 'standard'), [tabs]);
+  const canAdd = newView !== null && saved === 'ready';
   const hidden = tabs.filter((tab) => fit.hidden.has(tab.id));
   const savedShown = savedTabs.some((tab) => !fit.hidden.has(tab.id));
   const moreCount = widestMoreCount(tabs);
@@ -163,7 +164,7 @@ export const ViewBar = ({
       option: withMenu ? width('[data-measure="option"]') : 0,
       divider: width('[data-measure="divider"]'),
       more: width('[data-measure="more"]'),
-      add: newView === null || saved !== 'ready' ? 0 : width('[data-measure="add"]'),
+      add: canAdd ? width('[data-measure="add"]') : 0,
       cluster:
         changes === null
           ? null
@@ -180,7 +181,7 @@ export const ViewBar = ({
         ? was
         : next,
     );
-  }, [standard, savedTabs, currentId, withMenu, newView, saved, changes]);
+  }, [standard, savedTabs, currentId, withMenu, canAdd, changes]);
 
   useLayoutEffect(() => {
     refit();
@@ -478,8 +479,6 @@ export const ViewBar = ({
     { part: 'personal', label: t('projects.views.partPersonal') },
   ];
 
-  const canAdd = newView !== null && saved === 'ready';
-
   return (
     <nav
       ref={bar}
@@ -611,7 +610,7 @@ export const ViewBar = ({
       </div>
     </nav>
   );
-};
+});
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
   a.size === b.size && [...a].every((each) => b.has(each));

@@ -245,22 +245,23 @@ export const useViewBar = ({
     if (unknown) go({ [VIEW_PARAM]: null }, true);
   }, [unknown, go]);
 
+  // A tab's link is the view alone, so the item opened or closed in the panel draws no tab again (D-369); choosing a view
+  // keeps the panel open on the item it shows.
   const hrefOf = useCallback(
-    (id: string): string => {
-      const params = new URLSearchParams();
-      const item = new URLSearchParams(search).get(ITEM);
-      if (id !== opening) params.set(VIEW_PARAM, id);
-      if (item !== null) params.set(ITEM, item);
-      const written = params.toString();
-      return written === '' ? pathname : `${pathname}?${written}`;
-    },
-    [opening, pathname, search],
+    (id: string): string =>
+      id === opening
+        ? pathname
+        : `${pathname}?${new URLSearchParams({ [VIEW_PARAM]: id }).toString()}`,
+    [opening, pathname],
   );
-
-  const choose = useCallback(
+  const latestSearch = useRef(search);
+  latestSearch.current = search;
+  const goTo = useCallback(
     (id: string): void => {
       onLeave(currentId, id, orderRef.current);
-      navigate(hrefOf(id));
+      const item = new URLSearchParams(latestSearch.current).get(ITEM);
+      const to = hrefOf(id);
+      navigate(item === null ? to : `${to}${to.includes('?') ? '&' : '?'}${ITEM}=${item}`);
     },
     [onLeave, currentId, navigate, hrefOf],
   );
@@ -335,11 +336,10 @@ export const useViewBar = ({
       }
       setAdding(null);
       show({ glyph: 'check', message: t('projects.views.created', { name: ask.name }) });
-      onLeave(currentId, id, orderRef.current);
-      navigate(hrefOf(id));
+      goTo(id);
       return null;
     },
-    [state, current, writes, t, failed, show, onLeave, currentId, navigate, hrefOf],
+    [state, current, writes, t, failed, show, goTo],
   );
 
   const reset = useCallback((): void => {
@@ -399,11 +399,10 @@ export const useViewBar = ({
         failed(failure);
         return;
       }
-      onLeave(currentId, made, orderRef.current);
-      navigate(hrefOf(made));
+      goTo(made);
       setRenaming(made);
     },
-    [viewOf, views, t, writes, failed, onLeave, currentId, navigate, hrefOf],
+    [viewOf, views, t, writes, failed, goTo],
   );
 
   const setDefault = useCallback(
@@ -705,63 +704,89 @@ export const useViewBar = ({
 
   const firstUse = mayAdd && !hintSeen && !views.some((view) => view.createdBy === user.id);
   orderRef.current = tabs.map((tab) => tab.id);
-  const bar: ViewBarProps = {
-    tabs,
-    currentId,
-    changes,
-    saved,
-    onRetry: () => void query.refetch(),
-    onChoose: choose,
-    onReach: (id): void => {
-      void preloadView(standardView(viewOf(id)?.kind ?? (isStandardId(id) ? id : 'list')));
-    },
-    menuOf: saved === 'none' ? null : menuOf,
-    newView: mayAdd
-      ? (mode): React.ReactNode => (
-          <NewView
-            mode={mode}
-            kinds={PROJECT_VIEWS}
-            kind={kind}
-            modified={modified}
-            leads={rights.leads}
-            problem={(name, visibility) => nameProblem(name, visibility, null)}
-            onCreate={create}
-            onClose={() => {
-              setAdding(null);
-            }}
-          />
-        )
-      : null,
-    adding,
-    onAdding: setAdding,
-    hint: firstUse
-      ? {
-          onDismiss: (): void => {
-            markSeen(user.id);
-            setHintSeen(true);
-          },
-        }
-      : null,
-    rename: {
-      id: renaming,
-      may: (id) => {
-        const view = viewOf(id);
-        return view !== undefined && mayChange(view, rights);
+  const { refetch } = query;
+  // One object while nothing it shows changes: the screen draws again for an item's change, the bar does not (D-369).
+  const bar = useMemo(
+    (): ViewBarProps => ({
+      tabs,
+      currentId,
+      changes,
+      saved,
+      onRetry: () => void refetch(),
+      onChoose: goTo,
+      onReach: (id): void => {
+        void preloadView(standardView(viewOf(id)?.kind ?? (isStandardId(id) ? id : 'list')));
       },
-      start: setRenaming,
-      problem: (id, name) => {
-        const view = viewOf(id);
-        return view === undefined ? null : nameProblem(name, view.visibility, id);
+      menuOf: saved === 'none' ? null : menuOf,
+      newView: mayAdd
+        ? (mode): React.ReactNode => (
+            <NewView
+              mode={mode}
+              kinds={PROJECT_VIEWS}
+              kind={kind}
+              modified={modified}
+              leads={rights.leads}
+              problem={(name, visibility) => nameProblem(name, visibility, null)}
+              onCreate={create}
+              onClose={() => {
+                setAdding(null);
+              }}
+            />
+          )
+        : null,
+      adding,
+      onAdding: setAdding,
+      hint: firstUse
+        ? {
+            onDismiss: (): void => {
+              markSeen(user.id);
+              setHintSeen(true);
+            },
+          }
+        : null,
+      rename: {
+        id: renaming,
+        may: (id): boolean => {
+          const view = viewOf(id);
+          return view !== undefined && mayChange(view, rights);
+        },
+        start: setRenaming,
+        problem: (id, name): string | null => {
+          const view = viewOf(id);
+          return view === undefined ? null : nameProblem(name, view.visibility, id);
+        },
+        finish: finishRename,
       },
-      finish: finishRename,
-    },
-    reorder: {
-      may: (part: BarPart) => part !== 'standard' && mayReorder(part, rights),
-      onReorder: (part, ids) => {
-        if (part !== 'standard') reorder(part, ids);
+      reorder: {
+        may: (part: BarPart) => part !== 'standard' && mayReorder(part, rights),
+        onReorder: (part, ids): void => {
+          if (part !== 'standard') reorder(part, ids);
+        },
       },
-    },
-  };
+    }),
+    [
+      tabs,
+      currentId,
+      changes,
+      saved,
+      refetch,
+      goTo,
+      viewOf,
+      menuOf,
+      mayAdd,
+      kind,
+      modified,
+      rights,
+      nameProblem,
+      create,
+      adding,
+      firstUse,
+      user.id,
+      renaming,
+      finishRename,
+      reorder,
+    ],
+  );
 
   return { pending, kind, currentId, state, change, bar, changes };
 };

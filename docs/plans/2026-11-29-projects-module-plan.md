@@ -1876,6 +1876,16 @@ Taken on the reviewers' and the consolidator's recommendations; each has a home 
 - **Keys:** single-letter shortcuts keep reading the typed character, so the Turkish keyboard keeps working; no Shift rule is added.
 - **Table tabs:** a visible arrow to reach hidden tabs by mouse (with the next Overview polish).
 
+## G1.V — The view bar and saved views (the owner, 2026-12-04)
+
+The views leave the sidebar and sit above the tasks as a tab bar in the manner of Asana's project tabs (design views-v1, the 1701 set in the design archive, spec §1 V1–V16). All approved:
+
+- **The bar:** standard views first (List, Board now; Timeline and Calendar in G7; Workload after G3; each appears only when its stage ships, no placeholders), a hairline, then saved views (the project's shared views first, then the person's own); the current tab has a menu (rename, duplicate, share, set as default, delete); "N more" takes what does not fit and labels stay; "+" adds a view; a changed view shows a dot with Modified · Reset · Save view; on a phone the bar is a sideways strip.
+- **Saved view** = a base view type + filters + group + sort + visible fields; personal by default, shared by choice; standard views are fixed; shared views follow the lead's manual order (this replaces the alphabetical order in G7.9).
+- **Sidebar:** the project level is dropped; the sidebar stays at the workspace level (a project list as in Asana, the open project's row marked current). The built project level of the left-menu design is reversed.
+- **Data (migration after 0022, approved):** `project_saved_views`, `project_view_prefs` and two default columns on `projects`; API, audit, erasure and export inventory, ETag where the rest of the project API has one.
+- **Stages:** G1.V.1 the data and API; G1.V.2 the bar, saved views and the sidebar reversal (red tests first, light and dark, 1440/1280/390, EN + TR, the focus rings as in UX §7, frame gates); the other standard views come with G7 and G3.
+
 ## G2 — Dependencies
 
 **Goal.** Items block each other across projects and cannot finish over an open blocker but by the lead's recorded word; the

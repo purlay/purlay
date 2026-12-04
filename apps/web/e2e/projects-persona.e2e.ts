@@ -9,7 +9,14 @@
 import type { Page } from '@playwright/test';
 import type { WorkItem } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './projects-world';
+import {
+  addItem,
+  chooseView,
+  itemRow,
+  makeProject,
+  projectReady,
+  snapshotOf,
+} from './projects-world';
 import { shellReady, uniqueName } from './support';
 
 /** Every write waits 300 ms before it reaches the server: a deployment over the internet or a VPN. */
@@ -56,7 +63,7 @@ test.describe('projects, as four people used them (G0c)', () => {
     await panel.getByRole('button', { name: 'Add sub-item' }).click();
     await typeThree(page, ['Renk paleti', 'Tipografi', 'Logo dosyası']);
     await panel.getByRole('button', { name: 'Close' }).first().click();
-    await page.getByRole('main').getByRole('tab', { name: 'Board' }).click();
+    await chooseView(page, 'Board');
     await page
       .getByRole('main')
       .getByRole('button', { name: /^Add an item to / })

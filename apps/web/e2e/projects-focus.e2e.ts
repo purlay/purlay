@@ -6,8 +6,9 @@
  * - a place to type draws no outline at all: its border turns the focus colour and an inset of one more pixel thickens it,
  *   a shadow with no blur and no spread outward;
  * - both hold 3:1 against the ground they are drawn on;
- * - a filled button (the primary) takes its outline on it too, with no gap (owner, 2026-12-03), and the toolbar's buttons,
- *   its primary too, are the toolbar's height; a target drawn smaller than 24 takes a press of at least 24 (polish v5.2);
+ * - a filled button (the primary) draws its outline 2px inside its edge in its own ink, so nothing is drawn outside it (left
+ *   menu v1, decision 13), and the toolbar's buttons, its primary too, are the toolbar's height; a target drawn smaller than 24
+ *   takes a press of at least 24 (polish v5.2);
  * - a date field's calendar button, reached from the keyboard, is said by the field's own edge, not by the browser's ring; and
  *   the List's View options, a phone's 40px button, is not drawn at a desk (G0a).
  */
@@ -295,13 +296,23 @@ test.describe('projects focus', () => {
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
-      const tab = page.getByRole('main').getByRole('tab').first();
+      // A pressed control of the page: the views' tab below the narrow line; on a wide window the sidebar owns the views (left
+      // menu v1, decision 3) and the head's Share is the one.
+      const wide = (page.viewportSize()?.width ?? 1440) >= 900;
+      const tab = wide
+        ? page.getByRole('main').getByRole('button', { name: 'Share' })
+        : page.getByRole('main').getByRole('tab').first();
 
       // From the keyboard: the outline, crisp, outside, no glow.
       await page.keyboard.press('Escape');
       await tab.focus();
-      await page.keyboard.press('ArrowRight');
-      await page.keyboard.press('ArrowLeft');
+      if (wide) {
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+      } else {
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowLeft');
+      }
       await page.waitForTimeout(300);
       const keyed = await drawnByFocused(page);
       expect(keyed, say('a tab took the keyboard’s focus')).not.toBeNull();
@@ -348,7 +359,7 @@ test.describe('projects focus', () => {
     }
   });
 
-  test('a secondary’s outline sits on it and a filled primary’s too, with no gap; the toolbar is one height; a small target takes a full press', async ({
+  test('a secondary’s outline sits on it and a filled primary’s inside it in its own ink; the toolbar is one height; a small target takes a full press', async ({
     page,
     signIn,
     api,
@@ -379,7 +390,7 @@ test.describe('projects focus', () => {
       await setTheme(page, theme);
       for (const [button, offset, what] of [
         [filter, '0px', 'Filter, a secondary'],
-        [newItem, '0px', 'New item, the primary'],
+        [newItem, '-4px', 'New item, the primary'],
       ] as const) {
         await search.focus();
         await button.focus();
@@ -388,6 +399,10 @@ test.describe('projects focus', () => {
         const drawn = await drawnByFocused(page);
         expect(drawn?.outlineStyle, say(`${what}: its outline`)).toBe('solid');
         expect(drawn?.outlineOffset, say(`${what}: its gap`)).toBe(offset);
+        if (button === newItem) {
+          // The ring is the button's own ink, white on its fill.
+          expect(drawn?.outlineColor, say(`${what}: its ring’s ink`)).toBe('rgb(255, 255, 255)');
+        }
         expect((await button.boundingBox())?.height, say(`${what}: the toolbar’s height`)).toBe(32);
       }
     }

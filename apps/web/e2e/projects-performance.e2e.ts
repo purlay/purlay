@@ -35,7 +35,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, Page } from '@playwright/test';
 import { expect, test, type Newcomer } from './fixtures';
-import { snapshotOf } from './projects-world';
+import { chooseView, snapshotOf } from './projects-world';
 import { isNarrow, onEngine, type ApiClient } from './support';
 
 const ITEMS = 5_000;
@@ -488,7 +488,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       for (let turn = 0; turn < 9; turn++) {
         const toBoard = turn % 2 === 0;
         await arm(page, toBoard ? '[data-board-column]' : '[role="treegrid"]');
-        await main.getByRole('tab', { name: toBoard ? 'Board' : 'List' }).click();
+        await chooseView(page, toBoard ? 'Board' : 'List');
         const latency = await taken(page);
         if (turn === 0) switches.first = latency;
         else switches.cached.push(latency);

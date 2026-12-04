@@ -1,0 +1,343 @@
+/**
+ * The left menu (left menu v1, D-376), through the real server: a project opens its own sidebar level (back row, header that
+ * switches project, its pages), the route decides the level (a reload and `?view=board` keep it), Back is a peek that keeps the
+ * page, the switcher finds a project the person's language's way and keeps the page, each level is one Tab stop walked with the
+ * arrows, the ring sits on the control and is never clipped, the sidebar hides with ⌘\ (Ctrl \) and comes back with the open
+ * module's door, the phone's drawer holds the rail and the sidebar in one dialog that Escape closes back to its opener, and chat
+ * keeps its own lists. Light and dark, by the run's projects; 1440, 1280 and 390 set inside the tests that measure them.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { makeProject, projectReady } from './projects-world';
+import { isNarrow, shellReady, uniqueName } from './support';
+
+const sidebarOf = (page: Page): Locator => page.getByRole('complementary', { name: 'Workspace' });
+const levelOf = (page: Page, level: 'root' | 'context'): Locator =>
+  page.locator(`[data-nav-level="${level}"]`);
+
+/** The focused element's ring and whether it stands whole inside the box that scrolls it and the sidebar. */
+const ringOfFocused = (
+  page: Page,
+): Promise<{
+  readonly style: string;
+  readonly width: string;
+  readonly offset: string;
+  readonly inside: boolean;
+  readonly tabStops: number;
+} | null> =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement)) return null;
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+    const ring = Math.max(
+      0,
+      Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
+    );
+    let scroller: HTMLElement | null = element.parentElement;
+    while (
+      scroller !== null &&
+      !/(auto|scroll|hidden|clip)/.test(getComputedStyle(scroller).overflowY)
+    ) {
+      scroller = scroller.parentElement;
+    }
+    const clip = (scroller ?? document.documentElement).getBoundingClientRect();
+    const level = element.closest('[data-nav-level]');
+    return {
+      style: style.outlineStyle,
+      width: style.outlineWidth,
+      offset: style.outlineOffset,
+      inside:
+        box.left - ring >= clip.left - 0.5 &&
+        box.right + ring <= clip.right + 0.5 &&
+        box.top - ring >= clip.top - 0.5 &&
+        box.bottom + ring <= clip.bottom + 0.5,
+      tabStops:
+        level === null
+          ? -1
+          : [...level.querySelectorAll('[data-rove]')].filter(
+              (each) => (each as HTMLElement).tabIndex === 0,
+            ).length,
+    };
+  });
+
+const twoProjects = async (
+  api: Parameters<typeof makeProject>[0],
+  tenant: {
+    readonly workspaceId: string;
+    readonly slug: string;
+    readonly userIds: { readonly dogancan: string };
+  },
+): Promise<{
+  readonly first: { name: string; path: string };
+  readonly second: { name: string; path: string };
+}> => {
+  const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+  const first = { name: uniqueName('İzmir deposu'), path: '' };
+  const second = { name: uniqueName('Işık bakımı'), path: '' };
+  first.path = (
+    await makeProject(api, workspace, first.name, { leadId: tenant.userIds.dogancan })
+  ).path;
+  second.path = (
+    await makeProject(api, workspace, second.name, { leadId: tenant.userIds.dogancan })
+  ).path;
+  return { first, second };
+};
+
+test.describe('the left menu on a wide window', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(isNarrow(page), 'the drawer has its own test');
+  });
+
+  test('a project opens its own level; the route keeps it; Back peeks and keeps the page; the switcher keeps the page', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(60_000);
+    const { first, second } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    const sidebar = sidebarOf(page);
+    await sidebar.getByRole('link', { name: new RegExp(`^${first.name}`) }).click();
+    await projectReady(page, first.name);
+    expect(new URL(page.url()).pathname).toBe(first.path);
+
+    // Its level: the back row, the header that switches, its pages; nothing that is not built.
+    const context = levelOf(page, 'context');
+    await expect(context.getByRole('button', { name: 'Back to all projects' })).toBeVisible();
+    await expect(
+      context.getByRole('button', { name: new RegExp(`^${first.name}.*, Switch project$`) }),
+    ).toBeVisible();
+    await expect(context.getByRole('link', { name: 'List' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(sidebar).not.toContainText('Soon');
+    await expect(sidebar).not.toContainText('Timeline');
+    await expect(levelOf(page, 'root')).toBeHidden();
+    // One owner for the views: the head's switch is not drawn beside the sidebar's pages.
+    await expect(page.getByRole('main').getByRole('tab', { name: 'Board' })).toBeHidden();
+    await expectNoAxe();
+
+    // Board is an address; a reload opens the same level and page.
+    await context.getByRole('link', { name: 'Board' }).click();
+    await expect(page).toHaveURL(/\?view=board$/);
+    await expect(context.getByRole('link', { name: 'Board' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await page.reload();
+    await shellReady(page);
+    await expect(levelOf(page, 'context').getByRole('link', { name: 'Board' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // Back is a peek: the projects again, the open one marked, the page and its address kept.
+    const address = page.url();
+    await levelOf(page, 'context').getByRole('button', { name: 'Back to all projects' }).click();
+    await expect(levelOf(page, 'root')).toBeVisible();
+    await expect(levelOf(page, 'context')).toBeHidden();
+    expect(page.url()).toBe(address);
+    const marked = levelOf(page, 'root').getByRole('link', { name: new RegExp(`^${first.name}`) });
+    await expect(marked).toHaveAttribute('aria-current', 'true');
+    // Its own row opens its level again over the same page.
+    await marked.click();
+    await expect(levelOf(page, 'context')).toBeVisible();
+    expect(page.url()).toBe(address);
+
+    // The switcher: found the Turkish way (I and ı, İ and i are one letter), the same page kept.
+    await levelOf(page, 'context')
+      .getByRole('button', { name: new RegExp(`^${first.name}.*, Switch project$`) })
+      .click();
+    const find = page.getByRole('combobox', { name: 'Find a project' });
+    await expect(find).toBeFocused();
+    await find.fill(second.name.toLocaleLowerCase('en').replace('ı', 'i'));
+    await expect(page.getByRole('option', { name: new RegExp(second.name) })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${second.path}\\?view=board$`));
+    await expect(
+      levelOf(page, 'context').getByRole('button', {
+        name: new RegExp(`^${second.name}.*, Switch project$`),
+      }),
+    ).toBeFocused();
+    // Escape in the switcher closes it alone, focus back on the header.
+    await page.keyboard.press('Enter');
+    await expect(find).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(find).toBeHidden();
+    await expect(
+      levelOf(page, 'context').getByRole('button', {
+        name: new RegExp(`^${second.name}.*, Switch project$`),
+      }),
+    ).toBeFocused();
+  });
+
+  for (const width of [1440, 1280]) {
+    test(`at ${String(width)}: each level is one Tab stop, walked by the arrows, its ring on the control and never cut`, async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width, height: 900 });
+      const { first } = await twoProjects(api('dogancan'), tenant);
+      await signIn();
+      await page.goto(`/w/${tenant.slug}/projects`);
+      await shellReady(page);
+      const sidebar = sidebarOf(page);
+      // From the workspace's name: Hide sidebar, New item, then the level, one stop, then out of the sidebar.
+      await sidebar.getByRole('button', { name: /Switch workspace$/ }).focus();
+      const names: string[] = [];
+      for (let step = 0; step < 4; step++) {
+        await page.keyboard.press('Tab');
+        names.push(
+          await page.evaluate(() => {
+            const element = document.activeElement;
+            return element?.closest('aside') === null
+              ? 'outside'
+              : (element?.getAttribute('aria-label') ?? element?.textContent.trim() ?? '');
+          }),
+        );
+      }
+      expect(names.slice(0, 3)).toEqual(['Hide sidebar', 'New item', 'Overview']);
+      expect(names[3]).toBe('outside');
+
+      // Inside the level: ↓ walks, End and Home jump, the ring is drawn inside the row and stands whole.
+      await sidebar.getByRole('link', { name: 'Overview' }).focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(sidebar.getByRole('link', { name: /^No project/ })).toBeFocused();
+      const ring = await ringOfFocused(page);
+      expect(ring?.style).toBe('solid');
+      expect(ring?.width).toBe('2px');
+      expect(ring?.offset).toBe('-2px');
+      expect(ring?.inside).toBe(true);
+      expect(ring?.tabStops).toBe(1);
+      await page.keyboard.press('End');
+      const last = await ringOfFocused(page);
+      expect(last?.inside).toBe(true);
+      await page.keyboard.press('Home');
+      await expect(sidebar.getByRole('link', { name: 'Overview' })).toBeFocused();
+
+      // → on a project's row opens its level; focus lands on its current page; ← goes back to the row.
+      const row = levelOf(page, 'root').getByRole('link', { name: new RegExp(`^${first.name}`) });
+      await row.focus();
+      await page.keyboard.press('ArrowRight');
+      await projectReady(page, first.name);
+      await expect(levelOf(page, 'context').getByRole('link', { name: 'List' })).toBeFocused();
+      expect((await ringOfFocused(page))?.inside).toBe(true);
+      await page.keyboard.press('ArrowUp');
+      await expect(
+        levelOf(page, 'context').getByRole('button', {
+          name: new RegExp(`^${first.name}.*, Switch project$`),
+        }),
+      ).toBeFocused();
+      expect((await ringOfFocused(page))?.inside).toBe(true);
+      await page.keyboard.press('ArrowLeft');
+      await expect(
+        levelOf(page, 'root').getByRole('link', { name: new RegExp(`^${first.name}`) }),
+      ).toBeFocused();
+    });
+  }
+
+  test('⌘\\ hides the sidebar beside the rail, the open module’s door brings it back, and the device remembers', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    const main = page.getByRole('main');
+    const wide = (await main.boundingBox())?.width ?? 0;
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(sidebarOf(page)).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible();
+    await expect.poll(async () => (await main.boundingBox())?.width ?? 0).toBeGreaterThan(wide);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    await expect(sidebarOf(page)).toBeHidden();
+    await page
+      .getByRole('navigation', { name: 'Places' })
+      .getByRole('link', { name: 'Projects' })
+      .click();
+    await expect(sidebarOf(page)).toBeVisible();
+    // The band's button hides it too, and focus goes to the door that brings it back.
+    await sidebarOf(page).getByRole('button', { name: 'Hide sidebar' }).click();
+    await expect(sidebarOf(page)).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(sidebarOf(page)).toBeVisible();
+  });
+
+  test('chat keeps its own lists, and a module switch moves the column and comes back', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    const places = page.getByRole('navigation', { name: 'Places' });
+    await places.getByRole('link', { name: 'Chat' }).click();
+    await expect(sidebarOf(page).getByRole('navigation', { name: 'Channels' })).toBeVisible();
+    await places.getByRole('link', { name: 'Projects' }).click();
+    await expect(sidebarOf(page).getByRole('navigation', { name: 'Projects' })).toBeVisible();
+    await expect(sidebarOf(page).getByRole('navigation', { name: 'Channels' })).toHaveCount(0);
+    await places.getByRole('link', { name: 'Chat' }).click();
+    await expect(sidebarOf(page).getByRole('navigation', { name: 'Channels' })).toBeVisible();
+  });
+});
+
+test.describe('the left menu on a phone', () => {
+  test('the rail and the sidebar are one dialog: Tab stays in it, Escape closes it to its opener, a project closes it after its level', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { first } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    const opener = page.getByRole('button', { name: 'Open navigation' });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Workspace' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('navigation', { name: 'Places' })).toBeVisible();
+    await expect(dialog.getByRole('complementary', { name: 'Workspace' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Close navigation' })).toBeVisible();
+    // Focus is contained: forty Tabs never leave the dialog.
+    for (let step = 0; step < 40; step++) {
+      await page.keyboard.press('Tab');
+      expect(
+        await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null),
+      ).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    // A project: its level shows in the drawer, then the drawer closes and the page has focus; the head keeps the switch.
+    await opener.click();
+    await dialog.getByRole('link', { name: new RegExp(`^${first.name}`) }).click();
+    await expect(dialog.getByRole('button', { name: 'Back to all projects' })).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await projectReady(page, first.name);
+    await expect(page.getByRole('main').getByRole('tab', { name: 'Board' })).toBeVisible();
+    await page.getByRole('main').getByRole('tab', { name: 'Board' }).click();
+    await expect(page).toHaveURL(/\?view=board$/);
+    // The drawer opens at the route's level.
+    await opener.click();
+    await expect(dialog.getByRole('link', { name: 'Board' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});

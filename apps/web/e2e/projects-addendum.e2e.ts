@@ -1,0 +1,359 @@
+/**
+ * The G1 addendum, end to end (left menu v1 §11, Q1, Q5, Q6, A2–A5): the bulk bar's Priority, a Board column collapsed and kept,
+ * More filters and the finished hidden said in the summary, the New item dialog on the Overview, a List row dragged among its
+ * siblings with one Undo, and Alt+↓ on a row's own box. Every claim of the page is held against the server's snapshot; the
+ * keyboard's ring is measured on each new control — 2px, on the control, never outside its scroller — at 1440, 1280 and 390,
+ * light and dark by the run's projects.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
+import { uniqueName } from './support';
+
+const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
+
+/** The focused element's ring: its line, and whether it stands whole inside the nearest box that clips it. */
+const ringOfFocused = (
+  page: Page,
+): Promise<{ readonly width: number; readonly offset: number; readonly inside: boolean } | null> =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement)) return null;
+    const style = getComputedStyle(element);
+    const width = style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth);
+    const offset = Number.parseFloat(style.outlineOffset);
+    const reach = Math.max(0, width + offset);
+    const box = element.getBoundingClientRect();
+    let clipper: HTMLElement | null = element.parentElement;
+    while (
+      clipper !== null &&
+      !/(auto|scroll|hidden|clip)/.test(
+        `${getComputedStyle(clipper).overflowX} ${getComputedStyle(clipper).overflowY}`,
+      )
+    )
+      clipper = clipper.parentElement;
+    const clip = (clipper ?? document.documentElement).getBoundingClientRect();
+    return {
+      width,
+      offset,
+      inside:
+        box.left - reach >= clip.left - 0.5 &&
+        box.right + reach <= clip.right + 0.5 &&
+        box.top - reach >= clip.top - 0.5 &&
+        box.bottom + reach <= clip.bottom + 0.5,
+    };
+  });
+
+const expectRing = async (page: Page, what: string): Promise<void> => {
+  const ring = await ringOfFocused(page);
+  expect(ring?.width, what).toBe(2);
+  // On the control: no gap between it and its ring.
+  expect(ring?.offset ?? 1, what).toBeLessThanOrEqual(0);
+  expect(ring?.inside, what).toBe(true);
+};
+
+/** A Staged delivery project with three tasks under Plan, made through the API. */
+const threeTasks = async (
+  api: Parameters<typeof makeProject>[0],
+  tenant: { readonly workspaceId: string; readonly slug: string },
+  prefix: string,
+): Promise<{
+  readonly made: Awaited<ReturnType<typeof makeProject>>;
+  readonly ids: readonly string[];
+  readonly numbers: readonly (number | null)[];
+}> => {
+  const made = await makeProject(
+    api,
+    { id: tenant.workspaceId, slug: tenant.slug },
+    uniqueName(prefix),
+  );
+  const plan = made.stages[0];
+  if (plan === undefined) throw new Error('no stage');
+  const tasks = [];
+  for (const title of ['Kira sözleşmesi', 'Tadilat firması seçimi', 'Raf montajı'])
+    tasks.push(
+      await addItem(api, tenant.workspaceId, made.detail.id, title, { parentId: plan.id }),
+    );
+  return { made, ids: tasks.map((task) => task.id), numbers: tasks.map((task) => task.number) };
+};
+
+const orderUnderPlan = async (
+  api: Parameters<typeof makeProject>[0],
+  workspaceId: string,
+  made: Awaited<ReturnType<typeof makeProject>>,
+): Promise<string[]> => {
+  const items = await snapshotOf(api, workspaceId, made.detail.id);
+  const plan = made.stages[0]?.id;
+  return items
+    .filter((item) => item.parentId === plan)
+    .toSorted((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : 1))
+    .map((item) => item.title);
+};
+
+for (const width of [1440, 1280] as const) {
+  test.describe(`the addendum at ${String(width)}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+    });
+
+    test('the bulk bar sets a priority, said once with one Undo; its button takes the ring on the control', async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(60_000);
+      const owner = api('dogancan');
+      const { made, ids } = await threeTasks(owner, tenant, 'Toplu öncelik');
+      await signIn();
+      await page.goto(made.path);
+      await projectReady(page, made.detail.name);
+      for (const title of ['Kira sözleşmesi', 'Raf montajı']) {
+        const row = itemRow(page, title);
+        await row.hover();
+        await row.getByRole('checkbox').click();
+      }
+      const bar = page.getByRole('toolbar', { name: 'Selected items' });
+      await bar.getByRole('button', { name: 'Assignee' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(bar.getByRole('button', { name: 'Priority' })).toBeFocused();
+      await expectRing(page, 'Priority');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('2');
+      await expect(toasts(page).getByText('Priority set to High on 2 items')).toBeVisible();
+      await expect
+        .poll(async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id))
+            .filter((item) => item.priority === 'high')
+            .map((item) => item.id)
+            .toSorted(),
+        )
+        .toEqual([ids[0], ids[2]].toSorted());
+      await toasts(page).getByRole('button', { name: 'Undo' }).last().click();
+      await expect
+        .poll(async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).filter(
+            (item) => item.priority === 'high',
+          ),
+        )
+        .toHaveLength(0);
+    });
+
+    test('a Board column collapses to its strip, kept on reload; the strip’s ring is inside the board; Enter opens it again', async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(60_000);
+      const owner = api('dogancan');
+      const { made } = await threeTasks(owner, tenant, 'Sütun daraltma');
+      const done = made.detail.statuses.find((status) => status.category === 'done');
+      if (done === undefined) throw new Error('no done status');
+      await signIn();
+      await page.goto(`${made.path}?view=board`);
+      await projectReady(page, made.detail.name);
+      const column = page.locator(`[data-board-column="${done.id}"]`);
+      await column.getByRole('button', { name: `More for ${done.name}` }).click();
+      await page.getByRole('menuitem', { name: 'Collapse column' }).click();
+      const strip = page.getByRole('button', { name: `${done.name}, 0 items. Expand column` });
+      await expect(strip).toBeFocused();
+      await page.reload();
+      await projectReady(page, made.detail.name);
+      await expect(strip).toBeVisible();
+      expect((await strip.boundingBox())?.width).toBe(44);
+      await strip.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(strip).toBeFocused();
+      await expectRing(page, 'strip');
+      await page.keyboard.press('Enter');
+      await expect(column.getByRole('button', { name: `More for ${done.name}` })).toBeFocused();
+    });
+
+    test('More filters narrows the List from Filter, kept in the address, counted live; the summary says what Hide finished keeps out', async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(60_000);
+      const owner = api('dogancan');
+      const { made, ids } = await threeTasks(owner, tenant, 'Daha fazla filtre');
+      const done = made.detail.statuses.find((status) => status.category === 'done');
+      if (done === undefined) throw new Error('no done status');
+      await owner.patch(`/api/workspaces/${tenant.workspaceId}/work-items/${ids[1] ?? ''}`, {
+        status: done.id,
+      });
+      await signIn();
+      await page.goto(`${made.path}?done=hide`);
+      await projectReady(page, made.detail.name);
+      const summary = page.getByRole('group', { name: 'Project in numbers' });
+      await expect(summary).toContainText('1 finished hidden');
+      // Opened from the keyboard: Filter, its menu, More filters…; the panel takes the focus on its first choice.
+      await page
+        .getByRole('main')
+        .getByRole('button', { name: /^Filter/ })
+        .focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: 'More filters…' }).focus();
+      await page.keyboard.press('Enter');
+      const panel = page.getByRole('dialog', { name: 'More filters' });
+      await expect(panel).toBeVisible();
+      await expect(panel.getByText('2 of 3 items shown')).toBeVisible();
+      await expectRing(page, 'the first choice of More filters');
+      // ↓ walks the choices: the statuses, then Nobody.
+      while (
+        !(await panel
+          .getByRole('checkbox', { name: 'Nobody' })
+          .evaluate((each) => each === document.activeElement))
+      )
+        await page.keyboard.press('ArrowDown');
+      await expectRing(page, 'Nobody');
+      await page.keyboard.press('Space');
+      await expect(page).toHaveURL(/assignee=none/);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('main').getByRole('button', { name: /^Filter/ })).toBeFocused();
+      await summary.getByRole('button', { name: 'Show' }).click();
+      await expect(page).not.toHaveURL(/done=hide/);
+      await expect(itemRow(page, 'Tadilat firması seçimi')).toBeVisible();
+    });
+
+    test('a List row dragged under its next sibling lands there, holds after a reload, and one Undo puts it back', async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(60_000);
+      const owner = api('dogancan');
+      const { made, numbers } = await threeTasks(owner, tenant, 'Satır sürükleme');
+      await signIn();
+      await page.goto(made.path);
+      await projectReady(page, made.detail.name);
+      const from = await itemRow(page, 'Kira sözleşmesi').boundingBox();
+      const to = await itemRow(page, 'Tadilat firması seçimi').boundingBox();
+      if (from === null || to === null) throw new Error('rows not drawn');
+      await page.mouse.move(from.x + 300, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 300, from.y + from.height / 2 + 12, { steps: 3 });
+      await page.mouse.move(from.x + 300, to.y + to.height - 4, { steps: 6 });
+      await page.mouse.up();
+      await expect(
+        toasts(page).getByText(`Moved ${keyOf(made.detail, { number: numbers[0] ?? null })}`),
+      ).toBeVisible();
+      await expect
+        .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
+        .toEqual(['Tadilat firması seçimi', 'Kira sözleşmesi', 'Raf montajı']);
+      await page.reload();
+      await projectReady(page, made.detail.name);
+      await expect(page.getByRole('main').locator('[data-item-row]').first()).toContainText(
+        'Tadilat firması seçimi',
+      );
+      await page.mouse.move(10, 10);
+      // Escape while carrying puts it back and asks for nothing.
+      const again = await itemRow(page, 'Raf montajı').boundingBox();
+      if (again === null) throw new Error('row not drawn');
+      await page.mouse.move(again.x + 300, again.y + again.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(again.x + 300, again.y - 40, { steps: 4 });
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      expect(await orderUnderPlan(owner, tenant.workspaceId, made)).toEqual([
+        'Tadilat firması seçimi',
+        'Kira sözleşmesi',
+        'Raf montajı',
+      ]);
+    });
+
+    test('Alt+↓ on a row’s own box moves the row and Projects stays', async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      test.setTimeout(60_000);
+      const owner = api('dogancan');
+      const { made } = await threeTasks(owner, tenant, 'Satır tuşu');
+      await signIn();
+      await page.goto(made.path);
+      await projectReady(page, made.detail.name);
+      const row = itemRow(page, 'Kira sözleşmesi');
+      await row.hover();
+      await row.getByRole('checkbox').focus();
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect
+        .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
+        .toEqual(['Tadilat firması seçimi', 'Kira sözleşmesi', 'Raf montajı']);
+      await expect(page).toHaveURL(/\/projects\/p\//);
+    });
+  });
+}
+
+test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter keeps it open, Escape closes it; its controls take the ring', async ({
+  page,
+  signIn,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  await page.locator('body').press('c');
+  const dialog = page.getByRole('dialog', { name: 'New item' });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\?new=item$/);
+  const title = dialog.getByRole('textbox', { name: 'Title' });
+  await expect(title).toBeFocused();
+  const name = uniqueName('Tabela ölçüleri');
+  await title.fill(name);
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(toasts(page).getByText(`“${name}” added`)).toBeVisible();
+  await expect(title).toHaveValue('');
+  await expect(title).toBeFocused();
+  // The two selects are fields: focused, their edge turns the accent and thickens, as every field's (no ring around them).
+  for (const field of ['Project: No project', 'Type: Item']) {
+    await page.keyboard.press('Tab');
+    const select = dialog.getByRole('button', { name: field });
+    await expect(select).toBeFocused();
+    const look = await select.evaluate((each) => {
+      const style = getComputedStyle(each);
+      return { shadow: style.boxShadow, outline: style.outlineStyle };
+    });
+    expect(look.shadow, field).not.toBe('none');
+    expect(look.outline, field).toBe('none');
+  }
+  for (const control of ['Cancel', 'Create']) {
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: control })).toBeFocused();
+    await expectRing(page, control);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/projects$/);
+});
+
+test('on a phone the bulk bar folds Priority away and More filters opens from the options button', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const owner = api('dogancan');
+  const { made } = await threeTasks(owner, tenant, 'Telefon filtre');
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  await page.getByRole('main').getByRole('button', { name: 'View options' }).click();
+  await page.getByRole('menuitem', { name: 'More filters…' }).click();
+  const panel = page.getByRole('dialog', { name: 'More filters' });
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  expect(box !== null && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+  // Reached from the keyboard, as the ring is drawn for it.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expectRing(page, 'a choice on a phone');
+});

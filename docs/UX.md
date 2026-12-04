@@ -237,7 +237,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
 **Below 900px** the rail and the sidebar become one overlay and the channel fills the window. It opens with focus on the
 sidebar's first stop, the workspace's name (a screen that sends focus somewhere in it sends it there), with no tip open over
 it; a screen reader hears what the column holds — chat's lists, or a module's own column (Projects') and the core's places.
-Every control in it is a finger wide (44px): the account's 32px face sits in the middle of a 44px button. Choosing a page
+Every control in it is a finger wide (the touch minimum): the account's smaller face sits in the middle of that button. Choosing a page
 closes it at once; choosing a project, from its row or from the switcher, shows the project's level first and closes the
 overlay about 300 ms later (left menu v1 §6). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way

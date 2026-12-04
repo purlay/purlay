@@ -17,7 +17,10 @@ test.beforeEach(({ browserName }) => {
   test.skip(browserName === 'webkit', WEBKIT_TAB);
 });
 
-/** The focused element's ring: its line, and whether it stands whole inside the nearest box that clips it. */
+/**
+ * The focused element's ring: its line, and whether it stands whole inside every box that clips it on the axis it clips (its
+ * padding box) and inside the window.
+ */
 const ringOfFocused = (
   page: Page,
 ): Promise<{ readonly width: number; readonly offset: number; readonly inside: boolean } | null> =>
@@ -29,24 +32,38 @@ const ringOfFocused = (
     const offset = Number.parseFloat(style.outlineOffset);
     const reach = Math.max(0, width + offset);
     const box = element.getBoundingClientRect();
-    let clipper: HTMLElement | null = element.parentElement;
-    while (
-      clipper !== null &&
-      !/(auto|scroll|hidden|clip)/.test(
-        `${getComputedStyle(clipper).overflowX} ${getComputedStyle(clipper).overflowY}`,
-      )
-    )
-      clipper = clipper.parentElement;
-    const clip = (clipper ?? document.documentElement).getBoundingClientRect();
-    return {
-      width,
-      offset,
-      inside:
-        box.left - reach >= clip.left - 0.5 &&
-        box.right + reach <= clip.right + 0.5 &&
-        box.top - reach >= clip.top - 0.5 &&
-        box.bottom + reach <= clip.bottom + 0.5,
-    };
+    const fits = (
+      edge: { left: number; top: number; right: number; bottom: number },
+      x: boolean,
+      y: boolean,
+    ): boolean =>
+      (!x || (box.left - reach >= edge.left - 0.5 && box.right + reach <= edge.right + 0.5)) &&
+      (!y || (box.top - reach >= edge.top - 0.5 && box.bottom + reach <= edge.bottom + 0.5));
+    let inside = fits(
+      {
+        left: 0,
+        top: 0,
+        right: document.documentElement.clientWidth,
+        bottom: document.documentElement.clientHeight,
+      },
+      true,
+      true,
+    );
+    for (let at = element.parentElement; at !== null && inside; at = at.parentElement) {
+      const own = getComputedStyle(at);
+      const x = own.overflowX !== 'visible';
+      const y = own.overflowY !== 'visible';
+      if (!x && !y) continue;
+      const frame = at.getBoundingClientRect();
+      const left = frame.left + at.clientLeft;
+      const top = frame.top + at.clientTop;
+      inside = fits(
+        { left, top, right: left + at.clientWidth, bottom: top + at.clientHeight },
+        x,
+        y,
+      );
+    }
+    return { width, offset, inside };
   });
 
 /**

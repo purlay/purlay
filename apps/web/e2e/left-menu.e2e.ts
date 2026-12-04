@@ -397,6 +397,34 @@ test.describe('the left menu on a wide window', () => {
     }
   });
 
+  test('Back is the reverse of a drill-in: the root arrives as the level goes, never drawn over it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const { first } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(first.path);
+    await projectReady(page, first.name);
+    await levelOf(page, 'context').getByRole('button', { name: 'Back to all projects' }).click();
+    // Every motion the press started, held at 120 ms: a drill-in's pages only begin to come then, and so does the root here.
+    const drawn = await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 120;
+      }
+      const opacityOf = (level: string): number => {
+        const element = document.querySelector(`[data-nav-level="${level}"]`);
+        return element === null ? Number.NaN : Number(getComputedStyle(element).opacity);
+      };
+      return { root: opacityOf('root'), context: opacityOf('context') };
+    });
+    expect(drawn.context).toBeGreaterThan(0);
+    expect(drawn.root).toBe(0);
+  });
+
   test('chat keeps its own lists, and a module switch moves the column and comes back', async ({
     page,
     signIn,

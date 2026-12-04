@@ -20,14 +20,19 @@ rather than ship an "as things stand today" label first.
   track is not news and writes nothing. An archived project has no health and the date check passes it by, so **a restore judges
   it again** against the last health recorded and writes the change as the restorer's, never as the next editor's (review round
   3, M10). A task's, a stage's or a project's moved date is a line of its own with its two days, written whatever the health
-  did (`projects/0021`, `item_due_moved`, plan G1c: "who, which item, from → to"); a health line it moved names whose date
+  did (`projects/0021`, `item_due_moved`, plan G1c: "who, which item, from → to"). A first date is set, not moved, and writes no
+  line (review round 5, PM 1: planning a project wrote a "moved from none" line a date and buried the real moves); a date
+  cleared is a move to none. `projects/0022` deletes the lines already written so. A health line it moved names whose date
   it was and never carries the days again. Health lines written before 0021 may still carry a task's two days (M4), and the
   week reads them as before.
-- **A line keeps the name of the item it names** (`projects/0020`, review round 4, F3): `subject_number` and `subject_title`,
-  written with the line. A line outlives its item (`cause_ref` has no key), and read by `cause_ref` alone a deleted task's moved
-  date passed for the project's own, with that task's days. The week names an existing item as it is called now and a deleted
-  one as the line recorded it, marked deleted (`subject.deleted`); only a line that names no item is the project's. Lines already
-  written were given their item's name where it still existed; one whose item was deleted before that is said as a deleted item.
+- **A line keeps the key of the item it names, never its title** (`projects/0020`, review round 4, F3; amended 2026-12-04 by
+  `projects/0022`, review round 5, F4): `subject_number`, written with the line, read with the project's key. A line outlives its
+  item (`cause_ref` has no key), and read by `cause_ref` alone a deleted task's moved date passed for the project's own, with
+  that task's days. The week names an existing item as it is called now and a deleted one by its key alone, marked deleted
+  (`subject.deleted`, "IZM-8 (deleted)"); only a line that names no item is the project's. 0020 kept the title beside the
+  number, written once: a task renamed to take a person's name out of it, then deleted, came back under its old title in the
+  week, on screen and in the workspace export. `projects/0022` drops the column with its titles; the way back returns it
+  empty. A line with no number either (written before 0020, its item deleted before it ran) is said as a deleted item.
 - **The day a change is judged on is the workspace's** (amended 2026-12-04, plan G1c, review round 3 PM S1): today in the
   workspace's zone (`workspaces.time_zone`, core `0139`, set by an owner or admin in Settings → General), else UTC. One function
   chooses the zone (`zoneOfDays`) and one puts a moment on its day (`dayInZone`, `@purlay/types`); the API's writers, the daily
@@ -51,7 +56,13 @@ rather than ship an "as things stand today" label first.
   module's own state; `MODULES.md` §5 says so beside that list.
 - **The daily date check** is a worker of the module (`check:dates`, every 15 minutes, per granted workspace): each active project
   judged on its own today, a line written where the calendar moved its health past the last recorded one, keyed
-  `project:date_check:day` so a restart writes one line a day. It deletes lines older than thirteen months.
+  `project:date_check:day` so a restart writes one line a day. It deletes nothing.
+- **A line lives as long as its project** (amended 2026-12-04, review round 5, O2): it goes with its project and with the
+  workspace's purge, and an erased person's lines stay under their anonymised account, as the trail's do. The thirteen-month
+  sweep the date check ran is removed: a worker runs only while the module is granted and running (D-289), so a stopped module's
+  lines outlived it anyway, against D-250 rule 5. With no title kept, a line holds no free text, only ids, healths, causes,
+  days and an actor erasure anonymises, so a longer life costs no personal data. Were a limit wanted again, it belongs in the
+  manifest's `retention` jobs, which run for a stopped module too.
 - `GET /api/workspaces/:workspaceId/project-events?today=&zone=` reads the seven days to `today` in `zone`, newest first, a page
   at a time, with a validator of its own; the web asks in the workspace's zone and reads every page of the week, since a bulk
   change of due dates writes a line an item. The dashboard's validator does not read the log.
@@ -77,7 +88,13 @@ rather than ship an "as things stand today" label first.
 - *A backfill from `completed_at` and the trail.* It would invent the dates of misses and recoveries nobody recorded.
 - *Netting a project's lines per week.* The meeting needs the scare and the recovery both.
 
+- *Keep a deleted item's title for thirteen months* (0020 as built). The title is a person's words; renamed to remove them, it
+  came back. The key names the item without them.
+- *Update the kept title on a rename.* It mends the rename and still keeps a deleted item's last words after the person deleted
+  it.
+
 **Cost of reversing.** The workspace zone: drop `workspaces.time_zone` and the route; the days fall back to UTC. The capture at
 creation: stop sending and reading `CreateWorkspaceRequest.timeZone`; settings already kept stay.
-The item lines: delete the `item_due_moved` lines and make the kind type again (`projects/0021`'s header). The log itself: drop the two tables and three types in a later migration and remove the worker and the route; the screens
+The item lines: delete the `item_due_moved` lines and make the kind type again (`projects/0021`'s header). The kept title:
+`projects/0022`'s header adds the column back, empty; the titles it dropped are gone. The log itself: drop the two tables and three types in a later migration and remove the worker and the route; the screens
 fall back to the v1.6 rebuild, which is still the shape of the dashboard's answer. Lines written until then are lost.

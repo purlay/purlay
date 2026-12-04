@@ -3381,10 +3381,10 @@ CREATE TABLE project_events (
     to_date      DATE,                                  -- a finish: the project's due date when it was finished
     actor_id     UUID REFERENCES users(id) ON DELETE SET NULL,   -- NULL: the daily date check
     dedupe_key   TEXT UNIQUE CHECK (char_length(dedupe_key) <= 120),   -- project:date_check:day
-    -- projects/0020 (r4 F3): the item cause_ref names, as it was called when the line was written, so a deleted one is still
-    -- named; NULL with no item, and on a line older than 0020 whose item was deleted before it ran
+    -- projects/0020 (r4 F3): the number of the item cause_ref names, so with the project's key a deleted one is still named;
+    -- NULL with no item, and on a line older than 0020 whose item was deleted before it ran. projects/0022 (r5 F4) dropped the
+    -- title 0020 kept beside it: a line never brings back what a person renamed an item to remove
     subject_number INTEGER CHECK (subject_number IS NULL OR subject_number > 0),
-    subject_title  TEXT CHECK (subject_title IS NULL OR char_length(subject_title) BETWEEN 1 AND 200),
     CONSTRAINT project_events_health_shape CHECK (
         (kind IN ('health_changed', 'finished', 'reopened')) = (to_health IS NOT NULL)
     ),
@@ -4989,6 +4989,7 @@ projects/0018_projects_item_rank_index.sql  work_items: the sibling index (proje
 projects/0019_projects_events.sql          project_events, append-only, a line per change of a project's health, moved due date, archive or restore, with its types; project_events_since, one row, when recording began; no backfill  (D-375)
 projects/0020_projects_events_subject.sql  project_events: subject_number and subject_title, the named item as it was called, the lines written so far given their item's where it exists  (D-375)
 projects/0021_projects_events_item_due.sql  project_event_kind gains item_due_moved: a task's moved date is a line of its own whatever the health did; the dates check names the kinds as text; no backfill  (D-375)
+projects/0022_projects_events_keep_key_only.sql  project_events: subject_title and its titles dropped, a line keeps the item's number alone; the lines that wrote a first due date as a move deleted  (D-375)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

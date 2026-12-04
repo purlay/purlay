@@ -1606,6 +1606,124 @@ describe('integration: manual order, a rank among siblings (design §6.28)', () 
   );
 });
 
+describe('integration: a recorded line keeps its item’s key alone (projects/0022, D-375, r5 F4 and PM 1)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b801';
+  const PROJECT = '00000000-0000-7000-8000-00000000c801';
+  const ITEM = '00000000-0000-7000-8000-00000000d801';
+  const SET_FIRST = '00000000-0000-7000-8000-00000000e801';
+  const MOVED = '00000000-0000-7000-8000-00000000e802';
+  const PROJECT_SET_FIRST = '00000000-0000-7000-8000-00000000e803';
+  const HEALTH = '00000000-0000-7000-8000-00000000e804';
+  const CLEARED = '00000000-0000-7000-8000-00000000e805';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the item lines left it: its files up to `0021`, under the set's own id. */
+  const atItemLines = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0021-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00(0\d|1\d|2[01])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileOf = (name: string): string =>
+    readFileSync(join(import.meta.dir, '../migrations/projects', name), 'utf8');
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const lines = async (
+    db: Kysely<unknown>,
+  ): Promise<readonly { id: string; kind: string; subject_number: number | null }[]> =>
+    (
+      await sql<{
+        id: string;
+        kind: string;
+        subject_number: number | null;
+      }>`select id, kind::text as kind, subject_number from project_events order by id`.execute(db)
+    ).rows;
+
+  const hasTitle = async (db: Kysely<unknown>): Promise<boolean> => {
+    const { rows } = await sql<{ present: boolean }>`
+      select exists (select 1 from information_schema.columns
+                     where table_name = 'project_events' and column_name = 'subject_title') as present`.execute(
+      db,
+    );
+    return rows[0]?.present === true;
+  };
+
+  test(
+    'the titles go with their column, the first dates recorded as moves go, every other line stays; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atItemLines()]);
+        await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme-0022')`.execute(
+          db,
+        );
+        await sql`insert into projects (id, workspace_id, name, key, last_item_number)
+            values (${PROJECT}, ${WORKSPACE}, 'Proje', 'IZM', 8)`.execute(db);
+        await sql`insert into project_events
+            (id, workspace_id, project_id, occurred_at, kind, from_health, to_health, cause, cause_ref, from_date, to_date,
+             subject_number, subject_title) values
+            (${SET_FIRST}, ${WORKSPACE}, ${PROJECT}, now(), 'item_due_moved', null, null, null, ${ITEM}, null, '2026-12-10',
+             8, 'Ayşe Yılmaz TCKN 12345678901'),
+            (${MOVED}, ${WORKSPACE}, ${PROJECT}, now(), 'item_due_moved', null, null, null, ${ITEM}, '2026-12-10',
+             '2026-12-20', 8, 'Ayşe Yılmaz TCKN 12345678901'),
+            (${PROJECT_SET_FIRST}, ${WORKSPACE}, ${PROJECT}, now(), 'due_moved', null, null, null, null, null, '2026-12-31',
+             null, null),
+            (${HEALTH}, ${WORKSPACE}, ${PROJECT}, now(), 'health_changed', 'on_track', 'late', 'item_overdue', ${ITEM}, null,
+             null, 8, 'Ayşe Yılmaz TCKN 12345678901'),
+            (${CLEARED}, ${WORKSPACE}, ${PROJECT}, now(), 'stage_due_moved', null, null, null, ${ITEM}, '2026-12-20', null,
+             8, 'Kurulum')`.execute(db);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await hasTitle(db)).toBe(false);
+        // The move from none is gone; a move, a clearing and a health line stay, each with the item's number.
+        expect(await lines(db)).toEqual([
+          { id: MOVED, kind: 'item_due_moved', subject_number: 8 },
+          { id: HEALTH, kind: 'health_changed', subject_number: 8 },
+          { id: CLEARED, kind: 'stage_due_moved', subject_number: 8 },
+        ]);
+        const { rows } = await sql<{
+          line: string;
+        }>`select row_to_json(e)::text as line from project_events e`.execute(db);
+        expect(rows.map((row) => row.line).join('\n')).not.toContain('Ayşe');
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await lines(db)).toHaveLength(3);
+
+        // The way back the header gives: the column returns, empty; the titles and the deleted lines are not restored.
+        const file = fileOf('0022_projects_events_keep_key_only.sql');
+        for (const statement of splitStatements(downOf(file))) await sql.raw(statement).execute(db);
+        expect(await hasTitle(db)).toBe(true);
+        const back = await sql<{ titled: string }>`
+          select count(*)::text as titled from project_events where subject_title is not null`.execute(
+          db,
+        );
+        expect(back.rows[0]?.titled).toBe('0');
+        // And forward again.
+        for (const statement of splitStatements(file)) await sql.raw(statement).execute(db);
+        expect(await hasTitle(db)).toBe(false);
+        expect(await lines(db)).toHaveLength(3);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

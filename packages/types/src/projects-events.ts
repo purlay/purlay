@@ -103,8 +103,9 @@ const SubjectNumber = /* @__PURE__ */ Type.Union([
 
 /**
  * The item or stage a line names. One that exists is named as it is called now (a rename shows the new name); a deleted one
- * (`deleted: true`) as it was called when the line was written, or with neither number nor title on a line older than that
- * record (D-375), so it is never read as the project itself, which a line naming no item is (`subject: null`).
+ * (`deleted: true`) by its number alone, with the project's key, since a line keeps no title (D-375, projects/0022): a server
+ * sends its `title` as `null`, and its `number` too on a line older than that record. Either way it is never read as the
+ * project itself, which a line naming no item is (`subject: null`). A `title` string on a deleted one is an older server's.
  */
 export const ProjectEventSubject = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ Type.Object({

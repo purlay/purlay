@@ -330,25 +330,26 @@ const firstOverdueItem = async (
 };
 
 /**
- * The number and title of each item the lines name, as it is called now: kept on the line (0020), so the line still names the
- * item once it is deleted, and a deleted task's moved date is never read as the project's own.
+ * The number of each item the lines name: kept on the line (0020), so with its project's key the line still names the item once
+ * it is deleted, and a deleted task's moved date is never read as the project's own. Its title is never kept (0022): a person
+ * may rename an item to take what it said out of it, and a line must not bring that back.
  */
 const subjectsOf = async (
   transaction: ProjectsTx,
   workspaceId: string,
   lines: readonly EventLine[],
-): Promise<ReadonlyMap<string, { readonly number: number | null; readonly title: string }>> => {
+): Promise<ReadonlyMap<string, number | null>> => {
   const refs = [
     ...new Set(lines.flatMap((line) => (line.causeRef === null ? [] : [line.causeRef]))),
   ];
   if (refs.length === 0) return new Map();
   const items = await transaction
     .selectFrom('work_items')
-    .select(['id', 'number', 'title'])
+    .select(['id', 'number'])
     .where('workspace_id', '=', workspaceId)
     .where('id', 'in', refs)
     .execute();
-  return new Map(items.map((item) => [item.id, item]));
+  return new Map(items.map((item) => [item.id, item.number]));
 };
 
 const insertLines = async (
@@ -377,9 +378,7 @@ const insertLines = async (
         to_health: line.toHealth,
         cause: line.cause,
         cause_ref: line.causeRef,
-        subject_number:
-          line.causeRef === null ? null : (subjects.get(line.causeRef)?.number ?? null),
-        subject_title: line.causeRef === null ? null : (subjects.get(line.causeRef)?.title ?? null),
+        subject_number: line.causeRef === null ? null : (subjects.get(line.causeRef) ?? null),
         from_date: line.fromDate,
         to_date: line.toDate,
         actor_id: actorId,
@@ -487,22 +486,11 @@ export const recordArchive = async (
   );
 };
 
-/** The moment `months` calendar months before `now`, in UTC. */
-const monthsBefore = (now: Date, months: number): Date => {
-  const at = new Date(now);
-  at.setUTCMonth(at.getUTCMonth() - months);
-  return at;
-};
-
-/** How long a line is kept: thirteen months, the health snapshots' year and a month to compare it with. */
-const RETENTION_MONTHS = 13;
-/** The most lines one visit of the date check deletes, so a workspace's first sweep does not hold its turn for long. */
-const SWEEP_BATCH = 5_000;
-
 /**
  * The daily date check of one workspace: each active project judged on its own today, and a line written where the calendar
  * moved its health past what was last recorded (a date passed, a stage came within the window), with no actor and one key a
- * project and day, so a check run again the same day writes nothing more. Lines older than thirteen months go.
+ * project and day, so a check run again the same day writes nothing more. It deletes nothing: a line lives as long as its
+ * project (0022).
  *
  * Every project is judged from one read of the workspace's facts; only those whose health differs are taken in turn and judged
  * again under their lock, so a user's change committed in between is never recorded twice.
@@ -568,18 +556,5 @@ export const checkDates = async (
       () => `${row.id}:date_check:${day}`,
     );
   }
-  await transaction
-    .deleteFrom('project_events')
-    .where(
-      'id',
-      'in',
-      transaction
-        .selectFrom('project_events')
-        .select('id')
-        .where('workspace_id', '=', workspaceId)
-        .where('occurred_at', '<', monthsBefore(now, RETENTION_MONTHS))
-        .limit(SWEEP_BATCH),
-    )
-    .execute();
   return written;
 };

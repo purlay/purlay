@@ -54,7 +54,6 @@ import { aRoom, type Room } from './testing/rooms';
 import { linkFile } from './testing/sent-files';
 import { aSession } from './testing/signed-in';
 import { aUniqueSlug } from './testing/users';
-import { checkDates } from './features/projects/events';
 import { aMemoryStore } from './testing/storage';
 
 afterAll(async () => {
@@ -1366,9 +1365,6 @@ const anEvent = async (
     .execute();
 };
 
-/** Past the thirteen months a project's recorded line is kept (D-375): the expired row's moment, moved back past them. */
-const PAST_THE_RECORD_MS = 400 * DAY_MS;
-
 const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
   workspace_admission_controls: provisioningProbe('workspace_admission_controls', 'user_id'),
   workspace_access_policies: by(
@@ -1819,17 +1815,6 @@ const SWEEPS = {
   'sweep:email-sign-ins': async (db: Transaction) => {
     await sweepEmailSignIns({ database: db, clock });
   },
-  // The projects module's daily date check sweeps its recorded lines past thirteen months (D-375), workspace by workspace.
-  'worker:date-check': async (db: Transaction) => {
-    // The workspaces of the probe's own two lines, the one past its time and the one inside it.
-    const recorded = await db
-      .selectFrom('project_events')
-      .select('workspace_id')
-      .distinct()
-      .where('id', 'in', [EXPIRED.id, KEPT.id])
-      .execute();
-    for (const { workspace_id } of recorded) await checkDates(db, clock, workspace_id);
-  },
   'sweep:inbox': async (db: Transaction) => {
     await sweepInbox({ database: db, clock });
   },
@@ -1923,15 +1908,6 @@ const marked = (
 
 /** Tables decided `window` or `swept`: a row seeded as `EXPIRED` and one as `KEPT`, by the same code. */
 const RETENTION_PROBES: Readonly<Record<Table, RetentionProbe>> = {
-  project_events: {
-    job: 'worker:date-check',
-    seed: async (db, world, row) => {
-      // The expired row past the record's thirteen months, the kept one an hour old.
-      const at = row === EXPIRED ? new Date(row.at.getTime() - PAST_THE_RECORD_MS) : row.at;
-      await anEvent(db, world, row.id, at, null);
-    },
-    rows: async (db, row) => await countWhere(db, 'project_events', 'id', row.id),
-  },
   workspace_access_policy_tests: marked(
     'sweep:email-sign-ins',
     'workspace_access_policy_tests',

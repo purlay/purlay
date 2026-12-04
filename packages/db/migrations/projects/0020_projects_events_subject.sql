@@ -1,3 +1,4 @@
+-- purlay: large-table-ok: project_events was made in this release (0019) and holds a few lines a project, so the update is brief
 -- projects/0020_projects_events_subject
 --
 -- The item or stage a line of the recorded week names, as it was called when the line was written (D-375, r4 F3). A line keeps

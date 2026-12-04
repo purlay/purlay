@@ -16,6 +16,7 @@ import {
   migrateToLatest,
   migrationHistoryProblem,
   pendingMigrations,
+  PRODUCT_MIGRATION_SETS,
   readMigrationFiles,
 } from './migrator';
 import { closeIntegrationDatabase, DROP_HOOK_MS, integrationDatabase } from './testing';
@@ -623,7 +624,17 @@ describe('integration: a corrected comment in an applied migration', () => {
    * a database had applied it.
    */
   test('every entry of the real table describes a real file whose code has not changed', async () => {
-    const files = await readMigrationFiles();
+    // The core's files by their bare names, a module's as `<module>/<file>`, as the history records them.
+    const files = [
+      ...(await readMigrationFiles()),
+      ...(
+        await Promise.all(
+          PRODUCT_MIGRATION_SETS.map(
+            async (set) => await readMigrationFiles(set.directory, `${set.id}/`),
+          ),
+        )
+      ).flat(),
+    ];
     for (const [name, edit] of Object.entries(COMMENT_ONLY_EDITS)) {
       const file = files.find((candidate) => candidate.name === name);
       expect(file).toBeDefined();

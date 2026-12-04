@@ -6,12 +6,29 @@
  * @needs-modules projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { Value } from '@sinclair/typebox/value';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { ProjectEventPage, messageId, type ProjectDetail, type WorkItem } from '@purlay/types';
+import {
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+  type Transaction,
+} from '@purlay/db';
+import {
+  ERASED_USERNAME_PREFIX,
+  ProjectEventPage,
+  messageId,
+  type ProjectDetail,
+  type WorkItem,
+} from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
-import { NOW, aMovableClock, testDependencies } from '../../../testing/doubles';
+import { NOW, aMovableClock, aRecordingLogger, testDependencies } from '../../../testing/doubles';
+import { aMemoryStore } from '../../../testing/storage';
+import { exportWorkspace } from '../../../modules/export/export';
+import { eraseAccount } from '../../../modules/users/erasure';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
 import { checkDates } from '../events';
@@ -307,7 +324,7 @@ describe('integration: a change writes its line in its own transaction', () => {
     });
   });
 
-  test('a deleted task and a deleted stage are still named on their lines, as they were called, and never read as the project (r4 F3)', async () => {
+  test('a deleted task and a deleted stage are still named on their lines by their number, never by a title, and never read as the project (r4 F3, r5 F4)', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const project = await aProject(world, { templateId: 'staged-delivery' });
@@ -326,7 +343,7 @@ describe('integration: a change writes its line in its own transaction', () => {
       expect((await ben('PATCH', `/work-items/${stage.id}`, { dueOn: '2026-09-28' })).status).toBe(
         200,
       );
-      // The title the line keeps is the one it was written with: a rename after it shows while the item exists.
+      // A deleted item is named by its number alone: the line keeps no title, so a rename is never undone (r5 F4).
       expect(
         (await world.call('PATCH', `/work-items/${task.id}`, { title: 'Montaj 2' })).status,
       ).toBe(200);
@@ -336,16 +353,16 @@ describe('integration: a change writes its line in its own transaction', () => {
       expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
       const events = (read.body as ProjectEventPage).events;
       expect(events.find((event) => event.kind === 'item_due_moved')).toMatchObject({
-        subject: { id: task.id, deleted: true, number: task.number, title: 'Montaj' },
+        subject: { id: task.id, deleted: true, number: task.number, title: null },
         fromDate: '2026-09-01',
         toDate: '2026-09-20',
       });
       expect(events.find((event) => event.cause === 'due_moved')).toMatchObject({
         kind: 'health_changed',
-        subject: { id: task.id, deleted: true, number: task.number, title: 'Montaj' },
+        subject: { id: task.id, deleted: true, number: task.number, title: null },
       });
       expect(events.find((event) => event.kind === 'stage_due_moved')).toMatchObject({
-        subject: { id: stage.id, deleted: true, number: stage.number, title: 'Kurulum aşaması' },
+        subject: { id: stage.id, deleted: true, number: stage.number, title: null },
         fromDate: '2026-09-25',
         toDate: '2026-09-28',
       });
@@ -670,7 +687,6 @@ describe('integration: the week over HTTP', () => {
             kind: 'item_due_moved' as const,
             cause_ref: item.id,
             subject_number: item.number,
-            subject_title: item.title,
             from_date: '2026-09-01',
             to_date: '2026-09-30',
             actor_id: world.ada.userId,
@@ -704,6 +720,125 @@ describe('integration: the week over HTTP', () => {
       expect((await world.call('GET', '/project-events?today=2026-09-20&zone=UTC')).status).toBe(
         400,
       );
+    });
+  });
+});
+
+/** Every file of the workspace's export as one text, to search for what must not be in it. */
+const exportText = async (db: Transaction, workspaceId: string): Promise<string> => {
+  const workspace = await db
+    .selectFrom('workspaces')
+    .select(['id', 'slug', 'name'])
+    .where('id', '=', workspaceId)
+    .executeTakeFirstOrThrow();
+  const target = join(await mkdtemp(join(tmpdir(), 'purlay-events-export-')), workspace.slug);
+  await exportWorkspace(
+    {
+      catalogue: composition.exportCatalogue,
+      database: db,
+      clock: aMovableClock(NOW),
+      log: aRecordingLogger().log,
+      storage: aMemoryStore(),
+    },
+    workspace,
+    // Every module's own preparation, as the operator's export makes it, so this file names no other feature.
+    await composition.exportCatalogue.scopeOf(db, { kind: 'all', workspaceId }),
+    target,
+  );
+  const files = await readdir(target, { recursive: true, withFileTypes: true });
+  const texts = await Promise.all(
+    files
+      .filter((file) => file.isFile())
+      .map(async (file) => await readFile(join(file.parentPath, file.name), 'utf8')),
+  );
+  await rm(dirname(target), { recursive: true, force: true });
+  return texts.join('\n');
+};
+
+describe('integration: what the recorded week keeps of a person (r5 F4, D-375)', () => {
+  test('a renamed, then deleted item never brings back an old title: the week, its rows and the workspace export keep its key alone', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const first = 'Ayşe Yılmaz TCKN 12345678901';
+      const renamed = 'Kimlik kontrolü';
+      const item = await anItem(world, project, { title: first, dueOn: '2026-09-20' });
+      expect(
+        (await world.call('PATCH', `/work-items/${item.id}`, { dueOn: '2026-09-25' })).status,
+      ).toBe(200);
+      expect((await world.call('PATCH', `/work-items/${item.id}`, { title: renamed })).status).toBe(
+        200,
+      );
+      // While the item exists under its new name, nothing holds the old one.
+      const rows = async (): Promise<string> =>
+        JSON.stringify(
+          await db
+            .selectFrom('project_events')
+            .selectAll()
+            .where('project_id', '=', project.id)
+            .execute(),
+        );
+      expect(await rows()).not.toContain('Ayşe');
+      expect(await exportText(db, world.workspaceId)).not.toContain('Ayşe');
+
+      expect((await world.call('DELETE', `/work-items/${item.id}`)).status).toBe(204);
+      const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
+      expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
+      const page = read.body as ProjectEventPage;
+      expect(page.events.find((event) => event.kind === 'item_due_moved')?.subject).toEqual({
+        id: item.id,
+        deleted: true,
+        number: item.number,
+        title: null,
+      });
+      for (const text of [
+        JSON.stringify(read.body),
+        await rows(),
+        await exportText(db, world.workspaceId),
+      ])
+        for (const title of [first, renamed, 'TCKN']) expect(text).not.toContain(title);
+    });
+  });
+
+  test('erasing a person leaves their lines under the anonymised account, in the week and in the export', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project, { dueOn: '2026-09-20' });
+      const ben = world.callAs(world.ben);
+      expect((await ben('PATCH', `/work-items/${item.id}`, { dueOn: '2026-09-25' })).status).toBe(
+        200,
+      );
+      const before = await db
+        .selectFrom('users')
+        .select(['username', 'display_name', 'email'])
+        .where('id', '=', world.ben.userId)
+        .executeTakeFirstOrThrow();
+      await eraseAccount(
+        db,
+        world.clock,
+        { userId: world.ben.userId, sessionId: world.ben.sessionId },
+        before.username,
+        composition.userErased,
+      );
+      // The line stays the team's record, naming the account that is left.
+      const line = await db
+        .selectFrom('project_events')
+        .select('actor_id')
+        .where('project_id', '=', project.id)
+        .where('kind', '=', 'item_due_moved')
+        .executeTakeFirstOrThrow();
+      expect(line.actor_id).toBe(world.ben.userId);
+      const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
+      const person = (read.body as ProjectEventPage).people.find(
+        (one) => one.id === world.ben.userId,
+      );
+      expect(person?.username.startsWith(ERASED_USERNAME_PREFIX)).toBe(true);
+      expect(person?.displayName).toBe(person?.username);
+      const exported = await exportText(db, world.workspaceId);
+      for (const text of [JSON.stringify(read.body), exported])
+        for (const said of [before.username, before.display_name, before.email])
+          expect(text).not.toContain(said);
     });
   });
 });

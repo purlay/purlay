@@ -690,7 +690,7 @@ describe('the export dialog', () => {
       );
     });
 
-    test('a deleted item’s moved date is that item’s, named as recorded, never the project’s, in the .md and the .csv (r4 F3)', async () => {
+    test('a deleted item’s moved date is that item’s, named by its key alone, never the project’s, in the .md and the .csv (r4 F3, r5 F4)', async () => {
       const depo = '0199155c-7303-7b7f-8c11-2a4d3f9e1b70';
       const lines: readonly Partial<ProjectEvent>[] = [
         {
@@ -698,7 +698,7 @@ describe('the export dialog', () => {
           fromHealth: 'at_risk',
           toHealth: 'on_track',
           cause: 'due_moved',
-          subject: { id: depo, deleted: true, number: 1, title: 'Kira' },
+          subject: { id: depo, deleted: true, number: 1, title: null },
           fromDate: '2026-12-01',
           toDate: '2026-12-20',
           actorId: IDS.alice,
@@ -719,7 +719,7 @@ describe('the export dialog', () => {
           fromHealth: null,
           toHealth: null,
           cause: null,
-          subject: { id: depo, deleted: true, number: 2, title: 'Kurulum' },
+          subject: { id: depo, deleted: true, number: 2, title: null },
           fromDate: '2026-12-14',
           toDate: '2026-12-21',
           actorId: IDS.alice,
@@ -733,13 +733,13 @@ describe('the export dialog', () => {
       const text = await (created[0] ?? new Blob()).text();
       expect(text).not.toContain('Its due date moved');
       expect(text).toContain(
-        '- Depo taşıma: back on track (2026-12-01). Due date of KEY-1 Kira (deleted) moved 2026-12-01 → 2026-12-20, by Ayşe',
+        '- Depo taşıma: back on track (2026-12-01). Due date of KEY-1 (deleted) moved 2026-12-01 → 2026-12-20, by Ayşe',
       );
       expect(text).toContain(
         '- Depo taşıma: back on track (2026-12-01). Due date of a deleted item moved 2026-12-02 → 2026-12-21, by Ayşe',
       );
       expect(text).toContain(
-        '- Depo taşıma: stage date moved, Kurulum (deleted): 2026-12-14 → 2026-12-21 (Ayşe), 2026-12-01',
+        '- Depo taşıma: stage date moved, KEY-2 (deleted): 2026-12-14 → 2026-12-21 (Ayşe), 2026-12-01',
       );
       md.unmount();
       created.length = 0;
@@ -749,7 +749,7 @@ describe('the export dialog', () => {
       const rows = (await (created[0] ?? new Blob()).text()).split('\r\n');
       expect(rows.join('\n')).not.toContain('Its due date moved');
       expect(rows).toContain(
-        'Depo taşıma,"back on track (2026-12-01). Due date of KEY-1 Kira (deleted) moved 2026-12-01 → 2026-12-20, by Ayşe"',
+        'Depo taşıma,"back on track (2026-12-01). Due date of KEY-1 (deleted) moved 2026-12-01 → 2026-12-20, by Ayşe"',
       );
     });
 

@@ -1339,7 +1339,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: null,
         toHealth: null,
         cause: null,
-        subject: { id: id(51), deleted: true, number: 1, title: 'Kira' },
+        subject: { id: id(51), deleted: true, number: 1, title: null },
         fromDate: '2026-12-01',
         toDate: null,
         actorId: IDS.alice,
@@ -1356,7 +1356,7 @@ describe('What changed, as recorded (D-375)', () => {
       'Item date moved. IZM-3 Tadilat: from Nov 28 → to Dec 20, by Alice.',
     );
     expect(week.textContent).toMatch(
-      /Item date moved\. [A-Z]+-1 Kira \(deleted\): from Dec 1 → to none/,
+      /Item date moved\. [A-Z]+-1 \(deleted\): from Dec 1 → to none/,
     );
     expect(week.textContent).toContain('2 dates moved');
     view.unmount();
@@ -1371,13 +1371,13 @@ describe('What changed, as recorded (D-375)', () => {
     );
   });
 
-  test('a deleted item’s moved date reads as that item’s, named as recorded, never as the project’s own, in English and Turkish (r4 F3)', async () => {
+  test('a deleted item’s moved date reads as that item’s, named by its key alone, never as the project’s own, in English and Turkish (r4 F3, r5 F4)', async () => {
     const lines: readonly Partial<ProjectEvent>[] = [
       {
         fromHealth: 'at_risk',
         toHealth: 'on_track',
         cause: 'due_moved',
-        subject: { id: id(50), deleted: true, number: 1, title: 'Kira' },
+        subject: { id: id(50), deleted: true, number: 1, title: null },
         fromDate: '2026-12-01',
         toDate: '2026-12-20',
         actorId: IDS.alice,
@@ -1401,7 +1401,7 @@ describe('What changed, as recorded (D-375)', () => {
     const week = part(view, '#w-week');
     expect(week.textContent).not.toContain('Its due date moved');
     expect(week.textContent).toContain(
-      'Back on track. Due date of IZM-1 Kira (deleted) moved Dec 1 → Dec 20, by Alice',
+      'Back on track. Due date of IZM-1 (deleted) moved Dec 1 → Dec 20, by Alice',
     );
     expect(week.textContent).toContain(
       'Back on track. Due date of a deleted item moved Dec 2 → Dec 21, by Alice',
@@ -1414,9 +1414,7 @@ describe('What changed, as recorded (D-375)', () => {
     );
     const hafta = part(turkish, '#w-week');
     expect(hafta.textContent).not.toContain('Son günü değişti');
-    expect(hafta.textContent).toMatch(
-      /IZM-1 Kira \(silindi\) işinin son günü değişti 1 Ara → 20 Ara/,
-    );
+    expect(hafta.textContent).toMatch(/IZM-1 \(silindi\) işinin son günü değişti 1 Ara → 20 Ara/);
     expect(hafta.textContent).toMatch(/Silinmiş bir işin son günü değişti 2 Ara → 21 Ara/);
   });
 

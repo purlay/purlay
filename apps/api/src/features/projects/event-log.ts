@@ -5,7 +5,8 @@
  *
  * The validator is the content's own, as the snapshot's is (`snapshot.ts`): a hash of every row the page draws from, the line,
  * its project, its subject and its author, so a renamed stage or project answers `200` and a date check that wrote nothing
- * answers `304`. A line names its item as it is called now, or as it recorded it once the item is deleted (0020). The dashboard's own validator does not read the log and is not touched by it.
+ * answers `304`. A line names its item as it is called now, or by the number it recorded once the item is deleted (0020, 0022:
+ * never by a title it kept). The dashboard's own validator does not read the log and is not touched by it.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -39,10 +40,9 @@ interface WeekLine {
   readonly subjectId: string | null;
   readonly subjectNumber: number | null;
   readonly subjectTitle: string | null;
-  /** The item the line names, by id, and its number and title as the line recorded them: what names a deleted one. */
+  /** The item the line names, by id, and its number as the line recorded it: what names a deleted one, with the project's key. */
   readonly causeRef: string | null;
   readonly recordedNumber: number | null;
-  readonly recordedTitle: string | null;
   readonly projectName: string;
   readonly projectKey: string;
   readonly leadId: string | null;
@@ -108,7 +108,6 @@ export const weekOf = async (
       'subject.title as subjectTitle',
       'line.cause_ref as causeRef',
       'line.subject_number as recordedNumber',
-      'line.subject_title as recordedTitle',
       'projects.name as projectName',
       'projects.key as projectKey',
       'projects.lead_id as leadId',
@@ -147,8 +146,8 @@ export const weekVersion = (week: Week, today: string, zone: string): string =>
     .slice(0, 32);
 
 /**
- * The item a line names: as it is called now while it exists, else as the line recorded it, a deleted one; `null` for a line
- * that names none (the project's own).
+ * The item a line names: as it is called now while it exists, else a deleted one by its number alone, with no title (0022);
+ * `null` for a line that names none (the project's own).
  */
 const subjectOf = (line: WeekLine): ProjectEventSubject | null => {
   if (line.subjectId !== null)
@@ -163,7 +162,7 @@ const subjectOf = (line: WeekLine): ProjectEventSubject | null => {
     id: line.causeRef,
     deleted: true,
     number: line.recordedNumber,
-    title: line.recordedTitle,
+    title: null,
   };
 };
 

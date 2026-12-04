@@ -107,8 +107,9 @@ const sentence = (text: string, filled: readonly Phrase[]): Phrase =>
 const said = (words: string): Phrase => [{ said: words }];
 
 /**
- * The item or stage a line names: its key and title (`keyed`) or its title alone, a deleted one marked so; `null` for a deleted
- * one whose name the line does not keep (written before it kept names), which is said as a deleted item.
+ * The item or stage a line names: its key and title (`keyed`) or its title alone. A deleted one is marked so and named by its
+ * key alone, as the line keeps no title (D-375, projects/0022); `null` for a deleted one whose number the line does not keep
+ * either (written before it kept names), which is said as a deleted item.
  */
 const subjectWords = (
   t: Translate,
@@ -116,12 +117,16 @@ const subjectWords = (
   subject: ProjectEventSubject,
   keyed: boolean,
 ): Phrase | null => {
-  if (subject.title === null) return null;
+  const deleted = ` ${t('projects.dashboard.ev.deleted')}`;
+  if (subject.title === null)
+    return subject.number === null
+      ? null
+      : [...said(`${projectKey}-${String(subject.number)}`), deleted];
   const name =
     keyed && subject.number !== null
       ? `${projectKey}-${String(subject.number)} ${subject.title}`
       : subject.title;
-  return subject.deleted ? [...said(name), ` ${t('projects.dashboard.ev.deleted')}`] : said(name);
+  return subject.deleted ? [...said(name), deleted] : said(name);
 };
 
 /**

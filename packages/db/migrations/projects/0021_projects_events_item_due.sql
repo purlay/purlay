@@ -1,3 +1,4 @@
+-- purlay: large-table-ok: project_events was made in this release (0019) and holds a few lines a project, so the check is brief
 -- projects/0021_projects_events_item_due
 --
 -- A task's or a sub-task's due date moved is a line of the recorded week of its own (D-375, plan G1c): who moved it, which item

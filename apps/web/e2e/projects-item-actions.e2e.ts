@@ -487,6 +487,76 @@ test.describe('round 3: the bar and a move’s Undo', () => {
   });
 });
 
+test.describe('a long change from the bar (M9)', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(isNarrow(page), 'the bar is the same at every width');
+  });
+
+  test('shows how far it is, asks before the page is left, and goes on to the end when another screen is opened', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(120_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Uzun toplu');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const elsewhere = uniqueName('Başka proje');
+    await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, elsewhere);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const count = 25;
+    for (let at = 1; at <= count; at += 1) {
+      await addItem(
+        owner,
+        tenant.workspaceId,
+        made.detail.id,
+        `Toplu ${String(at).padStart(2, '0')}`,
+        {
+          parentId: plan.id,
+        },
+      );
+      // The person's write budget is ten a second: the page's run below needs it whole.
+      await page.waitForTimeout(110);
+    }
+    await page.waitForTimeout(1_100);
+    const waiting = made.detail.statuses.find((status) => status.name === 'Waiting');
+    if (waiting === undefined) throw new Error('no Waiting status');
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await itemRow(page, 'Toplu 01').focus();
+    await page.keyboard.press('ControlOrMeta+a');
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    await expect(bar.getByText(`${String(count)} selected`, { exact: true }).first()).toBeVisible();
+    await bar.getByRole('button', { name: 'Status' }).click();
+    await page.getByRole('menuitemradio', { name: /^Waiting/ }).click();
+    await expect(toasts(page).getByText(`Changing 10 of ${String(count)} items…`)).toBeVisible();
+    // While it runs, leaving the page is asked about.
+    expect(
+      await page.evaluate(() => {
+        const leaving = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(leaving);
+        return leaving.defaultPrevented;
+      }),
+    ).toBe(true);
+    // Another screen opened mid-run: the rest is still sent.
+    await page.getByRole('link', { name: elsewhere }).first().click();
+    await projectReady(page, elsewhere);
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).filter(
+            (item) => item.statusId === waiting.id,
+          ).length,
+        { timeout: 15_000 },
+      )
+      .toBe(count);
+    await expect(toasts(page).getByText(`Moved ${String(count)} items to Waiting`)).toBeVisible();
+  });
+});
+
 test.describe('an item from New item', () => {
   for (const [width, height] of [
     [1440, 900],

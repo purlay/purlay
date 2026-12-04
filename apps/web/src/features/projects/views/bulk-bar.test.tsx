@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { IDS } from '../../../testing/fixtures';
 import {
@@ -68,7 +69,7 @@ describe('choosing rows by their boxes', () => {
     await person().click(box(world, 'Kira sözleşmesi'));
     await person().click(box(world, 'Raf montajı'));
     expect(chosenCount(world)).toBe('2 selected');
-    expect(document.activeElement).toBe(box(world, 'Raf montajı'));
+    expectFocusOn(box(world, 'Raf montajı'));
     await person().keyboard('{Escape}');
     await settle();
     expect(chosenCount(world)).toBeNull();

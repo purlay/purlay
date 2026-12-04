@@ -389,60 +389,62 @@ const Column = ({
           {format.number(cards.length)}
         </span>
         {!work.rights.edit ? null : (
-          <>
-            <WorkIconButton
-              glyph="plus"
-              size="sm"
-              className="ml-auto"
-              label={t('projects.board.addTo', { status: status.name })}
-              onClick={() => {
-                setAdding(true);
-              }}
-            />
-            {/* The column's menu (design §6.34, addendum Q5): Add item here, Collapse column. */}
-            <WorkMenu
-              align="end"
-              label={t('projects.board.columnMenu', { status: status.name })}
-              onCloseAutoFocus={(event) => {
-                if (collapseNext.current) {
-                  collapseNext.current = false;
-                  event.preventDefault();
-                  onCollapsed(true);
-                  return;
-                }
-                if (!addNext.current) return;
-                addNext.current = false;
-                event.preventDefault();
-                setAdding(true);
-              }}
-              trigger={
-                <WorkIconButton
-                  glyph="more"
-                  size="sm"
-                  data-column-menu=""
-                  label={t('projects.board.columnMenu', { status: status.name })}
-                />
-              }
-            >
-              <WorkMenuItem
-                glyph="plus"
-                onSelect={() => {
-                  addNext.current = true;
-                }}
-              >
-                {t('projects.board.addHere')}
-              </WorkMenuItem>
-              <WorkMenuItem
-                glyph="chevron-left"
-                onSelect={() => {
-                  collapseNext.current = true;
-                }}
-              >
-                {t('projects.board.collapse')}
-              </WorkMenuItem>
-            </WorkMenu>
-          </>
+          <WorkIconButton
+            glyph="plus"
+            size="sm"
+            className="ml-auto"
+            label={t('projects.board.addTo', { status: status.name })}
+            onClick={() => {
+              setAdding(true);
+            }}
+          />
         )}
+        {/* The column's menu (design §6.34, addendum Q5): Add item here, Collapse column. A reader may fold a column too: a view
+            choice kept on their device, no write (triage C12), so theirs holds Collapse column alone. */}
+        <WorkMenu
+          align="end"
+          label={t('projects.board.columnMenu', { status: status.name })}
+          onCloseAutoFocus={(event) => {
+            if (collapseNext.current) {
+              collapseNext.current = false;
+              event.preventDefault();
+              onCollapsed(true);
+              return;
+            }
+            if (!addNext.current) return;
+            addNext.current = false;
+            event.preventDefault();
+            setAdding(true);
+          }}
+          trigger={
+            <WorkIconButton
+              glyph="more"
+              size="sm"
+              data-column-menu=""
+              className={work.rights.edit ? undefined : 'ml-auto'}
+              label={t('projects.board.columnMenu', { status: status.name })}
+            />
+          }
+        >
+          {!work.rights.edit ? null : (
+            <WorkMenuItem
+              glyph="plus"
+              onSelect={() => {
+                addNext.current = true;
+              }}
+            >
+              {t('projects.board.addHere')}
+            </WorkMenuItem>
+          )}
+          <WorkMenuItem
+            glyph="chevron-left"
+            onSelect={() => {
+              collapseNext.current = true;
+            }}
+          >
+            {t('projects.board.collapse')}
+          </WorkMenuItem>
+        </WorkMenu>
       </header>
       <div
         ref={body}

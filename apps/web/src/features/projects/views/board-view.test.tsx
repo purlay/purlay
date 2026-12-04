@@ -201,7 +201,7 @@ describe('the board', () => {
     ).toEqual(['IZM-14 Tadilat firması seçimi', 'IZM-19 Elektrik projesi']);
   });
 
-  test('a column’s menu adds an item there; a guest is offered no menu', async () => {
+  test('a column’s menu adds an item there; a reader’s holds Collapse column alone, a view choice of their own (triage C12)', async () => {
     const { view } = await draw();
     const [first] = columns(view);
     if (first === undefined) throw new Error('no column');
@@ -209,9 +209,18 @@ describe('the board', () => {
     await person().click(await view.findByRole('menuitem', { name: 'Add item here' }));
     expect(await within(first).findByRole('textbox')).toBeDefined();
     view.unmount();
-    const guest = await draw({ rights: { edit: false, containers: false } });
-    expect(guest.view.queryByRole('button', { name: 'More for To do' })).toBeNull();
-    guest.view.unmount();
+    const reader = await draw({ rights: { edit: false, containers: false } });
+    const [column] = columns(reader.view);
+    if (column === undefined) throw new Error('no column');
+    expect(within(column).queryByRole('button', { name: 'Add an item to To do' })).toBeNull();
+    await person().click(within(column).getByRole('button', { name: 'More for To do' }));
+    const menu = await reader.view.findByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Collapse column']);
+    reader.view.unmount();
   });
 
   test('a card says its key, what it is in, its priority when high or urgent, its due day, sub-items, comments and assignee', async () => {

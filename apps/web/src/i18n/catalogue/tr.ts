@@ -4923,6 +4923,7 @@ export const tr = {
   'projects.newItem.addedNoProject': '“{title}” Projesiz’e eklendi',
   'projects.items.title.lines':
     'Bu {count} satır; bir başlık tek satırdır. Satırları tek tek yapıştırın.',
+  'projects.toolbar.noFilterMatch': 'Bu filtrelere uyan iş yok.',
   ...dashboardTr,
   ...dashboardExportTr,
 } as const satisfies Catalogue;

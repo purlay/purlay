@@ -1237,6 +1237,18 @@ const WorkScreen = ({
                 {t('projects.toolbar.clearSearch')}
               </button>
             </p>
+          ) : toolbar.filterCount > 0 && work.items.length === 0 ? (
+            // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
+            <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+              {t('projects.toolbar.noFilterMatch')}{' '}
+              <button
+                type="button"
+                onClick={toolbar.onClearFilters}
+                className="font-medium text-accent-text hover:underline"
+              >
+                {t('projects.toolbar.clearFilter')}
+              </button>
+            </p>
           ) : (
             <Suspense fallback={<ProjectSkeleton />}>
               <View

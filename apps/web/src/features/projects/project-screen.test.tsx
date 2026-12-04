@@ -1090,6 +1090,17 @@ describe('the toolbar', () => {
     await leave(world);
   });
 
+  test('a filter that keeps nothing says so where the rows were, with Show everything, as a search does (r5 Coord 8)', async () => {
+    const world = await open({ path: '?priority=urgent' });
+    expect(world.main().textContent).toContain('No items match these filters.');
+    expect(world.main().querySelectorAll('[data-item-row], [data-stage-row]')).toHaveLength(0);
+    await person().click(within(world.main()).getByRole('button', { name: 'Show everything' }));
+    await settle();
+    expect(world.here()).not.toContain('priority=');
+    expect(rowOf(world, 'Kira sözleşmesi')).toBeDefined();
+    await leave(world);
+  });
+
   test('Filter keeps mine or the overdue ones in the address, and Show everything lets them go', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));

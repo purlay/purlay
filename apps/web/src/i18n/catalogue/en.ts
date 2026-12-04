@@ -4986,6 +4986,7 @@ export const en = {
   'projects.newItem.addedNoProject': '“{title}” added to No project',
   'projects.items.title.lines':
     'That’s {count} lines, and a title is one. Paste the lines one at a time.',
+  'projects.toolbar.noFilterMatch': 'No items match these filters.',
   ...dashboardEn,
   ...dashboardExportEn,
 } as const satisfies Record<string, Message>;

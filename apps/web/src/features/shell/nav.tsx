@@ -12,8 +12,6 @@
  * - **Closing any other way returns focus to the toggle** that opened it.
  * - **Widening the window closes it**, so a sidebar that is part of the layout again is
  *   never also an open, trapped overlay.
- * - **Opening a project's level keeps it open a moment** (left menu v1 §6): the person sees where
- *   they went, then it closes.
  *
  * Above the breakpoint the sidebar can be **hidden** instead (left menu v1, decision 7): the rail
  * stays, the current door or ⌘\ (Ctrl \) brings it back, and the choice is remembered on the
@@ -50,8 +48,6 @@ interface Nav {
   readonly arrived: React.RefObject<boolean>;
   /** The id of what takes focus when the overlay next opens, in place of its first control: a screen sending focus into it. */
   readonly focusOnOpen: React.RefObject<string | null>;
-  /** Set before a navigation that should leave the overlay open a moment (a project's level opening) before it closes. */
-  readonly closeLater: React.RefObject<boolean>;
   /** The sidebar is hidden on a wide window (never on a narrow one, where it is the overlay, nor on a core screen). */
   readonly hidden: boolean;
   /** Whether it may be hidden here: a module's screen, whose door brings it back. */
@@ -61,8 +57,6 @@ interface Nav {
 
 /** Where the hidden sidebar is remembered: this device's choice, as the theme is. */
 const HIDDEN_KEY = 'purlay.sidebar.hidden';
-/** How long the overlay stays open after a project's level opened in it (left menu v1 §6). */
-const CLOSE_LATER_MS = 300;
 
 const readHidden = (): boolean => {
   try {
@@ -103,10 +97,9 @@ export const NavProvider = ({
   const toggle = useRef<HTMLButtonElement | null>(null);
   const arrived = useRef(false);
   const focusOnOpen = useRef<string | null>(null);
-  const closeLater = useRef(false);
   const [hidden, setHiddenNow] = useState(readHidden);
   const { pathname, search, match } = useRoute();
-  // A choice of a page (List or Board) changes only the query: it is a place chosen as much as a new path is.
+  // Any new address is a place chosen, one that changes only the query as much as a new path.
   const place = `${pathname}?${search}`;
   const lastPlace = useRef(place);
 
@@ -115,17 +108,7 @@ export const NavProvider = ({
     lastPlace.current = place;
     if (!open) return;
     arrived.current = true;
-    if (!closeLater.current) {
-      setOpen(false);
-      return;
-    }
-    closeLater.current = false;
-    const timer = setTimeout(() => {
-      setOpen(false);
-    }, CLOSE_LATER_MS);
-    return (): void => {
-      clearTimeout(timer);
-    };
+    setOpen(false);
   }, [place, open]);
 
   const setHidden = useCallback((next: boolean): void => {
@@ -170,7 +153,6 @@ export const NavProvider = ({
       toggle,
       arrived,
       focusOnOpen,
-      closeLater,
       hidden: !narrow && hidden && moduleScreen,
       hideable: !narrow && moduleScreen,
       setHidden,

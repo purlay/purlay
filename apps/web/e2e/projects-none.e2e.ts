@@ -56,7 +56,10 @@ test.describe('the items in no project', () => {
     ).toContainText('Done');
 
     // The Board: To do and Done.
-    await main.getByRole('tab', { name: 'Board' }).click();
+    await main
+      .getByRole('navigation', { name: 'Views' })
+      .getByRole('link', { name: 'Board', exact: true })
+      .click();
     const columns = main.locator('[data-board-column] header');
     await expect(columns).toHaveCount(2);
     await expect(columns.nth(0)).toContainText('To do');
@@ -64,7 +67,10 @@ test.describe('the items in no project', () => {
     await expectNoAxe();
 
     // The panel: the item, and nothing offered under it.
-    await main.getByRole('tab', { name: 'List' }).click();
+    await main
+      .getByRole('navigation', { name: 'Views' })
+      .getByRole('link', { name: 'List', exact: true })
+      .click();
     const opening = main.locator('[data-item-row]', { hasText: made });
     // The row's quick actions show under the pointer.
     await opening.hover();

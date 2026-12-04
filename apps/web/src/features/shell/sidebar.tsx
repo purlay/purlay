@@ -28,7 +28,7 @@ import { useRoute } from '../../router/router-provider';
 import { isModuleMatch, moduleOf } from '../../router/routes';
 import { sidebarModule } from '../../modules/registry';
 import { ModuleSidebarHead } from './module-sidebar';
-import { ModuleNav } from './nav-levels';
+import { ModuleNav } from './module-nav';
 import { SidebarHeadButtons, useModuleArrival } from './sidebar-head';
 import { LazySettingsNav } from '../settings/load';
 import { WhenRun } from './module-gate';

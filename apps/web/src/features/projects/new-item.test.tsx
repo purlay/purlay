@@ -54,10 +54,9 @@ describe('New item', () => {
     await leave(world);
   });
 
-  /** The Overview, reached from a project's level as a person would, its heading drawn (its screen is a lazy one). */
+  /** The Overview, reached from a project's sidebar as a person would, its heading drawn (its screen is a lazy one). */
   const toOverview = async (world: World): Promise<void> => {
     const sidebar = await world.view.findByRole('complementary', { name: 'Workspace' });
-    await person().click(within(sidebar).getByRole('button', { name: 'Back to all projects' }));
     await person().click(within(sidebar).getByRole('link', { name: 'Overview' }));
     await world.view.findByRole('heading', { level: 1, name: 'Overview' });
     act(() => {

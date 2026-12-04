@@ -1,7 +1,7 @@
 /**
  * What a module adds to the band at its column's head (design §6.34: Projects' New item), loaded from its manifest with its
  * sidebar's chunk, as a settings page is (D-305): the shell carries none of it, and draws nothing while it comes. The column's
- * body is the module's declaration, drawn by the shell (`nav-levels.tsx`, D-376).
+ * body is the module's declaration, drawn by the shell (`module-nav.tsx`, D-376).
  */
 import { lazy, Suspense } from 'react';
 import type { ModuleManifest } from '../../modules/manifest';

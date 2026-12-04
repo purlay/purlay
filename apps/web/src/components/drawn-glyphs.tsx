@@ -37,7 +37,7 @@ export const RAIL_GLYPHS = {
 
 export type RailGlyphName = keyof typeof RAIL_GLYPHS;
 
-/** The glyphs of the sidebar's levels (left menu v1): what a module's declaration may name, and the shell's own frame. */
+/** The glyphs of the sidebar (left menu v1): what a module's declaration may name, and the shell's own frame. */
 export const NAV_GLYPHS = {
   overview: (
     <>

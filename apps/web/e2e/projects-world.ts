@@ -141,19 +141,13 @@ export const stageRow = (page: Page, title: string): Locator =>
       }),
     });
 
-/**
- * Switches a project's view as a person does at this width (left menu v1, decision 3): the sidebar's page on a wide window, the
- * head's compact switch below the narrow line, where the sidebar is a drawer. Both write the same `?view=`.
- */
+/** Switches a project's view as a person does: the head's switch, at every width (D-378). It writes `?view=`. */
 export const chooseView = async (page: Page, name: 'List' | 'Board'): Promise<void> => {
-  const wide = (page.viewportSize()?.width ?? 1440) >= 900;
-  await (
-    wide
-      ? page
-          .getByRole('complementary', { name: 'Workspace' })
-          .getByRole('link', { name, exact: true })
-      : page.getByRole('main').getByRole('tab', { name })
-  ).click();
+  await page
+    .getByRole('main')
+    .getByRole('navigation', { name: 'Views' })
+    .getByRole('link', { name, exact: true })
+    .click();
 };
 
 /** The project's screen is drawn: its title, and its List or Board with rows or cards in it. */

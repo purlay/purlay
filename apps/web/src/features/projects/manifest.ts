@@ -25,8 +25,9 @@ export const projects = defineModule({
   waiting: 'plain',
   routes,
   rail: [{ route: 'projectsOverview', glyph: 'projects', label: 'projects.title', door: true }],
-  // Declared, drawn by the shell (D-376): the workspace level, and a project's own level with the pages that are built. A page
-  // is added here in the release that builds it (Timeline, Calendar, saved views), never before.
+  // Declared, drawn by the shell (D-376): the workspace's level, where each project is a row that is current on its own address.
+  // A project's views are the screen's own bar, not the sidebar's (D-378). A page is added here in the release that builds it
+  // (the workspace's Workload, portfolio timeline, My time), never before.
   sidebar: {
     levels: {
       root: {
@@ -60,35 +61,6 @@ export const projects = defineModule({
           { id: 'archived', label: 'projects.sidebar.archived', fold: 'folded', rows: true },
         ],
       },
-      contexts: [
-        {
-          id: 'project',
-          route: 'project',
-          param: 'projectId',
-          back: 'projects.title',
-          backLabel: 'nav.projects.backLabel',
-          switcher: {
-            label: 'nav.projects.switch',
-            find: 'nav.projects.find',
-            noMatch: 'nav.projects.noMatch',
-          },
-          sections: [
-            {
-              id: 'pages',
-              pages: [
-                { id: 'list', glyph: 'list', label: 'projects.view.list', route: 'project' },
-                {
-                  id: 'board',
-                  glyph: 'board',
-                  label: 'projects.view.board',
-                  route: 'project',
-                  search: 'view=board',
-                },
-              ],
-            },
-          ],
-        },
-      ],
     },
     source: () => import('./projects-sidebar'),
     // New item, beside the workspace's name (design §6.34): in the sidebar's own chunk.

@@ -217,61 +217,42 @@ describe('every module’s sidebar declaration (D-376)', () => {
 
   test('names only routes the module owns, with words in both languages and glyphs the shell draws', () => {
     for (const module of declared) {
-      const levels = [module.levels.root, ...module.levels.contexts];
+      const { root } = module.levels;
       const routes = [
-        ...levels.flatMap((level) =>
-          pagesOf(level).flatMap((page) => [page.route, ...(page.alsoOn ?? [])]),
+        ...pagesOf(root).flatMap((page) => [page.route, ...(page.alsoOn ?? [])]),
+        ...root.sections.flatMap((section) =>
+          section.action === undefined ? [] : [section.action.route],
         ),
-        ...levels.flatMap((level) =>
-          level.sections.flatMap((section) =>
-            section.action === undefined ? [] : [section.action.route],
-          ),
-        ),
-        ...module.levels.contexts.map((context) => context.route),
       ];
       for (const route of routes) expect(Object.keys(module.routes)).toContain(route);
       const words = [
-        ...levels.flatMap((level) => pagesOf(level).map((page) => page.label)),
-        ...levels.flatMap((level) =>
-          level.sections.flatMap((section) => [section.label, section.action?.label]),
-        ),
-        ...module.levels.contexts.flatMap((context) => [
-          context.back,
-          context.backLabel,
-          ...Object.values(context.switcher),
-        ]),
+        ...pagesOf(root).map((page) => page.label),
+        ...root.sections.flatMap((section) => [section.label, section.action?.label]),
       ].filter((key) => key !== undefined);
       for (const key of words) {
         expect(en[key]).toBeDefined();
         expect(tr[key]).toBeDefined();
       }
-      const glyphs = levels.flatMap((level) => [
-        ...pagesOf(level).map((page) => page.glyph),
-        ...level.sections.flatMap((section) =>
+      const glyphs = [
+        ...pagesOf(root).map((page) => page.glyph),
+        ...root.sections.flatMap((section) =>
           section.action === undefined ? [] : [section.action.glyph],
         ),
-      ]);
+      ];
       for (const glyph of glyphs) expect(Object.keys(NAV_GLYPHS)).toContain(glyph);
     }
   });
 
-  test('a context level is opened by its route’s own param, and its section ids are one each across the levels', () => {
+  test('its section ids are one each', () => {
     for (const module of declared) {
-      for (const context of module.levels.contexts) {
-        expect(module.routes[context.route]).toContain(`:${context.param}`);
-      }
-      const ids = [module.levels.root, ...module.levels.contexts].flatMap((level) =>
-        level.sections.map((section) => section.id),
-      );
+      const ids = module.levels.root.sections.map((section) => section.id);
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
 
-  test('a page is declared once it is built: no page of a level is a placeholder', () => {
+  test('a page is declared once it is built: no page is a placeholder', () => {
     for (const module of declared) {
-      for (const level of [module.levels.root, ...module.levels.contexts]) {
-        for (const page of pagesOf(level)) expect(page.label).not.toMatch(/soon/i);
-      }
+      for (const page of pagesOf(module.levels.root)) expect(page.label).not.toMatch(/soon/i);
     }
   });
 });

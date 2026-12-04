@@ -541,9 +541,7 @@ test.describe('a long change from the bar (M9)', () => {
         return leaving.defaultPrevented;
       }),
     ).toBe(true);
-    // Another screen opened mid-run: the rest is still sent. The other project is a row of the sidebar's projects, a step back
-    // from this project's own level.
-    await page.getByRole('button', { name: 'Back to all projects' }).click();
+    // Another screen opened mid-run: the rest is still sent. The other project is a row of the sidebar's projects.
     await page.getByRole('link', { name: elsewhere }).first().click();
     await projectReady(page, elsewhere);
     await expect

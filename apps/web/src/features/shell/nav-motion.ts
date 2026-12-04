@@ -1,6 +1,6 @@
 /**
- * The sidebar's motion (left menu v1 §7, `UX.md` §9): a level that is entered or left, a project switched, a module changed, the
- * sidebar hidden or shown, and the page a choice opens. Only `transform` and `opacity` move, by the Web Animations API, so every
+ * The sidebar's motion (left menu v1 §7, `UX.md` §9): a module changed, a section folded or unfolded, the sidebar hidden or
+ * shown, and the page a choice opens. Only `transform` and `opacity` move, by the Web Animations API, so every
  * motion is **interruptible**: a new one first freezes whatever is running where it is drawn (`commitStyles`, then `cancel`) and
  * starts from there, never from where the old one was going; nothing is left on an element once its motion is over. What leaves
  * goes first and faster; what arrives comes from the side it belongs to and leaves the same way.
@@ -26,37 +26,25 @@ const px = (name: string): number => {
 
 /** Every length and distance one transition reads, at the moment it starts. */
 export interface NavMotion {
-  readonly level: number;
-  readonly levelOut: number;
-  readonly delay: number;
-  readonly stagger: number;
   readonly module: number;
   readonly layout: number;
   readonly pageDelay: number;
   readonly pageIn: number;
-  readonly shift: number;
   readonly moduleShift: number;
   readonly rise: number;
   readonly standard: string;
   readonly enter: string;
-  readonly exit: string;
 }
 
 export const navMotion = (): NavMotion => ({
-  level: ms('--duration-level'),
-  levelOut: ms('--duration-level-out'),
-  delay: ms('--duration-level-delay'),
-  stagger: ms('--duration-level-stagger'),
   module: ms('--duration-module'),
   layout: ms('--duration-layout'),
   pageDelay: ms('--duration-page-delay'),
   pageIn: ms('--duration-step'),
-  shift: px('--space-4'),
   moduleShift: px('--space-3'),
   rise: px('--space-1'),
   standard: css('--easing-standard') || 'ease',
   enter: css('--easing-enter') || 'ease-out',
-  exit: css('--easing-exit') || 'ease-in',
 });
 
 const animates = (element: Element): element is HTMLElement =>
@@ -93,21 +81,6 @@ const settle = (element: HTMLElement): void => {
 /** Whether `freeze` left the element mid-motion: the next motion starts from where it is drawn, not from its own start. */
 const frozen = (element: HTMLElement): boolean =>
   element.style.transform !== '' || element.style.opacity !== '';
-
-/**
- * Clears what `freeze` wrote on every element under `root` that no motion is moving now: an interrupted motion that the next
- * change does not take up again ends at the element's own place, never faded or shifted.
- */
-export const snapStill = (root: Element | null): void => {
-  if (root === null) return;
-  const marked = [root, ...root.querySelectorAll('[style]')];
-  for (const element of marked) {
-    if (!(element instanceof HTMLElement) || !frozen(element)) continue;
-    if (typeof element.getAnimations === 'function' && element.getAnimations().some(scripted))
-      continue;
-    settle(element);
-  }
-};
 
 /** How a motion is asked to play. */
 export interface MotionOptions {

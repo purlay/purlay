@@ -42,7 +42,6 @@ their platform does. The word is the same.
 | Blank (template) | Blank | Boş | The template of one type and four statuses, nothing ready-made (design §6.33) |
 | Stage | Stage | Aşama | The Overview's word for a container; a template may name its type otherwise |
 | Overview, My work | Overview, My work | Genel bakış, İşlerim | Sidebar entries |
-| A project's sidebar level | Projects (the back row, *Back to all projects* to a screen reader); Switch project; Find a project; No project matches; N days late; Due {date}; Done {date}; Archived | Projeler (*Tüm projelere dön*); Proje değiştir; Proje bul; Eşleşen proje yok; N gün gecikti; Son tarih {date}; {date} bitti; Arşivlendi | A project opened from the sidebar shows its own level: the back row says the crumb's word, the header opens the switcher (left menu v1, D-376) |
 | Hide sidebar | Hide sidebar; Hide or show the sidebar; Close navigation | Kenar çubuğunu gizle; Kenar çubuğunu gizle ya da göster; Gezinmeyi kapat | ⌘\ or Ctrl \ on a wide window; on a phone the drawer's own Close (left menu v1, decision 7) |
 | Lead (of a project), due date | Lead, Due | Proje sorumlusu, Son tarih | *Proje sorumlusu* as a label (a filter, a column, a field), so it is never read as the person doing an item; *Sorumlu* only inside a sentence about the project. Never *Bitiş* for a due date |
 | Assignee (of an item) | Assignee | Atanan kişi | Who an item is given to. Never *Sorumlu*, which is the project's lead |

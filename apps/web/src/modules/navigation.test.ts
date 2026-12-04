@@ -1,13 +1,12 @@
 /**
- * The navigation registry's rules (D-376), as pure functions: the route decides the level, exactly one page is current, the
- * arrows stop at the ends, and the switcher's find reads names the person's language's way.
+ * The navigation registry's rules (D-376, D-378), as pure functions: exactly one place is current, a page or a row the module
+ * handed up, and the arrows stop at the ends.
  */
 import { describe, expect, test } from 'bun:test';
 import {
   currentPageOf,
-  findOptions,
   foldsOf,
-  placeOf,
+  isCurrentRow,
   walk,
   type NavDeclaration,
   type NavPage,
@@ -21,81 +20,51 @@ const PAGES: readonly NavPage[] = [
     route: 'projectsOverview',
     alsoOn: ['projectsNew'],
   },
-  { id: 'list', glyph: 'list', label: 'projects.view.list', route: 'project' },
-  {
-    id: 'board',
-    glyph: 'board',
-    label: 'projects.view.board',
-    route: 'project',
-    search: 'view=board',
-  },
+  { id: 'none', glyph: 'tray', label: 'projects.none.title', route: 'projectsNone' },
 ];
 
 const DECLARATION: NavDeclaration = {
   root: {
     sections: [
-      { id: 'places', pages: PAGES.slice(0, 1) },
+      { id: 'places', pages: PAGES },
       { id: 'projects', label: 'projects.title', fold: 'open', rows: true },
       { id: 'archived', label: 'projects.sidebar.archived', fold: 'folded', rows: true },
     ],
   },
-  contexts: [
-    {
-      id: 'project',
-      route: 'project',
-      param: 'projectId',
-      back: 'projects.title',
-      backLabel: 'nav.projects.backLabel',
-      switcher: {
-        label: 'nav.projects.switch',
-        find: 'nav.projects.find',
-        noMatch: 'nav.projects.noMatch',
-      },
-      sections: [{ id: 'pages', pages: PAGES.slice(1) }],
-    },
-  ],
 };
 
-describe('the route decides the level', () => {
-  test('an address under a context’s route opens that level for its param; any other, the root', () => {
-    const place = placeOf(DECLARATION, {
-      route: 'project',
-      params: { slug: 'acme', projectId: 'p1' },
-      search: '',
-    });
-    expect(place.level).toBe('context');
-    expect(place.level === 'context' ? place.value : null).toBe('p1');
-    expect(
-      placeOf(DECLARATION, { route: 'projectsOverview', params: { slug: 'acme' }, search: '' }),
-    ).toEqual({
-      level: 'root',
-    });
-    // An item's own address is no project's level.
-    expect(
-      placeOf(DECLARATION, { route: 'workItem', params: { itemId: 'i1' }, search: '' }).level,
-    ).toBe('root');
-  });
-
-  test('a context route without its param is the root, never an empty level', () => {
-    expect(
-      placeOf(DECLARATION, { route: 'project', params: { projectId: '' }, search: '' }).level,
-    ).toBe('root');
-  });
-});
-
 describe('exactly one current page', () => {
-  test('Board with its query, List without one, and List keeps being current beside an open item', () => {
-    const at = (search: string): string | null =>
-      currentPageOf(PAGES, { route: 'project', params: {}, search });
-    expect(at('view=board')).toBe('board');
-    expect(at('view=board&item=x')).toBe('board');
-    expect(at('')).toBe('list');
-    expect(at('item=x')).toBe('list');
+  test('a page is current on its route, whatever the query', () => {
+    expect(currentPageOf(PAGES, { route: 'projectsNone', params: {}, search: '' })).toBe('none');
+    expect(currentPageOf(PAGES, { route: 'projectsNone', params: {}, search: 'item=x' })).toBe(
+      'none',
+    );
   });
 
   test('a page stands for the routes it names (Overview while New project is open), and none is current elsewhere', () => {
     expect(currentPageOf(PAGES, { route: 'projectsNew', params: {}, search: '' })).toBe('overview');
-    expect(currentPageOf(PAGES, { route: 'projectsNone', params: {}, search: '' })).toBeNull();
+    expect(currentPageOf(PAGES, { route: 'project', params: {}, search: '' })).toBeNull();
+  });
+});
+
+describe('a row the module hands up is the current place on its own address', () => {
+  const row = { route: 'project', params: { projectId: 'p1' } };
+  const at = (route: string, projectId: string, search = ''): boolean =>
+    isCurrentRow(row, { route, params: { slug: 'acme', projectId }, search });
+
+  test('on its route with every one of its params, whatever the query: a view or an open item', () => {
+    expect(at('project', 'p1')).toBe(true);
+    expect(at('project', 'p1', 'view=board')).toBe(true);
+    expect(at('project', 'p1', 'item=i1')).toBe(true);
+    expect(at('project', 'p1', 'view=board&item=i1')).toBe(true);
+  });
+
+  test('not for another thing on the same route, nor on another route', () => {
+    expect(at('project', 'p2')).toBe(false);
+    expect(at('projectsOverview', 'p1')).toBe(false);
+    expect(isCurrentRow(row, { route: 'project', params: { slug: 'acme' }, search: '' })).toBe(
+      false,
+    );
   });
 });
 
@@ -114,29 +83,5 @@ describe('the folds and the arrows', () => {
     expect(walk('Home', 2, 3)).toBe(0);
     expect(walk('End', 0, 3)).toBe(2);
     expect(walk('ArrowDown', 0, 0)).toBe(-1);
-  });
-});
-
-describe('the switcher’s find', () => {
-  const OPTIONS = [
-    { name: 'İzmir deposu', key: 'IZM' },
-    { name: 'Işık bakımı', key: 'ISK' },
-    { name: 'Çağrı merkezi', key: 'CGR' },
-    { name: 'Website redesign', key: 'WEB' },
-  ];
-  const names = (query: string): readonly string[] =>
-    findOptions(OPTIONS, query).map((each) => each.name);
-
-  test('folds case, marks and the dotted and dotless i', () => {
-    expect(names('izmir')).toEqual(['İzmir deposu']);
-    expect(names('ISIK')).toEqual(['Işık bakımı']);
-    expect(names('cagri')).toEqual(['Çağrı merkezi']);
-  });
-
-  test('every word typed must be in the name or the key; nothing typed keeps every option in order', () => {
-    expect(names('web red')).toEqual(['Website redesign']);
-    expect(names('cgr')).toEqual(['Çağrı merkezi']);
-    expect(names('   ')).toEqual(OPTIONS.map((each) => each.name));
-    expect(names('nothing like it')).toEqual([]);
   });
 });

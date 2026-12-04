@@ -35,9 +35,9 @@ export const MainFocus = createContext<MainFocusState>({
 });
 
 /**
- * The address a sidebar level's own navigation goes to while focus stays in the level (left menu v1 §3): a project opened from
- * the keyboard lands on its current page row, a page chosen keeps its row, so `<main>` does not take focus for that one
- * navigation. Set only when the path changes, read once and cleared by the next `takeFocus`.
+ * The address a sidebar's own navigation goes to while focus stays in the sidebar (left menu v1 §3): a page or a project chosen
+ * keeps its row, so `<main>` does not take focus for that one navigation. Set only when the path changes, read once and cleared
+ * by the next `takeFocus`.
  */
 export const keepFocusFor: { current: string | null } = { current: null };
 
@@ -45,7 +45,7 @@ export const keepFocusFor: { current: string | null } = { current: null };
  * Moves focus to `<main>` — unless the new page has already put it on a field of its own inside
  * it and that is to be kept, as a channel's composer on a wide window: that field is where a
  * keyboard goes next, and its label says where the person is (#697). Its effect runs before this
- * one, so taking focus back would leave the composer dozens of Tab presses away. A sidebar level that kept focus for this
+ * one, so taking focus back would leave the composer dozens of Tab presses away. A sidebar that kept focus for this
  * navigation (`keepFocusFor`) keeps it.
  */
 export const takeFocus = (main: HTMLElement | null, keepsField: boolean): void => {

@@ -13,7 +13,7 @@ import {
 import { systemClock } from '../../platform/clock';
 import type { PreviewContext } from './context';
 import { DEPARTING, ERASED, VIEWER } from './people';
-import { WORKSPACE_PLANS } from './workspaces';
+import { WORKSPACE_PLANS, previewDayOf } from './workspaces';
 
 const OVERVIEW = 'projects';
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
@@ -62,7 +62,7 @@ export const summarize = async (context: PreviewContext, origin: string): Promis
   // The projects as the overview answers them, after the departures, against the wall clock's day: what the plans said, read back.
   // The server judges `today` against its own clock, which is the seed's: moved to the wall clock's instant for this read.
   context.at(systemClock.now());
-  const today = systemClock.now().toISOString().slice(0, 10);
+  const today = previewDayOf(systemClock.now());
   const overview = (await context.expectOk(
     VIEWER,
     'GET',

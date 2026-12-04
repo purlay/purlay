@@ -29,14 +29,14 @@ import { systemClock } from '../../platform/clock';
 import { aProjectWorld, PROJECT_WORLDS, VOLUME_DAY_ZERO } from '../projects-volume';
 import type { PreviewContext, PreviewSeeder } from './context';
 import { VIEWER, type PreviewUsername } from './people';
-import { WORKSPACE_PLANS } from './workspaces';
+import { WORKSPACE_PLANS, previewDayOf } from './workspaces';
 
 /** The days back over which the typical project's done items were finished, and its open ones made (G0b.5). */
 const FINISHED_SPREAD_DAYS = 70;
 const MADE_SPREAD_DAYS = 84;
 
-/** The day the seed runs on, in the server's terms: every date here counts from it. */
-const today = (): string => systemClock.now().toISOString().slice(0, 10);
+/** The day the seed runs on, in the workspace's zone: every date here counts from it. */
+const today = (): string => previewDayOf(systemClock.now());
 
 const dayFrom = (day: string, offset: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);

@@ -4,8 +4,8 @@
  * done, empty, one whose stage the API refuses to close while a task under it is open, two archived, one led by the member who
  * leaves, names with İ and ı, an emoji, and the longest name a project may have — with tasks given to everybody in the workspace.
  *
- * Its dates are days from the day the seed runs, by the wall clock and not the seed's: health is judged against the viewer's
- * today, so a project made late is still late when somebody opens the preview, and not on track a week after it was seeded.
+ * Its dates are days from the day the seed runs, by the wall clock and not the seed's, in the workspace's zone: health is judged
+ * against the workspace's today, so a project made late is still late when somebody opens the preview, and not on track a week after it was seeded.
  * `PROJECT_PLANS` says what each project is meant to show; `projects.test.ts` holds each to the health function, so the words
  * printed for the preview are true.
  *
@@ -22,7 +22,7 @@ import { PROJECT_NAME_MAX, type PushLocale, type WorkItemPriority } from '@purla
 import { systemClock, type Clock } from '../../platform/clock';
 import type { PreviewContext, PreviewSeeder } from './context';
 import { DEPARTING, ERASED, VIEWER, type PreviewUsername } from './people';
-import { WORKSPACE_PLANS } from './workspaces';
+import { WORKSPACE_PLANS, previewDayOf } from './workspaces';
 
 interface TaskPlan {
   readonly title: string;
@@ -468,7 +468,7 @@ const seedProjectsAt =
     const workspace = context.workspaces.get(WORKSPACE_PLANS.onizleme.slug);
     if (workspace === undefined) throw new Error('the preview has no Önizleme Atölyesi');
     const base = `/api/workspaces/${workspace.id}`;
-    const today = clock.now().toISOString().slice(0, 10);
+    const today = previewDayOf(clock.now());
     // The seed's clock as the items before left it, given back once the projects are made.
     const resume = context.clock.now();
     for (const plan of PROJECT_PLANS) {

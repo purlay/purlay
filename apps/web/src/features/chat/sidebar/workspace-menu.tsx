@@ -71,7 +71,7 @@ const RailChevron = (): React.JSX.Element => (
     viewBox="0 0 24 24"
     aria-hidden="true"
     focusable="false"
-    className="size-3-5 fill-none stroke-current icon-stroke"
+    className="size-icon-compact fill-none stroke-current icon-stroke"
     strokeLinecap="round"
     strokeLinejoin="round"
   >

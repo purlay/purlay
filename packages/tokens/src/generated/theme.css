@@ -860,6 +860,11 @@
   height: var(--size-icon-sm);
 }
 
+@utility size-icon-compact {
+  width: var(--size-icon-compact);
+  height: var(--size-icon-compact);
+}
+
 @utility size-icon-md {
   width: var(--size-icon-md);
   height: var(--size-icon-md);

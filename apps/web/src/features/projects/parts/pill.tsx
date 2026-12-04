@@ -69,7 +69,7 @@ export const Pill = ({
 
 const STATUS_SIZE = {
   xs: { box: 12, className: 'size-icon-sm' },
-  sm: { box: 14, className: 'size-3-5' },
+  sm: { box: 14, className: 'size-icon-compact' },
   md: { box: 16, className: 'size-icon-md' },
 } as const;
 

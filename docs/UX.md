@@ -1193,6 +1193,11 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
   44. A disabled primary is the primary in a light tone (`primary-disabled-bg`), not grey, its words in the accent in the light theme (`primary-disabled-ink`), so it reads as not yet rather than washed out (G0a audit, 2026-12-02).
 - **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
+  Icons come in four sizes, each a token: 12 beside a caption (`size-icon-sm`), 14 beside a control's or a row's
+  13–14px words (`size-icon-compact`), 16 a row's default (`size-icon-md`) and 20 beside a title (`size-icon-lg`). The 14 is
+  the approved design's small icon (`.i-sm`, 2026-11-30): the chevron after the workspace's name heading the sidebar, the
+  work glyphs' and the status marks' small size. An icon is never sized by a spacing step that measures the same;
+  `tokens.e2e.ts` checks the sidebar's first icon against the tokens' scale as the page computes it.
 - **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
   the dark theme a hairline of light along a raised surface's top edge.
 - **Targets**: nothing smaller than 24 takes a press smaller than 24 at a desk — a row's checkbox presses at 26, a chevron

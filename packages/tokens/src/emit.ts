@@ -63,6 +63,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-qr': '--size-qr',
   'size-dot': '--size-dot',
   'size-icon-sm': '--size-icon-sm',
+  'size-icon-compact': '--size-icon-compact',
   'size-icon-md': '--size-icon-md',
   'size-icon-lg': '--size-icon-lg',
   'size-focus-offset': '--outline-offset-focus',

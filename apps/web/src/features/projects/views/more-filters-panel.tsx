@@ -352,7 +352,9 @@ export const MoreFiltersPanel = ({
             <span className="min-w-0 flex-1 truncate">{t('projects.filter.noDue')}</span>
           </Check>
         </Section>
-        <div className="sticky bottom-0 mt-1 flex items-center justify-between border-t-hairline border-table-divider bg-table-surface pt-2 pr-1-5 pb-1 pl-0-5 text-fine-loose text-ink-tertiary tabular-nums">
+        {/* On the panel's bottom edge, over its padding (`-bottom-1 -mb-1`, the padding moved inside): a sticky box stops at the
+            scroller's padding, and a choice scrolled under it showed half cut in that strip (r5 M2). */}
+        <div className="sticky -bottom-1 -mb-1 mt-1 flex items-center justify-between border-t-hairline border-table-divider bg-table-surface pt-2 pr-1-5 pb-2 pl-0-5 text-fine-loose text-ink-tertiary tabular-nums">
           <WorkButton
             tier="ghost"
             height="small"

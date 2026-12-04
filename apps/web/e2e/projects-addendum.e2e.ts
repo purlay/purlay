@@ -365,6 +365,47 @@ test('on a phone the bulk bar folds Priority away and More filters opens from th
   await expectRing(page, 'a choice on a phone');
 });
 
+test('More filters too tall for its room scrolls under a footer that sits on the panel’s bottom edge, no choice showing below it', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  // Short enough that the panel scrolls, as it does at 1440×900 with a team's people listed.
+  await page.setViewportSize({ width: 1440, height: 560 });
+  const owner = api('dogancan');
+  const { made } = await threeTasks(owner, tenant, 'Filtre altlığı');
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^Filter/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'More filters…' }).click();
+  const panel = page.getByRole('dialog', { name: 'More filters' });
+  await expect(panel).toBeVisible();
+  for (const at of ['top', 'end'] as const) {
+    const measured = await panel.evaluate((element, where) => {
+      if (where === 'end') element.scrollTop = element.scrollHeight;
+      // The footer is the panel's last child: Clear and the live count.
+      const foot = element.lastElementChild;
+      return {
+        scrolls: element.scrollHeight > element.clientHeight,
+        panel: element.getBoundingClientRect().bottom,
+        footer: foot?.getBoundingClientRect().bottom ?? 0,
+      };
+    }, at);
+    expect(measured.scrolls, 'the panel scrolls at this height').toBe(true);
+    // Flush on the edge: no strip under the footer where a scrolled choice shows, half cut.
+    expect(Math.abs(measured.panel - measured.footer), `footer at the ${at}`).toBeLessThanOrEqual(
+      0.5,
+    );
+  }
+  await expect(panel.getByRole('button', { name: 'Clear' })).toBeInViewport();
+});
+
 test('at 390 a collapsed column’s strip and the New item dialog’s buttons take the ring whole', async ({
   page,
   signIn,

@@ -772,6 +772,17 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
     pageArrives();
   }, [placeKey]);
 
+  // A row that opens a level, reached for by the pointer or the keyboard: what its page reads is asked for ahead (`prefetch`).
+  const reached = useRef<string | null>(null);
+  const prefetch = data.prefetch;
+  const reach = (target: EventTarget): void => {
+    if (prefetch === undefined || !(target instanceof Element)) return;
+    const id = target.closest<HTMLElement>('[data-opens]')?.dataset['rove']?.slice('row:'.length);
+    if (id === undefined || id === reached.current) return;
+    reached.current = id;
+    prefetch(id);
+  };
+
   const contextPlace = kept;
   const contextParams =
     contextPlace === null
@@ -787,7 +798,16 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
       <Suspense fallback={null}>
         <Source place={sourcePlace} open={open} switching={switching} onData={setData} />
       </Suspense>
-      <div ref={stage} className="relative min-h-0 flex-1">
+      <div
+        ref={stage}
+        onPointerOver={(event) => {
+          reach(event.target);
+        }}
+        onFocus={(event) => {
+          reach(event.target);
+        }}
+        className="relative min-h-0 flex-1"
+      >
         <div
           ref={(element) => {
             rootLayer.current = element;
@@ -923,6 +943,7 @@ const ContextLevel = ({
           open={switching}
           onOpenChange={onSwitching}
           onChoose={onChoose}
+          {...(data.prefetch === undefined ? {} : { onReach: data.prefetch })}
         />
       </div>
       <div data-nav-divider aria-hidden="true" className="h-hair shrink-0 bg-work-nav-border" />

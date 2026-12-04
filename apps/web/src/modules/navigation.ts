@@ -149,6 +149,12 @@ export interface NavData {
   readonly header: NavHeader | null;
   /** The switcher's choices, asked for only while it is open. */
   readonly options: readonly NavOption[] | null;
+  /**
+   * Asks ahead for what opening this row's or choice's context will read, by its id, when the person reaches for it (a row
+   * hovered or focused, a choice made active): its page then opens on its data, in the task that chose it, rather than drawing
+   * a skeleton and the data a moment later. What is already fresh is not asked for again.
+   */
+  readonly prefetch?: (id: string) => void;
 }
 
 export const NO_NAV_DATA: NavData = {

@@ -137,6 +137,54 @@ describe('a project’s level', () => {
     await leave(world);
   });
 
+  /** A world on the project's Board that records which projects' snapshots are asked for after it opened. */
+  const recording = async (): Promise<{
+    world: Awaited<ReturnType<typeof open>>;
+    asked: string[];
+  }> => {
+    const asked: string[] = [];
+    const world = await open({
+      path: '?view=board',
+      over: {
+        ...twoProjects,
+        projectSnapshot: (_workspaceId, projectId) => {
+          asked.push(projectId);
+          return Promise.resolve({ items: [], etag: null } as never);
+        },
+      },
+    });
+    asked.length = 0;
+    return { world, asked };
+  };
+
+  test('a project’s row under the pointer is read ahead of its opening, and only once while fresh', async () => {
+    const { world, asked } = await recording();
+    await person().click(
+      within(level('context')).getByRole('button', { name: 'Back to all projects' }),
+    );
+    await settle();
+    const other = within(level('root')).getByRole('link', { name: /^Işık bakımı/ });
+    await person().hover(other);
+    await settle();
+    await person().unhover(other);
+    await person().hover(other);
+    await settle();
+    expect(asked).toEqual([OTHER_ID]);
+    expect(world.here()).toBe(`/w/acme/projects/p/${PROJECT_ID}?view=board`);
+    await leave(world);
+  });
+
+  test('a choice the switcher’s arrows make active is read ahead of its opening', async () => {
+    const { world, asked } = await recording();
+    await person().click(within(level('context')).getByRole('button', { name: /Switch project$/ }));
+    await settle();
+    await person().keyboard('isik');
+    await settle();
+    expect(asked).toContain(OTHER_ID);
+    expect(world.here()).toBe(`/w/acme/projects/p/${PROJECT_ID}?view=board`);
+    await leave(world);
+  });
+
   test('a project that cannot load says so in the header with Retry, opened from a row as from its address', async () => {
     let asked = 0;
     const world = await open({

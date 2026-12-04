@@ -5,7 +5,7 @@
  * header. The find folds case, marks and Turkish's dotted and dotless i (`foldName`). Choosing keeps the page (List stays List).
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { NavGlyph } from '../../components/drawn-glyphs';
 import { useI18n } from '../../i18n/i18n-provider';
 import {
@@ -65,6 +65,7 @@ export const ContextHeader = ({
   open,
   onOpenChange,
   onChoose,
+  onReach,
 }: {
   readonly context: NavContext;
   readonly header: NavHeader | null;
@@ -74,6 +75,8 @@ export const ContextHeader = ({
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onChoose: (option: NavOption) => void;
+  /** The active choice changed: what opening it reads may be asked for ahead. */
+  readonly onReach?: (id: string) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   if (header === null || header.kind === 'loading') {
@@ -127,6 +130,7 @@ export const ContextHeader = ({
             context={context}
             value={value}
             options={options}
+            {...(onReach === undefined ? {} : { onReach })}
             onChoose={(option) => {
               onOpenChange(false);
               onChoose(option);
@@ -146,12 +150,14 @@ const Switcher = ({
   value,
   options,
   onChoose,
+  onReach,
   onClose,
 }: {
   readonly context: NavContext;
   readonly value: string;
   readonly options: readonly NavOption[] | null;
   readonly onChoose: (option: NavOption) => void;
+  readonly onReach?: (id: string) => void;
   readonly onClose: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -161,6 +167,10 @@ const Switcher = ({
   const shown = useMemo(() => findOptions(options ?? [], query), [options, query]);
   const at = Math.min(active, Math.max(0, shown.length - 1));
   const optionId = (index: number): string => `${listId}-${String(index)}`;
+  const reached = shown[at]?.id;
+  useEffect(() => {
+    if (reached !== undefined) onReach?.(reached);
+  }, [reached, onReach]);
   return (
     <>
       <label className="relative flex items-center">

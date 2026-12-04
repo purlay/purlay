@@ -19,18 +19,34 @@ import { keys } from '../../data/keys';
 import type { Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
+import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useCanEditProjects, useProjectsApi } from './projects-api';
 
 const projectKey = (workspaceId: string, projectId: string) =>
   [...keys.workItems(workspaceId), 'project', projectId] as const;
+
+/** How one project is read: its key and its request, for the screen and for a read ahead of it. */
+interface ProjectQuery {
+  readonly queryKey: ReturnType<typeof projectKey>;
+  readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectDetail>;
+}
+
+/** One project's read: by the screen, and ahead of it when the sidebar sees the person reach for it. */
+export const projectQuery = (
+  api: ProjectsApi,
+  workspaceId: string,
+  projectId: string,
+): ProjectQuery => ({
+  queryKey: projectKey(workspaceId, projectId),
+  queryFn: ({ signal }) => api.project(workspaceId, projectId, signal),
+});
 
 /** One project with its types and statuses: in the items' family, so a change to the shape reads it again. */
 export const useProject = (projectId: string): UseQueryResult<ProjectDetail> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   return useQuery({
-    queryKey: projectKey(workspace.id, projectId),
-    queryFn: ({ signal }) => api.project(workspace.id, projectId, signal),
+    ...projectQuery(api, workspace.id, projectId),
     // The sidebar's source asks for the open project alone: at the root it names none.
     enabled: projectId !== '',
   });

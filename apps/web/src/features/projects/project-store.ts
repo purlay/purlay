@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useWorkspace } from '../shell/workspace';
+import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectsApi } from './projects-api';
 
 export const projectSnapshotKey = (workspaceId: string, projectId: string) =>
@@ -41,13 +42,28 @@ export const useRefetchOnWindowFocus = (refetch: UseQueryResult['refetch']): voi
   }, []);
 };
 
+/** How a project's snapshot is read: its key and its request, for its screen and for a read ahead of it. */
+interface SnapshotQuery {
+  readonly queryKey: ReturnType<typeof projectSnapshotKey>;
+  readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectSnapshot>;
+}
+
+/** A project's snapshot read: by its screen, and ahead of it when the sidebar sees the person reach for the project. */
+export const projectSnapshotQuery = (
+  api: ProjectsApi,
+  workspaceId: string,
+  projectId: string,
+): SnapshotQuery => ({
+  queryKey: projectSnapshotKey(workspaceId, projectId),
+  queryFn: ({ signal }) => api.projectSnapshot(workspaceId, projectId, signal),
+});
+
 /** The project's items, read again whenever the window comes back into focus: a `304` while nothing changed. */
 export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSnapshot> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const snapshot = useQuery({
-    queryKey: projectSnapshotKey(workspace.id, projectId),
-    queryFn: ({ signal }) => api.projectSnapshot(workspace.id, projectId, signal),
+    ...projectSnapshotQuery(api, workspace.id, projectId),
     // Asked again on every return to the window, however fresh: the browser makes an unchanged project a `304`.
     refetchOnWindowFocus: 'always',
     // A patch already keeps every row it does not touch the same object: it is held as it is, not walked row by row against

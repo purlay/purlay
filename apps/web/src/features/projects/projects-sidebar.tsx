@@ -10,7 +10,8 @@
  *   beside it stay.
  * - **The header is the project screen's own answer** (`useProject`), so opening a project asks for nothing more.
  */
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { HealthReason } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import type {
@@ -31,11 +32,13 @@ import {
   useProjectOverview,
 } from './overview-query';
 import { HealthGlyph, type HealthShape } from './parts/pill';
-import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
-import { useProject } from './project-work';
+import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
+import { projectSnapshotQuery } from './project-store';
+import { projectQuery, useProject } from './project-work';
 import { useNewItem } from './new-item';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkIconButton } from './parts/work-button';
+import { useWorkspace } from '../shell/workspace';
 
 /**
  * New item at the column's head, beside the workspace's name (design §6.34; tooltip "New item  C"): on a project's screen it opens
@@ -111,6 +114,20 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
   // Why a list failed, in words, as plain strings: the describers are new functions on every draw, the words are not.
   const overviewWhy = overview.error === null ? '' : failure(overview.error);
   const archiveWhy = archive.error === null ? '' : describe(archive.error);
+
+  // A project the person reaches for in the sidebar or the switcher: its detail and snapshot are asked for ahead, so its page
+  // opens on them. A fresh answer in the cache is not asked for again.
+  const client = useQueryClient();
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  const prefetch = useCallback(
+    (id: string): void => {
+      // A read ahead that fails is the screen's to say, when it is opened and asks again.
+      client.query(projectQuery(api, workspace.id, id)).catch(() => undefined);
+      client.query(projectSnapshotQuery(api, workspace.id, id)).catch(() => undefined);
+    },
+    [client, api, workspace.id],
+  );
 
   const data = useMemo((): NavData => {
     const rows = [...(overview.data?.rows ?? [])].sort(
@@ -260,8 +277,10 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
       actions: { projects: canEdit },
       header,
       options,
+      prefetch,
     };
   }, [
+    prefetch,
     overview.data,
     overview.isPending,
     overview.isError,

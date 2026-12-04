@@ -245,6 +245,41 @@ test.describe('the left menu on a wide window', () => {
     });
   }
 
+  test('an interrupted change leaves nothing faded: a project opened and left again at once', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const { first, second } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(second.path);
+    await projectReady(page, second.name);
+    await levelOf(page, 'context').getByRole('button', { name: 'Back to all projects' }).click();
+    await levelOf(page, 'root')
+      .getByRole('link', { name: new RegExp(`^${first.name}`) })
+      .click();
+    await page.waitForTimeout(60);
+    await page.goBack();
+    await projectReady(page, second.name);
+    await page.waitForTimeout(800);
+    const faded = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-nav-level]:not([hidden]), [data-nav-level]:not([hidden]) [data-rove], [data-nav-level]:not([hidden]) [data-nav-divider]',
+        ),
+      ]
+        .filter((element) => {
+          const style = getComputedStyle(element);
+          return Number(style.opacity) < 1 || style.transform !== 'none';
+        })
+        .map((element) => element.dataset['rove'] ?? element.dataset['navLevel'] ?? 'divider'),
+    );
+    expect(faded).toEqual([]);
+  });
+
   test('⌘\\ hides the sidebar beside the rail, the open module’s door brings it back, and the device remembers', async ({
     page,
     signIn,

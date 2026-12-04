@@ -137,6 +137,33 @@ describe('a project’s level', () => {
     await leave(world);
   });
 
+  test('a project that cannot load says so in the header with Retry, opened from a row as from its address', async () => {
+    let asked = 0;
+    const world = await open({
+      over: {
+        ...twoProjects,
+        project: () => {
+          asked += 1;
+          return Promise.reject(new Error('down'));
+        },
+      },
+    });
+    // Its own address says it first.
+    expect(within(level('context')).getByRole('button', { name: 'Retry' })).toBeDefined();
+    await person().click(
+      within(level('context')).getByRole('button', { name: 'Back to all projects' }),
+    );
+    await settle();
+    await person().click(within(level('root')).getByRole('link', { name: /^Işık bakımı/ }));
+    await settle();
+    // The chosen row's name does not stand in for a header that failed: the failure is said, with its Retry, and no pages.
+    expect(within(level('context')).queryByRole('button', { name: /Switch project$/ })).toBeNull();
+    expect(within(level('context')).getByRole('button', { name: 'Retry' })).toBeDefined();
+    expect(within(level('context')).queryByRole('link', { name: 'List' })).toBeNull();
+    expect(asked).toBeGreaterThan(1);
+    await leave(world);
+  });
+
   test('a fold is the person’s, remembered on the device', async () => {
     const first = await open({ over: twoProjects });
     await person().click(

@@ -137,7 +137,6 @@ export interface NavOption {
   readonly name: string;
   readonly key: string;
   readonly mark: React.ReactNode;
-  readonly archived: boolean;
 }
 
 /** Everything the shell draws from the module's data, handed up by its source as it changes. */

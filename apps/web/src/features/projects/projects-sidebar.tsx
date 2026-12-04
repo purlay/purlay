@@ -224,7 +224,8 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
           kind: 'ready',
           name: detail.name,
           key: detail.key,
-          mark: shape === undefined ? ARCHIVED_MARK : <HealthGlyph health={shape} />,
+          // An active project's mark waits in the faint ring until the overview says its health; an archived one has the box.
+          mark: archivedNow ? ARCHIVED_MARK : <HealthGlyph health={shape ?? 'empty'} />,
           ...(status === undefined ? {} : { status }),
           ...(meta === undefined ? {} : { meta }),
         };
@@ -232,7 +233,8 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
     }
 
     let options: readonly NavOption[] | null = null;
-    if (switching) {
+    // The choices wait for the projects in use; the archived ones and the keys join as their pages come.
+    if (switching && !overview.isPending) {
       const keys = new Map(
         (active.data?.pages ?? []).flatMap((page) => page.data).map((each) => [each.id, each.key]),
       );
@@ -242,14 +244,12 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
           name: row.name,
           key: keys.get(row.projectId) ?? '',
           mark: <HealthGlyph health={healthShapeOf(row)} />,
-          archived: false,
         })),
         ...archivedAll.map((each) => ({
           id: each.id,
           name: each.name,
           key: each.key,
           mark: ARCHIVED_MARK,
-          archived: true,
         })),
       ];
     }
@@ -290,6 +290,13 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
     format,
     locale,
   ]);
+
+  // While the switcher is open every project is offered: the rest of the pages with keys and of the archive are asked for.
+  useEffect(() => {
+    if (!switching) return;
+    if (active.hasNextPage && !active.isFetchingNextPage) void active.fetchNextPage();
+    if (archive.hasNextPage && !archive.isFetchingNextPage) void archive.fetchNextPage();
+  }, [switching, active, archive]);
 
   useEffect(() => {
     onData(data);

@@ -78,9 +78,14 @@ const writeHidden = (hidden: boolean): void => {
   }
 };
 
-/** ⌘\ on a Mac, Ctrl \ elsewhere: the key that hides and shows the sidebar. */
+/**
+ * ⌘\ on a Mac, Ctrl \ elsewhere: the key that hides and shows the sidebar. Read by the character, so a layout that types `\`
+ * with Option (a Turkish Q Mac) has it too, and by the key's place, where the character is another one.
+ */
 const isSidebarKey = (event: KeyboardEvent): boolean =>
-  (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === '\\';
+  (event.metaKey || event.ctrlKey) &&
+  !event.shiftKey &&
+  (event.key === '\\' || (!event.altKey && event.code === 'Backslash'));
 
 const NavContext = createContext<Nav | null>(null);
 
@@ -130,6 +135,12 @@ export const NavProvider = ({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing || !isSidebarKey(event)) return;
+      // A dialog of a screen is the topmost thing: the sidebar behind it does not move.
+      const layer =
+        event.target instanceof Element
+          ? event.target.closest('[role="dialog"], [role="alertdialog"]')
+          : null;
+      if (layer !== null && layer.id !== panelId) return;
       event.preventDefault();
       const now = latest.current;
       if (now.narrow) setOpen(!now.open);
@@ -139,7 +150,7 @@ export const NavProvider = ({
     return (): void => {
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [setHidden]);
+  }, [setHidden, panelId]);
 
   useEffect(() => {
     if (!narrow && open) setOpen(false);

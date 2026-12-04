@@ -21,6 +21,7 @@ import {
   currentPageOf,
   foldsOf,
   NO_NAV_DATA,
+  pagesOf,
   placeOf,
   type NavAddress,
   type NavContext,
@@ -45,7 +46,7 @@ import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { Tooltip } from '../../ui/tooltip';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
-import { arrive, freeze, leave, navMotion, shiftX, shiftY } from './nav-motion';
+import { arrive, freeze, leave, navMotion, shiftX, shiftY, snapStill } from './nav-motion';
 import { ContextHeader } from './nav-switcher';
 import { useNav } from './nav';
 import { useRoving } from './roving';
@@ -497,9 +498,17 @@ const pathOf = (address: string): string => address.split('?')[0] ?? address;
 export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const { match, search, navigate } = useRoute();
+  const { match, search, pathname, navigate } = useRoute();
   const nav = useNav();
   const levels = module.sidebar.levels;
+  // On a wide window focus stays on the row chosen when the path changes; in the drawer it goes to the page as the drawer
+  // closes, and a change of query alone moves no focus at all.
+  const keepFocusOn = useCallback(
+    (to: string): void => {
+      if (nav?.narrow !== true && pathOf(to) !== pathname) keepFocusFor.current = pathOf(to);
+    },
+    [nav?.narrow, pathname],
+  );
   const params = useMemo(
     (): Readonly<Record<string, string>> => ('params' in match ? match.params : {}),
     [match],
@@ -551,13 +560,12 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
         if (handledByBrowser(event)) return false;
         event.preventDefault();
         pageMotion.current = true;
-        // On a wide window focus stays on the row chosen; in the drawer it goes to the page as the drawer closes.
-        if (nav?.narrow !== true) keepFocusFor.current = pathOf(to);
+        keepFocusOn(to);
         navigate(to);
         return true;
       },
     }),
-    [navigate, nav],
+    [navigate, keepFocusOn],
   );
 
   const onOpen = useCallback(
@@ -573,10 +581,10 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
       pageMotion.current = true;
       setPeeked(null);
       const to = addressOf(row.route, { slug: workspace.slug, ...row.params });
-      if (nav?.narrow !== true) keepFocusFor.current = pathOf(to);
+      keepFocusOn(to);
       navigate(to);
     },
-    [navigate, nav, routedValue, workspace.slug],
+    [navigate, nav, routedValue, workspace.slug, keepFocusOn],
   );
 
   const onFold = useCallback(
@@ -641,111 +649,116 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
     }
     if (was === shownKey) return;
     freeze([stage.current]);
-    const motion = navMotion();
-    const focusWasOut = outgoing?.contains(document.activeElement) === true;
-    const switched = !showRoot && was.startsWith('context:');
-    if (incoming !== null) {
-      incoming.hidden = false;
-      incoming.inert = false;
-    }
-    if (switched) {
-      // Only the header's words rise; the pages stay.
-      const words = contextElement?.querySelectorAll('[data-nav-words], [data-nav-meta]') ?? [];
-      [...words].forEach((word, index) => {
-        arrive(
-          word,
-          { opacity: 0, transform: shiftY(motion.rise * 1.5) },
+    // Whatever this change does not move again snaps to its place: nothing is left faded by the motion it interrupted.
+    try {
+      const motion = navMotion();
+      const focusWasOut = outgoing?.contains(document.activeElement) === true;
+      const switched = !showRoot && was.startsWith('context:');
+      if (incoming !== null) {
+        incoming.hidden = false;
+        incoming.inert = false;
+      }
+      if (switched) {
+        // Only the header's words rise; the pages stay.
+        const words = contextElement?.querySelectorAll('[data-nav-words], [data-nav-meta]') ?? [];
+        [...words].forEach((word, index) => {
+          arrive(
+            word,
+            { opacity: 0, transform: shiftY(motion.rise * 1.5) },
+            {
+              duration: motion.pageIn,
+              delay: index * motion.stagger,
+              easing: motion.standard,
+            },
+          );
+        });
+        if (focusWasOut || contextElement?.contains(document.activeElement) !== true) return;
+        contextElement.querySelector<HTMLElement>('[data-nav-header]')?.focus();
+        return;
+      }
+      if (outgoing !== null) {
+        outgoing.inert = true;
+        leave(
+          outgoing,
+          { opacity: 0, transform: shiftX(showRoot ? motion.shift : -motion.shift) },
           {
-            duration: motion.pageIn,
-            delay: index * motion.stagger,
+            duration: motion.levelOut,
+            easing: motion.exit,
+          },
+          () => {
+            outgoing.hidden = true;
+          },
+        );
+      }
+      if (showRoot) {
+        // Back: the thing's row is brought into view first, and the root comes from the left.
+        const row = entryItem(rootElement, was.slice('context:'.length));
+        row?.scrollIntoView({ block: 'nearest' });
+        arrive(
+          rootElement,
+          { opacity: 0, transform: shiftX(-motion.shift) },
+          {
+            duration: motion.level,
+            delay: motion.delay / 2,
+            easing: motion.standard,
+          },
+        );
+        if (focusWasOut) row?.focus();
+        return;
+      }
+      // A drill-in: the header rises from the row that was chosen, painted on the sidebar so nothing shows through; its line
+      // under the name comes after; the pages arrive from the right, one after another.
+      const header = contextElement?.querySelector<HTMLElement>('[data-nav-header]') ?? null;
+      const from = flightFrom.current;
+      flightFrom.current = null;
+      if (header !== null && from !== null) {
+        const to = header.getBoundingClientRect();
+        arrive(
+          header,
+          { transform: shiftY(from.top - to.top), opacity: 1 },
+          {
+            duration: motion.level,
+            easing: motion.standard,
+          },
+        );
+        const meta = header.querySelector('[data-nav-meta]');
+        arrive(
+          meta,
+          { opacity: 0, transform: 'none' },
+          {
+            duration: motion.level - motion.delay,
+            delay: motion.delay,
+            easing: motion.enter,
+          },
+        );
+      } else {
+        arrive(
+          header,
+          { opacity: 0, transform: shiftX(motion.shift) },
+          {
+            duration: motion.level,
+            easing: motion.standard,
+          },
+        );
+      }
+      const pages = [
+        ...(contextElement?.querySelectorAll('[data-nav-arrive], [data-nav-divider]') ?? []),
+      ];
+      pages.forEach((page, index) => {
+        arrive(
+          page,
+          { opacity: 0, transform: shiftX(motion.shift) },
+          {
+            duration: motion.level,
+            delay: motion.delay + index * motion.stagger,
             easing: motion.standard,
           },
         );
       });
-      if (focusWasOut || contextElement?.contains(document.activeElement) !== true) return;
-      contextElement.querySelector<HTMLElement>('[data-nav-header]')?.focus();
-      return;
+      if (focusWasOut) entryItem(contextElement, null)?.focus();
+    } finally {
+      snapStill(stage.current);
     }
-    if (outgoing !== null) {
-      outgoing.inert = true;
-      leave(
-        outgoing,
-        { opacity: 0, transform: shiftX(showRoot ? motion.shift : -motion.shift) },
-        {
-          duration: motion.levelOut,
-          easing: motion.exit,
-        },
-        () => {
-          outgoing.hidden = true;
-        },
-      );
-    }
-    if (showRoot) {
-      // Back: the thing's row is brought into view first, and the root comes from the left.
-      const row = entryItem(rootElement, was.slice('context:'.length));
-      row?.scrollIntoView({ block: 'nearest' });
-      arrive(
-        rootElement,
-        { opacity: 0, transform: shiftX(-motion.shift) },
-        {
-          duration: motion.level,
-          delay: motion.delay / 2,
-          easing: motion.standard,
-        },
-      );
-      if (focusWasOut) row?.focus();
-      return;
-    }
-    // A drill-in: the header rises from the row that was chosen, painted on the sidebar so nothing shows through; its line
-    // under the name comes after; the pages arrive from the right, one after another.
-    const header = contextElement?.querySelector<HTMLElement>('[data-nav-header]') ?? null;
-    const from = flightFrom.current;
-    flightFrom.current = null;
-    if (header !== null && from !== null) {
-      const to = header.getBoundingClientRect();
-      arrive(
-        header,
-        { transform: shiftY(from.top - to.top), opacity: 1 },
-        {
-          duration: motion.level,
-          easing: motion.standard,
-        },
-      );
-      const meta = header.querySelector('[data-nav-meta]');
-      arrive(
-        meta,
-        { opacity: 0, transform: 'none' },
-        {
-          duration: motion.level - motion.delay,
-          delay: motion.delay,
-          easing: motion.enter,
-        },
-      );
-    } else {
-      arrive(
-        header,
-        { opacity: 0, transform: shiftX(motion.shift) },
-        {
-          duration: motion.level,
-          easing: motion.standard,
-        },
-      );
-    }
-    const pages = [
-      ...(contextElement?.querySelectorAll('[data-nav-arrive], [data-nav-divider]') ?? []),
-    ];
-    pages.forEach((page, index) => {
-      arrive(
-        page,
-        { opacity: 0, transform: shiftX(motion.shift) },
-        {
-          duration: motion.level,
-          delay: motion.delay + index * motion.stagger,
-          easing: motion.standard,
-        },
-      );
-    });
-    if (focusWasOut) entryItem(contextElement, null)?.focus();
   }, [shownKey]);
 
   // The page a sidebar choice opens rises in beside it.
@@ -812,7 +825,8 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
             address={address}
             data={data}
             header={
-              data.header?.kind === 'ready' || chosen?.value !== contextPlace.value
+              (data.header !== null && data.header.kind !== 'loading') ||
+              chosen?.value !== contextPlace.value
                 ? data.header
                 : { kind: 'ready', name: chosen.name, mark: chosen.mark, key: chosen.key }
             }
@@ -830,15 +844,17 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
                 mark: option.mark,
                 key: option.key,
               });
-              // The same page of the other thing: List stays List, Board stays Board.
-              const view = new URLSearchParams(search).get('view');
+              // The same page of the other thing: the current page's own address, with the other thing's param.
+              const current = contextPlace.context.sections
+                .flatMap((section) => section.pages ?? [])
+                .find((page) => page.id === currentPageOf(pagesOf(contextPlace.context), address));
               pageMotion.current = true;
               const to = addressOf(
-                contextPlace.context.route,
+                current?.route ?? contextPlace.context.route,
                 { slug: workspace.slug, [contextPlace.context.param]: option.id },
-                view === null ? undefined : `view=${view}`,
+                current?.search,
               );
-              if (nav?.narrow !== true) keepFocusFor.current = pathOf(to);
+              keepFocusOn(to);
               navigate(to);
             }}
           />

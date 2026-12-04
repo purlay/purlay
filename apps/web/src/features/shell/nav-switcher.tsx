@@ -175,8 +175,8 @@ const Switcher = ({
           autoFocus
           autoComplete="off"
           spellCheck={false}
-          aria-expanded="true"
-          aria-controls={listId}
+          aria-expanded={shown.length > 0}
+          {...(options !== null && shown.length > 0 ? { 'aria-controls': listId } : {})}
           aria-autocomplete="list"
           {...(shown.length === 0 ? {} : { 'aria-activedescendant': optionId(at) })}
           placeholder={t(context.switcher.find)}

@@ -102,6 +102,21 @@ const frozen = (element: HTMLElement): boolean =>
   element.style.transform !== '' || element.style.opacity !== '';
 
 /**
+ * Clears what `freeze` wrote on every element under `root` that no motion is moving now: an interrupted motion that the next
+ * change does not take up again ends at the element's own place, never faded or shifted.
+ */
+export const snapStill = (root: Element | null): void => {
+  if (root === null) return;
+  const marked = [root, ...root.querySelectorAll('[style]')];
+  for (const element of marked) {
+    if (!(element instanceof HTMLElement) || !frozen(element)) continue;
+    if (typeof element.getAnimations === 'function' && element.getAnimations().some(scripted))
+      continue;
+    settle(element);
+  }
+};
+
+/**
  * Moves an element from `from` (or from where an interrupted motion left it) to its own place, and clears what it wrote when it
  * is done. Answers the motion, or null when there is nothing to play.
  */

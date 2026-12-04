@@ -79,7 +79,8 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
             <ModuleSidebarHead module={own} />
           </div>
           <div ref={arrival} className="flex min-h-0 flex-1 flex-col">
-            <ModuleNav key={own.id} module={own} />
+            {/* Remounted for each person and workspace, so one's folds are never drawn or written in another (D-195). */}
+            <ModuleNav key={`${own.id}.${user.id}.${workspace.id}`} module={own} />
           </div>
         </>
       ) : (

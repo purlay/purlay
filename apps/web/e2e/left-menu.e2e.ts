@@ -1,5 +1,5 @@
 /**
- * The left menu (left menu v1, D-376, D-378), through the real server: the sidebar stays at the workspace's level on a project's
+ * The left menu (left menu v1, D-376, D-379), through the real server: the sidebar stays at the workspace's level on a project's
  * address, where that project's row is the current place (a view chosen, a reload and another project keep the rule), and the
  * project's head switches List and Board at every width; the list is one Tab stop walked with the arrows, the ring sits on the
  * control and is never cut, the sidebar hides with ⌘\ (Ctrl \) and comes back with the open module's door, a module switch under

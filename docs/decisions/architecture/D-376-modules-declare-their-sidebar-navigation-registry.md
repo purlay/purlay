@@ -1,6 +1,6 @@
 # D-376. Modules declare their sidebar in the navigation registry, and the shell draws every level — amends D-250, D-364, D-366
 
-*Amended by D-378: a project's views move to a bar above its tasks and the sidebar's project level is dropped; the context levels, back row, header, switcher, peek and level motion are gone, a project's row is current on its own address, and the head's compact List and Board switch (point 6) is drawn at every width.*
+*Amended by D-379: a project's views move to a bar above its tasks and the sidebar's project level is dropped; the context levels, back row, header, switcher, peek and level motion are gone, a project's row is current on its own address, and the head's compact List and Board switch (point 6) is drawn at every width.*
 
 **Decided (the owner, 2026-12-04).** The approved left menu (left menu v1, 2026-12-03, all twelve recommendations) gives a
 selected project a sidebar level of its own: "‹ Projects", the project's header, which switches project, then the project's

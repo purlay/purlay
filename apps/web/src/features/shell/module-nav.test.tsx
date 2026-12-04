@@ -1,5 +1,5 @@
 /**
- * The shell's module sidebar (left menu v1, D-376, D-378) drawn from Projects' declaration, through the real frame: it stays at
+ * The shell's module sidebar (left menu v1, D-376, D-379) drawn from Projects' declaration, through the real frame: it stays at
  * the workspace's level on a project's address, where that project's row is the current place, with a view or an item open as
  * without; the level is one Tab stop walked by the arrows, a row reached for is read ahead, a fold is remembered, and nothing
  * that is not built is offered.

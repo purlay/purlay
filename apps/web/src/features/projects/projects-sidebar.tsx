@@ -1,5 +1,5 @@
 /**
- * Projects' sidebar data (design §6.10, left menu v1, D-376, D-378). The sections and pages are declared in the manifest and the
+ * Projects' sidebar data (design §6.10, left menu v1, D-376, D-379). The sections and pages are declared in the manifest and the
  * shell draws them; this is the module's source, loaded with the sidebar from its own chunk, which hands up what only the
  * module's data knows: the No project count, the projects in use by health and name, and the archived ones a page at a time.
  *

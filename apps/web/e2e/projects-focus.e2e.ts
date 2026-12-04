@@ -296,7 +296,7 @@ test.describe('projects focus', () => {
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
-      // A pressed control of the page: the views bar's tab, drawn at every width (D-378).
+      // A pressed control of the page: the views bar's tab, drawn at every width (D-379).
       const tab = page
         .getByRole('main')
         .getByRole('navigation', { name: 'Views' })

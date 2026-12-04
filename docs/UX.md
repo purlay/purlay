@@ -97,7 +97,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   hollow ring of the same size in the muted ink — a transparent middle, a thin border — said as "away"
   ("uzakta"); it never says since when, or whether it was chosen (D-257). Offline and not known are the same: no dot — a presence that failed to load draws nothing,
   never a team gone offline.
-- **A module's sidebar** (left menu v1, D-376, D-378) — a module that declares its sidebar (Projects) is drawn by the shell
+- **A module's sidebar** (left menu v1, D-376, D-379) — a module that declares its sidebar (Projects) is drawn by the shell
   at one level, the workspace's: Overview, No project with its count, the projects in use (a fold, `+` New project), the
   archived ones (folded, with their count). A project's row is a link to its screen; while that project is open (its List
   or Board, with or without an item open in the panel) its row is the **current place**, as a page is on its own screen. A
@@ -112,7 +112,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
   every module's current row reads the same. A **My work** row is added at the workspace level in the release that builds
   its page; the prototype draws one, and until that page exists it is not offered.
-- **A project's views bar** (views v1, plan G1.V, D-377, D-378) — one row of tabs under the project's head, above its
+- **A project's views bar** (views v1, plan G1.V, D-377, D-379) — one row of tabs under the project's head, above its
   tasks, at every width: the standard views (List, Board; Timeline, Calendar and Workload join the day their stage ships,
   never as "soon"), a hairline, the project's **shared** views in its lead's order, then the person's own (**personal** by
   default). Each tab is a link (`?view=list|board|<saved id>`; with none, the person's default, then the project's, then
@@ -254,7 +254,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
 sidebar's first stop, the workspace's name (a screen that sends focus somewhere in it sends it there), with no tip open over
 it; a screen reader hears what the column holds — chat's lists, or a module's own column (Projects') and the core's places.
 Every control in it is a finger wide (the touch minimum): the account's smaller face sits in the middle of that button. Choosing a page
-or a project closes it at once (D-378). An
+or a project closes it at once (D-379). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
 back; what it covers is hidden from a screen reader and from Tab until it closes.
 Purlay is not a mobile product in Phase 1 (`PRD.md` §4), but it must not be broken on a narrow

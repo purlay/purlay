@@ -1,5 +1,5 @@
 /**
- * The navigation registry's rules (D-376, D-378), as pure functions: exactly one place is current, a page or a row the module
+ * The navigation registry's rules (D-376, D-379), as pure functions: exactly one place is current, a page or a row the module
  * handed up, and the arrows stop at the ends.
  */
 import { describe, expect, test } from 'bun:test';

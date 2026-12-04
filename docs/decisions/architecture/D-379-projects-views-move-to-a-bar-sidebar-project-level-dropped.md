@@ -1,4 +1,4 @@
-# D-378. Projects' views move to a bar above the tasks; the sidebar's project level is dropped — amends D-376
+# D-379. Projects' views move to a bar above the tasks; the sidebar's project level is dropped — amends D-376
 
 **Decided (the owner, 2026-12-04).** D-376 gave a selected project a sidebar level of its own ("‹ Projects", the project's
 header with its switcher, then List and Board), and the project's head showed a compact List | Board switch only where the

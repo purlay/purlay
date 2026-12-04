@@ -1,5 +1,5 @@
 /**
- * A module's sidebar, drawn from its declaration (left menu v1, D-376, D-378): the shell's one renderer for every module. The
+ * A module's sidebar, drawn from its declaration (left menu v1, D-376, D-379): the shell's one renderer for every module. The
  * module ships its declaration in the manifest and its data source in its own chunk; everything else is here, once — the
  * sections, the folds, one Tab stop with the arrows, the focus rule and the motion. Nothing here names a module.
  *

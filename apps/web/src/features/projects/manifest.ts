@@ -26,7 +26,7 @@ export const projects = defineModule({
   routes,
   rail: [{ route: 'projectsOverview', glyph: 'projects', label: 'projects.title', door: true }],
   // Declared, drawn by the shell (D-376): the workspace's level, where each project is a row that is current on its own address.
-  // A project's views are the screen's own bar, not the sidebar's (D-378). A page is added here in the release that builds it
+  // A project's views are the screen's own bar, not the sidebar's (D-379). A page is added here in the release that builds it
   // (the workspace's Workload, portfolio timeline, My time), never before.
   sidebar: {
     levels: {

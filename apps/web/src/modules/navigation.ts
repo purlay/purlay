@@ -1,11 +1,11 @@
 /**
- * The navigation registry (D-376, D-378, left menu v1 §4): what a module declares about its sidebar, and the pure rules the shell
+ * The navigation registry (D-376, D-379, left menu v1 §4): what a module declares about its sidebar, and the pure rules the shell
  * reads the declaration by. A module draws none of its sidebar. It names its sections and pages, and ships one data source in its
  * own chunk; the shell renders every module's declaration the same way: the folds, the keyboard, the focus rule and the motion.
  * Nothing in the shell asks which module it is.
  *
  * - **One level**: the sidebar stays at the module's root. A thing the module lists (a project) is a row that links to its
- *   route, and the row is the current place while the address is there (D-378: a project's views are the screen's, not the
+ *   route, and the row is the current place while the address is there (D-379: a project's views are the screen's, not the
  *   sidebar's).
  * - **The menu grows by declaration**: a page that is not built is not declared, so no row ever says "soon".
  *

@@ -1,7 +1,7 @@
 /**
  * A project's head and its views' bar, as the approved design draws them (2026-11-30): crumbs, the name, a line of its
  * health, lead, due date, current stage and progress; the people on it, Share and its menu; then the toolbar (search, filter,
- * grouping, sort, density, New item) under the views bar, which owns the views at every width (`views/view-bar.tsx`, D-378).
+ * grouping, sort, density, New item) under the views bar, which owns the views at every width (`views/view-bar.tsx`, D-379).
  *
  * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
  * M7 and is not drawn; Share copies the project's address, the only sharing there is.

@@ -1092,6 +1092,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
   },
   {
+    id: 'projects-dashboard-validator-misses-links',
+    why: 'a link made answers 304 over a dashboard whose blocked counts it changed (plan G2)',
+    file: 'apps/api/src/features/projects/dashboard.ts',
+    find: '        read.links,\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
+  },
+  {
     id: 'purge-forgets-a-modules-table',
     why: 'a module owns a table with a workspace_id and forgets to list it in its workspacePurge.tables: the workspace keeps its tombstone row, no key cascades, and the module’s rows stay for ever (#901)',
     file: 'apps/api/src/features/projects/module.ts',

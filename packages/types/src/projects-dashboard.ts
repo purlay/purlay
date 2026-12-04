@@ -153,6 +153,23 @@ export const DashboardNextTask = /* @__PURE__ */ Type.Object({
 });
 export type DashboardNextTask = Static<typeof DashboardNextTask>;
 
+/**
+ * A blocked task the dashboard names (plan G2): open, with an open blocker, its key, title and due day, and its first open blocker
+ * by due day (the undated last) by key and title (`key` `null` for an item in no project).
+ */
+export const DashboardBlockedTask = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  key: /* @__PURE__ */ Type.String(),
+  title: /* @__PURE__ */ Type.String(),
+  dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  blocker: /* @__PURE__ */ Type.Object({
+    id: Uuid,
+    key: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
+    title: /* @__PURE__ */ Type.String(),
+  }),
+});
+export type DashboardBlockedTask = Static<typeof DashboardBlockedTask>;
+
 /** One project's part of the dashboard. A project with no tasks has empty lists and zeros, never a missing field. */
 export const DashboardProject = /* @__PURE__ */ Type.Object({
   projectId: Uuid,
@@ -199,6 +216,16 @@ export const DashboardProject = /* @__PURE__ */ Type.Object({
     count: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
     first: /* @__PURE__ */ Type.Union([DashboardLateForStage, /* @__PURE__ */ Type.Null()]),
   }),
+  /**
+   * Open tasks with an open blocker (plan G2): how many, and the one due first (the undated last, then by number) with what
+   * blocks it. Always sent by the server; optional so an answer a client builds of its own needs none.
+   */
+  blocked: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Object({
+      count: /* @__PURE__ */ Type.Integer({ minimum: 0 }),
+      first: /* @__PURE__ */ Type.Union([DashboardBlockedTask, /* @__PURE__ */ Type.Null()]),
+    }),
+  ),
 });
 export type DashboardProject = Static<typeof DashboardProject>;
 

@@ -10,6 +10,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import {
   blockedIds,
+  type ProjectDashboard,
   type ProjectDetail,
   type ProjectSnapshot,
   type WorkItem,
@@ -240,6 +241,62 @@ describe('integration: what is blocked, as the reads say it (plan G2)', () => {
       const snapshot = (await world.call('GET', snapshotPath(world, world.izmir), world.oz))
         .body as ProjectSnapshot;
       expect([snapshot.links, snapshot.linkedItems]).toEqual([[], []]);
+    });
+  });
+
+  test('the dashboard counts each project’s blocked tasks and names the one due first with what blocks it; a link moves its validator', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const dashboard = `/api/workspaces/${world.workspace}/project-dashboard?today=2026-09-09&zone=Europe%2FIstanbul`;
+      const supplier = await anItem(world, 'Tedarikçi onayı', world.igdir);
+      const soon = await anItem(world, 'Yakında', world.izmir);
+      const later = await anItem(world, 'Sonra', world.izmir);
+      await world.call(
+        'PATCH',
+        `/api/workspaces/${world.workspace}/work-items/${soon.id}`,
+        world.oz,
+        {
+          dueOn: '2026-09-14',
+        },
+      );
+      const before = await world.call('GET', dashboard, world.oz);
+      expect(
+        (before.body as ProjectDashboard).projects.find((one) => one.projectId === world.izmir.id)
+          ?.blocked,
+      ).toEqual({ count: 0, first: null });
+      await blocks(world, supplier, later);
+      await blocks(world, supplier, soon);
+      const after = await world.call('GET', dashboard, world.oz, undefined, {
+        'if-none-match': before.etag ?? '',
+      });
+      expect(after.status).toBe(200);
+      const izmir = (after.body as ProjectDashboard).projects.find(
+        (one) => one.projectId === world.izmir.id,
+      );
+      expect(izmir?.blocked).toEqual({
+        count: 2,
+        first: {
+          id: soon.id,
+          key: `${world.izmir.key}-1`,
+          title: 'Yakında',
+          dueOn: '2026-09-14',
+          blocker: { id: supplier.id, key: `${world.igdir.key}-1`, title: 'Tedarikçi onayı' },
+        },
+      });
+      // The blocker finished: nothing is blocked any more.
+      await world.call(
+        'PATCH',
+        `/api/workspaces/${world.workspace}/work-items/${supplier.id}`,
+        world.oz,
+        {
+          state: 'done',
+        },
+      );
+      const done = (await world.call('GET', dashboard, world.oz)).body as ProjectDashboard;
+      expect(done.projects.find((one) => one.projectId === world.izmir.id)?.blocked).toEqual({
+        count: 0,
+        first: null,
+      });
     });
   });
 

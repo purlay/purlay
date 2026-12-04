@@ -33,8 +33,11 @@ have it.
 
 - **Workspaces** — an owner or admin sets the workspace's time zone in Settings → General: the day a project's change is recorded on and a finish is counted late by, the same in the log, on screen and in exports; a new workspace starts with its creator's zone; one made before with none set reads its days in UTC, and its owners and admins are told once on the Projects Overview (D-375)
 
+- **Projects** — a project's views can be saved: a view type with its filters, grouping, sort and hidden fields under a name, personal by default and shared with the project by choice, in the lead's order, with a default of a person's own and of the project's; the API comes first, the view bar next (D-377)
+
 ### Changed
 
+- **Operations** — `projects/0023` adds two tables and two empty columns on `projects` for saved views, with no rewrite and no backfill; take a backup before upgrading, as for any release with a migration, since its way back drops the saved views (D-377)
 - **Operations** — upgrading from a release that ran issues needs a backup first, and every old node stopped before the new one migrates: the issues table becomes projects' in place, and only the backup goes back; `scripts/deploy.sh` stops the old scheduler itself, and Dockhand's per-container schedule must be off for that update (D-364)
 - **Projects** — the recorded week names a deleted item by its key alone ("IZM-8 (deleted)") and never keeps its title, so a renamed then deleted item cannot bring its old words back; a line lives as long as its project. Breaking: the workspace export's `project_events` rows no longer carry `subject_title` (D-375)
 - **Sign-in** — Turkish says *oturum aç* and *oturumu kapat* wherever it signs in and out, as the Apple apps do, and English says *Delete my account* in place of *Erase my account*; one glossary lists every product term (D-359)

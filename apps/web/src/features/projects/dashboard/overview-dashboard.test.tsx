@@ -24,6 +24,7 @@ import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
 import { IDS, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
+import { createFormatters } from '../../../i18n/format';
 import { person } from '../../../testing/user';
 
 installDom();
@@ -244,6 +245,41 @@ describe('the dashboard', () => {
     expect(within(week).getByText('2')).toBeTruthy();
     const status = part(view, '#w-status');
     expect(within(status).getByText('7 open')).toBeTruthy();
+  });
+
+  test('the head’s “as of” is the workspace’s clock, as the lines under it are, not the device’s (r5 PM 2)', async () => {
+    const zone = 'Pacific/Pago_Pago';
+    const session = aSession();
+    const before = Date.now();
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        me: (): Promise<MeResponse> =>
+          Promise.resolve({
+            ...session,
+            modules: ['chat', 'projects'],
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              timeZone: zone,
+            })),
+          }),
+      }),
+    );
+    const after = Date.now();
+    // The head says it twice, the long line and the phone's short one.
+    const times = [
+      ...(view.container.querySelector('[data-d~="sub"]')?.textContent ?? '').matchAll(
+        /as of (\d{2}:\d{2})/g,
+      ),
+    ].map((match) => match[1] ?? '');
+    expect(times.length).toBeGreaterThan(0);
+    // The device's zone is UTC here (`renderApp`); Pago Pago is eleven hours behind, so the two clocks never read alike.
+    const there = createFormatters('en', zone);
+    const here = createFormatters('en', 'UTC');
+    for (const time of times) {
+      expect([there.clock(new Date(before)), there.clock(new Date(after))]).toContain(time);
+      expect([here.clock(new Date(before)), here.clock(new Date(after))]).not.toContain(time);
+    }
   });
 
   test('has no accessibility violations, the drill list open too', async () => {

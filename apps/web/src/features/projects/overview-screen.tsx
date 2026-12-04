@@ -48,6 +48,7 @@ import {
 } from './overview-filter';
 import { joinRows, scoped } from './dashboard/model';
 import { DashboardLoading } from './dashboard/skeleton';
+import { useWorkspaceDays } from './workspace-days';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
@@ -119,7 +120,9 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
 };
 
 export const OverviewScreen = (): React.JSX.Element => {
-  const { t, format } = useI18n();
+  const { t } = useI18n();
+  // The head's "as of" is the workspace's clock, as every line under it is (r5 PM 2).
+  const { format } = useWorkspaceDays();
   // C makes an item here too, in the New item dialog (G1.4, addendum Q6).
   useNewItemKey();
   const { pathname, search, navigate } = useRoute();

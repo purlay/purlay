@@ -25,6 +25,7 @@ import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   filterClauses,
   itemKeyOf,
+  type ItemFilter,
   type ProjectDetail,
   type ProjectSnapshot,
   type SnapshotItem,
@@ -43,6 +44,7 @@ import { Link, useRoute } from '../../router/router-provider';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
+import { useNav } from '../shell/nav';
 import { useTabPlace } from '../shell/tab-title';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf } from './conflict';
@@ -97,6 +99,7 @@ import { useNewTitle, useCreateItem } from './item-change';
 import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
 import { filterAddress, filterIn, knownFilter } from './views/more-filters';
+import type { FilterChoices } from './views/more-filters-panel';
 import {
   ONLY_PARAM,
   PROJECT_VIEWS,
@@ -497,6 +500,8 @@ const WorkScreen = ({
   const { project, snapshot } = useSource(projectId);
   const { workspace } = useWorkspace();
   const { navigate, search, pathname } = useRoute();
+  // A hidden sidebar shows no pages: the head's switch stands in for them (left menu v1 decision 3, D-376).
+  const sidebarHidden = useNav()?.hidden === true;
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const client = useQueryClient();
@@ -917,10 +922,37 @@ const WorkScreen = ({
   const staged = shape !== undefined && stageType(shape) !== undefined;
   const containerWord = shape === undefined ? '' : containerLabel(t, shape);
   const empty = allItems?.length === 0;
+  // What More filters offers (addendum A2): the statuses, the types of work (a container is never what a filter finds) and the
+  // people an item can be given to.
+  const filterChoices = useMemo(
+    (): FilterChoices => ({
+      statuses: shape?.statuses ?? [],
+      types: shape?.types.filter((type) => !type.contains) ?? [],
+      people: knownPeople(members, shape?.people) ?? [],
+    }),
+    [shape, members],
+  );
+  // How many items the filters leave: counted only while something narrows the List.
+  const shownCount = useMemo(
+    () =>
+      items === undefined || items === allItems || shape === undefined
+        ? progress.total
+        : items.filter((each) => isWork(shape, each)).length,
+    [items, allItems, shape, progress.total],
+  );
+  const onFilter = useCallback(
+    (next: ItemFilter): void => {
+      go(filterAddress(next), true);
+    },
+    [go],
+  );
+  const showFinished = useCallback((): void => {
+    go(filterAddress({ ...filter, hideFinished: false }), true);
+  }, [go, filter]);
   const toolbar = useMemo(
     (): Toolbar => ({
       view: view.id === 'board' ? 'board' : 'list',
-      viewsInSidebar: !noProject,
+      viewsInSidebar: !noProject && !sidebarHidden,
       editable: rights.edit,
       staged,
       containerLabel: containerWord,
@@ -940,6 +972,11 @@ const WorkScreen = ({
       onClearFilters: (): void => {
         go({ [ONLY_PARAM]: null, ...filterAddress({}) }, true);
       },
+      filter,
+      onFilter,
+      filterChoices,
+      shownCount,
+      totalCount: progress.total,
       grouping,
       onGrouping: (next): void => {
         go({ group: next }, true);
@@ -959,6 +996,7 @@ const WorkScreen = ({
     [
       view.id,
       noProject,
+      sidebarHidden,
       rights.edit,
       staged,
       containerWord,
@@ -966,6 +1004,10 @@ const WorkScreen = ({
       query,
       only,
       filter,
+      onFilter,
+      filterChoices,
+      shownCount,
+      progress.total,
       overdueCount,
       grouping,
       sort,
@@ -1101,6 +1143,8 @@ const WorkScreen = ({
             overdue={overdueCount}
             currentStageId={currentStage?.id}
             board={view.id === 'board'}
+            hiddenFinished={filter.hideFinished === true ? progress.done : 0}
+            onShowFinished={showFinished}
           />
         )}
         {adding !== null && rights.edit && (

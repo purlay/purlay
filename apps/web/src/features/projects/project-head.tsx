@@ -7,7 +7,8 @@
  * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
  * M7 and is not drawn; Share copies the project's address, the only sharing there is.
  */
-import { memo, useMemo, useRef } from 'react';
+import * as Popover from '@radix-ui/react-popover';
+import { memo, useMemo, useRef, useState } from 'react';
 import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Formatters } from '../../i18n/format';
@@ -36,8 +37,9 @@ import {
 import { pageTitleClasses } from './parts/work-page';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
-import type { TreeGrouping, TreeSort } from '@purlay/types';
+import type { ItemFilter, TreeGrouping, TreeSort } from '@purlay/types';
 import { GROUPINGS, SORTS } from './views/project-views';
+import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
 
 const metaLabel = 'text-ink-tertiary';
 
@@ -352,7 +354,8 @@ export interface Toolbar {
   readonly view: 'list' | 'board';
   /**
    * The sidebar's pages switch the views on a wide window (a project's level, left menu v1 decision 3): the head's switch is
-   * then drawn below the narrow line only. The items in no project have no level of their own and keep it everywhere.
+   * then drawn below the narrow line only. With the sidebar hidden, and for the items in no project, which have no level of
+   * their own, it is drawn everywhere.
    */
   readonly viewsInSidebar: boolean;
   readonly query: string;
@@ -367,6 +370,13 @@ export interface Toolbar {
   readonly filterCount: number;
   /** Takes every filter away: `only`, the finished hidden and More filters' clauses. */
   readonly onClearFilters: () => void;
+  /** More filters' clauses and the finished hidden, as the address holds them (addendum A2). */
+  readonly filter: ItemFilter;
+  readonly onFilter: (filter: ItemFilter) => void;
+  readonly filterChoices: FilterChoices;
+  /** How many items the filters leave, of all of them: More filters' live count. */
+  readonly shownCount: number;
+  readonly totalCount: number;
   readonly grouping: TreeGrouping | null;
   readonly onGrouping: (grouping: TreeGrouping | null) => void;
   readonly sort: TreeSort;
@@ -385,6 +395,9 @@ export interface Toolbar {
    */
   readonly empty: boolean;
 }
+
+/** Which button's menu asked for More filters: the Filter button, or a phone's one options button. */
+type MoreAt = 'filter' | 'options';
 
 const VIEWS = [
   { id: 'list', glyph: 'list', label: 'projects.view.list' },
@@ -441,7 +454,52 @@ export const ViewRow = memo(function ViewRow({
 }): React.JSX.Element {
   const { t, format } = useI18n();
   const list = toolbar.view === 'list';
-  const filterChoices = (
+  // More filters… opens once the menu has gone, anchored on the button whose menu asked for it: Filter, or a phone's options.
+  const [moreAt, setMoreAt] = useState<MoreAt | null>(null);
+  const moreNext = useRef<MoreAt | null>(null);
+  const anchors = useRef(new Map<MoreAt, HTMLElement>());
+  const openMoreLater = (event: Event): void => {
+    const at = moreNext.current;
+    if (at === null) return;
+    moreNext.current = null;
+    event.preventDefault();
+    setMoreAt(at);
+  };
+  const moreFilters = (at: MoreAt, trigger: React.ReactElement): React.JSX.Element => (
+    <Popover.Root
+      open={moreAt === at}
+      onOpenChange={(open) => {
+        if (!open) setMoreAt(null);
+      }}
+    >
+      <Popover.Anchor asChild>
+        <span
+          ref={(element) => {
+            if (element === null) anchors.current.delete(at);
+            else anchors.current.set(at, element);
+          }}
+          className={cn('inline-flex', at === 'filter' ? 'max-phone:hidden' : 'phone:hidden')}
+        >
+          {trigger}
+        </span>
+      </Popover.Anchor>
+      {moreAt === at ? (
+        <MoreFiltersPanel
+          choices={toolbar.filterChoices}
+          filter={toolbar.filter}
+          onFilter={toolbar.onFilter}
+          shown={toolbar.shownCount}
+          total={toolbar.totalCount}
+          onCloseAutoFocus={(event) => {
+            // Back to the button it was opened from: it has no trigger of its own to go back to.
+            event.preventDefault();
+            anchors.current.get(at)?.querySelector('button')?.focus();
+          }}
+        />
+      ) : null}
+    </Popover.Root>
+  );
+  const filterChoices = (at: MoreAt): React.JSX.Element => (
     <>
       <WorkMenuLabel>{t('projects.toolbar.filterLabel')}</WorkMenuLabel>
       <WorkMenuChoice
@@ -474,6 +532,15 @@ export const ViewRow = memo(function ViewRow({
       >
         {t('projects.toolbar.hideFinished')}
       </WorkMenuChoice>
+      <WorkMenuSeparator />
+      <WorkMenuItem
+        glyph="filter"
+        onSelect={() => {
+          moreNext.current = at;
+        }}
+      >
+        {t('projects.filter.moreEntry')}
+      </WorkMenuItem>
       {toolbar.filterCount === 0 ? null : (
         <>
           <WorkMenuSeparator />
@@ -573,28 +640,28 @@ export const ViewRow = memo(function ViewRow({
             className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-10 max-phone:w-full"
           />
         </label>
-        {toolbar.empty ? null : (
-          <WorkMenu
-            align="end"
-            label={t('projects.toolbar.filterLabel')}
-            trigger={
-              <WorkButton
-                glyph="filter"
-                className="max-phone:hidden"
-                aria-pressed={toolbar.filterCount > 0}
+        {toolbar.empty
+          ? null
+          : moreFilters(
+              'filter',
+              <WorkMenu
+                align="end"
+                label={t('projects.toolbar.filterLabel')}
+                onCloseAutoFocus={openMoreLater}
+                trigger={
+                  <WorkButton glyph="filter" aria-pressed={toolbar.filterCount > 0}>
+                    {t('projects.toolbar.filter')}
+                    {toolbar.filterCount === 0 ? null : (
+                      <span className="font-normal text-ink-tertiary">
+                        {filterWord(toolbar, t, format)}
+                      </span>
+                    )}
+                  </WorkButton>
+                }
               >
-                {t('projects.toolbar.filter')}
-                {toolbar.filterCount === 0 ? null : (
-                  <span className="font-normal text-ink-tertiary">
-                    {filterWord(toolbar, t, format)}
-                  </span>
-                )}
-              </WorkButton>
-            }
-          >
-            {filterChoices}
-          </WorkMenu>
-        )}
+                {filterChoices('filter')}
+              </WorkMenu>,
+            )}
         {toolbar.empty ? null : list ? (
           <>
             <WorkMenu
@@ -635,34 +702,38 @@ export const ViewRow = memo(function ViewRow({
             {t('projects.toolbar.dragHint')}
           </span>
         )}
-        {toolbar.empty ? null : (
-          // A phone has no room for three labelled buttons beside the search: one 40px button opens the three as one menu,
-          // pressed while a filter keeps items out (G0a, the approved design hides them at 720 and below).
-          <WorkMenu
-            align="end"
-            label={t('projects.toolbar.viewOptions')}
-            trigger={
-              <WorkButton
-                glyph="filter"
-                aria-label={t('projects.toolbar.viewOptions')}
-                aria-pressed={toolbar.filterCount > 0}
-                className="w-10 px-0 phone:hidden aria-pressed:border-accent aria-pressed:text-accent-text"
+        {toolbar.empty
+          ? null
+          : // A phone has no room for three labelled buttons beside the search: one 40px button opens the three as one menu,
+            // pressed while a filter keeps items out (G0a, the approved design hides them at 720 and below).
+            moreFilters(
+              'options',
+              <WorkMenu
+                align="end"
+                label={t('projects.toolbar.viewOptions')}
+                onCloseAutoFocus={openMoreLater}
+                trigger={
+                  <WorkButton
+                    glyph="filter"
+                    aria-label={t('projects.toolbar.viewOptions')}
+                    aria-pressed={toolbar.filterCount > 0}
+                    className="w-10 px-0 aria-pressed:border-accent aria-pressed:text-accent-text"
+                  >
+                    {null}
+                  </WorkButton>
+                }
               >
-                {null}
-              </WorkButton>
-            }
-          >
-            {filterChoices}
-            {list ? (
-              <>
-                <WorkMenuSeparator />
-                {groupChoices}
-                <WorkMenuSeparator />
-                {sortChoices}
-              </>
-            ) : null}
-          </WorkMenu>
-        )}
+                {filterChoices('options')}
+                {list ? (
+                  <>
+                    <WorkMenuSeparator />
+                    {groupChoices}
+                    <WorkMenuSeparator />
+                    {sortChoices}
+                  </>
+                ) : null}
+              </WorkMenu>,
+            )}
         {toolbar.onNewItem === undefined || toolbar.empty ? null : (
           // A toolbar's primary is the toolbar's height (32); only a page's head keeps the 36 (polish v5.2).
           <WorkButton tier="primary" glyph="plus" height="control" onClick={toolbar.onNewItem}>

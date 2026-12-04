@@ -22,6 +22,9 @@ interface SummaryStripProps {
   readonly currentStageId: string | undefined;
   /** Over the Board: 4 px more below, the Board's 20 against the List's 16 (prototype v1.7). */
   readonly board: boolean;
+  /** How many finished items Hide finished keeps out (0 while it does not), said with Show (addendum A3). */
+  readonly hiddenFinished: number;
+  readonly onShowFinished: () => void;
 }
 
 /**
@@ -77,6 +80,8 @@ const SummaryStripView = ({
   overdue,
   currentStageId,
   board,
+  hiddenFinished,
+  onShowFinished,
 }: SummaryStripProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const summary = useWorkSummary(project, items, today, currentStageId);
@@ -92,6 +97,20 @@ const SummaryStripView = ({
       )}
     >
       <Figure value={format.number(total - done)} label={t('projects.summary.open')} />
+      {hiddenFinished === 0 ? null : (
+        // A stand-up sees what is missing and gets it back in one click.
+        <span className="inline-flex items-baseline gap-1-5 whitespace-nowrap">
+          {t('projects.summary.finishedHidden', { count: hiddenFinished })}
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={onShowFinished}
+            className="rounded-sm font-medium text-accent-text hover:underline"
+          >
+            {t('projects.summary.showFinished')}
+          </button>
+        </span>
+      )}
       <Figure
         value={format.number(overdue)}
         label={t('projects.summary.overdue')}

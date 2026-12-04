@@ -175,29 +175,37 @@ export const WorkMenuCheck = ({
     disabled={disabled}
     className={cn(workMenuItemClasses, 'text-ink')}
   >
-    <span
-      aria-hidden="true"
-      className={cn(
-        'inline-grid size-4 shrink-0 place-items-center rounded-check border-hairline',
-        checked ? 'border-accent bg-accent text-on-accent' : 'border-table-border bg-table-surface',
-      )}
-    >
-      {checked ? <WorkGlyph name="check" size="xs" /> : null}
-    </span>
+    <CheckMark checked={checked} />
     <span className="min-w-0 flex-1 truncate">{children}</span>
   </RadixMenu.CheckboxItem>
 );
+
+/** A check box as the design draws it in a menu and on a List row: 16, its edge the box's own grey, filled accent when on. */
+export const CheckMark = ({ checked }: { readonly checked: boolean }): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      'inline-grid size-check shrink-0 place-items-center rounded-check border-check',
+      checked ? 'border-accent bg-accent text-on-accent' : 'border-check-edge bg-table-surface',
+    )}
+  >
+    {checked ? <WorkGlyph name="check" size="xs" /> : null}
+  </span>
+);
+
+/** A menu's small label over a group, for a popover drawn as the menu is (More filters). */
+export const workMenuLabelClasses = 'px-2-5 pt-1-5 pb-1 text-pill-small text-ink-tertiary';
+/** A menu's line between groups, likewise. */
+export const workMenuSeparatorClasses = 'mx-1-5 my-1 h-hair bg-table-divider';
 
 export const WorkMenuLabel = ({
   children,
 }: {
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
-  <RadixMenu.Label className="px-2-5 pt-1-5 pb-1 text-pill-small text-ink-tertiary">
-    {children}
-  </RadixMenu.Label>
+  <RadixMenu.Label className={workMenuLabelClasses}>{children}</RadixMenu.Label>
 );
 
 export const WorkMenuSeparator = (): React.JSX.Element => (
-  <RadixMenu.Separator className="mx-1-5 my-1 h-hair bg-table-divider" />
+  <RadixMenu.Separator className={workMenuSeparatorClasses} />
 );

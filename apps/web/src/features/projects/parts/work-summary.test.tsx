@@ -217,6 +217,8 @@ describe('the strip', () => {
           today={TODAY}
           currentStageId="item-02"
           board={false}
+          hiddenFinished={0}
+          onShowFinished={() => undefined}
           {...numbers}
         />
       </I18nProvider>,
@@ -273,6 +275,8 @@ describe('the strip', () => {
           today={TODAY}
           currentStageId="item-02"
           board={false}
+          hiddenFinished={0}
+          onShowFinished={() => undefined}
           done={1}
           total={6}
           overdue={2}

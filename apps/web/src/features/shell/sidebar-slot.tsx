@@ -4,8 +4,8 @@
  * Wide, they are beside the page, `w-rail` and `w-sidebar`. Narrow (`UX.md` §2) they are one
  * panel over the page's left edge with the conversation dimmed behind it, and everything a
  * panel like that has to do is Radix's, not hand-written, because focus and ARIA fail silently
- * when they are: Tab stays inside, Escape and a click on the scrim close it, the page behind is
- * hidden from a screen reader, and the body does not scroll under it. What the frame adds is
+ * when they are: Tab stays inside, Escape and a press outside the panel (on the scrim) close it, and
+ * the page behind is hidden from a screen reader; the body never scrolls anyway (`shell.tsx`). What the frame adds is
  * where focus lands afterwards (`nav.tsx`): the toggle when the person dismissed it, the page
  * when they chose somewhere.
  *
@@ -46,7 +46,7 @@ const WideSlot = ({ hidden }: { readonly hidden: boolean }): React.JSX.Element =
       arrive(
         work,
         { transform: shiftX(width), opacity: 1 },
-        { duration: motion.layout, easing: motion.standard },
+        { duration: motion.layout, easing: motion.standard, calm: 'still' },
       );
       leave(
         element,
@@ -63,7 +63,7 @@ const WideSlot = ({ hidden }: { readonly hidden: boolean }): React.JSX.Element =
     arrive(
       work,
       { transform: shiftX(-width), opacity: 1 },
-      { duration: motion.layout, easing: motion.standard },
+      { duration: motion.layout, easing: motion.standard, calm: 'still' },
     );
     arrive(
       element,
@@ -92,6 +92,24 @@ const WideSlot = ({ hidden }: { readonly hidden: boolean }): React.JSX.Element =
   );
 };
 
+/**
+ * While the drawer is up the dialog makes the body ignore the pointer (nothing outside the panel is pressed), and that inherited
+ * change restyled the whole page as the drawer opened and again as it went (about 85 ms each at 4× CPU, measured). The frame
+ * keeps `pointer-events: auto` as its own value while the panel is there, so the change stops at it; the scrim, which covers the
+ * frame, still takes every press outside the panel. Set and taken away in the commits that change the body, so neither is seen.
+ */
+const FrameKeepsItsPointer = (): null => {
+  useLayoutEffect(() => {
+    const frame = document.querySelector<HTMLElement>('[data-shell="frame"]');
+    if (frame === null) return;
+    frame.style.pointerEvents = 'auto';
+    return (): void => {
+      frame.style.removeProperty('pointer-events');
+    };
+  }, []);
+  return null;
+};
+
 export const SidebarSlot = (): React.JSX.Element => {
   const { t } = useI18n();
   const chat = useRunsIfAny('chat');
@@ -101,9 +119,15 @@ export const SidebarSlot = (): React.JSX.Element => {
   return (
     <RadixDialog.Root open={nav.open} onOpenChange={nav.setOpen}>
       <RadixDialog.Portal>
-        {/* The scrim fades in with the drawer and goes at once as it leaves: its fade-out, held by the dialog's scroll lock, cost
-            a frame of layout each step on a slow phone (100 ms frames at 4× CPU, measured), the drawer's own slide none. */}
-        <RadixDialog.Overlay className="fixed inset-0 z-overlay bg-scrim data-[state=open]:animate-nav-scrim-in" />
+        {/* The scrim fades in with the drawer and out as it leaves (left menu v1 §6), on opacity alone. It is the portal's own
+            element, not the dialog's Overlay: the frame never scrolls the page (`shell.tsx`), so the Overlay's scroll lock had
+            nothing to hold, and the custom property it sets on the body and takes away restyled the whole page each time
+            (about 80 ms at 4× CPU, measured). A press on it is outside the panel, which closes the dialog as the Overlay's did. */}
+        <div
+          aria-hidden="true"
+          data-state={nav.open ? 'open' : 'closed'}
+          className="pointer-events-auto fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-nav-scrim-out data-[state=open]:animate-nav-scrim-in"
+        />
         <RadixDialog.Content
           id={nav.panelId}
           className="fixed inset-y-0 left-0 z-overlay flex max-w-full shadow-float outline-none data-[state=closed]:animate-nav-drawer-out data-[state=open]:animate-nav-drawer-in"
@@ -141,6 +165,7 @@ export const SidebarSlot = (): React.JSX.Element => {
               {t(chat ? 'nav.description' : 'nav.description.noChat')}
             </VisuallyHidden>
           </RadixDialog.Description>
+          <FrameKeepsItsPointer />
           <Rail overlay />
           <Sidebar overlay />
         </RadixDialog.Content>

@@ -220,6 +220,9 @@ test.describe('Move to stage… with motion on, at a person’s pace', () => {
       const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Şube tabelası', {
         parentId: plan.id,
       });
+      const holder = await addItem(owner, tenant.workspaceId, made.detail.id, 'Ölçü listesi', {
+        parentId: trial.id,
+      });
       const parentNow = async (): Promise<string | null | undefined> =>
         (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
           (item) => item.id === task.id,
@@ -267,8 +270,166 @@ test.describe('Move to stage… with motion on, at a person’s pace', () => {
         .getByRole('button', { name: `More for ${keyOf(made.detail, task)}` })
         .click({ force: true });
       await moveFromMenu(approval);
+
+      // The panel's own Move under…, opened the same way.
+      await page.goto(`${made.path}?item=${task.id}`);
+      await expect(panel).toBeVisible();
+      await panel.getByRole('button', { name: 'More', exact: true }).click();
+      await page.waitForTimeout(PAUSE_MS / 2);
+      await page.getByRole('menuitem', { name: 'Move under…' }).click();
+      await page.waitForTimeout(PAUSE_MS);
+      const under = page.getByRole('listbox', { name: 'Move under…' });
+      await expect(under).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'Move under…' })).toBeFocused();
+      await under.getByRole('option', { name: holder.title, exact: true }).click();
+      await expect.poll(parentNow).toBe(holder.id);
     });
   }
+});
+
+test.describe('a Board column’s Add item here with motion on, at a person’s pace', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('its field stays open and focused once the menu has gone, and takes an item', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the same column menu at every width');
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Sütun ekle');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    await signIn();
+    await page.goto(`${made.path}?view=board`);
+    await projectReady(page, name);
+    await page.getByRole('button', { name: 'More for Not started' }).click();
+    await page.waitForTimeout(500);
+    await page.getByRole('menuitem', { name: 'Add item here' }).click();
+    await page.waitForTimeout(1_000);
+    const field = page.locator('[data-board-column] input').first();
+    await expect(field).toBeFocused();
+    await field.fill('Sütundan gelen iş');
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(async () =>
+        (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).some(
+          (item) => item.title === 'Sütundan gelen iş',
+        ),
+      )
+      .toBe(true);
+  });
+});
+
+/** The places of a project's items under one parent, first to last, as the server ranks them. */
+const orderUnder = async (
+  owner: Parameters<typeof snapshotOf>[0],
+  workspaceId: string,
+  projectId: string,
+  parentId: string,
+): Promise<string[]> =>
+  (await snapshotOf(owner, workspaceId, projectId))
+    .filter((item) => item.parentId === parentId)
+    // Byte by byte, ties by id, as the database compares them.
+    .toSorted((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.id < b.id ? -1 : 1))
+    .map((item) => item.title);
+
+test.describe('round 3: the bar and a move’s Undo', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(isNarrow(page), 'the bar is the same at every width; the phone has its own below');
+  });
+
+  test('a toast after a change from the bar never covers the bar’s controls (M2)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Toplu tost');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    for (const title of ['Birinci', 'İkinci'])
+      await addItem(owner, tenant.workspaceId, made.detail.id, title, { parentId: plan.id });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await itemRow(page, 'Birinci').hover();
+    await itemRow(page, 'Birinci').getByRole('checkbox').click();
+    await itemRow(page, 'İkinci').getByRole('checkbox').click();
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    await bar.getByRole('button', { name: 'Due date' }).click();
+    await page
+      .getByRole('dialog', { name: 'Due date' })
+      .locator('input[type="date"]')
+      .fill('2026-12-24');
+    await page.getByRole('button', { name: 'Set', exact: true }).click();
+    await expect(toasts(page).getByText('Due date set on 2 items')).toBeVisible();
+    // Every control of the bar is what a press at its centre reaches.
+    for (const button of await bar.getByRole('button').all()) {
+      const reached = await button.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return hit !== null && element.contains(hit);
+      });
+      expect(reached, `${(await button.textContent()) ?? ''} is reached`).toBe(true);
+    }
+    // The next step is taken while the toast is still up.
+    await bar.getByRole('button', { name: 'Status' }).click();
+    await expect(page.getByRole('menu', { name: 'Status' })).toBeVisible();
+  });
+
+  test('Undo of a move from a row’s menu puts the task back in its place, and of a move from the bar, all in their order (M8)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Sıra geri al');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan, prepare] = made.stages;
+    if (plan === undefined || prepare === undefined) throw new Error('no stages');
+    const titles = ['Sıra 1', 'Sıra 2', 'Sıra 3', 'Sıra 4', 'Sıra 5'];
+    for (const title of titles)
+      await addItem(owner, tenant.workspaceId, made.detail.id, title, { parentId: plan.id });
+    const planOrder = (): Promise<string[]> =>
+      orderUnder(owner, tenant.workspaceId, made.detail.id, plan.id);
+    expect(await planOrder()).toEqual(titles);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+
+    const row = itemRow(page, 'Sıra 2');
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Move to stage…' }).click();
+    await page
+      .getByRole('listbox', { name: 'Move to stage…' })
+      .getByRole('option', { name: 'Prepare' })
+      .click();
+    await expect.poll(planOrder).toEqual(['Sıra 1', 'Sıra 3', 'Sıra 4', 'Sıra 5']);
+    await toasts(page).getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(planOrder).toEqual(titles);
+
+    for (const title of ['Sıra 2', 'Sıra 3', 'Sıra 4']) {
+      await itemRow(page, title).hover();
+      await itemRow(page, title).getByRole('checkbox').click();
+    }
+    const bar = page.getByRole('toolbar', { name: 'Selected items' });
+    await bar.getByRole('button', { name: 'Move' }).click();
+    await page
+      .getByRole('listbox', { name: 'Move' })
+      .getByRole('option', { name: 'Prepare' })
+      .click();
+    await expect.poll(planOrder).toEqual(['Sıra 1', 'Sıra 5']);
+    await toasts(page).getByRole('button', { name: 'Undo' }).last().click();
+    await expect.poll(planOrder).toEqual(titles);
+  });
 });
 
 test.describe('an item from New item', () => {
@@ -360,5 +521,55 @@ test.describe('at a phone’s width', () => {
           )?.statusId,
       )
       .toBe(task.statusId);
+  });
+
+  test('the Board’s column heads draw their keyboard ring whole, light and dark (M12)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Telefon sütun');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Kart', {
+      parentId: made.stages[0]?.id,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn();
+    await page.goto(`${made.path}?view=board`);
+    await projectReady(page, name);
+    const heads = page.locator('[data-board-column] header button');
+    await expect(heads.first()).toBeVisible();
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.keyboard.press('Shift+Tab');
+      for (const button of await heads.all()) {
+        await button.focus();
+        const cut = await button.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const reach = Math.max(
+            0,
+            Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
+          );
+          const box = element.getBoundingClientRect();
+          const ring = { top: box.top - reach, bottom: box.bottom + reach };
+          const cuts: string[] = [];
+          for (let up = element.parentElement; up !== null; up = up.parentElement) {
+            const clip = getComputedStyle(up);
+            if (clip.overflowY === 'visible' && clip.overflowX === 'visible') continue;
+            const edge = up.getBoundingClientRect();
+            if (edge.top - ring.top > 0.5) cuts.push(`top ${(edge.top - ring.top).toFixed(1)}`);
+            if (ring.bottom - edge.bottom > 0.5)
+              cuts.push(`bottom ${(ring.bottom - edge.bottom).toFixed(1)}`);
+          }
+          return { cuts, drawn: style.outlineStyle !== 'none' };
+        });
+        const label = (await button.getAttribute('aria-label')) ?? '';
+        expect(cut.drawn, `${scheme}: ${label} draws a ring`).toBe(true);
+        expect(cut.cuts, `${scheme}: ${label}`).toEqual([]);
+      }
+    }
   });
 });

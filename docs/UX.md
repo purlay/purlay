@@ -1196,7 +1196,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   Icons come in four sizes, each a token: 12 beside a caption (`size-icon-sm`), 14 beside a control's or a row's
   13–14px words (`size-icon-compact`), 16 a row's default (`size-icon-md`) and 20 beside a title (`size-icon-lg`). The 14 is
   the approved design's small icon (`.i-sm`, 2026-11-30): the chevron after the workspace's name heading the sidebar, the
-  work glyphs' and the status marks' small size. An icon is never sized by a spacing step that measures the same;
+  work glyphs' and the status marks' small size, drawn with `size-icon-compact` and not the 14px spacing step;
   `tokens.e2e.ts` checks the sidebar's first icon against the tokens' scale as the page computes it.
 - **Depth**: crisp contact shadows (`shadow-control`, `shadow-primary`, `shadow-work-card`, `shadow-work-segment`), and in
   the dark theme a hairline of light along a raised surface's top edge.

@@ -538,6 +538,43 @@ test('a row this person just made is tinted once, the tint fading over 1.2 s; ro
   await expect.poll(tints, { timeout: 3_000 }).toEqual([]);
 });
 
+test('the List head’s box chooses every row shown, takes the ring on itself, and the panel’s ↑ ↓ take theirs (addendum Q2, Q7)', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const owner = api('dogancan');
+  const { made } = await threeTasks(owner, tenant, 'Hepsini seç');
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  const all = page.getByRole('checkbox', { name: 'Select every item shown' });
+  await all.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(all).toBeFocused();
+  await expectRing(page, 'the head’s box', 'control');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('toolbar', { name: 'Selected items' })).toContainText('3 selected');
+  await expect(all).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('toolbar', { name: 'Selected items' })).toBeHidden();
+  // The panel's ↑ and ↓, before Close: buttons, the ring on them.
+  await itemRow(page, 'Tadilat firması seçimi').locator('span[title]').first().click();
+  const panel = page.locator('[data-item-panel]');
+  for (const name of ['Previous item', 'Next item']) {
+    const button = panel.getByRole('button', { name: new RegExp(`^${name}`) });
+    await button.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await expectRing(page, name, 'control');
+  }
+});
+
 test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter keeps it open, Escape closes it; its controls take the ring', async ({
   page,
   signIn,

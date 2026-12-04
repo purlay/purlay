@@ -4926,6 +4926,7 @@ export const tr = {
   'projects.toolbar.noFilterMatch': 'Bu filtrelere uyan iş yok.',
   'projects.panel.prev': 'Önceki iş',
   'projects.panel.next': 'Sonraki iş',
+  'projects.list.selectAll': 'Gösterilen tüm işleri seç',
   ...dashboardTr,
   ...dashboardExportTr,
 } as const satisfies Catalogue;

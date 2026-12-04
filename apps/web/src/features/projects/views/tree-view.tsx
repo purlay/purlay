@@ -67,7 +67,7 @@ import {
 import { listDrag, placeAfter, reorderKeyFrom, siblingBefore, stepItem } from './manual-order';
 import { useListDrag, type ListDragState } from './list-drag';
 import { useRevealed } from './revealed';
-import { COL, LiftedRow, NO_ITEMS, RowBody, type RowContext } from './tree-row';
+import { COL, LiftedRow, NO_ITEMS, RowBody, chooseBoxClasses, type RowContext } from './tree-row';
 
 /** How many changes of a stage's close go at once, and how often a batch may start: the server's ten writes a second. */
 const WRITES_PER_BATCH = 10;
@@ -305,9 +305,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       return next;
     });
   };
-  /** Every row shown chosen (Ctrl or ⌘ A on a row). */
+  /** The rows shown, by item: what Ctrl or ⌘ A and the head's box choose. */
+  const shownItemIds = useMemo(
+    () => lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : [])),
+    [lines],
+  );
+  const allChosen = shownItemIds.length > 0 && shownItemIds.every((id) => selected.has(id));
+  /** Every row shown chosen (Ctrl or ⌘ A on a row, the head's box). */
   const chooseAll = (): void => {
-    setChosen(new Set(lines.flatMap((line) => (line.kind === 'item' ? [line.item.id] : []))));
+    setChosen(new Set(shownItemIds));
   };
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
@@ -789,18 +795,44 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        aria-hidden="true"
-        className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden"
-      >
-        <div className={COL.check} />
-        <div className="min-w-0 flex-1 pl-9">{t('projects.list.column.item')}</div>
-        <div className={cn(COL.status, 'px-2')}>{t('projects.list.column.status')}</div>
-        <div className={cn(COL.who, 'px-2')}>
+      <div className="flex h-9 shrink-0 items-center border-b-hairline border-table-border text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden">
+        <div className={cn(COL.check, 'flex h-full items-center px-2')}>
+          {/* Every row shown chosen, or let go: empty, mixed while some are, checked (addendum Q2). */}
+          {!work.rights.edit || shownItemIds.length === 0 ? null : (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={allChosen ? true : selected.size > 0 ? 'mixed' : false}
+              aria-label={t('projects.list.selectAll')}
+              onClick={() => {
+                if (allChosen) setChosen(new Set());
+                else chooseAll();
+              }}
+              className={chooseBoxClasses(selected.size > 0)}
+            >
+              {allChosen ? (
+                <WorkGlyph name="check" size="xs" />
+              ) : selected.size > 0 ? (
+                <span aria-hidden="true" className="block h-0-5 w-2 rounded-hair bg-current" />
+              ) : null}
+            </button>
+          )}
+        </div>
+        <div aria-hidden="true" className="min-w-0 flex-1 pl-9">
+          {t('projects.list.column.item')}
+        </div>
+        <div aria-hidden="true" className={cn(COL.status, 'px-2')}>
+          {t('projects.list.column.status')}
+        </div>
+        <div aria-hidden="true" className={cn(COL.who, 'px-2')}>
           <span className="max-desk:hidden">{t('projects.list.column.assignee')}</span>
         </div>
-        <div className={cn(COL.due, 'px-2')}>{t('projects.list.column.due')}</div>
-        <div className={cn(COL.prio, 'px-2')}>{t('projects.list.column.priority')}</div>
+        <div aria-hidden="true" className={cn(COL.due, 'px-2')}>
+          {t('projects.list.column.due')}
+        </div>
+        <div aria-hidden="true" className={cn(COL.prio, 'px-2')}>
+          {t('projects.list.column.priority')}
+        </div>
       </div>
       <div
         ref={listBox}

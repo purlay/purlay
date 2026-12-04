@@ -89,6 +89,16 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.ctx === b.ctx;
 
 /**
+ * A box that chooses rows — a row's, and the List head's that chooses every row shown — one look: 16 square, its press 26 over
+ * the row's own padding (polish v5.2: no target under 24), the accent filled once anything it stands for is chosen.
+ */
+export const chooseBoxClasses = (filled: boolean): string =>
+  cn(
+    'relative inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard after:absolute after:-inset-1-25 focus-visible:opacity-100',
+    filled ? 'border-accent bg-accent' : 'border-check-edge bg-table-surface',
+  );
+
+/**
  * A row's cells (memoised): drawn again when its own item, line, note, choice or opening changes, or what every row shares,
  * never because the list scrolled or another item changed (D-366 performance gate: a status change at 5 000 items).
  */
@@ -146,11 +156,8 @@ export const RowBody = memo(function RowBody({
               choose(item.id, event.shiftKey);
             }}
             className={cn(
-              // The box is 16; the press it takes is 26, over the row's own padding (polish v5.2: no target under 24).
-              'relative inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard after:absolute after:-inset-1-25 focus-visible:opacity-100',
-              isChosen
-                ? 'border-accent bg-accent opacity-100'
-                : 'border-check-edge bg-table-surface opacity-0 group-hover:opacity-100',
+              chooseBoxClasses(isChosen),
+              isChosen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
               anySelected && 'opacity-100',
             )}
           >

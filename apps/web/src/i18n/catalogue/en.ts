@@ -4989,6 +4989,7 @@ export const en = {
   'projects.toolbar.noFilterMatch': 'No items match these filters.',
   'projects.panel.prev': 'Previous item',
   'projects.panel.next': 'Next item',
+  'projects.list.selectAll': 'Select every item shown',
   ...dashboardEn,
   ...dashboardExportEn,
 } as const satisfies Record<string, Message>;

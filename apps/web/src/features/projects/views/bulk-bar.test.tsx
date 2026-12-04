@@ -64,6 +64,33 @@ describe('choosing rows', () => {
 });
 
 describe('choosing rows by their boxes', () => {
+  test('the head’s box chooses every row shown, is mixed while some are, and lets them all go (addendum Q2)', async () => {
+    const world = await open();
+    const all = within(world.main()).getByRole('checkbox', { name: 'Select every item shown' });
+    expect(all.getAttribute('aria-checked')).toBe('false');
+    await person().click(all);
+    await settle();
+    expect(chosenCount(world)).toBe('3 selected');
+    expect(all.getAttribute('aria-checked')).toBe('true');
+    await person().click(box(world, 'Raf montajı'));
+    expect(all.getAttribute('aria-checked')).toBe('mixed');
+    await person().click(all);
+    expect(chosenCount(world)).toBe('3 selected');
+    await person().click(all);
+    await settle();
+    expect(chosenCount(world)).toBeNull();
+    expect(all.getAttribute('aria-checked')).toBe('false');
+    await leave(world);
+  });
+
+  test('a reader is offered no head box', async () => {
+    const world = await open({ guest: true });
+    expect(
+      within(world.main()).queryByRole('checkbox', { name: 'Select every item shown' }),
+    ).toBeNull();
+    await leave(world);
+  });
+
   test('Escape lets the chosen rows go from a box, as a mouse leaves the focus there (r3 S3)', async () => {
     const world = await open();
     await person().click(box(world, 'Kira sözleşmesi'));

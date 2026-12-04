@@ -1,0 +1,75 @@
+# D-380. Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind
+
+**Decided (the owner, 2026-12-04).** The owner called the toolbar's New item ugly. The buttons design (buttons v1, the 22:14
+set in the design archive) measured why. The primary was Tailwind's blue-600 at full strength, the brightest thing on a dark
+screen. Its words were 600 against its neighbours' 500. It carried a gloss line and a corner one step rounder than every other
+control. Its blue focus ring on the blue fill measured 1.00:1 in light and 1.67:1 in dark. No Projects button showed that it
+was working, done or refused. The owner chose option A, "Sakin dolgu" (calm fill), from three. The owner also asked for a
+loading look only when the answer is slow, then a green "Added", and for a split add button whose main part runs the default
+and whose menu sets a new one per person.
+
+**What changed.**
+
+1. **The primary's look** (`tokens.json`, `parts/work-button.tsx`):
+   - The fill is a deeper blue than the accent: light #2a5bd7, dark and midnight #2b55c2, with darker hover and press tones.
+     The accent stays where it is (the rail tile, checks, progress bars, tab lines, badges).
+   - The words are 500, like every tier.
+   - The corners are a control's (`rounded-md`) at every height. `radius-primary` stays for the segment tracks.
+   - The shadow is an inner edge and a 1 px drop (`shadow-primary`), with no gloss line.
+   - A filled button (the primary, a destructive one) draws its keyboard ring in `focus-on-fill` (`work-on-fill`): ink in
+     light, near-white in dark. It stays 2 px, on the control, offset 0. `pairs.ts` proves at least 3:1 against the primary,
+     the success green, the destructive fill and the page.
+2. **The disabled primary keeps its half tone.** The design proposed grey (its D10), which would reverse the G0a audit's
+   B7a. The owner has not answered yet, so the look is the one line `DISABLED_LOOK` in `work-button.tsx`, which switches to
+   `DISABLED_LOOKS.grey`.
+3. **`ActionButton`** (`parts/action-button.tsx`, `parts/action-cycle.ts`) is the cycle of a button whose press waits on the
+   server:
+   - No waiting look for the first 200 ms. If the answer is still out, a turning ring and "Creating…" or "Saving…" show for
+     at least 400 ms.
+   - Then solid green `button-success-bg` "Created" or "Saved" for 1.4 s, or the red tint "Try again" for 5 s.
+   - A press while it works is ignored, so nothing is made twice. A press from done or failed starts afresh.
+   - It is `aria-busy` and `aria-disabled` while it works, never `disabled`, so the focus and its ring stay.
+   - Its name is always its words at rest. What happened is said in its own polite line.
+   - Every face sits in one grid cell, so its width never changes.
+   - The timings are named constants (`ACTION_TIMING`), not motion tokens: they time states and must hold under reduced
+     motion.
+   - The motion is opacity and transform only: `duration-morph-out/-delay/-in`, `duration-draw` and `duration-spin`. Under
+     reduced motion the faces cross in the 120 ms calm fade and the ring stands still.
+   - Create item, Create project, Save (the project's settings) and Create view use it. Openers (New item, New project)
+     stay plain buttons that only sink when pressed.
+4. **`SplitActionButton`** (`parts/split-action-button.tsx`) is the toolbar's New item where a project offers two kinds or
+   more:
+   - The main part keeps its name ("New item") and opens the add row on the default kind. Its glyph turns into the kind's
+     and its description names it.
+   - The chevron opens a `WorkMenu` of the kinds, as `menuitemradio` rows with digits. A choice opens the add row on that
+     kind and becomes the default.
+   - The default is kept in this browser per person and project, under `purlay.addDefault.v1.<personId>.<context>`
+     (`parts/remembered-choice.ts`). A refused storage keeps it for the page. A kind no longer offered falls back to the
+     first kind that holds nothing. C and the palette's New item follow the default.
+   - The split is one group with one Tab stop. ArrowRight and ArrowLeft move between the parts. Alt+ArrowDown on the main
+     part opens the menu.
+   - The parts are 44 px tall on a phone. The focused part rises (`z-raised`) so its ring is never under its neighbour.
+   - A project with one kind keeps the plain button. The sidebar's New item is a plus, not the pencil.
+5. **The loop allowance** (`model.ts`): `duration-spin` joins the shimmer as a loop allowed up to 2 s. Every other motion
+   stays under 300 ms.
+
+**Rejected.**
+
+- **Option B, the quiet tint.** A pale blue at rest reads as a selected chip, and the dialog's commit would need a second,
+  solid look.
+- **Option C, ink.** It is the biggest change and drops the approved blue from buttons.
+- **The design's two Tab stops for the split (its D8).** The brief asked for one stop with arrows between the halves, the
+  pattern of a toolbar group.
+- **A label that names the kind ("New bug").** The button's name would change with the default, and every place that asks
+  for New item would have to follow. The glyph and the description carry the kind instead.
+- **A server-side default.** It needs a migration and an endpoint for a preference this browser can keep.
+- **Moving Chat's `ui/button` now.** It uses the accent, not `primary`, so Chat is untouched until its own redesign.
+
+**Cost of reversing.** Each part comes back on its own:
+
+- The colours and the shadow are token values.
+- The 500 weight and the corners are one tier string.
+- The ring on a fill is one utility.
+- The cycle and the split are two components with five call sites and one toolbar prop. Taking them out restores each
+  site's own busy flag and the plain New item.
+- The remembered defaults are browser keys that nothing else reads.

@@ -1221,6 +1221,25 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   (`work-surface`); light on dark stays thin.
 - **An empty project** offers its search and its empty state's one New item, nothing to filter, group or sort.
 
+**Projects' buttons** (buttons v1, option A "calm fill", chosen by the owner 2026-12-04; D-380):
+
+- **The primary** is a calm fill a step deeper than the accent (`primary`), its words at 500 like every tier, a control's
+  corners at every height and a crisp inner edge for a shadow, no gloss. A filled button's keyboard ring is
+  `focus-on-fill` (ink in light, near-white in dark), on it with no gap, so it shows on the fill and on the page; the blue ring
+  vanished on the blue fill. The disabled primary keeps its light tone until the owner answers whether it turns grey.
+- **A button that waits on the server** (Create, Save) shows its own cycle and never moves the focus: nothing for a short
+  grace, then a turning ring and *Creating…* only if the answer is slow, held long enough not to flicker; then solid green
+  *Created* for a moment, or *Try again* in the red tint, its reason said where the screen says it. While it works it is
+  busy and not pressable, but still focusable; a second press asks nothing twice. Its name is always its words at rest, and
+  what happened is said in a polite line. It never changes width. Under reduced motion its words cross in the calm fade and
+  the ring stands still. A button that only opens something (New item, New project) only sinks as it is pressed.
+- **New item is a split** where a project offers two kinds or more: the main part opens the add row on the default kind, its
+  glyph the kind's, and the chevron's menu offers every kind with its digit. A choice becomes the default for that person in
+  that project, kept in this browser; C and the palette follow it. The split is one Tab stop, the arrows move between its
+  parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
+  button. The sidebar's New item is a plus.
+- Chat keeps its own buttons until its redesign.
+
 ---
 
 ## 8. Required states

@@ -52,8 +52,10 @@ interface Nav {
   readonly focusOnOpen: React.RefObject<string | null>;
   /** Set before a navigation that should leave the overlay open a moment (a project's level opening) before it closes. */
   readonly closeLater: React.RefObject<boolean>;
-  /** The sidebar is hidden on a wide window (never on a narrow one, where it is the overlay). */
+  /** The sidebar is hidden on a wide window (never on a narrow one, where it is the overlay, nor on a core screen). */
   readonly hidden: boolean;
+  /** Whether it may be hidden here: a module's screen, whose door brings it back. */
+  readonly hideable: boolean;
   readonly setHidden: (hidden: boolean) => void;
 }
 
@@ -169,10 +171,11 @@ export const NavProvider = ({
       arrived,
       focusOnOpen,
       closeLater,
-      hidden: !narrow && hidden,
+      hidden: !narrow && hidden && moduleScreen,
+      hideable: !narrow && moduleScreen,
       setHidden,
     }),
-    [narrow, open, panelId, hidden, setHidden],
+    [narrow, open, panelId, hidden, setHidden, moduleScreen],
   );
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;
 };

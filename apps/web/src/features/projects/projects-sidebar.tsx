@@ -294,8 +294,11 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
   // While the switcher is open every project is offered: the rest of the pages with keys and of the archive are asked for.
   useEffect(() => {
     if (!switching) return;
-    if (active.hasNextPage && !active.isFetchingNextPage) void active.fetchNextPage();
-    if (archive.hasNextPage && !archive.isFetchingNextPage) void archive.fetchNextPage();
+    // A page that failed is not asked for again on every draw: the switcher offers what came.
+    if (active.hasNextPage && !active.isFetchingNextPage && !active.isFetchNextPageError)
+      void active.fetchNextPage();
+    if (archive.hasNextPage && !archive.isFetchingNextPage && !archive.isFetchNextPageError)
+      void archive.fetchNextPage();
   }, [switching, active, archive]);
 
   useEffect(() => {

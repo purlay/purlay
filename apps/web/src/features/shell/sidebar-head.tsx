@@ -68,6 +68,7 @@ export const SidebarHeadButtons = (): React.JSX.Element | null => {
       />
     );
   }
+  if (!nav.hideable) return null;
   return (
     <HeadButton
       glyph="sidebar"

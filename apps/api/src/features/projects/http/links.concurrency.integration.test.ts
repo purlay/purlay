@@ -32,7 +32,13 @@ import { deleteWorkItem, updateWorkItem } from '../work-items';
 /** The owner of the workspace makes, moves and deletes what they made: no permission is asked of them here. */
 const noPermissions = permissionTable([]);
 /** Nothing here assigns or finishes anything, so nobody is told and no fact is published. */
-const noInbox = {} as NotificationSink;
+const noInbox: NotificationSink = {
+  notify: () => Promise.reject(new Error('nobody is assigned here')),
+  notifyIn: () => Promise.resolve(undefined),
+  notifyMany: () => Promise.reject(new Error('nobody is told here')),
+  notifyManyIn: () => Promise.resolve([]),
+  announce: () => Promise.resolve(),
+};
 const noFacts: FactPublisher = () => Promise.reject(new Error('no change of status here'));
 
 const ROUNDS = 50;
@@ -314,7 +320,7 @@ describe('integration: links written together (plan G2)', () => {
     const child = await projectItem(place, 2, { id: b, depth: 1 });
     if (a === undefined) throw new Error('an item');
     const remove = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<unknown> => {
-      await deleteWorkItem(transaction, fixedClock(NOW), context, noPermissions, b);
+      await deleteWorkItem(transaction, fixedClock(NOW), context, noPermissions, b, noInbox);
       return undefined;
     };
     const outcomes = await Promise.all([

@@ -157,7 +157,7 @@ const withRoomToPlace = async <Write>(
 
 /** `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — `204`; for its creator, or an owner or an admin. */
 export const removeWorkItem = async (
-  { auth, database, clock, permissions }: ModuleRouteDependencies<ProjectsDb>,
+  { auth, database, clock, permissions, inbox }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   itemId: string,
@@ -165,9 +165,10 @@ export const removeWorkItem = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  await atomicallyOn(database)(async (transaction) => {
+  const told = await atomicallyOn(database)(async (transaction) => {
     await requireLiveSession(transaction, clock, sessionId);
     await requireItemInUse(transaction, context, itemId);
-    await deleteWorkItem(transaction, clock, context, permissions, itemId);
+    return await deleteWorkItem(transaction, clock, context, permissions, itemId, inbox);
   });
+  await inbox.announce(told);
 };

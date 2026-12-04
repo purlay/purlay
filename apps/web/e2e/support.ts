@@ -430,7 +430,7 @@ export interface ShellRing {
 /**
  * The exact ring offset each kind of stop of the shell's navigation owes (owner, 2026-12-04): a lone control — every place on the
  * rail, everything in the sidebar's head band, an icon or a lone button in the column — draws it on itself (offset 0); a row the
- * column lists — a page, a project, a fold, Back, the project's header — draws it 2px inward.
+ * column lists — a page, a project, a fold — draws it 2px inward.
  */
 export const RING_OFFSET_OF: Readonly<Record<Exclude<ShellStop, 'elsewhere'>, string>> = {
   rail: '0px',
@@ -441,8 +441,8 @@ export const RING_OFFSET_OF: Readonly<Record<Exclude<ShellStop, 'elsewhere'>, st
 
 /**
  * Measures the focused element's ring in the page. The stop is classed by what it is, never by the rule that draws its ring: on the
- * rail (the "Places" navigation), in the sidebar's head band (the column's first child), a row of a level (its roving name: a page,
- * a row, a fold, Back, the header), or another control in the column. Its ring is the box grown by width plus offset (nothing when
+ * rail (the "Places" navigation), in the sidebar's head band (the column's first child), a row of the list (its roving name: a
+ * page, a row, a fold), or another control in the column. Its ring is the box grown by width plus offset (nothing when
  * drawn inward); it is cut where it reaches past the padding edge of any box around it that clips its overflow, or past the window.
  */
 export const shellRingOfFocused = (page: Page): Promise<ShellRing | null> =>
@@ -459,7 +459,7 @@ export const shellRingOfFocused = (page: Page): Promise<ShellRing | null> =>
           ? 'elsewhere'
           : sidebar.firstElementChild?.contains(element) === true && element.closest('nav') === null
             ? 'head'
-            : /^(page|row|fold):|^(back|header)$/.test(rove)
+            : /^(page|row|fold):/.test(rove)
               ? 'row'
               : 'control';
     const box = element.getBoundingClientRect();

@@ -295,23 +295,14 @@ test.describe('projects focus', () => {
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
-      // A pressed control of the page: the views' tab below the narrow line; on a wide window the sidebar owns the views (left
-      // menu v1, decision 3) and the head's Share is the one.
-      const wide = (page.viewportSize()?.width ?? 1440) >= 900;
-      const tab = wide
-        ? page.getByRole('main').getByRole('button', { name: 'Share' })
-        : page.getByRole('main').getByRole('tab').first();
+      // A pressed control of the page: the views' tab, which the head draws at every width (D-378).
+      const tab = page.getByRole('main').getByRole('tab').first();
 
       // From the keyboard: the outline, crisp, outside, no glow.
       await page.keyboard.press('Escape');
       await tab.focus();
-      if (wide) {
-        await page.keyboard.press('Shift+Tab');
-        await page.keyboard.press('Tab');
-      } else {
-        await page.keyboard.press('ArrowRight');
-        await page.keyboard.press('ArrowLeft');
-      }
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
       await page.waitForTimeout(300);
       const keyed = await drawnByFocused(page);
       expect(keyed, say('a tab took the keyboard’s focus')).not.toBeNull();

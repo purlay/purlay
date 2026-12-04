@@ -1,8 +1,7 @@
 /**
  * A project's head and its views' bar, as the approved design draws them (2026-11-30): crumbs, the name, a line of its
  * health, lead, due date, current stage and progress; the people on it, Share and its menu; then the toolbar (search, filter,
- * grouping, sort, density, New item), with the views' compact switch (List, Board) before it below the narrow line and while
- * the sidebar is hidden: otherwise the sidebar's pages switch the views (left menu v1, decision 3).
+ * grouping, sort, density, New item), with the views' compact switch (List, Board) before it at every width (D-378).
  *
  * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
  * M7 and is not drawn; Share copies the project's address, the only sharing there is.
@@ -364,12 +363,6 @@ export const ProjectHead = ({
 
 export interface Toolbar {
   readonly view: 'list' | 'board';
-  /**
-   * The sidebar's pages switch the views on a wide window (a project's level, left menu v1 decision 3): the head's switch is
-   * then drawn below the narrow line only. With the sidebar hidden, and for the items in no project, which have no level of
-   * their own, it is drawn everywhere.
-   */
-  readonly viewsInSidebar: boolean;
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly only: 'mine' | 'overdue' | null;
@@ -619,16 +612,11 @@ export const ViewRow = memo(function ViewRow({
   );
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
-      {/* One owner for the views (left menu v1, decision 3): on a wide window a project's sidebar pages switch them; below the
-          narrow line, where the sidebar is a drawer, and while it is hidden, this compact switch does, on the same addresses.
-          Never both at once. */}
+      {/* The one owner of the views at every width: the sidebar lists no project's pages (D-378). */}
       <div
         role="tablist"
         aria-label={t('projects.views.label')}
-        className={cn(
-          'inline-flex max-w-full shrink-0 gap-0-5 overflow-x-auto rounded-lg bg-surface-well p-0-75',
-          toolbar.viewsInSidebar && 'narrow:hidden',
-        )}
+        className="inline-flex max-w-full shrink-0 gap-0-5 overflow-x-auto rounded-lg bg-surface-well p-0-75"
       >
         {VIEWS.map((each) => (
           <button

@@ -44,7 +44,6 @@ import { Link, useRoute } from '../../router/router-provider';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
-import { useNav } from '../shell/nav';
 import { useTabPlace } from '../shell/tab-title';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf } from './conflict';
@@ -512,8 +511,6 @@ const WorkScreen = ({
   const { project, snapshot } = useSource(projectId);
   const { workspace } = useWorkspace();
   const { navigate, search, pathname } = useRoute();
-  // A hidden sidebar shows no pages: the head's switch stands in for them (left menu v1 decision 3, D-376).
-  const sidebarHidden = useNav()?.hidden === true;
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const client = useQueryClient();
@@ -972,7 +969,6 @@ const WorkScreen = ({
   const toolbar = useMemo(
     (): Toolbar => ({
       view: view.id === 'board' ? 'board' : 'list',
-      viewsInSidebar: !noProject && !sidebarHidden,
       editable: rights.edit,
       staged,
       containerLabel: containerWord,
@@ -1022,7 +1018,6 @@ const WorkScreen = ({
     [
       view.id,
       noProject,
-      sidebarHidden,
       rights.edit,
       staged,
       containerWord,

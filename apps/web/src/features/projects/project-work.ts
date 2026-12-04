@@ -47,7 +47,7 @@ export const useProject = (projectId: string): UseQueryResult<ProjectDetail> => 
   const { workspace } = useWorkspace();
   return useQuery({
     ...projectQuery(api, workspace.id, projectId),
-    // The sidebar's source asks for the open project alone: at the root it names none.
+    // New item with No project chosen names none, and there is nothing to read.
     enabled: projectId !== '',
   });
 };

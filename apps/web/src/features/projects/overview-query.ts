@@ -65,25 +65,6 @@ export const useArchivedProjects = (
 };
 
 /**
- * The projects in use with their keys, a page at a time: the overview's rows carry no key, and the sidebar's switcher says each
- * project's key beside its name. Asked for only while the switcher is open.
- */
-export const useActiveProjects = (
-  enabled: boolean,
-): UseInfiniteQueryResult<InfiniteData<ProjectPage, string | undefined>> => {
-  const api = useProjectsApi();
-  const { workspace } = useWorkspace();
-  return useInfiniteQuery({
-    queryKey: keys.activeProjects(workspace.id),
-    queryFn: ({ pageParam, signal }) =>
-      api.projects(workspace.id, pageParam === undefined ? {} : { before: pageParam }, signal),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled,
-  });
-};
-
-/**
  * The id of the sidebar's Archived fold head (the shell's `nav-fold-<module>-<section>`), which the Overview sends focus to when
  * every project is archived.
  */

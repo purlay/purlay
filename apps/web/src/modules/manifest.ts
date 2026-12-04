@@ -122,8 +122,8 @@ export interface ModuleManifest {
   /**
    * The module's own sidebar (design §6.10, left menu v1, D-376), drawn by the shell between the workspace's band and the
    * account row while a screen of the module is open, and on a core screen where the workspace has no chat. Declared, not
-   * drawn: the levels, sections and pages are data here (`modules/navigation.ts`), and what only the module's data knows (the
-   * projects by name, a count, the open project's header) comes from `source`, a component of its own chunk that hands it up,
+   * drawn: the sections and pages are data here (`modules/navigation.ts`), and what only the module's data knows (the projects
+   * by name, a count) comes from `source`, a component of its own chunk that hands it up,
    * as `paletteSource` does. A module without one leaves the column to chat's lists.
    */
   readonly sidebar?: {

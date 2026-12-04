@@ -16,7 +16,10 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../ui/visually-hidden';
-import { useRunsIfAny } from '../session/session';
+import { isModuleMatch, moduleOf } from '../../router/routes';
+import { useRoute } from '../../router/router-provider';
+import { sidebarModule } from '../../modules/registry';
+import { useModules, useRunsIfAny } from '../session/session';
 import { focusWhenThere, returnFocus, useNav } from './nav';
 import { arrive, freeze, leave, navMotion, shiftX } from './nav-motion';
 import { Rail } from './rail';
@@ -112,9 +115,26 @@ const FrameKeepsItsPointer = (): null => {
   return null;
 };
 
+/** What a Tab reaches first inside the panel's sidebar: a roving list's rows other than its one stop are left out. */
+const firstStopOf = (panel: HTMLElement | null): HTMLElement | null =>
+  panel
+    ?.querySelector('[data-shell="sidebar"]')
+    ?.querySelector<HTMLElement>(
+      ':is(a[href], button:not(:disabled), input:not(:disabled), [tabindex="0"]):not([tabindex="-1"])',
+    ) ?? null;
+
 export const SidebarSlot = (): React.JSX.Element => {
   const { t } = useI18n();
   const chat = useRunsIfAny('chat');
+  const { match } = useRoute();
+  const modules = useModules();
+  // The description says what the column holds, as `Sidebar` chooses it: chat's lists, or else a module's own column
+  // (Projects'), the settings' pages or the core's places.
+  const chatColumn =
+    chat &&
+    match.name !== 'settings' &&
+    match.name !== 'settingsHome' &&
+    sidebarModule(isModuleMatch(match) ? moduleOf(match.name) : null, modules) === null;
   const nav = useNav();
   // Hidden applies on a module's screens only (`nav.tsx`): a core screen has no door to bring it back.
   if (nav?.narrow !== true) return <WideSlot hidden={nav?.hidden === true} />;
@@ -137,10 +157,19 @@ export const SidebarSlot = (): React.JSX.Element => {
           onOpenAutoFocus={(event) => {
             // A screen that sent focus somewhere in the panel gets it there, not on the panel's first control.
             const wanted = nav.focusOnOpen.current;
-            if (wanted === null) return;
-            nav.focusOnOpen.current = null;
+            if (wanted !== null) {
+              nav.focusOnOpen.current = null;
+              event.preventDefault();
+              focusWhenThere(wanted);
+              return;
+            }
+            // Otherwise the sidebar's first stop, the workspace's name. The dialog's own choice is its first button, which
+            // skips the rail's links and landed on a place below them (Search, or the account at the rail's foot) with that
+            // place's tip open over the sidebar. A settings page's list may still be loading: then the dialog chooses.
+            const first = firstStopOf(document.getElementById(nav.panelId));
+            if (first === null) return;
             event.preventDefault();
-            focusWhenThere(wanted);
+            first.focus();
           }}
           onCloseAutoFocus={(event) => {
             // The dialog is controlled and its opener is not a Radix trigger: focus is ours to place.
@@ -165,7 +194,7 @@ export const SidebarSlot = (): React.JSX.Element => {
           </RadixDialog.Title>
           <RadixDialog.Description asChild>
             <VisuallyHidden>
-              {t(chat ? 'nav.description' : 'nav.description.noChat')}
+              {t(chatColumn ? 'nav.description' : 'nav.description.noChat')}
             </VisuallyHidden>
           </RadixDialog.Description>
           <FrameKeepsItsPointer />

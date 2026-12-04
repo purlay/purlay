@@ -488,4 +488,61 @@ test.describe('the left menu on a phone', () => {
       })),
     ).toEqual({ body: '', frame: '' });
   });
+
+  test('the drawer opens on the workspace’s name with no tip over the sidebar, says what its column holds, and stays a moment after a project', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { first } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    const opener = page.getByRole('button', { name: 'Open navigation' });
+    const dialog = page.getByRole('dialog', { name: 'Workspace' });
+    const switcher = dialog.getByRole('button', { name: /Switch workspace$/ });
+    // By a press and by the keyboard alike: the first stop is the sidebar's first, and no tip opens over the column, even after
+    // the tips' own delay.
+    for (const open of ['press', 'key'] as const) {
+      if (open === 'press') await opener.click();
+      else {
+        await opener.focus();
+        await page.keyboard.press('Enter');
+      }
+      await expect(switcher).toBeFocused();
+      await page.waitForTimeout(600);
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+    }
+    // Projects is open: the column is the module's, not chat's lists.
+    await opener.click();
+    await expect(dialog).toHaveAccessibleDescription('Places of the workspace and their lists');
+    // A project: its level is seen first, and the drawer starts to leave only about 300 ms later.
+    await page.evaluate(() => {
+      const panel = document.querySelector('[role="dialog"]');
+      const log = { chosen: 0, leaving: 0 };
+      (window as unknown as { leaving: typeof log }).leaving = log;
+      document.addEventListener(
+        'click',
+        () => {
+          log.chosen = performance.now();
+        },
+        { capture: true, once: true },
+      );
+      panel?.addEventListener('animationstart', (event) => {
+        if (event.target === panel && log.chosen > 0 && log.leaving === 0)
+          log.leaving = performance.now();
+      });
+    });
+    await dialog.getByRole('link', { name: new RegExp(`^${first.name}`) }).click();
+    await expect(dialog).toBeHidden();
+    const waited = await page.evaluate(() => {
+      const log = (window as unknown as { leaving: { chosen: number; leaving: number } }).leaving;
+      return log.leaving - log.chosen;
+    });
+    expect(waited).toBeGreaterThanOrEqual(250);
+  });
 });

@@ -18,7 +18,7 @@ interface Played {
 const anElement = (): { element: HTMLElement; played: Played[] } => {
   const element = document.createElement('div');
   const played: Played[] = [];
-  element.animate = (keyframes, options) => {
+  element.animate = (keyframes, options): Animation => {
     played.push({
       keyframes: keyframes as Keyframe[],
       options: options as KeyframeAnimationOptions,
@@ -31,10 +31,10 @@ const anElement = (): { element: HTMLElement; played: Played[] } => {
 const preferring = (reduce: boolean): void => {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
-    value: (query: string) => ({
+    value: (query: string): Pick<MediaQueryList, 'matches'> & Record<string, unknown> => ({
       matches: reduce && query === '(prefers-reduced-motion: reduce)',
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
+      addEventListener: (): void => undefined,
+      removeEventListener: (): void => undefined,
     }),
   });
 };

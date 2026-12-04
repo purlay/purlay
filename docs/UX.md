@@ -97,6 +97,17 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   hollow ring of the same size in the muted ink — a transparent middle, a thin border — said as "away"
   ("uzakta"); it never says since when, or whether it was chosen (D-257). Offline and not known are the same: no dot — a presence that failed to load draws nothing,
   never a team gone offline.
+- **A module's levels** (left menu v1, D-376) — a module that declares its sidebar (Projects) is drawn by the shell in
+  levels. Projects' root level: Overview, No project with its count, the projects in use (a fold, `+` New project), the
+  archived ones (folded, with their count). Choosing a project opens **its level**: "‹ Projects" (the crumb's word), the
+  project's header (its health mark, name on two lines at most, key, state and one fact), which opens a **switcher** (a find
+  over every project, Turkish-aware, the same page kept), a hairline, then its pages, **List** and **Board** (`?view=board`);
+  a page appears in the release that builds it, never as "soon". Back is a peek: the projects show again with the open one
+  marked and the page kept. Each level is **one Tab stop**: ↑ ↓ walk, Home and End jump, → opens a project or unfolds, ←
+  folds or goes back; no type-ahead. On a wide window the sidebar's pages own List and Board and the project's head shows no
+  view switch; below the narrow line the head keeps a compact one. **Hide sidebar** (⌘\ or Ctrl \, remembered on the
+  device) leaves the rail; the open module's door or the key brings it back. Every change of level, project, page, module
+  and the hiding moves on `transform` and `opacity` alone, interruptible, and is drawn at once under reduced motion.
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
   tightly (D-118 §6). Each section's heading is a button that folds it; a folded section keeps listed what is unread,
   what mentions the person, a channel with an incident open and the open row, so a fold never hides what is waiting or

@@ -446,6 +446,13 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
 - **Rail, palette, shortcuts, settings, audit filter.** Each draws, for the modules the session lists, what the manifests say. An entry
   that is more than a link (the inbox's dot and panel, the open-questions count) draws itself, by route, in `rail.tsx`.
   What chat's palette lists from its data (channels, people, mark all read) stays in `use-palette-items.ts`, gated on chat.
+- **Sidebar (D-376).** A module declares its sidebar in its manifest (`sidebar: { levels, source, head? }`, the types in
+  `modules/navigation.ts`, the navigation registry): a root level and any context levels, each a list of sections of pages
+  or of rows. `source` is a component of the module's chunk that hands up counts, rows, the open context's header and the
+  switcher's choices; the shell draws every level the same way (`features/shell/nav-levels.tsx`): back row, header and
+  switcher, folds, one Tab stop per level, the focus rule and the motion. The route decides the level; a page that is not
+  built is not declared. Chat declares none and keeps its lists in the shell's first frame (§11) until it moves onto the
+  renderer.
 - **Module settings.** Each settings entry supplies its own `load` function. The settings screen checks the workspace role and enabled module before loading that page behind `Suspense`; core pages remain an exhaustive static map. Module settings therefore reuse their own UI without a core-to-module import (D-305).
 - **The shell holds no module code.** A manifest imports types only, so the registry the shell carries holds no screen,
   and a manifest that imported a component which imports the router would fail at start-up. The chunk is asked for in

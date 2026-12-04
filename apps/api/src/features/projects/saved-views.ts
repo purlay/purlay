@@ -5,8 +5,8 @@
  * - **Who sees what.** A shared view: everyone who can open the project. A personal view: its maker, and nobody else, admins
  *   included; another person's is answered as one that is not there (`404 SAVED_VIEW_NOT_FOUND`), so its existence never
  *   leaks.
- * - **Who changes what.** A personal view: its maker. A shared view is saved, renamed, made personal or deleted by whoever
- *   shared it, the project's lead, or an owner or an admin (`projects.delete-any`); the shared views' order and the project's
+ * - **Who changes what.** A personal view: its maker. A shared view is saved, renamed or deleted by whoever shared it, the
+ *   project's lead, or an owner or an admin (`projects.delete-any`), and made personal by its maker alone; the shared views' order and the project's
  *   default are the lead's or an admin's. Any member makes a view, personal or shared, and sets their own default. A guest
  *   changes nothing, and nothing of an archived project changes (`write-rule.ts`, D-371): both are refused by the routes before
  *   anything here runs.

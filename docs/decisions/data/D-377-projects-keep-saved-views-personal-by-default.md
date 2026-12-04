@@ -19,7 +19,7 @@ shared views in the lead's manual order. This records how the API holds that (G1
   A shared view is the project's. `created_by` says who made or shared it.
 - **Who may do what**, at the server: anyone who may write the project makes a view, personal or shared, duplicates a view they
   see into a personal copy, and sets their own default. A personal view is changed, shared, reordered and deleted by its maker.
-  A shared view is saved, renamed, made personal and deleted by whoever shared it, the project's lead, or an owner or an admin
+  A shared view is saved, renamed and deleted by whoever shared it, the project's lead, or an owner or an admin
   (`projects.delete-any`, the permission that already governs a project, D-373), and made personal again by its maker alone:
   handed back by the lead or an admin, it could land with a maker who left or was erased, where nobody would see it again, and
   the checks of the maker's own part would tell somebody else what they keep. The lead or an admin deletes it instead. The

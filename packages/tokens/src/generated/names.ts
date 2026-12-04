@@ -156,6 +156,9 @@ export const colorTokens = [
   'primary',
   'primary-hover',
   'primary-press',
+  'focus-on-fill',
+  'button-success-bg',
+  'split-divider',
   'danger-fill',
   'danger-fill-hover',
   'pill-red-ink',
@@ -439,6 +442,11 @@ export const durationTokens = [
   'duration-reveal-delay-scope',
   'duration-reveal-delay-area',
   'duration-reveal-delay-end',
+  'duration-morph-out',
+  'duration-morph-delay',
+  'duration-morph-in',
+  'duration-draw',
+  'duration-spin',
 ] as const;
 
 export const easingTokens = [

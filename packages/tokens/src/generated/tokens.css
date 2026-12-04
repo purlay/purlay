@@ -291,9 +291,12 @@
   --face-4: #1a3150;
   --face-5: #402035;
   --face-6: #36301a;
-  --primary: #2563eb;
-  --primary-hover: #326dee;
-  --primary-press: #1d4ed8;
+  --primary: #2b55c2;
+  --primary-hover: #3460cc;
+  --primary-press: #244aa9;
+  --focus-on-fill: #f4f4f5;
+  --button-success-bg: #1f7a43;
+  --split-divider: rgba(255, 255, 255, 0.3);
   --danger-fill: #dc2626;
   --danger-fill-hover: #e02c2c;
   --pill-red-ink: #ffaaaa;
@@ -321,7 +324,7 @@
   --shadow-float: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3);
   --shadow-lift: 0 2px 4px 0 rgba(0, 0, 0, 0.4), 0 12px 28px 0 rgba(0, 0, 0, 0.45), 0 28px 56px 0 rgba(0, 0, 0, 0.35);
   --shadow-control: 0 1px 2px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
-  --shadow-primary: 0 1px 2px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  --shadow-primary: inset 0 0 0 1px rgba(0, 0, 0, 0.32), 0 1px 1px 0 rgba(0, 0, 0, 0.4);
   --shadow-work-panel: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
   --shadow-float-edge: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.125), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
   --shadow-raised-edge: 0 1px 2px 0 rgba(0, 0, 0, 0.35), 0 4px 12px 0 rgba(0, 0, 0, 0.3), 0 12px 28px 0 rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.095);
@@ -482,9 +485,12 @@
   --face-4: #e0ecf8;
   --face-5: #f3e3ee;
   --face-6: #eeeadb;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-press: #1e40af;
+  --primary: #2a5bd7;
+  --primary-hover: #234fc4;
+  --primary-press: #1d43a8;
+  --focus-on-fill: #18181b;
+  --button-success-bg: #15803d;
+  --split-divider: rgba(255, 255, 255, 0.3);
   --danger-fill: #dc2626;
   --danger-fill-hover: #b91c1c;
   --pill-red-ink: #b91c1c;
@@ -512,7 +518,7 @@
   --shadow-float: 0 1px 3px 0 rgba(16, 16, 24, 0.06), 0 8px 24px 0 rgba(16, 16, 24, 0.09), 0 20px 48px 0 rgba(16, 16, 24, 0.06);
   --shadow-lift: 0 2px 4px 0 rgba(16, 16, 24, 0.06), 0 12px 28px 0 rgba(16, 16, 24, 0.14), 0 28px 56px 0 rgba(16, 16, 24, 0.1);
   --shadow-control: 0 1px 2px 0 rgba(16, 16, 24, 0.07);
-  --shadow-primary: 0 1px 2px 0 rgba(16, 16, 24, 0.16), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  --shadow-primary: inset 0 0 0 1px rgba(12, 24, 74, 0.22), 0 1px 1px 0 rgba(16, 16, 24, 0.1);
   --shadow-work-panel: 0 1px 3px 0 rgba(16, 16, 24, 0.06), 0 8px 24px 0 rgba(16, 16, 24, 0.09), 0 20px 48px 0 rgba(16, 16, 24, 0.06);
   --shadow-float-edge: 0 1px 3px 0 rgba(16, 16, 24, 0.06), 0 8px 24px 0 rgba(16, 16, 24, 0.09), 0 20px 48px 0 rgba(16, 16, 24, 0.06), 0 0 0 1px rgba(28, 28, 52, 0.15);
   --shadow-raised-edge: 0 1px 2px 0 rgba(16, 16, 24, 0.05), 0 4px 12px 0 rgba(16, 16, 24, 0.06), 0 12px 28px 0 rgba(16, 16, 24, 0.04), 0 0 0 1px rgba(28, 28, 52, 0.11);
@@ -673,9 +679,12 @@
   --face-4: #1a3150;
   --face-5: #402035;
   --face-6: #36301a;
-  --primary: #2563eb;
-  --primary-hover: #326dee;
-  --primary-press: #1d4ed8;
+  --primary: #2b55c2;
+  --primary-hover: #3460cc;
+  --primary-press: #244aa9;
+  --focus-on-fill: #f4f4f5;
+  --button-success-bg: #1f7a43;
+  --split-divider: rgba(255, 255, 255, 0.3);
   --danger-fill: #dc2626;
   --danger-fill-hover: #e02c2c;
   --pill-red-ink: #ffaaaa;
@@ -703,7 +712,7 @@
   --shadow-float: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3);
   --shadow-lift: 0 2px 4px 0 rgba(0, 0, 0, 0.4), 0 12px 28px 0 rgba(0, 0, 0, 0.45), 0 28px 56px 0 rgba(0, 0, 0, 0.35);
   --shadow-control: 0 1px 2px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
-  --shadow-primary: 0 1px 2px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  --shadow-primary: inset 0 0 0 1px rgba(0, 0, 0, 0.32), 0 1px 1px 0 rgba(0, 0, 0, 0.4);
   --shadow-work-panel: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
   --shadow-float-edge: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px 0 rgba(0, 0, 0, 0.4), 0 20px 48px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.125), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
   --shadow-raised-edge: 0 1px 2px 0 rgba(0, 0, 0, 0.35), 0 4px 12px 0 rgba(0, 0, 0, 0.3), 0 12px 28px 0 rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.095);
@@ -941,6 +950,11 @@
   --duration-reveal-delay-scope: 120ms;
   --duration-reveal-delay-area: 260ms;
   --duration-reveal-delay-end: 820ms;
+  --duration-morph-out: 90ms;
+  --duration-morph-delay: 40ms;
+  --duration-morph-in: 180ms;
+  --duration-draw: 260ms;
+  --duration-spin: 720ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --easing-enter: cubic-bezier(0, 0, 0, 1);
   --easing-exit: cubic-bezier(0.3, 0, 1, 1);
@@ -1186,5 +1200,10 @@
     --duration-reveal-delay-scope: 0ms;
     --duration-reveal-delay-area: 0ms;
     --duration-reveal-delay-end: 0ms;
+    --duration-morph-out: 0ms;
+    --duration-morph-delay: 0ms;
+    --duration-morph-in: 0ms;
+    --duration-draw: 0ms;
+    --duration-spin: 0ms;
   }
 }

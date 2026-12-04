@@ -58,8 +58,11 @@ const MAX_DURATION_MS = 300;
  * confetti fits.
  */
 const CELEBRATION_TOKEN = 'duration-celebrate';
-/** A loop that shows something is still on its way (a skeleton's shimmer): slow on purpose, and still under reduced motion. */
-const LOOP_TOKEN = 'duration-shimmer';
+/**
+ * The loops that show something is still on its way: a skeleton's shimmer and an action button's waiting ring (buttons v1).
+ * Slow on purpose; 0ms under reduced motion like every length but the calm fade, so the ring stands still and its words say it.
+ */
+const LOOP_TOKENS: ReadonlySet<string> = new Set(['duration-shimmer', 'duration-spin']);
 const MAX_LOOP_MS = 2000;
 const isCelebration = (name: string): boolean =>
   name === CELEBRATION_TOKEN || name.startsWith(`${CELEBRATION_TOKEN}-`);
@@ -373,7 +376,7 @@ export const parseTokens = (raw: unknown): Parsed => {
     if (match === null) return `"${value}" is not a whole number of ms`;
     const limit = isCelebration(token.name)
       ? MAX_CELEBRATION_MS
-      : token.name === LOOP_TOKEN
+      : LOOP_TOKENS.has(token.name)
         ? MAX_LOOP_MS
         : token.name.startsWith(REVEAL_FAMILY)
           ? MAX_REVEAL_MS

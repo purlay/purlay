@@ -158,6 +158,10 @@
   --border-color-primary-hover: var(--primary-hover);
   --background-color-primary-press: var(--primary-press);
   --border-color-primary-press: var(--primary-press);
+  --color-focus-on-fill: var(--focus-on-fill);
+  --background-color-button-success-bg: var(--button-success-bg);
+  --border-color-button-success-bg: var(--button-success-bg);
+  --color-split-divider: var(--split-divider);
   --background-color-danger-fill: var(--danger-fill);
   --border-color-danger-fill: var(--danger-fill);
   --background-color-danger-fill-hover: var(--danger-fill-hover);
@@ -380,6 +384,11 @@
   --transition-duration-reveal-delay-scope: var(--duration-reveal-delay-scope);
   --transition-duration-reveal-delay-area: var(--duration-reveal-delay-area);
   --transition-duration-reveal-delay-end: var(--duration-reveal-delay-end);
+  --transition-duration-morph-out: var(--duration-morph-out);
+  --transition-duration-morph-delay: var(--duration-morph-delay);
+  --transition-duration-morph-in: var(--duration-morph-in);
+  --transition-duration-draw: var(--duration-draw);
+  --transition-duration-spin: var(--duration-spin);
   --ease-standard: var(--easing-standard);
   --ease-enter: var(--easing-enter);
   --ease-exit: var(--easing-exit);

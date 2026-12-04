@@ -201,6 +201,24 @@ export const PAIRS: readonly Pair[] = [
     'white words on a primary or a destructive button, at rest, hovered and pressed, and on the rail’s count',
   ),
   ...cross(
+    ['on-accent'],
+    ['button-success-bg'],
+    TEXT,
+    'white words on an action button that has just done its work (“Added”), in every theme',
+  ),
+  ...cross(
+    ['focus-on-fill'],
+    ['primary', 'button-success-bg', 'danger-fill'],
+    BOUNDARY,
+    'the keyboard focus ring on a filled button, against its own fill at rest, when it turns green, and on a destructive one',
+  ),
+  ...cross(
+    ['focus-on-fill'],
+    WORK,
+    BOUNDARY,
+    'the keyboard focus ring on a filled button, against the page around it',
+  ),
+  ...cross(
     ['toast-ink', 'toast-ink-muted', 'toast-action'],
     ['toast-bg'],
     TEXT,
@@ -396,6 +414,8 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'work-nav-selected': 'a background; it is the `background` of the pairs above',
   'progress-track':
     'decorative: a bar’s empty part; the percentage or the count is said in words beside it',
+  'split-divider':
+    'decorative: the line between a split button’s two parts; each part is a button with its own name and its own focus ring',
   'primary-disabled-bg':
     'a disabled control’s fill, the primary’s half tone; WCAG asks no contrast of an inactive control (1.4.3)',
   'primary-disabled-ink':

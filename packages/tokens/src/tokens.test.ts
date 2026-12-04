@@ -155,6 +155,18 @@ describe('the validator refuses', () => {
     expect(problemsOf(layout)).toEqual([]);
   });
 
+  test('the two loops (a shimmer, an action button’s waiting ring) may turn for up to two seconds, and no other motion may', () => {
+    const ring = copy();
+    damage(ring, 'duration', 'duration-spin', { value: '2000ms' });
+    expect(problemsOf(ring)).toEqual([]);
+    const slower = copy();
+    damage(slower, 'duration', 'duration-spin', { value: '2100ms' });
+    expect(problemsOf(slower).join('\n')).toContain('longer than the 2000ms');
+    const morph = copy();
+    damage(morph, 'duration', 'duration-morph-in', { value: '720ms' });
+    expect(problemsOf(morph).join('\n')).toContain('longer than the 300ms');
+  });
+
   test('a spring is a CSS linear() curve: its points numbers, its stops in order within the curve', () => {
     const spring = copy();
     damage(spring, 'easing', 'easing-spring', {

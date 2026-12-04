@@ -230,6 +230,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.review.becameLate': 'gecikmeye düştü',
   'projects.dashboard.review.becameRisk': 'riske girdi',
   'projects.dashboard.review.finLate': { other: '{count} geç' },
+  'projects.dashboard.review.projectsFin': { other: 'proje bitti' },
   'projects.dashboard.chg.fewer': 'Daha az göster',
   'projects.dashboard.burn.title': 'Biten işler ve kapsam',
   'projects.dashboard.burn.sub': { other: 'Son {count} hafta, her {day}' },

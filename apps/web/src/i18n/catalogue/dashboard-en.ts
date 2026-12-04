@@ -249,6 +249,8 @@ export const dashboardEn = {
   'projects.dashboard.review.becameLate': 'became late',
   'projects.dashboard.review.becameRisk': 'became at risk',
   'projects.dashboard.review.finLate': { other: '{count} late' },
+  // Projects, beside the items finished: a bare "finished" read as the items' (r5 PM 5).
+  'projects.dashboard.review.projectsFin': { one: 'project finished', other: 'projects finished' },
   'projects.dashboard.chg.fewer': 'Show fewer',
   'projects.dashboard.burn.title': 'Items done against scope',
   'projects.dashboard.burn.sub': { other: 'Last {count} weeks, every {day}' },

@@ -1566,7 +1566,8 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
       }),
     );
     const summary = part(view, '[data-d="wr-sum"]');
-    expect(summary.textContent).toContain('0finished');
+    // Projects, said so beside the items finished (r5 PM 5).
+    expect(summary.textContent).toContain('0projects finished');
     expect(summary.textContent).not.toMatch(/late,|\d+ late/);
   });
 

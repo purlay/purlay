@@ -83,6 +83,7 @@ export const colorTokens = [
   'brand-google-yellow',
   'brand-google-red',
   'surface-well',
+  'surface-raised-2',
   'progress-track',
   'field',
   'table-selected-hover',

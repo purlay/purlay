@@ -74,6 +74,7 @@ const WORK = [
   'table-selected-hover',
   'field',
   'surface-well',
+  'surface-raised-2',
   'accent-soft',
   'button-hover',
 ] as const;

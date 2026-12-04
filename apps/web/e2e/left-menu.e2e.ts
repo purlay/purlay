@@ -451,9 +451,8 @@ test.describe('the left menu on a phone', () => {
       );
       expect(ring?.style, `${stop}: its ring`).toBe('solid');
       expect(ring?.width, `${stop}: its width`).toBe('2px');
-      expect(Number.parseFloat(ring?.offset ?? '1'), `${stop}: never outside`).toBeLessThanOrEqual(
-        0,
-      );
+      // Everything in the drawer is the packed navigation (the rail, the sidebar): the ring is drawn 2px inward, exactly.
+      expect(ring?.offset, `${stop}: drawn inward`).toBe('-2px');
       expect(ring?.inside, `${stop}: whole`).toBe(true);
     }
     await page.keyboard.press('Escape');

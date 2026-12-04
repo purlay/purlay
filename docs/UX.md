@@ -101,9 +101,11 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   levels. Projects' root level: Overview, No project with its count, the projects in use (a fold, `+` New project), the
   archived ones (folded, with their count). Choosing a project opens **its level**: "‹ Projects" (the crumb's word), the
   project's header (its health mark, name on two lines at most, key, state and one fact), which opens a **switcher** (a find
-  over every project, Turkish-aware, the same page kept), a hairline, then its pages, **List** and **Board** (`?view=board`);
-  a page appears in the release that builds it, never as "soon". Back is a peek: the projects show again with the open one
-  marked and the page kept. Each level is **one Tab stop**: ↑ ↓ walk, Home and End jump, → opens a project or unfolds, ←
+  over every project, Turkish-aware, the same page kept, that opens with the current project checked and active), a
+  hairline, then its pages, **List** and **Board** (`?view=board`); a page appears in the release that builds it, never as
+  "soon". Back is a peek: the projects show again with the open one marked and the page kept; they come in from the left as
+  a drill-in's pages come in from the right, 120 ms after the press, once the project's level has all but gone, so the two
+  levels' words are never drawn over each other (the header's sink toward its row, in the prototype's Back, is not built). Each level is **one Tab stop**: ↑ ↓ walk, Home and End jump, → opens a project or unfolds, ←
   folds or goes back; no type-ahead. On a wide window the sidebar's pages own List and Board and the project's head shows no
   view switch; below the narrow line, and while the sidebar is hidden, the head shows a compact one instead, so the two are
   never drawn together. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open module's door or
@@ -233,7 +235,12 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
     for this device — then the same notice reaches the device (D-126). Without push, the inbox has it
     all when they come back.
 
-**Below 900px** the rail and the sidebar become one overlay and the channel fills the window. An
+**Below 900px** the rail and the sidebar become one overlay and the channel fills the window. It opens with focus on the
+sidebar's first stop, the workspace's name (a screen that sends focus somewhere in it sends it there), with no tip open over
+it; a screen reader hears what the column holds — chat's lists, or a module's own column (Projects') and the core's places.
+Every control in it is a finger wide (44px): the account's 32px face sits in the middle of a 44px button. Choosing a page
+closes it at once; choosing a project, from its row or from the switcher, shows the project's level first and closes the
+overlay about 300 ms later (left menu v1 §6). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
 back; what it covers is hidden from a screen reader and from Tab until it closes.
 Purlay is not a mobile product in Phase 1 (`PRD.md` §4), but it must not be broken on a narrow
@@ -1127,7 +1134,9 @@ Focus is **always visible** — a 2px ring, never `outline: none`. This is a key
 product; an invisible focus ring is a broken product, not a style choice. (`PRD.md` §5) The ring is the
 `focus-ring` colour from its first frame, in both themes: the colour is set on every element, so switching the
 ring on changes only its style and width and never fades it in from the text's own colour
-(`apps/web/e2e/focus.e2e.ts` holds it).
+(`apps/web/e2e/focus.e2e.ts` holds it). A **tip** opens on keyboard focus and on the pointer's hover, never on focus the
+keyboard did not bring — a screen placing it, a touch (`:focus-visible` tells them apart): a tip opened then stayed over the
+content beside it and named a key on a phone.
 
 **Projects' focus** (owner, 2026-12-01), set once in `apps/web/src/index.css` for everything under `work-type` (the
 Projects screens, the item panel, their dialogs, menus and toasts, the rail and the left menu), never by a component:
@@ -1137,6 +1146,8 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
   `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
   Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, and
   everything in the packed navigation columns — draws it 2px inward, where outside it would land on a neighbour or be cut.
+  The tests hold the exact value per kind, 0 or −2px, never merely "not outside" (`left-menu.e2e.ts`: every stop in the phone
+  drawer is −2px).
 - **Room for the ring** (owner, 2026-12-03): the ring stays on the control and is never moved inward to escape a box that
   clips. A control the keyboard scrolls into view stops 8px short of its scroller's top or bottom (`scroll-margin-block`: the
   page, a dialog's body); a box that clips while not scrolled — a sideways row of chips, a line clipped for its ellipsis —

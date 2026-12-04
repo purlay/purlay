@@ -9,8 +9,14 @@ import { WorkGlyph } from './work-glyph';
 
 export const fieldLabelClasses = 'mt-5 mb-2 block text-control font-medium text-ink';
 
-export const fieldClasses =
-  'h-input w-full rounded-lg border-hairline border-table-border bg-field px-3 text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot';
+/** How a field looks at any size: its fill, its edge and how they answer the pointer, the focus and a wrong value. */
+const FIELD_LOOK =
+  'w-full border-hairline border-table-border bg-field text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot';
+
+export const fieldClasses = cn('h-input rounded-lg px-3', FIELD_LOOK);
+
+/** A small dialog's field (addendum Q6): as tall as the dialog's primary, 36, its corners a control's. */
+export const compactFieldClasses = cn('h-primary rounded-md px-2-5', FIELD_LOOK);
 
 /** What is wrong with a field, under it: an alert glyph and the words, in red. */
 export const FieldError = ({

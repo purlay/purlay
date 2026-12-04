@@ -1,13 +1,25 @@
 /**
- * New item from anywhere in Projects (design §6.34, G1.4): the sidebar head's button and C open the current stage's add line
- * on a project's screen and No project's elsewhere; an item made there is said, with Open, and shown where it landed; a guest is
- * offered neither.
+ * New item from anywhere in Projects (design §6.34, G1.4, addendum Q6): the sidebar head's button and C open the current stage's
+ * add line on a project's screen and the New item dialog on the Overview; an item made is said, with Open; a guest is offered
+ * neither.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
-import { clearToasts, leave, open, settle, tallViewports } from './testing/project-world';
+import { expectFocusOn } from '../../testing/focus';
+import {
+  PROJECT,
+  PROJECT_ID,
+  TASK,
+  clearToasts,
+  id,
+  leave,
+  open,
+  settle,
+  tallViewports,
+  type World,
+} from './testing/project-world';
 
 installDom();
 tallViewports();
@@ -42,23 +54,62 @@ describe('New item', () => {
     await leave(world);
   });
 
-  test('C on the Overview opens No project with its add line', async () => {
-    const world = await open();
+  /** The Overview, reached from a project's level as a person would, its heading drawn (its screen is a lazy one). */
+  const toOverview = async (world: World): Promise<void> => {
     const sidebar = await world.view.findByRole('complementary', { name: 'Workspace' });
-    // A project's address opens its own level (left menu v1): the Overview is a step back, on the projects' level.
     await person().click(within(sidebar).getByRole('button', { name: 'Back to all projects' }));
     await person().click(within(sidebar).getByRole('link', { name: 'Overview' }));
-    expect(world.here()).toBe('/w/acme/projects');
-    // C belongs to the Overview once it is drawn: its route's screen is a lazy one, which a loaded machine draws after the
-    // address has changed, so the key waits for the Overview's heading rather than for a count of turns.
     await world.view.findByRole('heading', { level: 1, name: 'Overview' });
     act(() => {
       (document.activeElement as HTMLElement | null)?.blur();
     });
+  };
+
+  test('C on the Overview opens the New item dialog there: Title, Project (No project), Type; Enter makes it in no project', async () => {
+    const world = await open();
+    await toOverview(world);
     await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    // The person stays where they were (addendum Q6): no jump to No project's add line.
+    expect(world.here()).toBe('/w/acme/projects?new=item');
+    expectFocusOn(within(dialog).getByRole('textbox', { name: 'Title' }));
+    expect(within(dialog).getByRole('button', { name: 'Project: No project' })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Type: Item' })).toBeDefined();
+    await person().keyboard('Tabela ölçüleri{Enter}');
     await settle();
-    // No project, its add line asked for (`?new=item`, which it lets go once it has drawn it).
-    expect(world.here()).toMatch(/^\/w\/acme\/projects\/none(\?new=item)?$/);
+    expect(world.created.at(-1)).toEqual({ title: 'Tabela ölçüleri' });
+    expect(await world.view.findByText('“Tabela ölçüleri” added')).toBeDefined();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    expect(world.here()).toBe('/w/acme/projects');
+    await leave(world);
+  });
+
+  test('in a chosen project its first type of work goes into the current stage; ⌘/Ctrl Enter makes it and keeps the dialog open', async () => {
+    const world = await open();
+    await toOverview(world);
+    await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    expect(await within(dialog).findByRole('button', { name: 'Type: Task' })).toBeDefined();
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('Kapı ölçüsü{Control>}{Enter}{/Control}');
+    await settle();
+    expect(world.created.at(-1)).toEqual({
+      title: 'Kapı ölçüsü',
+      projectId: PROJECT_ID,
+      typeId: TASK,
+      parentId: id(2),
+    });
+    expect(await world.view.findByText('IZM-41 added')).toBeDefined();
+    // Still open, emptied for the next one, the focus in its title.
+    const title = within(dialog).getByRole('textbox', { name: 'Title' });
+    expect((title as HTMLInputElement).value).toBe('');
+    expectFocusOn(title);
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    expect(world.here()).toBe('/w/acme/projects');
     await leave(world);
   });
 

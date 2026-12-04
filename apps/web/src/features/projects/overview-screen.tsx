@@ -5,7 +5,7 @@
  * the overview against the viewer's own day, with one set of filters, under one head and one filter bar that hold still
  * (spec v1.7 §6): the table is drawn in the dashboard's place. With no project in use, the overview's empty state.
  */
-import { useNewItemKey } from './new-item';
+import { asksNewItem, useNewItemKey, withoutNewItem } from './new-item';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,6 +51,7 @@ import { DashboardLoading } from './dashboard/skeleton';
 
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
+const NewItemDialog = lazy(() => import('./new-item-dialog'));
 // Their own chunks: only the Overview with projects in use asks for them. Preloadable (D-369): the view not shown is fetched
 // once the page is idle and then drawn directly, so the switch never waits on a chunk or a Suspense boundary.
 const tableView = preloadable(() => import('./overview-table'));
@@ -119,9 +120,9 @@ const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element
 
 export const OverviewScreen = (): React.JSX.Element => {
   const { t, format } = useI18n();
-  // C makes an item here too, in No project's add line (G1.4).
+  // C makes an item here too, in the New item dialog (G1.4, addendum Q6).
   useNewItemKey();
-  const { search, navigate } = useRoute();
+  const { pathname, search, navigate } = useRoute();
   const { workspace } = useWorkspace();
   const opened = projectInSearch(search);
   const openedItem = itemInSearch(search);
@@ -531,6 +532,15 @@ export const OverviewScreen = (): React.JSX.Element => {
         </div>
       </div>
       {body}
+      {canEdit && asksNewItem(search) ? (
+        <Suspense fallback={null}>
+          <NewItemDialog
+            onClose={() => {
+              navigate(withoutNewItem(pathname, search), { replace: true });
+            }}
+          />
+        </Suspense>
+      ) : null}
     </WorkPage>
   );
 };

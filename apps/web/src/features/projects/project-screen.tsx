@@ -100,6 +100,7 @@ import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
 import { filterAddress, filterIn, knownFilter } from './views/more-filters';
 import type { FilterChoices } from './views/more-filters-panel';
+import { NEW_PARAM, asksNewItem } from './new-item';
 import {
   ONLY_PARAM,
   PROJECT_VIEWS,
@@ -140,8 +141,6 @@ const idsOf = (
   people: readonly { readonly id: string }[] | undefined,
 ): ReadonlySet<string> | null =>
   people === undefined ? null : new Set(people.map((person) => person.id));
-/** `?new=item`: open the add row (the palette's New item). */
-const NEW_PARAM = 'new';
 
 /** How long a note stays beside a row: long enough to read twice, not so long that it is stale. */
 const NOTE_MS = 10_000;
@@ -813,7 +812,7 @@ const WorkScreen = ({
   // The tab names the project (QC m3e minor 11), not only the workspace.
   useTabPlace(shape?.name ?? null);
   // The palette's New item lands here with `?new=item`: the add row opens, and the address forgets it (Back does not reopen it).
-  const asked = new URLSearchParams(search).get(NEW_PARAM) === 'item';
+  const asked = asksNewItem(search);
   const firstType = taskType ?? addTypes[0];
   useEffect(() => {
     if (!asked || shape === undefined) return;

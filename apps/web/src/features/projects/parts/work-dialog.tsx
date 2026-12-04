@@ -13,6 +13,10 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { InWorkDialog, WorkButton, WorkIconButton } from './work-button';
 import type { WorkGlyphName } from './work-glyph';
 
+/** The scrim the Projects dialogs stand on: the work area dimmed, the sidebar left as it is; a sheet from the bottom on a phone. */
+export const workDialogOverlayClasses =
+  'work-type work-surface fixed inset-0 z-palette grid place-items-center overflow-hidden bg-work-scrim p-6 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out narrow:left-84 max-phone:place-items-end max-phone:p-0';
+
 interface WorkDialogProps {
   readonly onClose: () => void;
   readonly title: string;
@@ -47,7 +51,7 @@ export const WorkDialog = ({
     >
       <RadixDialog.Portal>
         <InWorkDialog.Provider value>
-          <RadixDialog.Overlay className="work-type work-surface fixed inset-0 z-palette grid place-items-center overflow-hidden bg-work-scrim p-6 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out narrow:left-84 max-phone:place-items-end max-phone:p-0">
+          <RadixDialog.Overlay className={workDialogOverlayClasses}>
             <RadixDialog.Content
               className={cn(
                 'relative flex max-h-full w-full flex-col overflow-y-auto rounded-3xl bg-table-surface text-ink shadow-float-edge outline-none animate-work-dialog-in max-phone:max-h-23/25 max-phone:rounded-b-none',

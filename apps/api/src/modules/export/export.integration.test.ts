@@ -864,6 +864,7 @@ describe('integration: the shape of an export', () => {
 // and glyph: the team's own words of its work, exported whole as the rest.
 // Design §6.28 adds an item's rank, its place among its siblings in the manual order the team set.
 // D-375 (projects/0020) adds a recorded line's item number and title, as the item was called, so a deleted item is still named.
+// D-375 (0139, amended) adds the workspace's time zone, its own setting as its retention is.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -913,6 +914,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'slug',
           'storage_quota_bytes',
           'storage_used_bytes',
+          'time_zone',
           'updated_at',
         ],
       },
@@ -1311,6 +1313,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'slug',
           'storage_quota_bytes',
           'storage_used_bytes',
+          'time_zone',
           'updated_at',
         ],
       },

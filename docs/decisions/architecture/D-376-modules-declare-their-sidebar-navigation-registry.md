@@ -1,4 +1,4 @@
-# D-376. Modules declare their sidebar in the navigation registry, and the shell draws every level — builds on D-250, D-364
+# D-376. Modules declare their sidebar in the navigation registry, and the shell draws every level — amends D-250, D-364
 
 **Decided (the owner, 2026-12-04).** The approved left menu (left menu v1, 2026-12-03, all twelve recommendations) gives a
 selected project a sidebar level of its own: "‹ Projects", the project's header, which switches project, then the project's

@@ -19,6 +19,7 @@ import { useArchivedProjects, useOverviewFailure, useProjectOverview } from './o
 import { HealthGlyph, type HealthShape } from './parts/pill';
 import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { projectSnapshotQuery } from './project-store';
+import { projectViewsQuery } from './views/saved-views-query';
 import { projectQuery } from './project-work';
 import { useNewItem } from './new-item';
 import { WorkGlyph } from './parts/work-glyph';
@@ -99,6 +100,8 @@ const ProjectsNavSource: NavSource = ({ open, onData }) => {
       // A read ahead that fails is the screen's to say, when it is opened and asks again.
       client.query(projectQuery(api, workspace.id, id)).catch(() => undefined);
       client.query(projectSnapshotQuery(api, workspace.id, id)).catch(() => undefined);
+      // Its views too: a project opened with no view asked for waits on them for its default.
+      client.query(projectViewsQuery(api, workspace.id, id)).catch(() => undefined);
     },
     [client, api, workspace.id],
   );

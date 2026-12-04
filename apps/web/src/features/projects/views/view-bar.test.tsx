@@ -308,4 +308,140 @@ describe('the views bar (G1.V)', () => {
     expect(asked).toBeGreaterThan(before);
     await leave(world);
   });
+
+  test('F2 renames a view in its tab: an empty or taken name stays open and is said; Enter keeps a free one', async () => {
+    const renames: UpdateSavedViewRequest[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE, view(3, { name: 'Taken' })])),
+        updateSavedView: (_w, _p, _v, input) => {
+          renames.push(input);
+          return Promise.resolve({ ...MINE, name: input.name ?? MINE.name });
+        },
+      },
+    });
+    act(() => {
+      barOf(world).querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    });
+    await person().keyboard('{F2}');
+    const field = within(barOf(world)).getByRole('textbox', { name: 'Rename' });
+    await person().clear(field);
+    await person().type(field, 'taken{Enter}');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(within(barOf(world)).getByText('You already have a view with this name')).toBeDefined();
+    await person().clear(field);
+    await person().type(field, 'Geciken{Enter}');
+    await settle();
+    expect(renames).toEqual([{ name: 'Geciken', expectedUpdatedAt: MINE.updatedAt }]);
+    await leave(world);
+  });
+
+  test('Duplicate makes a personal copy, opens it and puts it in rename', async () => {
+    const copies: { readonly from: string; readonly id: string; readonly name: string }[] = [];
+    const world = await open({
+      path: `?view=${DUE_SOON.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([DUE_SOON])),
+        duplicateSavedView: (_w, _p, from, input) => {
+          copies.push({ from, id: input.id, name: input.name });
+          return Promise.resolve(view(7, { id: input.id, name: input.name }));
+        },
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Due soon: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Duplicate' }));
+    await settle();
+    expect(copies).toMatchObject([{ from: DUE_SOON.id, name: 'Due soon copy' }]);
+    expect(world.here()).toContain(`view=${copies[0]?.id ?? '?'}`);
+    expect(within(barOf(world)).getByRole('textbox', { name: 'Rename' })).toBeDefined();
+    await leave(world);
+  });
+
+  test('its maker shares a view, sets it as their default and moves it; the bar shows what the server answered', async () => {
+    const asked: string[] = [];
+    const second = view(4, { name: 'Second' });
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE, second])),
+        shareSavedView: (_w, _p, viewId, shared) => {
+          asked.push(`share ${viewId} ${String(shared)}`);
+          return Promise.resolve(answer([{ ...MINE, visibility: 'shared' }, second]));
+        },
+        putViewDefault: (_w, _p, input) => {
+          asked.push(`default ${JSON.stringify(input)}`);
+          return Promise.resolve(
+            answer([MINE, second], { project: null, mine: { viewId: MINE.id } }),
+          );
+        },
+        reorderSavedViews: (_w, _p, input) => {
+          asked.push(`order ${input.visibility} ${input.ids.join(',')}`);
+          return Promise.resolve(answer([second, MINE]));
+        },
+      },
+    });
+    const options = (): HTMLElement =>
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' });
+    await person().click(options());
+    await person().click(world.view.getByRole('menuitemcheckbox', { name: 'Set as my default' }));
+    await settle();
+    await person().click(options());
+    expect(
+      world.view
+        .getByRole('menuitemcheckbox', { name: 'Set as my default' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
+    await settle();
+    expect(tabsOf(world).slice(2)).toEqual(['Second', 'Benim işlerim']);
+    await person().click(options());
+    await person().click(world.view.getByRole('menuitem', { name: 'Share with the project' }));
+    await settle();
+    expect(asked).toEqual([
+      `default {"scope":"me","viewId":"${MINE.id}"}`,
+      `order personal ${second.id},${MINE.id}`,
+      `share ${MINE.id} true`,
+    ]);
+    expect(tabsOf(world).slice(2)).toEqual(['Benim işlerim, shared', 'Second']);
+    await leave(world);
+  });
+
+  test('a default set while the project is open does not move the view on screen', async () => {
+    const world = await open({
+      over: {
+        projectViews: () => Promise.resolve(answer([])),
+        putViewDefault: () =>
+          Promise.resolve(answer([], { project: null, mine: { kind: 'board' } })),
+      },
+    });
+    act(() => {
+      within(barOf(world)).getByRole('link', { name: 'Board' }).focus();
+    });
+    await person().keyboard('{Shift>}{F10}{/Shift}');
+    const menu = await world.view.findByRole('menu', { name: 'Board: view options' });
+    expect(within(menu).getByText('Standard view')).toBeDefined();
+    await person().click(within(menu).getByRole('menuitemcheckbox', { name: 'Set as my default' }));
+    await settle();
+    expect(currentOf(world)).toBe('List');
+    await leave(world);
+  });
+
+  test('the first-use hint stands beside + the first time a view is changed; Got it keeps it away', async () => {
+    window.localStorage.removeItem('purlay.projects.viewsHintSeen');
+    const reading = await open();
+    expect(reading.view.queryByText('Make a view of your own')).toBeNull();
+    await leave(reading);
+    const first = await open({ path: '?sort=due' });
+    await first.view.findByText('Make a view of your own');
+    await person().click(first.view.getByRole('button', { name: 'Got it' }));
+    await settle();
+    expect(first.view.queryByText('Make a view of your own')).toBeNull();
+    await leave(first);
+    const again = await open({ path: '?sort=due' });
+    expect(again.view.queryByText('Make a view of your own')).toBeNull();
+    await leave(again);
+  });
 });

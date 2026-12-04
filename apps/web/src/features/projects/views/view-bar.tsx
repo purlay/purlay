@@ -22,7 +22,7 @@ import { cn } from '../../../ui/cn';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
-import { WorkButton } from '../parts/work-button';
+import { WorkButton, workButtonClasses } from '../parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuItem, WorkMenuLabel, workMenuContentClasses } from '../parts/work-menu';
 import { fitBar, type BarFit, type BarMeasures } from './view-fit';
@@ -443,7 +443,7 @@ export const ViewBar = memo(function ViewBar({
     if (menuFor !== tab.id) return wrapped;
     // Another view's menu, asked for from the keyboard or a right-click: drawn from its tab.
     return (
-      <span key={tab.id} className="relative contents">
+      <span key={tab.id} className="relative inline-flex shrink-0">
         {wrapped}
         <TabMenu
           open
@@ -451,7 +451,14 @@ export const ViewBar = memo(function ViewBar({
             if (!open) setMenuFor(null);
           }}
           label={t('projects.views.options', { name: tab.label })}
-          trigger={<span aria-hidden="true" className="absolute bottom-0 left-0 size-0" />}
+          // Where the menu is drawn from, and the name it takes (the menu is labelled by its trigger).
+          trigger={
+            <span
+              aria-hidden="true"
+              aria-label={t('projects.views.options', { name: tab.label })}
+              className="absolute bottom-0 left-0 size-0"
+            />
+          }
           onClosed={() => {
             focusTab(tab.id);
           }}
@@ -462,15 +469,11 @@ export const ViewBar = memo(function ViewBar({
     );
   };
 
-  const moreButton = (count: number, measuring = false): React.JSX.Element => (
-    <button
-      type="button"
-      {...(measuring ? { 'data-measure': 'more', tabIndex: -1 } : { [ROVE]: '', tabIndex: -1 })}
-      className={SMALL}
-    >
+  const moreWords = (count: number): React.JSX.Element => (
+    <>
       {t('projects.views.more', { count })}
       <WorkGlyph name="chevron" size="sm" className="text-ink-tertiary" />
-    </button>
+    </>
   );
 
   const parts: readonly { readonly part: BarPart; readonly label: string }[] = [
@@ -507,7 +510,15 @@ export const ViewBar = memo(function ViewBar({
         {savedTabs.map(renderTab)}
       </div>
       {hidden.length === 0 ? null : (
-        <WorkMenu align="end" label={t('projects.views.label')} trigger={moreButton(hidden.length)}>
+        <WorkMenu
+          align="end"
+          label={t('projects.views.label')}
+          trigger={
+            <button type="button" {...{ [ROVE]: '' }} tabIndex={-1} className={SMALL}>
+              {moreWords(hidden.length)}
+            </button>
+          }
+        >
           {parts.map(({ part, label }) => {
             const inPart = hidden.filter((tab) => tab.part === part);
             if (inPart.length === 0) return null;
@@ -532,29 +543,35 @@ export const ViewBar = memo(function ViewBar({
         </WorkMenu>
       )}
       {canAdd ? (
-        <Popover.Root
-          open={adding !== null}
-          onOpenChange={(open) => {
-            onAdding(open ? 'add' : null);
-          }}
-        >
-          <Tooltip look="slip" side="bottom" content={t('projects.views.add')}>
-            <Popover.Trigger asChild>
-              <button
-                type="button"
-                {...{ [ROVE]: '' }}
-                tabIndex={-1}
-                aria-label={t('projects.views.add')}
-                aria-haspopup="dialog"
-                onClick={() => hint?.onDismiss()}
-                className={cn(SMALL, 'w-7 justify-center px-0 max-phone:size-9')}
+        <Popover.Root open={hint !== null && adding === null}>
+          <Popover.Anchor asChild>
+            <span className="mb-1 inline-flex shrink-0 self-end">
+              <Popover.Root
+                open={adding !== null}
+                onOpenChange={(open) => {
+                  onAdding(open ? 'add' : null);
+                }}
               >
-                <WorkGlyph name="plus" size="md" className="text-ink-tertiary" />
-              </button>
-            </Popover.Trigger>
-          </Tooltip>
-          {adding === null ? null : newView(adding)}
-          {hint !== null && adding === null ? <FirstUseHint onDismiss={hint.onDismiss} /> : null}
+                <Tooltip look="slip" side="bottom" content={t('projects.views.add')}>
+                  <Popover.Trigger asChild>
+                    <button
+                      type="button"
+                      {...{ [ROVE]: '' }}
+                      tabIndex={-1}
+                      aria-label={t('projects.views.add')}
+                      aria-haspopup="dialog"
+                      onClick={() => hint?.onDismiss()}
+                      className={cn(SMALL, 'mb-0 w-7 justify-center px-0 max-phone:size-9')}
+                    >
+                      <WorkGlyph name="plus" size="md" className="text-ink-tertiary" />
+                    </button>
+                  </Popover.Trigger>
+                </Tooltip>
+                {adding === null ? null : newView(adding)}
+              </Popover.Root>
+            </span>
+          </Popover.Anchor>
+          {hint === null ? null : <FirstUseHint onDismiss={hint.onDismiss} />}
         </Popover.Root>
       ) : null}
       {saved === 'failed' ? (
@@ -599,12 +616,14 @@ export const ViewBar = memo(function ViewBar({
         ))}
         <span data-measure="option" className="mr-1 -ml-1-5 inline-block size-5-5" />
         <span data-measure="divider" className="mx-1-5 inline-block h-4 w-hair" />
-        {moreButton(moreCount, true)}
+        <span data-measure="more" className={SMALL}>
+          {moreWords(moreCount)}
+        </span>
         <span data-measure="add" className={cn(SMALL, 'w-7 px-0')} />
         {changes === null ? null : (
           <>
-            <ChangedCluster changes={changes} tight={false} measuring="cluster" />
-            <ChangedCluster changes={changes} tight measuring="cluster-tight" />
+            <ClusterRuler changes={changes} tight={false} />
+            <ClusterRuler changes={changes} tight />
           </>
         )}
       </div>
@@ -685,16 +704,63 @@ export const MenuOwner = ({
 );
 
 /** Modified · Reset · Save view (a split button with Save as new view…), or tightened to the dot's word and Reset's icon. */
+/** The cluster's widths for the fit, whole or tightened: the same words and button boxes, nothing that can be pressed. */
+const ClusterRuler = ({
+  changes,
+  tight,
+}: {
+  readonly changes: BarChanges;
+  readonly tight: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const button = (
+    tier: 'ghost' | 'secondary',
+    extra: string,
+    children: React.ReactNode,
+  ): React.JSX.Element => (
+    <span className={cn(workButtonClasses(tier, 'small'), extra)}>{children}</span>
+  );
+  return (
+    <span data-measure={tight ? 'cluster-tight' : 'cluster'} className={CLUSTER}>
+      {tight ? null : <span className={MODIFIED_WORD}>{t('projects.views.modified')}</span>}
+      {button(
+        'ghost',
+        tight ? 'px-1-5' : '',
+        <>
+          <WorkGlyph name="reset" />
+          {tight ? null : t('projects.views.reset')}
+        </>,
+      )}
+      {changes.onSave === undefined ? (
+        changes.onSaveAsNew === undefined ? null : (
+          button('secondary', '', t('projects.views.saveAsNew'))
+        )
+      ) : (
+        <span className="inline-flex">
+          {button('secondary', 'rounded-r-none', t('projects.views.save'))}
+          {changes.onSaveAsNew === undefined
+            ? null
+            : button(
+                'secondary',
+                '-ml-px rounded-l-none px-1-5',
+                <WorkGlyph name="chevron" size="sm" />,
+              )}
+        </span>
+      )}
+    </span>
+  );
+};
+
+const CLUSTER = 'mb-1 ml-2 inline-flex shrink-0 items-center gap-1 self-end';
+const MODIFIED_WORD = 'mr-1 text-control font-normal whitespace-nowrap text-ink-secondary';
+
 export const ChangedCluster = ({
   changes,
   tight,
-  measuring,
   className,
 }: {
   readonly changes: BarChanges;
   readonly tight: boolean;
-  /** Drawn only to be measured: the fit's copy, never pressed. */
-  readonly measuring?: 'cluster' | 'cluster-tight';
   readonly className?: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -712,16 +778,10 @@ export const ChangedCluster = ({
     </WorkButton>
   );
   return (
-    <div
-      {...(measuring === undefined ? {} : { 'data-measure': measuring })}
-      className={cn('mb-1 ml-2 inline-flex shrink-0 items-center gap-1 self-end', className)}
-    >
+    <div className={cn(CLUSTER, className)}>
       {words ? (
         <Tooltip look="slip" side="bottom" content={t('projects.views.modifiedTip')}>
-          <span
-            tabIndex={measuring === undefined ? 0 : -1}
-            className="mr-1 text-control font-normal whitespace-nowrap text-ink-secondary"
-          >
+          <span tabIndex={0} className={MODIFIED_WORD}>
             {t('projects.views.modified')}
           </span>
         </Tooltip>
@@ -852,6 +912,9 @@ const FirstUseHint = ({ onDismiss }: { readonly onDismiss: () => void }): React.
   return (
     <Popover.Portal>
       <Popover.Content
+        // A note beside "+", not a dialog: it takes no focus and asks nothing.
+        role="note"
+        aria-label={t('projects.views.hintTitle')}
         side="bottom"
         align="end"
         sideOffset={8}
@@ -964,11 +1027,13 @@ const useTabDrag = ({
           swallow.current = false;
         }, 0);
         if (cancelled || to === from) return;
-        const ids = latest.current.tabs
-          .filter((each) => each.part === tab.part)
+        // The place is the view dropped on, by its id: views of the part in N more keep their places around it.
+        const target = siblings[to]?.dataset['tab'];
+        if (target === undefined) return;
+        const next = latest.current.tabs
+          .filter((each) => each.part === tab.part && each.id !== tab.id)
           .map((each) => each.id);
-        const next = ids.filter((id) => id !== tab.id);
-        next.splice(to, 0, tab.id);
+        next.splice(next.indexOf(target) + (to > from ? 1 : 0), 0, tab.id);
         latest.current.reorder.onReorder(tab.part, next);
       };
       const up = (released: PointerEvent): void => {

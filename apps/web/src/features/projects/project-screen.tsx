@@ -1199,11 +1199,12 @@ const WorkScreen = ({
           {/* The leaving view's still copy, while the new one moves in (`view-motion.ts`); React never fills it. */}
           <div
             ref={motion.layer}
+            data-view-layer=""
             aria-hidden="true"
             inert
             className="pointer-events-none absolute inset-x-0 top-0 z-1"
           />
-          <div ref={motion.content} className="flex min-h-0 flex-1 flex-col">
+          <div ref={motion.content} data-view-content="" className="flex min-h-0 flex-1 flex-col">
             {views.pending ? (
               <ProjectSkeleton />
             ) : snapshot.isError || work === null || allItems === undefined ? (

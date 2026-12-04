@@ -11,7 +11,7 @@
  * - a date field's calendar button, reached from the keyboard, is said by the field's own edge, not by the browser's ring; and
  *   the List's View options, a phone's 40px button, is not drawn at a desk (G0a).
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test, type Newcomer } from './fixtures';
 import {
   addItem,
@@ -1193,5 +1193,189 @@ test.describe('the views bar (G1.V)', () => {
           `${where}: List, Board and the current view at least`,
         ).toBeGreaterThanOrEqual(3);
       }
+  });
+
+  test('a view change slides the line and moves the content, three quick changes leave nothing behind, and reduced motion only fades', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(120_000);
+    const name = uniqueName('Hareket deposu');
+    const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+    const made = await makeProject(api('dogancan'), workspace, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const [first, second] = await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 3);
+    if (first === undefined || second === undefined) throw new Error('no views were made');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
+    // What moves right after a choice: the line's transform, the leaving copy, the arriving content.
+    const moving = (): Promise<{ line: boolean; copies: number; arriving: boolean }> =>
+      page.evaluate(() => {
+        const animated = document.getAnimations().map((each) => {
+          const effect = each.effect as KeyframeEffect | null;
+          return { target: effect?.target ?? null, frames: effect?.getKeyframes() ?? [] };
+        });
+        const line = document.querySelector('[data-view-bar] .view-line');
+        const layer = document.querySelector('[data-view-layer]');
+        const content = document.querySelector('[data-view-content]');
+        return {
+          line: animated.some(
+            (each) => each.target === line && each.frames.some((frame) => 'transform' in frame),
+          ),
+          copies: layer?.childElementCount ?? -1,
+          arriving: animated.some((each) => each.target === content),
+        };
+      });
+    const still = (): Promise<{ copies: number; style: string }> =>
+      page.evaluate(() => ({
+        copies: document.querySelector('[data-view-layer]')?.childElementCount ?? -1,
+        style: document.querySelector('[data-view-content]')?.getAttribute('style') ?? '',
+      }));
+
+    await bar.getByRole('link', { name: 'Board', exact: true }).click();
+    expect(
+      await moving(),
+      'the line slides, the old view leaves as a copy, the new one arrives',
+    ).toEqual({
+      line: true,
+      copies: 1,
+      arriving: true,
+    });
+    await page.waitForTimeout(600);
+    expect(await still(), 'nothing is left once the move is over').toEqual({
+      copies: 0,
+      style: '',
+    });
+
+    // Three choices 60 and 40 ms apart: the last one wins, nothing is left faded or shifted, the line is under it.
+    await bar.locator(`a[data-tab="${first.id}"]`).click();
+    await page.waitForTimeout(60);
+    await bar.locator(`a[data-tab="${second.id}"]`).click();
+    await page.waitForTimeout(40);
+    await bar.getByRole('link', { name: 'List', exact: true }).click();
+    await page.waitForTimeout(600);
+    expect(await still(), 'an interrupted move ends at rest').toEqual({ copies: 0, style: '' });
+    const under = await page.evaluate(() => {
+      const list = document.querySelector<HTMLElement>('[data-view-bar] a[data-tab="list"]');
+      const line = document.querySelector('[data-view-bar] .view-line');
+      const bar = document.querySelector('[data-view-bar]');
+      if (list === null || line === null || bar === null) return null;
+      const box = line.getBoundingClientRect();
+      const tab = list.getBoundingClientRect();
+      return {
+        left: Math.round(box.left - tab.left),
+        width: Math.round(box.width - tab.width),
+        current: list.getAttribute('aria-current'),
+      };
+    });
+    expect(under, 'the line is under the last choice').toEqual({
+      left: 0,
+      width: 0,
+      current: 'page',
+    });
+
+    // Reduced motion: the content fades in place, nothing slides, the line jumps.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await bar.getByRole('link', { name: 'Board', exact: true }).click();
+    const calm = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .map((each) => (each.effect as KeyframeEffect | null)?.getKeyframes() ?? [])
+        .filter((frames) => frames.some((frame) => 'opacity' in frame || 'transform' in frame))
+        .map((frames) =>
+          frames.some(
+            (frame) => typeof frame['transform'] === 'string' && frame['transform'] !== 'none',
+          ),
+        ),
+    );
+    expect(calm.length, 'a fade plays').toBeGreaterThan(0);
+    expect(
+      calm.every((slides) => !slides),
+      'nothing slides',
+    ).toBe(true);
+  });
+
+  test('a view dragged along the bar lands where it is dropped, among its part, and Escape puts it back', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const name = uniqueName('Sürükleme deposu');
+    const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+    const made = await makeProject(api('dogancan'), workspace, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const views = await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 5);
+    const personal = views.slice(2);
+    const [a, , c] = personal;
+    if (a === undefined || c === undefined) throw new Error('no views were made');
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const tab = (id: string): Locator => page.locator(`[data-view-bar] a[data-tab="${id}"]`);
+    const order = async (): Promise<string[]> =>
+      await page
+        .locator('[data-view-bar] a[data-part="personal"]')
+        .evaluateAll((tabs) => tabs.map((each) => each.getAttribute('data-tab') ?? ''));
+    const drag = async (from: string, to: string, cancel: boolean): Promise<void> => {
+      const start = await tab(from).boundingBox();
+      const end = await tab(to).boundingBox();
+      if (start === null || end === null) throw new Error('a tab is not drawn');
+      await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(end.x + end.width - 4, end.y + end.height / 2, { steps: 12 });
+      if (cancel) await page.keyboard.press('Escape');
+      await page.mouse.up();
+    };
+    await drag(a.id, c.id, true);
+    expect(await order(), 'Escape: nothing moved').toEqual(personal.map((each) => each.id));
+    await drag(a.id, c.id, false);
+    const expected = [personal[1]?.id, c.id, a.id];
+    await expect.poll(order).toEqual(expected);
+    // The server holds it: a reload draws the same order, and the drop opened no view.
+    expect(page.url()).not.toContain('view=');
+    await page.reload();
+    await projectReady(page, name);
+    expect(await order()).toEqual(expected);
+  });
+
+  test('a changed view with its menu and the New view form open has nothing for axe, light and dark', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(90_000);
+    const name = uniqueName('Erişim deposu');
+    const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+    const made = await makeProject(api('dogancan'), workspace, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 13);
+    await signIn();
+    await page.goto(`${made.path}?sort=due`);
+    await projectReady(page, name);
+    const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(page, theme);
+      await expectNoAxe();
+      await bar.getByRole('button', { name: 'List: view options' }).click();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await expectNoAxe();
+      await page.keyboard.press('Escape');
+      await bar.getByRole('button', { name: 'Add view' }).click();
+      await expect(page.getByRole('dialog', { name: 'New view' })).toBeVisible();
+      await expectNoAxe();
+      await page.keyboard.press('Escape');
+    }
   });
 });

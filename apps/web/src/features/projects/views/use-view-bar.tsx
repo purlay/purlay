@@ -168,7 +168,15 @@ export const useViewBar = ({
         : 'ready';
   const views = useMemo(() => read?.views ?? [], [read]);
   const asked = new URLSearchParams(search).get(VIEW_PARAM);
-  const opening = openingId(read);
+  // What the project opened on with no view asked for is held while it stays open: setting or clearing a default, or
+  // another person's project default read on the window's return, never moves the view on screen. A held saved view that
+  // is gone is resolved again.
+  const held = useRef<{ readonly projectId: string; readonly id: string } | null>(null);
+  const stillOpens = (id: string): boolean =>
+    isStandardId(id) || views.some((view) => view.id === id);
+  if (read !== undefined && (held.current?.projectId !== projectId || !stillOpens(held.current.id)))
+    held.current = { projectId, id: openingId(read) };
+  const opening = held.current?.projectId === projectId ? held.current.id : openingId(read);
   const savedAsked = asked !== null && ID.test(asked);
   const askedView = savedAsked ? views.find((view) => view.id === asked) : undefined;
   // A saved view, or the default (which may be one), waits for the list rather than drawing List and jumping.
@@ -702,7 +710,10 @@ export const useViewBar = ({
     };
   }, [modified, current, rights, reset, save, mayAdd]);
 
-  const firstUse = mayAdd && !hintSeen && !views.some((view) => view.createdBy === user.id);
+  // The hint comes once, at the moment it answers something: the first time a person with no view of their own changes one,
+  // so it never stands over the controls of somebody only reading the project.
+  const firstUse =
+    mayAdd && modified && !hintSeen && !views.some((view) => view.createdBy === user.id);
   orderRef.current = tabs.map((tab) => tab.id);
   const { refetch } = query;
   // One object while nothing it shows changes: the screen draws again for an item's change, the bar does not (D-369).

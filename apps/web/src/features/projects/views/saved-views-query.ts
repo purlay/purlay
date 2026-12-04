@@ -15,16 +15,29 @@ import type {
   UpdateSavedViewRequest,
 } from '@purlay/types';
 import { keys } from '../../../data/keys';
+import type { ProjectsApi } from '../../../data/endpoints/projects';
 import { useProjectsApi } from '../projects-api';
 import { useWorkspace } from '../../shell/workspace';
 import { readViews, type ViewsRead } from './saved-views';
+
+/** The read of a project's views: what the screen asks for, and what the sidebar asks ahead for a project reached for. */
+export const projectViewsQuery = (
+  api: ProjectsApi,
+  workspaceId: string,
+  projectId: string,
+): {
+  readonly queryKey: ReturnType<typeof keys.projectViews>;
+  readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectViewsReceived>;
+} => ({
+  queryKey: keys.projectViews(workspaceId, projectId),
+  queryFn: ({ signal }) => api.projectViews(workspaceId, projectId, signal),
+});
 
 export const useProjectViews = (projectId: string, enabled: boolean): UseQueryResult<ViewsRead> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   return useQuery({
-    queryKey: keys.projectViews(workspace.id, projectId),
-    queryFn: ({ signal }) => api.projectViews(workspace.id, projectId, signal),
+    ...projectViewsQuery(api, workspace.id, projectId),
     select: readViews,
     enabled,
     // The browser asks with the answer's `ETag`: views nobody changed come back as a `304`.

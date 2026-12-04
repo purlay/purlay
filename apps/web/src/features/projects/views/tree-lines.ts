@@ -12,7 +12,18 @@ import { isContainer, isOverdue, isWork, type StageProgress } from '../project-w
 import type { ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
 
+/** A line that holds an item: a stage's heading or an item's row. */
+export type ItemLine =
+  | ({ readonly kind: 'stage' } & TreeRow)
+  | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow);
+
 export type Line =
+  | ItemLine
+  /**
+   * Where a carried row would land (addendum A4, g1c triage §3): the row itself, faint and inert, its branch folded, in the gap;
+   * the List's rows part around it.
+   */
+  | { readonly kind: 'place'; readonly line: ItemLine }
   | {
       readonly kind: 'group';
       readonly key: string;
@@ -23,8 +34,6 @@ export type Line =
       /** A person's group draws a person; the heading of items in no stage draws nothing beside its words. */
       readonly glyph: 'user' | null;
     }
-  | ({ readonly kind: 'stage' } & TreeRow)
-  | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow)
   | { readonly kind: 'add'; readonly key: string; readonly stage: SnapshotItem }
   | { readonly kind: 'add-stage'; readonly key: string }
   | {
@@ -35,8 +44,59 @@ export type Line =
       readonly more: string | undefined;
     };
 
+/** A line's key in the window: an item's own id, which its place keeps, so the place becomes its row again on a drop. */
 export const keyOfLine = (line: Line): string =>
-  line.kind === 'item' || line.kind === 'stage' ? line.item.id : line.key;
+  line.kind === 'item' || line.kind === 'stage'
+    ? line.item.id
+    : line.kind === 'place'
+      ? line.line.item.id
+      : line.key;
+
+/** A carried line and what is drawn under it: from its index to the first line not under it (`to` left out). */
+export interface Block {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The block a row carries (g1c triage §3): the row and its open branch — for a stage, everything under its heading, its refusal
+ * and its add line too.
+ */
+export const blockOf = (lines: readonly Line[], from: number): Block => {
+  const head = lines[from];
+  if (head?.kind !== 'item' && head?.kind !== 'stage') return { from, to: from };
+  let to = from + 1;
+  for (; to < lines.length; to++) {
+    const line = lines[to];
+    const under =
+      line !== undefined &&
+      (((line.kind === 'item' || line.kind === 'stage') && line.level > head.level) ||
+        ((line.kind === 'add' || line.kind === 'refusal') && line.stage.id === head.item.id));
+    if (!under) break;
+  }
+  return { from, to };
+};
+
+/** The lines without a carried block: where the gaps are counted, so they never depend on where the place is. */
+export const linesWithout = (lines: readonly Line[], block: Block): Line[] => [
+  ...lines.slice(0, block.from),
+  ...lines.slice(block.to),
+];
+
+/**
+ * The lines drawn while a row is carried: its block taken out, and its place — the row alone, its branch folded — put in at
+ * `gap`, an index of the lines without the block. The window lays them out as any lines, so it is right by construction.
+ */
+export const carriedLines = (lines: readonly Line[], block: Block, gap: number): Line[] => {
+  const head = lines[block.from];
+  if (head?.kind !== 'item' && head?.kind !== 'stage') return [...lines];
+  const rest = linesWithout(lines, block);
+  rest.splice(Math.max(0, Math.min(gap, rest.length)), 0, {
+    kind: 'place',
+    line: { ...head, expanded: false },
+  });
+  return rest;
+};
 
 /** How many items are under an item, at every level below it. */
 const itemsBelow = (tree: ItemTree, id: string): number => {

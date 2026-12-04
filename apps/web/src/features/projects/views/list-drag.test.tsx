@@ -22,7 +22,7 @@ import {
 installDom();
 tallViewports();
 
-const ROW = 48;
+const ROW = 32;
 const LIST_TOP = 200;
 let restore = (): void => undefined;
 
@@ -85,6 +85,30 @@ describe('dragging a List row (addendum A4)', () => {
     await waitFor(() => {
       expect(world.updated.at(-1)).toEqual({ itemId: id(3), request: { after: null } });
     });
+    await leave(world);
+  });
+
+  test('while it is carried the rows part: its place stands in the gap, inert, and the sibling it passed takes its row', async () => {
+    const world = await open();
+    const top = (title: string): number =>
+      Number(/translateY\((-?[\d.]+)px\)/.exec(rowOf(world, title).style.transform)?.[1]);
+    const kiraWas = top('Kira sözleşmesi');
+    carry(world, 'Kira sözleşmesi', rowTop(world, 'Tadilat firması seçimi') + ROW + 4);
+    await settle();
+    const place = rowOf(world, 'Kira sözleşmesi');
+    expect(place.getAttribute('aria-hidden')).toBe('true');
+    expect(place.hasAttribute('inert')).toBe(true);
+    expect(place.getAttribute('aria-rowindex')).toBeNull();
+    expect(place.style.opacity).toBe('0.35');
+    expect(top('Tadilat firması seçimi')).toBe(kiraWas);
+    expect(top('Kira sözleşmesi')).toBeGreaterThan(kiraWas);
+    // Escape: the rows go back, the row is a row again.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerUp(window, { pointerType: 'mouse' });
+    await settle();
+    expect(top('Kira sözleşmesi')).toBe(kiraWas);
+    expect(rowOf(world, 'Kira sözleşmesi').getAttribute('aria-hidden')).toBeNull();
+    expect(world.updated).toEqual([]);
     await leave(world);
   });
 

@@ -36,6 +36,7 @@ export const StageCell = memo(function StageCell({
   noun,
   stop,
   actions,
+  inner,
 }: {
   readonly line: Line & { kind: 'stage' };
   readonly total: number;
@@ -50,6 +51,8 @@ export const StageCell = memo(function StageCell({
   readonly noun: string | null;
   readonly stop: 0 | -1;
   readonly actions: StageActions;
+  /** The List's inner boxes by item, for its FLIP: a heading moves with the rows when they part or settle. */
+  readonly inner: { readonly current: Map<string, HTMLElement> };
 }): React.JSX.Element {
   const { t, locale, format } = useI18n();
   const { item } = line;
@@ -60,6 +63,10 @@ export const StageCell = memo(function StageCell({
   const comfortable = useDensity() === 'comfortable';
   return (
     <div
+      ref={(element) => {
+        if (element === null) inner.current.delete(item.id);
+        else inner.current.set(item.id, element);
+      }}
       role="gridcell"
       className={cn(
         'flex h-full items-center gap-3 border-b-hairline border-table-divider pb-2 pl-2 max-phone:flex-wrap max-phone:gap-y-1-5 max-phone:pt-5',

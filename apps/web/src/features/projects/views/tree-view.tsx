@@ -22,6 +22,7 @@ import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
+import { parseDuration } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
@@ -54,6 +55,7 @@ import { outermostChosen, usePacedRun } from './bulk-changes';
 import { StageCell, type StageActions } from './stage-cell';
 import { AddItem } from './tree-add-item';
 import {
+  carriedLines,
   inPlanOrder,
   keyOfLine,
   linesOf,
@@ -75,6 +77,8 @@ const BATCH_EVERY_MS = 1_000;
 const OPEN_AT_FIRST_UP_TO = 300;
 /** The row left in its place while it is carried: faint, so the List keeps its shape (as the Board's card). */
 const LEFT_BEHIND = 0.35;
+/** How long rows measured before a change wait for it to be drawn: longer, and the move would start from where they no longer are. */
+const FLIP_KEPT_MS = 1_000;
 /** The carried copy, as drawn: a little see-through, turned a little. */
 const LIFTED_OPACITY = 0.96;
 const LIFTED_TURN = 'rotate(-0.6deg)';
@@ -227,7 +231,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [addReason, setAddReason] = useState(0);
   const heightOf = useCallback(
-    (line: Line): number => {
+    (drawn: Line): number => {
+      // A carried row's place is as tall as the row it stands for.
+      const line = drawn.kind === 'place' ? drawn.line : drawn;
       // A heading has 4 more above it when comfortable (G1.density, spec v1.7 §8).
       const airier = density === 'compact' ? 0 : sizes.stageComfortable - sizes.stage;
       if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.stage + airier;
@@ -267,8 +273,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     if (step === null) return false;
     event.preventDefault();
     event.stopPropagation();
-    if (work.rights.edit && governs && work.noProject === undefined)
-      stepItem(actions.change, work.allItems ?? work.items, item, step);
+    if (work.rights.edit && governs && work.noProject === undefined) {
+      // The two rows trade places by the List's FLIP, as a drag's do; at the edge nothing moves, and nothing is kept measured.
+      measure();
+      if (!stepItem(actions.change, work.allItems ?? work.items, item, step))
+        pending.current = null;
+    }
     return true;
   };
   // The row a range is chosen from: the last one chosen by itself.
@@ -314,17 +324,41 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
   }, [work.notes, show]);
 
-  // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played after it is drawn.
+  // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played once the rows drawn change — a
+  // render in between that draws the same rows (a focus, a toast) keeps them, as the item store's change is drawn a task later.
+  // Boxes no change followed are let go, never played late.
   const inner = useRef(new Map<string, HTMLElement>());
-  const pending = useRef<Boxes | null>(null);
+  const pending = useRef<{
+    readonly boxes: Boxes;
+    readonly rows: readonly Line[];
+    readonly at: number;
+  } | null>(null);
+  // The rows the window is given in this render, and those it was given in the last one committed.
+  const rowsNow = useRef<readonly Line[]>([]);
+  const rowsDrawn = useRef<readonly Line[]>([]);
   const measure = (): void => {
-    pending.current = captureBoxes(inner.current.values());
+    pending.current = {
+      boxes: captureBoxes(inner.current.values()),
+      rows: rowsDrawn.current,
+      at: performance.now(),
+    };
+  };
+  /** Measures the rows before a drag moves them; with the copy's box, the carried row settles from there, not from its place. */
+  const measureFrom = (itemId: string, copy: DOMRect | null): void => {
+    measure();
+    const row = inner.current.get(itemId);
+    const measured = pending.current;
+    if (copy === null || row === undefined || measured === null) return;
+    pending.current = { ...measured, boxes: new Map([...measured.boxes, [row, copy]]) };
   };
   useLayoutEffect(() => {
+    const now = rowsNow.current;
     const first = pending.current;
-    if (first === null) return;
+    rowsDrawn.current = now;
+    if (first === null || first.rows === now) return;
     pending.current = null;
-    const still = new Map([...first].filter(([element]) => element.isConnected));
+    if (performance.now() - first.at > FLIP_KEPT_MS) return;
+    const still = new Map([...first.boxes].filter(([element]) => element.isConnected));
     playFlip(still, layoutMotion(reduced));
   });
   const shownAs = `${view.grouping ?? ''}:${view.sort}`;
@@ -641,14 +675,19 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     enabled: draggable,
     box: listBox,
     lines,
+    heightOf,
     allItems: work.allItems ?? work.items,
     isContainer: (item) => isContainer(work.project, item),
+    beforeShift: (copy) => {
+      const carrying = drag.state?.itemId;
+      if (carrying === undefined) measure();
+      else measureFrom(carrying, copy);
+    },
     onDrop: (item, after) => {
       const all = latest.current.work.allItems ?? latest.current.work.items;
       // Where it was, for its Undo: after the sibling it followed.
       const before = siblingBefore(all, item);
       const place = placeAfter(all, item.id, item.parentId, after);
-      measure();
       actions.change(item, place.rank === null ? {} : { rank: place.rank }, { after }, (end) => {
         if (end !== 'accepted') return;
         show({
@@ -669,8 +708,39 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           },
         });
       });
+      // With a key known the row is shown in its new place at once; without one the server places it and the rows go back.
+      return place.rank === null ? 'asked' : 'at-once';
     },
   });
+  // While a row is carried the List draws its place among the rows, its block taken out (`carriedLines`); once the List's own
+  // lines change (a drop shown, a read of the items) they are drawn again, the rows measured first so they move from where
+  // they were drawn, and a dropped row from its copy.
+  const carrying = drag.state !== null && drag.state.lines === lines ? drag.state : null;
+  const shown = useMemo(
+    () => (carrying === null ? lines : carriedLines(lines, carrying.block, carrying.gap)),
+    [lines, carrying],
+  );
+  const settled = useRef<ListDragState | null>(null);
+  if (drag.state !== null && carrying === null && settled.current !== drag.state) {
+    settled.current = drag.state;
+    measureFrom(
+      drag.state.itemId,
+      drag.state.dropped ? (drag.lifted.current?.getBoundingClientRect() ?? null) : null,
+    );
+  }
+  rowsNow.current = shown;
+  // Under reduced motion the rows part at once, and the place arrives by the calm fade where it stands (`duration-calm`).
+  const placeId = carrying?.itemId ?? null;
+  const placeGap = carrying?.gap ?? null;
+  useLayoutEffect(() => {
+    if (!reduced || placeId === null) return;
+    inner.current.get(placeId)?.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: parseDuration(
+        getComputedStyle(document.documentElement).getPropertyValue('--duration-calm'),
+      ),
+      easing: 'ease-out',
+    });
+  }, [reduced, placeId, placeGap]);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -698,14 +768,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         <WindowedRows
           role={view.grouping === null ? 'treegrid' : 'grid'}
           label={label}
-          rows={lines}
+          rows={shown}
           rowHeight={rowHeight}
           heightOf={heightOf}
           flowWhenShort={phone}
           handle={handle}
           rowKey={keyOfLine}
           moveFrom={(key, at) => {
-            const line = lines[at];
+            const line = shown[at];
             if ((line?.kind !== 'item' && line?.kind !== 'stage') || view.grouping !== null)
               return null;
             if (key === 'ArrowRight') {
@@ -727,7 +797,27 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             }
             return null;
           }}
-          renderRow={(line, attributes) => {
+          renderRow={(drawn, attributes) => {
+            // A carried row's place is that row, faint and inert, its branch folded, with the drop line on its top edge: kept
+            // by the row's key, it becomes the row again on a drop. Not a row to assistive technology, and no tab stop.
+            const place = drawn.kind === 'place';
+            const line = place ? drawn.line : drawn;
+            const placed = place
+              ? ({
+                  'aria-rowindex': undefined,
+                  'aria-hidden': true,
+                  tabIndex: -1,
+                  inert: true,
+                  style: { ...attributes.style, opacity: LEFT_BEHIND },
+                } as const)
+              : {};
+            const dropLine = place ? (
+              // Where the carried row lands: a 2px line in the focus colour across the title column (addendum A4).
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring"
+              />
+            ) : null;
             if (line.kind === 'group') {
               return (
                 <div
@@ -844,7 +934,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                         onClose={() => {
                           setAddingTo(null);
                           // Back to the line it was opened from, so the keyboard carries on from where it was.
-                          const at = lines.indexOf(line);
+                          const at = shown.indexOf(line);
                           if (at !== -1) handle.current?.focusRow(at);
                         }}
                       />
@@ -875,6 +965,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   aria-level={1}
                   aria-expanded={line.hasChildren ? line.expanded : undefined}
                   data-stage-row=""
+                  {...placed}
                   onPointerDown={(event) => {
                     if (work.rights.containers) drag.pointerDown(event, item);
                   }}
@@ -898,6 +989,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   className={cn(attributes.className, 'group focus-visible:-outline-offset-focus')}
                 >
                   <StageCell
+                    inner={inner}
                     line={line}
                     total={count.total}
                     done={count.done}
@@ -911,6 +1003,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     stop={attributes.tabIndex}
                     actions={stageActions}
                   />
+                  {dropLine}
                 </div>
               );
             }
@@ -1000,11 +1093,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   // A row that can be carried says so under the pointer (addendum A4).
                   draggable ? 'cursor-grab' : 'cursor-default',
                 )}
-                style={
-                  drag.state?.itemId === item.id
-                    ? { ...attributes.style, opacity: LEFT_BEHIND }
-                    : attributes.style
-                }
+                {...placed}
               >
                 <RowBody
                   line={line}
@@ -1017,25 +1106,18 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   stop={stop}
                   ctx={rowContext}
                 />
+                {dropLine}
               </div>
             );
           }}
         />
-        {drag.state?.lineTop == null ? null : (
-          // Where the carried row would land: a 2px line in the focus colour across the title column (addendum A4).
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-0 left-11 z-sticky h-0-5 -translate-y-1/2 rounded-hair bg-focus-ring"
-            style={{ top: drag.state.lineTop }}
-          />
-        )}
       </div>
-      {drag.state === null ? null : (
+      {carrying === null ? null : (
         <DraggedCopy
-          state={drag.state}
+          state={carrying}
           lifted={drag.lifted}
           reduced={reduced}
-          item={tree.byId.get(drag.state.itemId)}
+          item={tree.byId.get(carrying.itemId)}
           work={work}
         />
       )}

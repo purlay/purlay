@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { SnapshotItem } from '@purlay/types';
 import type { KeyPress } from '../keys';
-import { listDrag, nearestGap, placeAfter, reorderKeyFrom, stepTarget } from './manual-order';
+import { listDrag, placeAfter, reorderKeyFrom, stepTarget } from './manual-order';
 
 const item = (id: string, rank: string, parentId: string | null = 'stage'): SnapshotItem => ({
   id,
@@ -102,18 +102,6 @@ describe('dragging a List row (addendum A4)', () => {
     expect(listDrag({ ...ready, edit: false })).toBe('none');
     // Another sort is said first: Manual order is the first thing to choose.
     expect(listDrag({ ...ready, sort: 'title', grouping: 'status' })).toBe('sort');
-  });
-
-  test('lands at the gap nearest the pointer, after the sibling above it', () => {
-    const gaps = [
-      { after: null, y: 100 },
-      { after: 'a', y: 148 },
-      { after: 'b', y: 196 },
-    ];
-    expect(nearestGap(gaps, 90)?.after).toBeNull();
-    expect(nearestGap(gaps, 130)?.after).toBe('a');
-    expect(nearestGap(gaps, 400)?.after).toBe('b');
-    expect(nearestGap([], 10)).toBeNull();
   });
 
   test('a drop is placed after its new sibling, with the key between it and the next', () => {

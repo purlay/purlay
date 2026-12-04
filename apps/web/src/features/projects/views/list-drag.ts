@@ -1,16 +1,22 @@
 /**
- * Dragging a List row among its siblings (addendum A4): a press on a row that moves past a few pixels lifts it — its place left
- * faint, a copy under the pointer — and a 2px line in the focus colour marks the gap it would land in, among the siblings of its
- * kind (items among items, stages among stages). Letting go there places it after the sibling above, one change with one Undo;
- * Escape, or letting go away from any gap, puts it back. The window's rows scroll under the pointer near the List's edges.
+ * Dragging a List row among its siblings (addendum A4, g1c triage §3): a press on a row that moves past a few pixels lifts it — a
+ * copy under the pointer — and the rows part live: the carried row and its open branch leave the List, and its place, the row
+ * faint with a 2px line in the focus colour on its top edge, stands in the gap it would land in, among the siblings of its kind
+ * (items among items, stages among stages). Letting go there places it after the sibling above, one change with one Undo; Escape,
+ * or letting go where it was, puts it back. The window's rows scroll under the pointer near the List's edges, and the wheel scrolls
+ * them too.
  *
- * Only what is drawn is measured: the rows in the window, read as the pointer moves; the pointer's place is written to the lifted
- * copy's style, never to React state, so a move draws nothing but the line when it changes gap.
+ * The parting is a real layout (`carriedLines`), moved by the List's FLIP: a carried branch is taller than the window's overscan,
+ * so shifting rows by a transform would leave a blank band. The gaps are found by arithmetic — the window's offsets of the lines
+ * without the carried block, read once at the lift — never by measuring the rows, which move: one box is read per pointer move.
+ * React state changes only when the place changes gap; the pointer's place is written to the copy's style.
  */
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { SnapshotItem } from '@purlay/types';
-import { inManualOrder, nearestGap, type Gap } from './manual-order';
-import type { Line } from './tree-lines';
+import { offsetsOf } from '../../../ui/windowed-rows';
+import { gapsAmong, inManualOrder, nearestGap, type Gap } from './manual-order';
+import { blockOf, linesWithout, type Block, type Line } from './tree-lines';
 
 /** How far the pointer must travel before a press becomes a drag: a click that wobbles stays a click (as the Board's). */
 const DRAG_SLOP = 6;
@@ -19,10 +25,16 @@ const EDGE = 48;
 const EDGE_SPEED = 14;
 
 export interface ListDragState {
-  /** The row being carried, faint in its place. */
+  /** The row being carried. */
   readonly itemId: string;
-  /** The drop line's height in the List's box, `null` while no gap is near. */
-  readonly lineTop: number | null;
+  /** The lines the drag was read from: the List draws the carried lines only while its own lines are these. */
+  readonly lines: readonly Line[];
+  /** The carried row and its open branch, in `lines`. */
+  readonly block: Block;
+  /** Where its place stands: an index of the lines without the block. */
+  readonly gap: number;
+  /** Let go where the order changes: the place holds until the List's lines come back with the row there. */
+  readonly dropped: boolean;
   /** The lifted copy's width and where it is first drawn: the row's own box, under the pointer from then on. */
   readonly width: number;
   readonly left: number;
@@ -34,30 +46,40 @@ interface Carried {
   /** Where in the row it was taken, so the copy keeps that point under the pointer. */
   readonly dx: number;
   readonly dy: number;
-  /** The line index after the last sibling's branch: the gap after every sibling. */
-  readonly endAt: number;
-  /** The sibling each gap's sibling follows, the carried row left out. */
-  readonly previous: ReadonlyMap<string, string | null>;
-  readonly lastSibling: string | null;
+  /** The places it can land, and the window's offsets of the lines without its block, where each place would be drawn. */
+  readonly gaps: readonly Gap[];
+  readonly tops: readonly number[];
   /** The sibling it followed where it was: a drop there moves nothing. */
   readonly before: string | null;
 }
+
+/** How a drop was taken: shown at once in its new place, or asked of the server, which places it (`placeAfter` gave no key). */
+export type DropShown = 'at-once' | 'asked';
 
 export const useListDrag = ({
   enabled,
   box,
   lines,
+  heightOf,
   allItems,
   isContainer,
+  beforeShift,
   onDrop,
 }: {
   readonly enabled: boolean;
   /** The List's box, positioned: its first child is the window's scroller. */
   readonly box: React.RefObject<HTMLElement | null>;
   readonly lines: readonly Line[];
+  /** A line's height in the window, as the List lays it out. */
+  readonly heightOf: (line: Line) => number;
   readonly allItems: readonly SnapshotItem[];
   readonly isContainer: (item: SnapshotItem) => boolean;
-  readonly onDrop: (item: SnapshotItem, after: string | null) => void;
+  /**
+   * Called just before the rows move — a new gap, a drop, Escape — with the copy's box when the carried row settles from it: the
+   * List measures its rows there, to play their move from where they are drawn.
+   */
+  readonly beforeShift: (copy: DOMRect | null) => void;
+  readonly onDrop: (item: SnapshotItem, after: string | null) => DropShown;
 }): {
   readonly state: ListDragState | null;
   /** The lifted copy's element: placed under the pointer as it moves. */
@@ -70,11 +92,18 @@ export const useListDrag = ({
   const lifted = useRef<HTMLDivElement>(null);
   const press = useRef<{ item: SnapshotItem; x: number; y: number; row: HTMLElement } | null>(null);
   const carried = useRef<Carried | null>(null);
-  const gap = useRef<Gap | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const dragged = useRef(false);
-  const latest = useRef({ lines, allItems, isContainer, onDrop });
-  latest.current = { lines, allItems, isContainer, onDrop };
+  const latest = useRef({ lines, heightOf, allItems, isContainer, beforeShift, onDrop, state });
+  latest.current = { lines, heightOf, allItems, isContainer, beforeShift, onDrop, state };
+
+  // The List's lines changed under a drag — a drop shown, or a read of the items: the drag is over, the List's own lines drawn.
+  useEffect(() => {
+    if (state === null || state.lines === lines) return;
+    carried.current = null;
+    press.current = null;
+    setState(null);
+  }, [state, lines]);
 
   // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the List too.
   useEffect(() => {
@@ -82,38 +111,31 @@ export const useListDrag = ({
     const scroller = (): HTMLElement | null =>
       box.current?.firstElementChild instanceof HTMLElement ? box.current.firstElementChild : null;
 
-    /** The gaps among the rows drawn now: before each sibling of the carried row's kind, and after the last one's branch. */
-    const gapsNow = (moving: Carried): Gap[] => {
-      const gaps: Gap[] = [];
-      const rows = scroller()?.querySelectorAll<HTMLElement>('[aria-rowindex]') ?? [];
-      for (const row of rows) {
-        const at = Number(row.getAttribute('aria-rowindex')) - 1;
-        const line = latest.current.lines[at];
-        if (line !== undefined && (line.kind === 'item' || line.kind === 'stage')) {
-          const after = moving.previous.get(line.item.id);
-          if (after !== undefined) gaps.push({ after, y: row.getBoundingClientRect().top });
-        }
-        if (at === moving.endAt - 1 && moving.lastSibling !== null)
-          gaps.push({ after: moving.lastSibling, y: row.getBoundingClientRect().bottom });
-      }
-      return gaps;
-    };
-
     const place = (): void => {
       const moving = carried.current;
-      if (moving === null) return;
+      const now = latest.current.state;
+      const scroll = scroller();
+      if (moving === null || now === null || now.dropped || scroll === null) return;
       const { x, y } = pointer.current;
       if (lifted.current !== null)
         lifted.current.style.transform = `translate(${String(x - moving.dx)}px, ${String(y - moving.dy)}px)`;
-      const found = nearestGap(gapsNow(moving), y);
-      const boxTop = box.current?.getBoundingClientRect().top ?? 0;
-      gap.current = found;
-      const lineTop = found === null ? null : Math.round(found.y - boxTop);
-      setState((was) => (was === null || was.lineTop === lineTop ? was : { ...was, lineTop }));
+      // The copy's top in the List: the place nearest it is the one drawn under it.
+      const top = y - moving.dy - scroll.getBoundingClientRect().top + scroll.scrollTop;
+      const found = nearestGap(moving.gaps, moving.tops, top);
+      if (found === null || found.index === now.gap) return;
+      latest.current.beforeShift(null);
+      // Drawn in this turn, before anything scrolls: the boxes just measured are the rows' boxes at this scroll.
+      flushSync(() => {
+        setState((was) => (was === null ? was : { ...was, gap: found.index }));
+      });
     };
 
     const begin = (taken: NonNullable<typeof press.current>): void => {
-      const { lines: now, allItems: items, isContainer: holds } = latest.current;
+      const { lines: now, heightOf: height, allItems: items, isContainer: holds } = latest.current;
+      const from = now.findIndex(
+        (line) => (line.kind === 'item' || line.kind === 'stage') && line.item.id === taken.item.id,
+      );
+      if (from === -1) return;
       const kind = holds(taken.item);
       const siblings = inManualOrder(
         items.filter((each) => each.parentId === taken.item.parentId && each.id !== taken.item.id),
@@ -122,20 +144,9 @@ export const useListDrag = ({
       siblings.forEach((sibling, at) => {
         if (holds(sibling) === kind) previous.set(sibling.id, siblings[at - 1]?.id ?? null);
       });
-      const ofKind = siblings.filter((sibling) => holds(sibling) === kind);
-      const last = ofKind.at(-1) ?? null;
-      // The gap after the last sibling is under its whole branch, where the next line not under it starts.
-      let endAt = now.findIndex(
-        (line) => (line.kind === 'item' || line.kind === 'stage') && line.item.id === last?.id,
-      );
-      if (endAt !== -1 && last !== null) {
-        endAt += 1;
-        while (endAt < now.length) {
-          const line = now[endAt];
-          if (line?.kind !== 'item' || line.item.depth <= last.depth) break;
-          endAt += 1;
-        }
-      }
+      const last = siblings.filter((sibling) => holds(sibling) === kind).at(-1) ?? null;
+      const block = blockOf(now, from);
+      const rest = linesWithout(now, block);
       const all = inManualOrder(items.filter((each) => each.parentId === taken.item.parentId));
       const was = all.findIndex((each) => each.id === taken.item.id);
       const rowBox = taken.row.getBoundingClientRect();
@@ -143,15 +154,19 @@ export const useListDrag = ({
         item: taken.item,
         dx: taken.x - rowBox.left,
         dy: taken.y - rowBox.top,
-        endAt,
-        previous,
-        lastSibling: last?.id ?? null,
+        gaps: gapsAmong(rest, previous, last?.id ?? null),
+        tops: offsetsOf(rest.map(height)),
         before: all[was - 1]?.id ?? null,
       };
       dragged.current = true;
+      // Its branch folds as it is lifted: the rows under it close up, by the List's FLIP.
+      latest.current.beforeShift(null);
       setState({
         itemId: taken.item.id,
-        lineTop: null,
+        lines: now,
+        block,
+        gap: block.from,
+        dropped: false,
         width: rowBox.width,
         left: pointer.current.x - (taken.x - rowBox.left),
         top: pointer.current.y - (taken.y - rowBox.top),
@@ -160,13 +175,22 @@ export const useListDrag = ({
 
     const end = (drop: boolean): void => {
       const moving = carried.current;
-      const landing = gap.current;
+      const now = latest.current.state;
       press.current = null;
       carried.current = null;
-      gap.current = null;
+      if (moving === null || now === null) return;
+      const copy = lifted.current?.getBoundingClientRect() ?? null;
+      const landing = drop ? moving.gaps.find((gap) => gap.index === now.gap) : undefined;
+      if (landing !== undefined && landing.after !== moving.before) {
+        // Shown at once: the place holds until the List's lines carry the row there, then becomes the row (no jump back).
+        if (latest.current.onDrop(moving.item, landing.after) === 'at-once') {
+          setState({ ...now, dropped: true });
+          return;
+        }
+      }
+      // Escape, a drop where it was, or one the server places: the rows go back, the row settling from the copy.
+      latest.current.beforeShift(drop ? copy : null);
       setState(null);
-      if (!drop || moving === null || landing === null || landing.after === moving.before) return;
-      latest.current.onDrop(moving.item, landing.after);
     };
 
     let frame = 0;
@@ -194,9 +218,14 @@ export const useListDrag = ({
       if (carried.current === null) {
         if (Math.hypot(event.clientX - taken.x, event.clientY - taken.y) < DRAG_SLOP) return;
         begin(taken);
+        return;
       }
       place();
       if (frame === 0) frame = window.requestAnimationFrame(edgeScroll);
+    };
+    // The wheel scrolls the List under a carried row: the place follows what is now under the copy.
+    const onScroll = (): void => {
+      if (carried.current !== null && frame === 0) place();
     };
     // The click a release fires lands on whatever is under it (the rows ignore the pointer while carrying): it is the drag's for
     // that turn only, so the next click anywhere is a click again. A drag Escape ended is still released later.
@@ -228,16 +257,19 @@ export const useListDrag = ({
       end(false);
       releasing = true;
     };
+    const scrolled = scroller();
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
     window.addEventListener('keydown', onKeyDown, true);
+    scrolled?.addEventListener('scroll', onScroll, { passive: true });
     return (): void => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
       window.removeEventListener('keydown', onKeyDown, true);
+      scrolled?.removeEventListener('scroll', onScroll);
     };
   }, [enabled, box]);
 

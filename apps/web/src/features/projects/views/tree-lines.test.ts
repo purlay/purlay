@@ -5,7 +5,18 @@
 import { describe, expect, test } from 'bun:test';
 import { buildTree, updateTree, type ProjectDetail, type SnapshotItem } from '@purlay/types';
 import type { ProjectWork } from './project-views';
-import { inPlanOrder, keyOfLine, linesOf, patchedLines, stageCount, type Line } from './tree-lines';
+import { gapsAmong, nearestGap } from './manual-order';
+import {
+  blockOf,
+  carriedLines,
+  inPlanOrder,
+  keyOfLine,
+  linesOf,
+  linesWithout,
+  patchedLines,
+  stageCount,
+  type Line,
+} from './tree-lines';
 
 const STAGE = 'type-stage';
 const TASK = 'type-task';
@@ -314,5 +325,94 @@ describe('stages in the plan order', () => {
 
   test('a tree already in the plan order is the same tree', () => {
     expect(inPlanOrder(tree, isStage)).toBe(tree);
+  });
+});
+
+describe('a row carried in the List (addendum A4, g1c triage §3)', () => {
+  const lines = linesOf(workOf(items), ungrouped, tree, everyBranch, compare, words, true, 'me');
+  const at = (id: string): number =>
+    lines.findIndex(
+      (line) => (line.kind === 'item' || line.kind === 'stage') && line.item.id === id,
+    );
+  const drawn = (shown: readonly Line[]): string[] =>
+    shown.map((line) =>
+      line.kind === 'place'
+        ? `place:${line.line.item.id}${line.line.expanded ? ':open' : ''}`
+        : keyOfLine(line),
+    );
+
+  test('a row carries its open branch; a stage carries everything under its heading, its add line too', () => {
+    expect(blockOf(lines, at('task-1'))).toEqual({ from: at('task-1'), to: at('task-2') });
+    expect(blockOf(lines, at('task-2'))).toEqual({ from: at('task-2'), to: at('task-2') + 1 });
+    expect(blockOf(lines, at('stage-a'))).toEqual({ from: at('stage-a'), to: at('stage-b') });
+  });
+
+  test('carried down: its block leaves, its place stands in the gap, folded, and the rows between move up', () => {
+    const block = blockOf(lines, at('task-1'));
+    const rest = linesWithout(lines, block);
+    // After task-2, before the add line: the gap after the last sibling.
+    const gap = rest.findIndex((line) => line.kind === 'add');
+    expect(drawn(carriedLines(lines, block, gap)).slice(0, 4)).toEqual([
+      'stage-a',
+      'task-2',
+      'place:task-1',
+      'add:stage-a',
+    ]);
+  });
+
+  test('carried up: the place goes in above, the rows below it move down', () => {
+    const block = blockOf(lines, at('task-2'));
+    expect(drawn(carriedLines(lines, block, at('task-1'))).slice(0, 5)).toEqual([
+      'stage-a',
+      'place:task-2',
+      'task-1',
+      'sub-1',
+      'add:stage-a',
+    ]);
+  });
+
+  test('a stage carried past the last stage’s branch; at its own place nothing moves but its branch folding', () => {
+    const block = blockOf(lines, at('stage-a'));
+    const rest = linesWithout(lines, block);
+    const gaps = gapsAmong(rest, new Map([['stage-b', null]]), 'stage-b');
+    expect(gaps).toEqual([
+      { after: null, index: 0 },
+      { after: 'stage-b', index: rest.findIndex((line) => line.kind === 'group') },
+    ]);
+    expect(drawn(carriedLines(lines, block, gaps[1]?.index ?? -1))).toEqual([
+      'stage-b',
+      'task-3',
+      'place:stage-a',
+      'group:loose:loose-1',
+      'loose-1',
+      'loose-2',
+    ]);
+    expect(drawn(carriedLines(lines, block, block.from))).toEqual([
+      'place:stage-a',
+      'stage-b',
+      'task-3',
+      'group:loose:loose-1',
+      'loose-1',
+      'loose-2',
+    ]);
+  });
+
+  test('the gap at either end is held to the lines there are', () => {
+    const block = blockOf(lines, at('loose-2'));
+    expect(drawn(carriedLines(lines, block, 99)).at(-1)).toBe('place:loose-2');
+    expect(drawn(carriedLines(lines, block, -3))[0]).toBe('place:loose-2');
+  });
+
+  test('the place nearest the copy’s top is chosen by the offsets of the lines without the block', () => {
+    const gaps = [
+      { after: null, index: 1 },
+      { after: 'a', index: 2 },
+      { after: 'b', index: 4 },
+    ];
+    const tops = [0, 40, 80, 120, 160, 200];
+    expect(nearestGap(gaps, tops, 30)?.after).toBeNull();
+    expect(nearestGap(gaps, tops, 95)?.after).toBe('a');
+    expect(nearestGap(gaps, tops, 400)?.after).toBe('b');
+    expect(nearestGap([], tops, 10)).toBeNull();
   });
 });

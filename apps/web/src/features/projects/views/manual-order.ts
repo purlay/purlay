@@ -13,6 +13,7 @@ import {
 } from '@purlay/types';
 import type { KeyPlace, KeyPress } from '../keys';
 import type { ItemChange } from './project-views';
+import { blockOf, type Line } from './tree-lines';
 
 /** Which way an item moves among its siblings. */
 export type Step = 'up' | 'down';
@@ -127,15 +128,43 @@ export const listDrag = (asked: {
   return asked.grouping !== null || asked.narrowed ? 'narrowed' : 'ready';
 };
 
-/** A place a dragged row can land: after a sibling (`null`: first), at a height on the screen. */
+/** A place a carried row can land: after a sibling (`null`: first), at an index of the lines without the carried block. */
 export interface Gap {
   readonly after: string | null;
-  readonly y: number;
+  readonly index: number;
 }
 
-/** The gap nearest the pointer, where the drop line is drawn. */
-export const nearestGap = (gaps: readonly Gap[], y: number): Gap | null =>
-  gaps.reduce<Gap | null>(
-    (best, gap) => (best === null || Math.abs(gap.y - y) < Math.abs(best.y - y) ? gap : best),
-    null,
-  );
+/**
+ * The gaps among the lines without the carried block (`linesWithout`): before each sibling of the carried row's kind, by the
+ * sibling each follows (`previous`), and after the last one's branch.
+ */
+export const gapsAmong = (
+  rest: readonly Line[],
+  previous: ReadonlyMap<string, string | null>,
+  last: string | null,
+): Gap[] => {
+  const gaps: Gap[] = [];
+  let lastAt = -1;
+  rest.forEach((line, index) => {
+    if (line.kind !== 'item' && line.kind !== 'stage') return;
+    const after = previous.get(line.item.id);
+    if (after !== undefined) gaps.push({ after, index });
+    if (line.item.id === last) lastAt = index;
+  });
+  if (last !== null && lastAt !== -1) gaps.push({ after: last, index: blockOf(rest, lastAt).to });
+  return gaps;
+};
+
+/**
+ * The gap whose place would stand nearest `top`, the carried copy's top in the List: a place put in at a gap's index is drawn
+ * at that index's offset (`tops`, the window's offsets of the lines without the block), so the place stays under the copy.
+ */
+export const nearestGap = (
+  gaps: readonly Gap[],
+  tops: readonly number[],
+  top: number,
+): Gap | null =>
+  gaps.reduce<Gap | null>((best, gap) => {
+    const distance = Math.abs((tops[gap.index] ?? 0) - top);
+    return best === null || distance < Math.abs((tops[best.index] ?? 0) - top) ? gap : best;
+  }, null);

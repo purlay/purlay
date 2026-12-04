@@ -5,7 +5,8 @@
  *
  * Every test runs twice: with the CPU at its own speed and slowed four times (CDP), each from a fresh page load at that speed.
  *
- * - **Scrolling** the List with every branch open (5 000 rows) and a Board column of thousands, and **a card dragged**: frame
+ * - **Scrolling** the List with every branch open (5 000 rows) and a Board column of thousands, **a List row dragged** with its
+ *   open branch, the rows parting, and **a card dragged**: frame
  *   time p95 ≤ 16.7 ms and no long task over 50 ms at 1×; p95 ≤ 33.4 ms and no long task over 100 ms at 4×. The scroll is
  *   driven by time, not by frames, so it is the same speed on any display and at any CPU speed: **3 000 px a second**, down
  *   for three seconds and back up for three (about 250 List rows each way).
@@ -423,6 +424,31 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await expect(page.getByRole('menu')).toBeHidden();
         await page.waitForTimeout(250);
       }
+
+      // A task with its open branch of sub-tasks carried down past its siblings, the rows parting as it goes, and dropped:
+      // three times, the pointer moving as a hand does (addendum A4, g1c triage §4).
+      await grid.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      const dragFrames: number[] = [];
+      const dragLong: number[] = [];
+      for (let turn = 0; turn < 3; turn++) {
+        const row = grid.locator('[data-item-row][aria-expanded="true"]').first();
+        const from = await row.boundingBox();
+        if (from === null) throw new Error('nothing to drag');
+        await page.mouse.move(from.x + 300, from.y + from.height / 2);
+        await page.mouse.down();
+        const moved = await framesWhile(page, async () => {
+          await page.mouse.move(from.x + 300, from.y + from.height / 2 + 12, { steps: 3 });
+          await page.mouse.move(from.x + 300, from.y + from.height / 2 + 6 * from.height, {
+            steps: 40,
+          });
+        });
+        dragFrames.push(...moved.frames);
+        dragLong.push(...moved.long);
+        await page.mouse.up();
+        await page.waitForTimeout(600);
+      }
       await slowed(cdp, 1);
 
       const again = panel.slice(1);
@@ -444,6 +470,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toDocument: summary(status.map((one) => one.toDocument)),
           toFrame: summary(status.map((one) => one.toFrame)),
         },
+        drag: framesOf(dragFrames, dragLong),
         panel: {
           firstToFrame: tenth(panel[0]?.toFrame ?? Number.NaN),
           toDocument: summary(again.map((one) => one.toDocument)),
@@ -453,6 +480,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       say(`projects-list-cpu${String(profile.cpu)}`, info.project.name, numbers);
 
       framesUnderTheLine(numbers.scroll, profile, 'List scroll');
+      framesUnderTheLine(numbers.drag, profile, 'List row drag');
       underTheLine(numbers.layoutShift, CLS_LINE, 'layout shift');
       if (profile.cpu === 1) {
         underTheLine(numbers.panel.firstToFrame, FIRST_OPEN_MS, 'the first panel');

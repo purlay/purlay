@@ -346,7 +346,7 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
           over && 'bg-accent-soft',
         )}
       >
@@ -567,7 +567,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const target = column?.matches('[data-board-strip]')
       ? column
       : column?.querySelector<HTMLElement>('[data-column-menu]');
-    target?.focus();
+    target?.focus({ preventScroll: true });
+    // Brought whole into the board's view: on a phone the columns snap, and a strip left past the edge has its ring cut.
+    target?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: reduced ? 'instant' : 'smooth',
+    });
   });
   const bodies = useRef(new Map<string, HTMLElement>());
   const handles = useRef(new Map<string, WindowedRowsHandle>());

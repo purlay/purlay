@@ -23,6 +23,8 @@ const DRAG_SLOP = 6;
 /** How near the List's top or bottom edge the pointer scrolls it, and how far a frame scrolls at the edge itself. */
 const EDGE = 48;
 const EDGE_SPEED = 14;
+/** How long a drop holds its place for the item store to draw the row there, at most. */
+const DROP_HELD_MS = 1_000;
 
 export interface ListDragState {
   /** The row being carried. */
@@ -106,6 +108,17 @@ export const useListDrag = ({
     press.current = null;
     setState(null);
   }, [state, lines]);
+  // A drop whose change never reaches the List (refused before it was shown) is not held: the rows go back after a while.
+  useEffect(() => {
+    if (state?.dropped !== true) return;
+    const release = window.setTimeout(() => {
+      latest.current.beforeShift(null);
+      setState(null);
+    }, DROP_HELD_MS);
+    return (): void => {
+      window.clearTimeout(release);
+    };
+  }, [state]);
 
   // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the List too.
   useEffect(() => {

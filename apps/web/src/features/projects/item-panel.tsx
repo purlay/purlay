@@ -981,7 +981,8 @@ const ItemPanel = ({
           shortcut="K"
           disabled={previousId === null}
           onClick={() => {
-            if (previousId !== null) actions.open(previousId);
+            const previous = actions.stepItem?.current?.(itemId, -1) ?? null;
+            if (previous !== null) actions.open(previous);
           }}
         />
         <WorkIconButton
@@ -990,7 +991,8 @@ const ItemPanel = ({
           shortcut="J"
           disabled={nextId === null}
           onClick={() => {
-            if (nextId !== null) actions.open(nextId);
+            const next = actions.stepItem?.current?.(itemId, 1) ?? null;
+            if (next !== null) actions.open(next);
           }}
         />
         <WorkIconButton

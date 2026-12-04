@@ -1105,7 +1105,7 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 |---|---|---|
 | `I` | A focused row or card, the open panel | Assign the item to me (a Turkish layout's `ı` too) |
 | `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open |
-| `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open) |
+| `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
 | `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `Space`, `Shift+Space`, `Ctrl/⌘ A`, `Esc` | A List row | Choose it, choose the rows from the last one chosen, choose every row shown, let them go |
@@ -1118,9 +1118,12 @@ offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in 
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
 `priority=`, `type=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
-**dragged** among its siblings of its kind: its place stays faint, a 2px line in the focus colour marks the gap, the drop is one
-change said with one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column collapses** from its menu to a
-44px strip of its status and count, kept per person and project on the device; a click or Enter opens it again. The bulk bar
+**dragged** among its siblings of its kind: the rows part as it is carried — it and its open branch leave the List, its place (the
+row, faint, its branch folded) stands in the gap with a 2px line in the focus colour on its top edge, the rows moving by the
+layout FLIP (240 ms; under reduced motion at once, the place arriving by the 120 ms calm fade); the drop is one change said with
+one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column collapses** from its menu to a
+44px strip of its status and count, kept per person and project on the device; a click or Enter opens it again. The strip is a
+lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
 
 `T` is kept for the timer (G3) and binds nothing yet. **What a change says**: a status, a stage move, a bulk change, Follow and a

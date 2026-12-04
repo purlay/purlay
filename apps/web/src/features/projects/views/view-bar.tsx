@@ -20,6 +20,7 @@ import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
 import { WorkButton, workButtonClasses } from '../parts/work-button';
@@ -338,7 +339,7 @@ export const ViewBar = memo(function ViewBar({
         <WorkGlyph name="people" size="sm" className="-ml-0-5 text-ink-tertiary" />
       ) : null}
       {tab.id === currentId && changes !== null ? (
-        <span aria-hidden="true" className="size-1-5 shrink-0 rounded-full bg-accent" />
+        <span aria-hidden="true" className="size-1-5 shrink-0 rounded-pill bg-accent" />
       ) : null}
     </>
   );
@@ -492,7 +493,7 @@ export const ViewBar = memo(function ViewBar({
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className="relative mt-5 flex min-w-0 items-end gap-1 border-b border-table-divider max-phone:-mx-4 max-phone:gap-0 max-phone:px-2"
+      className="relative mt-5 flex min-w-0 items-end gap-1 border-b-hairline border-table-divider max-phone:-mx-4 max-phone:gap-0 max-phone:px-2"
     >
       <span id={`${currentId}-bar-hint`} hidden>
         {t('projects.views.hint')}
@@ -592,7 +593,7 @@ export const ViewBar = memo(function ViewBar({
       <span
         ref={line}
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-px left-0 h-0-5 w-px origin-top-left rounded-hair bg-accent opacity-0 view-line"
+        className="pointer-events-none absolute -bottom-hair left-0 h-0-5 w-hair origin-top-left rounded-hair bg-accent opacity-0 view-line"
       />
       {/* What every part measures, drawn out of sight and out of reach: the fit reads it, nobody else. */}
       <div
@@ -698,7 +699,7 @@ export const MenuOwner = ({
   readonly glyph: WorkGlyphName;
 }): React.JSX.Element => (
   <p className="flex max-w-tip items-start gap-2 px-2-5 pt-2 pb-1-5 text-pill-small text-ink-tertiary">
-    <WorkGlyph name={glyph} size="sm" className="mt-px shrink-0" />
+    <WorkGlyph name={glyph} size="sm" className="mt-hair shrink-0" />
     {words}
   </p>
 );
@@ -804,7 +805,7 @@ export const ChangedCluster = ({
           <WorkButton
             height="small"
             onClick={changes.onSave}
-            className="rounded-r-none max-phone:h-10 focus-visible:z-1"
+            className="rounded-r-none max-phone:h-10 focus-visible:z-raised"
           >
             {t('projects.views.save')}
           </WorkButton>
@@ -816,7 +817,7 @@ export const ChangedCluster = ({
                 <WorkButton
                   height="small"
                   aria-label={t('projects.views.saveMore')}
-                  className="-ml-px rounded-l-none px-1-5 max-phone:h-10 focus-visible:z-1"
+                  className="-ml-hair rounded-l-none px-1-5 max-phone:h-10 focus-visible:z-raised"
                 >
                   <WorkGlyph name="chevron" size="sm" className="text-ink-secondary" />
                 </WorkButton>
@@ -893,15 +894,15 @@ const RenameField = ({
           finish(problem(name) === null && name.trim() !== tab.label ? name.trim() : null);
         }}
         className={cn(
-          'h-6 w-40 rounded-chip border-hairline bg-table-surface px-1-5 text-control text-ink outline-none',
+          'h-6 w-view-rename rounded-chip border-hairline bg-table-surface px-1-5 text-control text-ink outline-none',
           refusal === null
             ? 'border-accent shadow-field-focus'
             : 'border-pill-red-dot shadow-title-error-inset',
         )}
       />
-      <span id={`${tab.id}-rename-why`} role="status" className="sr-only">
+      <VisuallyHidden id={`${tab.id}-rename-why`} role="status">
         {refusal ?? ''}
-      </span>
+      </VisuallyHidden>
     </>
   );
 };

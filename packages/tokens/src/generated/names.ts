@@ -350,6 +350,7 @@ export const sizeTokens = [
   'size-tip',
   'size-view-tab',
   'size-view-label',
+  'size-view-rename',
   'size-view-form',
   'size-view-hint',
   'size-phone',
@@ -374,6 +375,7 @@ export const sizeTokens = [
 ] as const;
 
 export const zIndexTokens = [
+  'z-raised',
   'z-sticky',
   'z-overlay',
   'z-popover',

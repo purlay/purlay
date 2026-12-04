@@ -166,7 +166,7 @@ export const NewView = ({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'mt-px inline-grid size-icon-md shrink-0 place-items-center rounded-pill border-hairline',
+                    'mt-hair inline-grid size-icon-md shrink-0 place-items-center rounded-pill border-hairline',
                     visibility === each ? 'border-accent' : 'border-border-strong',
                   )}
                 >

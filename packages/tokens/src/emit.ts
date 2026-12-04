@@ -139,6 +139,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-view-tab': '--height-view-tab',
   'size-view-label': '--container-view-label',
   'size-view-hint': '--container-view-hint',
+  'size-view-rename': '--container-view-rename',
   'size-view-form': '--container-view-form',
 };
 

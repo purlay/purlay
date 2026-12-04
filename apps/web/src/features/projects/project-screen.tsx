@@ -1202,7 +1202,7 @@ const WorkScreen = ({
             data-view-layer=""
             aria-hidden="true"
             inert
-            className="pointer-events-none absolute inset-x-0 top-0 z-1"
+            className="pointer-events-none absolute inset-x-0 top-0 z-raised"
           />
           <div ref={motion.content} data-view-content="" className="flex min-h-0 flex-1 flex-col">
             {views.pending ? (

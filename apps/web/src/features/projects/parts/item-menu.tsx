@@ -261,29 +261,29 @@ export const ItemMenu = ({
               </WorkMenuItem>
             )}
             {!edit ? null : (
-              <WorkMenuItem
+              <ItemMenuOpener
                 glyph="calendar"
                 shortcut="D"
-                onSelect={() => {
+                onOpen={() => {
                   actions.open(item.id, 'due');
                 }}
               >
                 {t('projects.menu.changeDue')}
-              </WorkMenuItem>
+              </ItemMenuOpener>
             )}
             <WorkMenuItem glyph="link" onSelect={onCopyLink}>
               {t('projects.list.copyLink')}
             </WorkMenuItem>
             {canAddUnder || canMove || canStep ? <WorkMenuSeparator /> : null}
             {!canAddUnder ? null : (
-              <WorkMenuItem
+              <ItemMenuOpener
                 glyph="sub"
-                onSelect={() => {
+                onOpen={() => {
                   actions.open(item.id, 'sub-item');
                 }}
               >
                 {t('projects.panel.addChild')}
-              </WorkMenuItem>
+              </ItemMenuOpener>
             )}
             {!canMove ? null : (
               <ItemMenuOpener

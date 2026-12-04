@@ -293,6 +293,55 @@ test.describe('Move to stage… with motion on, at a person’s pace', () => {
   }
 });
 
+test.describe('the item menu’s Change due date and Add sub-item with motion on, at a person’s pace', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('the field each opens in the panel keeps the focus once the menu has gone, from a card and from the panel', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the same menu at every width');
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Yavaş alanlar');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Vitrin camı', {
+      parentId: made.stages[0]?.id,
+    });
+    const key = keyOf(made.detail, task);
+    await signIn();
+    const panel = panelOf(page);
+    const fields = [
+      { entry: /^Change due date/, field: panel.locator('input[type="date"]') },
+      {
+        entry: /^Add sub-item/,
+        field: panel.getByPlaceholder('Title of the sub-item'),
+      },
+    ];
+    for (const { entry, field } of fields) {
+      await page.goto(`${made.path}?view=board`);
+      await projectReady(page, name);
+      const card = page.getByRole('main').getByRole('listitem', { name: `${key} ${task.title}` });
+      await card.hover();
+      await card.getByRole('button', { name: `More for ${key}` }).click({ force: true });
+      await page.waitForTimeout(500);
+      await page.getByRole('menuitem', { name: entry }).click();
+      await page.waitForTimeout(1_000);
+      await expect(field).toBeFocused();
+
+      await page.goto(`${made.path}?item=${task.id}`);
+      await expect(panel).toBeVisible();
+      await panel.getByRole('button', { name: 'More', exact: true }).click();
+      await page.waitForTimeout(500);
+      await page.getByRole('menuitem', { name: entry }).click();
+      await page.waitForTimeout(1_000);
+      await expect(field).toBeFocused();
+    }
+  });
+});
+
 test.describe('a Board column’s Add item here with motion on, at a person’s pace', () => {
   test.use({ reducedMotion: 'no-preference' });
 

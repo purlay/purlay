@@ -25,12 +25,15 @@ const READ_NOT_WRITTEN: ReadonlyMap<string, string> = new Map(
   ]),
 );
 
-/** Each of `actions` that `text` records: `action: 'x'` but not the first of a union of types, and `audit(context, 'x'`. */
+/**
+ * Each of `actions` that `text` records: `action: 'x'` but not the first of a union of types, and a helper's
+ * `audit(context, 'x'` or `linkAudit(context, 'x'` (links.ts builds its entry through the second).
+ */
 const recordedIn = (text: string, actions: readonly string[]): string[] =>
   actions.filter((action) => {
     const quoted = action.replaceAll('.', '\\.');
     return new RegExp(
-      `\\baction:\\s*'${quoted}'(?!\\s*\\|)|\\baudit\\([^,()]+,\\s*'${quoted}'`,
+      `\\baction:\\s*'${quoted}'(?!\\s*\\|)|\\b(?:audit|linkAudit)\\([^,()]+,\\s*'${quoted}'`,
     ).test(text);
   });
 
@@ -45,6 +48,9 @@ describe('what the sweep sees', () => {
     ]);
     expect(recordedIn("audit(context, 'work_item.deleted', itemId)", names)).toEqual([
       'work_item.deleted',
+    ]);
+    expect(recordedIn("linkAudit(context, 'work_item.assigned', itemId, row)", names)).toEqual([
+      'work_item.assigned',
     ]);
     expect(
       recordedIn("action: 'work_item.created' | 'work_item.deleted'; // work_item.assigned", names),

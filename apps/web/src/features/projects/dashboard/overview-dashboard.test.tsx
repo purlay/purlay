@@ -1455,6 +1455,10 @@ describe('What changed, as recorded (D-375)', () => {
     expect(note?.textContent).toMatch(
       /^Recorded since .+\. Changes before that weren’t recorded, so this week is incomplete\.$/,
     );
+    // The day is a time of its own: what a screenshot masks, as it masks every date the dashboard prints.
+    const day = note?.querySelector('time');
+    expect(day?.getAttribute('dateTime')).toBe(daysAgo(1));
+    expect(note?.textContent).toContain(`since ${day?.textContent ?? '?'}.`);
   });
 
   test('the Lead filter keeps its projects’ lines alone', async () => {

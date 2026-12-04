@@ -432,13 +432,24 @@ export const RecordedNote = ({
 }): React.JSX.Element | null => {
   const { t, locale } = useI18n();
   if (from === null) return null;
+  // The day is a time of its own, as every date the dashboard prints is: what a screenshot masks, so today's picture holds
+  // tomorrow. The sentence is the catalogue's, cut where the day goes.
+  const [before = '', after = ''] = t('projects.dashboard.ev.partial', { day: DAY_SLOT }).split(
+    DAY_SLOT,
+  );
   return (
     <p data-d="rec17 warn">
       <Icon name="clock" />
-      <span>{t('projects.dashboard.ev.partial', { day: weekdayDay(locale, from) })}</span>
+      <span>
+        {before}
+        <time dateTime={from}>{weekdayDay(locale, from)}</time>
+        {after}
+      </span>
     </p>
   );
 };
+/** Where the day stands in the sentence: a private-use character no sentence holds. */
+const DAY_SLOT = '\u{E000}';
 
 const CHIP_WORDS = {
   worse: 'projects.dashboard.ev.chip.worse',

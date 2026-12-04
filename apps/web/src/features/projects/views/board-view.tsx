@@ -36,6 +36,7 @@ import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useStatusMove } from '../status-moves';
 import { itemKeyFrom, pressOf } from '../keys';
 import { removeFromSnapshot } from '../project-store';
+import { revealFocused } from '../reveal';
 import { useProjectsApi } from '../projects-api';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { keys } from '../../../data/keys';
@@ -547,6 +548,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   }, [work.items, work.project, statuses, view.sort, collator]);
 
   const cards = useRef(new Map<string, HTMLElement>());
+  // The board's sideways scroller: a card the keyboard reaches partly past its edge is brought whole into it (r5 M1).
+  const boardRef = useRef<HTMLDivElement>(null);
   // Each column's outer element by status, a section or its strip: measured before a fold, the others slide into the space.
   const columnElements = useRef(new Map<string, HTMLElement>());
   const folding = useRef<{ readonly boxes: Boxes; readonly statusId: string } | null>(null);
@@ -858,8 +861,9 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         chosen={view.openId === card.id}
         note={work.notes.get(card.id)}
         {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
-        onFocus={() => {
+        onFocus={(event) => {
           setFocused(card.id);
+          if (boardRef.current !== null) revealFocused(boardRef.current, event.currentTarget);
         }}
         onKeyDown={(event) => {
           onKey(event, card);
@@ -925,6 +929,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   return (
     <div
+      ref={boardRef}
       role="region"
       aria-label={label}
       className={cn(

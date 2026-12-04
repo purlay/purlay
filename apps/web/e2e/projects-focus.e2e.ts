@@ -816,6 +816,57 @@ test.describe('projects focus', () => {
     expect(cut, 'every ring is drawn whole').toEqual([]);
   });
 
+  test('a Board card the keyboard comes back to after the board scrolled sideways is whole in view, its ring too, at 1280 (r5 M1)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const owner = api('dogancan');
+    const made = await makeProject(
+      owner,
+      { id: tenant.workspaceId, slug: tenant.slug },
+      uniqueName('Yeni şube açılışı'),
+    );
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.goto(`${made.path}?view=board`);
+    await projectReady(page, made.detail.name);
+    // The board scrolled sideways by part of a column, as a Tab through to the last column's Add item leaves it; then the keyboard
+    // comes back to the board's one card stop from the control before it. A browser leaves a control partly in view where it is.
+    const card = page.locator('[data-board-card][tabindex="0"]');
+    await card.focus();
+    await page.keyboard.press('Shift+Tab');
+    await card.evaluate((element) => {
+      const board = element.closest('[role="region"]');
+      if (board !== null) board.scrollLeft = element.getBoundingClientRect().width / 2;
+    });
+    await page.keyboard.press('Tab');
+    await expect(card).toBeFocused();
+    await expect
+      .poll(() =>
+        card.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const reach = Math.max(
+            0,
+            Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
+          );
+          const box = element.getBoundingClientRect();
+          const scroller = element.closest('[role="region"]');
+          if (scroller === null) return 'no board';
+          const frame = scroller.getBoundingClientRect();
+          const left = frame.left + scroller.clientLeft;
+          const right = left + scroller.clientWidth;
+          return box.left - reach >= left - 0.5 && box.right + reach <= right + 0.5
+            ? 'whole'
+            : `cut: card ${box.left.toFixed(0)}–${box.right.toFixed(0)}, board ${left.toFixed(0)}–${right.toFixed(0)}`;
+        }),
+      )
+      .toBe('whole');
+  });
+
   test('every health tab of the Table the keyboard reaches is whole in view, clear of the fade, at 1280 and 390, in English and Turkish (r3 M11)', async ({
     newcomer,
   }) => {

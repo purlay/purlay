@@ -211,6 +211,7 @@ const SHIPPED_BEFORE_A_LIFECYCLE_CHANGE: Readonly<Record<string, string>> = {
   'projects/0021_projects_events_item_due.sql':
     'a CHECK on project_events without NOT VALID, shipped while the table was swept after thirteen months (until projects/0022); made in the same release (0019), a few lines a project',
 };
+const MAX_SHIPPED_BEFORE_A_LIFECYCLE_CHANGE = 2;
 const isExcusedSinceShipped = (file: MigrationFile): boolean =>
   file.name in SHIPPED_BEFORE_A_LIFECYCLE_CHANGE;
 
@@ -263,6 +264,9 @@ describe('migration safety on a growing table', () => {
   });
 
   test('a file excused since it shipped still offends, carries no marker of its own, and says why', () => {
+    expect(Object.keys(SHIPPED_BEFORE_A_LIFECYCLE_CHANGE).length).toBeLessThanOrEqual(
+      MAX_SHIPPED_BEFORE_A_LIFECYCLE_CHANGE,
+    );
     for (const [name, reason] of Object.entries(SHIPPED_BEFORE_A_LIFECYCLE_CHANGE)) {
       const file = ALL_FILES.find((candidate) => candidate.name === name);
       expect({ name, found: file !== undefined }).toEqual({ name, found: true });

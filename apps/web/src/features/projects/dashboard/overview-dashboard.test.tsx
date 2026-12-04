@@ -261,6 +261,7 @@ describe('the dashboard', () => {
             memberships: session.memberships.map((membership) => ({
               ...membership,
               timeZone: zone,
+              effectiveTimeZone: zone,
             })),
           }),
       }),
@@ -280,6 +281,74 @@ describe('the dashboard', () => {
       expect([there.clock(new Date(before)), there.clock(new Date(after))]).toContain(time);
       expect([here.clock(new Date(before)), here.clock(new Date(after))]).not.toContain(time);
     }
+  });
+
+  describe('a workspace with no time zone (D-375, r5 O1)', () => {
+    const withZone = (
+      timeZone: string | null | undefined,
+      role: 'owner' | 'admin' | 'member' = 'owner',
+    ): Api => {
+      const session = aSession();
+      return serving({
+        me: (): Promise<MeResponse> =>
+          Promise.resolve({
+            ...session,
+            modules: ['chat', 'projects'],
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              role,
+              ...(timeZone === undefined ? {} : { timeZone, effectiveTimeZone: timeZone ?? 'UTC' }),
+            })),
+          }),
+      });
+    };
+    const notice = (view: Awaited<ReturnType<typeof visit>>): HTMLElement | null =>
+      view.queryByText(/has no time zone/);
+    afterEach(() => {
+      for (const key of Object.keys(localStorage))
+        if (key.includes('zone-notice')) localStorage.removeItem(key);
+    });
+
+    test('an owner or an admin is told once, with the way to Settings → General, and can put it away for good', async () => {
+      for (const role of ['owner', 'admin'] as const) {
+        const view = await visit('/w/acme/projects', withZone(null, role));
+        expect(notice(view)?.textContent).toBe(
+          'This workspace has no time zone, so its days are read in UTC. Set the time zone',
+        );
+        const link = view.getByRole('link', { name: 'Set the time zone' });
+        expect(link.getAttribute('href')).toBe('/w/acme/settings/general');
+        await expectNoAxeViolations(view.container);
+        await person().click(view.getByRole('button', { name: 'Dismiss the time zone notice' }));
+        expect(notice(view)).toBeNull();
+        view.unmount();
+        // Put away, it stays away on this device.
+        const again = await visit('/w/acme/projects', withZone(null, role));
+        expect(notice(again)).toBeNull();
+        again.unmount();
+        for (const key of Object.keys(localStorage))
+          if (key.includes('zone-notice')) localStorage.removeItem(key);
+      }
+    });
+
+    test('a member, a workspace with a zone and an older server that says nothing of it show no notice', async () => {
+      for (const api of [
+        withZone(null, 'member'),
+        withZone('Europe/Istanbul'),
+        withZone(undefined),
+      ]) {
+        const view = await visit('/w/acme/projects', api);
+        expect(notice(view)).toBeNull();
+        view.unmount();
+      }
+    });
+
+    test('in Turkish too', async () => {
+      const view = await visit('/w/acme/projects', withZone(null), 'tr');
+      expect(
+        view.getByText('Bu çalışma alanının saat dilimi yok; günleri UTC’ye göre okunuyor.'),
+      ).toBeTruthy();
+      expect(view.getByRole('link', { name: 'Saat dilimini ayarla' })).toBeTruthy();
+    });
   });
 
   test('has no accessibility violations, the drill list open too', async () => {

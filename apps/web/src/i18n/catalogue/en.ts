@@ -3867,7 +3867,7 @@ export const en = {
   'settings.timeZone.title': 'Time zone',
   'settings.timeZone.label': 'Workspace time zone',
   'settings.timeZone.hint':
-    'The day a project’s changes are recorded on, and a finish is counted late by. Left empty, each project uses its lead’s time zone, else UTC.',
+    'The day a project’s changes are recorded on, and a finish is counted late by, for everyone in the workspace. Left empty, the days are read in UTC.',
   'settings.timeZone.unset': 'Not set',
   'settings.timeZone.here': 'Use this device’s zone',
   'settings.timeZone.save': 'Save time zone',

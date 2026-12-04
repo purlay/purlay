@@ -115,7 +115,11 @@ describe('integration: the workspace time zone over HTTP', () => {
       ): Promise<void> => {
         const response = await call('PUT', path, user, { timeZone });
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual({ timeZone: saved });
+        // The zone the days are now read in comes with the answer: the setting, else UTC.
+        expect(await response.json()).toEqual({
+          timeZone: saved,
+          effectiveTimeZone: saved ?? 'UTC',
+        });
       };
       await set(owner, 'europe/istanbul', 'Europe/Istanbul');
       await set(owner, 'Europe/Istanbul', 'Europe/Istanbul');
@@ -150,6 +154,88 @@ describe('integration: the workspace time zone over HTTP', () => {
         metadata: { from: 'Europe/Istanbul' },
         target_id: workspaceId,
       });
+    });
+  });
+
+  test('the session carries the one zone the days are read in: the setting, else UTC, never a person’s own (r5 O1)', async () => {
+    await withRollback(async (db) => {
+      const { owner, member, workspaceId, call } = await aWorld(db);
+      // Two people in two zones of their own read one workspace's days in one zone.
+      for (const [user, zone] of [
+        [owner, 'Pacific/Honolulu'],
+        [member, 'America/Los_Angeles'],
+      ] as const)
+        await db
+          .updateTable('users')
+          .set({ time_zone: zone })
+          .where('id', '=', user.userId)
+          .execute();
+      const effectiveFor = async (user: SignedInUser): Promise<string | undefined> => {
+        const me = (await (await call('GET', '/api/me', user)).json()) as MeResponse;
+        return me.memberships.find((each) => each.workspace.id === workspaceId)?.effectiveTimeZone;
+      };
+      expect([await effectiveFor(owner), await effectiveFor(member)]).toEqual(['UTC', 'UTC']);
+      expect(
+        (await call('PUT', pathOf(workspaceId), owner, { timeZone: 'Asia/Tokyo' })).status,
+      ).toBe(200);
+      expect([await effectiveFor(owner), await effectiveFor(member)]).toEqual([
+        'Asia/Tokyo',
+        'Asia/Tokyo',
+      ]);
+    });
+  });
+
+  test('a new workspace keeps its creator’s zone as its own setting, the profile’s first, else the one the creator’s client sends; later profile changes move nothing', async () => {
+    await withRollback(async (db) => {
+      const { owner, call } = await aWorld(db);
+      const settingOf = async (workspaceId: string): Promise<string | null> =>
+        (
+          await db
+            .selectFrom('workspaces')
+            .select('time_zone')
+            .where('id', '=', workspaceId)
+            .executeTakeFirstOrThrow()
+        ).time_zone;
+      const made = async (body: Record<string, unknown>): Promise<Response> => {
+        const slug = aUniqueSlug('tzn');
+        return await call('POST', '/api/workspaces', owner, { name: slug, slug, ...body });
+      };
+      // No profile zone: the client's, as the runtime spells it.
+      const sent = await made({ timeZone: 'europe/istanbul' });
+      expect(sent.status).toBe(201);
+      const sentId = ((await sent.json()) as { id: string }).id;
+      expect(await settingOf(sentId)).toBe('Europe/Istanbul');
+      // Neither: none, read in UTC.
+      const none = await made({});
+      expect(await settingOf(((await none.json()) as { id: string }).id)).toBeNull();
+      // A zone that is not one is refused, and nothing is made.
+      const refused = await made({ timeZone: 'Mars/Base' });
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        error: {
+          code: 'VALIDATION_FAILED',
+          details: { fields: { timeZone: 'is not a known time zone' } },
+        },
+      });
+      // A profile zone wins over the client's.
+      await db
+        .updateTable('users')
+        .set({ time_zone: 'Asia/Tokyo' })
+        .where('id', '=', owner.userId)
+        .execute();
+      const profiled = await made({ timeZone: 'Europe/Istanbul' });
+      const profiledId = ((await profiled.json()) as { id: string }).id;
+      expect(await settingOf(profiledId)).toBe('Asia/Tokyo');
+      // Captured, not read live: the creator's later profile change moves no workspace's days.
+      await db
+        .updateTable('users')
+        .set({ time_zone: 'America/New_York' })
+        .where('id', '=', owner.userId)
+        .execute();
+      expect([await settingOf(sentId), await settingOf(profiledId)]).toEqual([
+        'Europe/Istanbul',
+        'Asia/Tokyo',
+      ]);
     });
   });
 

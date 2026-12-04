@@ -325,7 +325,7 @@ export const updateWorkspaceTimeZone = async (
         ),
       ],
     ]);
-  return { timeZone: change.timeZone };
+  return { timeZone: change.timeZone, effectiveTimeZone: change.effectiveTimeZone };
 };
 
 /** `PATCH /api/workspaces/:workspaceId/members/:userId` — a member's new role (§7.4, I-2). */

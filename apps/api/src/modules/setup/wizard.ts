@@ -30,7 +30,11 @@ import type { Clock } from '../../platform/clock';
 import { smtpTransport, type MailMessage, type SmtpTransportFactory } from '../../platform/mail';
 import { atomicallyOn } from '../../platform/transactions';
 import type { SignInLocale } from '../auth/sign-in-letters';
-import { createWorkspace, type WorkspaceCreated } from '../workspaces/workspaces';
+import {
+  createWorkspace,
+  type NewWorkspace,
+  type WorkspaceCreated,
+} from '../workspaces/workspaces';
 import {
   candidateRefusal,
   GITHUB_PROBE_TIMEOUT_MS,
@@ -429,7 +433,8 @@ export const resendRelayLetter = async (
 export const makeFirstWorkspace = async (
   executor: Executor,
   session: SetupSession,
-  input: { readonly name: string; readonly slug: string },
+  /** With the administrator's zone where they are now, when their client says it: the workspace keeps it (D-375). */
+  input: NewWorkspace,
   clock: Clock,
   workspaceCreated: WorkspaceCreated,
 ): Promise<{ readonly workspace: Workspace; readonly created: boolean }> => {

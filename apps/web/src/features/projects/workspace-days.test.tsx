@@ -1,7 +1,7 @@
 /**
  * The workspace's day on a Projects screen (D-375, amended 2026-12-04): a moment is put on the day it was in the workspace's
  * zone, by the function the server records with, so a line, a finish and its days late read the same here, in the API and in
- * the exports. With no zone set the viewer's own is used.
+ * the exports. The zone is the one the server resolved and sent with the session's workspace, never the viewer's own.
  */
 import { describe, expect, test } from 'bun:test';
 import { dayInZone, type MeResponse } from '@purlay/types';
@@ -26,12 +26,14 @@ const Probe = (): React.JSX.Element => {
   );
 };
 
-const drawn = async (timeZone: string | null | undefined): Promise<string> => {
+const drawn = async (
+  zones: { readonly timeZone?: string | null; readonly effectiveTimeZone?: string } | undefined,
+): Promise<string> => {
   const session = aSession();
   const me: MeResponse = {
     ...session,
     memberships: session.memberships.map((membership) =>
-      timeZone === undefined ? membership : { ...membership, timeZone },
+      zones === undefined ? membership : { ...membership, ...zones },
     ),
   };
   const view = await renderApp(
@@ -46,20 +48,30 @@ const drawn = async (timeZone: string | null | undefined): Promise<string> => {
 };
 
 describe('the workspace’s day', () => {
-  test('is the workspace zone’s: a moment just after its midnight is on the next day, at its own clock', async () => {
-    expect(await drawn('Europe/Istanbul')).toBe('Europe/Istanbul 2026-09-10 2026-09-10T00:30');
+  test('is the zone the server resolved for the workspace: a moment just after its midnight is on the next day, at its own clock', async () => {
+    expect(await drawn({ timeZone: 'Europe/Istanbul', effectiveTimeZone: 'Europe/Istanbul' })).toBe(
+      'Europe/Istanbul 2026-09-10 2026-09-10T00:30',
+    );
   });
 
   test('is the server’s day for the same moment and zone', () => {
     expect(dayInZone('Europe/Istanbul', NEAR_MIDNIGHT)).toBe('2026-09-10');
   });
 
-  test('falls back to the viewer’s zone when the workspace has none, or the server says nothing of it', async () => {
-    expect(await drawn(null)).toBe('UTC 2026-09-09 2026-09-09T21:30');
+  test('reads only the server’s zone, never works one out from the setting or the viewer (r5 O1)', async () => {
+    // The server says Tokyo; nothing here second-guesses it.
+    expect(await drawn({ timeZone: null, effectiveTimeZone: 'Asia/Tokyo' })).toBe(
+      'Asia/Tokyo 2026-09-10 2026-09-10T06:30',
+    );
+  });
+
+  test('is UTC when the server says nothing of it', async () => {
     expect(await drawn(undefined)).toBe('UTC 2026-09-09 2026-09-09T21:30');
   });
 
-  test('passes over a zone this browser does not know', async () => {
-    expect(await drawn('Mars/Base')).toBe('UTC 2026-09-09 2026-09-09T21:30');
+  test('passes over a zone this browser does not know, to UTC', async () => {
+    expect(await drawn({ timeZone: 'Mars/Base', effectiveTimeZone: 'Mars/Base' })).toBe(
+      'UTC 2026-09-09 2026-09-09T21:30',
+    );
   });
 });

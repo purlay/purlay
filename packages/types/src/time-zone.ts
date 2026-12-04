@@ -2,7 +2,7 @@
  * Time zones by their IANA names, and the day an instant falls on in one (D-375, amended 2026-12-04).
  *
  * A workspace's days (its projects' "what changed", "finished late", the daily date check) are read in one zone: the
- * workspace's own setting, else a fallback the reader names, else UTC (`zoneOfDays`). The server and the client put an instant
+ * workspace's own setting, else UTC (`zoneOfDays`). The server and the client put an instant
  * on its day with the same function (`dayInZone`), so the API, the screens and the exports never disagree about a day.
  */
 
@@ -50,13 +50,9 @@ const isKnown = (zone: string): boolean => {
 };
 
 /**
- * The zone a workspace's days are read in: its own setting, else `fallback` (the server names the project lead's profile
- * zone, a browser the reader's own), else UTC. A zone this runtime does not know is passed over.
+ * The zone a workspace's days are read in: its own setting, else UTC (D-375, amended 2026-12-04, r5 O1). Never a person's own
+ * zone: the server resolves it once and sends it with the session's workspace, so two viewers and the API read one day. A
+ * zone this runtime does not know is passed over.
  */
-export const zoneOfDays = (
-  setting: string | null | undefined,
-  fallback: string | null | undefined,
-): string => {
-  for (const zone of [setting, fallback]) if (zone != null && isKnown(zone)) return zone;
-  return 'UTC';
-};
+export const zoneOfDays = (setting: string | null | undefined): string =>
+  setting != null && isKnown(setting) ? setting : 'UTC';

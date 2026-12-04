@@ -169,6 +169,12 @@ export const CreateWorkspaceRequest = FromClient({
     maxLength: WORKSPACE_SLUG_MAX,
     pattern: '^[a-z0-9][a-z0-9-]*$',
   }),
+  /**
+   * The creator's zone where they are now, an IANA name (D-375): stored as the workspace's own setting when the creator's
+   * profile names none, so its days never shift when a profile changes later. Optional: left out, and with no profile zone,
+   * the workspace starts with none and its days are read in UTC.
+   */
+  timeZone: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
 });
 export type CreateWorkspaceRequest = Static<typeof CreateWorkspaceRequest>;
 
@@ -197,10 +203,13 @@ export type SetUrgentMessagesRequest = Static<typeof SetUrgentMessagesRequest>;
 /**
  * `PUT /api/workspaces/:workspaceId/time-zone` — an owner or admin sets the zone the workspace's days are read in (D-375): the day
  * a project's change is recorded on and a finish is late by. An IANA name the server's runtime knows, answered as the runtime
- * spells it; `null` clears it, and the days fall back to the project lead's profile zone, then UTC (`zoneOfDays`).
+ * spells it; `null` clears it, and the days are read in UTC (`zoneOfDays`). The answer carries the zone the days are now read
+ * in, as the server resolved it, so a client never works it out itself.
  */
 export const WorkspaceTimeZoneSetting = Type.Object({
   timeZone: Type.Union([Type.String({ minLength: 1, maxLength: 64 }), Type.Null()]),
+  /** The zone the days are read in: the setting, else UTC. An older server omits it. */
+  effectiveTimeZone: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
 });
 export type WorkspaceTimeZoneSetting = Static<typeof WorkspaceTimeZoneSetting>;
 export const SetWorkspaceTimeZoneRequest = FromClient({

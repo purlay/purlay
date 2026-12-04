@@ -404,6 +404,10 @@ export const dashboardTr: Words = {
   'projects.dashboard.head.byType': 'türü {type}',
   'projects.dashboard.head.byHealth': 'yalnız {health}',
   'projects.dashboard.head.week': 'Son 7 gün ({date} – bugün), saat {time} itibarıyla',
+  'projects.dashboard.zone.notice':
+    'Bu çalışma alanının saat dilimi yok; günleri UTC’ye göre okunuyor.',
+  'projects.dashboard.zone.set': 'Saat dilimini ayarla',
+  'projects.dashboard.zone.dismiss': 'Saat dilimi uyarısını kapat',
   'projects.dashboard.head.weekShort': 'Son 7 gün, saat {time} itibarıyla',
   'projects.dashboard.head.weekNoTime': 'Son 7 gün ({date} – bugün)',
   'projects.dashboard.head.reviewShort': 'Değerlendirme',

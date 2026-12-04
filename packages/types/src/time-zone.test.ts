@@ -25,18 +25,16 @@ describe('dayInZone', () => {
 });
 
 describe('zoneOfDays', () => {
-  test('is the workspace’s setting first', () => {
-    expect(zoneOfDays('Europe/Istanbul', 'Pacific/Auckland')).toBe('Europe/Istanbul');
+  test('is the workspace’s setting', () => {
+    expect(zoneOfDays('Europe/Istanbul')).toBe('Europe/Istanbul');
   });
 
-  test('is the fallback when the workspace has none', () => {
-    expect(zoneOfDays(null, 'Pacific/Auckland')).toBe('Pacific/Auckland');
-    expect(zoneOfDays(undefined, 'Pacific/Auckland')).toBe('Pacific/Auckland');
+  test('is UTC when the workspace has none, never anybody’s own zone (r5 O1)', () => {
+    expect(zoneOfDays(null)).toBe('UTC');
+    expect(zoneOfDays(undefined)).toBe('UTC');
   });
 
-  test('is UTC with neither, and passes over a zone this runtime does not know', () => {
-    expect(zoneOfDays(null, null)).toBe('UTC');
-    expect(zoneOfDays('Mars/Base', null)).toBe('UTC');
-    expect(zoneOfDays('Mars/Base', 'Asia/Tokyo')).toBe('Asia/Tokyo');
+  test('passes over a zone this runtime does not know, to UTC', () => {
+    expect(zoneOfDays('Mars/Base')).toBe('UTC');
   });
 });

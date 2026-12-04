@@ -326,9 +326,12 @@ export const seedDemo = async (options: SeedOptions): Promise<Manifest> => {
 
   // ── Workspace and channels ────────────────────────────────────────────────
   at(new Date(options.now.getTime() - 3 * 24 * 60 * MINUTE));
+  // Made as a browser makes it, with its creator's zone: UTC, the zone the browser tests run in (`playwright.config.ts`), so the
+  // world's days read as they always have and the Overview's notice for a workspace with no zone is not drawn (D-375).
   const workspace = (await call('dogancan', 'POST', '/api/workspaces', {
     name: WORKSPACE_NAME,
     slug: SLUG,
+    timeZone: 'UTC',
   })) as { id: string };
   for (const key of keys) {
     if (key === 'dogancan') continue;

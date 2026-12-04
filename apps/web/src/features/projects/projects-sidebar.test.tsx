@@ -638,6 +638,7 @@ describe('the open project’s header', () => {
             memberships: session.memberships.map((membership) => ({
               ...membership,
               timeZone: 'Europe/Istanbul',
+              effectiveTimeZone: 'Europe/Istanbul',
             })),
           }),
         projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [done] }),

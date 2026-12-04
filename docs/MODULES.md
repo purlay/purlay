@@ -424,6 +424,9 @@ tables every request reads, and nobody has felt the cost of leaving them. They a
   expand and contract across releases, and the entry goes in the change that drops the column.
 - `workspaces.storage_*` and `attachments.claimed_at` are not on the list: they are the attachments' own, the core's, which
   chat writes through its seams (`CORE_WRITES` in `module-tables.test.ts`).
+- `workspaces.time_zone` (core `0139`) is not on the list either: it is a setting of the workspace, the core's, set on the core's
+  route (Settings → General) and read by any module that puts a moment on the workspace's day. Projects is its first reader,
+  not its owner (D-375).
 
 ## 6. Web
 

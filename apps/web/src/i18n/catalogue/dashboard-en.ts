@@ -458,6 +458,10 @@ export const dashboardEn = {
   'projects.dashboard.head.week': 'Last 7 days, {date} to today, as of {time}',
   'projects.dashboard.head.weekShort': 'Last 7 days, as of {time}',
   'projects.dashboard.head.weekNoTime': 'Last 7 days, {date} to today',
+  // An owner or admin of a workspace with no zone, once (D-375, r5 O1): one zone for everyone, UTC until one is set.
+  'projects.dashboard.zone.notice': 'This workspace has no time zone, so its days are read in UTC.',
+  'projects.dashboard.zone.set': 'Set the time zone',
+  'projects.dashboard.zone.dismiss': 'Dismiss the time zone notice',
   'projects.dashboard.head.reviewShort': 'Review',
   'projects.dashboard.health.sub': {
     one: '{need} of {count} active project needs a decision',

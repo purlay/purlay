@@ -16,6 +16,7 @@ import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { useNav } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
+import { useSessionIfAny } from '../session/session';
 import { useCanDelete } from './item-change';
 import { knownPeople, useCanEditProjects } from './projects-api';
 import {
@@ -26,7 +27,7 @@ import {
 } from './overview-query';
 import { ITEM_VIEWS } from './views/item-views';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
-import { WorkButton, workButtonClasses } from './parts/work-button';
+import { WorkButton, WorkIconButton, workButtonClasses } from './parts/work-button';
 
 /** New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button. */
 const workButtonLinkClasses = workButtonClasses('primary');
@@ -99,6 +100,53 @@ const morph = (update: () => void): void => {
 };
 // Its own chunk, as on No project: only an address that opens an item in a project asks for it.
 const OpenedItem = lazy(() => import('./opened-item'));
+
+const ZONE_NOTICE_KEY = 'purlay.projects.zone-notice';
+
+/**
+ * A workspace made before it kept its creator's zone, and never given one, reads its days in UTC (D-375, r5 O1): its owners and
+ * admins are told so once, on the Overview, with the way to Settings → General. Put away, it stays away on this device. Nothing
+ * for a member, for a workspace with a zone, or where the server says nothing of the setting.
+ */
+const ZoneNotice = (): React.JSX.Element | null => {
+  const { t } = useI18n();
+  const { workspace, role } = useWorkspace();
+  const session = useSessionIfAny();
+  const key = `${ZONE_NOTICE_KEY}.${workspace.id}`;
+  const [dismissed, setDismissed] = useState(() => readStored<boolean>(key, false));
+  const setting = session?.memberships.find(
+    (membership) => membership.workspace.id === workspace.id,
+  )?.timeZone;
+  if (role === 'member' || setting !== null || dismissed) return null;
+  return (
+    // One line on a wide screen; on a phone the words wrap beside the mark and the link stays with them.
+    <p className="mt-6 flex items-start gap-2 text-control font-normal text-ink-tertiary print:hidden">
+      <span className="mt-0-5 shrink-0">
+        <WorkGlyph name="clock" size="sm" />
+      </span>
+      <span className="min-w-0">
+        {t('projects.dashboard.zone.notice')}{' '}
+        <Link
+          to="settings"
+          params={{ slug: workspace.slug, section: 'general' }}
+          className="relative rounded-sm font-medium whitespace-nowrap text-accent-text after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:underline max-phone:after:-inset-y-1-5"
+        >
+          {t('projects.dashboard.zone.set')}
+        </Link>
+      </span>
+      <WorkIconButton
+        glyph="close"
+        size="sm"
+        label={t('projects.dashboard.zone.dismiss')}
+        className="shrink-0"
+        onClick={() => {
+          setDismissed(true);
+          writeStored(key, true);
+        }}
+      />
+    </p>
+  );
+};
 
 /** The line to the items with no project, drawn only while there are some. */
 const NoProjectLine = ({ count }: { readonly count: number }): React.JSX.Element | null => {
@@ -535,6 +583,7 @@ export const OverviewScreen = (): React.JSX.Element => {
         </div>
       </div>
       {body}
+      <ZoneNotice />
       {canEdit && asksNewItem(search) ? (
         <Suspense fallback={null}>
           <NewItemDialog

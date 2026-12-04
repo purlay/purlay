@@ -1,6 +1,7 @@
 // A workspace and the people in it: membership, roles, the audit trail, presence.
 import {
   AuditPage,
+  canonicalTimeZone,
   DeepWorkResponse,
   Membership,
   PresenceSnapshot,
@@ -25,6 +26,13 @@ import type { Http } from '../http';
 import { at, options } from './request';
 
 const Memberships = Type.Array(Membership);
+
+/**
+ * This device's zone by its IANA name, or nothing where the browser says none a server keeps (`Etc/Unknown`, `GMT`, `CET`): the
+ * server then keeps no zone, rather than refusing a workspace over a field the person never typed.
+ */
+const deviceTimeZone = (): string | undefined =>
+  canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? undefined;
 
 export interface WorkspacesApi {
   readonly workspaces: (signal?: AbortSignal) => Promise<Membership[]>;
@@ -86,8 +94,15 @@ export interface WorkspacesApi {
 
 export const createWorkspacesApi = (http: Http): WorkspacesApi => ({
   workspaces: (signal) => http.request('GET', '/api/workspaces', Memberships, options({}, signal)),
+  // The creator's zone where they are now goes with it, so the workspace keeps it as its own when their profile names none
+  // (D-375): its days are then never read in another person's zone, nor moved by a later profile change.
   createWorkspace: (input) =>
-    http.request('POST', '/api/workspaces', Workspace, options({ body: input })),
+    http.request(
+      'POST',
+      '/api/workspaces',
+      Workspace,
+      options({ body: { timeZone: deviceTimeZone(), ...input } }),
+    ),
   renameWorkspace: (workspaceId, name) =>
     http.request(
       'PATCH',

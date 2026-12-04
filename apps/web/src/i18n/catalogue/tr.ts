@@ -3794,7 +3794,7 @@ export const tr = {
   'settings.timeZone.title': 'Saat dilimi',
   'settings.timeZone.label': 'Çalışma alanı saat dilimi',
   'settings.timeZone.hint':
-    'Bir projedeki değişikliklerin hangi güne yazılacağını ve bir bitişin kaç gün geç sayılacağını belirler. Boş bırakılırsa her proje liderinin saat dilimini, o da yoksa UTC’yi kullanır.',
+    'Bir projedeki değişikliklerin hangi güne yazılacağını ve bir bitişin kaç gün geç sayılacağını çalışma alanındaki herkes için belirler. Boş bırakılırsa günler UTC’ye göre okunur.',
   'settings.timeZone.unset': 'Ayarlanmadı',
   'settings.timeZone.here': 'Bu cihazın dilimi',
   'settings.timeZone.save': 'Saat dilimini kaydet',

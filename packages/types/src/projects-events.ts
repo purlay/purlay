@@ -4,8 +4,8 @@
  * check; it is never rebuilt from today's dates, so a project that recovered keeps its scare and its recovery, and a moved date
  * reads as moved.
  *
- * - **Days are the viewer's**, as on the dashboard: the week asked for is the seven days to `today` in `zone`, and a line's day is
- *   its moment put on the reader's calendar.
+ * - **Days are the workspace's**, as on the dashboard: the week asked for is the seven days to `today` in `zone`, which a client
+ *   sends as the session's `effectiveTimeZone` (the workspace's setting, else UTC), and a line's day is its moment on that calendar.
  * - **Nothing before `recordedSince` exists.** The log began then; a week that starts earlier is a week recorded in part, and the
  *   reader says so rather than filling the gap.
  */

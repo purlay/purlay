@@ -3,9 +3,10 @@
  * happened, in its own transaction, and the daily date check writes what the calendar moved. Nothing is rebuilt from today's
  * dates afterwards, so a week reads as it was lived.
  *
- * **The day a change is judged on** is the workspace's: today in its zone, else in the project lead's profile zone, else in UTC
- * (`zoneOfDays`, D-375). One rule for every writer of one project, so a user's change and the date check never disagree about
- * the day and never flap at midnight; the screens and the exports put a moment on its day by the same function (`dayInZone`).
+ * **The day a change is judged on** is the workspace's: today in its zone, else in UTC (`zoneOfDays`, D-375). One rule for
+ * every writer of every project, so a user's change and the date check never disagree about the day and never flap at midnight;
+ * the server sends the same zone with the session, and the screens and the exports put a moment on its day by the same
+ * function (`dayInZone`).
  *
  * **The health before** is the last one recorded. A project with nothing recorded yet is judged against its health just before
  * the change (`watchProject`, read before the write), so its first line is a real change and never a "became on track" out of
@@ -225,13 +226,11 @@ const watchedRow = async (
   const row = await transaction
     .selectFrom('projects')
     .innerJoin('workspaces', 'workspaces.id', 'projects.workspace_id')
-    .leftJoin('users', 'users.id', 'projects.lead_id')
     .select([
       'projects.id',
       'projects.due_on',
       'projects.archived_at',
       'workspaces.time_zone as workspaceZone',
-      'users.time_zone as leadZone',
     ])
     .where('projects.id', '=', projectId)
     .where('projects.workspace_id', '=', workspaceId)
@@ -243,7 +242,7 @@ const watchedRow = async (
         workspaceId,
         dueOn: row.due_on,
         archived: row.archived_at !== null,
-        zone: zoneOfDays(row.workspaceZone, row.leadZone),
+        zone: zoneOfDays(row.workspaceZone),
       };
 };
 
@@ -517,13 +516,7 @@ export const checkDates = async (
   const projects = await transaction
     .selectFrom('projects')
     .innerJoin('workspaces', 'workspaces.id', 'projects.workspace_id')
-    .leftJoin('users', 'users.id', 'projects.lead_id')
-    .select([
-      'projects.id',
-      'projects.due_on',
-      'workspaces.time_zone as workspaceZone',
-      'users.time_zone as leadZone',
-    ])
+    .select(['projects.id', 'projects.due_on', 'workspaces.time_zone as workspaceZone'])
     .where('projects.workspace_id', '=', workspaceId)
     .where('projects.archived_at', 'is', null)
     .orderBy('projects.id')
@@ -545,7 +538,7 @@ export const checkDates = async (
   const facts = await workspaceFactsOf(transaction, workspaceId, projects);
   let written = 0;
   for (const row of projects) {
-    const zone = zoneOfDays(row.workspaceZone, row.leadZone);
+    const zone = zoneOfDays(row.workspaceZone);
     const day = dayInZone(zone, now);
     const projectFacts = facts.get(row.id);
     if (projectFacts === undefined) continue;

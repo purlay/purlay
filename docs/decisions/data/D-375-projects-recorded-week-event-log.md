@@ -29,14 +29,26 @@ rather than ship an "as things stand today" label first.
   one as the line recorded it, marked deleted (`subject.deleted`); only a line that names no item is the project's. Lines already
   written were given their item's name where it still existed; one whose item was deleted before that is said as a deleted item.
 - **The day a change is judged on is the workspace's** (amended 2026-12-04, plan G1c, review round 3 PM S1): today in the
-  workspace's zone (`workspaces.time_zone`, core `0139`, set by an owner or admin in Settings → General), else in the project
-  lead's profile zone (`users.time_zone`), else UTC. One function chooses the zone (`zoneOfDays`) and one puts a moment on its
-  day (`dayInZone`, `@purlay/types`); the API's writers, the daily date check, the web's today, its "finished on" and days
-  late, What changed, the Weekly review and the Markdown, CSV and copied exports all use them, so the log, the screen and the
-  file never disagree about a day. The web's fallback for an unset zone is the viewer's own (profile, else browser), where the
-  server's is the lead's: they agree once a zone is set, and Settings says what an unset zone does. A finish's days late are
-  counted from the finish and the due date the line keeps (`to_date`), not stored. Until an owner sets a zone, a workspace
-  behaves as before this amendment.
+  workspace's zone (`workspaces.time_zone`, core `0139`, set by an owner or admin in Settings → General), else UTC. One function
+  chooses the zone (`zoneOfDays`) and one puts a moment on its day (`dayInZone`, `@purlay/types`); the API's writers, the daily
+  date check, the web's today, its "finished on" and days late, What changed, the Weekly review and the Markdown, CSV and
+  copied exports all use them, so the log, the screen and the file never disagree about a day. A finish's days late are
+  counted from the finish and the due date the line keeps (`to_date`), not stored.
+- **One zone, resolved once, by the server** (amended again 2026-12-04, review round 5, O1). The unset zone had two fallbacks,
+  the lead's profile zone on the server and the viewer's own on the web, so with no zone set two viewers exported different
+  files for one week and the API's line disagreed with both. The server now resolves the effective zone (the setting, else
+  UTC) and sends it with the session's workspace (`Membership.effectiveTimeZone`, and with the setter's answer); the web reads
+  only that and never works one out from the viewer or the browser. A week and "today" span every project, so no per-project
+  zone (a lead's) can define them. **A new workspace keeps its creator's zone as its own setting** when it is made: the
+  creator's profile zone, else the zone their browser sends with the request (`CreateWorkspaceRequest.timeZone`), else none.
+  It is captured as a value, not read from the profile later, so an edited profile or an erased creator never moves a
+  recorded day. **A workspace made before** with no zone stays UTC, with no backfill; its owners and admins see a one-time,
+  dismissible notice on the Projects Overview that links to Settings → General (dismissed per device).
+- **`workspaces.time_zone` is a setting of the workspace, the core's, not a module's column.** It is set on a core route
+  (`PUT /api/workspaces/:id/time-zone`, Settings → General, owners and admins, audited), exported as the workspace's, and any
+  module that puts a moment on the workspace's day may read it; Projects is its first reader, not its owner. So it is not
+  listed in `CORE_COLUMNS_FOR_A_MODULE`, whose rule ("a new column of a core table for one module is not added") is for a
+  module's own state; `MODULES.md` §5 says so beside that list.
 - **The daily date check** is a worker of the module (`check:dates`, every 15 minutes, per granted workspace): each active project
   judged on its own today, a line written where the calendar moved its health past the last recorded one, keyed
   `project:date_check:day` so a restart writes one line a day. It deletes lines older than thirteen months.
@@ -49,14 +61,23 @@ rather than ship an "as things stand today" label first.
 - *Rebuild the week from state (v1.6), with a label.* It keeps the report unreconcilable, which is the defect.
 - *The lead's profile zone, UTC without one* (the rule until 2026-12-04). With nobody's zone set, the log judged in UTC
   while the team's screens judged in Istanbul, so between midnight and 03:00 it named the wrong item and wrote a recovery the
-  header did not show (review round 3, PM S1). It stays the fallback of an unset workspace zone.
-- *Default the workspace zone from the browser of whoever opens it.* A server-side writer (the date check) has no browser, and
-  two people's browsers would judge one project on two days.
+  header did not show (review round 3, PM S1). It was the fallback of an unset workspace zone until review round 5 (O1),
+  which made the fallback UTC: a project's lead cannot define a week that spans every project.
+- *The viewer's own zone for an unset workspace zone* (the web's rule until review round 5). Two viewers exported two files
+  for one week.
+- *Read the creator's profile zone live as the fallback.* An edited profile, or an erased creator, would move days already
+  recorded; the zone is captured once, as the setting.
+- *Backfill every existing workspace from its owner's zone.* It would decide a zone for a team that never chose one; the
+  owners are told instead, once.
+- *Read the workspace zone from the browser of whoever opens it.* A server-side writer (the date check) has no browser, and
+  two people's browsers would judge one project on two days. (The creator's browser zone is captured once, when the workspace
+  is made, and kept as its setting: that is a value, not a live read.)
 - *The actor's zone.* Two people in different zones would judge one project on different days, and its health would flap at
   midnight between their changes.
 - *A backfill from `completed_at` and the trail.* It would invent the dates of misses and recoveries nobody recorded.
 - *Netting a project's lines per week.* The meeting needs the scare and the recovery both.
 
-**Cost of reversing.** The workspace zone: drop `workspaces.time_zone` and the route; the days fall back to the lead's zone.
+**Cost of reversing.** The workspace zone: drop `workspaces.time_zone` and the route; the days fall back to UTC. The capture at
+creation: stop sending and reading `CreateWorkspaceRequest.timeZone`; settings already kept stay.
 The item lines: delete the `item_due_moved` lines and make the kind type again (`projects/0021`'s header). The log itself: drop the two tables and three types in a later migration and remove the worker and the route; the screens
 fall back to the v1.6 rebuild, which is still the shape of the dashboard's answer. Lines written until then are lost.

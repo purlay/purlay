@@ -1,8 +1,9 @@
 /**
  * The workspace's day (D-375, amended 2026-12-04): Projects puts every moment on the day it was in the workspace's zone — a
  * recorded line, a finish and its days late, today itself — so a screen, the API's log and the exports never disagree about a
- * day. The zone is the workspace's setting, else the viewer's own (their profile's, else the browser's), read by the server's
- * own `zoneOfDays`, and the day by its `dayInZone`.
+ * day. The zone is the one the server resolved and sent with the session's workspace (`effectiveTimeZone`: the setting, else
+ * UTC); this never works out one of its own, from the viewer or the browser, so two viewers read one day (r5 O1). The day is
+ * put by the server's own `dayInZone`.
  */
 import { dayInZone, zoneOfDays } from '@purlay/types';
 import { useMemo } from 'react';
@@ -21,19 +22,20 @@ export interface WorkspaceDays {
   readonly format: Formatters;
 }
 
-/** The zone the workspace's days are in, as the person's session says it; the viewer's own outside a workspace. */
-const useWorkspaceZone = (viewerZone: string): string => {
+/** The zone the workspace's days are in, as the session says the server resolved it; UTC where it says nothing. */
+const useWorkspaceZone = (): string => {
   const scope = useWorkspaceIfAny();
   const session = useSessionIfAny();
-  const setting = session?.memberships.find(
+  const resolved = session?.memberships.find(
     (membership) => membership.workspace.id === scope?.workspace.id,
-  )?.timeZone;
-  return zoneOfDays(setting, viewerZone);
+  )?.effectiveTimeZone;
+  // A zone the server knows and this browser cannot format in is UTC here too, rather than a day that cannot be drawn.
+  return zoneOfDays(resolved);
 };
 
 export const useWorkspaceDays = (): WorkspaceDays => {
   const { locale, format } = useI18n();
-  const zone = useWorkspaceZone(format.zone);
+  const zone = useWorkspaceZone();
   return useMemo(
     () => ({
       zone,

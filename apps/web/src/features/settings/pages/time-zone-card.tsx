@@ -70,7 +70,14 @@ export const TimeZoneCard = ({
               ...session,
               memberships: session.memberships.map((member) =>
                 member.workspace.id === workspaceId
-                  ? { ...member, timeZone: saved.timeZone }
+                  ? {
+                      ...member,
+                      timeZone: saved.timeZone,
+                      // The zone the days are now read in, as the server resolved it; the session's own read follows.
+                      ...(saved.effectiveTimeZone === undefined
+                        ? {}
+                        : { effectiveTimeZone: saved.effectiveTimeZone }),
+                    }
                   : member,
               ),
             },

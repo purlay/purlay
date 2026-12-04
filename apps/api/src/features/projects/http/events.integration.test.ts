@@ -1,7 +1,7 @@
 /**
  * A project's recorded week on a real database (dashboard v1.7 §1.2, D-375): a change writes its line in its own transaction,
  * against the health last recorded; the daily date check writes what the calendar moved, once a day, judged on the day of the
- * workspace’s zone (else its lead’s profile zone); and the week is read over HTTP with a validator of its own.
+ * workspace’s zone (else UTC, never a person’s own); and the week is read over HTTP with a validator of its own.
  *
  * @needs-modules projects
  */
@@ -504,7 +504,7 @@ describe('integration: the daily date check', () => {
     });
   });
 
-  test('with no workspace zone, judges the day in the lead’s profile zone: two minutes before Auckland’s midnight nothing, just after it the miss', async () => {
+  test('with no workspace zone, judges every day in UTC, never in its lead’s profile zone: past Auckland’s midnight, nothing yet (r5 O1)', async () => {
     await withRollback(async (db) => {
       // 11:58 UTC is 23:58 on Sep 9 in Auckland (NZST, UTC+12).
       const world = await aWorld(db, new Date('2026-09-09T11:58:00.000Z'));
@@ -519,13 +519,16 @@ describe('integration: the daily date check', () => {
       await anItem(world, unled, { dueOn: '2026-09-09' });
       expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
 
+      // Sep 10 in Auckland, still Sep 9 in UTC: a led project and one with no lead alike are not overdue yet.
       world.clock.advance(3 * 60_000);
-      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(1);
-      expect((await linesOf(world, led.id)).map((line) => line.dedupe_key)).toEqual([
-        `${led.id}:date_check:2026-09-10`,
-      ]);
-      // Without a lead the day is UTC's, still Sep 9: nothing is overdue there yet.
-      expect(await linesOf(world, unled.id)).toEqual([]);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
+      // UTC's midnight: both are judged at once, on one day.
+      world.clock.advance(12 * 60 * 60_000);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(2);
+      for (const project of [led, unled])
+        expect((await linesOf(world, project.id)).map((line) => line.dedupe_key)).toEqual([
+          `${project.id}:date_check:2026-09-10`,
+        ]);
     });
   });
 });

@@ -4,7 +4,7 @@
  * is exercised too: an endpoint wired to the wrong schema fails here.
  */
 import { NO_PROFILE, aMessage } from '../testing/fixtures';
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import type {
   Attachment,
   CreatedGuestInvitation,
@@ -243,13 +243,30 @@ describe('the endpoints', () => {
     expect(await list.api.workspaces()).toHaveLength(1);
     expect(list.calls[0]?.url).toBe('/api/workspaces');
 
+    // The creator's zone goes with a new workspace, which keeps it as its own (D-375).
     const created = harness(workspace);
     await created.api.createWorkspace({ name: 'acme', slug: 'acme' });
-    expect(created.calls[0]).toMatchObject({
+    expect(created.calls[0]).toEqual({
       method: 'POST',
       url: '/api/workspaces',
-      body: { name: 'acme', slug: 'acme' },
+      body: {
+        name: 'acme',
+        slug: 'acme',
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
     });
+    // A zone the browser names that no server keeps is left out, so the workspace is still made, with none.
+    const odd = spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...new Intl.DateTimeFormat().resolvedOptions(),
+      timeZone: 'Etc/Unknown',
+    });
+    try {
+      const unknown = harness(workspace);
+      await unknown.api.createWorkspace({ name: 'acme', slug: 'acme' });
+      expect(unknown.calls[0]?.body).toEqual({ name: 'acme', slug: 'acme' });
+    } finally {
+      odd.mockRestore();
+    }
 
     const members = harness([{ user, role: 'member', joinedAt: WHEN, profile: NO_PROFILE }]);
     await members.api.members(ID);
@@ -279,8 +296,9 @@ describe('the endpoints', () => {
 
   test('sets or clears the workspace time zone and validates the saved result', async () => {
     for (const timeZone of ['Europe/Istanbul', null]) {
-      const saved = harness({ timeZone });
-      expect(await saved.api.setWorkspaceTimeZone(ID, timeZone)).toEqual({ timeZone });
+      const answer = { timeZone, effectiveTimeZone: timeZone ?? 'UTC' };
+      const saved = harness(answer);
+      expect(await saved.api.setWorkspaceTimeZone(ID, timeZone)).toEqual(answer);
       expect(saved.calls).toEqual([
         { method: 'PUT', url: `/api/workspaces/${ID}/time-zone`, body: { timeZone } },
       ]);

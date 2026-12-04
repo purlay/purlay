@@ -116,7 +116,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   tasks, at every width: the standard views (List, Board; Timeline, Calendar and Workload join the day their stage ships,
   never as "soon"), a hairline, the project's **shared** views in its lead's order, then the person's own (**personal** by
   default). Each tab is a link (`?view=list|board|<saved id>`; with none, the person's default, then the project's, then
-  List); the current one is the page, its glyph in the accent and a 2px accent line under it, with a chevron that opens its
+  List); the current one is the page, its glyph in the accent and an accent line under it, with a chevron that opens its
   menu (whose view it is; Rename F2, Duplicate, Copy link, Set as my default, Set as project default for the lead or an
   admin, Share with the project or Make personal for its maker, Move left/right, Delete with Undo in the toast). What does
   not fit goes to **N more**, labels first: the Modified cluster tightens, saved views leave from the end, then standard
@@ -128,7 +128,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   only. Saved views that fail to load say so with Retry beside the standard views, which keep working; a link to a view the
   person cannot open opens the default and says so once. The bar is **one Tab stop** (→ ← Home End, Enter or Space opens,
   Shift F10 or the ContextMenu key opens a view's menu). Choosing a view slides the line from where it is drawn and moves
-  the content: the old view fades out 6px away (90 ms), the new one comes 12px from its tab's side (200 ms, 60 ms later);
+  the content: the old view fades out a few pixels away (90 ms), the new one comes a little further from its tab's side (200 ms, 60 ms later; the distances are in `view-motion.ts`);
   transform and opacity only, interruptible; under reduced motion a 120 ms fade and the line jumps. On a phone the bar is a
   strip that scrolls sideways, its edge fading while more waits, the current tab in its middle, and Modified · Reset · Save
   view take a line of their own under the controls; the phone's bar title is the section, "Projects".

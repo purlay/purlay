@@ -9,6 +9,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey } from '../../../i18n/types';
+import { parseDuration } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { deliveredOf } from './changes';
 import {
@@ -110,7 +111,7 @@ export const PortfolioHero = (): React.JSX.Element => {
             { strokeDasharray: shape.dash, strokeDashoffset: shape.offset },
           ],
           {
-            duration: Number.parseFloat(motionToken(node, '--duration-reveal-cell')) || 0,
+            duration: parseDuration(motionToken(node, '--duration-reveal-cell')),
             easing: motionToken(node, '--easing-standard') || 'linear',
           },
         );

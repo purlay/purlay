@@ -99,6 +99,10 @@ describe('a layout move', () => {
       reduced: false,
     });
     expect(layoutMotion(true, read).reduced).toBe(true);
+    // The built stylesheet spells `240ms` as `.24s`: read as a bare number it would play in a quarter of a millisecond.
+    expect(
+      layoutMotion(false, (name) => (name === '--duration-layout' ? '.24s' : '')).duration,
+    ).toBe(240);
     // A page with no tokens (a test's) moves on nothing rather than on a curve the API refuses.
     expect(layoutMotion(false, () => '')).toEqual({
       duration: 0,

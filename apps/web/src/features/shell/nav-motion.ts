@@ -8,23 +8,14 @@
  * The lengths and curves are tokens read off the root, where reduced motion has already made every length 0: the change is then
  * drawn at once, the end state the same (the stylesheet's rule, D-366).
  */
+import { parseDuration } from '../../ui/motion';
 
 const css = (name: string): string =>
   typeof document === 'undefined'
     ? ''
     : getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-/**
- * A length in milliseconds. The built stylesheet may spell a token's `280ms` as `.28s`, so the unit is read, not assumed: a
- * bare `parseFloat` would take `.28s` for 0.28 ms and play nothing.
- */
-export const toMilliseconds = (raw: string): number => {
-  const value = Number.parseFloat(raw);
-  if (!Number.isFinite(value)) return 0;
-  return /\ds$/.test(raw.trim()) ? value * 1000 : value;
-};
-
-const ms = (name: string): number => toMilliseconds(css(name));
+const ms = (name: string): number => parseDuration(css(name));
 
 const px = (name: string): number => {
   const value = Number.parseFloat(css(name));

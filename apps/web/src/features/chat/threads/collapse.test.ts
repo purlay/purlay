@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../../../testing/dom';
-import { collapseDuration, foldAway, parseDuration } from './collapse';
+import { collapseDuration, foldAway } from './collapse';
 
 installDom();
 
@@ -17,20 +17,6 @@ afterEach(() => {
 });
 
 describe('a CSS time', () => {
-  test.each([
-    ['120ms', 120],
-    ['0ms', 0],
-    [' 0.12s ', 120],
-    ['1s', 1000],
-    ['.5s', 500],
-    ['', 0],
-    ['fast', 0],
-    ['120', 0],
-    ['-5ms', 0],
-  ])('%j is %d ms', (value, ms) => {
-    expect(parseDuration(value)).toBe(ms);
-  });
-
   test("is read from the page's token at the moment it is asked", () => {
     page().style.setProperty('--duration-collapse', '120ms');
     expect(collapseDuration()).toBe(120);

@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import { installDom } from '../testing/dom';
 import { renderApp } from '../testing/render';
 import { useReducedMotion } from './reduced-motion';
-import { movementClass } from './motion';
+import { movementClass, parseDuration } from './motion';
 
 installDom();
 
@@ -58,5 +58,23 @@ describe('the wizard’s motion', () => {
     expect(view.getByText('still')).toBeDefined();
     view.unmount();
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe('a CSS time', () => {
+  // The built stylesheet spells a token's `280ms` as `.28s`: a script that reads a length off a token reads its unit too.
+  test.each([
+    ['120ms', 120],
+    ['0ms', 0],
+    [' 0.12s ', 120],
+    ['.28s', 280],
+    ['1s', 1000],
+    ['.5s', 500],
+    ['', 0],
+    ['fast', 0],
+    ['120', 0],
+    ['-5ms', 0],
+  ])('%j is %d ms', (value, ms) => {
+    expect(parseDuration(value)).toBe(ms);
   });
 });

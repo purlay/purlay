@@ -37,3 +37,15 @@ const CLASSES: Record<Movement, string> = {
 /** The class that plays `movement`, or nothing under reduced motion. */
 export const movementClass = (movement: Movement, reduced: boolean): string =>
   reduced ? '' : CLASSES[movement];
+
+/**
+ * A CSS time, `120ms` or `0.12s`, in milliseconds; 0 for anything else. For a motion played by script, which reads its length off
+ * a token (the Web Animations API takes no `var()`): the built stylesheet may spell `280ms` as `.28s`, so the unit is read, never
+ * assumed, as a bare `parseFloat` would take `.28s` for 0.28 ms and play nothing.
+ */
+export const parseDuration = (value: string): number => {
+  const match = /^\s*(\d*\.?\d+)(ms|s)\s*$/.exec(value);
+  if (match === null) return 0;
+  const [, amount = '0', unit = 'ms'] = match;
+  return Number(amount) * (unit === 's' ? 1000 : 1);
+};

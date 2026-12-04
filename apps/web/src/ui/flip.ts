@@ -9,6 +9,8 @@
  * forced between two writes. Only what is in the window is measured (`ui/windowed-rows.tsx` keeps the rest unmounted).
  */
 
+import { parseDuration } from './motion';
+
 /** How a move plays: its length (the `duration-layout` token's) and curve, and whether the person asked for less motion. */
 export interface FlipMotion {
   readonly duration: number;
@@ -26,10 +28,9 @@ export const layoutMotion = (
   read: (name: string) => string = (name) =>
     getComputedStyle(document.documentElement).getPropertyValue(name),
 ): FlipMotion => {
-  const duration = Number.parseFloat(read('--duration-layout'));
   const easing = read('--easing-spring').trim();
   return {
-    duration: Number.isFinite(duration) ? duration : 0,
+    duration: parseDuration(read('--duration-layout')),
     easing: easing === '' ? 'linear' : easing,
     reduced,
   };

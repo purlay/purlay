@@ -102,7 +102,8 @@ export const WorkState = ({
 
 /**
  * The request a failure names (design §6.34; the approved design's error state): "Request ID" and the first nine characters of
- * the `x-request-id` the server answered with, quiet beside Retry; selecting it copies the whole id, for the person to quote.
+ * the `x-request-id` the server answered with, quiet beside Retry; selecting it copies the whole id, for the person to quote, and a
+ * copy mark shows on hover and focus.
  */
 const RequestId = ({ id }: { readonly id: string }): React.JSX.Element => {
   const { t } = useI18n();
@@ -114,9 +115,17 @@ const RequestId = ({ id }: { readonly id: string }): React.JSX.Element => {
       onClick={() => {
         copy(id, t('projects.requestId.copied'));
       }}
-      className="rounded-check text-fine text-ink-tertiary tabular-nums hover:text-ink-secondary hover:underline"
+      className="group inline-flex items-center gap-1 rounded-check text-fine text-ink-tertiary tabular-nums hover:text-ink-secondary hover:underline"
     >
       {t('projects.requestId', { id: shortRequestId(id) })}
+      {/* What a press does, shown on hover and keyboard focus (addendum Q12); its place is kept, so nothing moves. */}
+      <span
+        aria-hidden="true"
+        data-copy-mark=""
+        className="inline-flex opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-visible:opacity-100"
+      >
+        <WorkGlyph name="copy" size="xs" />
+      </span>
     </button>
   );
 };

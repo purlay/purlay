@@ -189,9 +189,15 @@ describe('a failure names its request (design §6.34)', () => {
     });
     const id = await world.view.findByRole('button', { name: /^Request ID 7f3a21c9/ });
     expect(id.textContent).toBe('Request ID 7f3a21c9');
+    // A copy mark beside the words says what a press does, shown on hover and keyboard focus (addendum Q12).
+    const mark = id.querySelector('[data-copy-mark]');
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    expect(mark?.getAttribute('class')).toContain('group-hover:opacity-100');
+    expect(mark?.getAttribute('class')).toContain('group-focus-visible:opacity-100');
     await person().click(id);
     await settle();
     expect(await navigator.clipboard.readText()).toBe(REQUEST);
+    expect(await world.view.findByText('Request ID copied')).toBeDefined();
     expect(world.view.getByRole('button', { name: 'Retry' })).toBeDefined();
     await leave(world);
   });

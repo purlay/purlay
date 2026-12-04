@@ -5,7 +5,7 @@
 --
 --   * `subject_title` goes, with every title it holds. 0020 kept the title a line was written with, and nothing updated it: a
 --     task renamed to take a person's name out of it, then deleted, came back under its old title in the week, the screen and
---     the workspace export. A line now keeps `subject_number` alone, read with its project's key ("IZM-8 (deleted item)");
+--     the workspace export. A line now keeps `subject_number` alone, read with its project's key ("IZM-8 (deleted)");
 --     while the item exists the week reads its current title by the join it already has.
 --   * The lines that recorded a first due date as a move ("moved from none", a `*_due_moved` line with no `from_date`) go. A
 --     first date is set, not moved, and the writers no longer record it; the lines already written buried the real moves.

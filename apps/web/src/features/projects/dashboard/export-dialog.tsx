@@ -100,6 +100,8 @@ export const useExport = (): {
   readonly sheetOf: (choice: ExportChoice) => Sheet;
   readonly markdownOf: (include: Include) => string;
   readonly summary: () => string;
+  /** Why no file can be made now, in words: the week could not be read or is still being read; `null` when it can. */
+  readonly unread: string | null;
   readonly run: (kind: ExportFormat, choice?: ExportChoice) => void;
 } => {
   const { t, locale } = useI18n();
@@ -108,6 +110,12 @@ export const useExport = (): {
   const { rows, filters, today, since, nameOf, notes, discussed, range, review, week, table } =
     useDashboard();
   const { dayOf } = useWorkspaceDays();
+  // A file of an unread week would say nothing changed and nothing was delivered: a wrong record, so none is made (r5 F2).
+  const unread = week.failed
+    ? t('projects.dashboard.ev.failed')
+    : week.loading
+      ? t('projects.dashboard.xd.weekLoading')
+      : null;
   // From the Table, the rows it lists in its order (its health tab and With overdue items included); else the filters'.
   const list = table === null ? narrowed(rows, filters) : listedFor(rows, table.order);
   const exportRows: readonly ExportRow[] = list.map(({ row, counts }) => {
@@ -269,7 +277,13 @@ export const useExport = (): {
     sheetOf,
     markdownOf,
     summary,
+    unread,
     run: (kind, choice = defaults): void => {
+      // Print draws the page, which says the week is unread where it would show it; a file or a copy would not.
+      if (kind !== 'print' && unread !== null) {
+        toast.show({ message: unread, tone: week.failed ? 'error' : 'info' });
+        return;
+      }
       if (kind === 'copy') {
         const deciding = exportRows.filter(
           (row) => row.group === 'late' || row.group === 'at_risk',
@@ -486,7 +500,11 @@ export const ExportDialog = ({
       }
       closeLabel={t('common.close')}
       note={
-        kind === 'csv' ? (
+        exporter.unread !== null && kind !== 'print' ? (
+          <span className="work-dash-export" data-d="guard" role="status">
+            {exporter.unread}
+          </span>
+        ) : kind === 'csv' ? (
           <span className="work-dash-export" data-d="guard">
             {t('projects.dashboard.xd.guardNote')}
           </span>

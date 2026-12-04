@@ -104,4 +104,6 @@ export const dashboardExportTr: Words = {
   },
   'projects.dashboard.xd.copyFailed': 'Kopyalanamadı: tarayıcı panoyu engelledi',
   'projects.dashboard.xd.copyFailedDetail': 'Bunun yerine Markdown olarak indirin.',
+  'projects.dashboard.xd.weekLoading':
+    'Haftanın değişiklikleri hâlâ okunuyor. Biraz sonra yeniden deneyin.',
 };

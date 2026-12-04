@@ -558,6 +558,32 @@ describe('the export dialog', () => {
       expect(lines[3]).toContain(';-10;');
     });
 
+    test('a week that could not be read, or is still being read, makes no file and no copy: the dialog and a toast say why (r5 F2)', async () => {
+      catchDownloads();
+      for (const [state, words] of [
+        [{ failed: true, loading: false }, 'The week’s changes could not be read.'],
+        [
+          { failed: false, loading: true },
+          'The week’s changes are still being read. Try again in a moment.',
+        ],
+      ] as const) {
+        for (const [format, action] of [
+          ['md', 'Download .md'],
+          ['csv', 'Download .csv'],
+          ['copy', 'Copy summary'],
+        ] as const) {
+          const view = await open(format, { meeting: { week: { ...NO_CHANGES, ...state } } });
+          expect(within(dialogOf(view)).getByText(words)).toBeTruthy();
+          fireEvent.click(within(dialogOf(view)).getByRole('button', { name: action }));
+          await settle();
+          expect(named).toEqual([]);
+          expect(copied).toEqual([]);
+          expect(view.getAllByText(words).length).toBeGreaterThan(0);
+          view.unmount();
+        }
+      }
+    });
+
     test('Download .md holds every project, what changed and what is due, and says so in a toast', async () => {
       catchDownloads();
       const week = recorded(ROWS, [

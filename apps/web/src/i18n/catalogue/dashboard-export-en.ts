@@ -111,4 +111,7 @@ export const dashboardExportEn = {
   },
   'projects.dashboard.xd.copyFailed': 'Couldn’t copy: the browser blocked the clipboard',
   'projects.dashboard.xd.copyFailedDetail': 'Download it as Markdown instead.',
+  // A file made while the week is unread would say nothing changed: it is not made (r5 F2).
+  'projects.dashboard.xd.weekLoading':
+    'The week’s changes are still being read. Try again in a moment.',
 } as const;

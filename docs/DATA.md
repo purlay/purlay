@@ -335,4 +335,8 @@ one that holds a handful of rows by decision), the file says so, with a reason, 
 
 The reason is at least twenty characters and is read by the test. The marker on a file with nothing to excuse
 fails the test, so it does not outlive the change that needed it. The shipped files that break the rule are in the
-test's `GRANDFATHERED`, each with why, capped, and it only shrinks; a file after the baseline cannot join it.
+test's `GRANDFATHERED`, each with why, capped, and it only shrinks; a file after the baseline cannot join it. A
+file after the baseline that kept the rule when it shipped, and breaks it only because its table's lifecycle changed
+later (a `swept` table that now lives as long as its parent), is never edited to take the marker: its reason goes in
+the test's `SHIPPED_BEFORE_A_LIFECYCLE_CHANGE`, by name, which also only shrinks (`projects/0020` and `0021`, since
+`projects/0022` ended the sweep of `project_events`).

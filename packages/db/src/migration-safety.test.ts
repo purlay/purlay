@@ -199,6 +199,21 @@ const GRANDFATHERED: Readonly<Record<string, string>> = {
 };
 const MAX_GRANDFATHERED = 13;
 
+/**
+ * Files after the baseline that kept the rule when they shipped and break it now only because a table's lifecycle
+ * decision changed after them: the table was `swept`, so the rule did not read it, and now it is not. A shipped file
+ * is not edited, so the reason it would have carried is here, by name. It may only shrink, and an entry for a file
+ * that carries its own marker, or no longer offends, fails.
+ */
+const SHIPPED_BEFORE_A_LIFECYCLE_CHANGE: Readonly<Record<string, string>> = {
+  'projects/0020_projects_events_subject.sql':
+    'an unbatched UPDATE and two CHECKs on project_events, shipped while the table was swept after thirteen months (until projects/0022); made in the same release (0019), a few lines a project',
+  'projects/0021_projects_events_item_due.sql':
+    'a CHECK on project_events without NOT VALID, shipped while the table was swept after thirteen months (until projects/0022); made in the same release (0019), a few lines a project',
+};
+const isExcusedSinceShipped = (file: MigrationFile): boolean =>
+  file.name in SHIPPED_BEFORE_A_LIFECYCLE_CHANGE;
+
 describe('migration safety on a growing table', () => {
   test('the tables the rule covers are the growing ones, by the lifecycle decision', () => {
     for (const table of ['messages', 'notifications', 'audit_log', 'reactions', 'attachments']) {
@@ -210,7 +225,9 @@ describe('migration safety on a growing table', () => {
   });
 
   test('a new migration does none of it, or says in the file why it may', () => {
-    const offending = ALL_FILES.filter((file) => isNew(file) && !hasReasonedOptOut(file.text))
+    const offending = ALL_FILES.filter(
+      (file) => isNew(file) && !hasReasonedOptOut(file.text) && !isExcusedSinceShipped(file),
+    )
       .map((file) => ({ file: file.name, problems: problemsOf(file.text) }))
       .filter((entry) => entry.problems.length > 0);
     expect(
@@ -241,6 +258,21 @@ describe('migration safety on a growing table', () => {
     expect(Object.keys(GRANDFATHERED).filter((name) => !offending.includes(name))).toEqual([]);
     expect(Object.keys(GRANDFATHERED).length).toBeLessThanOrEqual(MAX_GRANDFATHERED);
     for (const reason of Object.values(GRANDFATHERED)) {
+      expect(reason.length).toBeGreaterThanOrEqual(MIN_OPT_OUT_REASON_LENGTH);
+    }
+  });
+
+  test('a file excused since it shipped still offends, carries no marker of its own, and says why', () => {
+    for (const [name, reason] of Object.entries(SHIPPED_BEFORE_A_LIFECYCLE_CHANGE)) {
+      const file = ALL_FILES.find((candidate) => candidate.name === name);
+      expect({ name, found: file !== undefined }).toEqual({ name, found: true });
+      if (file === undefined) continue;
+      expect({ name, isNew: isNew(file), marked: OPT_OUT_MARKER.test(file.text) }).toEqual({
+        name,
+        isNew: true,
+        marked: false,
+      });
+      expect({ name, offends: problemsOf(file.text).length > 0 }).toEqual({ name, offends: true });
       expect(reason.length).toBeGreaterThanOrEqual(MIN_OPT_OUT_REASON_LENGTH);
     }
   });

@@ -333,16 +333,6 @@ export const COMMENT_ONLY_EDITS: Readonly<Record<string, CommentOnlyEdit>> = {
     previous: '56ad2d20c68a5e5982567a558033052536c3e01f70a5b30881cd5c21e867338b',
     code: '9d370b8dd116a93e90e8e03a3869c78f3ed4ba88dcae0f08a0598d4f06695ed4',
   },
-  // `project_events` lost its thirteen-month sweep (projects/0022), so it is a table that grows and the safety guard now reads
-  // these two writes to it: each says why it may, the table being made in the same release. Their SQL is unchanged.
-  'projects/0020_projects_events_subject': {
-    previous: '198bb808b68c31ee6e791e32fd724fcee75d5033a3e5c31996ed1bdedec2365c',
-    code: '664a184e78500a71ecd30e23d4dd4ccb33ce49a577e463e93f7cd3549ea74c3c',
-  },
-  'projects/0021_projects_events_item_due': {
-    previous: 'c2de1f5c0a3edcef8c9713b09f8b6772eedcb51ba06a9b4d1b48d03503bbd7ed',
-    code: '84bbd72e6686ca84f28ce58ed6d33f7d146e6ff495624f9bea7c08dbba8e7d84',
-  },
 };
 
 export const codeChecksum = (text: string): string =>

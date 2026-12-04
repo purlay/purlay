@@ -833,7 +833,9 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   `NOT VALID`, an index built without `CONCURRENTLY` (or `CONCURRENTLY` inside the transaction), or a column type
   change, on a table `TABLE_LIFECYCLE` does not call `swept` or one row for life. The module's own tables are exempt in
   the migration that creates them; a later change to them is not. A table that is small on every instance says so in
-  the file, `-- purlay: large-table-ok: <why>`, and the test reads the reason.
+  the file, `-- purlay: large-table-ok: <why>`, and the test reads the reason. A shipped file is never edited for it:
+  one that offends only because its table's lifecycle changed later is named in the test's
+  `SHIPPED_BEFORE_A_LIFECYCLE_CHANGE` with its reason.
 - **The table's owner**: `TABLE_OWNERS` in `packages/db/src/table-owners.ts`, and the owner type beside it. The set's
   `requires` go in `PRODUCT_MODULE_REQUIRES` next to `PRODUCT_MODULE_IDS` in `migrator.ts`; a test holds that mirror to
   the manifests.

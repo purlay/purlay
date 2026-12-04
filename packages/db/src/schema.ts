@@ -49,6 +49,8 @@ export type UserRole = "admin" | "member" | "owner";
 
 export type WorkItemCommentKind = "comment" | "override_reason";
 
+export type WorkItemLinkKind = "blocks" | "relates";
+
 export type WorkItemPriority = "high" | "low" | "medium" | "none" | "urgent";
 
 export type WorkItemState = "done" | "open";
@@ -1114,6 +1116,16 @@ export interface WorkItemFollowers {
   workspace_id: string;
 }
 
+export interface WorkItemLinks {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: string;
+  kind: WorkItemLinkKind;
+  source_id: string;
+  target_id: string;
+  workspace_id: string;
+}
+
 export interface WorkItems {
   assignee_id: string | null;
   body: Generated<string>;
@@ -1741,6 +1753,7 @@ export interface DB {
   webhook_delivery_attempts: WebhookDeliveryAttempts;
   work_item_comments: WorkItemComments;
   work_item_followers: WorkItemFollowers;
+  work_item_links: WorkItemLinks;
   work_items: WorkItems;
   workspace_access_group_members: WorkspaceAccessGroupMembers;
   workspace_access_groups: WorkspaceAccessGroups;

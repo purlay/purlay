@@ -3454,6 +3454,33 @@ CREATE TABLE project_view_prefs (
 );
 CREATE INDEX idx_project_view_prefs_workspace ON project_view_prefs (workspace_id);
 CREATE INDEX idx_project_view_prefs_user      ON project_view_prefs (user_id);
+
+-- projects/0024 (plan G2, design §6.12, §6.29): links between items. `blocks`: source blocks target, which cannot reach done
+-- while the source is open (the API's rule, with the lead's recorded override); `relates`: a pair, stored smaller id first.
+-- One link per pair whatever the kind or direction; never across workspaces (both ends carry the workspace); no cycle in the
+-- wait graph (blocks edges plus child → parent), held by the API under the workspace's row.
+CREATE TYPE work_item_link_kind AS ENUM ('blocks', 'relates');
+CREATE TABLE work_item_links (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the application
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    kind         work_item_link_kind NOT NULL,
+    source_id    UUID NOT NULL,
+    target_id    UUID NOT NULL,
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,   -- an erased account stays, anonymised
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT work_item_links_not_self CHECK (source_id <> target_id),
+    CONSTRAINT work_item_links_related_ordered CHECK (kind = 'blocks' OR source_id < target_id),
+    CONSTRAINT work_item_links_source_fkey
+        FOREIGN KEY (workspace_id, source_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE,
+    CONSTRAINT work_item_links_target_fkey
+        FOREIGN KEY (workspace_id, target_id) REFERENCES work_items(workspace_id, id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX uq_work_item_links_pair
+    ON work_item_links (LEAST(source_id, target_id), GREATEST(source_id, target_id));
+CREATE INDEX idx_work_item_links_source     ON work_item_links (source_id, kind);   -- the walk, an item's Blocks
+CREATE INDEX idx_work_item_links_target     ON work_item_links (target_id, kind);   -- an item's Blocked by, blocked rows
+CREATE INDEX idx_work_item_links_workspace  ON work_item_links (workspace_id);      -- the workspace count, the purge
+CREATE INDEX idx_work_item_links_created_by ON work_item_links (created_by) WHERE created_by IS NOT NULL;
 ```
 
 ## 8. GitHub Integration
@@ -5043,6 +5070,7 @@ projects/0020_projects_events_subject.sql  project_events: subject_number and su
 projects/0021_projects_events_item_due.sql  project_event_kind gains item_due_moved: a task's moved date is a line of its own whatever the health did; the dates check names the kinds as text; no backfill  (D-375)
 projects/0022_projects_events_keep_key_only.sql  project_events: subject_title and its titles dropped, a line keeps the item's number alone; the lines that wrote a first due date as a move deleted  (D-375)
 projects/0023_projects_saved_views.sql    project_saved_views and project_view_prefs; projects: default_kind and default_view_id, the checks and the composite key NOT VALID then validated; no backfill, no rewrite; the way back in its header  (D-377)
+projects/0024_projects_links.sql           work_item_link_kind and work_item_links, its pair key and indexes; a new table, no backfill; the way back in its header  (plan G2)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

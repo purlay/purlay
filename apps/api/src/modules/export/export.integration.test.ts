@@ -167,6 +167,23 @@ const fill = async (
     .insertInto('work_item_followers')
     .values({ ...inWorkspace, item_id: item, user_id: author.userId })
     .execute();
+  // An item in no project that the first blocks, linked by the author (plan G2).
+  const blocked = messageId(next());
+  await db
+    .insertInto('work_items')
+    .values({ id: blocked, ...inWorkspace, title: 'Restart once', created_by: null })
+    .execute();
+  await db
+    .insertInto('work_item_links')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      kind: 'blocks',
+      source_id: item,
+      target_id: blocked,
+      created_by: author.userId,
+    })
+    .execute();
   // A recorded change of the project, by the author (D-375).
   await db
     .insertInto('project_events')
@@ -915,6 +932,7 @@ describe('integration: the shape of an export', () => {
 // D-375 (projects/0022) removes the recorded line's item title: a line keeps the item's number alone, never its words.
 // D-377 (projects/0023) adds a project's shared views and the view it opens on; a person's own views and default views are
 // their own state and stay out, in their own export.
+// Plan G2 (projects/0024) adds the links between items, blocking or related: the work's, exported whole as the items are.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -946,6 +964,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'users.ndjson',
       'work_item_comments.ndjson',
       'work_item_followers.ndjson',
+      'work_item_links.ndjson',
       'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
@@ -1152,8 +1171,20 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
       },
-      work_items: {
+      work_item_links: {
         rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'id',
+          'kind',
+          'source_id',
+          'target_id',
+          'workspace_id',
+        ],
+      },
+      work_items: {
+        rows: 2,
         columns: [
           'assignee_id',
           'body',
@@ -1365,6 +1396,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'users.ndjson',
       'work_item_comments.ndjson',
       'work_item_followers.ndjson',
+      'work_item_links.ndjson',
       'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
@@ -1571,8 +1603,20 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
       },
-      work_items: {
+      work_item_links: {
         rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'id',
+          'kind',
+          'source_id',
+          'target_id',
+          'workspace_id',
+        ],
+      },
+      work_items: {
+        rows: 2,
         columns: [
           'assignee_id',
           'body',

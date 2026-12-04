@@ -106,6 +106,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
   before: [],
   after: [{ batch: purgeWorkItems, size: Number.POSITIVE_INFINITY, messages: false }],
   tables: [
+    'work_item_links',
     'work_item_followers',
     'work_item_comments',
     'work_items',

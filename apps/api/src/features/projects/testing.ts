@@ -1,7 +1,7 @@
 /**
  * What the tests that walk every module need of projects (`MODULES.md` §9): `seedLifecycle` writes a row of each table it owns
- * into a workspace — a project with its type and status, an item in it with a comment, a line of its recorded week, a shared
- * view, and a template — so that erasure, purge and export
+ * into a workspace — a project with its type and status, two items in it with a comment and a link between them, a line of its
+ * recorded week, a shared view, and a template — so that erasure, purge and export
  * are proven on something (`module-lifecycle.integration.test.ts` finds this file by its folder). The rows name nobody: what
  * projects keeps of a person is seeded by that test's own probe. Test code: nothing in the product imports it.
  */
@@ -26,7 +26,7 @@ export const seedLifecycle = async (
       ...inWorkspace,
       name: 'seeded for the lifecycle',
       key: 'SEED',
-      last_item_number: 1,
+      last_item_number: 2,
     })
     .execute();
   await transaction
@@ -63,6 +63,31 @@ export const seedLifecycle = async (
       rank: 'V',
       type_id: typeId,
       status_id: statusId,
+    })
+    .execute();
+  // A second item that the first blocks (plan G2), linked by nobody known.
+  const blockedId = newId(SEEDED_AT);
+  await transaction
+    .insertInto('work_items')
+    .values({
+      id: blockedId,
+      ...inWorkspace,
+      title: 'seeded for the lifecycle, blocked',
+      project_id: projectId,
+      number: 2,
+      rank: 'W',
+      type_id: typeId,
+      status_id: statusId,
+    })
+    .execute();
+  await transaction
+    .insertInto('work_item_links')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      kind: 'blocks',
+      source_id: itemId,
+      target_id: blockedId,
     })
     .execute();
   // A comment of nobody's on it (D-366), and the follow of a member of the workspace, whoever is there: a follow is always

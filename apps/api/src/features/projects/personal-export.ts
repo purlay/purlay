@@ -140,6 +140,8 @@ const excluded = {
   project_templates: 'the workspace’s templates are not written to a person’s export',
   project_events: 'a project’s recorded week is the workspace’s record, not a person’s',
   project_events_since: 'one row, when recording began: no person’s',
+  work_item_links:
+    'a link between two items is the work’s, in the workspace’s export, not a person’s',
 } as const satisfies Readonly<Record<string, string>>;
 
 export const projectsPersonalExport = {

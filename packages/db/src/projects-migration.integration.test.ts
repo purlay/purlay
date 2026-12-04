@@ -1954,6 +1954,173 @@ describe('integration: saved views and the views a project opens on (projects/00
   );
 });
 
+describe('integration: links between items (projects/0024, plan G2)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b241';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b242';
+  const AYSE = '00000000-0000-7000-8000-00000000a241';
+  const A = '00000000-0000-7000-8000-00000000d241';
+  const B = '00000000-0000-7000-8000-00000000d242';
+  const C = '00000000-0000-7000-8000-00000000d243';
+  const D = '00000000-0000-7000-8000-00000000d244';
+  const FOREIGN = '00000000-0000-7000-8000-00000000d245';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the saved views left it: its files up to `0023`, under the set's own id. */
+  const atSavedViews = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0023-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00(0\d|1\d|2[0-3])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0024_projects_links.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  const link = (
+    db: Kysely<unknown>,
+    kind: 'blocks' | 'relates',
+    source: string,
+    target: string,
+    workspace = WORKSPACE,
+  ): Promise<unknown> =>
+    sql`insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
+        values (${crypto.randomUUID()}, ${workspace}, ${kind}::work_item_link_kind, ${source}, ${target}, ${AYSE})`.execute(
+      db,
+    );
+
+  const links = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select kind || ':' || right(source_id::text, 1) || '>' || right(target_id::text, 1) as line
+          from work_item_links order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const tables = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select table_name as name from information_schema.tables
+         where table_schema = current_schema() and table_name = 'work_item_links'`.execute(db)
+    ).rows.map((row) => row.name);
+
+  test(
+    'the database refuses a link to itself, a second link of a pair either way, a related pair spelt backwards and a link across workspaces; a link goes with its item and its workspace; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atSavedViews()]);
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0024@example.test', 'ayse0024', 'Ayşe Yılmaz')`.execute(db);
+        await sql`insert into workspaces (id, name, slug) values
+            (${WORKSPACE}, 'Acme', 'acme-0024'), (${OTHER_WORKSPACE}, 'Öteki', 'oteki-0024')`.execute(
+          db,
+        );
+        await sql`insert into work_items (id, workspace_id, title) values
+            (${A}, ${WORKSPACE}, 'Tedarikçi onayı'), (${B}, ${WORKSPACE}, 'Kurulum'),
+            (${C}, ${WORKSPACE}, 'Eğitim'), (${D}, ${WORKSPACE}, 'İmza'),
+            (${FOREIGN}, ${OTHER_WORKSPACE}, 'Başka')`.execute(db);
+        const before = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        // No item changed.
+        const after = await sql<{ line: string }>`
+          select to_jsonb(w)::text as line from work_items w order by id`.execute(db);
+        expect(after.rows).toEqual(before.rows);
+
+        expect(await refusal(link(db, 'blocks', A, B))).toBe('none');
+        // Itself; the pair again, either way and of either kind.
+        expect(await refusal(link(db, 'blocks', C, C))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(link(db, 'blocks', A, B))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(link(db, 'blocks', B, A))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(link(db, 'relates', A, B))).toBe(UNIQUE_VIOLATION_CODE);
+        // A related pair is stored the smaller id first.
+        expect(await refusal(link(db, 'relates', D, C))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(link(db, 'relates', C, D))).toBe('none');
+        // An item of another workspace, named under either workspace, is never reached.
+        expect(await refusal(link(db, 'blocks', A, FOREIGN))).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(await refusal(link(db, 'blocks', A, FOREIGN, OTHER_WORKSPACE))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        expect(await refusal(link(db, 'blocks', B, C))).toBe('none');
+        expect(await links(db)).toEqual(['blocks:1>2', 'blocks:2>3', 'relates:3>4']);
+
+        // An item's delete takes its links, either end; the maker's delete leaves the link with nobody named.
+        await sql`delete from work_items where id = ${B}`.execute(db);
+        expect(await links(db)).toEqual(['relates:3>4']);
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        const makers = await sql<{ created_by: string | null }>`
+          select created_by from work_item_links`.execute(db);
+        expect(makers.rows).toEqual([{ created_by: null }]);
+        // The workspace's delete, the purge's last step, takes the rest.
+        await sql`delete from workspaces where id = ${WORKSPACE}`.execute(db);
+        expect(await links(db)).toEqual([]);
+
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await tables(db)).toEqual(['work_item_links']);
+
+        // The way back the header gives: the table and its kind go, every item stays.
+        await sql`insert into work_items (id, workspace_id, title) values (${A}, ${OTHER_WORKSPACE}, 'Yeniden')`.execute(
+          db,
+        );
+        await sql`insert into work_item_links (id, workspace_id, kind, source_id, target_id)
+            values (${crypto.randomUUID()}, ${OTHER_WORKSPACE}, 'blocks', ${A}, ${FOREIGN})`.execute(
+          db,
+        );
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await tables(db)).toEqual([]);
+        const kinds = await sql<{ name: string }>`
+          select typname as name from pg_type where typname = 'work_item_link_kind'`.execute(db);
+        expect(kinds.rows).toEqual([]);
+        const items = await sql<{ id: string }>`select id from work_items order by id`.execute(db);
+        expect(items.rows).toEqual([{ id: A }, { id: FOREIGN }]);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await tables(db)).toEqual(['work_item_links']);
+        const again = await sql<{ id: string }>`
+          insert into work_item_links (id, workspace_id, kind, source_id, target_id)
+          values (${crypto.randomUUID()}, ${OTHER_WORKSPACE}, 'blocks', ${A}, ${FOREIGN}) returning id`.execute(
+          db,
+        );
+        expect(again.rows).toHaveLength(1);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

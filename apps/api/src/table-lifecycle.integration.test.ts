@@ -1596,6 +1596,28 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A link ada made between two items stays the work's, under the anonymised account (plan G2, `projects/0024`).
+  work_item_links: by('work_item_links', 'created_by', adas, async (db, world) => {
+    const [blocker, blocked] = [anId(), anId()];
+    await db
+      .insertInto('work_items')
+      .values([
+        { id: blocker, workspace_id: world.workspaceId, title: 'blocker', created_by: null },
+        { id: blocked, workspace_id: world.workspaceId, title: 'blocked', created_by: null },
+      ])
+      .execute();
+    await db
+      .insertInto('work_item_links')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        kind: 'blocks',
+        source_id: blocker,
+        target_id: blocked,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
   project_templates: by('project_templates', 'created_by', adas, async (db, world) => {
     await db
       .insertInto('project_templates')

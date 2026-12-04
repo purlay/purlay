@@ -34,11 +34,11 @@ afterEach(async () => {
 const moreFilters = async (world: World): Promise<HTMLElement> => {
   await person().click(within(world.main()).getByRole('button', { name: /^Filter/ }));
   await person().click(await world.view.findByRole('menuitem', { name: 'More filters…' }));
-  return world.view.findByRole('dialog', { name: 'More filters' });
+  return await world.view.findByRole('dialog', { name: 'More filters' });
 };
 
 const shownRows = (world: World): string[] =>
-  [...world.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent ?? '');
+  [...world.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent);
 
 describe('More filters… (addendum A2)', () => {
   test('opens from the Filter menu after Hide finished: Status, Assignee with Nobody first, Priority, Type and Due', async () => {
@@ -84,7 +84,9 @@ describe('More filters… (addendum A2)', () => {
     await person().click(within(panel).getByRole('checkbox', { name: 'In progress' }));
     await settle();
     expect(world.here()).toContain(`status=${DOING}`);
-    expect(shownRows(world)).toEqual([expect.stringContaining('Tadilat firması seçimi')]);
+    expect(shownRows(world)).toEqual([
+      expect.stringContaining('Tadilat firması seçimi') as unknown as string,
+    ]);
     expect(within(panel).getByText('1 of 4 items shown')).toBeDefined();
     expect(
       within(panel).getByRole('checkbox', { name: 'In progress' }).getAttribute('aria-checked'),
@@ -113,7 +115,7 @@ describe('More filters… (addendum A2)', () => {
     fireEvent.blur(field);
     await settle();
     expect(world.here()).toContain('due=before%3A2026-11-22');
-    expect(shownRows(world)).toEqual([expect.stringContaining('Raf montajı')]);
+    expect(shownRows(world)).toEqual([expect.stringContaining('Raf montajı') as unknown as string]);
     await person().click(within(panel).getByRole('checkbox', { name: 'No due date' }));
     await settle();
     expect(world.here()).toContain('due=none');
@@ -138,7 +140,7 @@ describe('More filters… (addendum A2)', () => {
     ).toEqual(['Task', 'Bug']);
     await person().click(within(panel).getByRole('checkbox', { name: 'Bug' }));
     await settle();
-    expect(shownRows(world)).toEqual([expect.stringContaining('Kapı kilidi')]);
+    expect(shownRows(world)).toEqual([expect.stringContaining('Kapı kilidi') as unknown as string]);
     await leave(world);
   });
 });

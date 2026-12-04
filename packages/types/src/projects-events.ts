@@ -93,13 +93,31 @@ export const ProjectEventsQuery = /* @__PURE__ */ FromClient({
 });
 export type ProjectEventsQuery = Static<typeof ProjectEventsQuery>;
 
-/** The item or stage a line names, as it is called now: a rename shows the new name; a deleted one is `null`. */
-export const ProjectEventSubject = /* @__PURE__ */ Type.Object({
-  id: Uuid,
-  /** Its number in its project, which with the project's key is its key. */
-  number: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.Integer(), /* @__PURE__ */ Type.Null()]),
-  title: /* @__PURE__ */ Type.String(),
-});
+/** Its number in its project, which with the project's key is its key; `null` for an item in no project. */
+const SubjectNumber = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.Integer(),
+  /* @__PURE__ */ Type.Null(),
+]);
+
+/**
+ * The item or stage a line names. One that exists is named as it is called now (a rename shows the new name); a deleted one
+ * (`deleted: true`) as it was called when the line was written, or with neither number nor title on a line older than that
+ * record (D-375), so it is never read as the project itself, which a line naming no item is (`subject: null`).
+ */
+export const ProjectEventSubject = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.Object({
+    id: Uuid,
+    deleted: /* @__PURE__ */ Type.Literal(false),
+    number: SubjectNumber,
+    title: /* @__PURE__ */ Type.String(),
+  }),
+  /* @__PURE__ */ Type.Object({
+    id: Uuid,
+    deleted: /* @__PURE__ */ Type.Literal(true),
+    number: SubjectNumber,
+    title: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
+  }),
+]);
 export type ProjectEventSubject = Static<typeof ProjectEventSubject>;
 
 export const ProjectEvent = /* @__PURE__ */ Type.Object({

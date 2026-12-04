@@ -660,6 +660,8 @@ export interface ProjectEvents {
   kind: ProjectEventKind;
   occurred_at: Timestamp;
   project_id: string;
+  subject_number: number | null;
+  subject_title: string | null;
   to_date: Timestamp | null;
   to_health: ProjectEventHealth | null;
   workspace_id: string;

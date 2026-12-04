@@ -863,6 +863,7 @@ describe('integration: the shape of an export', () => {
 // Design §6.26 adds a project's key and last number given, an item's number, priority and count of comments, and a status's tone
 // and glyph: the team's own words of its work, exported whole as the rest.
 // Design §6.28 adds an item's rank, its place among its siblings in the manual order the team set.
+// D-375 (projects/0020) adds a recorded line's item number and title, as the item was called, so a deleted item is still named.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -1164,6 +1165,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'kind',
           'occurred_at',
           'project_id',
+          'subject_number',
+          'subject_title',
           'to_date',
           'to_health',
           'workspace_id',
@@ -1560,6 +1563,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'kind',
           'occurred_at',
           'project_id',
+          'subject_number',
+          'subject_title',
           'to_date',
           'to_health',
           'workspace_id',

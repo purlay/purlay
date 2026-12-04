@@ -129,6 +129,8 @@ const tables = [
       to_health: 'export',
       cause: 'export',
       cause_ref: 'export',
+      subject_number: 'export',
+      subject_title: 'export',
       from_date: 'export',
       to_date: 'export',
       actor_id: 'export',

@@ -264,6 +264,77 @@ describe('integration: a change writes its line in its own transaction', () => {
     });
   });
 
+  test('a deleted task and a deleted stage are still named on their lines, as they were called, and never read as the project (r4 F3)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world, { templateId: 'staged-delivery' });
+      const stageType = project.types.find((type) => type.contains);
+      if (stageType === undefined) throw new Error('no stage type');
+      const task = await anItem(world, project, { dueOn: '2026-09-01' });
+      const stage = await anItem(world, project, {
+        title: 'Kurulum aşaması',
+        typeId: stageType.id,
+        dueOn: '2026-09-25',
+      });
+      const ben = world.callAs(world.ben);
+      expect((await ben('PATCH', `/work-items/${task.id}`, { dueOn: '2026-09-20' })).status).toBe(
+        200,
+      );
+      expect((await ben('PATCH', `/work-items/${stage.id}`, { dueOn: '2026-09-28' })).status).toBe(
+        200,
+      );
+      // The title the line keeps is the one it was written with: a rename after it shows while the item exists.
+      expect(
+        (await world.call('PATCH', `/work-items/${task.id}`, { title: 'Montaj 2' })).status,
+      ).toBe(200);
+      expect((await world.call('DELETE', `/work-items/${task.id}`)).status).toBe(204);
+      expect((await world.call('DELETE', `/work-items/${stage.id}`)).status).toBe(204);
+      const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
+      expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
+      const events = (read.body as ProjectEventPage).events;
+      expect(events.find((event) => event.cause === 'due_moved')).toMatchObject({
+        kind: 'health_changed',
+        subject: { id: task.id, deleted: true, number: task.number, title: 'Montaj' },
+        fromDate: '2026-09-01',
+        toDate: '2026-09-20',
+      });
+      expect(events.find((event) => event.kind === 'stage_due_moved')).toMatchObject({
+        subject: { id: stage.id, deleted: true, number: stage.number, title: 'Kurulum aşaması' },
+        fromDate: '2026-09-25',
+        toDate: '2026-09-28',
+      });
+      // The project's own moved date names no item.
+      expect(
+        (await world.call('PATCH', `/projects/${project.id}`, { dueOn: '2026-10-30' })).status,
+      ).toBe(200);
+      const again = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
+      expect(
+        (again.body as ProjectEventPage).events.find((event) => event.kind === 'due_moved'),
+      ).toMatchObject({ subject: null, toDate: '2026-10-30' });
+    });
+  });
+
+  test('a line names its item as it is called now while the item exists', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project, { dueOn: '2026-09-01' });
+      expect(
+        (await world.call('PATCH', `/work-items/${item.id}`, { dueOn: '2026-09-20' })).status,
+      ).toBe(200);
+      expect(
+        (await world.call('PATCH', `/work-items/${item.id}`, { title: 'Montaj 2' })).status,
+      ).toBe(200);
+      const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
+      expect((read.body as ProjectEventPage).events[0]?.subject).toEqual({
+        id: item.id,
+        deleted: false,
+        number: item.number,
+        title: 'Montaj 2',
+      });
+    });
+  });
+
   test('a restore judges the health again, by who restored it, so what the calendar did meanwhile is never the next editor’s', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

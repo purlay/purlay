@@ -21,6 +21,11 @@ rather than ship an "as things stand today" label first.
   it again** against the last health recorded and writes the change as the restorer's, never as the next editor's (review round
   3, M10). A health line a task's moved date made better carries that task's two days (`from_date`, `to_date`), since a task's
   date has no line of its own; a project's or a stage's move keeps them on its own line (M4).
+- **A line keeps the name of the item it names** (`projects/0020`, review round 4, F3): `subject_number` and `subject_title`,
+  written with the line. A line outlives its item (`cause_ref` has no key), and read by `cause_ref` alone a deleted task's moved
+  date passed for the project's own, with that task's days. The week names an existing item as it is called now and a deleted
+  one as the line recorded it, marked deleted (`subject.deleted`); only a line that names no item is the project's. Lines already
+  written were given their item's name where it still existed; one whose item was deleted before that is said as a deleted item.
 - **The day a change is judged on is the project's**: today in its lead's profile zone (`users.time_zone`), UTC without a lead or
   a zone. One rule for every writer of a project, so a person's change and the date check never disagree about the day. The web
   still draws every moment on the viewer's day in their profile zone (the one rule of the round-2 audit, F2); a finish's days late

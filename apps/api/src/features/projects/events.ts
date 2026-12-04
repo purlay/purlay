@@ -339,6 +339,28 @@ const firstOverdueItem = async (
   return row?.id ?? null;
 };
 
+/**
+ * The number and title of each item the lines name, as it is called now: kept on the line (0020), so the line still names the
+ * item once it is deleted, and a deleted task's moved date is never read as the project's own.
+ */
+const subjectsOf = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  lines: readonly EventLine[],
+): Promise<ReadonlyMap<string, { readonly number: number | null; readonly title: string }>> => {
+  const refs = [
+    ...new Set(lines.flatMap((line) => (line.causeRef === null ? [] : [line.causeRef]))),
+  ];
+  if (refs.length === 0) return new Map();
+  const items = await transaction
+    .selectFrom('work_items')
+    .select(['id', 'number', 'title'])
+    .where('workspace_id', '=', workspaceId)
+    .where('id', 'in', refs)
+    .execute();
+  return new Map(items.map((item) => [item.id, item]));
+};
+
 const insertLines = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -349,6 +371,7 @@ const insertLines = async (
 ): Promise<number> => {
   if (lines.length === 0) return 0;
   const now = clock.now();
+  const subjects = await subjectsOf(transaction, project.workspaceId, lines);
   const inserted = await transaction
     .insertInto('project_events')
     .values(
@@ -364,6 +387,9 @@ const insertLines = async (
         to_health: line.toHealth,
         cause: line.cause,
         cause_ref: line.causeRef,
+        subject_number:
+          line.causeRef === null ? null : (subjects.get(line.causeRef)?.number ?? null),
+        subject_title: line.causeRef === null ? null : (subjects.get(line.causeRef)?.title ?? null),
         from_date: line.fromDate,
         to_date: line.toDate,
         actor_id: actorId,

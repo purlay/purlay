@@ -5,7 +5,7 @@
  *
  * The validator is the content's own, as the snapshot's is (`snapshot.ts`): a hash of every row the page draws from, the line,
  * its project, its subject and its author, so a renamed stage or project answers `200` and a date check that wrote nothing
- * answers `304`. The dashboard's own validator does not read the log and is not touched by it.
+ * answers `304`. A line names its item as it is called now, or as it recorded it once the item is deleted (0020). The dashboard's own validator does not read the log and is not touched by it.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -17,6 +17,7 @@ import {
   type ProjectEventKind,
   type ProjectEventPage,
   type ProjectEventProject,
+  type ProjectEventSubject,
   type User,
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
@@ -38,6 +39,10 @@ interface WeekLine {
   readonly subjectId: string | null;
   readonly subjectNumber: number | null;
   readonly subjectTitle: string | null;
+  /** The item the line names, by id, and its number and title as the line recorded them: what names a deleted one. */
+  readonly causeRef: string | null;
+  readonly recordedNumber: number | null;
+  readonly recordedTitle: string | null;
   readonly projectName: string;
   readonly projectKey: string;
   readonly leadId: string | null;
@@ -101,6 +106,9 @@ export const weekOf = async (
       'subject.id as subjectId',
       'subject.number as subjectNumber',
       'subject.title as subjectTitle',
+      'line.cause_ref as causeRef',
+      'line.subject_number as recordedNumber',
+      'line.subject_title as recordedTitle',
       'projects.name as projectName',
       'projects.key as projectKey',
       'projects.lead_id as leadId',
@@ -138,6 +146,27 @@ export const weekVersion = (week: Week, today: string, zone: string): string =>
     .digest('hex')
     .slice(0, 32);
 
+/**
+ * The item a line names: as it is called now while it exists, else as the line recorded it, a deleted one; `null` for a line
+ * that names none (the project's own).
+ */
+const subjectOf = (line: WeekLine): ProjectEventSubject | null => {
+  if (line.subjectId !== null)
+    return {
+      id: line.subjectId,
+      deleted: false,
+      number: line.subjectNumber,
+      title: line.subjectTitle ?? '',
+    };
+  if (line.causeRef === null) return null;
+  return {
+    id: line.causeRef,
+    deleted: true,
+    number: line.recordedNumber,
+    title: line.recordedTitle,
+  };
+};
+
 const byId = <Row extends { readonly id: string }>(a: Row, b: Row): number =>
   a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
@@ -158,10 +187,7 @@ export const weekPage = (
     fromHealth: line.fromHealth,
     toHealth: line.toHealth,
     cause: line.cause,
-    subject:
-      line.subjectId === null
-        ? null
-        : { id: line.subjectId, number: line.subjectNumber, title: line.subjectTitle ?? '' },
+    subject: subjectOf(line),
     fromDate: dayOf(line.fromDate),
     toDate: dayOf(line.toDate),
     actorId: line.actorId,

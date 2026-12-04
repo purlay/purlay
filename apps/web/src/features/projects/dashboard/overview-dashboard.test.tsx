@@ -1135,7 +1135,7 @@ describe('What changed, as recorded (D-375)', () => {
       fromHealth: 'late',
       toHealth: 'on_track',
       cause: 'due_moved',
-      subject: { id: id(50), number: 3, title: 'Tadilat' },
+      subject: { id: id(50), deleted: false, number: 3, title: 'Tadilat' },
       actorId: IDS.alice,
       ...given,
     });
@@ -1178,6 +1178,55 @@ describe('What changed, as recorded (D-375)', () => {
       /IZM-3 Tadilat işinin son günü değişti 28 Kas → 20 Ara, Alice değiştirdi/,
     );
     expect(hafta.textContent).toContain('Son günü değişti, Alice değiştirdi');
+  });
+
+  test('a deleted item’s moved date reads as that item’s, named as recorded, never as the project’s own, in English and Turkish (r4 F3)', async () => {
+    const lines: readonly Partial<ProjectEvent>[] = [
+      {
+        fromHealth: 'at_risk',
+        toHealth: 'on_track',
+        cause: 'due_moved',
+        subject: { id: id(50), deleted: true, number: 1, title: 'Kira' },
+        fromDate: '2026-12-01',
+        toDate: '2026-12-20',
+        actorId: IDS.alice,
+      },
+      {
+        projectId: id(2),
+        fromHealth: 'at_risk',
+        toHealth: 'on_track',
+        cause: 'due_moved',
+        subject: { id: id(51), deleted: true, number: null, title: null },
+        fromDate: '2026-12-02',
+        toDate: '2026-12-21',
+        actorId: IDS.alice,
+        occurredAt: `${daysAgo(1)}T09:00:00.000Z`,
+      },
+    ];
+    const view = await visit(
+      '/w/acme/projects',
+      serving({ projectEvents: () => Promise.resolve(recordedWeek(lines)) }),
+    );
+    const week = part(view, '#w-week');
+    expect(week.textContent).not.toContain('Its due date moved');
+    expect(week.textContent).toContain(
+      'Back on track. Due date of IZM-1 Kira (deleted) moved Dec 1 → Dec 20, by Alice',
+    );
+    expect(week.textContent).toContain(
+      'Back on track. Due date of a deleted item moved Dec 2 → Dec 21, by Alice',
+    );
+    view.unmount();
+    const turkish = await visit(
+      '/w/acme/projects',
+      serving({ projectEvents: () => Promise.resolve(recordedWeek(lines)) }),
+      'tr',
+    );
+    const hafta = part(turkish, '#w-week');
+    expect(hafta.textContent).not.toContain('Son günü değişti');
+    expect(hafta.textContent).toMatch(
+      /IZM-1 Kira \(silindi\) işinin son günü değişti 1 Ara → 20 Ara/,
+    );
+    expect(hafta.textContent).toMatch(/Silinmiş bir işin son günü değişti 2 Ara → 21 Ara/);
   });
 
   test('Show all opens every line with chips by kind; Escape closes it and gives the focus back', async () => {

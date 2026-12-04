@@ -4,7 +4,7 @@
  * lists every line with chips by kind. The card, the sheet and the weekly review draw the same rows from one read.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, type User } from '@purlay/types';
+import { addDays, type ProjectEventSubject, type User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { shortDay } from '../health-words';
@@ -93,12 +93,40 @@ const verbOf = (
 /** Where a person's words go in a sentence of the app's: a mark the catalogue never holds, numbered. */
 const slot = (index: number): string => `\u0000${String(index)}\u0000`;
 
-/** A sentence of the app's with each slot filled by a person's words (`said`), marked as theirs. */
-const sentence = (text: string, said: readonly string[]): Phrase =>
+/** A sentence of the app's with each slot filled by its phrase, where a person's words are marked as theirs. */
+const sentence = (text: string, filled: readonly Phrase[]): Phrase =>
   text
     .split(/\u0000(\d)\u0000/)
-    .map((part, index) => (index % 2 === 0 ? part : { said: said[Number(part)] ?? '' }))
+    .flatMap((part, index) => (index % 2 === 0 ? [part] : (filled[Number(part)] ?? [])))
     .filter((part) => part !== '');
+
+/** A person's words, as a phrase of their own. */
+const said = (words: string): Phrase => [{ said: words }];
+
+/**
+ * The item or stage a line names: its key and title (`keyed`) or its title alone, a deleted one marked so; `null` for a deleted
+ * one whose name the line does not keep (written before it kept names), which is said as a deleted item.
+ */
+const subjectWords = (
+  t: Translate,
+  projectKey: string,
+  subject: ProjectEventSubject,
+  keyed: boolean,
+): Phrase | null => {
+  if (subject.title === null) return null;
+  const name =
+    keyed && subject.number !== null
+      ? `${projectKey}-${String(subject.number)} ${subject.title}`
+      : subject.title;
+  return subject.deleted ? [...said(name), ` ${t('projects.dashboard.ev.deleted')}`] : said(name);
+};
+
+/** The stage a stage's moved date names, before its days; nothing when the line names none. */
+const stageOfMove = (t: Translate, change: Change): Phrase => {
+  const { event, project } = change;
+  if (event.kind !== 'stage_due_moved' || event.subject === null) return [];
+  return subjectWords(t, project.key, event.subject, false) ?? [];
+};
 
 /**
  * What caused a line, in words: the rule behind a worse health, or what cleared a better one. A date that cleared it names
@@ -113,13 +141,8 @@ const causeOf = (
 ): Phrase => {
   const { event, project } = change;
   const subject = event.subject;
-  const item =
-    subject === null
-      ? ''
-      : subject.number === null
-        ? subject.title
-        : `${project.key}-${String(subject.number)} ${subject.title}`;
-  const stage = subject?.title ?? '';
+  const item = subject === null ? null : subjectWords(t, project.key, subject, true);
+  const stage = subject === null ? null : subjectWords(t, project.key, subject, false);
   if (change.group === 'fin')
     return [
       change.lateDays === null || event.toDate === null
@@ -131,15 +154,15 @@ const causeOf = (
     ];
   switch (event.cause) {
     case 'item_overdue':
-      return subject === null
+      return item === null
         ? [t('projects.dashboard.ev.anItemPassed')]
         : sentence(t('projects.dashboard.ev.itemPassed', { item: slot(0) }), [item]);
     case 'stage_overdue':
-      return subject === null
+      return stage === null
         ? []
         : sentence(t('projects.dashboard.ev.stagePassed', { stage: slot(0) }), [stage]);
     case 'stage_window':
-      return subject === null
+      return stage === null
         ? []
         : sentence(t('projects.dashboard.ev.stageWindow', { stage: slot(0) }), [stage]);
     case 'project_overdue':
@@ -147,15 +170,15 @@ const causeOf = (
     case 'project_window':
       return [t('projects.dashboard.ev.projectWindow')];
     case 'stage_closed':
-      return subject === null
+      return stage === null
         ? []
         : sentence(t('projects.dashboard.ev.stageClosed', { stage: slot(0) }), [stage]);
     case 'items_done':
-      return subject === null
+      return item === null
         ? []
         : sentence(t('projects.dashboard.ev.itemDone', { item: slot(0) }), [item]);
     case 'item_reopened':
-      return subject === null
+      return item === null
         ? []
         : sentence(t('projects.dashboard.ev.itemReopened', { item: slot(0) }), [item]);
     case 'due_moved':
@@ -168,13 +191,13 @@ const causeOf = (
 };
 
 /**
- * A moved date as the cause of a line: whose date (the project's, or a stage's or task's), from and to when the line keeps them
- * (a day missing on one side is none), and who moved it.
+ * A moved date as the cause of a line: whose date (the project's only where the line names no item; else a stage's or task's,
+ * a deleted one too), from and to when the line keeps them (a day missing on one side is none), and who moved it.
  */
 const dateMovedCause = (
   t: Translate,
   change: Change,
-  item: string,
+  item: Phrase | null,
   nameOf: (userId: string | null) => string,
   dateWord: (day: string) => string,
 ): Phrase => {
@@ -183,7 +206,9 @@ const dateMovedCause = (
   const whose: Phrase =
     event.subject === null
       ? [t('projects.dashboard.ev.projectDateMoved')]
-      : sentence(t('projects.dashboard.ev.itemDateMoved', { item: slot(0) }), [item]);
+      : item === null
+        ? [t('projects.dashboard.ev.deletedItemDateMoved')]
+        : sentence(t('projects.dashboard.ev.itemDateMoved', { item: slot(0) }), [item]);
   const none = t('projects.dashboard.ev.noDate');
   const dates =
     event.fromDate === null && event.toDate === null
@@ -198,7 +223,9 @@ const dateMovedCause = (
       ? []
       : [
           ', ',
-          ...sentence(t('projects.dashboard.ev.by', { name: slot(0) }), [nameOf(event.actorId)]),
+          ...sentence(t('projects.dashboard.ev.by', { name: slot(0) }), [
+            said(nameOf(event.actorId)),
+          ]),
         ];
   return [...whose, ...dates, ...by];
 };
@@ -221,10 +248,8 @@ export const recordedWords = (
     return [`${verb} (${change.day})`, ...(cause.length === 0 ? [] : ['. ', ...cause])];
   }
   const none = t('projects.dashboard.ev.noDate');
-  const stage: Phrase =
-    event.kind === 'stage_due_moved' && event.subject !== null
-      ? [', ', { said: event.subject.title }, ':']
-      : [];
+  const named = stageOfMove(t, change);
+  const stage: Phrase = named.length === 0 ? [] : [', ', ...named, ':'];
   const who: Phrase = event.actorId === null ? [] : [' (', { said: nameOf(event.actorId) }, ')'];
   return [
     verb,
@@ -256,6 +281,7 @@ const ChangeLine = ({
   const { event, project } = change;
   const verb = verbOf(t, change);
   const cause = plainPhrase(causeOf(t, change, nameOf, (day) => shortDay(locale, day)));
+  const stage = plainPhrase(stageOfMove(t, change));
   const time = format.inputValue(event.occurredAt).slice(11);
   return (
     <button
@@ -290,9 +316,7 @@ const ChangeLine = ({
         {change.group === 'date' ? (
           <>
             {' '}
-            {event.kind === 'stage_due_moved' && event.subject !== null
-              ? `${event.subject.title}: `
-              : null}
+            {stage === '' ? null : `${stage}: `}
             <span data-d="mv">
               <span data-d="sr">{t('projects.dashboard.ev.from')} </span>
               <s>

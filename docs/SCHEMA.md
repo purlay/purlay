@@ -3377,6 +3377,10 @@ CREATE TABLE project_events (
     to_date      DATE,                                  -- a finish: the project's due date when it was finished
     actor_id     UUID REFERENCES users(id) ON DELETE SET NULL,   -- NULL: the daily date check
     dedupe_key   TEXT UNIQUE CHECK (char_length(dedupe_key) <= 120),   -- project:date_check:day
+    -- projects/0020 (r4 F3): the item cause_ref names, as it was called when the line was written, so a deleted one is still
+    -- named; NULL with no item, and on a line older than 0020 whose item was deleted before it ran
+    subject_number INTEGER CHECK (subject_number IS NULL OR subject_number > 0),
+    subject_title  TEXT CHECK (subject_title IS NULL OR char_length(subject_title) BETWEEN 1 AND 200),
     CONSTRAINT project_events_health_shape CHECK (
         (kind IN ('health_changed', 'finished', 'reopened')) = (to_health IS NOT NULL)
     ),
@@ -4976,6 +4980,7 @@ projects/0016_projects_search_drop_folded.sql  drops the three trigram indexes o
 projects/0017_projects_item_rank.sql      work_items: rank, each sibling set given evenly spaced keys in the order it was numbered, a project at a time; its two checks NOT VALID then validated; outside a transaction  (design §6.28)
 projects/0018_projects_item_rank_index.sql  work_items: the sibling index (project_id, parent_id, rank, id); CONCURRENTLY  (design §6.28)
 projects/0019_projects_events.sql          project_events, append-only, a line per change of a project's health, moved due date, archive or restore, with its types; project_events_since, one row, when recording began; no backfill  (D-375)
+projects/0020_projects_events_subject.sql  project_events: subject_number and subject_title, the named item as it was called, the lines written so far given their item's where it exists  (D-375)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

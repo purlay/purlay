@@ -632,7 +632,7 @@ describe('the export dialog', () => {
           fromHealth: 'late',
           toHealth: 'on_track',
           cause: 'due_moved',
-          subject: { id: depo, number: 3, title: 'Tadilat [a](javascript:1)' },
+          subject: { id: depo, deleted: false, number: 3, title: 'Tadilat [a](javascript:1)' },
           fromDate: '2026-11-28',
           toDate: '2026-12-20',
           actorId: IDS.alice,
@@ -661,6 +661,69 @@ describe('the export dialog', () => {
       );
       expect(text).toContain(
         '- Depo taşıma: due date moved 2026-12-14 → 2026-12-21 (\\!\\[x\\]\\(https://e.x\\)), 2026-12-01',
+      );
+    });
+
+    test('a deleted item’s moved date is that item’s, named as recorded, never the project’s, in the .md and the .csv (r4 F3)', async () => {
+      const depo = '0199155c-7303-7b7f-8c11-2a4d3f9e1b70';
+      const lines: readonly Partial<ProjectEvent>[] = [
+        {
+          projectId: depo,
+          fromHealth: 'at_risk',
+          toHealth: 'on_track',
+          cause: 'due_moved',
+          subject: { id: depo, deleted: true, number: 1, title: 'Kira' },
+          fromDate: '2026-12-01',
+          toDate: '2026-12-20',
+          actorId: IDS.alice,
+        },
+        {
+          projectId: depo,
+          fromHealth: 'at_risk',
+          toHealth: 'on_track',
+          cause: 'due_moved',
+          subject: { id: depo, deleted: true, number: null, title: null },
+          fromDate: '2026-12-02',
+          toDate: '2026-12-21',
+          actorId: IDS.alice,
+        },
+        {
+          projectId: depo,
+          kind: 'stage_due_moved',
+          fromHealth: null,
+          toHealth: null,
+          cause: null,
+          subject: { id: depo, deleted: true, number: 2, title: 'Kurulum' },
+          fromDate: '2026-12-14',
+          toDate: '2026-12-21',
+          actorId: IDS.alice,
+        },
+      ];
+      const nameOf = (userId: string | null): string => (userId === null ? '' : 'Ayşe');
+      catchDownloads();
+      const md = await open('md', { meeting: { week: recorded(ROWS, lines), nameOf } });
+      fireEvent.click(within(dialogOf(md)).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text).not.toContain('Its due date moved');
+      expect(text).toContain(
+        '- Depo taşıma: back on track (2026-12-01). Due date of KEY-1 Kira (deleted) moved 2026-12-01 → 2026-12-20, by Ayşe',
+      );
+      expect(text).toContain(
+        '- Depo taşıma: back on track (2026-12-01). Due date of a deleted item moved 2026-12-02 → 2026-12-21, by Ayşe',
+      );
+      expect(text).toContain(
+        '- Depo taşıma: stage date moved, Kurulum (deleted): 2026-12-14 → 2026-12-21 (Ayşe), 2026-12-01',
+      );
+      md.unmount();
+      created.length = 0;
+      const csv = await open('csv', { meeting: { week: recorded(ROWS, lines), nameOf } });
+      fireEvent.click(within(dialogOf(csv)).getByRole('button', { name: 'Download .csv' }));
+      await settle();
+      const rows = (await (created[0] ?? new Blob()).text()).split('\r\n');
+      expect(rows.join('\n')).not.toContain('Its due date moved');
+      expect(rows).toContain(
+        'Depo taşıma,"back on track (2026-12-01). Due date of KEY-1 Kira (deleted) moved 2026-12-01 → 2026-12-20, by Ayşe"',
       );
     });
 

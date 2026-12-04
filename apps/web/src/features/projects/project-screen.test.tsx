@@ -289,6 +289,12 @@ describe('the List', () => {
       await person().type(field, '{Enter}');
       await settle();
       expect(world.created).toEqual([]);
+      // A title typed before the paste is still sent by Enter: the refusal kept the field as it was.
+      await person().type(field, 'Raf etiketleri');
+      await person().paste(pasted);
+      await person().type(field, '{Enter}');
+      await settle();
+      expect(world.created).toMatchObject([{ title: 'Raf etiketleri' }]);
       // One line pasted, with its line break, is a title: the field takes it as it would.
       const getData = (): string => 'Sayım raporu\n';
       expect(fireEvent.paste(field, { clipboardData: { getData } })).toBe(true);

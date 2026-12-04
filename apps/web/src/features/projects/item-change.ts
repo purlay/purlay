@@ -135,7 +135,7 @@ export interface NewTitle {
  * The lines of a pasted text that hold something. A one-line field would run them together into one title (r5 Coord 1); more
  * than one is refused rather than cut, and making one item per line is bulk create's (G8b).
  */
-export const linesIn = (text: string): number =>
+const linesIn = (text: string): number =>
   text.split(/\r\n|\r|\n/).filter((line) => line.trim() !== '').length;
 
 /**
@@ -166,8 +166,10 @@ export const useNewTitle = (t: Translate, begun = ''): NewTitle => {
       setPastedLines(null);
     },
     take: (): string | null => {
+      // A refused paste left the field as it was: what it holds is sent, or its own reason said.
+      setPastedLines(null);
       setTried(true);
-      if (pastedLines !== null || titleProblem(title) !== null) return null;
+      if (titleProblem(title) !== null) return null;
       setTitle('');
       setTried(false);
       return title.trim();

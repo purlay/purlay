@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
+import { useAssignMe } from './assign-me';
 import { itemKeyFrom, typingAt, type KeyPlace } from './keys';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
@@ -42,12 +43,13 @@ const placeOf = (
 };
 
 export const useScreenKeys = (keys: ScreenKeys): void => {
-  const latest = useRef(keys);
-  latest.current = keys;
+  const assignMe = useAssignMe(keys.work, keys.actions, keys.me);
+  const latest = useRef({ ...keys, assignMe });
+  latest.current = { ...keys, assignMe };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (typingAt(event.target)) return;
-      const { work, actions, openId, me, onNewItem } = latest.current;
+      const { work, actions, openId, onNewItem } = latest.current;
       if (work === null) return;
       const { place, itemId } = placeOf(event.target, openId);
       const asked = itemKeyFrom(event, place);
@@ -73,7 +75,7 @@ export const useScreenKeys = (keys: ScreenKeys): void => {
       if (item === undefined) return;
       event.preventDefault();
       if (asked.kind === 'due') actions.open(item.id, 'due');
-      else if (item.assigneeId !== me) actions.change(item, { assigneeId: me }, { assigneeId: me });
+      else latest.current.assignMe(item);
     };
     document.addEventListener('keydown', onKeyDown);
     return (): void => {

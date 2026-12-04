@@ -9,6 +9,7 @@ import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
 import {
   DOING,
+  ITEMS,
   clearToasts,
   id,
   leave,
@@ -44,6 +45,25 @@ describe('a single key on a project’s screen', () => {
     await settle();
     expect(world.here()).toContain(`item=${id(6)}`);
     expect(document.activeElement?.getAttribute('type')).toBe('date');
+    await leave(world);
+  });
+
+  test('I says it took the item, with Undo, which gives it back to whom it was (r3 S4)', async () => {
+    const world = await open({
+      items: ITEMS.map((each) => (each.id === id(6) ? { ...each, assigneeId: IDS.alice } : each)),
+    });
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('i');
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: IDS.me } });
+    const undo = await world.view.findByRole('button', { name: 'Undo' });
+    expect(undo.parentElement?.textContent).toContain('Assigned IZM-6 to you');
+    await person().click(undo);
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(6),
+      request: { assigneeId: IDS.alice },
+    });
     await leave(world);
   });
 

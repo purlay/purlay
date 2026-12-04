@@ -2474,6 +2474,7 @@ export const en = {
   'projects.work.movedOut': 'Moved {key} to {place}',
   'projects.work.movedUnder': 'Moved {key} under {parent}',
   'projects.work.movedTop': 'Moved {key} to the top of the project',
+  'projects.work.assignedToYou': 'Assigned {key} to you',
   'projects.work.changedBy': 'Changed by {name} meanwhile: {fields}',
   'projects.work.changedElsewhere': 'Changed elsewhere meanwhile: {fields}',
   'projects.work.field.title': 'title',

@@ -2433,6 +2433,7 @@ export const tr = {
   'projects.work.movedOut': '{key}, “{place}” bölümüne taşındı',
   'projects.work.movedUnder': '{key}, {parent} altına taşındı',
   'projects.work.movedTop': '{key} projenin en üstüne taşındı',
+  'projects.work.assignedToYou': '{key} size atandı',
   'projects.work.changedBy': 'Bu arada {name} değiştirdi: {fields}',
   'projects.work.changedElsewhere': 'Bu arada başka bir yerde değişti: {fields}',
   'projects.work.field.title': 'başlık',

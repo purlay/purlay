@@ -29,8 +29,11 @@ import { ITEM_VIEWS } from './views/item-views';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import { WorkButton, WorkIconButton, workButtonClasses } from './parts/work-button';
 
-/** New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button. */
-const workButtonLinkClasses = workButtonClasses('primary');
+/**
+ * New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button: at the head row's 32,
+ * beside Export and the view switch, so the row lines up (buttons v1 §2).
+ */
+const workButtonLinkClasses = workButtonClasses('primary', 'control');
 import { WorkGlyph } from './parts/work-glyph';
 import { segmentLook } from './parts/density-switch';
 import { preloadable } from './parts/preloadable';

@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { AlertPreferences } from '@purlay/types';
 import { isClaimedBy, noteStorageFailure } from '../../data/browser-storage';
 import { useClientStorage } from '../../data/storage-provider';

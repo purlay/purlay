@@ -425,27 +425,36 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         await page.waitForTimeout(250);
       }
 
-      // A task with its open branch of sub-tasks carried down past its siblings, the rows parting as it goes, and dropped:
-      // three times, the pointer moving as a hand does (addendum A4, g1c triage §4).
+      // Rows carried among their siblings, the rows parting as they go, and dropped, the pointer moving as a hand does (addendum
+      // A4, g1c triage §4): twice a sub-task six rows down among its siblings, then a task with its open branch of sub-tasks past
+      // the next task and its branch. Each drop is held to have moved the place, so the frames are those of a parting List.
       await grid.evaluate((element) => {
         element.scrollTop = 0;
       });
       const dragFrames: number[] = [];
       const dragLong: number[] = [];
-      for (let turn = 0; turn < 3; turn++) {
-        const row = grid.locator('[data-item-row][aria-expanded="true"]').first();
+      for (const [carried, rows] of [
+        ['[data-item-row][aria-level="3"]', 6],
+        ['[data-item-row][aria-level="3"]', 6],
+        ['[data-item-row][aria-expanded="true"]', 15],
+      ] as const) {
+        const row = grid.locator(carried).first();
         const from = await row.boundingBox();
         if (from === null) throw new Error('nothing to drag');
         await page.mouse.move(from.x + 300, from.y + from.height / 2);
         await page.mouse.down();
         const moved = await framesWhile(page, async () => {
           await page.mouse.move(from.x + 300, from.y + from.height / 2 + 12, { steps: 3 });
-          await page.mouse.move(from.x + 300, from.y + from.height / 2 + 6 * from.height, {
+          await page.mouse.move(from.x + 300, from.y + from.height / 2 + rows * from.height, {
             steps: 40,
           });
         });
         dragFrames.push(...moved.frames);
         dragLong.push(...moved.long);
+        const placeTop = await grid
+          .locator('[data-item-row][aria-hidden="true"]')
+          .evaluate((place) => place.getBoundingClientRect().top);
+        expect(placeTop - from.y, 'the place moved down the List').toBeGreaterThan(from.height);
         await page.mouse.up();
         await page.waitForTimeout(600);
       }

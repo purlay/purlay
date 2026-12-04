@@ -36,9 +36,12 @@ const aWorld = async (
   const person = await newcomer('visual');
   nameAs(database, person.userId, username, 'Ayşe Yılmaz');
   const slug = `atolye-${crypto.randomUUID().slice(0, 8)}`;
+  // Made as a browser in the tests' zone makes it (UTC, `playwright.config.ts`), so the Overview draws no notice for a
+  // workspace with no zone (D-375).
   const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
     name: 'Gebze Atölyesi',
     slug,
+    timeZone: 'UTC',
   });
   const made = await makeProject(person.api, workspace, PROJECT, { leadId: person.userId });
   const { busy } = await populate(person.api, workspace.id, made, person.userId);

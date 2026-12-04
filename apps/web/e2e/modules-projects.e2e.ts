@@ -171,9 +171,10 @@ test.describe('a server with projects alone', () => {
     await page.keyboard.type(late.slice(0, 12));
     await expect(palette.getByRole('option', { name: new RegExp(`^${late}`) })).toBeVisible();
     await palette.getByRole('option', { name: new RegExp(`^${late}`) }).click();
-    // The palette opens the project itself; the Overview is a step back.
+    // The palette opens the project itself; the Overview is a step back, and its Table (the Dashboard is its first view)
+    // holds the health counters.
     await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects/p/[0-9a-f-]{36}$`));
-    await page.goto(`/w/${slug}/projects`);
+    await page.goto(`/w/${slug}/projects?view=table`);
     await expect(main.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 
     const table = main.getByRole('table');
@@ -185,7 +186,7 @@ test.describe('a server with projects alone', () => {
 
     // On track leaves the late project out: the table shows on-track rows only.
     await counter('On track').click();
-    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects\\?health=on_track$`));
+    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects\\?view=table&health=on_track$`));
     await expect(counter('On track')).toHaveAttribute('aria-pressed', 'true');
     await expect(named(calm)).toBeVisible();
     await expect(named(late)).toHaveCount(0);
@@ -201,7 +202,7 @@ test.describe('a server with projects alone', () => {
 
     // Late, then Done and At risk: each filters.
     await counter('Late').click();
-    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects\\?health=late$`));
+    await expect(page).toHaveURL(new RegExp(`/w/${slug}/projects\\?view=table&health=late$`));
     await expect(named(late)).toBeVisible();
     await expect(named(calm)).toHaveCount(0);
     for (const name of ['Done', 'At risk']) {

@@ -689,7 +689,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         ref={listBox}
         className={cn(
           'relative min-h-0 flex-1',
-          drag.state !== null && 'cursor-grabbing select-none',
+          // While a row is carried the rows under it do not answer the pointer: no hover, no quick actions under the copy.
+          drag.state !== null && 'cursor-grabbing select-none *:pointer-events-none',
         )}
       >
         <WindowedRows

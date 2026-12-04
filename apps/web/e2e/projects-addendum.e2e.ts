@@ -202,13 +202,13 @@ for (const width of [1440, 1280] as const) {
       await expect(panel).toBeVisible();
       await expect(panel.getByText('2 of 3 items shown')).toBeVisible();
       await expectRing(page, 'the first choice of More filters');
-      // ↓ walks the choices: the statuses, then Nobody.
-      while (
-        !(await panel
-          .getByRole('checkbox', { name: 'Nobody' })
-          .evaluate((each) => each === document.activeElement))
-      )
+      // ↓ walks the choices: the statuses, then Nobody (a bounded walk, so a regression fails here, not by timing out).
+      const nobody = panel.getByRole('checkbox', { name: 'Nobody' });
+      for (let step = 0; step < 20; step++) {
+        if (await nobody.evaluate((each) => each === document.activeElement)) break;
         await page.keyboard.press('ArrowDown');
+      }
+      await expect(nobody).toBeFocused();
       await expectRing(page, 'Nobody');
       await page.keyboard.press('Space');
       await expect(page).toHaveURL(/assignee=none/);
@@ -216,6 +216,8 @@ for (const width of [1440, 1280] as const) {
       await expect(page.getByRole('main').getByRole('button', { name: /^Filter/ })).toBeFocused();
       await summary.getByRole('button', { name: 'Show' }).click();
       await expect(page).not.toHaveURL(/done=hide/);
+      // Show leaves with what it said: the focus is on Filter, not lost to the page.
+      await expect(page.getByRole('main').getByRole('button', { name: /^Filter/ })).toBeFocused();
       await expect(itemRow(page, 'Tadilat firması seçimi')).toBeVisible();
     });
 

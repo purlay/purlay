@@ -67,7 +67,10 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
   const { create } = useCreateItem(title);
   const rows = useProjectOverview().data?.rows ?? [];
   const [projectId, setProjectId] = useState(NO_PROJECT);
-  const project = useProject(projectId).data;
+  const projectRead = useProject(projectId);
+  const project = projectRead.data;
+  // Where a chosen project's work goes is read before it is made: a second Create meanwhile would make it twice.
+  const [placing, setPlacing] = useState(false);
   const rights = useWorkRights(project);
   const types = project === undefined ? [] : typesToAdd(project, rights);
   const [chosenType, setChosenType] = useState<string | null>(null);
@@ -101,7 +104,23 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
       return;
     }
     const chosen = projectId === NO_PROJECT ? undefined : project;
-    const parentId = chosen === undefined ? undefined : await placeIn(chosen);
+    if (placing) return;
+    let parentId: string | undefined;
+    if (chosen !== undefined) {
+      setPlacing(true);
+      try {
+        parentId = await placeIn(chosen);
+      } catch (failure: unknown) {
+        show({
+          tone: 'error',
+          message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+          ...requestDetail(t, failure),
+        });
+        return;
+      } finally {
+        setPlacing(false);
+      }
+    }
     create(
       (asked): CreateWorkItemRequest =>
         chosen === undefined || type === undefined
@@ -290,6 +309,9 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
                     </WorkMenu>
                   </div>
                 </div>
+                {projectRead.isError ? (
+                  <FieldError>{t('projects.newItem.projectFailed')}</FieldError>
+                ) : null}
                 <div className="flex items-center justify-end gap-2">
                   <span className="mr-auto inline-flex items-center gap-1-5 text-fine-loose text-ink-tertiary max-phone:hidden">
                     {formatShortcut('Mod+Enter', currentPlatformIsMac()).map((cap) => (
@@ -305,7 +327,12 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
                   <RadixDialog.Close asChild>
                     <WorkButton tier="ghost">{t('common.cancel')}</WorkButton>
                   </RadixDialog.Close>
-                  <WorkButton type="submit" tier="primary" disabled={!ready}>
+                  <WorkButton
+                    type="submit"
+                    tier="primary"
+                    disabled={!ready || placing}
+                    aria-busy={placing}
+                  >
                     {t('projects.newItem.create')}
                   </WorkButton>
                 </div>

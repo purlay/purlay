@@ -14,6 +14,7 @@ import {
   open,
   rowOf,
   settle,
+  stageOf,
   tallViewports,
   type World,
 } from '../testing/project-world';
@@ -46,6 +47,8 @@ afterAll(() => {
 
 afterEach(async () => {
   await clearToasts();
+  // A stage folded by one test is kept on the device: the next starts as a project never opened here.
+  localStorage.clear();
 });
 
 const rowTop = (world: World, title: string): number =>
@@ -82,6 +85,23 @@ describe('dragging a List row (addendum A4)', () => {
     await waitFor(() => {
       expect(world.updated.at(-1)).toEqual({ itemId: id(3), request: { after: null } });
     });
+    await leave(world);
+  });
+
+  test('after a drop the next click is a click again: a stage heading’s toggle still folds it', async () => {
+    const world = await open();
+    const below = rowTop(world, 'Tadilat firması seçimi') + ROW + 4;
+    carry(world, 'Kira sözleşmesi', below);
+    await settle();
+    // The release lands on the List, the rows ignoring the pointer while carrying: its click is not a row's.
+    fireEvent.pointerUp(window, { pointerType: 'mouse', clientX: 300, clientY: below });
+    fireEvent.click(world.main());
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await settle();
+    const toggle = within(stageOf(world, 'Plan')).getByRole('button', { expanded: true });
+    await person().click(toggle);
+    await settle();
+    expect(within(stageOf(world, 'Plan')).getByRole('button', { expanded: false })).toBeDefined();
     await leave(world);
   });
 

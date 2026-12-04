@@ -665,7 +665,11 @@ export const ViewRow = memo(function ViewRow({
                 label={t('projects.toolbar.filterLabel')}
                 onCloseAutoFocus={openMoreLater}
                 trigger={
-                  <WorkButton glyph="filter" aria-pressed={toolbar.filterCount > 0}>
+                  <WorkButton
+                    glyph="filter"
+                    data-filter-button=""
+                    aria-pressed={toolbar.filterCount > 0}
+                  >
                     {t('projects.toolbar.filter')}
                     {toolbar.filterCount === 0 ? null : (
                       <span className="font-normal text-ink-tertiary">
@@ -732,6 +736,7 @@ export const ViewRow = memo(function ViewRow({
                   <WorkButton
                     glyph="filter"
                     aria-label={t('projects.toolbar.viewOptions')}
+                    data-filter-button=""
                     aria-pressed={toolbar.filterCount > 0}
                     className="w-10 px-0 aria-pressed:border-accent aria-pressed:text-accent-text"
                   >

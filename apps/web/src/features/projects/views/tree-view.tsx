@@ -660,9 +660,11 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             const moved = now.find((each) => each.id === item.id);
             if (moved === undefined) return;
             const back = placeAfter(now, item.id, item.parentId, before);
+            // The sibling it followed has left: there is no place to put it back to, and "first" would be a new move.
+            if (back.after === undefined) return;
             measure();
             actions.change(moved, back.rank === null ? {} : { rank: back.rank }, {
-              after: back.after ?? null,
+              after: back.after,
             });
           },
         });
@@ -994,7 +996,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 }}
                 className={cn(
                   attributes.className,
-                  'group cursor-default focus-visible:-outline-offset-focus',
+                  'group focus-visible:-outline-offset-focus',
+                  // A row that can be carried says so under the pointer (addendum A4).
+                  draggable ? 'cursor-grab' : 'cursor-default',
                 )}
                 style={
                   drag.state?.itemId === item.id

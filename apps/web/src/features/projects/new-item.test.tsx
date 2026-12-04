@@ -113,6 +113,21 @@ describe('New item', () => {
     await leave(world);
   });
 
+  test('a second Create while the project’s place is read makes nothing more', async () => {
+    const world = await open();
+    await toOverview(world);
+    await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    await within(dialog).findByRole('button', { name: 'Type: Task' });
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('Kapı ölçüsü{Control>}{Enter}{Enter}{/Control}');
+    await settle();
+    expect(world.created.filter((each) => each.title === 'Kapı ölçüsü')).toHaveLength(1);
+    await leave(world);
+  });
+
   test('a guest is offered no New item', async () => {
     const world = await open({ guest: true });
     const sidebar = await world.view.findByRole('complementary', { name: 'Workspace' });

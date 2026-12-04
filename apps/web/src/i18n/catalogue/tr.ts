@@ -2297,7 +2297,7 @@ export const tr = {
   'projects.filter.dueTo': 'Son tarih en geç',
   'projects.filter.noDue': 'Son tarih yok',
   'projects.filter.clear': 'Temizle',
-  'projects.filter.shown': '{total} işten {shown} tanesi gösteriliyor',
+  'projects.filter.shown': { other: '{count} işten {shown} tanesi gösteriliyor' },
   'projects.filter.allShown': { other: '{count} iş gösteriliyor' },
   'projects.summary.finishedHidden': '{count} bitmiş gizli',
   'projects.summary.showFinished': 'Göster',
@@ -2306,6 +2306,7 @@ export const tr = {
   'projects.newItem.type': 'Tür',
   'projects.newItem.item': 'İş',
   'projects.newItem.keepOpen': 'oluştur, açık kalsın',
+  'projects.newItem.projectFailed': 'Bu proje okunamadı. Yeniden ya da başka bir proje seçin.',
   'projects.newItem.create': 'Oluştur',
   'projects.list.reordered': '{key} taşındı',
   'projects.toolbar.dragSort': 'Sürüklemek için Elle sıralamayı seçin',
@@ -2403,8 +2404,8 @@ export const tr = {
     other: '{count} işin son tarihi kaldırıldı',
   },
   'projects.bulk.prioritized': {
-    one: '{count} işe {priority} önceliği verildi',
-    other: '{count} işe {priority} önceliği verildi',
+    one: '{count} işe “{priority}” önceliği verildi',
+    other: '{count} işe “{priority}” önceliği verildi',
   },
   'projects.bulk.unprioritized': {
     one: '{count} işin önceliği kaldırıldı',

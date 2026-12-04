@@ -948,6 +948,12 @@ const WorkScreen = ({
   );
   const showFinished = useCallback((): void => {
     go(filterAddress({ ...filter, hideFinished: false }), true);
+    // Show leaves with what it said: the focus goes to the Filter button drawn here (a phone's options), never to the page.
+    window.requestAnimationFrame(() => {
+      [...document.querySelectorAll<HTMLElement>('[data-filter-button]')]
+        .find((button) => button.offsetParent !== null)
+        ?.focus();
+    });
   }, [go, filter]);
   // A search or a filter keeps rows out: a dragged row would have hidden siblings (addendum A4).
   const narrowed = items !== allItems;

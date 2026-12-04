@@ -165,6 +165,11 @@ export const useListDrag = ({
       carried.current = null;
       gap.current = null;
       setState(null);
+      // The click a release fires lands on whatever is under it (the rows ignore the pointer while carrying): it is the drag's
+      // only for this turn, so the next click anywhere is a click again.
+      window.setTimeout(() => {
+        dragged.current = false;
+      }, 0);
       if (!drop || moving === null || landing === null || landing.after === moving.before) return;
       latest.current.onDrop(moving.item, landing.after);
     };

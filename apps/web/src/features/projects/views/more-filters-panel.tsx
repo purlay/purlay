@@ -213,7 +213,6 @@ export const MoreFiltersPanel = ({
           event.preventDefault();
           rows[(at + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]?.focus();
         }}
-        role="dialog"
         className={cn(
           workMenuContentClasses,
           'flex max-h-popover-room w-filter-panel flex-col overflow-y-auto',
@@ -368,7 +367,7 @@ export const MoreFiltersPanel = ({
           </WorkButton>
           <span role="status">
             {filtering
-              ? t('projects.filter.shown', { shown, total })
+              ? t('projects.filter.shown', { shown, count: total })
               : t('projects.filter.allShown', { count: total })}
           </span>
         </div>

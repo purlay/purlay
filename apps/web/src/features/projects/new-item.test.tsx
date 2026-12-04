@@ -46,8 +46,10 @@ describe('New item', () => {
     const world = await open();
     const sidebar = await world.view.findByRole('complementary', { name: 'Workspace' });
     await person().click(within(sidebar).getByRole('link', { name: 'Overview' }));
-    await settle();
     expect(world.here()).toBe('/w/acme/projects');
+    // C belongs to the Overview once it is drawn: its route's screen is a lazy one, which a loaded machine draws after the
+    // address has changed, so the key waits for the Overview's heading rather than for a count of turns.
+    await world.view.findByRole('heading', { level: 1, name: 'Overview' });
     act(() => {
       (document.activeElement as HTMLElement | null)?.blur();
     });

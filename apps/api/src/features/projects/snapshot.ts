@@ -169,16 +169,24 @@ const linksOf = async (
   transaction: ProjectsTx,
   projectId: string,
 ): Promise<readonly WorkItemLink[]> => {
-  // The project's items, which a link with an end in it names.
-  const own = transaction
-    .selectFrom('work_items')
-    .select('work_items.id')
-    .where('project_id', '=', projectId);
+  // Every link with an end in the project: its items' links by each end's index, `(source_id, kind)` and `(target_id, kind)`,
+  // each once (`UNION`). One `IN` of either end would read the whole table.
+  const touching = transaction
+    .selectFrom('work_items as mine')
+    .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
+    .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
+    .where('mine.project_id', '=', projectId)
+    .union(
+      transaction
+        .selectFrom('work_items as mine')
+        .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
+        .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
+        .where('mine.project_id', '=', projectId),
+    );
   const rows = await transaction
-    .selectFrom('work_item_links')
-    .select(['id', 'kind', 'source_id', 'target_id'])
-    .where((where) => where.or([where('source_id', 'in', own), where('target_id', 'in', own)]))
-    .orderBy('id')
+    .selectFrom(touching.as('touching'))
+    .select(['touching.id', 'touching.kind', 'touching.source_id', 'touching.target_id'])
+    .orderBy('touching.id')
     .execute();
   return rows.map((row) => ({
     id: row.id,
@@ -194,42 +202,44 @@ const linksOf = async (
  * rows are, so nothing is sorted or sent for a `304`.
  */
 const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<string> => {
-  // The project's items, which a link with an end in it names.
-  const own = transaction
-    .selectFrom('work_items')
-    .select('work_items.id')
-    .where('project_id', '=', projectId);
+  // Every link with an end in the project: its items' links by each end's index, `(source_id, kind)` and `(target_id, kind)`,
+  // each once (`UNION`). One `IN` of either end would read the whole table.
+  const touching = transaction
+    .selectFrom('work_items as mine')
+    .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
+    .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
+    .where('mine.project_id', '=', projectId)
+    .union(
+      transaction
+        .selectFrom('work_items as mine')
+        .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
+        .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
+        .where('mine.project_id', '=', projectId),
+    );
   const links = await transaction
-    .selectFrom('work_item_links')
+    .selectFrom(touching.as('touching'))
     .select((builder) => [
       builder.fn.countAll<string>().as('rows'),
       builder.fn
         .sum<string | null>(
           builder.fn('hash_record_extended', [
             builder.fn('row', [
-              builder.ref('id'),
-              builder.ref('kind'),
-              builder.ref('source_id'),
-              builder.ref('target_id'),
+              builder.ref('touching.id'),
+              builder.ref('touching.kind'),
+              builder.ref('touching.source_id'),
+              builder.ref('touching.target_id'),
             ]),
             builder.lit(0),
           ]),
         )
         .as('sum'),
     ])
-    .where((where) => where.or([where('source_id', 'in', own), where('target_id', 'in', own)]))
     .executeTakeFirstOrThrow();
   if (Number(links.rows) === 0) return '0';
-  const farEnds = transaction
-    .selectFrom('work_item_links')
-    .select('work_item_links.source_id as id')
-    .where('target_id', 'in', own)
-    .union(
-      transaction
-        .selectFrom('work_item_links')
-        .select('work_item_links.target_id as id')
-        .where('source_id', 'in', own),
-    );
+  const ends = transaction.selectFrom(touching.as('touching'));
+  const farEnds = ends
+    .select('touching.source_id as id')
+    .union(ends.select('touching.target_id as id'));
   const far = await transaction
     .selectFrom('work_items as far')
     .leftJoin('projects', 'projects.id', 'far.project_id')

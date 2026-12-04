@@ -24,7 +24,7 @@ import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { followersToTell, whoReachTheItem } from './followers';
+import { whoReachTheItem } from './followers';
 import type { Place } from './item-row';
 import type { ProjectsTx } from './schema';
 
@@ -215,21 +215,45 @@ export const tellUnblocked = async (
         .execute()
     ).map((row) => row.target_id),
   );
-  const notices = [];
-  for (const dependant of dependants) {
-    if (stillBlocked.has(dependant.id)) continue;
-    const followers = await followersToTell(transaction, context, dependant.id);
-    const assignee =
+  const unblocked = dependants.filter((dependant) => !stillBlocked.has(dependant.id));
+  if (unblocked.length === 0) return [];
+  // Each one's people, in two statements over all of them: its followers, then who of them and the assignees still reach projects.
+  const followers = await transaction
+    .selectFrom('work_item_followers')
+    .select(['item_id', 'user_id'])
+    .where(
+      'item_id',
+      'in',
+      unblocked.map((dependant) => dependant.id),
+    )
+    .where('user_id', '<>', context.userId)
+    .orderBy('item_id')
+    .orderBy('user_id')
+    .execute();
+  const peopleOf = new Map<string, string[]>();
+  for (const dependant of unblocked)
+    peopleOf.set(
+      dependant.id,
       dependant.assignee_id === null || dependant.assignee_id === context.userId
         ? []
-        : await whoReachTheItem(transaction, context.workspaceId, [dependant.assignee_id]);
-    for (const recipientId of new Set([...assignee, ...followers]))
-      notices.push({
-        kind: 'work_item_unblocked',
-        recipientId,
-        subject: { type: 'work_item', id: dependant.id },
-        params: { title: dependant.title },
-      } as const);
-  }
+        : [dependant.assignee_id],
+    );
+  for (const row of followers) peopleOf.get(row.item_id)?.push(row.user_id);
+  const reached = new Set(
+    await whoReachTheItem(transaction, context.workspaceId, [...peopleOf.values()].flat()),
+  );
+  const notices = unblocked.flatMap((dependant) =>
+    [...new Set(peopleOf.get(dependant.id))]
+      .filter((recipientId) => reached.has(recipientId))
+      .map(
+        (recipientId) =>
+          ({
+            kind: 'work_item_unblocked',
+            recipientId,
+            subject: { type: 'work_item', id: dependant.id },
+            params: { title: dependant.title },
+          }) as const,
+      ),
+  );
   return notices.length === 0 ? [] : await inbox.notifyMany(transaction, context, notices);
 };

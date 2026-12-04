@@ -390,6 +390,9 @@ export const updateWorkItem = async (
   requireWriter(context);
   if (input.state !== undefined && input.status !== undefined)
     throw invalid('status', 'Give a status or a state, not both.');
+  // A reason the lead gives is words, kept trimmed: one of spaces alone is no reason (design §6.12).
+  if (input.override?.reason.trim() === '')
+    throw invalid('override', 'Give the reason this is finished while something blocks it.');
   const changes: Changes = {
     ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
     ...(input.body === undefined ? {} : { body: input.body }),

@@ -332,10 +332,11 @@ describe('integration: a blocked item cannot finish (plan G2)', () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const free = await anItem(world, 'Serbest', { project: world.izmir });
-      expect(outcome(await finish(world, free, world.lea, { override: { reason: '' } }))).toEqual({
-        status: 400,
-        code: 'VALIDATION_FAILED',
-      });
+      for (const reason of ['', '   \n '])
+        expect(outcome(await finish(world, free, world.lea, { override: { reason } }))).toEqual({
+          status: 400,
+          code: 'VALIDATION_FAILED',
+        });
       expect(
         (await finish(world, free, world.lea, { override: { reason: 'gerek yok' } })).status,
       ).toBe(200);

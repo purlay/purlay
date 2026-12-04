@@ -1189,7 +1189,7 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   nobody whose access no longer reaches projects. A retitle, a move between open statuses, an unassignment, an assignment to
   oneself and an item with nobody tell nobody; finishing or reopening an item tells its followers. An item's comments and its
   followers are tables of the module's own (`projects/0009`): a member who leaves, or is erased, stops following; their comments
-  stay; both are purged and exported, the person's own in their export. A fifth kind, `work_item_unblocked` (D-378), is an inbox
+  stay; both are purged and exported, the person's own in their export. A sixth kind, `work_item_unblocked` (D-378), is an inbox
   line for the assignee and followers of an item whose last open blocker finished or went, the actor never; links between items
   (`projects/0024`) are the work's, anonymised under an erased maker, exported with the workspace and purged.
 - **Facts.** Projects consumes the core's `core.member-left` (`facts.ts`, D-355): a person who stops being a member is taken off the

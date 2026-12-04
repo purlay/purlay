@@ -72,6 +72,7 @@ export const dashboardExportTr: Words = {
   'projects.dashboard.xd.filter.health': 'Gidişat = {name}',
   'projects.dashboard.xd.filter.overdue': 'Gecikmiş işi olan',
   'projects.dashboard.xd.file': 'purlay-genel-bakis',
+  'projects.dashboard.xd.reviewFile': 'purlay-haftalik-degerlendirme',
   'projects.dashboard.xd.fileFiltered': '-filtreli',
   'projects.dashboard.xd.yes': 'evet',
   'projects.dashboard.xd.reviewTitle': 'Haftalık değerlendirme, {from} – {to}',

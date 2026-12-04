@@ -738,6 +738,16 @@ describe('the export dialog', () => {
       await settle();
       const text = await (created[0] ?? new Blob()).text();
       expect(text.split('\n')[0]).toBe('# Weekly review, Nov 24 to Dec 1');
+      // Its file is named for what it holds too, in the reader's language.
+      expect(named).toEqual(['purlay-weekly-review-2026-12-01.md']);
+    });
+
+    test('from the Weekly review a Turkish file is named for the review', async () => {
+      catchDownloads();
+      const view = await open('md', { locale: 'tr', meeting: { review: true } });
+      fireEvent.click(within(dialogOf(view)).getByRole('button', { name: '.md indir' }));
+      await settle();
+      expect(named).toEqual(['purlay-haftalik-degerlendirme-2026-12-01.md']);
     });
 
     test('from the Weekly review the spreadsheet keeps the meeting note and Discussed, in Turkish too', async () => {

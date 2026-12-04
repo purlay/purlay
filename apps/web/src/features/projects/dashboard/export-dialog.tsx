@@ -231,7 +231,7 @@ export const useExport = (): {
   const markdownOf = (include: Include): string => exportMarkdown(rowsOf(include), words);
   const summary = (): string => summaryText(rowsOf(EVERYTHING), words);
   const file = exportFileName(
-    t('projects.dashboard.xd.file'),
+    t(review ? 'projects.dashboard.xd.reviewFile' : 'projects.dashboard.xd.file'),
     today,
     filter === '' ? null : t('projects.dashboard.xd.fileFiltered'),
   );

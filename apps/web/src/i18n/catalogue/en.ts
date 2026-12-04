@@ -2415,6 +2415,7 @@ export const en = {
   'projects.bulk.noneChanged': 'Nothing was changed',
   'projects.bulk.nothingToChange': 'Nothing to change: the chosen items have that already',
   'projects.bulk.progress': 'Changing {done} of {total} items…',
+  'projects.bulk.progressDelete': 'Deleting {done} of {total} items…',
   'projects.bulk.startsAfter': 'it starts after that day',
   'projects.bulk.stageStays': 'a stage stays at the top',
   'projects.bulk.underItself': 'that place is under it',

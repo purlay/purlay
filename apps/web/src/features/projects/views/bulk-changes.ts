@@ -106,11 +106,16 @@ let runs = 0;
 export const usePacedRun = (): (<T>(
   items: readonly T[],
   send: (item: T) => Promise<boolean>,
-  options?: { readonly inOrder?: boolean; readonly tag?: string },
+  options?: {
+    readonly inOrder?: boolean;
+    readonly tag?: string;
+    /** What the run is doing, in its progress: a change (the default) or a delete. */
+    readonly doing?: 'change' | 'delete';
+  },
 ) => Promise<readonly boolean[]>) => {
   const { t } = useI18n();
   const { show, dismiss } = useWorkToast();
-  return async (items, send, { inOrder = false, tag } = {}) => {
+  return async (items, send, { inOrder = false, tag, doing = 'change' } = {}) => {
     runs += 1;
     const said = tag ?? `bulk:${String(runs)}`;
     // The progress toast, once a batch has been said.
@@ -119,7 +124,13 @@ export const usePacedRun = (): (<T>(
       inOrder,
       onBatch: (done) => {
         progress[0] = show({
-          message: t('projects.bulk.progress', { done, total: items.length }),
+          message: t(
+            doing === 'delete' ? 'projects.bulk.progressDelete' : 'projects.bulk.progress',
+            {
+              done,
+              total: items.length,
+            },
+          ),
           tag: said,
           durationMs: PROGRESS_SHOWN_MS,
         });

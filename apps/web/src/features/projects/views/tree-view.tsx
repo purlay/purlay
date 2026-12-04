@@ -1005,14 +1005,17 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
           // At the server's pace, as every change of many is (`bulk-changes.ts`); the first failure is said.
           let failure: { readonly reason: unknown } | null = null;
-          void pacedRun(ids, (id) =>
-            api.deleteWorkItem(workspace.id, id).then(
-              () => true,
-              (reason: unknown) => {
-                failure ??= { reason };
-                return false;
-              },
-            ),
+          void pacedRun(
+            ids,
+            (id) =>
+              api.deleteWorkItem(workspace.id, id).then(
+                () => true,
+                (reason: unknown) => {
+                  failure ??= { reason };
+                  return false;
+                },
+              ),
+            { doing: 'delete' },
           ).then(async () => {
             if (failure !== null) {
               show({

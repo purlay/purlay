@@ -2379,6 +2379,7 @@ export const tr = {
   'projects.bulk.noneChanged': 'Hiçbir şey değişmedi',
   'projects.bulk.nothingToChange': 'Değişecek bir şey yok: seçili işlerde bu zaten var',
   'projects.bulk.progress': '{total} işten {done} tanesi değiştirildi…',
+  'projects.bulk.progressDelete': '{total} işten {done} tanesi silindi…',
   'projects.bulk.startsAfter': 'o günden sonra başlıyor',
   'projects.bulk.stageStays': 'aşamalar en üstte kalır',
   'projects.bulk.underItself': 'o yer bu işin altında',

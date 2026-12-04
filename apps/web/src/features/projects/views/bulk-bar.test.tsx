@@ -232,8 +232,9 @@ describe('the bar, round 3', () => {
       within(await many.view.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
     );
     await settle();
-    // Ten writes a second: the first ten at once, the rest after.
+    // Ten writes a second: the first ten at once, the rest after, said as a delete.
     expect(many.deleted).toHaveLength(10);
+    expect(await many.view.findByText('Deleting 10 of 25 items…')).toBeDefined();
     await waitFor(
       () => {
         expect(many.deleted).toHaveLength(25);

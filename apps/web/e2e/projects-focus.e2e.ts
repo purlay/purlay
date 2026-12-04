@@ -831,6 +831,12 @@ test.describe('projects focus', () => {
       uniqueName('Yeni şube açılışı'),
     );
     await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    // A card in every column, so → walks from the first column to the last, which stands past the board's edge.
+    for (const status of made.detail.statuses)
+      await addItem(owner, tenant.workspaceId, made.detail.id, `Kart — ${status.name}`, {
+        parentId: made.stages[0]?.id,
+        statusId: status.id,
+      });
     await signIn();
     await page.goto(`${made.path}?view=board`);
     await projectReady(page, made.detail.name);
@@ -845,26 +851,32 @@ test.describe('projects focus', () => {
     });
     await page.keyboard.press('Tab');
     await expect(card).toBeFocused();
-    await expect
-      .poll(() =>
-        card.evaluate((element) => {
-          const style = getComputedStyle(element);
-          const reach = Math.max(
-            0,
-            Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
-          );
-          const box = element.getBoundingClientRect();
-          const scroller = element.closest('[role="region"]');
-          if (scroller === null) return 'no board';
-          const frame = scroller.getBoundingClientRect();
-          const left = frame.left + scroller.clientLeft;
-          const right = left + scroller.clientWidth;
-          return box.left - reach >= left - 0.5 && box.right + reach <= right + 0.5
-            ? 'whole'
-            : `cut: card ${box.left.toFixed(0)}–${box.right.toFixed(0)}, board ${left.toFixed(0)}–${right.toFixed(0)}`;
-        }),
-      )
-      .toBe('whole');
+    /** Whether the focused card, its ring grown by its outline, lies inside the board's box; what is cut otherwise. */
+    const focusedWhole = (): Promise<string> =>
+      page.evaluate(() => {
+        const element = document.activeElement;
+        if (!(element instanceof HTMLElement)) return 'nothing focused';
+        const style = getComputedStyle(element);
+        const reach = Math.max(
+          0,
+          Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
+        );
+        const box = element.getBoundingClientRect();
+        const scroller = element.closest('[role="region"]');
+        if (scroller === null) return 'no board';
+        const frame = scroller.getBoundingClientRect();
+        const left = frame.left + scroller.clientLeft;
+        const right = left + scroller.clientWidth;
+        return box.left - reach >= left - 0.5 && box.right + reach <= right + 0.5
+          ? 'whole'
+          : `cut: ${element.getAttribute('aria-label') ?? ''} ${box.left.toFixed(0)}–${box.right.toFixed(0)}, board ${left.toFixed(0)}–${right.toFixed(0)}`;
+      });
+    await expect.poll(focusedWhole).toBe('whole');
+    // → steps across the columns: each card it lands on, the last column's past the board's edge too, is brought whole into view.
+    for (let step = 0; step < 4; step++) {
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(focusedWhole).toBe('whole');
+    }
   });
 
   test('every health tab of the Table the keyboard reaches is whole in view, clear of the fade, at 1280 and 390, in English and Turkish (r3 M11)', async ({

@@ -246,10 +246,13 @@
   --container-dialog-lg: var(--size-dialog-lg);
   --container-palette: var(--size-palette);
   --height-palette-list: var(--size-palette-list);
+  --container-switcher: var(--size-switcher);
+  --height-switcher-option: var(--size-switcher-option);
   --height-inbox-panel-list: var(--size-inbox-panel-list);
   --height-attachment-preview: var(--size-attachment-preview);
   --container-toast: var(--size-toast);
   --outline-offset-focus: var(--size-focus-offset);
+  --outline-offset-focus-filled: var(--size-focus-inset-filled);
   --height-row: var(--size-row);
   --height-card-row: var(--size-card-row);
   --height-card-row-compact: var(--size-card-row-compact);
@@ -350,6 +353,14 @@
   --transition-duration-reveal-fade-short: var(--duration-reveal-fade-short);
   --transition-duration-dash-morph: var(--duration-dash-morph);
   --transition-duration-dash-sheet: var(--duration-dash-sheet);
+  --transition-duration-level: var(--duration-level);
+  --transition-duration-level-out: var(--duration-level-out);
+  --transition-duration-level-delay: var(--duration-level-delay);
+  --transition-duration-level-stagger: var(--duration-level-stagger);
+  --transition-duration-module: var(--duration-module);
+  --transition-duration-drawer: var(--duration-drawer);
+  --transition-duration-drawer-out: var(--duration-drawer-out);
+  --transition-duration-page-delay: var(--duration-page-delay);
   --transition-duration-dash-cross: var(--duration-dash-cross);
   --transition-duration-dash-swap-out: var(--duration-dash-swap-out);
   --transition-duration-dash-swap-delay: var(--duration-dash-swap-delay);

@@ -864,6 +864,20 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   actions.open(item.id);
                 }}
                 onKeyDown={(event) => {
+                  // From the row's box, where a click leaves the focus, Escape lets the chosen rows go too (r3 S3).
+                  if (
+                    event.key === 'Escape' &&
+                    selected.size > 0 &&
+                    event.target instanceof HTMLElement &&
+                    event.target.getAttribute('role') === 'checkbox' &&
+                    event.currentTarget.contains(event.target)
+                  ) {
+                    event.preventDefault();
+                    setChosen(new Set());
+                    // The box fades with nothing chosen: the focus goes to its row, where the keyboard goes on.
+                    event.currentTarget.focus();
+                    return;
+                  }
                   if (event.target !== event.currentTarget) return;
                   if (reorderByKey(event, rowNow(item), true)) return;
                   if (event.key === 'Enter') {

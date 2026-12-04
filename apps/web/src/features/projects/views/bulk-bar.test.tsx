@@ -62,6 +62,20 @@ describe('choosing rows', () => {
   });
 });
 
+describe('choosing rows by their boxes', () => {
+  test('Escape lets the chosen rows go from a box, as a mouse leaves the focus there (r3 S3)', async () => {
+    const world = await open();
+    await person().click(box(world, 'Kira sözleşmesi'));
+    await person().click(box(world, 'Raf montajı'));
+    expect(chosenCount(world)).toBe('2 selected');
+    expect(document.activeElement).toBe(box(world, 'Raf montajı'));
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(chosenCount(world)).toBeNull();
+    await leave(world);
+  });
+});
+
 describe('the bar', () => {
   test('gives twelve items a due date: one that starts after it is refused and named, eleven kept, one Undo for them all', async () => {
     const twelve = Array.from({ length: 12 }, (_, at) =>

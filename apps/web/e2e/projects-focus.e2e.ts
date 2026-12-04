@@ -451,8 +451,12 @@ test.describe('projects focus', () => {
     for (const theme of THEMES) {
       const say = (what: string): string => `${theme}: ${what}`;
       await setTheme(page, theme);
+      // Back from Close past the item's ↑ and ↓ (one of them disabled at an end of the List) to More.
       await close.focus();
-      await page.keyboard.press('Shift+Tab');
+      for (let stop = 0; stop < 3; stop++) {
+        await page.keyboard.press('Shift+Tab');
+        if (await more.evaluate((button) => button === document.activeElement)) break;
+      }
       await expect(more, say('the keyboard reached the panel’s More')).toBeFocused();
       const drawn = await drawnByFocused(page);
       expect(drawn?.outlineStyle, say('its outline')).toBe('solid');

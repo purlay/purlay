@@ -157,6 +157,20 @@ describe('the bar', () => {
     await leave(world);
   });
 
+  test('Assignee lists the people as every picker does: the person first, then by name in the screen’s language (r5 Coord 4)', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Assignee' }));
+    const menu = await world.view.findByRole('menu', { name: 'Assignee' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitemradio')
+        .map((choice) => choice.textContent),
+      // Each choice draws the person's face before the name.
+    ).toEqual([expect.stringMatching(/Dogancan$/), expect.stringMatching(/Ayşe Yılmaz$/)]);
+    await leave(world);
+  });
+
   test('a priority for the chosen (addendum Q1): between Assignee and Due date, the five with their keys, one Undo', async () => {
     const world = await open();
     await person().click(box(world, 'Raf montajı'));

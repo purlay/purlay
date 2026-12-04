@@ -25,8 +25,10 @@ import {
   priorityKey,
   priorityOfKey,
 } from '../parts/pill';
+import { useSession } from '../../session/session';
 import { shortDay } from '../health-words';
 import { useCanDelete } from '../item-change';
+import { assignableMembers } from '../parts/person-picker';
 import { PlacePicker } from '../parts/place-picker';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
 import { useToastsAboveBar } from '../parts/work-toast';
@@ -71,6 +73,7 @@ export const BulkBar = ({
   readonly onDelete: () => void;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
+  const { user } = useSession();
   const all = work.allItems ?? work.items;
   const items = all.filter((item) => selected.has(item.id));
   const bulk = useBulkChange(work, actions);
@@ -272,7 +275,8 @@ export const BulkBar = ({
           </WorkButton>
         }
       >
-        {work.members.map((member) => (
+        {/* The people an item may be given to, as every picker lists them: the person first, then by name (r5 Coord 4). */}
+        {assignableMembers(work.members, user.id).map((member) => (
           <WorkMenuChoice
             key={member.user.id}
             checked={items.every((item) => item.assigneeId === member.user.id)}

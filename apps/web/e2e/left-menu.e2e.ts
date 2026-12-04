@@ -269,7 +269,7 @@ test.describe('the left menu on a wide window', () => {
     await expect(sidebarOf(page)).toBeVisible();
   });
 
-  test('the head switches List and Board with the sidebar shown and hidden alike', async ({
+  test('the views bar switches List and Board with the sidebar shown and hidden alike', async ({
     page,
     signIn,
     api,
@@ -292,14 +292,14 @@ test.describe('the left menu on a wide window', () => {
     await expect(sidebarOf(page)).toBeHidden();
     await headBoard.click();
     await expect(page).toHaveURL(/\?view=board$/);
-    await expect(headBoard).toHaveAttribute('aria-selected', 'true');
-    // Shown again, the head keeps the switch, and the project's row is the current place.
+    await expect(headBoard).toHaveAttribute('aria-current', 'page');
+    // Shown again, the bar keeps the views, and the project's row is the current place.
     await page.keyboard.press('ControlOrMeta+Backslash');
     await expect(sidebarOf(page)).toBeVisible();
     await expect(headBoard).toBeVisible();
     await expect(rowOf(sidebarOf(page), first.name)).toHaveAttribute('aria-current', 'page');
     await headList.click();
-    await expect(headList).toHaveAttribute('aria-selected', 'true');
+    await expect(headList).toHaveAttribute('aria-current', 'page');
     await expect(page).not.toHaveURL(/view=board/);
   });
 

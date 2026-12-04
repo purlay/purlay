@@ -19,8 +19,9 @@
  *
  * **Shipped files.** The ones before the guard that do any of it are in `GRANDFATHERED`, each with why, capped,
  * and an entry for a file that no longer offends fails: the list only shrinks. A file after `LAST_GRANDFATHERED`
- * cannot be listed. It carries `-- purlay: large-table-ok: <why>` instead, and the marker on a file with
- * nothing to excuse fails too.
+ * cannot be listed there. It carries `-- purlay: large-table-ok: <why>` instead, and the marker on a file with
+ * nothing to excuse fails too. The one exception is a shipped file that kept the rule and breaks it only because
+ * its table's lifecycle changed later: it is not edited, and its reason is in `SHIPPED_BEFORE_A_LIFECYCLE_CHANGE`.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -225,7 +226,7 @@ describe('migration safety on a growing table', () => {
     }
   });
 
-  test('a new migration does none of it, or says in the file why it may', () => {
+  test('a new migration does none of it, or says why it may: in the file, or by name once a lifecycle change caught it shipped', () => {
     const offending = ALL_FILES.filter(
       (file) => isNew(file) && !hasReasonedOptOut(file.text) && !isExcusedSinceShipped(file),
     )

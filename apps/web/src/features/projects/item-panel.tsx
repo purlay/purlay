@@ -44,7 +44,7 @@ import { DOT_TEXT, PriorityMark, StatusGlyph, pillLook } from './parts/pill';
 import { Face } from './parts/face';
 import { WorkIconButton } from './parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
-import { WorkMenu, WorkMenuChoice, WorkMenuItem, WorkMenuLabel } from './parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
 import { daysFrom } from './health-words';
 import { removeFromSnapshot } from './project-store';
 import {
@@ -66,7 +66,7 @@ import {
 import { PersonPicker } from './parts/person-picker';
 import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { WorkConfirmDialog } from './parts/work-dialog';
-import { ItemMenu, useCopyItemLink } from './parts/item-menu';
+import { ItemMenu, ItemMenuOpener, useCopyItemLink } from './parts/item-menu';
 import { tabRound } from './parts/phone-cycle';
 import { useMoveUnder } from './item-moves';
 import { useStatusMove } from './status-moves';
@@ -935,17 +935,14 @@ const ItemPanel = ({
               >
                 {/* Under another item, where the shared Move to stage… lists the stages alone. */}
                 {canEdit && staged && parents.length > 0 && (
-                  <WorkMenuItem
+                  <ItemMenuOpener
                     glyph="sub"
-                    onSelect={() => {
-                      // Opened once the menu has gone, so the menu's return of focus does not take it from the field.
-                      window.setTimeout(() => {
-                        setPlacing(true);
-                      }, 0);
+                    onOpen={() => {
+                      setPlacing(true);
                     }}
                   >
                     {t('projects.panel.moveUnder')}
-                  </WorkMenuItem>
+                  </ItemMenuOpener>
                 )}
                 {canEdit && !holds && others.length > 0 && (
                   <SubMenu glyph="arrow-right" label={t('projects.panel.moveToProjectMenu')}>

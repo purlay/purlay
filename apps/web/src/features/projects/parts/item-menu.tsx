@@ -15,7 +15,7 @@
  * - What a place adds of its own goes after the shared entries (`children`): the card's statuses, how touch moves a card; the
  *   panel's Move under… and Move to project….
  */
-import { useMemo, useRef, useState } from 'react';
+import { createContext, use, useMemo, useRef, useState } from 'react';
 import { currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
 import { WORK_ITEM_DEPTH_MAX, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
@@ -50,6 +50,33 @@ export const useCopyItemLink = (projectId: string): ((itemId: string) => void) =
 };
 
 const NO_PLACES: readonly Place[] = [];
+
+/** Runs what an entry opens once the menu has gone (`ItemMenu`); outside an item menu, at once. */
+const AfterClose = createContext<(open: () => void) => void>((open) => {
+  open();
+});
+
+/**
+ * An entry of a place's own (`children`) that opens something with a field (a picker), opened once the menu has gone, in place
+ * of the menu's return of focus to its button: opened sooner, that return, at the end of the menu's exit motion, took the focus
+ * from the field and closed what it opened (r3 M1).
+ */
+export const ItemMenuOpener = ({
+  onOpen,
+  ...entry
+}: Omit<React.ComponentProps<typeof WorkMenuItem>, 'onSelect'> & {
+  readonly onOpen: () => void;
+}): React.JSX.Element => {
+  const later = use(AfterClose);
+  return (
+    <WorkMenuItem
+      {...entry}
+      onSelect={() => {
+        later(onOpen);
+      }}
+    />
+  );
+};
 
 /**
  * Move up and Move down (design §6.28: no action is drag-only), worked out only while the menu is open, from the whole project:
@@ -136,9 +163,15 @@ export const ItemMenu = ({
 }: ItemMenuProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   const [placing, setPlacing] = useState(false);
-  // Move to stage… was chosen: the picker opens once the menu has gone, in place of the menu's return of focus to its button.
-  // Opened sooner, that return (at the end of the menu's exit motion) took the focus from the picker's field and closed it.
-  const placeNext = useRef(false);
+  // What an entry opens once the menu has gone (`ItemMenuOpener`): Move to stage…'s picker, a place's own.
+  const opensNext = useRef<(() => void) | null>(null);
+  const later = useMemo(
+    () =>
+      (open: () => void): void => {
+        opensNext.current = open;
+      },
+    [],
+  );
   const edit = work.rights.edit;
   const canDelete = useCanDelete();
   const container = isContainer(work.project, item);
@@ -194,87 +227,90 @@ export const ItemMenu = ({
           label={label}
           trigger={trigger}
           onCloseAutoFocus={(event) => {
-            if (!placeNext.current) return;
-            placeNext.current = false;
+            const open = opensNext.current;
+            if (open === null) return;
+            opensNext.current = null;
             event.preventDefault();
-            setPlacing(true);
+            open();
           }}
         >
-          {place === 'panel' ? null : (
-            <WorkMenuItem
-              glyph="arrow-right"
-              shortcut="↵"
-              onSelect={() => {
-                actions.open(item.id);
-              }}
-            >
-              {t('projects.list.open')}
-            </WorkMenuItem>
-          )}
-          {!edit ? null : (
-            <WorkMenuItem
-              glyph="user"
-              shortcut="I"
-              disabled={item.assigneeId === me}
-              onSelect={() => {
-                actions.change(item, { assigneeId: me }, { assigneeId: me });
-              }}
-            >
-              {t('projects.list.assignMe')}
-            </WorkMenuItem>
-          )}
-          {!edit ? null : (
-            <WorkMenuItem
-              glyph="calendar"
-              shortcut="D"
-              onSelect={() => {
-                actions.open(item.id, 'due');
-              }}
-            >
-              {t('projects.menu.changeDue')}
-            </WorkMenuItem>
-          )}
-          <WorkMenuItem glyph="link" onSelect={onCopyLink}>
-            {t('projects.list.copyLink')}
-          </WorkMenuItem>
-          {canAddUnder || canMove || canStep ? <WorkMenuSeparator /> : null}
-          {!canAddUnder ? null : (
-            <WorkMenuItem
-              glyph="sub"
-              onSelect={() => {
-                actions.open(item.id, 'sub-item');
-              }}
-            >
-              {t('projects.panel.addChild')}
-            </WorkMenuItem>
-          )}
-          {!canMove ? null : (
-            <WorkMenuItem
-              glyph="arrow-right"
-              onSelect={() => {
-                placeNext.current = true;
-              }}
-            >
-              {moveLabel}
-            </WorkMenuItem>
-          )}
-          {!canStep ? null : (
-            <StepEntries
-              item={item}
-              items={() => itemsNow?.() ?? work.allItems ?? work.items}
-              actions={actions}
-            />
-          )}
-          {/* What the server would refuse is not offered: another's item to a member (`useCanDelete`). */}
-          {onDelete === undefined || !edit || !governs || !canDelete(item) ? null : (
-            <>
-              <WorkMenuSeparator />
-              <WorkMenuItem glyph="trash" danger onSelect={onDelete}>
-                {t('projects.list.delete')}
+          <AfterClose value={later}>
+            {place === 'panel' ? null : (
+              <WorkMenuItem
+                glyph="arrow-right"
+                shortcut="↵"
+                onSelect={() => {
+                  actions.open(item.id);
+                }}
+              >
+                {t('projects.list.open')}
               </WorkMenuItem>
-            </>
-          )}
-          {children}
+            )}
+            {!edit ? null : (
+              <WorkMenuItem
+                glyph="user"
+                shortcut="I"
+                disabled={item.assigneeId === me}
+                onSelect={() => {
+                  actions.change(item, { assigneeId: me }, { assigneeId: me });
+                }}
+              >
+                {t('projects.list.assignMe')}
+              </WorkMenuItem>
+            )}
+            {!edit ? null : (
+              <WorkMenuItem
+                glyph="calendar"
+                shortcut="D"
+                onSelect={() => {
+                  actions.open(item.id, 'due');
+                }}
+              >
+                {t('projects.menu.changeDue')}
+              </WorkMenuItem>
+            )}
+            <WorkMenuItem glyph="link" onSelect={onCopyLink}>
+              {t('projects.list.copyLink')}
+            </WorkMenuItem>
+            {canAddUnder || canMove || canStep ? <WorkMenuSeparator /> : null}
+            {!canAddUnder ? null : (
+              <WorkMenuItem
+                glyph="sub"
+                onSelect={() => {
+                  actions.open(item.id, 'sub-item');
+                }}
+              >
+                {t('projects.panel.addChild')}
+              </WorkMenuItem>
+            )}
+            {!canMove ? null : (
+              <ItemMenuOpener
+                glyph="arrow-right"
+                onOpen={() => {
+                  setPlacing(true);
+                }}
+              >
+                {moveLabel}
+              </ItemMenuOpener>
+            )}
+            {!canStep ? null : (
+              <StepEntries
+                item={item}
+                items={() => itemsNow?.() ?? work.allItems ?? work.items}
+                actions={actions}
+              />
+            )}
+            {/* What the server would refuse is not offered: another's item to a member (`useCanDelete`). */}
+            {onDelete === undefined || !edit || !governs || !canDelete(item) ? null : (
+              <>
+                <WorkMenuSeparator />
+                <WorkMenuItem glyph="trash" danger onSelect={onDelete}>
+                  {t('projects.list.delete')}
+                </WorkMenuItem>
+              </>
+            )}
+            {children}
+          </AfterClose>
         </WorkMenu>
       }
     />

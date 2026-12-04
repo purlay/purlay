@@ -326,7 +326,12 @@ describe('the whole week', () => {
       asked += 1;
       return Promise.resolve(looping);
     });
-    await expect(walk).rejects.toThrow();
+    expect(
+      await walk.then(
+        () => 'read',
+        () => 'refused',
+      ),
+    ).toBe('refused');
     expect(asked).toBe(2);
   });
 
@@ -336,7 +341,12 @@ describe('the whole week', () => {
       asked += 1;
       return Promise.resolve({ ...page([line(asked, {})]), nextCursor: line(asked, {}).id });
     });
-    await expect(walk).rejects.toThrow();
+    expect(
+      await walk.then(
+        () => 'read',
+        () => 'refused',
+      ),
+    ).toBe('refused');
     expect(asked).toBe(WEEK_PAGES_MAX);
   });
 });

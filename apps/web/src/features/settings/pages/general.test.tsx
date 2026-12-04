@@ -254,7 +254,7 @@ describe('general', () => {
       view.unmount();
     });
 
-    test('a zone the server does not know is said under the field, and what was typed stays', async () => {
+    test('a zone this browser knows and the server does not is said under the field, and what was typed stays', async () => {
       const view = await openPage({
         ...withZone(null),
         setWorkspaceTimeZone: () =>
@@ -264,10 +264,29 @@ describe('general', () => {
             }),
           ),
       });
-      await person().type(field(view), 'Mars/Base');
+      await person().type(field(view), 'America/Nuuk');
       await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
       await settle();
-      expect(field(view).value).toBe('Mars/Base');
+      expect(field(view).value).toBe('America/Nuuk');
+      expect(field(view).getAttribute('aria-invalid')).toBe('true');
+      expect(main(view).getByText('That is not a time zone we know.')).toBeDefined();
+      view.unmount();
+    });
+
+    test('a part of a name this browser cannot read as a zone is refused before it is sent, and what was typed stays (r5 Coord 9)', async () => {
+      const asked: (string | null)[] = [];
+      const view = await openPage({
+        ...withZone(null),
+        setWorkspaceTimeZone: (_workspaceId, timeZone) => {
+          asked.push(timeZone);
+          return Promise.resolve({ timeZone });
+        },
+      });
+      await person().type(field(view), 'Pago');
+      await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
+      await settle();
+      expect(asked).toEqual([]);
+      expect(field(view).value).toBe('Pago');
       expect(field(view).getAttribute('aria-invalid')).toBe('true');
       expect(main(view).getByText('That is not a time zone we know.')).toBeDefined();
       view.unmount();

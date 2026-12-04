@@ -3,10 +3,10 @@
  * a finish is counted late by. Typed as an IANA name with this browser's zones offered, or this device's in one press; empty
  * clears it. The server's answer, spelled as it spells the zone, goes into the session, so every Projects screen in this tab
  * reads its days in it at once, and every other member hears `WORKSPACE_UPDATED`. A refusal stays under the field with what was
- * typed.
+ * typed; a name the browser cannot read as a zone is refused before it is sent.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import type { MeResponse } from '@purlay/types';
+import { canonicalTimeZone, type MeResponse } from '@purlay/types';
 import { useId, useMemo, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
@@ -52,6 +52,11 @@ export const TimeZoneCard = ({
   const save = async (event: React.SyntheticEvent): Promise<void> => {
     event.preventDefault();
     if (busy || !changed) return;
+    // A name this browser cannot read as a zone ("Pago") is refused here, before a round trip says the same.
+    if (wanted !== null && canonicalTimeZone(wanted) === null) {
+      setProblem(t('settings.timeZone.invalid'));
+      return;
+    }
     const who = client.getQueryData<MeResponse>(keys.me)?.user.id;
     setBusy(true);
     setProblem(null);

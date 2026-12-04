@@ -16,6 +16,8 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../ui/visually-hidden';
+import { isModuleMatch } from '../../router/routes';
+import { useRoute } from '../../router/router-provider';
 import { useRunsIfAny } from '../session/session';
 import { focusWhenThere, returnFocus, useNav } from './nav';
 import { arrive, freeze, leave, navMotion, shiftX } from './nav-motion';
@@ -96,7 +98,11 @@ export const SidebarSlot = (): React.JSX.Element => {
   const { t } = useI18n();
   const chat = useRunsIfAny('chat');
   const nav = useNav();
-  if (nav?.narrow !== true) return <WideSlot hidden={nav?.hidden === true} />;
+  const { match } = useRoute();
+  // Hidden applies on a module's screens, whose door brings it back; a core screen (the inbox, settings, whose pages are the
+  // column) has no door to do that, so the sidebar stays there.
+  if (nav?.narrow !== true)
+    return <WideSlot hidden={nav?.hidden === true && isModuleMatch(match)} />;
   return (
     <RadixDialog.Root open={nav.open} onOpenChange={nav.setOpen}>
       <RadixDialog.Portal>

@@ -33,6 +33,7 @@ import {
   useState,
 } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
+import { isModuleMatch } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { IconButton } from '../../ui/icon-button';
 import { MAIN_ID } from '../../ui/main';
@@ -102,7 +103,7 @@ export const NavProvider = ({
   const focusOnOpen = useRef<string | null>(null);
   const closeLater = useRef(false);
   const [hidden, setHiddenNow] = useState(readHidden);
-  const { pathname, search } = useRoute();
+  const { pathname, search, match } = useRoute();
   // A choice of a page (List or Board) changes only the query: it is a place chosen as much as a new path is.
   const place = `${pathname}?${search}`;
   const lastPlace = useRef(place);
@@ -130,8 +131,10 @@ export const NavProvider = ({
     setHiddenNow(next);
   }, []);
 
-  const latest = useRef({ narrow, open, hidden });
-  latest.current = { narrow, open, hidden };
+  // On a core screen the sidebar is never hidden (`sidebar-slot.tsx`): the key leaves it be there.
+  const moduleScreen = isModuleMatch(match);
+  const latest = useRef({ narrow, open, hidden, moduleScreen });
+  latest.current = { narrow, open, hidden, moduleScreen };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing || !isSidebarKey(event)) return;
@@ -144,7 +147,7 @@ export const NavProvider = ({
       event.preventDefault();
       const now = latest.current;
       if (now.narrow) setOpen(!now.open);
-      else setHidden(!now.hidden);
+      else if (now.moduleScreen) setHidden(!now.hidden);
     };
     document.addEventListener('keydown', onKeyDown);
     return (): void => {

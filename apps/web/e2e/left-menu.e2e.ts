@@ -305,6 +305,18 @@ test.describe('the left menu on a wide window', () => {
     // The band's button hides it too, and focus goes to the door that brings it back.
     await sidebarOf(page).getByRole('button', { name: 'Hide sidebar' }).click();
     await expect(sidebarOf(page)).toBeHidden();
+    // Settings is the core's, with no door to bring the column back, and its pages are the column: it stands there.
+    await page
+      .getByRole('navigation', { name: 'Places' })
+      .getByRole('button', { name: /^Account/ })
+      .click();
+    await page.getByRole('menuitem', { name: /^Settings/ }).click();
+    await expect(sidebarOf(page)).toBeVisible();
+    await page
+      .getByRole('navigation', { name: 'Places' })
+      .getByRole('link', { name: 'Projects' })
+      .click();
+    await expect(sidebarOf(page)).toBeHidden();
     await page.keyboard.press('ControlOrMeta+Backslash');
     await expect(sidebarOf(page)).toBeVisible();
   });
@@ -348,12 +360,25 @@ test.describe('the left menu on a phone', () => {
     await expect(dialog.getByRole('navigation', { name: 'Places' })).toBeVisible();
     await expect(dialog.getByRole('complementary', { name: 'Workspace' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Close navigation' })).toBeVisible();
-    // Focus is contained: forty Tabs never leave the dialog.
+    // Focus is contained: forty Tabs never leave the dialog, and every stop's ring sits on its control, never outside it, whole.
     for (let step = 0; step < 40; step++) {
       await page.keyboard.press('Tab');
       expect(
         await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null),
       ).toBe(true);
+      const ring = await ringOfFocused(page);
+      const stop = await page.evaluate(
+        () =>
+          document.activeElement?.getAttribute('aria-label') ??
+          document.activeElement?.textContent.trim() ??
+          '',
+      );
+      expect(ring?.style, `${stop}: its ring`).toBe('solid');
+      expect(ring?.width, `${stop}: its width`).toBe('2px');
+      expect(Number.parseFloat(ring?.offset ?? '1'), `${stop}: never outside`).toBeLessThanOrEqual(
+        0,
+      );
+      expect(ring?.inside, `${stop}: whole`).toBe(true);
     }
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

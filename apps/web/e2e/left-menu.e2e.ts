@@ -321,6 +321,82 @@ test.describe('the left menu on a wide window', () => {
     await expect(sidebarOf(page)).toBeVisible();
   });
 
+  test('with the sidebar hidden the head switches List and Board, and only then', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const { first } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(first.path);
+    await projectReady(page, first.name);
+    const headBoard = page.getByRole('main').getByRole('tab', { name: 'Board' });
+    await expect(headBoard).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(sidebarOf(page)).toBeHidden();
+    await headBoard.click();
+    await expect(page).toHaveURL(/\?view=board$/);
+    await expect(headBoard).toHaveAttribute('aria-selected', 'true');
+    // Shown again, the sidebar's pages are the one switch, and Board is the current one there.
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(sidebarOf(page)).toBeVisible();
+    await expect(headBoard).toBeHidden();
+    await expect(levelOf(page, 'context').getByRole('link', { name: 'Board' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('under reduced motion a level changes by a 120 ms fade, and nothing slides', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { first } = await twoProjects(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await shellReady(page);
+    // What the sidebar plays as the level changes, read in the same task as the click: every motion, its length and keyframes.
+    await page.evaluate(() => {
+      const seen: { duration: number; frames: string }[] = [];
+      (window as unknown as { seen: typeof seen }).seen = seen;
+      const stage = document.querySelector('[data-nav-level="root"]')?.parentElement;
+      stage?.addEventListener(
+        'click',
+        () => {
+          queueMicrotask(() => {
+            requestAnimationFrame(() => {
+              for (const animation of stage.getAnimations({ subtree: true })) {
+                const effect = animation.effect as KeyframeEffect;
+                seen.push({
+                  duration: Number(effect.getTiming().duration),
+                  frames: JSON.stringify(effect.getKeyframes()),
+                });
+              }
+            });
+          });
+        },
+        { capture: true },
+      );
+    });
+    await levelOf(page, 'root')
+      .getByRole('link', { name: new RegExp(`^${first.name}`) })
+      .click();
+    await projectReady(page, first.name);
+    const seen = await page.evaluate(
+      () => (window as unknown as { seen: { duration: number; frames: string }[] }).seen,
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    for (const motion of seen) {
+      expect(motion.duration).toBe(120);
+      expect(motion.frames).toContain('opacity');
+      expect(motion.frames).not.toContain('translate');
+    }
+  });
+
   test('chat keeps its own lists, and a module switch moves the column and comes back', async ({
     page,
     signIn,
@@ -399,5 +475,17 @@ test.describe('the left menu on a phone', () => {
       'aria-current',
       'page',
     );
+    // A press on the scrim beside the panel closes it, focus back on its opener; the page under it took no press, and the body
+    // is left as it was.
+    await page.mouse.click(380, 600);
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    await expect(page).toHaveURL(/\?view=board$/);
+    expect(
+      await page.evaluate(() => ({
+        body: document.body.style.pointerEvents,
+        frame: document.querySelector<HTMLElement>('[data-shell="frame"]')?.style.pointerEvents,
+      })),
+    ).toEqual({ body: '', frame: '' });
   });
 });

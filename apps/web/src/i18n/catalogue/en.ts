@@ -2414,6 +2414,12 @@ export const en = {
   'projects.bulk.more': '{count} more',
   'projects.bulk.noneChanged': 'Nothing was changed',
   'projects.bulk.nothingToChange': 'Nothing to change: the chosen items have that already',
+  'projects.bulk.undone': {
+    one: 'Put back {count} item',
+    other: 'Put back {count} items',
+  },
+  'projects.bulk.noneUndone': 'Nothing was put back',
+  'projects.bulk.notUndone': 'Not put back: {items}',
   'projects.bulk.progress': 'Changing {done} of {total} items…',
   'projects.bulk.progressDelete': 'Deleting {done} of {total} items…',
   'projects.bulk.startsAfter': 'it starts after that day',

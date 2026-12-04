@@ -2378,6 +2378,12 @@ export const tr = {
   'projects.bulk.more': '{count} tane daha',
   'projects.bulk.noneChanged': 'Hiçbir şey değişmedi',
   'projects.bulk.nothingToChange': 'Değişecek bir şey yok: seçili işlerde bu zaten var',
+  'projects.bulk.undone': {
+    one: '{count} iş geri alındı',
+    other: '{count} iş geri alındı',
+  },
+  'projects.bulk.noneUndone': 'Hiçbiri geri alınamadı',
+  'projects.bulk.notUndone': 'Geri alınamayanlar: {items}',
   'projects.bulk.progress': '{total} işten {done} tanesi değiştirildi…',
   'projects.bulk.progressDelete': '{total} işten {done} tanesi silindi…',
   'projects.bulk.startsAfter': 'o günden sonra başlıyor',

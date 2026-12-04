@@ -308,6 +308,48 @@ describe('the bar, round 3', () => {
     await leave(world);
   });
 
+  test('Undo of a move puts back every item it can when one is refused, and names the one it could not (r4 F4)', async () => {
+    const five = ['B', 'D', 'F', 'H', 'K'].map((rank, at) =>
+      item(20 + at, { parentId: id(1), depth: 2, rank, title: `Sıra ${String(at + 1)}` }),
+    );
+    const world = await open({
+      items: [
+        item(1, { typeId: STAGE, title: 'Plan' }),
+        item(2, { typeId: STAGE, title: 'Hazırlık' }),
+        ...five,
+      ],
+      // Sıra 3's way back is refused by the server.
+      refuse: (itemId, request) => itemId === id(22) && request.parentId === id(1),
+    });
+    await person().click(box(world, 'Sıra 2'));
+    await person().click(box(world, 'Sıra 3'));
+    await person().click(box(world, 'Sıra 4'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Move' }));
+    const picker = await world.view.findByRole('listbox', { name: 'Move' });
+    await person().click(within(picker).getByRole('option', { name: 'Hazırlık' }));
+    await settle();
+    expect(world.updated).toHaveLength(3);
+    await person().click(
+      world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
+    );
+    expect(await world.view.findByText('Put back 2 items', {}, { timeout: 3000 })).toBeDefined();
+    expect(world.view.getByText('Not put back: IZM-22')).toBeDefined();
+    // Sıra 4 does not ask to follow Sıra 3, which is not back: it goes back under Plan, last, as any move in does.
+    expect(world.updated.slice(3)).toMatchObject([
+      { itemId: id(21), request: { parentId: id(1), after: id(20) } },
+      { itemId: id(22), request: { parentId: id(1), after: id(21) } },
+      { itemId: id(23), request: { parentId: id(1) } },
+    ]);
+    expect(world.updated[5]?.request.after).toBeUndefined();
+    const order = [...world.main().querySelectorAll('[data-item-row]')]
+      .map((row) => /Sıra \d/.exec(row.textContent)?.[0])
+      .filter((title) => title !== undefined);
+    // Sıra 2 is back in its place; Sıra 3, not put back, is still under Hazırlık, after Plan's items.
+    expect(order.slice(0, 2)).toEqual(['Sıra 1', 'Sıra 2']);
+    expect(order.at(-1)).toBe('Sıra 3');
+    await leave(world);
+  });
+
   test('a change that changes nothing says so, rather than nothing at all (r3 S15)', async () => {
     const world = await open();
     await person().click(box(world, 'Raf montajı'));

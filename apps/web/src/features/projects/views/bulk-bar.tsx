@@ -131,7 +131,6 @@ export const BulkBar = ({
     const moved = inManualOrder(
       items.filter((item) => heads.has(item.id) || isContainer(work.project, item)),
     );
-    const movedIds = new Set(moved.map((item) => item.id));
     void bulk(
       moved,
       (item): BulkStep => {
@@ -153,10 +152,12 @@ export const BulkBar = ({
           kind: 'change',
           shown: { parentId },
           request: { parentId },
-          // Back after the sibling it followed: one moved with it is put back first, as Undo goes in this order.
-          back: (itemsNow): BulkBack => {
+          // Back after the sibling it followed. One moved with it is put back first, as Undo goes in this order, and is followed
+          // at once (the items shown may not have it back yet); one that could not be put back is not asked for, which the
+          // server would refuse, and the place is worked out from the items as they are.
+          back: (itemsNow, putBack): BulkBack => {
             const place =
-              before !== null && movedIds.has(before)
+              before !== null && putBack.has(before)
                 ? { after: before, rank: null }
                 : placeBack(itemsNow, item.id, was, before);
             return {

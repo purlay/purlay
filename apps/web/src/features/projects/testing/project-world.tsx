@@ -20,6 +20,7 @@ import type {
 import { compareBy, rankBetween } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
+import { ApiError } from '../../../data/errors';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 
@@ -221,6 +222,7 @@ export const open = async ({
   guest = false,
   role = 'owner',
   over = {},
+  refuse = (): boolean => false,
 }: {
   readonly path?: string;
   readonly project?: ProjectDetail;
@@ -228,6 +230,8 @@ export const open = async ({
   readonly guest?: boolean;
   readonly role?: 'owner' | 'member';
   readonly over?: Partial<Api>;
+  /** A change the server refuses, after it is recorded in `updated`. */
+  readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean;
 } = {}): Promise<World> => {
   await clearToasts();
   const created: CreateWorkItemRequest[] = [];
@@ -272,7 +276,19 @@ export const open = async ({
       },
       updateWorkItem: (_workspace, itemId, request) => {
         updated.push({ itemId, request });
+        if (refuse(itemId, request))
+          return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'Refused.'));
         const was = snapshot.find((each) => each.id === itemId) ?? item(99);
+        // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
+        const lands = request.parentId === undefined ? was.parentId : request.parentId;
+        if (
+          request.after !== undefined &&
+          request.after !== null &&
+          snapshot.find((each) => each.id === request.after)?.parentId !== lands
+        )
+          return Promise.reject(
+            new ApiError(400, 'VALIDATION_FAILED', 'Choose an item under the same parent.'),
+          );
         const status = project.statuses.find((each) => each.id === request.status);
         const now: SnapshotItem = {
           ...was,

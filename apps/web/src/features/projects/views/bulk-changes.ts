@@ -2,7 +2,8 @@
  * A change of many items at once, from the List's bar (design §6.34, G1.8): one change per item through the screen's optimistic
  * helper, sent ten at a time and a batch a second at most (the server's ten writes a second, `WRITE_BUDGET`), so twelve items are
  * twelve requests and never one refused for the pace. What the server or the rules refuse is listed with its reason where it is
- * known; the rest are kept. One toast says what was done, with one Undo, which puts back what each kept item had before.
+ * known; the rest are kept. One toast says what was done, with one Undo, which puts back what each kept item had before: each
+ * as far as it can, one refused never stopping the rest, and what it could not put back named (r4 F4).
  *
  * A run longer than one batch says how far it is in that toast's place ("Changing 20 of 48 items…"), and while any run is still
  * sending, leaving or reloading the page is warned against (r3 M9): a run belongs to the module, not to the bar or the List, so
@@ -34,16 +35,19 @@ export interface BulkBack {
   readonly request: Request;
 }
 
+/** What one item is to become, and what puts it back. */
+interface Changing {
+  readonly kind: 'change';
+  readonly shown: Shown;
+  readonly request: Request;
+  /** Worked out at Undo, from the items then and the ids this Undo has put back so far (one after another, in order). */
+  readonly back:
+    BulkBack | ((itemsNow: readonly SnapshotItem[], putBack: ReadonlySet<string>) => BulkBack);
+}
+
 /** What one item is to become, and what puts it back; or why it is not changed at all. */
 export type BulkStep =
-  | {
-      readonly kind: 'change';
-      readonly shown: Shown;
-      readonly request: Request;
-      readonly back: BulkBack | ((itemsNow: readonly SnapshotItem[]) => BulkBack);
-    }
-  | { readonly kind: 'skip' }
-  | { readonly kind: 'refuse'; readonly reason: string };
+  Changing | { readonly kind: 'skip' } | { readonly kind: 'refuse'; readonly reason: string };
 
 /** Runs still sending, module-wide: while any is, the browser asks before the page is left. */
 let sending = 0;
@@ -168,6 +172,51 @@ export const useBulkChange = (
       });
     });
   const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
+  const listed = (keys: readonly string[]): string =>
+    new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+      keys.length > NAMED_MAX
+        ? [...keys.slice(0, NAMED_MAX), t('projects.bulk.more', { count: keys.length - NAMED_MAX })]
+        : keys,
+    );
+  /**
+   * Puts back what a run kept, each as far as it can: one refused does not stop the rest, and where the item before one was not
+   * put back, that one's place is worked out from the items as they are. What could not be put back is said by its key.
+   */
+  const undo = async (
+    kept: readonly { readonly item: SnapshotItem; readonly step: Changing }[],
+    tag: string,
+    itemsNow: () => readonly SnapshotItem[],
+    inOrder: boolean,
+  ): Promise<void> => {
+    const putBack = new Set<string>();
+    const taken = await run(
+      kept,
+      async (each) => {
+        const now = itemsNow();
+        const back =
+          typeof each.step.back === 'function' ? each.step.back(now, putBack) : each.step.back;
+        const done = await changed(
+          // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
+          { ...(now.find((one) => one.id === each.item.id) ?? each.item), ...each.step.shown },
+          back.shown,
+          back.request,
+        );
+        if (done) putBack.add(each.item.id);
+        return done;
+      },
+      { inOrder },
+    );
+    const notBack = kept.filter((_, at) => taken[at] !== true).map((each) => keyOf(each.item));
+    if (notBack.length === 0) return;
+    const back = kept.length - notBack.length;
+    show({
+      tag,
+      tone: 'error',
+      message:
+        back === 0 ? t('projects.bulk.noneUndone') : t('projects.bulk.undone', { count: back }),
+      detail: t('projects.bulk.notUndone', { items: listed(notBack) }),
+    });
+  };
   return async (items, step, said, { undoInOrder = false } = {}) => {
     runs += 1;
     const tag = `bulk:${String(runs)}`;
@@ -194,14 +243,7 @@ export const useBulkChange = (
       show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
       return;
     }
-    const named = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-      refused.length > NAMED_MAX
-        ? [
-            ...refused.slice(0, NAMED_MAX),
-            t('projects.bulk.more', { count: refused.length - NAMED_MAX }),
-          ]
-        : refused,
-    );
+    const named = listed(refused);
     const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
     show({
       tag,
@@ -213,24 +255,7 @@ export const useBulkChange = (
         : {
             actionLabel: t('projects.board.undo'),
             onAction: (): void => {
-              void run(
-                kept,
-                (each) => {
-                  const now = itemsNow();
-                  const back =
-                    typeof each.step.back === 'function' ? each.step.back(now) : each.step.back;
-                  return changed(
-                    // As the item is now, its change shown: what Undo takes back is the change, not a later one's base.
-                    {
-                      ...(now.find((one) => one.id === each.item.id) ?? each.item),
-                      ...each.step.shown,
-                    },
-                    back.shown,
-                    back.request,
-                  );
-                },
-                { inOrder: undoInOrder },
-              );
+              void undo(kept, tag, itemsNow, undoInOrder);
             },
           }),
     });

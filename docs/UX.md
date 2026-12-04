@@ -105,9 +105,16 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   a page appears in the release that builds it, never as "soon". Back is a peek: the projects show again with the open one
   marked and the page kept. Each level is **one Tab stop**: ↑ ↓ walk, Home and End jump, → opens a project or unfolds, ←
   folds or goes back; no type-ahead. On a wide window the sidebar's pages own List and Board and the project's head shows no
-  view switch; below the narrow line the head keeps a compact one. **Hide sidebar** (⌘\ or Ctrl \, remembered on the
-  device) leaves the rail; the open module's door or the key brings it back. Every change of level, project, page, module
-  and the hiding moves on `transform` and `opacity` alone, interruptible, and is drawn at once under reduced motion.
+  view switch; below the narrow line, and while the sidebar is hidden, the head shows a compact one instead, so the two are
+  never drawn together. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open module's door or
+  the key brings it back. Every change of level, project, page, module and the hiding moves on `transform` and `opacity`
+  alone, interruptible; the phone's drawer slides in with its scrim fading in, and both leave the same way. **Under reduced
+  motion** each of these is a plain 120 ms fade (`duration-calm`, the one length reduced motion keeps, D-376): what arrives
+  fades in at its place, what leaves fades out there, nothing slides, and the page itself is drawn at its new place at once.
+  The current place keeps the approved polish's tint (`work-nav-selected`) and semibold label; the left menu v1 prototype
+  draws a lighter tint at medium weight, and the product differs from it on purpose, so every module's current row reads
+  the same. A **My work** row is added at the workspace level in the release that builds its page; the prototype draws one,
+  and until that page exists it is not offered.
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
   tightly (D-118 §6). Each section's heading is a button that folds it; a folded section keeps listed what is unread,
   what mentions the person, a channel with an incident open and the open row, so a fold never hides what is waiting or
@@ -1092,17 +1099,23 @@ field, a menu or a dialog (the item panel excepted) has the focus, never with a 
 |---|---|---|
 | `I` | A focused row or card, the open panel | Assign the item to me (a Turkish layout's `ı` too) |
 | `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open |
-| `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen; No project's elsewhere |
+| `C` | Anywhere in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open) |
 | `1`…`9` | A focused row or card | Set the status at that place in the project's order, said with Undo |
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `Space`, `Shift+Space`, `Ctrl/⌘ A`, `Esc` | A List row | Choose it, choose the rows from the last one chosen, choose every row shown, let them go |
-| `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there. Also **Move up** / **Move down** in the item menu |
+| `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
 **Order and filters of a project's List**: *Manual order* is the default sort (absent from the address), then Due, Priority
 (urgent first, none last, ties in manual order), Start, Title and Created; the Board's columns follow the List's sort. Filter
-offers Assigned to me, Overdue and **Hide finished** (`done=hide`); More filters' clauses live in the address (`status=`,
-`assignee=`, `priority=`, `type=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is
-dropped and said. A search or a filter shows what it finds inside folded stages and parents.
+offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in the summary line as "18 finished hidden · Show");
+**More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, due before / between / none;
+each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
+`priority=`, `type=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
+A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
+**dragged** among its siblings of its kind: its place stays faint, a 2px line in the focus colour marks the gap, the drop is one
+change said with one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board column collapses** from its menu to a
+44px strip of its status and count, kept per person and project on the device; a click or Enter opens it again. The bulk bar
+sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
 
 `T` is kept for the timer (G3) and binds nothing yet. **What a change says**: a status, a stage move, a bulk change, Follow and a
 new item are each said in the Projects toast once the server took them, with Undo (or Open for a new item); a refusal is said in
@@ -1305,7 +1318,8 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
     milestone.
   - **Reduced motion is honoured entirely.** Under `prefers-reduced-motion: reduce` every duration is 0ms, nothing slides,
     grows, springs or throws confetti, and a position changes at once (`ui/reduced-motion.ts`); a test asserts each moving
-    component draws no movement class under it.
+    component draws no movement class under it. The one exception is the left menu's transitions (§2), which fade over
+    `duration-calm` (120 ms) on opacity alone, so a change of level or module is still seen (D-376).
 - **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
   computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** 8px for a control, 10px for a row, 12px for a card, 14px for the composer

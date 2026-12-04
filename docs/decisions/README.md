@@ -196,7 +196,7 @@ The stack, layers, protocol, realtime, API shape, the module platform, performan
 | [D-355](architecture/D-355-member-who-leaves-taken-off-their-open.md) | A member who leaves is taken off their open issues, through the outbox | 2026-11-27 |  |
 | [D-364](architecture/D-364-projects-module.md) | Purlay Projects replaces Issues: projects, typed work items, copied templates, gates and a derived overview |  | D-366, D-375, D-376 |
 | [D-365](architecture/D-365-shell-s-bound-moves-from-261-262.md) | The shell's bound moves from 261 to 262 KB |  | D-370 |
-| [D-366](architecture/D-366-projects-their-work-grow-together-three-levels.md) | Projects and their work grow together: three levels, blocking dependencies, time, and views, and the interface moves | 2026-11-30 |  |
+| [D-366](architecture/D-366-projects-their-work-grow-together-three-levels.md) | Projects and their work grow together: three levels, blocking dependencies, time, and views, and the interface moves | 2026-11-30 | D-376 |
 | [D-367](architecture/D-367-shell-s-bound-moves-from-262-264.md) | The shell's bound moves from 262 to 264 KB | 2026-11-30 | D-370 |
 | [D-370](architecture/D-370-web-build-s-sizes-reported-not-limited.md) | The web build's sizes are reported, not limited; runtime performance is the gate | 2026-12-01 |  |
 | [D-372](architecture/D-372-inbox-lists-by-kind-for-mentions.md) | The inbox lists by kind, so Mentions holds every module's mentions | 2026-12-01 |  |

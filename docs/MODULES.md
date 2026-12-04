@@ -448,8 +448,9 @@ chunk comes (`waiting`: the shell's bar with a skeleton, or the skeleton alone).
   What chat's palette lists from its data (channels, people, mark all read) stays in `use-palette-items.ts`, gated on chat.
 - **Sidebar (D-376).** A module declares its sidebar in its manifest (`sidebar: { levels, source, head? }`, the types in
   `modules/navigation.ts`, the navigation registry): a root level and any context levels, each a list of sections of pages
-  or of rows. `source` is a component of the module's chunk that hands up counts, rows, the open context's header and the
-  switcher's choices; the shell draws every level the same way (`features/shell/nav-levels.tsx`): back row, header and
+  or of rows. `source` is a component of the module's chunk that hands up counts, rows, the open context's header, the
+  switcher's choices and, optionally, `prefetch`, which the shell calls when a row that opens a context is hovered or focused
+  or a switcher choice becomes active, so the context's page opens on its data; the shell draws every level the same way (`features/shell/nav-levels.tsx`): back row, header and
   switcher, folds, one Tab stop per level, the focus rule and the motion. The route decides the level; a page that is not
   built is not declared. Chat declares none and keeps its lists in the shell's first frame (§11) until it moves onto the
   renderer.

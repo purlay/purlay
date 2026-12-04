@@ -1,5 +1,7 @@
 # D-366. Projects and their work grow together: three levels, blocking dependencies, time, and views, and the interface moves — amends D-364
 
+*Amended by D-376: under reduced motion the left menu's transitions are a plain 120 ms fade (`duration-calm`, the one length the reduced-motion rule keeps); every other motion is still 0ms there.*
+
 **Decided (the owner, 2026-11-30).** D-364 built projects with two levels and left dependencies, the Gantt and time tracking
 out of its cut. The owner judged that items which cannot be nested, ordered or timed make a project a list, and set that tasks
 and projects are built together, one slice at a time, each ending on the preview. The same day the owner required the

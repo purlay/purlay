@@ -13,7 +13,7 @@ import type { ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
 
 /** A line that holds an item: a stage's heading or an item's row. */
-export type ItemLine =
+type ItemLine =
   | ({ readonly kind: 'stage' } & TreeRow)
   | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow);
 

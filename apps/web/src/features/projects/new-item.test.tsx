@@ -45,6 +45,8 @@ describe('New item', () => {
   test('C on the Overview opens No project with its add line', async () => {
     const world = await open();
     const sidebar = await world.view.findByRole('complementary', { name: 'Workspace' });
+    // A project's address opens its own level (left menu v1): the Overview is a step back, on the projects' level.
+    await person().click(within(sidebar).getByRole('button', { name: 'Back to all projects' }));
     await person().click(within(sidebar).getByRole('link', { name: 'Overview' }));
     expect(world.here()).toBe('/w/acme/projects');
     // C belongs to the Overview once it is drawn: its route's screen is a lazy one, which a loaded machine draws after the

@@ -97,25 +97,21 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   hollow ring of the same size in the muted ink — a transparent middle, a thin border — said as "away"
   ("uzakta"); it never says since when, or whether it was chosen (D-257). Offline and not known are the same: no dot — a presence that failed to load draws nothing,
   never a team gone offline.
-- **A module's levels** (left menu v1, D-376) — a module that declares its sidebar (Projects) is drawn by the shell in
-  levels. Projects' root level: Overview, No project with its count, the projects in use (a fold, `+` New project), the
-  archived ones (folded, with their count). Choosing a project opens **its level**: "‹ Projects" (the crumb's word), the
-  project's header (its health mark, name on two lines at most, key, state and one fact), which opens a **switcher** (a find
-  over every project, Turkish-aware, the same page kept, that opens with the current project checked and active), a
-  hairline, then its pages, **List** and **Board** (`?view=board`); a page appears in the release that builds it, never as
-  "soon". Back is a peek: the projects show again with the open one marked and the page kept; they come in from the left
-  once the project's level has gone (160 ms after the press), so the two levels' words are never drawn over each other (the header's sink toward its row, in the prototype's Back, is not built). Each level is **one Tab stop**: ↑ ↓ walk, Home and End jump, → opens a project or unfolds, ←
-  folds or goes back; no type-ahead. On a wide window the sidebar's pages own List and Board and the project's head shows no
-  view switch; below the narrow line, and while the sidebar is hidden, the head shows a compact one instead, so the two are
-  never drawn together. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open module's door or
-  the key brings it back. Every change of level, project, page, module and the hiding moves on `transform` and `opacity`
-  alone, interruptible; the phone's drawer slides in with its scrim fading in, and both leave the same way. **Under reduced
-  motion** each of these is a plain 120 ms fade (`duration-calm`, the one length reduced motion keeps, D-376): what arrives
-  fades in at its place, what leaves fades out there, nothing slides, and the page itself is drawn at its new place at once.
-  The current place keeps the approved polish's tint (`work-nav-selected`) and semibold label; the left menu v1 prototype
-  draws a lighter tint at medium weight, and the product differs from it on purpose, so every module's current row reads
-  the same. A **My work** row is added at the workspace level in the release that builds its page; the prototype draws one,
-  and until that page exists it is not offered.
+- **A module's sidebar** (left menu v1, D-376, D-378) — a module that declares its sidebar (Projects) is drawn by the shell
+  at one level, the workspace's: Overview, No project with its count, the projects in use (a fold, `+` New project), the
+  archived ones (folded, with their count). A project's row is a link to its screen; while that project is open (its List
+  or Board, with or without an item open in the panel) its row is the **current place**, as a page is on its own screen. A
+  project's views are the screen's own: the bar above its tasks (the views-v1 spec), not the sidebar's; a page appears in
+  the release that builds it, never as "soon". The list is **one Tab stop**: ↑ ↓ walk, Home and End jump, → unfolds and ←
+  folds a section; no type-ahead. **Hide sidebar** (⌘\ or Ctrl \, remembered on the device) leaves the rail; the open
+  module's door or the key brings it back. A module switch, a fold, the hiding and the page a choice opens move on
+  `transform` and `opacity` alone, interruptible; the phone's drawer slides in with its scrim fading in, and both leave the
+  same way. **Under reduced motion** each of these is a plain 120 ms fade (`duration-calm`, the one length reduced motion
+  keeps, D-376): what arrives fades in at its place, what leaves fades out there, nothing slides, and the page itself is
+  drawn at its new place at once. The current place keeps the approved polish's tint (`work-nav-selected`) and semibold
+  label; the left menu v1 prototype draws a lighter tint at medium weight, and the product differs from it on purpose, so
+  every module's current row reads the same. A **My work** row is added at the workspace level in the release that builds
+  its page; the prototype draws one, and until that page exists it is not offered.
 - **Sidebar options and folding** (D-195) — the column is the person's to arrange, by **what is shown**, never by how
   tightly (D-118 §6). Each section's heading is a button that folds it; a folded section keeps listed what is unread,
   what mentions the person, a channel with an incident open and the open row, so a fold never hides what is waiting or
@@ -238,8 +234,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
 sidebar's first stop, the workspace's name (a screen that sends focus somewhere in it sends it there), with no tip open over
 it; a screen reader hears what the column holds — chat's lists, or a module's own column (Projects') and the core's places.
 Every control in it is a finger wide (the touch minimum): the account's smaller face sits in the middle of that button. Choosing a page
-closes it at once; choosing a project, from its row or from the switcher, shows the project's level first and closes the
-overlay about 300 ms later (left menu v1 §6). An
+or a project closes it at once (D-378). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
 back; what it covers is hidden from a screen reader and from Tab until it closes.
 Purlay is not a mobile product in Phase 1 (`PRD.md` §4), but it must not be broken on a narrow
@@ -1147,7 +1142,7 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
   sitting on it (no gap, `outline-offset: 0`), following its own corners, in `work-focus` (light `#2563eb`, dark
   `#6f8fe8`, each at least 3:1 on its surface), only for the keyboard (`:focus-visible`; after a click or a touch, none).
   Never a blur, a soft spread or a glow shadow. What is one of many in a list — rows, menu items, cells, options, legend
-  rows, and the navigation column's rows (a page, a project, a fold, Back, the project's header) — draws it 2px inward,
+  rows, and the navigation column's rows (a page, a project, a fold) — draws it 2px inward,
   where outside it would land on a neighbour or be cut.
 - **The shell's lone controls are not rows** (owner, 2026-12-04): every place on the rail (the products' doors, the places,
   the account), everything in the sidebar's head band (the workspace's name and its switch, Hide sidebar or Close
@@ -1155,7 +1150,7 @@ Projects screens, the item panel, their dialogs, menus and toasts, the rail and 
   Retry, Show more) draw the ring on themselves, offset 0, as every standalone control does. The rail and the head band are
   shell chrome Chat shares, so this holds there too; Chat's own lists and screens keep their rings until its redesign.
 - The tests hold the exact value per kind, 0 or −2px, never merely "not outside": `left-menu.e2e.ts` classes each stop of the
-  rail, the head band and the levels, at 1440, 1280 and in the phone drawer, by what it is and not by the rule that draws
+  rail, the head band and the list, at 1440, 1280 and in the phone drawer, by what it is and not by the rule that draws
   it, and `focus.e2e.ts` holds the rail and head band at 0 in Chat with a channel's row at −2px.
 - **Room for the ring** (owner, 2026-12-03): the ring stays on the control and is never moved inward to escape a box that
   clips. A control the keyboard scrolls into view stops 8px short of its scroller's top or bottom (`scroll-margin-block`: the
@@ -1344,7 +1339,7 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   - **Reduced motion is honoured entirely.** Under `prefers-reduced-motion: reduce` every duration is 0ms, nothing slides,
     grows, springs or throws confetti, and a position changes at once (`ui/reduced-motion.ts`); a test asserts each moving
     component draws no movement class under it. The one exception is the left menu's transitions (§2), which fade over
-    `duration-calm` (120 ms) on opacity alone, so a change of level or module is still seen (D-376).
+    `duration-calm` (120 ms) on opacity alone, so a change of module is still seen (D-376).
 - **Dark first.** Screens are designed in the dark theme first and checked in all three — light, dark and midnight — with
   computed contrast and a visual snapshot each; the light theme is not the one that is right by default.
 - **Radius / elevation:** 8px for a control, 10px for a row, 12px for a card, 14px for the composer

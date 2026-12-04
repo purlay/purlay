@@ -35,8 +35,11 @@ have it.
 
 - **Projects** — a project's views can be saved: a view type with its filters, grouping, sort and hidden fields under a name, personal by default and shared with the project by choice, in the lead's order, with a default of a person's own and of the project's; the API comes first, the view bar next (D-377)
 
+- **Projects** — items can block each other or be related, across projects: an item cannot be finished while what blocks it is open, unless its project's lead gives a reason, and a link that would make items wait on each other in a circle is refused with the circle named; the API comes first, the screens next (D-378)
+
 ### Changed
 
+- **Operations** — `projects/0024` adds one table for links between items, with no rewrite and no backfill; take a backup before upgrading, as for any release with a migration, since its way back drops the links (D-378)
 - **Operations** — `projects/0023` adds two tables and two empty columns on `projects` for saved views, with no rewrite and no backfill; take a backup before upgrading, as for any release with a migration, since its way back drops the saved views (D-377)
 - **Operations** — upgrading from a release that ran issues needs a backup first, and every old node stopped before the new one migrates: the issues table becomes projects' in place, and only the backup goes back; `scripts/deploy.sh` stops the old scheduler itself, and Dockhand's per-container schedule must be off for that update (D-364)
 - **Projects** — the recorded week names a deleted item by its key alone ("IZM-8 (deleted)") and never keeps its title, so a renamed then deleted item cannot bring its old words back; a line lives as long as its project. Breaking: the workspace export's `project_events` rows no longer carry `subject_title` (D-375)

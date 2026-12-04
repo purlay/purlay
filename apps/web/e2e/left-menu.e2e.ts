@@ -472,6 +472,32 @@ test.describe('the left menu on a wide window', () => {
   });
 });
 
+/** Notes when the next press lands and when the drawer then starts to leave (its own animation), for `leftAfter`. */
+const watchLeaving = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const panel = document.querySelector('[role="dialog"]');
+    const log = { chosen: 0, leaving: 0 };
+    (window as unknown as { leaving: typeof log }).leaving = log;
+    document.addEventListener(
+      'click',
+      () => {
+        log.chosen = performance.now();
+      },
+      { capture: true, once: true },
+    );
+    panel?.addEventListener('animationstart', (event) => {
+      if (event.target === panel && log.chosen > 0 && log.leaving === 0)
+        log.leaving = performance.now();
+    });
+  });
+
+/** How long after the press the drawer started to leave. */
+const leftAfter = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const log = (window as unknown as { leaving: { chosen: number; leaving: number } }).leaving;
+    return log.leaving - log.chosen;
+  });
+
 test.describe('the left menu on a phone', () => {
   test('the rail and the sidebar are one dialog: Tab stays in it, Escape closes it to its opener, a project closes it after its level', async ({
     page,
@@ -551,7 +577,7 @@ test.describe('the left menu on a phone', () => {
     tenant,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const { first } = await twoProjects(api('dogancan'), tenant);
+    const { first, second } = await twoProjects(api('dogancan'), tenant);
     await signIn();
     await page.goto(`/w/${tenant.slug}/projects`);
     await shellReady(page);
@@ -575,29 +601,19 @@ test.describe('the left menu on a phone', () => {
     // Projects is open: the column is the module's, not chat's lists.
     await opener.click();
     await expect(dialog).toHaveAccessibleDescription('Places of the workspace and their lists');
-    // A project: its level is seen first, and the drawer starts to leave only about 300 ms later.
-    await page.evaluate(() => {
-      const panel = document.querySelector('[role="dialog"]');
-      const log = { chosen: 0, leaving: 0 };
-      (window as unknown as { leaving: typeof log }).leaving = log;
-      document.addEventListener(
-        'click',
-        () => {
-          log.chosen = performance.now();
-        },
-        { capture: true, once: true },
-      );
-      panel?.addEventListener('animationstart', (event) => {
-        if (event.target === panel && log.chosen > 0 && log.leaving === 0)
-          log.leaving = performance.now();
-      });
-    });
+    // A project, from its row and from the switcher: its level is seen first, and the drawer starts to leave about 300 ms later.
+    await watchLeaving(page);
     await dialog.getByRole('link', { name: new RegExp(`^${first.name}`) }).click();
     await expect(dialog).toBeHidden();
-    const waited = await page.evaluate(() => {
-      const log = (window as unknown as { leaving: { chosen: number; leaving: number } }).leaving;
-      return log.leaving - log.chosen;
-    });
-    expect(waited).toBeGreaterThanOrEqual(250);
+    expect(await leftAfter(page)).toBeGreaterThanOrEqual(250);
+    await projectReady(page, first.name);
+    await opener.click();
+    await dialog
+      .getByRole('button', { name: new RegExp(`^${first.name}.*, Switch project$`) })
+      .click();
+    await watchLeaving(page);
+    await page.getByRole('option', { name: new RegExp(second.name) }).click();
+    await expect(dialog).toBeHidden();
+    expect(await leftAfter(page)).toBeGreaterThanOrEqual(250);
   });
 });

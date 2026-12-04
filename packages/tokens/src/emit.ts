@@ -65,7 +65,6 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-icon-md': '--size-icon-md',
   'size-icon-lg': '--size-icon-lg',
   'size-focus-offset': '--outline-offset-focus',
-  'size-focus-inset-filled': '--outline-offset-focus-filled',
   'size-rail-item': '--size-rail-item',
   'size-row': '--height-row',
   'size-card-row': '--height-card-row',

@@ -288,7 +288,6 @@ export const sizeTokens = [
   'size-attachment-preview',
   'size-toast',
   'size-focus-offset',
-  'size-focus-inset-filled',
   'size-icon-sm',
   'size-icon-md',
   'size-icon-lg',

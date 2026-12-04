@@ -15,8 +15,7 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 export type Tier = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet';
 export type ButtonHeight = 'small' | 'control' | 'primary';
 
-// The keyboard's outline sits on the button (offset 0, `index.css`); a filled one draws it 2px inside its edge in its own ink, so a
-// blue line is never lost on a blue fill and nothing is drawn outside the control (left menu v1, decision 13). A disabled primary
+// The keyboard's outline sits on the button (offset 0, `index.css`), a filled one's too (owner, 2026-12-03). A disabled primary
 // stays a primary, in half tone.
 // On a phone every button is a finger's 40 (polish v5.2).
 const BASE =
@@ -24,13 +23,13 @@ const BASE =
 
 const TIER: Readonly<Record<Tier, string>> = {
   primary:
-    'border-transparent bg-primary font-semibold text-on-accent shadow-primary hover:bg-primary-hover active:bg-primary-press disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink focus-visible:outline-on-accent focus-visible:-outline-offset-focus-filled',
+    'border-transparent bg-primary font-semibold text-on-accent shadow-primary hover:bg-primary-hover active:bg-primary-press disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink',
   secondary:
     'border-control-edge bg-table-surface text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   ghost:
     'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   danger:
-    'border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink focus-visible:outline-on-accent focus-visible:-outline-offset-focus-filled',
+    'border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
   quiet:
     'border-transparent text-pill-red-ink hover:bg-pill-red-bg disabled:bg-disabled-bg disabled:text-disabled-ink',
 };

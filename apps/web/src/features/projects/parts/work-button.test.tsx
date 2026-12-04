@@ -43,15 +43,10 @@ describe('a Projects button', () => {
     ]);
   });
 
-  test('an outlined tier lets the keyboard’s outline sit on it; a filled one draws it inside, in its own ink (left menu v1, decision 13)', () => {
+  test('every tier lets the keyboard’s outline sit on it, a filled one too: no gap (owner, 2026-12-03)', () => {
     for (const tier of TIERS) {
-      const filled = tier === 'primary' || tier === 'danger';
-      const classes = workButtonClasses(tier);
-      // An outlined tier takes the screens' one rule, the outline on it (`index.css`); a filled one moves it 2px inside its edge,
-      // in white, so nothing is drawn outside the control and the line is not lost on the fill.
-      expect(classes.includes('focus-visible:-outline-offset-focus-filled'), tier).toBe(filled);
-      expect(classes.includes('focus-visible:outline-on-accent'), tier).toBe(filled);
-      if (!filled) expect(classes.includes('outline-offset'), tier).toBe(false);
+      // No tier sets an offset of its own: each takes the screens' one rule, the outline on it (`index.css`).
+      expect(workButtonClasses(tier).includes('outline-offset'), tier).toBe(false);
     }
   });
 

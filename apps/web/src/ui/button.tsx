@@ -36,16 +36,15 @@ const baseClasses =
   'inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border-hairline px-4 text-label transition-colors duration-hover ease-standard disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted';
 
 const variantClasses = {
-  // A filled button's ring is drawn inside it, 2px in from its edge, in the button's own white ink (left menu v1, decision 13):
-  // a blue ring on a blue fill was 1.3:1 and unseen, and nothing is drawn outside a control (owner, 2026-12-03).
+  // A filled button's ring is drawn outside it, with its gap: inset, a blue ring on a blue fill was 1.3:1 and unseen.
   primary:
-    'border-accent bg-accent text-on-accent shadow-card hover:border-accent-hover hover:bg-accent-hover active:bg-accent-hover active:brightness-90 focus-visible:outline-on-accent focus-visible:-outline-offset-focus-filled',
+    'border-accent bg-accent text-on-accent shadow-card hover:border-accent-hover hover:bg-accent-hover active:bg-accent-hover active:brightness-90 focus-visible:outline-offset-focus',
   secondary:
     'border-border-default bg-surface-100 text-ink shadow-card hover:bg-surface-200 active:bg-border-subtle active:shadow-none',
   ghost:
     'border-transparent text-ink-muted hover:bg-surface-200 hover:text-ink active:bg-border-subtle active:text-ink',
   danger:
-    'border-danger bg-danger text-on-status hover:brightness-90 active:brightness-75 focus-visible:outline-on-accent focus-visible:-outline-offset-focus-filled',
+    'border-danger bg-danger text-on-status hover:brightness-90 active:brightness-75 focus-visible:outline-offset-focus',
   dangerQuiet:
     'border-transparent bg-danger-subtle text-danger-text hover:bg-danger hover:text-on-status active:bg-danger active:text-on-status active:brightness-90',
 } as const;

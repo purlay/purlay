@@ -426,4 +426,73 @@ describe('integration: a member who leaves is taken off their open work items (D
     expect(await outboxStates(w.id)).toEqual(['delivered']);
     expect(await assigneeOf(open)).toBeNull();
   });
+  test('leaving takes their own views and default views on the workspace’s projects; a view they shared stays the project’s', async () => {
+    const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
+    const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);
+    const bob = who(w, 'bob').userId;
+    const here = await aProject(w, null);
+    const there = await aProject(elsewhere, null);
+    const view = (
+      workspaceId: string,
+      projectId: string,
+      visibility: 'personal' | 'shared',
+      name: string,
+    ): {
+      id: string;
+      workspace_id: string;
+      project_id: string;
+      visibility: string;
+      owner_id: string | null;
+      created_by: string;
+      name: string;
+      name_key: string;
+      kind: string;
+      definition: string;
+      position: number;
+    } => {
+      clock.advance(1);
+      return {
+        id: messageId(clock.now()),
+        workspace_id: workspaceId,
+        project_id: projectId,
+        visibility,
+        owner_id: visibility === 'personal' ? bob : null,
+        created_by: bob,
+        name,
+        name_key: name,
+        kind: 'list',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      };
+    };
+    const shared = view(w.id, here, 'shared', 'ekip');
+    const kept = view(elsewhere.id, there, 'personal', 'orada');
+    await cloned.db
+      .insertInto('project_saved_views')
+      .values([view(w.id, here, 'personal', 'benim'), shared, kept])
+      .execute();
+    await cloned.db
+      .insertInto('project_view_prefs')
+      .values([
+        { workspace_id: w.id, project_id: here, user_id: bob, default_kind: 'board' },
+        { workspace_id: elsewhere.id, project_id: there, user_id: bob, default_view_id: kept.id },
+      ])
+      .execute();
+    await leave(w, 'bob');
+    clock.advance(1_000);
+    await deliverPending(cloned.db, composition, { clock });
+    const views = await cloned.db
+      .selectFrom('project_saved_views')
+      .select('id')
+      .where('created_by', '=', bob)
+      .orderBy('id')
+      .execute();
+    expect(views.map((row) => row.id)).toEqual([shared.id, kept.id].sort());
+    const prefs = await cloned.db
+      .selectFrom('project_view_prefs')
+      .select('project_id')
+      .where('user_id', '=', bob)
+      .execute();
+    expect(prefs).toEqual([{ project_id: there }]);
+  });
 });

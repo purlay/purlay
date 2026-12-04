@@ -21,6 +21,7 @@ import {
   BUILT_PROJECT_VIEW_KINDS,
   PERSONAL_VIEWS_PER_PERSON_MAX,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
+  SAVED_VIEW_NAME_KEY_MAX,
   SHARED_VIEWS_PER_PROJECT_MAX,
   SavedViewDefinition,
   Uuid,
@@ -39,7 +40,7 @@ import {
   type ViewChoice,
 } from '@purlay/types';
 import type { Expression, ExpressionBuilder, SqlBool } from '@purlay/db';
-import { recordAudit } from '../../modules/audit/audit';
+import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
@@ -274,6 +275,8 @@ const requireNameFree = async (
   name: string,
   except?: string,
 ): Promise<void> => {
+  if (savedViewNameKey(name).length > SAVED_VIEW_NAME_KEY_MAX)
+    throw invalid('name', 'This name is too long once its letters are spelled out: shorten it.');
   if (isStandardViewName(name)) throw nameTaken();
   let holder = transaction
     .selectFrom('project_saved_views')
@@ -320,23 +323,20 @@ const requireDefinitionFits = (definition: SavedViewDefinition): void => {
     );
 };
 
-const auditShared = async (
-  transaction: ProjectsTx,
-  clock: Clock,
+/** What the trail says of a shared view: who, which project, which view and its name, the project's words (D-377). */
+const audit = (
   context: WorkspaceContext,
   action: 'saved_view.created' | 'saved_view.updated' | 'saved_view.shared' | 'saved_view.deleted',
   view: Pick<ViewRow, 'id' | 'project_id' | 'name'>,
   metadata: Readonly<Record<string, string>> = {},
-): Promise<void> => {
-  await recordAudit(transaction, clock, {
-    workspaceId: context.workspaceId,
-    actorUserId: context.userId,
-    action,
-    targetType: 'project',
-    targetId: view.project_id,
-    metadata: { view: view.id, name: view.name, ...metadata },
-  });
-};
+): AuditEntry => ({
+  workspaceId: context.workspaceId,
+  actorUserId: context.userId,
+  action,
+  targetType: 'project',
+  targetId: view.project_id,
+  metadata: { view: view.id, name: view.name, ...metadata },
+});
 
 /** What a make answers: the view, and whether this request made it (`201`) or found it made by the same request (`200`). */
 export interface MadeView {
@@ -414,7 +414,7 @@ const makeView = async (
     .executeTakeFirst();
   if (row === undefined) return await again();
   if (row.visibility === 'shared')
-    await auditShared(transaction, clock, context, 'saved_view.created', row);
+    await recordAudit(transaction, clock, audit(context, 'saved_view.created', row));
   return { view: written(row), made: true };
 };
 
@@ -479,7 +479,8 @@ export const updateSavedView = async (
   const changes = {
     ...(renamed ? { name, name_key: savedViewNameKey(name) } : {}),
     ...(input.kind === undefined || input.kind === before.kind ? {} : { kind: input.kind }),
-    ...(definition === undefined || definition === JSON.stringify(before.definition)
+    // Compared as values: jsonb keeps its own order of keys, so the text of an unchanged definition differs from what was sent.
+    ...(input.definition === undefined || Value.Equal(input.definition, before.definition)
       ? {}
       : { definition }),
   };
@@ -499,13 +500,10 @@ export const updateSavedView = async (
     .returning(VIEW_COLUMNS)
     .executeTakeFirstOrThrow();
   if (row.visibility === 'shared')
-    await auditShared(
+    await recordAudit(
       transaction,
       clock,
-      context,
-      'saved_view.updated',
-      row,
-      renamed ? { from: before.name } : {},
+      audit(context, 'saved_view.updated', row, renamed ? { from: before.name } : {}),
     );
   return written(row);
 };
@@ -529,33 +527,37 @@ export const shareSavedView = async (
       .set({ visibility: 'shared', owner_id: null, position, updated_at: clock.now() })
       .where('id', '=', view.id)
       .execute();
-    await auditShared(transaction, clock, context, 'saved_view.shared', view, { to: 'true' });
+    await recordAudit(
+      transaction,
+      clock,
+      audit(context, 'saved_view.shared', view, { to: 'true' }),
+    );
   }
   return await projectViews(transaction, context, projectId);
 };
 
 /**
- * A shared view made personal again: its maker's, last among their own. Nobody else opens it after, so the project's default
- * and anybody else's that named it are cleared with it. Making a personal view personal changes nothing.
+ * A shared view made personal again, by whoever shared it: theirs alone, last among their own. Only its maker, since the view
+ * becomes their working state: handed to anybody else, it could land with a person who left or was erased, where nobody ever
+ * sees it again, and the checks of their own part would tell somebody else what they keep. The lead or an admin deletes a
+ * shared view instead. Nobody else opens it after, so the project's default and anybody else's that named it are cleared.
+ * Making a personal view personal changes nothing.
  */
 export const unshareSavedView = async (
   transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
-  permissions: PermissionTable,
   projectId: string,
   viewId: string,
 ): Promise<ProjectViews> => {
-  const project = await holdProject(transaction, context, projectId);
+  await holdProject(transaction, context, projectId);
   const view = await visibleView(transaction, context, projectId, viewId);
   if (view.visibility === 'shared') {
-    if (!changesShared(permissions, context, project, view))
+    if (view.created_by !== context.userId)
       throw forbidden(
-        'Only the one who shared a view, the project’s lead, or an owner or an admin, can make it personal.',
+        'Only the one who shared a view can make it personal; the project’s lead or an admin can delete it.',
       );
-    const ownerId = view.created_by;
-    if (ownerId === null)
-      throw forbidden('Nobody made this view who could keep it: it stays shared, or is deleted.');
+    const ownerId = context.userId;
     const part: Part = { ownerId };
     await requireNameFree(transaction, projectId, part, view.name);
     const position = await requireRoomIn(transaction, projectId, part);
@@ -577,7 +579,11 @@ export const unshareSavedView = async (
       .set({ visibility: 'personal', owner_id: ownerId, position, updated_at: clock.now() })
       .where('id', '=', view.id)
       .execute();
-    await auditShared(transaction, clock, context, 'saved_view.shared', view, { to: 'false' });
+    await recordAudit(
+      transaction,
+      clock,
+      audit(context, 'saved_view.shared', view, { to: 'false' }),
+    );
   }
   return await projectViews(transaction, context, projectId);
 };
@@ -599,7 +605,7 @@ export const deleteSavedView = async (
     );
   await transaction.deleteFrom('project_saved_views').where('id', '=', view.id).execute();
   if (view.visibility === 'shared')
-    await auditShared(transaction, clock, context, 'saved_view.deleted', view);
+    await recordAudit(transaction, clock, audit(context, 'saved_view.deleted', view));
 };
 
 /**

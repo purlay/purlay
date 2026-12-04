@@ -153,11 +153,17 @@ const SavedViewName = /* @__PURE__ */ Type.String({
 /**
  * The one folding names are compared by, the same in every language, so the database's unique index and the API agree and
  * "Istanbul" never meets "istanbul" as a 500: the edges trimmed and inner runs of space made one, the Turkish dotted and dotless
- * i and the capital I made `i` before any other case folding (a locale's own would disagree with another's), then NFKC and
- * lower case.
+ * i and the capital I made `i` after NFKC (so a decomposed İ is caught too) and before lower case, which a locale's own folding
+ * would do differently.
  */
 export const savedViewNameKey = (name: string): string =>
-  name.trim().replace(/\s+/gu, ' ').replace(/[İIı]/gu, 'i').normalize('NFKC').toLowerCase();
+  name.trim().replace(/\s+/gu, ' ').normalize('NFKC').replace(/[İIı]/gu, 'i').toLowerCase();
+
+/**
+ * The longest name key the table holds: NFKC spells some characters out (one ligature is eighteen letters), so a name of
+ * `SAVED_VIEW_NAME_MAX` characters may fold to more; such a name is refused `400` on `name`.
+ */
+export const SAVED_VIEW_NAME_KEY_MAX = 240;
 
 /**
  * The standard views' names, in every language the product speaks: a saved view may not take one, so a tab never reads as a

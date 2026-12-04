@@ -818,6 +818,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {
+    id: 'projects-saved-view-personal-project-default',
+    why: 'a project opens on its lead’s personal view, which nobody else can open (D-377)',
+    file: 'apps/api/src/features/projects/saved-views.ts',
+    find: "  if (input.scope === 'project' && view.visibility !== 'shared')",
+    replace: "  if (input.scope === 'project' && view.visibility === 'none')",
+    tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
+  },
+  {
     id: 'projects-saved-view-personal-reached-by-others',
     why: 'somebody else’s personal view is changed, deleted, copied or made a default by its id, admins and leads included (D-377)',
     file: 'apps/api/src/features/projects/saved-views.ts',
@@ -827,19 +835,19 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {
-    id: 'projects-saved-view-personal-project-default',
-    why: 'a project opens on its lead’s personal view, which nobody else can open (D-377)',
-    file: 'apps/api/src/features/projects/saved-views.ts',
-    find: "  if (input.scope === 'project' && view.visibility !== 'shared')",
-    replace: "  if (input.scope === 'project' && view.visibility === 'none')",
-    tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
-  },
-  {
     id: 'projects-saved-view-size-left-to-the-table',
     why: 'a definition over its bound reaches the table’s check and is answered as a 500, or one under it but long in jsonb’s text is stored unchecked (D-377)',
     file: 'apps/api/src/features/projects/saved-views.ts',
     find: '  requireDefinitionFits(wanted.definition);\n',
     replace: '',
+    tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
+  },
+  {
+    id: 'projects-saved-view-unshared-by-another',
+    why: 'a lead or an admin hands a shared view to its maker, who may have left or been erased, where nobody sees it again, and learns what the maker keeps from the refusals of their part (D-377)',
+    file: 'apps/api/src/features/projects/saved-views.ts',
+    find: '    if (view.created_by !== context.userId)\n',
+    replace: '    if (view.created_by === null)\n',
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {

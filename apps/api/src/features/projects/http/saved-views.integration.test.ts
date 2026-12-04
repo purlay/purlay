@@ -301,6 +301,22 @@ describe('integration: saved views, made, read, changed and deleted (D-377)', ()
       });
       expect(same.status).toBe(200);
       expect((same.body as SavedView).updatedAt).toBe(view.updatedAt);
+      // A definition of many clauses, saved again in the order it was sent, is the same: jsonb's own key order is not a change.
+      const full = await made(world, world.mel, 'Tam', 'shared', DEFINITION);
+      const again = await world.call('PATCH', `${world.views}/${full.id}`, world.mel, {
+        definition: DEFINITION,
+        expectedUpdatedAt: full.updatedAt,
+      });
+      expect(again.status).toBe(200);
+      expect((again.body as SavedView).updatedAt).toBe(full.updatedAt);
+      const recorded = await db
+        .selectFrom('audit_log')
+        .select('action')
+        .where('workspace_id', '=', world.workspace)
+        .where('action', '=', 'saved_view.updated')
+        .execute();
+      expect(recorded).toEqual([]);
+      expect((await world.call('DELETE', `${world.views}/${full.id}`, world.mel)).status).toBe(204);
       const renamed = await world.call('PATCH', path, world.mel, {
         name: 'Gecikenler',
         definition: DEFINITION,
@@ -474,7 +490,7 @@ describe('integration: who may do what with a saved view (spec §4, D-371)', () 
     });
   });
 
-  test('a shared view is changed, made personal and deleted by whoever shared it, the lead or an admin; any other member is refused', async () => {
+  test('a shared view is changed and deleted by whoever shared it, the lead or an admin, and made personal by its maker alone; any other member is refused', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const shared = await made(world, world.mel, 'Ekip', 'shared');
@@ -522,11 +538,16 @@ describe('integration: who may do what with a saved view (spec §4, D-371)', () 
           })
         ).status,
       ).toBe(200);
-      // The lead makes it personal: its maker's, gone from the lead's bar.
-      const unshared = await world.call('DELETE', `${path}/shared`, world.lea);
+      // Only its maker makes it personal: the lead and an admin delete it instead, and learn nothing of the maker's own part.
+      for (const who of [world.lea, world.oz])
+        expect(outcome(await world.call('DELETE', `${path}/shared`, who))).toEqual({
+          status: 403,
+          code: 'FORBIDDEN',
+        });
+      const unshared = await world.call('DELETE', `${path}/shared`, world.mel);
       expect(unshared.status).toBe(200);
-      expect(namesOf(unshared.body as ProjectViews)).toEqual([]);
-      expect(namesOf(await listOf(world, world.mel))).toEqual(['Ekip']);
+      expect(namesOf(unshared.body as ProjectViews)).toEqual(['Ekip']);
+      expect(namesOf(await listOf(world, world.lea))).toEqual([]);
       // Shared again by its maker, then deleted by an admin.
       expect((await world.call('PUT', `${path}/shared`, world.mel)).status).toBe(200);
       expect((await world.call('DELETE', path, world.oz)).status).toBe(204);
@@ -686,12 +707,17 @@ describe('integration: the limits of a saved view (spec §4)', () => {
           code: 'SAVED_VIEW_NAME_TAKEN',
         });
       expect((await make('İstanbul')).status).toBe(201);
-      for (const same of ['istanbul', 'ISTANBUL', 'ıstanbul', ' İstanbul '])
+      for (const same of ['istanbul', 'ISTANBUL', 'ıstanbul', ' İstanbul ', 'I\u0307stanbul'])
         expect({ same, ...outcome(await make(same)) }).toEqual({
           same,
           status: 409,
           code: 'SAVED_VIEW_NAME_TAKEN',
         });
+      // A name NFKC spells out past what the table keys is refused by name, never a 500 (one ligature is eighteen letters).
+      expect(outcome(await make('\uFDFA'.repeat(60)))).toEqual({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+      });
       // Another part may hold the same name: the shared views, and another person's own.
       expect((await make('İstanbul', 'shared')).status).toBe(201);
       expect(
@@ -954,6 +980,11 @@ describe('integration: what a saved view leaves on the trail, and of an erased p
         .where('project_id', '=', world.project.id)
         .execute();
       expect(prefs).toEqual([{ user_id: world.oli.userId, default_view_id: shared.id }]);
+      // Nobody hands it to the anonymised account: it stays shared until the lead or an admin deletes it.
+      expect(
+        outcome(await world.call('DELETE', `${world.views}/${shared.id}/shared`, world.lea)),
+      ).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect(namesOf(await listOf(world, world.oli))).toEqual(['Ekip']);
     });
   });
 });

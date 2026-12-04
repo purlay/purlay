@@ -162,14 +162,7 @@ export const putSavedViewShared = async (
   await writeViews(dependencies, request, workspaceId, projectId, async (transaction, context) =>
     shared
       ? await shareSavedView(transaction, dependencies.clock, context, projectId, viewId)
-      : await unshareSavedView(
-          transaction,
-          dependencies.clock,
-          context,
-          dependencies.permissions,
-          projectId,
-          viewId,
-        ),
+      : await unshareSavedView(transaction, dependencies.clock, context, projectId, viewId),
   );
 
 /** `DELETE …/views/:viewId` — `204`. */

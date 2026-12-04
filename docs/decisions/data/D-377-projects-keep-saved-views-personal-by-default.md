@@ -20,9 +20,11 @@ shared views in the lead's manual order. This records how the API holds that (G1
 - **Who may do what**, at the server: anyone who may write the project makes a view, personal or shared, duplicates a view they
   see into a personal copy, and sets their own default. A personal view is changed, shared, reordered and deleted by its maker.
   A shared view is saved, renamed, made personal and deleted by whoever shared it, the project's lead, or an owner or an admin
-  (`projects.delete-any`, the permission that already governs a project, D-373); the shared views' order and the project's
-  default are the lead's or an admin's. A made-personal view goes back to its maker, and the defaults of anybody else that named
-  it are cleared.
+  (`projects.delete-any`, the permission that already governs a project, D-373), and made personal again by its maker alone:
+  handed back by the lead or an admin, it could land with a maker who left or was erased, where nobody would see it again, and
+  the checks of the maker's own part would tell somebody else what they keep. The lead or an admin deletes it instead. The
+  shared views' order and the project's default are the lead's or an admin's; the defaults of anybody else that named a view
+  made personal are cleared.
 - **The defaults**: a person's own (`project_view_prefs`) and the project's (`projects.default_kind` / `default_view_id`), each a
   built standard view or a saved view, at most one; both unset is List. The project's default is a shared view, held to the
   project by a composite key; a deleted view clears every default that named it by its key (`ON DELETE SET NULL
@@ -31,14 +33,15 @@ shared views in the lead's manual order. This records how the API holds that (G1
   on a project and `SHARED_VIEWS_PER_PROJECT_MAX = 50` shared on a project (`409 SAVED_VIEWS_LIMIT`), `SAVED_VIEW_NAME_MAX = 60`
   characters, the definition's 4 096 octets (`400`). A name is unique within its part (the shared views, or one person's own) and
   is never a standard view's name in English or Turkish (`409 SAVED_VIEW_NAME_TAKEN`), compared by one folding for every
-  language (`savedViewNameKey`: the Turkish dotted and dotless i and I as `i`, then NFKC and lower case), stored as `name_key` so
-  the unique indexes and the API agree.
+  language (`savedViewNameKey`: NFKC, then the Turkish dotted and dotless i and I as `i`, then lower case), stored as `name_key`
+  so the unique indexes and the API agree; a name whose key NFKC spells out past `SAVED_VIEW_NAME_KEY_MAX` (240) is `400`.
 - **Concurrency.** Every write holds the project's row for no key update (`lock-order.ts`, level 2) and touches no item, so two
-  makes at a limit or of one name, two reorders and a delete take turns. A save may carry `expectedUpdatedAt`, as an item's
+  makes at a limit or of one name, two saves and a delete racing the project's delete take turns (tested with real commits). A save may carry `expectedUpdatedAt`, as an item's
   change does: changed since, it is `409 SAVED_VIEW_CHANGED`. A make is idempotent by its client-made id, which an undone delete
   reuses. The list carries a weak `ETag` of its own content, per caller, as the snapshot's does.
 - **The write rule (D-371) holds**: a guest changes nothing of the views, their own default included, and nothing of an archived
-  project's views changes (`409 PROJECT_ARCHIVED`); both are refused before the body is read. Both are read.
+  project's views changes (`409 PROJECT_ARCHIVED`); both are refused before the body is read. A guest and an archived
+  project's readers still read the views.
 - **The trail** records what is done to a shared view (`saved_view.created`, `.updated`, `.shared` with `to`, `.deleted`), with
   its name, the project's words. A personal view is never recorded.
 - **Data.** An erased person's personal views and defaults are deleted by the module's erasure hook; a view they shared stays the

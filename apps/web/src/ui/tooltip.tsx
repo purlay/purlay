@@ -50,6 +50,13 @@ const behindADialog = (trigger: HTMLElement): boolean =>
 const mayOpen = (trigger: HTMLElement | null): boolean =>
   trigger !== null && !opensAMenu(trigger) && !behindADialog(trigger);
 
+/**
+ * Focus the keyboard did not bring — a screen placing it (a drawer opened by a tap focuses its first control), or a touch — is
+ * not asking what the control is: a tip opened then stayed over the content beside it, and named a key on a phone. The
+ * browser's own `:focus-visible` tells the two apart; the pointer's hover still opens the tip.
+ */
+const quietFocus = (trigger: Element): boolean => !trigger.matches(':focus-visible');
+
 interface TooltipProps {
   readonly content: string;
   /** The key that does the same thing, if there is one. */
@@ -97,6 +104,10 @@ export const Tooltip = ({
         // trigger cancels the press it opens on, Radix then skips its close, and the tip stayed over the menu.
         onPointerDown={() => {
           setOpen(false);
+        }}
+        // Radix opens on focus unless the event was handled before it.
+        onFocus={(event) => {
+          if (quietFocus(event.currentTarget)) event.preventDefault();
         }}
       >
         {children}

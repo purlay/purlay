@@ -16,6 +16,7 @@
  * - while the overview or the counts load, the skeleton's cards stand where the cards land, at every size;
  * - under a filter the head's line keeps to one line, so the page does not move under the pointer.
  */
+import { availableParallelism, loadavg } from 'node:os';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { addItem, deliveriesWorld, todayOf, makeProject, populate } from './projects-world';
@@ -1691,6 +1692,46 @@ test.describe('the first screen is the overview (v1.7 §5)', () => {
       await own.close();
     }
   });
+
+  test('on the preview’s portfolio a Turkish desk at 1280 shows its whole Needs attention rows, reported beside the spec’s two (r3)', async ({
+    browser,
+    context,
+    baseURL,
+    signIn,
+    tenant,
+  }) => {
+    // The spec asks for two whole rows at 1280 (v1.7 §5); the preview's wrapped "Önce …" lines leave one there (r3, UI/UX
+    // S7). How the first screen makes room is the owner's to decide (questions 3 and 8), so the count is reported, and only
+    // the first whole row and the hero are held.
+    await signIn();
+    const own = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      reducedMotion: 'reduce',
+      locale: 'tr-TR',
+      storageState: await context.storageState(),
+    });
+    await skipReleaseNotes(own);
+    const page = await own.newPage();
+    await answerWithPortfolio(page, tenant.slug, PREVIEW_MIX);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await ready(page);
+    const fold = await foldOf(page);
+    const whole = fold.attention.rows.filter(
+      ([top = 0, bottom = Infinity]) => bottom > top && bottom <= fold.viewport,
+    ).length;
+    test.info().annotations.push({
+      type: 'fold',
+      description: `tr-TR at 1280, preview portfolio: ${String(whole)} whole Needs attention rows (spec: 2)`,
+    });
+    await test.info().attach('fold tr-TR 1280 preview', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(fold.hero.bottom, 'the whole hero').toBeLessThanOrEqual(fold.viewport);
+    expect(whole, 'at least one whole Needs attention row').toBeGreaterThanOrEqual(1);
+    await own.close();
+  });
 });
 
 /** One frame of a view switch: the root's old and new views' opacity, the head's and the filter line's, when drawn. */
@@ -1916,16 +1957,19 @@ test.describe('Dashboard ⇄ Table moves as option C (v1.7 §6)', () => {
       const crossfade = taken.flatMap((each) => each.crossfade);
       const all = taken.flatMap((each) => each.all);
       const latencies = taken.map((each) => Math.round(each.latency));
+      // The machine's own load as the frames were taken: a 4× crossfade over its line on a machine busy with other work (load 8.7
+      // on 10 cores, r3) passes alone, so a failure says which it was rather than the line being moved.
+      const load = `machine load ${(loadavg()[0] ?? 0).toFixed(1)} on ${String(availableParallelism())} cores`;
       test.info().annotations.push({
         type: 'switch frames',
-        description: `${String(profile.cpu)}× CPU, ${String(SWITCHES_PER_SPEED)} switches: crossfade ${String(crossfade.length)} frames, p95 ${p95(crossfade).toFixed(1)} ms, max ${Math.max(...crossfade).toFixed(1)} ms, ${String(crossfade.filter((each) => each > line).length)} over the line; press to first frame ${latencies.join(', ')} ms; every frame with the update's ${String(all.length)}, p95 ${p95(all).toFixed(1)} ms, max ${Math.max(...all).toFixed(1)} ms`,
+        description: `${load}; ${String(profile.cpu)}× CPU, ${String(SWITCHES_PER_SPEED)} switches: crossfade ${String(crossfade.length)} frames, p95 ${p95(crossfade).toFixed(1)} ms, max ${Math.max(...crossfade).toFixed(1)} ms, ${String(crossfade.filter((each) => each > line).length)} over the line; press to first frame ${latencies.join(', ')} ms; every frame with the update's ${String(all.length)}, p95 ${p95(all).toFixed(1)} ms, max ${Math.max(...all).toFixed(1)} ms`,
       });
       // D-49: the line on a person's machine; a shared runner's numbers are judged by `budget:browser`. The motion is held to
       // the frame line; the new view's render before it is the switch's latency, written beside it.
       if (process.env['CI'] === undefined)
         expect(
           p95(crossfade),
-          `${String(profile.cpu)}× CPU: the crossfade's frame p95`,
+          `${String(profile.cpu)}× CPU: the crossfade's frame p95 (${load})`,
         ).toBeLessThanOrEqual(line);
     }
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });

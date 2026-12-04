@@ -4920,6 +4920,7 @@ export const tr = {
   'failure.channelGroupLimit': 'Yeni kanal grubu eklemek için önce birini kaldırın.',
   'channelGroups.save': 'Grubu kaydet',
   'channelGroups.section': 'Kanal grubu: {name}',
+  'projects.newItem.addedNoProject': '“{title}” Projesiz’e eklendi',
   ...dashboardTr,
   ...dashboardExportTr,
 } as const satisfies Catalogue;

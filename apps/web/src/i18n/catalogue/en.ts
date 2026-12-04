@@ -4983,6 +4983,7 @@ export const en = {
   'failure.channelGroupLimit': 'Remove a channel group before adding another.',
   'channelGroups.save': 'Save group',
   'channelGroups.section': 'Channel group: {name}',
+  'projects.newItem.addedNoProject': '“{title}” added to No project',
   ...dashboardEn,
   ...dashboardExportEn,
 } as const satisfies Record<string, Message>;

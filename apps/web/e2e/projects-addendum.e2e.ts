@@ -315,7 +315,7 @@ test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter k
   const name = uniqueName('Tabela ölçüleri');
   await title.fill(name);
   await page.keyboard.press('ControlOrMeta+Enter');
-  await expect(toasts(page).getByText(`“${name}” added`)).toBeVisible();
+  await expect(toasts(page).getByText(`“${name}” added to No project`)).toBeVisible();
   await expect(title).toHaveValue('');
   await expect(title).toBeFocused();
   // The two selects are fields: focused, their edge turns the accent and thickens, as every field's (no ring around them).

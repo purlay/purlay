@@ -78,7 +78,8 @@ describe('New item', () => {
     await person().keyboard('Tabela ölçüleri{Enter}');
     await settle();
     expect(world.created.at(-1)).toEqual({ title: 'Tabela ölçüleri' });
-    expect(await world.view.findByText('“Tabela ölçüleri” added')).toBeDefined();
+    // Made in no project, and said so: the toast names where it went (r5 Coord 2).
+    expect(await world.view.findByText('“Tabela ölçüleri” added to No project')).toBeDefined();
     expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
     expect(world.here()).toBe('/w/acme/projects');
     await leave(world);
@@ -110,6 +111,36 @@ describe('New item', () => {
     await settle();
     expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
     expect(world.here()).toBe('/w/acme/projects');
+    await leave(world);
+  });
+
+  test('a title begun and closed with Escape is back, with its project, when the dialog opens again; once made, it opens empty', async () => {
+    const world = await open();
+    await toOverview(world);
+    await person().keyboard('c');
+    let dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().keyboard('Vitrin camı');
+    await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
+    await within(dialog).findByRole('button', { name: 'Type: Task' });
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    expect(world.created).toHaveLength(0);
+    await person().keyboard('c');
+    dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    const title = within(dialog).getByRole('textbox', { name: 'Title' });
+    expect((title as HTMLInputElement).value).toBe('Vitrin camı');
+    expect(within(dialog).getByRole('button', { name: `Project: ${PROJECT.name}` })).toBeDefined();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.created.at(-1)).toMatchObject({ title: 'Vitrin camı', projectId: PROJECT_ID });
+    await person().keyboard('c');
+    dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('');
+    expect(within(dialog).getByRole('button', { name: 'Project: No project' })).toBeDefined();
+    await person().keyboard('{Escape}');
     await leave(world);
   });
 

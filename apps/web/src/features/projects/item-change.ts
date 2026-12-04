@@ -133,8 +133,8 @@ export interface NewTitle {
  * An add row's title (G0a B2): what was pasted wrong is said as it stands, a title of only spaces once Enter is pressed, and an
  * empty one never, as Enter on an empty add row asks nothing. Typing again lets the tried reason go.
  */
-export const useNewTitle = (t: Translate): NewTitle => {
-  const [title, setTitle] = useState('');
+export const useNewTitle = (t: Translate, begun = ''): NewTitle => {
+  const [title, setTitle] = useState(begun);
   const [tried, setTried] = useState(false);
   return {
     title,

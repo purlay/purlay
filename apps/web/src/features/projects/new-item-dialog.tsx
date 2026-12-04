@@ -1,7 +1,9 @@
 /**
  * New item outside a project (addendum Q6): a small dialog over the Overview — Title, Project (No project to begin with), Type,
- * then Create; ⌘/Ctrl Enter creates and keeps it open for the next one. The item made is said with Open, and the person stays
- * where they were. In a project its work goes into the current stage, as C on the project's screen puts it.
+ * then Create; ⌘/Ctrl Enter creates and keeps it open for the next one. The item made is said with Open, and where it went (No
+ * project by name), and the person stays where they were. In a project its work goes into the current stage, as C on the
+ * project's screen puts it. A title closed unmade (Escape, Cancel, a click outside) is back, with its project and type, when the
+ * dialog opens again (r5 R7).
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,6 +17,7 @@ import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
 import { openerOf } from '../../ui/dialog';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
+import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { useCreateItem, useNewTitle } from './item-change';
 import { useProjectOverview } from './overview-query';
@@ -31,6 +34,19 @@ import { titleProblem } from './work-item-text';
 
 /** No project chosen: the item is made in no project, with no type, as No project's add line makes it. */
 const NO_PROJECT = '';
+
+/** What the dialog held when it closed with a title not made. */
+interface Draft {
+  readonly title: string;
+  readonly projectId: string;
+  readonly typeId: string | null;
+}
+
+/**
+ * Drafts by person and workspace, for the page's life: no free text is written to the browser's storage, and whoever signs in
+ * next in this tab finds none of another's.
+ */
+const drafts = new Map<string, Draft>();
 
 /** A field drawn as a select: the chosen value with its glyph and a chevron, opening its menu. */
 const SelectButton = ({
@@ -63,17 +79,20 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
   const reasonId = useId();
   const returnTo = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const title = useNewTitle(t);
+  const { user } = useSession();
+  const draftKey = `${user.id}.${workspace.id}`;
+  const [begun] = useState(() => drafts.get(draftKey));
+  const title = useNewTitle(t, begun?.title);
   const { create } = useCreateItem(title);
   const rows = useProjectOverview().data?.rows ?? [];
-  const [projectId, setProjectId] = useState(NO_PROJECT);
+  const [projectId, setProjectId] = useState(begun?.projectId ?? NO_PROJECT);
   const projectRead = useProject(projectId);
   const project = projectRead.data;
   // Where a chosen project's work goes is read before it is made: a second Create meanwhile would make it twice.
   const [placing, setPlacing] = useState(false);
   const rights = useWorkRights(project);
   const types = project === undefined ? [] : typesToAdd(project, rights);
-  const [chosenType, setChosenType] = useState<string | null>(null);
+  const [chosenType, setChosenType] = useState<string | null>(begun?.typeId ?? null);
   // A project's first type of work unless another was chosen; No project has none.
   const type =
     types.find((each) => each.id === chosenType) ??
@@ -94,6 +113,13 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
       queryFn: ({ signal }) => api.projectSnapshot(workspace.id, chosen.id, signal),
     });
     return currentStageOf(chosen, snapshot.items)?.id;
+  };
+
+  /** Closed by the person: a title begun is kept with its choices; an empty one forgets them. */
+  const dismiss = (): void => {
+    if (title.title.trim() === '') drafts.delete(draftKey);
+    else drafts.set(draftKey, { title: title.title, projectId, typeId: chosenType });
+    onClose();
   };
 
   const submit = async (keepOpen: boolean): Promise<void> => {
@@ -138,15 +164,18 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
           ...requestDetail(t, failure),
         }),
         made: async (item) => {
-          // Closed once it is made: a refusal gives the title back to the field, which is still there.
+          // Closed once it is made: a refusal gives the title back to the field, which is still there. Made, it is no draft.
+          drafts.delete(draftKey);
           if (!keepOpen) onClose();
           await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
           show({
             glyph: 'check',
             message:
-              chosen === undefined || item.number === null
-                ? t('projects.work.addedTitled', { title: item.title })
-                : t('projects.work.added', { key: itemKeyOf(chosen.key, item.number) }),
+              chosen === undefined
+                ? t('projects.newItem.addedNoProject', { title: item.title })
+                : item.number === null
+                  ? t('projects.work.addedTitled', { title: item.title })
+                  : t('projects.work.added', { key: itemKeyOf(chosen.key, item.number) }),
             actionLabel: t('projects.newProject.open'),
             onAction: (): void => {
               navigate(href('workItem', { slug: workspace.slug, itemId: item.id }));
@@ -162,7 +191,7 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
     <RadixDialog.Root
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) dismiss();
       }}
     >
       <RadixDialog.Portal>

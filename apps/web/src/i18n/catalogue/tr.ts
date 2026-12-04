@@ -2375,6 +2375,14 @@ export const tr = {
     one: '{count} işin son tarihi kaldırıldı',
     other: '{count} işin son tarihi kaldırıldı',
   },
+  'projects.bulk.prioritized': {
+    one: '{count} işe {priority} önceliği verildi',
+    other: '{count} işe {priority} önceliği verildi',
+  },
+  'projects.bulk.unprioritized': {
+    one: '{count} işin önceliği kaldırıldı',
+    other: '{count} işin önceliği kaldırıldı',
+  },
   'projects.bulk.movedUnder': {
     one: '{count} iş “{place}” altına taşındı',
     other: '{count} iş “{place}” altına taşındı',

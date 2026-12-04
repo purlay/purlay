@@ -27,7 +27,7 @@ export type ItemChange = (
   shown: Partial<
     Pick<
       SnapshotItem,
-      'title' | 'statusId' | 'state' | 'assigneeId' | 'dueOn' | 'parentId' | 'rank'
+      'title' | 'statusId' | 'state' | 'assigneeId' | 'priority' | 'dueOn' | 'parentId' | 'rank'
     >
   >,
   request: UpdateWorkItemRequest,

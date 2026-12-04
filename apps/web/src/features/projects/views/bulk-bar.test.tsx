@@ -156,6 +156,57 @@ describe('the bar', () => {
     expect(await world.view.findByText('Moved 1 item to To do')).toBeDefined();
     await leave(world);
   });
+
+  test('a priority for the chosen (addendum Q1): between Assignee and Due date, the five with their keys, one Undo', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    const names = within(bar(world))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(names.indexOf('Priority')).toBe(names.indexOf('Assignee') + 1);
+    expect(names.indexOf('Due date')).toBe(names.indexOf('Priority') + 1);
+    await person().click(within(bar(world)).getByRole('button', { name: 'Priority' }));
+    const menu = await world.view.findByRole('menu', { name: 'Priority' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitemradio')
+        .map((choice) => choice.textContent),
+      // Both have none yet: it is checked, where the others show their keys.
+    ).toEqual(['!Urgent1', 'High2', 'Medium3', 'Low4', '—No priority']);
+    expect(
+      within(menu)
+        .getByRole('menuitemradio', { name: /No priority/ })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    // Its key chooses it, as the menu shows beside each.
+    await person().keyboard('2');
+    await settle();
+    expect(world.updated.map((each) => each.request.priority)).toEqual(['high', 'high']);
+    expect(await world.view.findByText('Priority set to High on 2 items')).toBeDefined();
+    await person().click(
+      world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
+    );
+    await waitFor(() => {
+      expect(world.updated.filter((each) => each.request.priority === 'none')).toHaveLength(2);
+    });
+    await leave(world);
+  });
+
+  test('No priority takes it off, said as taken off', async () => {
+    const world = await open({
+      items: ITEMS.map((each) =>
+        each.title === 'Raf montajı' ? { ...each, priority: 'urgent' as const } : each,
+      ),
+    });
+    await person().click(box(world, 'Raf montajı'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Priority' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /No priority/ }));
+    await settle();
+    expect(world.updated.map((each) => each.request.priority)).toEqual(['none']);
+    expect(await world.view.findByText('Priority taken off 1 item')).toBeDefined();
+    await leave(world);
+  });
 });
 
 describe('the bar, round 3', () => {

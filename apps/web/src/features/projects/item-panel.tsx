@@ -17,7 +17,6 @@ import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  WORK_ITEM_PRIORITIES,
   itemKeyOf,
   type SnapshotItem,
   type UpdateWorkItemRequest,
@@ -40,7 +39,7 @@ import { conflictOf, type ConflictField } from './conflict';
 import { FollowButton } from './follow-button';
 import type { ChangeOutcome } from './optimistic-change';
 import { useProjectOverview } from './overview-query';
-import { DOT_TEXT, PriorityMark, StatusGlyph, pillLook } from './parts/pill';
+import { DOT_TEXT, PRIORITIES_MOST_FIRST, PriorityMark, StatusGlyph, pillLook } from './parts/pill';
 import { Face } from './parts/face';
 import { WorkIconButton } from './parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
@@ -624,7 +623,7 @@ const ItemPanel = ({
                   </button>
                 }
               >
-                {[...WORK_ITEM_PRIORITIES].reverse().map((each: WorkItemPriority) => (
+                {PRIORITIES_MOST_FIRST.map((each: WorkItemPriority) => (
                   <WorkMenuChoice
                     key={each}
                     checked={priority === each}

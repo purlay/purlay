@@ -1,6 +1,6 @@
 /**
- * The List's bar for the chosen items (`tree-view.tsx`, design §6.34): how many, their status, their assignee, their due date,
- * where they go, deleting them, letting them go. Each change is one per item, paced to the server's writes (`bulk-changes.ts`),
+ * The List's bar for the chosen items (`tree-view.tsx`, design §6.34): how many, their status, their assignee, their priority
+ * (addendum Q1), their due date, where they go, deleting them, letting them go. Each change is one per item, paced to the server's writes (`bulk-changes.ts`),
  * said once with one Undo; what is refused is listed with its reason, the rest kept. Escape lets the chosen rows go.
  *
  * - **A branch moves whole** (r3 M7): a sub-item chosen with the item above it goes with it, not on its own; a move's Undo puts
@@ -10,13 +10,21 @@
  * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useMemo, useRef, useState } from 'react';
-import type { ProjectStatus, SnapshotItem } from '@purlay/types';
+import { Fragment, useMemo, useRef, useState } from 'react';
+import type { ProjectStatus, SnapshotItem, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Face } from '../parts/face';
-import { DOT_TEXT, StatusGlyph, hueOfTone } from '../parts/pill';
+import {
+  DOT_TEXT,
+  PRIORITIES_MOST_FIRST,
+  PriorityGlyph,
+  StatusGlyph,
+  hueOfTone,
+  priorityKey,
+  priorityOfKey,
+} from '../parts/pill';
 import { shortDay } from '../health-words';
 import { useCanDelete } from '../item-change';
 import { PlacePicker } from '../parts/place-picker';
@@ -26,6 +34,7 @@ import {
   WorkMenu,
   WorkMenuChoice,
   WorkMenuLabel,
+  WorkMenuSeparator,
   workMenuContentClasses,
 } from '../parts/work-menu';
 import {
@@ -44,6 +53,9 @@ import type { ProjectWork, WorkActions } from './project-views';
 
 /** Nothing is chosen in the Move picker: the chosen items may sit in many places. */
 const NOWHERE = '';
+
+/** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
+const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
 
 export const BulkBar = ({
   work,
@@ -105,6 +117,28 @@ export const BulkBar = ({
         day === null
           ? t('projects.bulk.undated', { count })
           : t('projects.bulk.dated', { count, date: shortDay(locale, day) }),
+    );
+  };
+  const [priorityOpen, setPriorityOpen] = useState(false);
+  const setPriority = (priority: WorkItemPriority): void => {
+    void bulk(
+      items,
+      (item): BulkStep =>
+        item.priority === priority
+          ? { kind: 'skip' }
+          : {
+              kind: 'change',
+              shown: { priority },
+              request: { priority },
+              back: { shown: { priority: item.priority }, request: { priority: item.priority } },
+            },
+      (count) =>
+        priority === 'none'
+          ? t('projects.bulk.unprioritized', { count })
+          : t('projects.bulk.prioritized', {
+              count,
+              priority: t(`projects.priority.${priority}`),
+            }),
     );
   };
   const staged = stageType(work.project) !== undefined;
@@ -205,7 +239,7 @@ export const BulkBar = ({
           setStatusOpen(false);
         }}
         trigger={
-          <WorkButton tier="ghost" glyph="task">
+          <WorkButton tier="ghost" glyph="task" className={OPEN_PRESSED}>
             {t('projects.list.column.status')}
           </WorkButton>
         }
@@ -233,7 +267,7 @@ export const BulkBar = ({
         side="top"
         label={t('projects.list.column.assignee')}
         trigger={
-          <WorkButton tier="ghost" glyph="user">
+          <WorkButton tier="ghost" glyph="user" className={OPEN_PRESSED}>
             {t('projects.list.column.assignee')}
           </WorkButton>
         }
@@ -266,6 +300,46 @@ export const BulkBar = ({
           </WorkMenuChoice>
         ))}
       </WorkMenu>
+      <WorkMenu
+        side="top"
+        open={priorityOpen}
+        onOpenChange={setPriorityOpen}
+        label={t('projects.list.column.priority')}
+        onKeyDown={(event) => {
+          // A priority's key chooses it, as the menu shows beside each: 1 urgent to 4 low, 0 none.
+          const priority = priorityOfKey(event.key);
+          if (priority === undefined) return;
+          event.preventDefault();
+          setPriority(priority);
+          setPriorityOpen(false);
+        }}
+        trigger={
+          // Folds away on a phone with Due date and Move (addendum Q1).
+          <WorkButton tier="ghost" glyph="signal" className={cn(OPEN_PRESSED, 'max-phone:hidden')}>
+            {t('projects.list.column.priority')}
+          </WorkButton>
+        }
+      >
+        {PRIORITIES_MOST_FIRST.map((priority) => (
+          <Fragment key={priority}>
+            {priority === 'none' ? <WorkMenuSeparator /> : null}
+            <WorkMenuChoice
+              checked={items.every((item) => item.priority === priority)}
+              shortcut={priorityKey(priority)}
+              mark={
+                <span className="inline-grid w-3-5 shrink-0 place-items-center">
+                  <PriorityGlyph priority={priority} />
+                </span>
+              }
+              onSelect={() => {
+                setPriority(priority);
+              }}
+            >
+              {t(`projects.priority.${priority}`)}
+            </WorkMenuChoice>
+          </Fragment>
+        ))}
+      </WorkMenu>
       <DuePicker onDue={setDue} />
       {work.noProject === undefined ? (
         <PlacePicker
@@ -277,7 +351,11 @@ export const BulkBar = ({
           onOpenChange={setPlacing}
           onChange={moveUnder}
           trigger={
-            <WorkButton tier="ghost" glyph="arrow-right" className="max-phone:hidden">
+            <WorkButton
+              tier="ghost"
+              glyph="arrow-right"
+              className={cn(OPEN_PRESSED, 'max-phone:hidden')}
+            >
               {t('projects.bulk.move')}
             </WorkButton>
           }
@@ -318,7 +396,7 @@ const DuePicker = ({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <WorkButton tier="ghost" glyph="calendar" className="max-phone:hidden">
+        <WorkButton tier="ghost" glyph="calendar" className={cn(OPEN_PRESSED, 'max-phone:hidden')}>
           {t('projects.bulk.due')}
         </WorkButton>
       </Popover.Trigger>

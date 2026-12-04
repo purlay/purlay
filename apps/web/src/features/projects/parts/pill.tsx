@@ -238,7 +238,67 @@ const LEVEL: Readonly<Record<Exclude<WorkItemPriority, 'none' | 'urgent'>, numbe
   high: 3,
 };
 
-/** A priority as the List draws it: three rising bars, as many filled as the level; urgent a red "!" in its words' colour. */
+/** The priorities as every menu of them lists them: the most pressing first, none last (the panel, the bulk bar). */
+export const PRIORITIES_MOST_FIRST: readonly WorkItemPriority[] = [
+  'urgent',
+  'high',
+  'medium',
+  'low',
+  'none',
+];
+
+/** A priority's key in its menu: 1 for urgent down to 4 for low, 0 for none (addendum Q1). */
+export const priorityKey = (priority: WorkItemPriority): string =>
+  priority === 'none' ? '0' : String(PRIORITIES_MOST_FIRST.indexOf(priority) + 1);
+
+/** The priority a key in its menu chooses, if any. */
+export const priorityOfKey = (key: string): WorkItemPriority | undefined =>
+  PRIORITIES_MOST_FIRST.find((priority) => priorityKey(priority) === key);
+
+/**
+ * A priority's mark alone, as a menu draws it before the words (addendum Q1): three rising bars, as many filled as the level; urgent
+ * a red square with "!"; none a dash.
+ */
+export const PriorityGlyph = ({
+  priority,
+}: {
+  readonly priority: WorkItemPriority;
+}): React.JSX.Element => {
+  if (priority === 'none') {
+    return (
+      <span aria-hidden="true" className="text-meta-loose text-ink-tertiary">
+        —
+      </span>
+    );
+  }
+  if (priority === 'urgent') {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-grid size-3-5 shrink-0 place-items-center rounded-sm bg-danger-fill text-initials text-on-accent"
+      >
+        !
+      </span>
+    );
+  }
+  const filled = LEVEL[priority];
+  return (
+    <span aria-hidden="true" className="inline-flex h-3 shrink-0 items-end gap-0-5">
+      {BAR_HEIGHT.map((height, index) => (
+        <i
+          key={height}
+          className={cn(
+            'w-0-75 rounded-hair',
+            height,
+            index < filled ? 'bg-ink-secondary' : 'bg-progress-track',
+          )}
+        />
+      ))}
+    </span>
+  );
+};
+
+/** A priority as the List draws it: its mark and its words; urgent in red, none a dash alone. */
 export const PriorityMark = ({
   priority,
   label,
@@ -246,37 +306,15 @@ export const PriorityMark = ({
   readonly priority: WorkItemPriority;
   readonly label: string;
 }): React.JSX.Element => {
-  if (priority === 'none') {
-    return <span className="text-meta-loose text-ink-tertiary">—</span>;
-  }
-  if (priority === 'urgent') {
-    return (
-      <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta-loose font-medium text-pill-red-ink">
-        <span
-          aria-hidden="true"
-          className="inline-grid size-3-5 place-items-center rounded-sm bg-danger-fill text-initials text-on-accent"
-        >
-          !
-        </span>
-        {label}
-      </span>
-    );
-  }
-  const filled = LEVEL[priority];
+  if (priority === 'none') return <PriorityGlyph priority="none" />;
   return (
-    <span className="inline-flex items-center gap-1-5 whitespace-nowrap text-meta-loose text-ink-secondary">
-      <span aria-hidden="true" className="inline-flex h-3 items-end gap-0-5">
-        {BAR_HEIGHT.map((height, index) => (
-          <i
-            key={height}
-            className={cn(
-              'w-0-75 rounded-hair',
-              height,
-              index < filled ? 'bg-ink-secondary' : 'bg-progress-track',
-            )}
-          />
-        ))}
-      </span>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1-5 whitespace-nowrap text-meta-loose',
+        priority === 'urgent' ? 'font-medium text-pill-red-ink' : 'text-ink-secondary',
+      )}
+    >
+      <PriorityGlyph priority={priority} />
       {label}
     </span>
   );

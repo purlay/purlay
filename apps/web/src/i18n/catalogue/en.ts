@@ -2411,6 +2411,14 @@ export const en = {
     one: 'Due date taken off {count} item',
     other: 'Due date taken off {count} items',
   },
+  'projects.bulk.prioritized': {
+    one: 'Priority set to {priority} on {count} item',
+    other: 'Priority set to {priority} on {count} items',
+  },
+  'projects.bulk.unprioritized': {
+    one: 'Priority taken off {count} item',
+    other: 'Priority taken off {count} items',
+  },
   'projects.bulk.movedUnder': {
     one: 'Moved {count} item to {place}',
     other: 'Moved {count} items to {place}',

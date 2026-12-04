@@ -129,7 +129,7 @@ type Walked = 'found' | 'clear' | 'too_large';
  * Whether `goal` is reached from `start` through the wait graph: `blocks` edges, source to target, and every child to its parent.
  * One statement over node ids alone, de-duplicated by `UNION`, read only as far as the bound.
  */
-export const walkWaitGraph = async (
+const walkWaitGraph = async (
   transaction: ProjectsTx,
   start: string,
   goal: string,
@@ -460,7 +460,7 @@ interface LinkedRow {
   readonly archived_at: Date | null;
 }
 
-export const toLinkedItem = (row: LinkedRow): LinkedItem => ({
+const toLinkedItem = (row: LinkedRow): LinkedItem => ({
   id: row.id,
   key: row.key === null || row.number === null ? null : itemKeyOf(row.key, row.number),
   title: row.title,

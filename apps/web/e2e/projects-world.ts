@@ -9,8 +9,15 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { ProjectDetail, ProjectSnapshot, SnapshotItem, WorkItem } from '@purlay/types';
-import type { ApiClient } from './support';
+import {
+  messageId,
+  type ProjectDetail,
+  type ProjectSnapshot,
+  type SavedView,
+  type SnapshotItem,
+  type WorkItem,
+} from '@purlay/types';
+import { wallClock, type ApiClient } from './support';
 
 /** The five stages Staged delivery makes, in the order it makes them. */
 export const STAGED_DELIVERY_STAGES = ['Plan', 'Prepare', 'Trial', 'Approval', 'Handover'] as const;
@@ -59,6 +66,44 @@ export const makeProject = async (
     path: `/w/${workspace.slug}/projects/p/${detail.id}`,
     stages: items.filter((item) => item.parentId === null),
   };
+};
+
+/** Saved views as a team keeps them (views spec §9, full): long and short names, Turkish ones, two shared, the rest personal. */
+const VIEW_NAMES = [
+  'Due this week',
+  'Waiting for review',
+  'My overdue',
+  'Bu hafta bitecekler',
+  'Gökhan’ın işleri',
+  'Acil olanlar',
+  'Unassigned',
+  'Board by priority',
+  'Sprint 12',
+  'İstanbul ekibi',
+  'Done last week',
+  'Blocked',
+  'Kickoff checklist',
+] as const;
+
+/** `count` saved views made through the API on a project, the first two shared; each a List or a Board with a sort or filter. */
+export const saveViews = async (
+  client: ApiClient,
+  workspaceId: string,
+  projectId: string,
+  count: number,
+): Promise<readonly SavedView[]> => {
+  const made: SavedView[] = [];
+  for (let n = 0; n < count; n++)
+    made.push(
+      await client.post<SavedView>(`/api/workspaces/${workspaceId}/projects/${projectId}/views`, {
+        id: messageId(wallClock()),
+        name: VIEW_NAMES[n % VIEW_NAMES.length] ?? `View ${String(n)}`,
+        kind: n % 4 === 3 ? 'board' : 'list',
+        visibility: n < 2 ? 'shared' : 'personal',
+        definition: n % 2 === 0 ? { v: 1, sort: 'due' } : { v: 1, only: 'overdue' },
+      }),
+    );
+  return made;
 };
 
 /** An item made through the API, in a project, under a parent when one is given. */

@@ -21,6 +21,7 @@ import {
   makeProject,
   populate,
   projectReady,
+  saveViews,
 } from './projects-world';
 import { isNarrow, shellReady, uniqueName } from './support';
 
@@ -1027,5 +1028,168 @@ test.describe('projects focus', () => {
       expect(drawn.shadow, say('in the border’s colour')).toContain(drawn.border);
       expect(drawn.border, say('the border is not the resting edge')).not.toMatch(/^rgba/);
     }
+  });
+});
+
+/** Every theme the views bar is drawn in: midnight takes dark's work area (D-368). */
+const BAR_THEMES = ['light', 'dark', 'midnight'] as const;
+
+/** What one stop of the views bar draws when the keyboard reaches it: its kind, its ring's style and offset. */
+const barStop = (page: Page): Promise<{ kind: string; style: string; offset: string } | null> =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement) || element.closest('[data-view-bar]') === null)
+      return null;
+    const label = element.getAttribute('aria-label') ?? '';
+    const kind =
+      element.dataset['tab'] !== undefined
+        ? 'tab'
+        : element.getAttribute('aria-haspopup') === 'dialog'
+          ? 'add'
+          : label.endsWith('view options')
+            ? 'options'
+            : element.getAttribute('aria-haspopup') === 'menu'
+              ? 'more'
+              : 'cluster';
+    const style = getComputedStyle(element);
+    return { kind, style: style.outlineStyle, offset: style.outlineOffset };
+  });
+
+test.describe('the views bar (G1.V)', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(isNarrow(page), 'the widths are set inside the test');
+  });
+
+  test('every stop of the bar draws its ring on itself, offset 0; a menu’s items 2px inward; nothing is cut, at 1440, 1280 and 390, light, dark and midnight', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(400_000);
+    const name = uniqueName('Görünüm deposu');
+    const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+    const made = await makeProject(api('dogancan'), workspace, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 13);
+    await signIn();
+    // A changed view: the Modified cluster is drawn beside the tabs, its buttons among the page's stops.
+    await page.goto(`${made.path}?sort=due`);
+    await shellReady(page);
+    await projectReady(page, name);
+    const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
+    const current = bar.locator('[aria-current="page"]');
+    const cut: string[] = [];
+    for (const size of RING_SIZES)
+      for (const theme of BAR_THEMES) {
+        await page.setViewportSize(size);
+        await page.evaluate((chosen) => {
+          document.documentElement.dataset['theme'] = chosen;
+        }, theme);
+        await page.waitForTimeout(250);
+        const where = `${theme}, ${String(size.width)}`;
+        // Into the bar on its current view from the keyboard, then along it: each kind of stop, its ring exactly.
+        await current.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        const seen = new Map<string, { style: string; offset: string }>();
+        for (let step = 0; step < 20; step++) {
+          const stop = await barStop(page);
+          if (stop === null) break;
+          if (!seen.has(stop.kind)) seen.set(stop.kind, { style: stop.style, offset: stop.offset });
+          const before = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120));
+          await page.keyboard.press('ArrowRight');
+          const after = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120));
+          if (after === before) break;
+        }
+        const kinds =
+          size.width === 390 ? ['tab', 'options', 'add'] : ['tab', 'options', 'more', 'add'];
+        for (const kind of kinds)
+          expect(seen.get(kind), `${where}: the ${kind}'s ring`).toEqual({
+            style: 'solid',
+            offset: '0px',
+          });
+        // The bar is one Tab stop: Tab from the current view leaves its tabs.
+        await current.focus();
+        await page.keyboard.press('Tab');
+        expect((await barStop(page))?.kind ?? 'out', `${where}: Tab leaves the tabs`).not.toMatch(
+          /^(tab|options|more|add)$/,
+        );
+        // A view's menu from the keyboard: its items take the ring 2px inward, Escape gives the focus back.
+        await current.focus();
+        await page.keyboard.press('Shift+F10');
+        const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible();
+        await page.keyboard.press('ArrowDown');
+        const item = await page.evaluate(() => {
+          const element = document.activeElement;
+          if (!(element instanceof HTMLElement)) return null;
+          const style = getComputedStyle(element);
+          return { style: style.outlineStyle, offset: style.outlineOffset };
+        });
+        expect(item, `${where}: a menu item's ring`).toEqual({ style: 'solid', offset: '-2px' });
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        expect(await barStop(page), `${where}: back in the bar`).not.toBeNull();
+        // Then the whole page, Tab by Tab: no box cuts a ring.
+        await page.evaluate(() => {
+          (document.activeElement as HTMLElement | null)?.blur();
+        });
+        const walked = await ringWalk(page, `views bar, ${where}`);
+        cut.push(...walked.cut);
+      }
+    expect(cut, 'every ring is drawn whole').toEqual([]);
+  });
+
+  test('labels first: what does not fit goes to N more, the current view stays, and no tab is cut, at 1440 and 1280, in English and Turkish', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(120_000);
+    const name = uniqueName('Sığma deposu');
+    const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+    const made = await makeProject(api('dogancan'), workspace, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const views = await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 13);
+    const last = views.at(-1);
+    if (last === undefined) throw new Error('no view was made');
+    await signIn();
+    for (const language of ['en', 'tr'] as const)
+      for (const width of [1440, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`${made.path}?view=${last.id}&sort=title`);
+        await page.evaluate((chosen) => {
+          localStorage.setItem('purlay.locale', chosen);
+        }, language);
+        await page.reload();
+        await projectReady(page, name);
+        const fit = await page.evaluate(() => {
+          const bar = document.querySelector('[data-view-bar]');
+          if (bar === null) return null;
+          const edge = bar.getBoundingClientRect();
+          const tabs = [...bar.querySelectorAll<HTMLElement>('a[data-tab]')].filter(
+            (tab) => !tab.hidden,
+          );
+          return {
+            current: tabs.some((tab) => tab.getAttribute('aria-current') === 'page'),
+            cut: tabs.filter((tab) => {
+              const box = tab.getBoundingClientRect();
+              return box.left < edge.left - 0.5 || box.right > edge.right + 0.5 || box.width === 0;
+            }).length,
+            shown: tabs.length,
+            more: bar.querySelector(':scope > button[aria-haspopup="menu"]') !== null,
+          };
+        });
+        const where = `${language}, ${String(width)}`;
+        expect(fit, where).toMatchObject({ current: true, cut: 0, more: true });
+        expect(
+          fit?.shown,
+          `${where}: List, Board and the current view at least`,
+        ).toBeGreaterThanOrEqual(3);
+      }
   });
 });

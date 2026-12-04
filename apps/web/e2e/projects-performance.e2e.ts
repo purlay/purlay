@@ -36,7 +36,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CDPSession, Page } from '@playwright/test';
 import { expect, test, type Newcomer } from './fixtures';
-import { chooseView, snapshotOf } from './projects-world';
+import { chooseView, makeProject, populate, saveViews, snapshotOf } from './projects-world';
 import { isNarrow, onEngine, type ApiClient } from './support';
 
 const ITEMS = 5_000;
@@ -507,6 +507,54 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         'status change: the frame that carries it',
       );
       underTheLine(numbers.panel.toFrame.p95, PANEL_MS, 'the panel again: its first frame');
+    });
+
+    test(`a view change at ${String(profile.cpu)}× CPU: thirteen saved views, the line sliding and the content moving (views spec §8)`, async ({
+      newcomer,
+    }, info) => {
+      test.setTimeout(180_000);
+      const person = await newcomer('views');
+      const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+        name: 'Görünümler',
+        slug: `gorunum-${crypto.randomUUID().slice(0, 8)}`,
+      });
+      const made = await makeProject(person.api, workspace, 'Depo açılışı — İzmir', {
+        leadId: person.userId,
+      });
+      await populate(person.api, workspace.id, made, person.userId);
+      const saved = await saveViews(person.api, workspace.id, made.detail.id, 13);
+      const page = await person.page();
+      const cdp = await page.context().newCDPSession(page);
+      await page.goto(made.path);
+      const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
+      await expect(bar.getByRole('link', { name: 'List', exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      // Every chunk the changes need is fetched first: the gate is the change, not the network.
+      for (const name of ['Board', 'List'])
+        await bar.getByRole('link', { name, exact: true }).click();
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      await slowed(cdp, profile.cpu);
+      // List, Board and the saved views the bar shows, in turn: sixteen changes, each given time to finish moving.
+      const shown = await bar
+        .locator('a[data-tab]:not([hidden])')
+        .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('data-tab') ?? ''));
+      const order = [...shown, ...shown, ...shown, ...shown].slice(0, 16);
+      const changed = await framesWhile(page, async () => {
+        for (const id of order) {
+          await bar.locator(`a[data-tab="${id}"]`).click();
+          await page.waitForTimeout(400);
+        }
+      });
+      await slowed(cdp, 1);
+      const numbers = {
+        cpuSlowdown: profile.cpu,
+        savedViews: saved.length,
+        changes: order.length,
+        viewChange: framesOf(changed.frames, changed.long),
+      };
+      say(`projects-view-change-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      framesUnderTheLine(numbers.viewChange, profile, 'view change');
     });
 
     test(`the Board at ${String(profile.cpu)}× CPU: the first switch, the views switched, a column of thousands scrolled, cards dragged`, async ({

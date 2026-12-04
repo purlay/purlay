@@ -299,6 +299,7 @@
   --container-tip: var(--size-tip);
   --height-view-tab: var(--size-view-tab);
   --container-view-label: var(--size-view-label);
+  --container-view-form: var(--size-view-form);
   --container-view-hint: var(--size-view-hint);
   --height-board-window: var(--size-board-window);
   --container-list-status: var(--size-list-status);

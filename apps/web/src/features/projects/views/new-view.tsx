@@ -86,7 +86,7 @@ export const NewView = ({
         collisionPadding={16}
         aria-labelledby={ids.title}
         onEscapeKeyDown={onClose}
-        className="work-type work-surface z-popover w-dialog-small rounded-2xl bg-table-surface p-4 text-ink shadow-float-edge data-[state=open]:animate-pop-in"
+        className="work-type work-surface z-popover w-view-form-fit rounded-2xl bg-table-surface p-4 text-ink shadow-float-edge data-[state=open]:animate-pop-in"
       >
         <form
           noValidate

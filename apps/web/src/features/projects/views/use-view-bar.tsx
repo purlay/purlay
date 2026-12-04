@@ -23,6 +23,7 @@ import { systemClock } from '../../../system-clock';
 import { useSession } from '../../session/session';
 import { useDescribeWorkFailure } from '../projects-api';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
+import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
 import { VIEW_PARAM } from './item-views';
 import { NewView, type NewViewAsk } from './new-view';
@@ -302,6 +303,11 @@ export const useViewBar = ({
     [t, views, user.id],
   );
 
+  const viewOf = useCallback(
+    (id: string): BarView | undefined => views.find((view) => view.id === id),
+    [views],
+  );
+
   const create = useCallback(
     async (ask: NewViewAsk): Promise<string | null> => {
       const id = messageId(systemClock.now());
@@ -355,11 +361,6 @@ export const useViewBar = ({
     go(CLEARED_STATE, true);
   }, [current, writes, state, failed, show, t, go]);
 
-  const viewOf = useCallback(
-    (id: string): BarView | undefined => views.find((view) => view.id === id),
-    [views],
-  );
-
   const finishRename = useCallback(
     (id: string, name: string | null): void => {
       setRenaming(null);
@@ -370,28 +371,39 @@ export const useViewBar = ({
     [viewOf, writes, failed],
   );
 
+  /** A personal copy, put in rename: of a saved view by the server, of a standard view as a new plain view of its kind. */
   const duplicate = useCallback(
-    async (view: BarView): Promise<void> => {
+    async (id: string): Promise<void> => {
+      const view = viewOf(id);
+      const from = view?.name ?? nameOf(t, views, id);
       const mine = views.filter((each) => each.visibility === 'personal').map((each) => each.name);
       const name = freeName(
         (n) =>
           n === 1
-            ? t('projects.views.copyName', { name: view.name })
-            : t('projects.views.copyNameN', { name: view.name, n }),
+            ? t('projects.views.copyName', { name: from })
+            : t('projects.views.copyNameN', { name: from, n }),
         mine,
       );
-      const id = messageId(systemClock.now());
+      const made = messageId(systemClock.now());
       try {
-        await writes.duplicate(view.id, { id, name });
+        if (view !== undefined) await writes.duplicate(view.id, { id: made, name });
+        else if (isStandardId(id))
+          await writes.create({
+            id: made,
+            name,
+            kind: id,
+            visibility: 'personal',
+            definition: { v: 1 },
+          });
       } catch (failure) {
         failed(failure);
         return;
       }
-      onLeave(currentId, id, orderRef.current);
-      navigate(hrefOf(id));
-      setRenaming(id);
+      onLeave(currentId, made, orderRef.current);
+      navigate(hrefOf(made));
+      setRenaming(made);
     },
-    [views, t, writes, failed, onLeave, currentId, navigate, hrefOf],
+    [viewOf, views, t, writes, failed, onLeave, currentId, navigate, hrefOf],
   );
 
   const setDefault = useCallback(
@@ -551,8 +563,10 @@ export const useViewBar = ({
       const forProject = mayDefaultForProject(view ?? (isStandardId(id) ? id : 'list'), rights);
       return (
         <>
-          <MenuOwner words={owner} shared={view?.visibility === 'shared'} />
-          <WorkMenuSeparator />
+          <MenuOwner
+            words={owner}
+            glyph={view === undefined ? 'layers' : view.visibility === 'shared' ? 'people' : 'lock'}
+          />
           {changeable ? (
             <WorkMenuItem
               glyph="edit"
@@ -564,8 +578,8 @@ export const useViewBar = ({
               {t('projects.views.rename')}
             </WorkMenuItem>
           ) : null}
-          {view !== undefined && rights.write ? (
-            <WorkMenuItem glyph="copy" onSelect={() => void duplicate(view)}>
+          {rights.write ? (
+            <WorkMenuItem glyph="copy" onSelect={() => void duplicate(id)}>
               {t('projects.views.duplicate')}
             </WorkMenuItem>
           ) : null}
@@ -586,6 +600,7 @@ export const useViewBar = ({
               <WorkMenuSeparator />
               <WorkMenuChoice
                 toggle
+                mark={<WorkGlyph name="home" className="text-ink-tertiary" />}
                 checked={isChoice(mine)}
                 onSelect={() => {
                   setDefault('me', id, !isChoice(mine));
@@ -596,6 +611,7 @@ export const useViewBar = ({
               {forProject ? (
                 <WorkMenuChoice
                   toggle
+                  mark={<WorkGlyph name="flag" className="text-ink-tertiary" />}
                   checked={isChoice(projects)}
                   onSelect={() => {
                     setDefault('project', id, !isChoice(projects));
@@ -606,10 +622,9 @@ export const useViewBar = ({
               ) : null}
             </>
           ) : null}
-          {view !== undefined && (mayShare(view, rights) || movable) ? <WorkMenuSeparator /> : null}
           {view !== undefined && mayShare(view, rights) ? (
             <WorkMenuItem
-              glyph={view.visibility === 'personal' ? 'people' : 'eye'}
+              glyph={view.visibility === 'personal' ? 'people' : 'lock'}
               onSelect={() => {
                 share(view);
               }}
@@ -621,8 +636,9 @@ export const useViewBar = ({
           ) : null}
           {movable ? (
             <>
+              <WorkMenuSeparator />
               <WorkMenuItem
-                glyph="chevron-left"
+                glyph="arrow-left"
                 disabled={at === 0}
                 onSelect={() => {
                   move(view, -1);
@@ -631,7 +647,7 @@ export const useViewBar = ({
                 {t('projects.views.moveLeft')}
               </WorkMenuItem>
               <WorkMenuItem
-                glyph="chevron-right"
+                glyph="arrow-right"
                 disabled={at === ids.length - 1}
                 onSelect={() => {
                   move(view, 1);

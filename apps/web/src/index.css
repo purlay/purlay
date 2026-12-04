@@ -926,6 +926,11 @@
   border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 
+/* The New view form: its own width, and on a phone the window's less 16px a side (views spec §4). */
+@utility w-view-form-fit {
+  width: min(var(--size-view-form), calc(100vw - 2 * var(--space-4)));
+}
+
 /* The views bar's selection line, which forced colours would otherwise leave as the page's own. */
 @utility view-line {
   @media (forced-colors: active) {

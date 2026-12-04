@@ -174,6 +174,15 @@ const GLYPHS = {
     <path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l1 12.5A1.5 1.5 0 0 0 9 21h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
   ),
   'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
+  'arrow-left': <path d="M19 12H5M11 6l-6 6 6 6" />,
+  // A view's menu (views v1): a standard view, a person's default.
+  layers: (
+    <>
+      <path d="m12 4 8 4-8 4-8-4 8-4Z" />
+      <path d="m4 12 8 4 8-4M4 16l8 4 8-4" />
+    </>
+  ),
+  home: <path d="M4 11 12 4.5l8 6.5v8a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-8Z" />,
   hash: <path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16" />,
   signal: <path d="M6 19v-4M12 19V10M18 19V5" />,
   grip: (

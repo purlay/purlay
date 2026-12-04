@@ -1165,7 +1165,7 @@ const WorkScreen = ({
           <ChangedCluster
             changes={views.changes}
             tight={false}
-            className="mt-2 ml-0 phone:hidden"
+            className="mt-2 mb-0 ml-0 self-start phone:hidden"
           />
         )}
         {noProject || work === null || allItems === undefined || allItems.length === 0 ? null : (

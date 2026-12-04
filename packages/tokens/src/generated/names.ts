@@ -350,6 +350,7 @@ export const sizeTokens = [
   'size-tip',
   'size-view-tab',
   'size-view-label',
+  'size-view-form',
   'size-view-hint',
   'size-phone',
   'size-laptop',

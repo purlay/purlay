@@ -674,13 +674,13 @@ const TabMenu = ({
 /** The line at the head of a view's menu that says whose it is. */
 export const MenuOwner = ({
   words,
-  shared,
+  glyph,
 }: {
   readonly words: string;
-  readonly shared: boolean;
+  readonly glyph: WorkGlyphName;
 }): React.JSX.Element => (
   <p className="flex max-w-tip items-start gap-2 px-2-5 pt-2 pb-1-5 text-pill-small text-ink-tertiary">
-    <WorkGlyph name={shared ? 'people' : 'eye'} size="sm" className="mt-px shrink-0" />
+    <WorkGlyph name={glyph} size="sm" className="mt-px shrink-0" />
     {words}
   </p>
 );

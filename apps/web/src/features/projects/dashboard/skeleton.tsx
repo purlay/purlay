@@ -36,7 +36,7 @@ export const DashboardLoading = (): React.JSX.Element => (
 export const DashboardSkeleton = (): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <div data-d="dgrid" aria-busy="true" aria-label={t('projects.dashboard.loading')}>
+    <div data-d="dgrid" role="status" aria-busy="true" aria-label={t('projects.dashboard.loading')}>
       <div data-d="w sk-w hero">
         <div data-d="w-h">
           <Line width="22%" />

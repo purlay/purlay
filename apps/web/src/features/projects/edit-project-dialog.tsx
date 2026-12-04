@@ -23,6 +23,8 @@ import { useWorkspace } from '../shell/workspace';
 import { LeadPicker, nameReason } from './new-project-dialog';
 import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
 import { WorkDialog } from './parts/work-dialog';
+import { ActionButton, saveLabels } from './parts/action-button';
+import { useActionCycle } from './parts/action-cycle';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
@@ -275,7 +277,7 @@ const EditProjectDialog = ({
   const [lead, setLead] = useState(project.leadId ?? '');
   const [start, setStart] = useState(project.startsOn ?? '');
   const [due, setDue] = useState(project.dueOn ?? '');
-  const [busy, setBusy] = useState(false);
+  const cycle = useActionCycle();
   const [refused, setRefused] = useState<string | null>(null);
   const mayLead = role === 'owner' || role === 'admin' || project.leadId === user.id;
   const nameSaid = nameReason(t, name, true);
@@ -317,16 +319,12 @@ const EditProjectDialog = ({
     };
 
   const listSaves = useRef(new Map<string, () => Promise<boolean>>());
+  /** Saves the lists and the project; settles once the server has answered, for Save to show. Each refusal is said where it was. */
   const save = async (): Promise<void> => {
-    if (busy || nameSaid !== null) return;
-    setBusy(true);
     setRefused(null);
     // A list changed and not saved on its own is saved first; one refused keeps the dialog open with its reason.
     for (const saveList of [...listSaves.current.values()]) {
-      if (!(await saveList())) {
-        setBusy(false);
-        return;
-      }
+      if (!(await saveList())) throw new Error('a list was refused');
     }
     await api
       .updateProject(workspace.id, project.id, {
@@ -344,7 +342,7 @@ const EditProjectDialog = ({
       })
       .catch((failure: unknown) => {
         setRefused(`${t('projects.edit.failed')} ${describe(failure)}`);
-        setBusy(false);
+        throw failure;
       });
   };
 
@@ -359,16 +357,14 @@ const EditProjectDialog = ({
           <WorkButton height="primary" onClick={onClose}>
             {t('common.cancel')}
           </WorkButton>
-          <WorkButton
-            tier="primary"
-            aria-busy={busy || undefined}
-            disabled={busy || nameSaid !== null}
-            onClick={() => {
-              void save();
-            }}
+          <ActionButton
+            cycle={cycle}
+            disabled={nameSaid !== null}
+            labels={saveLabels(t)}
+            work={save}
           >
             {t('projects.edit.save')}
-          </WorkButton>
+          </ActionButton>
         </>
       }
     >

@@ -29,6 +29,8 @@ import { useWorkspace } from '../shell/workspace';
 import { Face } from './parts/face';
 import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
 import { WorkDialog } from './parts/work-dialog';
+import { ActionButton, createLabels } from './parts/action-button';
+import { useActionCycle } from './parts/action-cycle';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
@@ -276,7 +278,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const [start, setStart] = useState(today);
   const [due, setDue] = useState(() => monthsAfter(today, FIRST_DUE_MONTHS));
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const cycle = useActionCycle();
   const [refused, setRefused] = useState<{ field: FieldName | null; words: string } | null>(null);
   // The keys the workspace's projects hold, archived ones too: the suggestion is the one the server would make (G0 minor 6).
   const takenKeys = useProjectOverview().data?.takenKeys;
@@ -305,12 +307,10 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         );
   const lastLate = lateStages.at(-1);
 
-  const create = (): void => {
-    setTried(true);
-    if (busy || !ready) return;
-    setBusy(true);
+  /** Asks the server for the project; settles once it has answered, for Create project to show. A refusal is said by its field. */
+  const make = (): Promise<void> => {
     setRefused(null);
-    api
+    return api
       .createProject(workspace.id, {
         templateId: template,
         name: name.trim(),
@@ -358,8 +358,14 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
               ? keyRefusal(t, failure.fields['key'] ?? '')
               : describe(failure),
         });
-        setBusy(false);
+        throw failure;
       });
+  };
+
+  const create = (): void => {
+    setTried(true);
+    // A second Create project while the first is on its way is ignored (the cycle's), so the project is made once.
+    if (ready) cycle.press(make);
   };
 
   return (
@@ -374,14 +380,9 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           <WorkButton height="primary" onClick={onClose}>
             {t('common.cancel')}
           </WorkButton>
-          <WorkButton
-            tier="primary"
-            disabled={!ready || busy}
-            aria-busy={busy || undefined}
-            onClick={create}
-          >
+          <ActionButton cycle={cycle} disabled={!ready} labels={createLabels(t)} work={make}>
             {t('projects.newProject.create')}
-          </WorkButton>
+          </ActionButton>
         </>
       }
     >

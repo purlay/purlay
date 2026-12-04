@@ -9,6 +9,8 @@ import { SAVED_VIEW_NAME_MAX, type ProjectViewKind, type SavedViewVisibility } f
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Checkbox } from '../../../ui/checkbox';
 import { cn } from '../../../ui/cn';
+import { ActionButton, createLabels } from '../parts/action-button';
+import { useActionCycle } from '../parts/action-cycle';
 import { WorkButton } from '../parts/work-button';
 import { FieldError, WorkInput } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -62,19 +64,24 @@ export const NewView = ({
   const [visibility, setVisibility] = useState<SavedViewVisibility>('personal');
   const [fromCurrent, setFromCurrent] = useState(modified || mode === 'save');
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const cycle = useActionCycle();
 
-  const submit = async (): Promise<void> => {
-    if (busy) return;
+  /** Asks for the view; settles once answered, for Create view to show. A refusal is said under the name. */
+  const create = async (): Promise<void> => {
+    const refused = await onCreate({ name: name.trim(), kind, visibility, fromCurrent });
+    if (refused === null) return;
+    setRefusal(refused);
+    throw new Error(refused);
+  };
+
+  const submit = (): void => {
     const why = problem(name, visibility);
     if (why !== null) {
       setRefusal(why);
       return;
     }
-    setBusy(true);
-    const refused = await onCreate({ name: name.trim(), kind, visibility, fromCurrent });
-    setBusy(false);
-    if (refused !== null) setRefusal(refused);
+    // A second press while the first is on its way is ignored (the cycle's), so the view is made once.
+    cycle.press(create);
   };
 
   return (
@@ -92,7 +99,7 @@ export const NewView = ({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            void submit();
+            submit();
           }}
         >
           <h2 id={ids.title} className="text-counter font-semibold">
@@ -202,9 +209,9 @@ export const NewView = ({
             <WorkButton height="primary" onClick={onClose}>
               {t('common.cancel')}
             </WorkButton>
-            <WorkButton tier="primary" type="submit" disabled={busy}>
+            <ActionButton type="submit" cycle={cycle} labels={createLabels(t)}>
               {t('projects.views.create')}
-            </WorkButton>
+            </ActionButton>
           </div>
         </form>
       </Popover.Content>

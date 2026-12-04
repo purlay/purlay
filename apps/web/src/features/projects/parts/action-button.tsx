@@ -8,6 +8,7 @@
  * Openers (New item, New project) are plain buttons: they answer at once, so they only sink as they are pressed.
  */
 import { forwardRef } from 'react';
+import type { Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import type { ActionCycle } from './action-cycle';
@@ -39,6 +40,22 @@ export interface ActionButtonProps extends Omit<
   /** Its words at rest, and always its name. */
   readonly children: string;
 }
+
+/** A Create's words through its cycle. */
+export const createLabels = (t: Translate): ActionLabels => ({
+  pending: t('projects.action.creating'),
+  done: t('projects.action.created'),
+  retry: t('projects.action.retry'),
+  failed: t('projects.action.notCreated'),
+});
+
+/** A Save's words through its cycle. */
+export const saveLabels = (t: Translate): ActionLabels => ({
+  pending: t('projects.action.saving'),
+  done: t('projects.action.saved'),
+  retry: t('projects.action.retry'),
+  failed: t('projects.action.notSaved'),
+});
 
 /** Marks the face that shows (`stacked-faces`, `index.css`). */
 export const on = (shown: boolean): { readonly 'data-on'?: '' } => (shown ? { 'data-on': '' } : {});

@@ -17,6 +17,7 @@ import { ApiError } from '../../data/errors';
 import type { Api } from '../../data/api';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { monthsAfter } from './new-project-dialog';
@@ -34,7 +35,7 @@ const settle = async (): Promise<void> => {
 
 const open = async (
   asked: CreateProjectRequest[] = [],
-  refusal: Error | ProjectDetail = new Error('stop here'),
+  refusal: Error | ProjectDetail | Promise<ProjectDetail> = new Error('stop here'),
   locale: 'en' | 'tr' = 'en',
   guest = false,
   takenKeys: readonly string[] = [],
@@ -64,6 +65,7 @@ const open = async (
     projects: () => Promise.resolve({ data: [], nextCursor: null }),
     createProject: (_workspace, input) => {
       asked.push(input);
+      if (refusal instanceof Promise) return refusal;
       return refusal instanceof Error ? Promise.reject(refusal) : Promise.resolve(refusal);
     },
   });
@@ -76,6 +78,33 @@ const dialogOf = (view: Awaited<ReturnType<typeof open>>): HTMLElement =>
   view.getByRole('dialog', { name: 'New project' });
 
 describe('the New project dialog', () => {
+  test('Create project shows it is working without dropping the focus, and a second press asks once (buttons v1)', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked, new Promise<ProjectDetail>(() => undefined));
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    const create = dialog.getByRole('button', { name: 'Create project' });
+    await person().click(create);
+    await person().click(create);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(create.getAttribute('aria-busy')).toBe('true');
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    expect(create.hasAttribute('disabled')).toBe(false);
+    expectFocusOn(create);
+  });
+
+  test('a refused Create project says Try again on itself and, politely, that nothing was made', async () => {
+    const view = await open([], new Error('stop here'));
+    const dialog = within(dialogOf(view));
+    await person().type(dialog.getByLabelText('Name'), 'Ofis taşıma');
+    const create = dialog.getByRole('button', { name: 'Create project' });
+    await person().click(create);
+    await settle();
+    expect(create.dataset['phase']).toBe('failed');
+    expect(dialog.getByText('Not created. Try again.')).toBeDefined();
+  });
+
   test('a guest, who only reads projects, is offered no New project and told why at its address', async () => {
     const view = await open([], new Error('stop here'), 'en', true);
     const dialog = within(dialogOf(view));

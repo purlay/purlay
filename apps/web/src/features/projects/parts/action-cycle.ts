@@ -25,7 +25,7 @@ export const ACTION_TIMING = {
  * - `waiting`: pressed, the answer not yet in, still inside the grace: drawn at rest, but a second press is ignored.
  * - `pending`: the waiting look (a turning ring and "Adding…").
  */
-export type ActionPhase = 'idle' | 'waiting' | 'pending' | 'done' | 'failed';
+type ActionPhase = 'idle' | 'waiting' | 'pending' | 'done' | 'failed';
 type Outcome = 'done' | 'failed';
 
 export interface CycleState {

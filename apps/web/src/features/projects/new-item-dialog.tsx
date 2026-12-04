@@ -21,6 +21,8 @@ import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { useCreateItem, useNewTitle } from './item-change';
 import { useProjectOverview } from './overview-query';
+import { ActionButton, createLabels } from './parts/action-button';
+import { useActionCycle } from './parts/action-cycle';
 import { InWorkDialog, WorkButton } from './parts/work-button';
 import { workDialogOverlayClasses } from './parts/work-dialog';
 import { FieldError, compactFieldClasses } from './parts/work-field';
@@ -88,8 +90,7 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
   const [projectId, setProjectId] = useState(begun?.projectId ?? NO_PROJECT);
   const projectRead = useProject(projectId);
   const project = projectRead.data;
-  // Where a chosen project's work goes is read before it is made: a second Create meanwhile would make it twice.
-  const [placing, setPlacing] = useState(false);
+  const cycle = useActionCycle();
   const rights = useWorkRights(project);
   const types = project === undefined ? [] : typesToAdd(project, rights);
   const [chosenType, setChosenType] = useState<string | null>(begun?.typeId ?? null);
@@ -122,18 +123,14 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
     onClose();
   };
 
-  const submit = async (keepOpen: boolean): Promise<void> => {
-    if (!ready) return;
-    // A title that may not be sent is said under the field, and nothing is asked of the server.
-    if (titleProblem(title.title) !== null) {
-      title.take();
-      return;
-    }
+  /**
+   * Makes the item: where its work goes in a project is read first, then it is sent. Settles when the server has answered, made
+   * or refused (each said in a toast as before), for Create to show.
+   */
+  const make = async (keepOpen: boolean): Promise<void> => {
     const chosen = projectId === NO_PROJECT ? undefined : project;
-    if (placing) return;
     let parentId: string | undefined;
     if (chosen !== undefined) {
-      setPlacing(true);
       try {
         parentId = await placeIn(chosen);
       } catch (failure: unknown) {
@@ -142,49 +139,70 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
           message: `${t('projects.items.new.failed')} ${describe(failure)}`,
           ...requestDetail(t, failure),
         });
-        return;
-      } finally {
-        setPlacing(false);
+        throw failure;
       }
     }
-    create(
-      (asked): CreateWorkItemRequest =>
-        chosen === undefined || type === undefined
-          ? { title: asked }
-          : {
-              title: asked,
-              projectId: chosen.id,
-              typeId: type.id,
-              ...(parentId === undefined ? {} : { parentId }),
-            },
-      {
-        failed: (failure) => ({
-          tone: 'error',
-          message: `${t('projects.items.new.failed')} ${describe(failure)}`,
-          ...requestDetail(t, failure),
-        }),
-        made: async (item) => {
-          // Closed once it is made: a refusal gives the title back to the field, which is still there. Made, it is no draft.
-          drafts.delete(draftKey);
-          if (!keepOpen) onClose();
-          await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-          show({
-            glyph: 'check',
-            message:
-              chosen === undefined
-                ? t('projects.newItem.addedNoProject', { title: item.title })
-                : item.number === null
-                  ? t('projects.work.addedTitled', { title: item.title })
-                  : t('projects.work.added', { key: itemKeyOf(chosen.key, item.number) }),
-            actionLabel: t('projects.newProject.open'),
-            onAction: (): void => {
-              navigate(href('workItem', { slug: workspace.slug, itemId: item.id }));
-            },
-          });
+    await new Promise<void>((resolve, reject) => {
+      // Set inside `create` as it sends: an object, as the type checker cannot see a callback write a plain local.
+      const sent = { asked: false };
+      create(
+        (title): CreateWorkItemRequest => {
+          sent.asked = true;
+          return chosen === undefined || type === undefined
+            ? { title }
+            : {
+                title,
+                projectId: chosen.id,
+                typeId: type.id,
+                ...(parentId === undefined ? {} : { parentId }),
+              };
         },
-      },
-    );
+        {
+          failed: (failure) => {
+            reject(failure instanceof Error ? failure : new Error('refused'));
+            return {
+              tone: 'error',
+              message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+              ...requestDetail(t, failure),
+            };
+          },
+          made: async (item) => {
+            resolve();
+            // Closed once it is made: a refusal gives the title back to the field, which is still there. Made, it is no draft.
+            drafts.delete(draftKey);
+            if (!keepOpen) onClose();
+            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+            show({
+              glyph: 'check',
+              message:
+                chosen === undefined
+                  ? t('projects.newItem.addedNoProject', { title: item.title })
+                  : item.number === null
+                    ? t('projects.work.addedTitled', { title: item.title })
+                    : t('projects.work.added', { key: itemKeyOf(chosen.key, item.number) }),
+              actionLabel: t('projects.newProject.open'),
+              onAction: (): void => {
+                navigate(href('workItem', { slug: workspace.slug, itemId: item.id }));
+              },
+            });
+          },
+        },
+      );
+      // The title was emptied while the project's stage was read: its reason is said under the field and nothing was sent.
+      if (!sent.asked) reject(new Error('no title'));
+    });
     if (keepOpen) input.current?.focus();
+  };
+
+  const submit = (keepOpen: boolean): void => {
+    if (!ready) return;
+    // A title that may not be sent is said under the field, and nothing is asked of the server.
+    if (titleProblem(title.title) !== null) {
+      title.take();
+      return;
+    }
+    // A second Create while the first is on its way is ignored: it would make the item twice.
+    cycle.press(() => make(keepOpen));
   };
 
   return (
@@ -214,13 +232,13 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
                 className="contents"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void submit(false);
+                  submit(false);
                 }}
                 onKeyDown={(event) => {
                   // ⌘/Ctrl Enter creates and keeps the dialog open for the next one.
                   if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
                   event.preventDefault();
-                  void submit(true);
+                  submit(true);
                 }}
               >
                 <RadixDialog.Title className="m-0 text-title text-ink">
@@ -357,14 +375,14 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
                   <RadixDialog.Close asChild>
                     <WorkButton tier="ghost">{t('common.cancel')}</WorkButton>
                   </RadixDialog.Close>
-                  <WorkButton
+                  <ActionButton
                     type="submit"
-                    tier="primary"
-                    disabled={!ready || placing}
-                    aria-busy={placing}
+                    cycle={cycle}
+                    disabled={!ready}
+                    labels={createLabels(t)}
                   >
                     {t('projects.newItem.create')}
-                  </WorkButton>
+                  </ActionButton>
                 </div>
               </form>
             </RadixDialog.Content>

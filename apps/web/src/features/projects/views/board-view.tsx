@@ -312,6 +312,9 @@ const Column = ({
   const cardRow = compact ? '--size-card-row-compact' : '--size-card-row';
   const rowHeight = useRowHeight(cardRow, cardRow);
   const [adding, setAdding] = useState(false);
+  // Add item here was chosen: the field opens once the menu has gone, in place of the menu's return of focus to its button,
+  // which at the end of the menu's exit motion took the focus from the new field, and its leaving empty closed it (r3 M1).
+  const addNext = useRef(false);
   const look = lookOf(work, status.id);
   const label = t('projects.board.column', { status: status.name, count: cards.length });
   const over = drag !== null && drag.over === status.id && drag.from !== status.id;
@@ -331,7 +334,8 @@ const Column = ({
       data-board-column={status.id}
       className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col rounded-xl max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
     >
-      <header className="flex h-10 items-center gap-2 pr-1 pl-0-5">
+      {/* On a phone its buttons are 44 to the touch: 48 tall, so their 2px ring is whole inside the board's scroller (r3 M12). */}
+      <header className="flex h-10 items-center gap-2 pr-1 pl-0-5 max-phone:h-12">
         <span className={pillLook(look.hue, 'md')}>
           <StatusGlyph shape={look.shape} />
           {status.name}
@@ -354,6 +358,12 @@ const Column = ({
             <WorkMenu
               align="end"
               label={t('projects.board.columnMenu', { status: status.name })}
+              onCloseAutoFocus={(event) => {
+                if (!addNext.current) return;
+                addNext.current = false;
+                event.preventDefault();
+                setAdding(true);
+              }}
               trigger={
                 <WorkIconButton
                   glyph="more"
@@ -365,11 +375,7 @@ const Column = ({
               <WorkMenuItem
                 glyph="plus"
                 onSelect={() => {
-                  // Opened once the menu has gone, so the menu's return of focus does not take it from the new field, whose
-                  // leaving empty would close it again.
-                  window.setTimeout(() => {
-                    setAdding(true);
-                  }, 0);
+                  addNext.current = true;
                 }}
               >
                 {t('projects.board.addHere')}

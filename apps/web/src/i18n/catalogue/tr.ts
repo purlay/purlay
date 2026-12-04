@@ -4921,6 +4921,8 @@ export const tr = {
   'channelGroups.save': 'Grubu kaydet',
   'channelGroups.section': 'Kanal grubu: {name}',
   'projects.newItem.addedNoProject': '“{title}” Projesiz’e eklendi',
+  'projects.items.title.lines':
+    'Bu {count} satır; bir başlık tek satırdır. Satırları tek tek yapıştırın.',
   ...dashboardTr,
   ...dashboardExportTr,
 } as const satisfies Catalogue;

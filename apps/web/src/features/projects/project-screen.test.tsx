@@ -273,6 +273,45 @@ describe('the List', () => {
     await leave(board);
   });
 
+  test('a list of lines pasted into an add line makes no item: the field keeps what it had and says to paste one line (r5 Coord 1)', async () => {
+    const pasted =
+      'Deneme sevkiyatı 1\nDeneme sevkiyatı 2\r\n\nWMS stok sayımı\nRaf etiketleri\nSayım raporu\n';
+    const refuses = async (world: World, field: HTMLElement): Promise<void> => {
+      await person().click(field);
+      await person().paste(pasted);
+      await settle();
+      const alert = await world.view.findByRole('alert');
+      expect(alert.textContent).toBe(
+        'That’s 5 lines, and a title is one. Paste the lines one at a time.',
+      );
+      expect((field as HTMLInputElement).value).toBe('');
+      expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+      await person().type(field, '{Enter}');
+      await settle();
+      expect(world.created).toEqual([]);
+      // One line pasted, with its line break, is a title: the field takes it as it would.
+      const getData = (): string => 'Sayım raporu\n';
+      expect(fireEvent.paste(field, { clipboardData: { getData } })).toBe(true);
+      // Typing lets the reason go.
+      await person().type(field, 'Sayım raporu');
+      await settle();
+      expect(world.view.queryByRole('alert')).toBeNull();
+    };
+    const list = await open();
+    await person().click(within(list.main()).getByRole('button', { name: 'Add item to Plan' }));
+    await settle();
+    await refuses(list, within(list.main()).getByPlaceholderText('Item title, then Enter'));
+    await leave(list);
+
+    const board = await open({ path: '?view=board' });
+    await person().click(
+      must(within(board.main()).getAllByRole('button', { name: 'Add item' })[0]),
+    );
+    await settle();
+    await refuses(board, within(board.main()).getByRole('textbox', { name: 'New item title' }));
+    await leave(board);
+  });
+
   test('a row’s status menu moves it, by a click or its number key', async () => {
     const world = await open();
     const row = rowOf(world, 'Raf montajı');

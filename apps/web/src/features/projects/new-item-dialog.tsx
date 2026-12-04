@@ -243,6 +243,7 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
                     onChange={(event) => {
                       title.change(event.target.value);
                     }}
+                    onPaste={title.paste}
                     className={compactFieldClasses}
                   />
                   {title.reason === null ? null : (

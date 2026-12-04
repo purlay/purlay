@@ -208,6 +208,7 @@ export const SubItems = ({
                 onChange={(event) => {
                   title.change(event.target.value);
                 }}
+                onPaste={title.paste}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
                     event.stopPropagation();

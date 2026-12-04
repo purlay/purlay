@@ -2,7 +2,7 @@
  * What every place that changes a work item shares (D-364): asking and reading the list again either way, the server's
  * refusal said where it belongs, and the reason a title would be refused, said before anything is sent.
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type ClipboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WORK_ITEM_TITLE_MAX, type CreateWorkItemRequest, type WorkItem } from '@purlay/types';
 import { isApiError } from '../../data/errors';
@@ -127,7 +127,16 @@ export interface NewTitle {
   readonly take: () => string | null;
   /** A title the server refused, put back only into an empty field: what was typed since is never overwritten. */
   readonly giveBack: (asked: string) => void;
+  /** The field's paste: a text of more than one line is refused and said, the field kept as it was (`linesIn`). */
+  readonly paste: (event: ClipboardEvent<HTMLInputElement>) => void;
 }
+
+/**
+ * The lines of a pasted text that hold something. A one-line field would run them together into one title (r5 Coord 1); more
+ * than one is refused rather than cut, and making one item per line is bulk create's (G8b).
+ */
+export const linesIn = (text: string): number =>
+  text.split(/\r\n|\r|\n/).filter((line) => line.trim() !== '').length;
 
 /**
  * An add row's title (G0a B2): what was pasted wrong is said as it stands, a title of only spaces once Enter is pressed, and an
@@ -136,23 +145,38 @@ export interface NewTitle {
 export const useNewTitle = (t: Translate, begun = ''): NewTitle => {
   const [title, setTitle] = useState(begun);
   const [tried, setTried] = useState(false);
+  // How many lines a refused paste held, said until the field changes; null when none was refused.
+  const [pastedLines, setPastedLines] = useState<number | null>(null);
   return {
     title,
-    reason: titleProblem(title) === 'empty' ? null : titleReason(t, title, tried),
+    reason:
+      pastedLines !== null
+        ? t('projects.items.title.lines', { count: pastedLines })
+        : titleProblem(title) === 'empty'
+          ? null
+          : titleReason(t, title, tried),
     change: (typed): void => {
       setTitle(typed);
       setTried(false);
+      setPastedLines(null);
     },
     clear: (): void => {
       setTitle('');
       setTried(false);
+      setPastedLines(null);
     },
     take: (): string | null => {
       setTried(true);
-      if (titleProblem(title) !== null) return null;
+      if (pastedLines !== null || titleProblem(title) !== null) return null;
       setTitle('');
       setTried(false);
       return title.trim();
+    },
+    paste: (event): void => {
+      const lines = linesIn(event.clipboardData.getData('text/plain'));
+      if (lines < 2) return;
+      event.preventDefault();
+      setPastedLines(lines);
     },
     giveBack: (asked): void => {
       setTitle((typed) => (typed === '' ? asked : typed));

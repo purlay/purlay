@@ -4984,6 +4984,8 @@ export const en = {
   'channelGroups.save': 'Save group',
   'channelGroups.section': 'Channel group: {name}',
   'projects.newItem.addedNoProject': '“{title}” added to No project',
+  'projects.items.title.lines':
+    'That’s {count} lines, and a title is one. Paste the lines one at a time.',
   ...dashboardEn,
   ...dashboardExportEn,
 } as const satisfies Record<string, Message>;

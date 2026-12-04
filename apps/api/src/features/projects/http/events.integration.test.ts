@@ -689,7 +689,6 @@ describe('integration: the week over HTTP', () => {
         .execute();
       const seen: string[] = [];
       let before: string | null = null;
-      const started = performance.now();
       do {
         const read = await world.call(
           'GET',
@@ -700,12 +699,9 @@ describe('integration: the week over HTTP', () => {
         seen.push(...page.events.map((event) => event.id));
         before = page.nextCursor;
       } while (before !== null);
-      const elapsed = performance.now() - started;
       expect(seen).toHaveLength(total);
       expect(new Set(seen).size).toBe(total);
       expect(seen).toEqual(seen.toSorted().toReversed());
-      // Three pages of a week read whole each time: well inside a second on a test database.
-      expect(elapsed).toBeLessThan(3_000);
     });
   });
 

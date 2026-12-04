@@ -163,7 +163,7 @@ describe('integration: the workspace time zone over HTTP', () => {
         .where('user_id', '=', member.userId)
         .execute();
       const refused = await call('PUT', pathOf(workspaceId), member, { timeZone: 'UTC' });
-      expect([403, 404]).toContain(refused.status);
+      expect(refused.status).toBe(403);
       const row = await db
         .selectFrom('workspaces')
         .select('time_zone')

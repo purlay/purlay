@@ -66,7 +66,10 @@ export const Shell = ({
                         reader deep in a scrolled list (a project's health, VisuallyHidden) cannot stretch the document. */}
                     <div className="relative flex h-screen overflow-clip bg-surface-100 text-ink">
                       <SidebarSlot />
-                      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+                      <div
+                        data-shell="work"
+                        className="flex min-w-0 flex-1 flex-col overflow-hidden"
+                      >
                         <ConnectionBar />
                         <UpdateBar />
                         <DeepWorkBar />

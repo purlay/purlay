@@ -12,6 +12,7 @@ import type { GlyphName } from '../components/icon';
 import type { PaletteItem } from '../features/palette/rank';
 import type { KeyLabels } from '../features/shortcuts/platform';
 import type { NamedKey, PlainKey, TitledKey } from '../i18n/types';
+import type { NavDeclaration, NavSource } from './navigation';
 
 /** A route of a module is inside a workspace, so the shell around it is `Shell` and its params carry the slug. */
 type ModuleRoutePath = `/w/:slug/${string}`;
@@ -117,12 +118,15 @@ export interface ModuleManifest {
   readonly routes: Readonly<Record<string, ModuleRoutePath>>;
   readonly rail: readonly ModuleLink[];
   /**
-   * The module's own sidebar (design §6.10), drawn between the workspace's band and the account row while a screen of the
-   * module is open, and on a core screen where the workspace has no chat. A chunk of its own, as a settings page is (D-305);
-   * a module without one leaves the column to chat's lists.
+   * The module's own sidebar (design §6.10, left menu v1, D-376), drawn by the shell between the workspace's band and the
+   * account row while a screen of the module is open, and on a core screen where the workspace has no chat. Declared, not
+   * drawn: the levels, sections and pages are data here (`modules/navigation.ts`), and what only the module's data knows (the
+   * projects by name, a count, the open project's header) comes from `source`, a component of its own chunk that hands it up,
+   * as `paletteSource` does. A module without one leaves the column to chat's lists.
    */
   readonly sidebar?: {
-    readonly load: () => Promise<{ readonly default: React.ComponentType }>;
+    readonly levels: NavDeclaration;
+    readonly source: () => Promise<{ readonly default: NavSource }>;
     /** What the module adds to the band at the column's head, beside the workspace's name (Projects' New item). */
     readonly head?: () => Promise<{ readonly default: React.ComponentType }>;
   };

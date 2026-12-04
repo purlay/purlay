@@ -31,6 +31,8 @@ export const useProject = (projectId: string): UseQueryResult<ProjectDetail> => 
   return useQuery({
     queryKey: projectKey(workspace.id, projectId),
     queryFn: ({ signal }) => api.project(workspace.id, projectId, signal),
+    // The sidebar's source asks for the open project alone: at the root it names none.
+    enabled: projectId !== '',
   });
 };
 

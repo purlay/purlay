@@ -920,6 +920,7 @@ const WorkScreen = ({
   const toolbar = useMemo(
     (): Toolbar => ({
       view: view.id === 'board' ? 'board' : 'list',
+      viewsInSidebar: !noProject,
       editable: rights.edit,
       staged,
       containerLabel: containerWord,
@@ -957,6 +958,7 @@ const WorkScreen = ({
     }),
     [
       view.id,
+      noProject,
       rights.edit,
       staged,
       containerWord,
@@ -1044,7 +1046,8 @@ const WorkScreen = ({
 
   return (
     <WorkPage
-      title={shape.name}
+      // The phone's bar names the page (List, Board); the project's name is the title right under it (left menu v1 §6).
+      title={t(view.id === 'board' ? 'projects.view.board' : 'projects.view.list')}
       fill
       overlays={
         <>

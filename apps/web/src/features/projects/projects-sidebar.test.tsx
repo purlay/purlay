@@ -3,7 +3,7 @@
  * which screen, the places and counts, the projects by name in the person's language with their health in words, the folded
  * archived ones, and each list's own loading, empty and failed states, which never take the screen with them.
  */
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { MeResponse, Project, ProjectOverview } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
@@ -17,6 +17,11 @@ import { NarrowPortContext, type NarrowPort } from '../shell/narrow';
 import { person } from '../../testing/user';
 
 installDom();
+
+// A fold is remembered per person on the device: each test starts from the declaration's folds.
+beforeEach(() => {
+  localStorage.clear();
+});
 
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 5; turn++) {
@@ -280,7 +285,7 @@ describe('projects’ sidebar', () => {
     expect(within(sidebarOf(view)).getByTitle(`${long} — On track`).textContent).toContain(long);
   });
 
-  test('with no project in use, says so, and the No project count still stands', async () => {
+  test('with no project in use, says so, and a No project count of nothing is left off (left menu v1 §3)', async () => {
     const view = await visit(
       '/w/acme/projects/none',
       serving(['chat', 'projects'], {
@@ -288,7 +293,7 @@ describe('projects’ sidebar', () => {
       }),
     );
     expect(within(sidebarOf(view)).getByText('No projects yet')).toBeDefined();
-    expect(within(sidebarOf(view)).getByRole('link', { name: 'No project 0' })).toBeDefined();
+    expect(within(sidebarOf(view)).getByRole('link', { name: 'No project' })).toBeDefined();
   });
 
   test('while the projects load, the places are there and the list waits quietly', async () => {
@@ -351,7 +356,7 @@ describe('projects’ sidebar', () => {
     await settle();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(asked).toBe(1);
-    const archived = view.container.querySelector('#projects-sidebar-archived');
+    const archived = view.container.querySelector('#nav-projects-archived');
     expect(
       [...(archived?.querySelectorAll('li') ?? [])].map((row) => row.textContent.trim()),
     ).toEqual(['Bahar kataloğu', 'Yaz kampanyası']);
@@ -378,7 +383,7 @@ describe('projects’ sidebar', () => {
     await person().click(within(sidebarOf(view)).getByRole('button', { name: 'Show more' }));
     await settle();
     expect(asked).toEqual([{ archived: true }, { archived: true, before: anArchived(1, '').id }]);
-    const archived = view.container.querySelector('#projects-sidebar-archived');
+    const archived = view.container.querySelector('#nav-projects-archived');
     expect(
       [...(archived?.querySelectorAll('li') ?? [])].map((row) => row.textContent.trim()),
     ).toEqual(['Bahar kataloğu', 'Yaz kampanyası']);
@@ -402,7 +407,7 @@ describe('projects’ sidebar', () => {
     await settle();
     await person().click(within(sidebarOf(view)).getByRole('button', { name: /^Archived/ }));
     await settle();
-    const archived = view.container.querySelector<HTMLElement>('#projects-sidebar-archived');
+    const archived = view.container.querySelector<HTMLElement>('#nav-projects-archived');
     if (archived === null) throw new Error('no archived section');
     expect(archived.textContent).toContain('The projects could not be loaded.');
     const before = asked;

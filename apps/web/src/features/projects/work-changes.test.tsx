@@ -198,7 +198,8 @@ describe('a failure names its request (design §6.34)', () => {
 
   test('a project that failed to load keeps the head’s place and the view switch, with the error and Retry in the view', async () => {
     const world = await open({ over: { project: () => Promise.reject(failedWith('INTERNAL')) } });
-    await world.view.findByRole('button', { name: 'Retry' });
+    // The sidebar's header says it too, with its own Retry (left menu v1 §5): the view's is the one in the page.
+    await within(world.main()).findByRole('button', { name: 'Retry' });
     expect(world.main().querySelector('[data-head-place]')).not.toBeNull();
     expect(within(world.main()).getByRole('tab', { name: /List/ })).toBeDefined();
     expect(within(world.main()).getByRole('alert').textContent).toContain('Request ID 7f3a21c9');

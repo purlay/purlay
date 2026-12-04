@@ -1,58 +1,46 @@
 /**
- * Projects' sidebar (design §6.10), drawn by the shell between the workspace's band and the account row while a screen of
- * the module is open: the Overview, the items with no project and how many, then the projects in use by name, each with its
- * health, and a folded section of the archived ones.
+ * Projects' sidebar data (design §6.10, left menu v1, D-376). The levels, sections and pages are declared in the manifest and the
+ * shell draws them; this is the module's source, loaded with the sidebar from its own chunk, which hands up what only the
+ * module's data knows: the No project count, the projects in use by health and name, the archived ones a page at a time, the
+ * open project's header and the switcher's choices.
  *
- * - **One source of health** (design §6.4): the marks are read from the overview's answer for the viewer's own day, the
- *   same request the overview screen makes, so the two never disagree.
- * - **Each list owns its states**: a list that cannot load says so with Retry where it stands; the links above it and the
- *   screen beside it stay.
- * - **A project is a link to its screen**, marked while it is open, with its views (List, Board) under it then, so the pages of
- *   what is open are where the product's pages are; **New project** is the heading's `+`.
- *
- * Loaded from the manifest's `sidebar` (a chunk of its own); the shell carries none of it.
+ * - **One source of health** (design §6.4): the marks are read from the overview's answer for the viewer's own day, the same
+ *   request the overview screen makes, so the two never disagree.
+ * - **Each list owns its states**: a list that cannot load says so with Retry where it stands; the pages above it and the screen
+ *   beside it stay.
+ * - **The header is the project screen's own answer** (`useProject`), so opening a project asks for nothing more.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { HealthReason } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { PlainKey } from '../../i18n/types';
-import type { RouteName } from '../../router/routes';
-import { Link, useRoute } from '../../router/router-provider';
-import { cn } from '../../ui/cn';
-import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { Tooltip } from '../../ui/tooltip';
-import { VisuallyHidden } from '../../ui/visually-hidden';
-import { useWorkspace } from '../shell/workspace';
+import type {
+  NavData,
+  NavHeader,
+  NavHeaderStatus,
+  NavOption,
+  NavRow,
+  NavRows,
+  NavSource,
+} from '../../modules/navigation';
 import { HEALTHS, HEALTH_WORD, type Health } from './health';
+import { shortDay } from './health-words';
 import {
-  ARCHIVED_TOGGLE_ID,
+  useActiveProjects,
   useArchivedProjects,
   useOverviewFailure,
   useProjectOverview,
 } from './overview-query';
 import { HealthGlyph, type HealthShape } from './parts/pill';
 import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
-import { WorkButton, WorkIconButton } from './parts/work-button';
+import { useProject } from './project-work';
 import { useNewItem } from './new-item';
-import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
-
-/**
- * The approved design's navigation row (spec §5): 32px, 13px words, a 16px glyph in the muted navigation ink. Where you are
- * reads at a glance (polish v5.2): a deeper fill than the pointer's, the words in semibold, the glyph in the accent.
- */
-const rowClasses =
-  'flex h-control w-full shrink-0 min-w-0 items-center gap-2-5 rounded-md pr-2 pl-2-5 text-left text-control text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover max-narrow:h-touch';
-const hereClasses =
-  'bg-work-nav-selected font-semibold hover:bg-work-nav-selected [&>svg]:text-accent-text';
-const glyphClasses = 'text-nav-ink-muted';
-const headClasses =
-  'flex h-7 items-center pr-1 pl-2-5 text-fine-loose font-semibold text-nav-ink-muted';
+import { WorkGlyph } from './parts/work-glyph';
+import { WorkIconButton } from './parts/work-button';
 
 /**
  * New item at the column's head, beside the workspace's name (design §6.34; tooltip "New item  C"): on a project's screen it opens
  * the add line of the current stage, as C does there (`screen-keys.ts`); elsewhere in Projects it opens No project with its add
- * line, and C does the same — an item in no project is moved to a project from its panel (owner question Q6: the New item
- * dialog is not drawn yet). A guest makes nothing and is offered nothing.
+ * line, and C does the same. A guest makes nothing and is offered nothing.
  */
 export const NewItemHead = (): React.JSX.Element | null => {
   const { t } = useI18n();
@@ -65,234 +53,8 @@ export const NewItemHead = (): React.JSX.Element | null => {
       inNav
       label={t('projects.toolbar.newItem')}
       shortcut="C"
-      className="ml-auto"
       onClick={open}
     />
-  );
-};
-
-/** A list's failure where the list stands: what failed and Retry, nothing more. */
-const ListFailure = ({
-  words,
-  reason,
-  onRetry,
-}: {
-  readonly words: PlainKey;
-  /** Why, as the failure says it: a refusal is not a server that did not answer. */
-  readonly reason: string;
-  readonly onRetry: () => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <div role="alert" className="flex flex-col items-start gap-1 px-2-5 py-1">
-      <p className="text-fine text-nav-ink-muted">{`${t(words)} ${reason}`}</p>
-      <WorkButton tier="ghost" height="small" onClick={onRetry}>
-        {t('common.retry')}
-      </WorkButton>
-    </div>
-  );
-};
-
-const Waiting = (): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <LoadingStatus label={t('common.loading')} className="flex flex-col gap-2 px-2-5 py-2">
-      <Skeleton />
-      <Skeleton />
-    </LoadingStatus>
-  );
-};
-
-/** A place of the module: a link with its glyph, marked while its screen is open, and a count where it has one. */
-const Place = ({
-  route,
-  glyph,
-  label,
-  count,
-}: {
-  readonly route: RouteName & ('projectsOverview' | 'projectsNone');
-  readonly glyph: WorkGlyphName;
-  readonly label: string;
-  readonly count?: number | undefined;
-}): React.JSX.Element => {
-  const { format } = useI18n();
-  const { workspace } = useWorkspace();
-  const { match } = useRoute();
-  const here =
-    match.name === route || (route === 'projectsOverview' && match.name === 'projectsNew');
-  return (
-    <Link
-      to={route}
-      params={{ slug: workspace.slug }}
-      {...(here ? { 'aria-current': 'page' as const } : {})}
-      className={cn(rowClasses, here && hereClasses)}
-    >
-      <WorkGlyph name={glyph} className={glyphClasses} />
-      <span className="min-w-0 truncate">{label}</span>
-      {count !== undefined && (
-        // Heard as it is seen: the place's name and its figure, so the name a person says is the one a voice control knows.
-        <span className="ml-auto text-fine-loose font-medium text-nav-ink-muted tabular-nums">
-          {format.number(count)}
-        </span>
-      )}
-    </Link>
-  );
-};
-
-/** The views of a project, listed under it while it is open: List and Board, then the two that are not here yet. */
-const VIEWS = [
-  { id: 'list', glyph: 'list', label: 'projects.view.list' },
-  { id: 'board', glyph: 'board', label: 'projects.view.board' },
-] as const satisfies readonly { id: string; glyph: WorkGlyphName; label: PlainKey }[];
-const SOON = [
-  { glyph: 'timeline', label: 'projects.view.timeline', tip: 'projects.view.timelineSoon' },
-  { glyph: 'calendar', label: 'projects.view.calendar', tip: 'projects.view.calendarSoon' },
-] as const satisfies readonly { glyph: WorkGlyphName; label: PlainKey; tip: PlainKey }[];
-
-/** A view under its project: as tall as a row (32), its words in the regular weight unless it is where you are. */
-const subRowClasses =
-  'flex h-row w-full min-w-0 items-center gap-2-5 rounded-md pr-2 pl-2-5 text-left text-control text-nav-ink transition-colors duration-hover ease-standard max-narrow:h-touch';
-
-/** A project as the sidebar lists it: a link with its health's shape and its name, the whole name for a screen reader. */
-const ProjectRow = ({
-  projectId,
-  name,
-  health,
-}: {
-  readonly projectId: string;
-  readonly name: string;
-  readonly health?: HealthShape;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const { match, search } = useRoute();
-  const open = match.name === 'project' && match.params.projectId === projectId;
-  const view = new URLSearchParams(search).get('view') ?? 'list';
-  const word =
-    health === undefined
-      ? undefined
-      : t(health === 'empty' ? 'projects.health.empty' : HEALTH_WORD[health]);
-  return (
-    <li className="flex flex-col">
-      <Link
-        to="project"
-        params={{ slug: workspace.slug, projectId }}
-        {...(open ? { 'aria-expanded': true } : {})}
-        // Where you are is the view under it (List or Board), never the project's row as well: one current place for a reader.
-        aria-current={undefined}
-        title={word === undefined ? name : `${name} — ${word}`}
-        className={rowClasses}
-      >
-        {health === undefined ? (
-          <WorkGlyph name="archive" size="sm" className={glyphClasses} />
-        ) : (
-          <HealthGlyph health={health} />
-        )}
-        <span className="min-w-0 truncate">{name}</span>
-        {word === undefined ? null : <VisuallyHidden>{`, ${word}`}</VisuallyHidden>}
-      </Link>
-      {open && (
-        <ul className="relative flex flex-col pl-5-5">
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-0-5 left-4-25 border-l-hairline border-work-nav-border"
-          />
-          {VIEWS.map((each) => {
-            const chosen = view === each.id;
-            return (
-              <li key={each.id}>
-                <Link
-                  to="project"
-                  params={{ slug: workspace.slug, projectId }}
-                  {...(each.id === 'list' ? {} : { search: `view=${each.id}` })}
-                  aria-current={chosen ? 'page' : undefined}
-                  className={cn(
-                    subRowClasses,
-                    'hover:bg-nav-hover',
-                    chosen ? hereClasses : 'font-normal',
-                  )}
-                >
-                  <WorkGlyph name={each.glyph} className={glyphClasses} />
-                  <span className="min-w-0 truncate">{t(each.label)}</span>
-                </Link>
-              </li>
-            );
-          })}
-          {SOON.map((each) => (
-            <li key={each.label}>
-              <Tooltip look="slip" side="right" content={t(each.tip)}>
-                <button
-                  type="button"
-                  aria-disabled="true"
-                  className={cn(subRowClasses, 'cursor-default font-normal text-nav-ink-muted')}
-                >
-                  <WorkGlyph name={each.glyph} className={glyphClasses} />
-                  <span className="min-w-0 truncate">{t(each.label)}</span>
-                  <span className="ml-auto text-door font-normal text-nav-ink-muted">
-                    {t('projects.view.soon')}
-                  </span>
-                </button>
-              </Tooltip>
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-};
-
-/** The archived projects, asked for only when the section is opened, a page at a time. */
-const ArchivedList = ({ collator }: { readonly collator: Intl.Collator }): React.JSX.Element => {
-  const { t } = useI18n();
-  const describe = useDescribeWorkFailure();
-  const archived = useArchivedProjects(true);
-  const names = useMemo(
-    () =>
-      (archived.data?.pages ?? [])
-        .flatMap((page) => page.data)
-        .sort((a, b) => collator.compare(a.name, b.name)),
-    [archived.data, collator],
-  );
-  if (archived.isPending) return <Waiting />;
-  if (archived.isError && archived.data === undefined) {
-    return (
-      <ListFailure
-        words="projects.sidebar.error"
-        reason={describe(archived.error)}
-        onRetry={() => {
-          void archived.refetch();
-        }}
-      />
-    );
-  }
-  if (names.length === 0) {
-    return (
-      <p className="px-2-5 py-1 text-fine text-nav-ink-muted">
-        {t('projects.sidebar.archivedEmpty')}
-      </p>
-    );
-  }
-  return (
-    <>
-      <ul className="flex flex-col">
-        {names.map((project) => (
-          <ProjectRow key={project.id} projectId={project.id} name={project.name} />
-        ))}
-      </ul>
-      {archived.hasNextPage && (
-        <WorkButton
-          tier="ghost"
-          height="small"
-          className="self-start"
-          disabled={archived.isFetchingNextPage}
-          onClick={() => {
-            void archived.fetchNextPage();
-          }}
-        >
-          {t('projects.sidebar.more')}
-        </WorkButton>
-      )}
-    </>
   );
 };
 
@@ -305,137 +67,234 @@ export const healthShapeOf = (row: {
   // As the pill's words (`noWorkWord`): a project with no work and no date to answer to is empty; late or at risk says so.
   row.totalItems === 0 && row.health !== 'done' && row.reason === null ? 'empty' : row.health;
 
-const ProjectsSidebar = (): React.JSX.Element => {
+const ARCHIVED_MARK = <WorkGlyph name="archive" size="sm" className="text-nav-ink-muted" />;
+
+/** A row that opens a project's level, with its health's shape and its name, the whole name and its health for a cut one. */
+const projectRow = (
+  projectId: string,
+  name: string,
+  mark: React.ReactNode,
+  word: string | undefined,
+): NavRow => ({
+  id: projectId,
+  label: name,
+  mark,
+  route: 'project',
+  params: { projectId },
+  opens: 'project',
+  ...(word === undefined ? { title: name } : { spoken: `, ${word}`, title: `${name} — ${word}` }),
+});
+
+const STATUS_TONE: Readonly<Record<Health, NavHeaderStatus['tone']>> = {
+  late: 'late',
+  at_risk: 'risk',
+  on_track: 'on',
+  done: 'quiet',
+};
+
+const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
   const { t, locale, format } = useI18n();
-  const { workspace } = useWorkspace();
   const canEdit = useCanEditProjects();
   const overview = useProjectOverview();
   const failure = useOverviewFailure();
-  const [archivedAsked, setArchivedOpen] = useState<boolean | null>(null);
-  const none = overview.data?.rows.length === 0;
+  const describe = useDescribeWorkFailure();
   // The first page of the archive is asked for at once: its length is the count beside the folded section's name, and with
   // no project in use whether any is archived decides what the list says and opens the archive where one is.
   const archive = useArchivedProjects(true);
-  const archivedFirst = archive.data?.pages[0];
-  const archivedCount =
-    archivedFirst !== undefined && !archive.hasNextPage ? archivedFirst.data.length : undefined;
-  const allArchived = none && (archivedFirst?.data.length ?? 0) > 0;
-  const archivedOpen = archivedAsked ?? allArchived;
+  const active = useActiveProjects(switching);
+  const projectId = place.level === 'context' ? place.value : '';
+  const project = useProject(projectId);
+  const archivedOpen = open.has('archived');
   // By health, as the Overview groups them (late first), then by name as the person's language sorts: `İ` and `ı` where
   // Turkish puts them.
   const collator = useMemo(() => new Intl.Collator(locale, { sensitivity: 'base' }), [locale]);
-  const rows = useMemo(
-    () =>
-      [...(overview.data?.rows ?? [])].sort(
-        (a, b) =>
-          HEALTHS.indexOf(a.health) - HEALTHS.indexOf(b.health) || collator.compare(a.name, b.name),
-      ),
-    [overview.data, collator],
-  );
+  // Why a list failed, in words, as plain strings: the describers are new functions on every draw, the words are not.
+  const overviewWhy = overview.error === null ? '' : failure(overview.error);
+  const archiveWhy = archive.error === null ? '' : describe(archive.error);
 
-  let projects: React.JSX.Element;
-  if (overview.isPending) projects = <Waiting />;
-  else if (overview.isError && overview.data === undefined) {
-    projects = (
-      <ListFailure
-        words="projects.sidebar.error"
-        reason={failure(overview.error)}
-        onRetry={() => {
-          void overview.refetch();
-        }}
-      />
+  const data = useMemo((): NavData => {
+    const rows = [...(overview.data?.rows ?? [])].sort(
+      (a, b) =>
+        HEALTHS.indexOf(a.health) - HEALTHS.indexOf(b.health) || collator.compare(a.name, b.name),
     );
-  } else if (rows.length === 0) {
-    projects = (
-      <p className="px-2-5 py-1 text-fine text-nav-ink-muted">
-        {t(allArchived ? 'projects.overview.allArchived.title' : 'projects.overview.empty.title')}
-      </p>
-    );
-  } else {
-    projects = (
-      <ul className="flex flex-col">
-        {rows.map((row) => (
-          <ProjectRow
-            key={row.projectId}
-            projectId={row.projectId}
-            name={row.name}
-            health={healthShapeOf(row)}
-          />
-        ))}
-      </ul>
-    );
-  }
+    const none = overview.data?.rows.length === 0;
+    const archivedFirst = archive.data?.pages[0];
+    const allArchived = none && (archivedFirst?.data.length ?? 0) > 0;
+    const archivedAll = (archive.data?.pages ?? [])
+      .flatMap((page) => page.data)
+      .sort((a, b) => collator.compare(a.name, b.name));
 
-  return (
-    <nav
-      aria-label={t('projects.title')}
-      className="work-type work-surface flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-4"
-    >
-      <Place route="projectsOverview" glyph="overview" label={t('projects.overview.title')} />
-      <Place
-        route="projectsNone"
-        glyph="tray"
-        label={t('projects.none.title')}
-        count={overview.data?.noProjectCount}
-      />
-      <section aria-labelledby="projects-sidebar-projects" className="mt-5 flex shrink-0 flex-col">
-        <div className={cn(headClasses, 'mb-0-5')}>
-          <h2 id="projects-sidebar-projects">{t('projects.title')}</h2>
-          {/* A guest sees projects and makes none (design §6.7): nothing is offered that would be refused. */}
-          {canEdit ? (
-            <Tooltip look="slip" side="bottom" content={t('projects.newProject.title')}>
-              <Link
-                to="projectsNew"
-                params={{ slug: workspace.slug }}
-                aria-label={t('projects.newProject.title')}
-                // 24 drawn, 32 to press (polish v5.2: no target under 24); a finger's 44 below the narrow line.
-                className="press-icon relative ml-auto inline-grid size-6 place-items-center rounded-md text-nav-ink-muted after:absolute after:-inset-1 hover:bg-nav-hover hover:text-nav-ink max-narrow:size-touch"
-              >
-                <WorkGlyph name="plus" size="sm" />
-              </Link>
-            </Tooltip>
-          ) : null}
-        </div>
-        {projects}
-      </section>
-      <section className="mt-5 flex shrink-0 flex-col">
-        <h2>
-          <button
-            type="button"
-            aria-expanded={archivedOpen}
-            aria-controls="projects-sidebar-archived"
-            id={ARCHIVED_TOGGLE_ID}
-            onClick={() => {
-              setArchivedOpen(!archivedOpen);
-            }}
-            className={cn(
-              headClasses,
-              'mb-0-5 w-full gap-1-5 rounded-md text-left max-narrow:h-touch',
-            )}
-          >
-            <WorkGlyph
-              name="chevron"
-              size="xs"
-              className="transition-transform duration-opening ease-standard"
-              turned={!archivedOpen}
-            />
-            {t('projects.sidebar.archived')}
-            {archivedCount === undefined || archivedCount === 0 ? null : (
-              <span className="ml-auto pr-2 font-medium tabular-nums">
-                <span aria-hidden="true">{format.number(archivedCount)}</span>
-                <VisuallyHidden>
-                  {t('projects.sidebar.archivedCount', { count: archivedCount })}
-                </VisuallyHidden>
-              </span>
-            )}
-          </button>
-        </h2>
-        <div id="projects-sidebar-archived" className="flex flex-col" hidden={!archivedOpen}>
-          {archivedOpen && <ArchivedList collator={collator} />}
-        </div>
-      </section>
-    </nav>
-  );
+    let projects: NavRows;
+    if (overview.isPending) projects = { kind: 'loading' };
+    else if (overview.isError && overview.data === undefined) {
+      projects = {
+        kind: 'failed',
+        words: `${t('projects.sidebar.error')} ${overviewWhy}`,
+        retry: (): void => void overview.refetch(),
+      };
+    } else {
+      projects = {
+        kind: 'ready',
+        rows: rows.map((row) => {
+          const shape = healthShapeOf(row);
+          return projectRow(
+            row.projectId,
+            row.name,
+            <HealthGlyph health={shape} />,
+            t(shape === 'empty' ? 'projects.health.empty' : HEALTH_WORD[shape]),
+          );
+        }),
+        empty: t(
+          allArchived ? 'projects.overview.allArchived.title' : 'projects.overview.empty.title',
+        ),
+      };
+    }
+
+    const archivedCount =
+      archivedFirst !== undefined && !archive.hasNextPage ? archivedFirst.data.length : undefined;
+    const counted =
+      archivedCount === undefined || archivedCount === 0
+        ? {}
+        : {
+            count: {
+              value: archivedCount,
+              spoken: t('projects.sidebar.archivedCount', { count: archivedCount }),
+            },
+          };
+    const unfold = allArchived ? { unfold: true } : {};
+    let archived: NavRows;
+    if (!archivedOpen) archived = { kind: 'ready', rows: [], ...counted, ...unfold };
+    else if (archive.isPending) archived = { kind: 'loading' };
+    else if (archive.isError && archive.data === undefined) {
+      archived = {
+        kind: 'failed',
+        words: `${t('projects.sidebar.error')} ${archiveWhy}`,
+        retry: (): void => void archive.refetch(),
+      };
+    } else {
+      archived = {
+        kind: 'ready',
+        rows: archivedAll.map((each) => projectRow(each.id, each.name, ARCHIVED_MARK, undefined)),
+        empty: t('projects.sidebar.archivedEmpty'),
+        ...(archive.hasNextPage
+          ? {
+              more: {
+                label: t('projects.sidebar.more'),
+                busy: archive.isFetchingNextPage,
+                load: (): void => void archive.fetchNextPage(),
+              },
+            }
+          : {}),
+        ...counted,
+        ...unfold,
+      };
+    }
+
+    let header: NavHeader | null = null;
+    if (place.level === 'context') {
+      const row = overview.data?.rows.find((each) => each.projectId === projectId);
+      if (project.isPending) header = { kind: 'loading' };
+      else if (project.isError && project.data === undefined) {
+        header = {
+          kind: 'failed',
+          words: t('projects.work.error.title'),
+          retry: (): void => void project.refetch(),
+        };
+      } else {
+        const detail = project.data;
+        const archivedNow = detail.archivedAt !== null;
+        const shape = row === undefined ? undefined : healthShapeOf(row);
+        const late = row?.health === 'late' && row.daysOver !== null;
+        let status: NavHeaderStatus | undefined;
+        if (!archivedNow && row !== undefined && shape !== 'empty' && row.health !== 'done') {
+          status = late
+            ? { words: t('nav.projects.daysLate', { count: row.daysOver ?? 0 }), tone: 'late' }
+            : { words: t(HEALTH_WORD[row.health]), tone: STATUS_TONE[row.health] };
+        }
+        let meta: string | undefined;
+        if (archivedNow) meta = t('nav.projects.archived');
+        else if (shape === 'empty') meta = t('projects.health.empty');
+        else if (row?.health === 'done' && row.finishedAt !== null)
+          meta = t('nav.projects.doneOn', {
+            date: shortDay(locale, format.isoDay(row.finishedAt)),
+          });
+        else if (!late && detail.dueOn !== null)
+          meta = t('nav.projects.due', { date: shortDay(locale, detail.dueOn) });
+        header = {
+          kind: 'ready',
+          name: detail.name,
+          key: detail.key,
+          mark: shape === undefined ? ARCHIVED_MARK : <HealthGlyph health={shape} />,
+          ...(status === undefined ? {} : { status }),
+          ...(meta === undefined ? {} : { meta }),
+        };
+      }
+    }
+
+    let options: readonly NavOption[] | null = null;
+    if (switching) {
+      const keys = new Map(
+        (active.data?.pages ?? []).flatMap((page) => page.data).map((each) => [each.id, each.key]),
+      );
+      options = [
+        ...rows.map((row) => ({
+          id: row.projectId,
+          name: row.name,
+          key: keys.get(row.projectId) ?? '',
+          mark: <HealthGlyph health={healthShapeOf(row)} />,
+          archived: false,
+        })),
+        ...archivedAll.map((each) => ({
+          id: each.id,
+          name: each.name,
+          key: each.key,
+          mark: ARCHIVED_MARK,
+          archived: true,
+        })),
+      ];
+    }
+
+    return {
+      counters: { noProject: overview.data?.noProjectCount },
+      rows: { projects, archived },
+      actions: { projects: canEdit },
+      header,
+      options,
+    };
+  }, [
+    overview.data,
+    overview.isPending,
+    overview.isError,
+    overviewWhy,
+    overview.refetch,
+    archive.data,
+    archive.isPending,
+    archive.isError,
+    archiveWhy,
+    archive.hasNextPage,
+    archive.isFetchingNextPage,
+    archive.refetch,
+    archive.fetchNextPage,
+    active.data,
+    project.data,
+    project.isPending,
+    project.isError,
+    project.refetch,
+    place.level,
+    projectId,
+    archivedOpen,
+    switching,
+    canEdit,
+    collator,
+    t,
+    format,
+    locale,
+  ]);
+
+  useEffect(() => {
+    onData(data);
+  }, [data, onData]);
+  return null;
 };
 
-export default ProjectsSidebar;
+export default ProjectsNavSource;

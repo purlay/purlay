@@ -377,6 +377,34 @@
   animation: pop-out var(--duration-exit) var(--easing-standard) forwards;
 }
 
+/*
+ * The narrow window's drawer (left menu v1 §6): the rail and the sidebar slide in together from the left edge and leave the same
+ * way, a little faster; the scrim fades in with them. Lengths are tokens, 0ms under reduced motion.
+ */
+@keyframes nav-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes nav-drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@utility animate-nav-drawer-in {
+  animation: nav-drawer-in var(--duration-drawer) var(--easing-standard);
+}
+
+@utility animate-nav-drawer-out {
+  animation: nav-drawer-out var(--duration-drawer-out) var(--easing-exit) forwards;
+}
+
+@utility animate-nav-scrim-in {
+  animation: fade-in var(--duration-drawer) var(--easing-standard);
+}
+
 /* A dialog's backdrop fades in and out; the dialog itself opens as the palette does (overlay-in). */
 @keyframes fade-in {
   from {

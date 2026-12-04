@@ -33,9 +33,10 @@ const withSidebar = (module: ModuleManifest | undefined): WithSidebar | null =>
   module?.sidebar === undefined ? null : (module as WithSidebar);
 
 /**
- * Whose sidebar the column draws (design §6.10), given the module whose screen is open (`null` for a core screen): that
- * module's, when it has one; on a core screen chat's lists where the workspace has chat, else the sidebar of the module of
- * the first door. `null` leaves the column as it has always been: chat's lists, each drawn only where chat runs.
+ * Whose sidebar the column draws (design §6.10, D-376), given the module whose screen is open (`null` for a core screen): that
+ * module's declaration, when it has one; on a core screen, that of the first running module with a door, in the registry's
+ * order. `null` leaves the column as it has always been: chat's lists, each drawn only where chat runs (chat, the first door,
+ * declares none). No module is named here.
  */
 export const sidebarModule = (
   owner: string | null,
@@ -45,7 +46,6 @@ export const sidebarModule = (
   // An address of a module that is not run here is not found, and is drawn beside what the server does run.
   const owned = run.find((module) => module.id === owner);
   if (owned !== undefined) return withSidebar(owned);
-  if (run.some((module) => module.id === 'chat')) return null;
   return withSidebar(run.find((module) => module.rail.some((entry) => entry.door === true)));
 };
 

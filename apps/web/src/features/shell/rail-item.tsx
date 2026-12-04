@@ -38,13 +38,14 @@ export const railItemClasses = (current: boolean): string =>
       : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
   );
 
-/** The classes of a product's door: 56px wide, its glyph and its 11px name under it, at rest or while its module is open. */
+/**
+ * The classes of a product's door: 56px wide, its glyph and its 11px name under it, at rest or while its module is open. The
+ * open module's tint is the rail's one moving indicator (`rail.tsx`), drawn behind the doors, so the door itself stays clear.
+ */
 export const railDoorClasses = (current: boolean): string =>
   cn(
-    'flex w-door flex-col items-center gap-0-75 rounded-lg pt-1-5 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
-    current
-      ? 'bg-nav-selected text-accent-text'
-      : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
+    'relative flex w-door flex-col items-center gap-0-75 rounded-lg pt-1-5 pb-1-25 text-door transition-colors duration-hover ease-standard max-narrow:min-h-touch',
+    current ? 'text-accent-text' : 'text-nav-ink-muted hover:bg-nav-hover hover:text-nav-ink',
   );
 
 interface RailItemContentProps {

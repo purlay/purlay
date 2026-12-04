@@ -27,7 +27,9 @@ import { WorkspaceMenu } from '../chat/sidebar/workspace-menu';
 import { useRoute } from '../../router/router-provider';
 import { isModuleMatch, moduleOf } from '../../router/routes';
 import { sidebarModule } from '../../modules/registry';
-import { ModuleSidebar, ModuleSidebarHead } from './module-sidebar';
+import { ModuleSidebarHead } from './module-sidebar';
+import { ModuleNav } from './nav-levels';
+import { SidebarHeadButtons, useModuleArrival } from './sidebar-head';
 import { LazySettingsNav } from '../settings/load';
 import { WhenRun } from './module-gate';
 
@@ -48,6 +50,8 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
   const own = settings
     ? null
     : sidebarModule(isModuleMatch(match) ? moduleOf(match.name) : null, modules);
+  // Another module's column comes in from the side its door is on (left menu v1 §7).
+  const arrival = useModuleArrival(settings ? 'settings' : (own?.id ?? null));
   return (
     <aside
       aria-label={t('sidebar.label')}
@@ -67,11 +71,16 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         <LazySettingsNav />
       ) : own !== null ? (
         <>
-          <div className="work-type flex h-header shrink-0 items-center gap-2 pr-3 pl-4">
-            <WorkspaceMenu />
+          <div className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4">
+            <div className="mr-auto flex min-w-0 items-center">
+              <WorkspaceMenu />
+            </div>
+            <SidebarHeadButtons />
             <ModuleSidebarHead module={own} />
           </div>
-          <ModuleSidebar module={own} />
+          <div ref={arrival} className="flex min-h-0 flex-1 flex-col">
+            <ModuleNav key={own.id} module={own} />
+          </div>
         </>
       ) : (
         // Remounted for each person and workspace, so one's folds are never drawn in another (D-195).
@@ -82,8 +91,11 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         >
           {/* The workspace's band is as tall as the header beside it and ends on the same line, so the
               first row of the sidebar and the first row of the screen read as one. */}
-          <div className="work-type flex h-header shrink-0 items-center gap-2 pr-3 pl-4">
-            <WorkspaceMenu />
+          <div className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4">
+            <div className="mr-auto flex min-w-0 items-center">
+              <WorkspaceMenu />
+            </div>
+            <SidebarHeadButtons />
             <SidebarOptions />
           </div>
           <WhenRun module="chat">
@@ -91,7 +103,10 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
               <JumpField />
             </div>
           </WhenRun>
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4">
+          <div
+            ref={arrival}
+            className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-4"
+          >
             <WhenRun module="chat">
               {/* One rhythm down the column: rows 4px apart inside a group, 12px between groups, so a section's
                   name sits nearer its own rows than the rows above it. */}

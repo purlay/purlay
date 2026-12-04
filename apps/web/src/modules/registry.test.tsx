@@ -14,9 +14,11 @@ import { sectionsFor } from '../features/settings/sections';
 import { installDom } from '../testing/dom';
 import { renderApp } from '../testing/render';
 import { ShortcutList } from '../features/shortcuts/shortcuts-dialog';
-import type { ModuleNotice, ModuleSettingsPage, ModuleShortcut } from './manifest';
+import type { ModuleManifest, ModuleNotice, ModuleSettingsPage, ModuleShortcut } from './manifest';
 import { AUDIT_ACTIONS, CORE_AUDIT_ACTIONS, PROJECTS_NOTIFICATION_KINDS } from '@purlay/types';
 import { MODULES, auditActionsOf, noticesOf, running, sidebarModule } from './registry';
+import { NAV_GLYPHS } from '../components/drawn-glyphs';
+import { pagesOf } from './navigation';
 
 installDom();
 
@@ -191,6 +193,84 @@ describe('whose sidebar the column draws (design §6.10)', () => {
     expect(sidebarModule(null, ['chat'])).toBeNull();
     expect(sidebarModule(null, ['projects'])?.id).toBe('projects');
     expect(sidebarModule(null, [])).toBeNull();
+  });
+});
+
+describe('every module’s sidebar declaration (D-376)', () => {
+  const declared = (MODULES as readonly ModuleManifest[]).flatMap((module) =>
+    module.sidebar === undefined
+      ? []
+      : [
+          {
+            id: module.id,
+            levels: module.sidebar.levels,
+            routes: module.routes,
+          },
+        ],
+  );
+
+  test('Projects declares its sidebar; chat keeps its own lists', () => {
+    expect(declared.map((module) => module.id)).toEqual(['projects']);
+  });
+
+  test('names only routes the module owns, with words in both languages and glyphs the shell draws', () => {
+    for (const module of declared) {
+      const levels = [module.levels.root, ...module.levels.contexts];
+      const routes = [
+        ...levels.flatMap((level) =>
+          pagesOf(level).flatMap((page) => [page.route, ...(page.alsoOn ?? [])]),
+        ),
+        ...levels.flatMap((level) =>
+          level.sections.flatMap((section) =>
+            section.action === undefined ? [] : [section.action.route],
+          ),
+        ),
+        ...module.levels.contexts.map((context) => context.route),
+      ];
+      for (const route of routes) expect(Object.keys(module.routes)).toContain(route);
+      const words = [
+        ...levels.flatMap((level) => pagesOf(level).map((page) => page.label)),
+        ...levels.flatMap((level) =>
+          level.sections.flatMap((section) => [section.label, section.action?.label]),
+        ),
+        ...module.levels.contexts.flatMap((context) => [
+          context.back,
+          context.backLabel,
+          ...Object.values(context.switcher),
+        ]),
+      ].filter((key) => key !== undefined);
+      for (const key of words) {
+        expect(en[key]).toBeDefined();
+        expect(tr[key]).toBeDefined();
+      }
+      const glyphs = levels.flatMap((level) => [
+        ...pagesOf(level).map((page) => page.glyph),
+        ...level.sections.flatMap((section) =>
+          section.action === undefined ? [] : [section.action.glyph],
+        ),
+      ]);
+      for (const glyph of glyphs) expect(Object.keys(NAV_GLYPHS)).toContain(glyph);
+    }
+  });
+
+  test('a context level is opened by its route’s own param, and its section ids are one each across the levels', () => {
+    for (const module of declared) {
+      for (const context of module.levels.contexts) {
+        expect(module.routes[context.route]).toContain(`:${context.param}`);
+      }
+      const ids = [module.levels.root, ...module.levels.contexts].flatMap((level) =>
+        level.sections.map((section) => section.id),
+      );
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  test('a page is declared once it is built: no page of a level is a placeholder', () => {
+    for (const module of declared) {
+      for (const level of [module.levels.root, ...module.levels.contexts]) {
+        for (const page of pagesOf(level)) expect(page.label).not.toMatch(/soon/i);
+      }
+    }
   });
 });
 

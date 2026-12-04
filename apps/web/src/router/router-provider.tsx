@@ -58,7 +58,8 @@ type LinkProps<N extends RouteName> = Omit<React.ComponentPropsWithoutRef<'a'>, 
     ? { readonly params?: undefined }
     : { readonly params: RouteParams<N> });
 
-const handledByBrowser = (event: React.MouseEvent<HTMLAnchorElement>): boolean =>
+/** A click the browser keeps (a new tab, a download, a modifier): the router does not take it. */
+export const handledByBrowser = (event: React.MouseEvent<HTMLAnchorElement>): boolean =>
   event.defaultPrevented ||
   event.button !== 0 ||
   event.metaKey ||

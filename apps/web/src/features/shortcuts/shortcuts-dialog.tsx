@@ -46,6 +46,7 @@ const CORE_GROUPS: readonly Group[] = [
       { label: 'shortcuts.settings', keys: (k) => [[k.mod, ',']] },
       { label: 'shortcuts.close', keys: (k) => [[k.escape]] },
       { label: 'shortcuts.deepWork', keys: (k) => [[k.mod, k.shift, 'D']] },
+      { label: 'nav.sidebar.shortcut', keys: (k) => [[k.mod, '\\']] },
     ],
   },
 ];

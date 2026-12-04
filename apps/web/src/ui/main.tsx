@@ -40,8 +40,18 @@ export const MainFocus = createContext<MainFocusState>({
  * keyboard goes next, and its label says where the person is (#697). Its effect runs before this
  * one, so taking focus back would leave the composer dozens of Tab presses away.
  */
+/**
+ * The address a sidebar level's own navigation goes to while focus stays in the level (left menu v1 §3): a project opened from
+ * the keyboard lands on its current page row, a page chosen keeps its row, so `<main>` does not take focus for that one
+ * navigation. Read once and cleared by the next `takeFocus`.
+ */
+export const keepFocusFor: { current: string | null } = { current: null };
+
 export const takeFocus = (main: HTMLElement | null, keepsField: boolean): void => {
+  const kept = keepFocusFor.current;
+  keepFocusFor.current = null;
   if (main === null) return;
+  if (kept !== null && kept === window.location.pathname) return;
   const current = document.activeElement;
   if (keepsField && current !== null && current !== main && main.contains(current)) return;
   main.focus();

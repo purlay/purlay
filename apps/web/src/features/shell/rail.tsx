@@ -7,7 +7,7 @@
  * hairline, the places, and at the foot the person, whose menu opens Settings (D-146), as the palette also does. Below the narrow
  * breakpoint it is not in the layout: it opens with the sidebar, in the same overlay.
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { noticesOf, running, sidebarModule, type RailEntry as Entry } from '../../modules/registry';
 import { useUpdatesUnread } from '../../data/queries';
@@ -24,6 +24,8 @@ import { useModules } from '../session/session';
 import { useWorkspace } from './workspace';
 import { useOverlayDoor } from './overlay';
 import { isMacPlatform, keyLabels } from '../shortcuts/platform';
+import { useNav } from './nav';
+import { arrive, freeze, navMotion, shiftY } from './nav-motion';
 
 /**
  * Where each product was last left, by workspace and module, for this page's life: its door opens it there again, as chat's
@@ -54,9 +56,16 @@ const DoorLink = ({
     if (current && remembers) lastPlaces.set(place, `${pathname}${search}`);
   }, [current, remembers, place, pathname, search]);
   const address = (remembers ? lastPlaces.get(place) : undefined) ?? null;
+  const nav = useNav();
   const look = {
-    ...(current ? { 'aria-current': 'true' as const } : {}),
+    ...(current ? { 'aria-current': 'true' as const, 'data-door-current': '' } : {}),
     className: railDoorClasses(current),
+  };
+  // The open module's door brings a hidden sidebar back (left menu v1, decision 7).
+  const reveal = (event: React.MouseEvent<HTMLAnchorElement>): void => {
+    if (!current || nav?.hidden !== true) return;
+    event.preventDefault();
+    nav.setHidden(false);
   };
   const inside = (
     <>
@@ -67,7 +76,7 @@ const DoorLink = ({
   );
   if (address === null || current)
     return (
-      <Link to={entry.route} params={{ slug: workspace.slug }} {...look}>
+      <Link to={entry.route} params={{ slug: workspace.slug }} {...look} onClick={reveal}>
         {inside}
       </Link>
     );
@@ -200,6 +209,39 @@ const RailItem = ({
   return Own === undefined ? <PlaceLink entry={entry} /> : <Own />;
 };
 
+/**
+ * The rail's one moving tint (left menu v1 §7): drawn behind the open module's door, it slides to the next door when the module
+ * changes, from where it is drawn if a slide is still running. Its place is measured from the door; there is none on a core
+ * screen.
+ */
+const useDoorTint = (
+  doors: React.RefObject<HTMLDivElement | null>,
+  key: string,
+): { readonly top: number; readonly height: number } | null => {
+  const [box, setBox] = useState<{ readonly top: number; readonly height: number } | null>(null);
+  const tint = useRef<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const door = doors.current?.querySelector<HTMLElement>('[data-door-current]') ?? null;
+    const next = door === null ? null : { top: door.offsetTop, height: door.offsetHeight };
+    const was = tint.current;
+    tint.current = next;
+    setBox(next);
+    const element = doors.current?.querySelector<HTMLElement>('[data-door-tint]') ?? null;
+    if (was === null || next === null || was.top === next.top || element === null) return;
+    const motion = navMotion();
+    freeze([element]);
+    arrive(
+      element,
+      { transform: shiftY(was.top - next.top), opacity: 1 },
+      {
+        duration: motion.module,
+        easing: motion.standard,
+      },
+    );
+  }, [doors, key]);
+  return box;
+};
+
 interface RailProps {
   /** Inside the narrow window's overlay: as tall as the panel. */
   readonly overlay?: boolean;
@@ -222,6 +264,11 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
   );
   const doors = entries.filter(({ entry }) => 'door' in entry);
   const places = entries.filter(({ entry }) => !('door' in entry));
+  const doorBox = useRef<HTMLDivElement | null>(null);
+  const tint = useDoorTint(
+    doorBox,
+    isModuleMatch(match) ? (moduleOf(match.name) ?? '') : match.name,
+  );
   return (
     <nav
       aria-label={t('rail.label')}
@@ -245,9 +292,19 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
       </span>
       {/* The products first, a hairline under them, then the places, one column of squares a step apart; at the foot the
           person, whose menu holds Settings, the theme and signing out. */}
-      {doors.map(({ module, entry }) => (
-        <DoorLink key={`${module}.${entry.route}`} module={module} entry={entry} />
-      ))}
+      <div ref={doorBox} className="relative flex shrink-0 flex-col items-center gap-1">
+        {tint === null ? null : (
+          <span
+            aria-hidden="true"
+            data-door-tint
+            className="pointer-events-none absolute inset-x-0 rounded-lg bg-nav-selected"
+            style={{ top: tint.top, height: tint.height }}
+          />
+        )}
+        {doors.map(({ module, entry }) => (
+          <DoorLink key={`${module}.${entry.route}`} module={module} entry={entry} />
+        ))}
+      </div>
       {places.length > 0 || core ? (
         <>
           <div role="separator" className="my-1-5 h-hair w-8 shrink-0 bg-nav-border" />

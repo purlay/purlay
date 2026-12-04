@@ -1,7 +1,8 @@
 /**
  * The approved Projects design's own line glyphs for the left menu (2026-11-30): the rail's doors and places are drawn
- * exactly as the design draws them, so they are paths here and not the icon set's look-alikes. Only the six the rail
- * needs live in the shell; the Projects screens' glyphs load with their module (`features/projects/parts/work-glyph`).
+ * exactly as the design draws them, so they are paths here and not the icon set's look-alikes. The rail's six and the glyphs a
+ * sidebar level declares (`modules/navigation.ts`: a page's, the back row's, the switcher's) live in the shell, which draws every
+ * module's sidebar; the rest of the Projects screens' glyphs load with their module (`features/projects/parts/work-glyph`).
  */
 import { cn } from '../ui/cn';
 
@@ -35,6 +36,84 @@ export const RAIL_GLYPHS = {
 } as const;
 
 export type RailGlyphName = keyof typeof RAIL_GLYPHS;
+
+/** The glyphs of the sidebar's levels (left menu v1): what a module's declaration may name, and the shell's own frame. */
+export const NAV_GLYPHS = {
+  overview: (
+    <>
+      <path d="M5 3.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M15 3.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M5 13.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M15 13.5h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-4a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+    </>
+  ),
+  tray: (
+    <path d="M4 8h16M4 8v10.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V8M4 8l2-4h12l2 4" />
+  ),
+  list: (
+    <>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <path d="M3.7 6a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0Z" />
+      <path d="M3.7 12a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0Z" />
+      <path d="M3.7 18a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0Z" />
+    </>
+  ),
+  board: (
+    <>
+      <path d="M5 4h2a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1 -1.5 1.5h-2a1.5 1.5 0 0 1 -1.5 -1.5v-13a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M12 4h2a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1 -1.5 1.5h-2a1.5 1.5 0 0 1 -1.5 -1.5v-8a1.5 1.5 0 0 1 1.5 -1.5Z" />
+      <path d="M19 4h0a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1 -1.5 1.5h-0a1.5 1.5 0 0 1 -1.5 -1.5v-4a1.5 1.5 0 0 1 1.5 -1.5Z" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
+  'chevron-right': <path d="m9 6 6 6-6 6" />,
+  'chevron-left': <path d="m15 6-6 6 6 6" />,
+  selector: <path d="m8 9 4-4 4 4M8 15l4 4 4-4" />,
+  sidebar: (
+    <>
+      <path d="M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1 -2.5 2.5h-12a2.5 2.5 0 0 1 -2.5 -2.5v-10a2.5 2.5 0 0 1 2.5 -2.5Z" />
+      <path d="M9.5 4.5v15" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  search: RAIL_GLYPHS.search,
+} as const;
+
+export type NavGlyphName = keyof typeof NAV_GLYPHS;
+
+/** The design's sidebar sizes: 12 (a folded section's chevron, a 2px line), 14 and 16 (a row's), all a 1.75 line. */
+const NAV_SIZE = {
+  xs: 'size-icon-sm work-icon-stroke-sm',
+  sm: 'size-3-5 work-icon-stroke',
+  md: 'size-icon-md work-icon-stroke',
+} as const;
+
+/** A sidebar glyph, decorative: the row's words say what it is. */
+export const NavGlyph = ({
+  name,
+  size = 'md',
+  className,
+  style,
+}: {
+  readonly name: NavGlyphName;
+  readonly size?: keyof typeof NAV_SIZE;
+  readonly className?: string;
+  readonly style?: React.CSSProperties;
+}): React.JSX.Element => (
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    focusable="false"
+    {...(style === undefined ? {} : { style })}
+    className={cn('shrink-0 fill-none stroke-current', NAV_SIZE[size], className)}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {NAV_GLYPHS[name]}
+  </svg>
+);
 
 /** A drawn glyph at the rail's 20px, decorative: the door's name or the place's tip says what it is. */
 export const RailGlyph = ({ name }: { readonly name: RailGlyphName }): React.JSX.Element => (

@@ -12,11 +12,26 @@
  * - **Closing any other way returns focus to the toggle** that opened it.
  * - **Widening the window closes it**, so a sidebar that is part of the layout again is
  *   never also an open, trapped overlay.
+ * - **Opening a project's level keeps it open a moment** (left menu v1 §6): the person sees where
+ *   they went, then it closes.
+ *
+ * Above the breakpoint the sidebar can be **hidden** instead (left menu v1, decision 7): the rail
+ * stays, the current door or ⌘\ (Ctrl \) brings it back, and the choice is remembered on the
+ * device. Below it the same key opens and closes the overlay.
  *
  * Outside a provider (a screen mounted alone, as a test does) the toggle is not drawn and the
  * state is closed: a header does not need to know whether it has a sidebar to open.
  */
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useRoute } from '../../router/router-provider';
 import { IconButton } from '../../ui/icon-button';
@@ -34,7 +49,38 @@ interface Nav {
   readonly arrived: React.RefObject<boolean>;
   /** The id of what takes focus when the overlay next opens, in place of its first control: a screen sending focus into it. */
   readonly focusOnOpen: React.RefObject<string | null>;
+  /** Set before a navigation that should leave the overlay open a moment (a project's level opening) before it closes. */
+  readonly closeLater: React.RefObject<boolean>;
+  /** The sidebar is hidden on a wide window (never on a narrow one, where it is the overlay). */
+  readonly hidden: boolean;
+  readonly setHidden: (hidden: boolean) => void;
 }
+
+/** Where the hidden sidebar is remembered: this device's choice, as the theme is. */
+const HIDDEN_KEY = 'purlay.sidebar.hidden';
+/** How long the overlay stays open after a project's level opened in it (left menu v1 §6). */
+const CLOSE_LATER_MS = 300;
+
+const readHidden = (): boolean => {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const writeHidden = (hidden: boolean): void => {
+  try {
+    if (hidden) localStorage.setItem(HIDDEN_KEY, '1');
+    else localStorage.removeItem(HIDDEN_KEY);
+  } catch {
+    // A browser that keeps nothing (a private window) hides it for this page alone.
+  }
+};
+
+/** ⌘\ on a Mac, Ctrl \ elsewhere: the key that hides and shows the sidebar. */
+const isSidebarKey = (event: KeyboardEvent): boolean =>
+  (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === '\\';
 
 const NavContext = createContext<Nav | null>(null);
 
@@ -49,25 +95,70 @@ export const NavProvider = ({
   const toggle = useRef<HTMLButtonElement | null>(null);
   const arrived = useRef(false);
   const focusOnOpen = useRef<string | null>(null);
-  const { pathname } = useRoute();
-  const lastPath = useRef(pathname);
+  const closeLater = useRef(false);
+  const [hidden, setHiddenNow] = useState(readHidden);
+  const { pathname, search } = useRoute();
+  // A choice of a page (List or Board) changes only the query: it is a place chosen as much as a new path is.
+  const place = `${pathname}?${search}`;
+  const lastPlace = useRef(place);
 
   useEffect(() => {
-    if (lastPath.current === pathname) return;
-    lastPath.current = pathname;
-    if (open) {
-      arrived.current = true;
+    if (lastPlace.current === place) return;
+    lastPlace.current = place;
+    if (!open) return;
+    arrived.current = true;
+    if (!closeLater.current) {
       setOpen(false);
+      return;
     }
-  }, [pathname, open]);
+    closeLater.current = false;
+    const timer = setTimeout(() => {
+      setOpen(false);
+    }, CLOSE_LATER_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [place, open]);
+
+  const setHidden = useCallback((next: boolean): void => {
+    writeHidden(next);
+    setHiddenNow(next);
+  }, []);
+
+  const latest = useRef({ narrow, open, hidden });
+  latest.current = { narrow, open, hidden };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.isComposing || !isSidebarKey(event)) return;
+      event.preventDefault();
+      const now = latest.current;
+      if (now.narrow) setOpen(!now.open);
+      else setHidden(!now.hidden);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return (): void => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [setHidden]);
 
   useEffect(() => {
     if (!narrow && open) setOpen(false);
   }, [narrow, open]);
 
   const value = useMemo<Nav>(
-    () => ({ narrow, open: narrow && open, setOpen, panelId, toggle, arrived, focusOnOpen }),
-    [narrow, open, panelId],
+    () => ({
+      narrow,
+      open: narrow && open,
+      setOpen,
+      panelId,
+      toggle,
+      arrived,
+      focusOnOpen,
+      closeLater,
+      hidden: !narrow && hidden,
+      setHidden,
+    }),
+    [narrow, open, panelId, hidden, setHidden],
   );
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;
 };

@@ -1,7 +1,8 @@
 /**
  * A project's head and its views' bar, as the approved design draws them (2026-11-30): crumbs, the name, a line of its
- * health, lead, due date, current stage and progress; the people on it, Share and its menu; then the views (List, Board, and
- * Timeline and Calendar that are not here yet) beside the toolbar (search, filter, grouping, sort, density, New item).
+ * health, lead, due date, current stage and progress; the people on it, Share and its menu; then the toolbar (search, filter,
+ * grouping, sort, density, New item), with the views' compact switch (List, Board) before it below the narrow line only: on a
+ * wide window the sidebar's pages switch the views (left menu v1, decision 3).
  *
  * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
  * M7 and is not drawn; Share copies the project's address, the only sharing there is.
@@ -349,6 +350,11 @@ export const ProjectHead = ({
 
 export interface Toolbar {
   readonly view: 'list' | 'board';
+  /**
+   * The sidebar's pages switch the views on a wide window (a project's level, left menu v1 decision 3): the head's switch is
+   * then drawn below the narrow line only. The items in no project have no level of their own and keep it everywhere.
+   */
+  readonly viewsInSidebar: boolean;
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly only: 'mine' | 'overdue' | null;
@@ -384,12 +390,6 @@ const VIEWS = [
   { id: 'list', glyph: 'list', label: 'projects.view.list' },
   { id: 'board', glyph: 'board', label: 'projects.view.board' },
 ] as const satisfies readonly { id: string; glyph: WorkGlyphName; label: PlainKey }[];
-/** The views still to come, shown greyed with their tip; off a phone's row, where they would push the two that work out of it. */
-const SOON = [
-  { glyph: 'timeline', label: 'projects.view.timeline', tip: 'projects.view.timelineSoon' },
-  { glyph: 'calendar', label: 'projects.view.calendar', tip: 'projects.view.calendarSoon' },
-] as const satisfies readonly { glyph: WorkGlyphName; label: PlainKey; tip: PlainKey }[];
-
 /** The group menu's choices: the stages' tree (no grouping) first, then the product's groupings across levels. */
 const GROUP_CHOICES: readonly {
   readonly value: TreeGrouping | null;
@@ -526,10 +526,15 @@ export const ViewRow = memo(function ViewRow({
   );
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
+      {/* One owner for the views (left menu v1, decision 3): on a wide window a project's sidebar pages switch them; below the
+          narrow line, where the sidebar is a drawer, this compact switch does, on the same addresses. Never both at once. */}
       <div
         role="tablist"
         aria-label={t('projects.views.label')}
-        className="inline-flex max-w-full shrink-0 gap-0-5 overflow-x-auto rounded-lg bg-surface-well p-0-75"
+        className={cn(
+          'inline-flex max-w-full shrink-0 gap-0-5 overflow-x-auto rounded-lg bg-surface-well p-0-75',
+          toolbar.viewsInSidebar && 'narrow:hidden',
+        )}
       >
         {VIEWS.map((each) => (
           <button
@@ -548,23 +553,6 @@ export const ViewRow = memo(function ViewRow({
             />
             {t(each.label)}
           </button>
-        ))}
-        {SOON.map((each) => (
-          <Tooltip key={each.label} look="slip" side="bottom" content={t(each.tip)}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={false}
-              aria-disabled="true"
-              className={cn(
-                'inline-flex h-small cursor-default items-center gap-1-5 rounded-segment px-3 text-control text-ink-tertiary',
-                'max-phone:hidden',
-              )}
-            >
-              <WorkGlyph name={each.glyph} className="text-ink-faint" />
-              {t(each.label)}
-            </button>
-          </Tooltip>
         ))}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2 max-phone:ml-0 max-phone:w-full">

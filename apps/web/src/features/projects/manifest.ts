@@ -25,10 +25,72 @@ export const projects = defineModule({
   waiting: 'plain',
   routes,
   rail: [{ route: 'projectsOverview', glyph: 'projects', label: 'projects.title', door: true }],
+  // Declared, drawn by the shell (D-376): the workspace level, and a project's own level with the pages that are built. A page
+  // is added here in the release that builds it (Timeline, Calendar, saved views), never before.
   sidebar: {
-    load: async (): Promise<{ readonly default: React.ComponentType }> => ({
-      default: (await import('./projects-sidebar')).default,
-    }),
+    levels: {
+      root: {
+        sections: [
+          {
+            id: 'places',
+            pages: [
+              {
+                id: 'overview',
+                glyph: 'overview',
+                label: 'projects.overview.title',
+                route: 'projectsOverview',
+                alsoOn: ['projectsNew'],
+              },
+              {
+                id: 'none',
+                glyph: 'tray',
+                label: 'projects.none.title',
+                route: 'projectsNone',
+                counter: 'noProject',
+              },
+            ],
+          },
+          {
+            id: 'projects',
+            label: 'projects.title',
+            fold: 'open',
+            action: { route: 'projectsNew', glyph: 'plus', label: 'projects.newProject.title' },
+            rows: true,
+          },
+          { id: 'archived', label: 'projects.sidebar.archived', fold: 'folded', rows: true },
+        ],
+      },
+      contexts: [
+        {
+          id: 'project',
+          route: 'project',
+          param: 'projectId',
+          back: 'projects.title',
+          backLabel: 'nav.projects.backLabel',
+          switcher: {
+            label: 'nav.projects.switch',
+            find: 'nav.projects.find',
+            noMatch: 'nav.projects.noMatch',
+          },
+          sections: [
+            {
+              id: 'pages',
+              pages: [
+                { id: 'list', glyph: 'list', label: 'projects.view.list', route: 'project' },
+                {
+                  id: 'board',
+                  glyph: 'board',
+                  label: 'projects.view.board',
+                  route: 'project',
+                  search: 'view=board',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    source: () => import('./projects-sidebar'),
     // New item, beside the workspace's name (design §6.34): in the sidebar's own chunk.
     head: async (): Promise<{ readonly default: React.ComponentType }> => ({
       default: (await import('./projects-sidebar')).NewItemHead,

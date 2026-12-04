@@ -298,6 +298,77 @@
   --focus-ring: var(--focus-on-inverse);
 }
 
+/*
+ * A filled button's keyboard ring (buttons v1): the ink that shows on its fill and on the page around it, where the blue ring
+ * on the blue fill was 1:1. It follows the button through its green "Added" too.
+ */
+@utility work-on-fill {
+  --focus-ring: var(--focus-on-fill);
+}
+
+/*
+ * Faces stacked in one cell (buttons v1 §5): an action button's at rest, waiting, done and failed, each its glyph and its words;
+ * a split's glyph per option. The cell is as wide as its widest face, so the button never changes width as they change. The one
+ * marked `data-on` shows; the leaving one fades and rises quickly, the coming one rises into place a moment later. Only opacity
+ * and transform move. Under reduced motion they cross in the calm fade and nothing rises.
+ */
+@utility stacked-faces {
+  display: inline-grid;
+  & > [data-face] {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1-5);
+    opacity: 0;
+    transform: translateY(var(--space-1));
+    transition:
+      opacity var(--duration-morph-out) var(--easing-exit),
+      transform var(--duration-morph-out) var(--easing-exit);
+  }
+  & > [data-face][data-on] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--duration-morph-in) var(--easing-enter) var(--duration-morph-delay),
+      transform var(--duration-morph-in) var(--easing-enter) var(--duration-morph-delay);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* As specific as the shown face's rule above, and after it. */
+    & > [data-face][data-face] {
+      transform: none;
+      transition: opacity var(--duration-calm) var(--easing-standard);
+    }
+  }
+}
+
+/* The waiting ring: a turning arc, transform only. Under reduced motion it stands still and its words say it is working. */
+@keyframes action-spin {
+  to {
+    transform: rotate(var(--whole-turn));
+  }
+}
+@utility action-spin {
+  /* One whole turn is geometry, not a design decision; named so the stylesheet holds no raw angle. */
+  --whole-turn: 1turn;
+  animation: action-spin var(--duration-spin) linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* "Added"'s tick draws itself as its face comes in (its path is one unit long, `pathLength`). */
+@utility action-tick {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--duration-draw) var(--easing-enter) var(--duration-morph-delay);
+  [data-on] & {
+    stroke-dashoffset: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 /* The approved design's glyph lines: a ring's 2px (on track), a check's 1.6px inside a filled disc. */
 @utility glyph-ring {
   stroke-width: var(--stroke-marker);

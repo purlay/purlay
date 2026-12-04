@@ -139,6 +139,10 @@ const GLYPHS = {
       <path d="M12 9.5v4M12 17h.01" />
     </>
   ),
+  /** An action button's waiting ring: three quarters of a circle, turned by its button while it waits (`action-spin`). */
+  waiting: <path d="M12 4a8 8 0 1 1-8 8" />,
+  /** "Created"'s tick, one unit long so it can draw itself in (`action-tick`). */
+  drawn: <path d="m5 12.5 4.5 4.5L19 7.5" pathLength={1} className="action-tick" />,
   refresh: (
     <>
       <path d="M20 11a8 8 0 0 0-14.3-4.3L4 9" />

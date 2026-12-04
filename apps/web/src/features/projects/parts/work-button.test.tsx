@@ -43,6 +43,22 @@ describe('a Projects button', () => {
     ]);
   });
 
+  test('a primary is option A’s calm fill: the words at 500 like every tier, the corners a control’s at every height (buttons v1)', () => {
+    for (const height of HEIGHTS) {
+      const classes = workButtonClasses('primary', height);
+      const say = `primary at ${height ?? 'its own height'}`;
+      expect(classes, say).toContain('font-medium');
+      expect(classes, say).not.toContain('font-semibold');
+      expect(named(classes, /^rounded-/), say).toEqual(['rounded-md']);
+    }
+  });
+
+  test('a filled button’s keyboard ring is the ink that shows on its fill, not the blue that vanished on it (buttons v1)', () => {
+    expect(workButtonClasses('primary')).toContain('work-on-fill');
+    expect(workButtonClasses('danger')).toContain('work-on-fill');
+    expect(workButtonClasses('secondary')).not.toContain('work-on-fill');
+  });
+
   test('every tier lets the keyboard’s outline sit on it, a filled one too: no gap (owner, 2026-12-03)', () => {
     for (const tier of TIERS) {
       // No tier sets an offset of its own: each takes the screens' one rule, the outline on it (`index.css`).

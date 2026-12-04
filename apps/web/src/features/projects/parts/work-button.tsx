@@ -15,21 +15,44 @@ import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 export type Tier = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet';
 export type ButtonHeight = 'small' | 'control' | 'primary';
 
-// The keyboard's outline sits on the button (offset 0, `index.css`), a filled one's too (owner, 2026-12-03). A disabled primary
-// stays a primary, in half tone.
+// The keyboard's outline sits on the button (offset 0, `index.css`), a filled one's too (owner, 2026-12-03), in the ink that shows
+// on a fill (`work-on-fill`, buttons v1): the blue ring on the blue fill was 1:1.
 // On a phone every button is a finger's 40 (polish v5.2).
-const BASE =
-  'press max-phone:h-10 inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
+const FRAME =
+  'press inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
+const BASE = cn(FRAME, 'max-phone:h-10');
 
+/**
+ * How a disabled primary looks. The owner has not yet answered whether it turns grey like every other disabled control (buttons
+ * v1 D10, which would reverse the G0a audit's B7a); until then it stays the primary in half tone. The answer is the one line `DISABLED_LOOK` below.
+ */
+const DISABLED_LOOKS = {
+  halfTone: {
+    fill: 'disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink',
+    glyph: 'group-disabled:text-primary-disabled-ink',
+  },
+  grey: {
+    fill: 'disabled:bg-disabled-bg disabled:text-disabled-ink',
+    glyph: 'group-disabled:text-disabled-ink',
+  },
+} as const;
+const DISABLED_LOOK = DISABLED_LOOKS.halfTone;
+
+/**
+ * Option A, the calm fill (buttons v1, chosen 2026-12-04): a deeper blue than the accent, the words at 500 like every tier, a
+ * crisp inner edge for a shadow and no gloss line.
+ */
 const TIER: Readonly<Record<Tier, string>> = {
-  primary:
-    'border-transparent bg-primary font-semibold text-on-accent shadow-primary hover:bg-primary-hover active:bg-primary-press disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink',
+  primary: cn(
+    'work-on-fill border-transparent bg-primary font-medium text-on-accent shadow-primary hover:bg-primary-hover active:bg-primary-press',
+    DISABLED_LOOK.fill,
+  ),
   secondary:
     'border-control-edge bg-table-surface text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   ghost:
     'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   danger:
-    'border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
   quiet:
     'border-transparent text-pill-red-ink hover:bg-pill-red-bg disabled:bg-disabled-bg disabled:text-disabled-ink',
 };
@@ -41,13 +64,13 @@ const HEIGHT: Readonly<Record<ButtonHeight, string>> = {
   primary: 'h-primary rounded-md px-4',
 };
 
-/** The primary's own corners at its own height; at a toolbar's height a little more room either side than a secondary's (14). */
-const PRIMARY_AT_PRIMARY = 'h-primary rounded-primary px-4';
+/** At a page head's height a control's corners too (buttons v1); at a toolbar's a little more room either side than a secondary's (14). */
+const PRIMARY_AT_PRIMARY = 'h-primary rounded-md px-4';
 const PRIMARY_AT_CONTROL = 'h-control rounded-md px-3-5';
 
 /** A glyph's colour per tier: muted beside a secondary's words, the words' own colour elsewhere. */
 const GLYPH_TONE: Readonly<Record<Tier, string>> = {
-  primary: 'group-disabled:text-primary-disabled-ink',
+  primary: DISABLED_LOOK.glyph,
   secondary: 'text-ink-secondary group-disabled:text-disabled-ink',
   ghost: '',
   danger: '',
@@ -61,8 +84,42 @@ const heightOf = (tier: Tier, height: ButtonHeight | undefined): string => {
   return chosen === 'control' ? PRIMARY_AT_CONTROL : PRIMARY_AT_PRIMARY;
 };
 
-export const workButtonClasses = (tier: Tier, height?: ButtonHeight): string =>
-  cn(BASE, TIER[tier], heightOf(tier, height));
+/**
+ * How an action button ends (buttons v1 §3.2): a filled one turns solid green for "Added", in the ink ring a fill takes; any
+ * other turns the green tint. "Try again" is the soft red tint on every tier.
+ */
+export type Outcome = 'done' | 'failed';
+const FILLED_OUTCOME: Readonly<Record<Outcome, string>> = {
+  done: 'work-on-fill border-transparent bg-button-success-bg font-medium text-on-accent',
+  failed: 'border-transparent bg-pill-red-bg font-medium text-pill-red-ink',
+};
+const PLAIN_OUTCOME: Readonly<Record<Outcome, string>> = {
+  done: 'border-transparent bg-pill-green-bg text-pill-green-ink',
+  failed: 'border-transparent bg-pill-red-bg text-pill-red-ink',
+};
+const outcomeLook = (tier: Tier, outcome: Outcome): string =>
+  (tier === 'primary' || tier === 'danger' ? FILLED_OUTCOME : PLAIN_OUTCOME)[outcome];
+
+/** A button's classes, at rest or (an action button) in the look its work ended in, in place of its tier's. */
+export const workButtonClasses = (tier: Tier, height?: ButtonHeight, outcome?: Outcome): string =>
+  cn(BASE, outcome === undefined ? TIER[tier] : outcomeLook(tier, outcome), heightOf(tier, height));
+
+/**
+ * The two parts of a split primary at a toolbar's height (buttons v1 §7): one shape, corners on its outer sides only, a finger's
+ * 44 on a phone. A focused part rises above the other inside the split's own stacking, so its ring is never under its neighbour.
+ */
+export type SplitPart = 'main' | 'more';
+const SPLIT_PART: Readonly<Record<SplitPart, string>> = {
+  main: 'rounded-r-none pr-3 pl-3-5',
+  more: 'rounded-l-none px-2 max-phone:size-touch',
+};
+export const splitPartClasses = (part: SplitPart): string =>
+  cn(
+    FRAME,
+    TIER.primary,
+    'relative h-control rounded-md focus-visible:z-sticky max-phone:h-touch',
+    SPLIT_PART[part],
+  );
 
 export interface WorkButtonProps extends Omit<
   React.ComponentPropsWithoutRef<'button'>,

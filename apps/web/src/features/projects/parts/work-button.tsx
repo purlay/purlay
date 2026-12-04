@@ -1,11 +1,12 @@
 /**
- * The approved design's button hierarchy (spec §1.4.1, polish v5.2), for the Projects screens: one primary per region (filled
- * accent), secondary (raised, an edge you can see and a crisp shadow), ghost (no edge), destructive (filled only in a
+ * The approved design's button hierarchy (spec §1.4.1, polish v5.2), for the Projects screens: one primary per region (filled,
+ * a calmer blue than the accent), secondary (raised, an edge you can see and a crisp shadow), ghost (no edge), destructive (filled only in a
  * confirmation step) and its quiet form; and the icon button, which always shows its name as a tip. Chat keeps the shared
  * `ui/button`; these are the Projects product's.
  *
- * Heights are one choice per button, never two classes for the stylesheet's order to settle: a page's head primary is 36, a
- * toolbar's (its primary too) and a field row's 32, a dialog's footer 36 for both its buttons, a small one 28.
+ * Heights are one choice per button, never two classes for the stylesheet's order to settle: a primary is 36 by default (an
+ * empty state, a dialog), a toolbar's and a head row's beside other controls (the Overview's) 32, a field row's 32, a dialog's
+ * footer 36 for both its buttons, a small one 28.
  */
 import { createContext, forwardRef, useContext } from 'react';
 import { cn } from '../../../ui/cn';

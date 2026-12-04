@@ -17,8 +17,10 @@ and whose menu sets a new one per person.
    - The corners are a control's (`rounded-md`) at every height. `radius-primary` stays for the segment tracks.
    - The shadow is an inner edge and a 1 px drop (`shadow-primary`), with no gloss line.
    - A filled button (the primary, a destructive one) draws its keyboard ring in `focus-on-fill` (`work-on-fill`): ink in
-     light, near-white in dark. It stays 2 px, on the control, offset 0. `pairs.ts` proves at least 3:1 against the primary,
-     the success green, the destructive fill and the page.
+     light, near-white in dark. It stays 2 px, on the control, offset 0. `pairs.ts` proves at least 3:1 against the primary at
+     rest, the success green, the destructive fill and the page. On the hover and press tones the light ring is lower
+     against the fill (about 2.5:1), but the ring is drawn outside the control, where it replaces the page and stands well
+     over 3:1 against it.
 2. **The disabled primary keeps its half tone.** The design proposed grey (its D10), which would reverse the G0a audit's
    B7a. The owner has not answered yet, so the look is the one line `DISABLED_LOOK` in `work-button.tsx`, which switches to
    `DISABLED_LOOKS.grey`.
@@ -50,6 +52,7 @@ and whose menu sets a new one per person.
      part opens the menu.
    - The parts are 44 px tall on a phone. The focused part rises (`z-raised`) so its ring is never under its neighbour.
    - A project with one kind keeps the plain button. The sidebar's New item is a plus, not the pencil.
+   - The Overview's New project is the head row's 32, lined up with Export and the view switch.
 5. **The loop allowance** (`model.ts`): `duration-spin` joins the shimmer as a loop allowed up to 2 s. Every other motion
    stays under 300 ms.
 

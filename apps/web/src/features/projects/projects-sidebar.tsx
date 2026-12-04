@@ -29,8 +29,8 @@ import { useWorkspace } from '../shell/workspace';
 /**
  * New item at the column's head, beside the workspace's name (design §6.34; tooltip "New item  C"): on a project's screen it opens
  * the add line of the current stage, as C does there (`screen-keys.ts`); elsewhere in Projects it opens No project with its add
- * line, and C does the same. A guest makes nothing and is offered nothing. Its glyph is the plus every New item shows (buttons v1),
- * not the pencil it was, which said edit.
+ * line, and C does the same. A guest makes nothing and is offered nothing. Its glyph is a plus (buttons v1), not the pencil it was,
+ * which said edit.
  */
 export const NewItemHead = (): React.JSX.Element | null => {
   const { t } = useI18n();

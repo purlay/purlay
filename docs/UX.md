@@ -1226,7 +1226,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **The primary** is a calm fill a step deeper than the accent (`primary`), its words at 500 like every tier, a control's
   corners at every height and a crisp inner edge for a shadow, no gloss. A filled button's keyboard ring is
   `focus-on-fill` (ink in light, near-white in dark), on it with no gap, so it shows on the fill and on the page; the blue ring
-  vanished on the blue fill. The disabled primary keeps its light tone until the owner answers whether it turns grey.
+  vanished on the blue fill. The Overview's New project sits at the head row's control height, beside Export. The disabled
+  primary keeps its light tone until the owner answers whether it turns grey.
 - **A button that waits on the server** (Create, Save) shows its own cycle and never moves the focus: nothing for a short
   grace, then a turning ring and *Creating…* only if the answer is slow, held long enough not to flicker; then solid green
   *Created* for a moment, or *Try again* in the red tint, its reason said where the screen says it. While it works it is

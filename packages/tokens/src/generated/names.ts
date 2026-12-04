@@ -282,6 +282,7 @@ export const sizeTokens = [
   'size-palette',
   'size-palette-list',
   'size-switcher',
+  'size-filter-panel',
   'size-switcher-option',
   'size-inbox-panel-list',
   'size-attachment-preview',

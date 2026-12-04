@@ -248,6 +248,7 @@
   --container-palette: var(--size-palette);
   --height-palette-list: var(--size-palette-list);
   --container-switcher: var(--size-switcher);
+  --container-filter-panel: var(--size-filter-panel);
   --height-switcher-option: var(--size-switcher-option);
   --height-inbox-panel-list: var(--size-inbox-panel-list);
   --height-attachment-preview: var(--size-attachment-preview);

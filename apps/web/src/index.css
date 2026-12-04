@@ -302,6 +302,11 @@
   stroke-width: var(--stroke-tick);
 }
 
+/* A popover as tall as the window lets it be (Radix's measure), scrolling inside past that: More filters (addendum A2). */
+@utility max-h-popover-room {
+  max-height: var(--radix-popover-content-available-height);
+}
+
 /* Words turned on their side, read bottom to top: a collapsed Board column's status pill (addendum Q5). */
 @utility text-sideways {
   writing-mode: vertical-rl;

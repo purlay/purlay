@@ -1,8 +1,8 @@
 /**
  * A project's head and its views' bar, as the approved design draws them (2026-11-30): crumbs, the name, a line of its
  * health, lead, due date, current stage and progress; the people on it, Share and its menu; then the toolbar (search, filter,
- * grouping, sort, density, New item), with the views' compact switch (List, Board) before it below the narrow line only: on a
- * wide window the sidebar's pages switch the views (left menu v1, decision 3).
+ * grouping, sort, density, New item), with the views' compact switch (List, Board) before it below the narrow line and while
+ * the sidebar is hidden: otherwise the sidebar's pages switch the views (left menu v1, decision 3).
  *
  * Data honesty: progress is counted by items done (the design's "by estimate" needs the rollup, M4); the conversation link is
  * M7 and is not drawn; Share copies the project's address, the only sharing there is.
@@ -609,7 +609,8 @@ export const ViewRow = memo(function ViewRow({
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
       {/* One owner for the views (left menu v1, decision 3): on a wide window a project's sidebar pages switch them; below the
-          narrow line, where the sidebar is a drawer, this compact switch does, on the same addresses. Never both at once. */}
+          narrow line, where the sidebar is a drawer, and while it is hidden, this compact switch does, on the same addresses.
+          Never both at once. */}
       <div
         role="tablist"
         aria-label={t('projects.views.label')}

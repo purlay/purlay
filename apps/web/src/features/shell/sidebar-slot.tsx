@@ -96,7 +96,9 @@ const WideSlot = ({ hidden }: { readonly hidden: boolean }): React.JSX.Element =
  * While the drawer is up the dialog makes the body ignore the pointer (nothing outside the panel is pressed), and that inherited
  * change restyled the whole page as the drawer opened and again as it went (about 85 ms each at 4× CPU, measured). The frame
  * keeps `pointer-events: auto` as its own value while the panel is there, so the change stops at it; the scrim, which covers the
- * frame, still takes every press outside the panel. Set and taken away in the commits that change the body, so neither is seen.
+ * frame, still takes every press outside the panel. It is set in the commit that mounts the panel, the one that turns the
+ * body's off, and taken away once the panel is gone, after the body had its own back as the drawer began to close (recorded),
+ * so the frame's value never changes on the way.
  */
 const FrameKeepsItsPointer = (): null => {
   useLayoutEffect(() => {
@@ -122,11 +124,12 @@ export const SidebarSlot = (): React.JSX.Element => {
         {/* The scrim fades in with the drawer and out as it leaves (left menu v1 §6), on opacity alone. It is the portal's own
             element, not the dialog's Overlay: the frame never scrolls the page (`shell.tsx`), so the Overlay's scroll lock had
             nothing to hold, and the custom property it sets on the body and takes away restyled the whole page each time
-            (about 80 ms at 4× CPU, measured). A press on it is outside the panel, which closes the dialog as the Overlay's did. */}
+            (about 80 ms at 4× CPU, measured). A press on it is outside the panel, which closes the dialog as the Overlay's did; a drag on it pans nothing
+            (`touch-none`). */}
         <div
           aria-hidden="true"
           data-state={nav.open ? 'open' : 'closed'}
-          className="pointer-events-auto fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-nav-scrim-out data-[state=open]:animate-nav-scrim-in"
+          className="pointer-events-auto fixed inset-0 z-overlay touch-none bg-scrim data-[state=closed]:animate-nav-scrim-out data-[state=open]:animate-nav-scrim-in"
         />
         <RadixDialog.Content
           id={nav.panelId}

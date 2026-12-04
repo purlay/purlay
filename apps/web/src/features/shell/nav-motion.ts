@@ -124,10 +124,20 @@ export interface MotionOptions {
 /** How a motion plays now: as asked, or as the calm fade under reduced motion; null when nothing is to play. */
 const timing = (
   options: MotionOptions,
-): { readonly duration: number; readonly delay: number; readonly easing: string; readonly calm: boolean } | null => {
+): {
+  readonly duration: number;
+  readonly delay: number;
+  readonly easing: string;
+  readonly calm: boolean;
+} | null => {
   if (!prefersReducedMotion())
     return options.duration > 0
-      ? { duration: options.duration, delay: options.delay ?? 0, easing: options.easing, calm: false }
+      ? {
+          duration: options.duration,
+          delay: options.delay ?? 0,
+          easing: options.easing,
+          calm: false,
+        }
       : null;
   const duration = ms('--duration-calm');
   if (options.calm === 'still' || duration <= 0) return null;

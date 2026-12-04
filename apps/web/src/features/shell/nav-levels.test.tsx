@@ -137,6 +137,14 @@ describe('a project’s level', () => {
     await leave(world);
   });
 
+  /** Longer than a pointer's rest on a row (`INTENT_MS`), then the answers. */
+  const rest = async (): Promise<void> => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    await settle();
+  };
+
   /** A world on the project's Board that records which projects' snapshots are asked for after it opened. */
   const recording = async (): Promise<{
     world: Awaited<ReturnType<typeof open>>;
@@ -164,11 +172,17 @@ describe('a project’s level', () => {
     );
     await settle();
     const other = within(level('root')).getByRole('link', { name: /^Işık bakımı/ });
+    const overview = within(level('root')).getByRole('link', { name: 'Overview' });
+    // Passing over a row on the way to another asks for nothing; resting on it does, and once while the answer is fresh.
     await person().hover(other);
-    await settle();
-    await person().unhover(other);
+    await person().hover(overview);
+    await rest();
+    expect(asked).toEqual([]);
     await person().hover(other);
-    await settle();
+    await rest();
+    await person().hover(overview);
+    await person().hover(other);
+    await rest();
     expect(asked).toEqual([OTHER_ID]);
     expect(world.here()).toBe(`/w/acme/projects/p/${PROJECT_ID}?view=board`);
     await leave(world);

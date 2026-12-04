@@ -12,7 +12,16 @@
  * - **Focus follows the person**: a level that hides while focus is in it hands focus to the new level's current item (a drill-in
  *   lands on the current page, Back on the thing's row); otherwise focus stays where it is.
  */
-import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { NavGlyph } from '../../components/drawn-glyphs';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -492,6 +501,9 @@ const entryItem = (level: HTMLElement | null, row: string | null): HTMLElement |
   );
 };
 
+/** How long a pointer rests on a row before what it opens is asked for ahead: a sweep across the list asks for nothing. */
+const INTENT_MS = 100;
+
 /** The path of an address, for `keepFocusFor`. */
 const pathOf = (address: string): string => address.split('?')[0] ?? address;
 
@@ -772,16 +784,34 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
     pageArrives();
   }, [placeKey]);
 
-  // A row that opens a level, reached for by the pointer or the keyboard: what its page reads is asked for ahead (`prefetch`).
-  const reached = useRef<string | null>(null);
+  // A row that opens a level, reached for: what its page reads is asked for ahead (`prefetch`). Focus is a choice of the row
+  // already; a pointer only once it rests on the row, so a sweep across the list asks for nothing.
+  const resting = useRef<{ readonly id: string; readonly timer: number } | null>(null);
   const prefetch = data.prefetch;
-  const reach = (target: EventTarget): void => {
-    if (prefetch === undefined || !(target instanceof Element)) return;
-    const id = target.closest<HTMLElement>('[data-opens]')?.dataset['rove']?.slice('row:'.length);
-    if (id === undefined || id === reached.current) return;
-    reached.current = id;
-    prefetch(id);
+  const rowOf = (target: EventTarget): string | undefined =>
+    target instanceof Element
+      ? target.closest<HTMLElement>('[data-opens]')?.dataset['rove']?.slice('row:'.length)
+      : undefined;
+  const restOn = (target: EventTarget): void => {
+    const id = rowOf(target);
+    if (prefetch === undefined || id === resting.current?.id) return;
+    if (resting.current !== null) window.clearTimeout(resting.current.timer);
+    resting.current =
+      id === undefined
+        ? null
+        : {
+            id,
+            timer: window.setTimeout(() => {
+              prefetch(id);
+            }, INTENT_MS),
+          };
   };
+  useEffect(
+    () => (): void => {
+      if (resting.current !== null) window.clearTimeout(resting.current.timer);
+    },
+    [],
+  );
 
   const contextPlace = kept;
   const contextParams =
@@ -801,10 +831,15 @@ export const ModuleNav = ({ module }: { readonly module: NavModule }): React.JSX
       <div
         ref={stage}
         onPointerOver={(event) => {
-          reach(event.target);
+          restOn(event.target);
+        }}
+        onPointerOut={(event) => {
+          // Where the pointer went: another row, or off the rows (nothing to rest on).
+          restOn(event.relatedTarget ?? document.body);
         }}
         onFocus={(event) => {
-          reach(event.target);
+          const id = rowOf(event.target);
+          if (id !== undefined) prefetch?.(id);
         }}
         className="relative min-h-0 flex-1"
       >

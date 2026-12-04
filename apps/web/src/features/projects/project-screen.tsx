@@ -44,7 +44,6 @@ import { Link, useRoute } from '../../router/router-provider';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
-import { useNav } from '../shell/nav';
 import { useTabPlace } from '../shell/tab-title';
 import { useWorkspace } from '../shell/workspace';
 import { conflictOf } from './conflict';
@@ -92,6 +91,7 @@ import {
   useCanGovernProject,
   useProject,
   workCountOf,
+  useLeadsProject,
   useWorkRights,
 } from './project-work';
 import {
@@ -104,16 +104,13 @@ import { useToday } from './today';
 import { useNewTitle, useCreateItem } from './item-change';
 import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
-import { filterAddress, filterIn, knownFilter } from './views/more-filters';
+import type { KnownValues } from './views/more-filters';
 import type { FilterChoices } from './views/more-filters-panel';
 import { listDrag } from './views/manual-order';
 import { NEW_PARAM, asksNewItem } from './new-item';
 import {
-  ONLY_PARAM,
   PROJECT_VIEWS,
-  groupingIn,
-  onlyIn,
-  sortIn,
+  standardView,
   type ItemChange,
   type Note,
   type PanelAsk,
@@ -122,8 +119,10 @@ import {
   type WorkActions,
   type WorkView,
 } from './views/project-views';
-import { VIEW_PARAM, viewIn } from './views/item-views';
-import { componentOf, preloadView } from './views/view-tabs';
+import { componentOf, preloadView } from './views/view-chunks';
+import { ChangedCluster, ViewBar } from './views/view-bar';
+import { useViewBar } from './views/use-view-bar';
+import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { SummaryStrip } from './parts/summary-strip';
@@ -512,19 +511,13 @@ const WorkScreen = ({
   const { project, snapshot } = useSource(projectId);
   const { workspace } = useWorkspace();
   const { navigate, search, pathname } = useRoute();
-  // A hidden sidebar shows no pages: the head's switch stands in for them (left menu v1 decision 3, D-376).
-  const sidebarHidden = useNav()?.hidden === true;
   const { show } = useWorkToast();
   const describe = useDescribeFailure();
   const client = useQueryClient();
   const today = useToday();
   usePreloadWhenIdle(NEXT_CHUNKS);
   const members = useMembers(workspace.id).data;
-  const view = viewIn<ProjectViewProps>(search, PROJECT_VIEWS);
-  const grouping = view.id === 'list' ? groupingIn(search) : null;
-  const sort = sortIn(search);
   const openId = new URLSearchParams(search).get(ITEM_PARAM);
-  const only = onlyIn(search);
   const [query, setQuery] = useState('');
   // The type the add row makes, while it is open: a task from New item, a stage from Add stage.
   const [adding, setAdding] = useState<string | null>(null);
@@ -603,20 +596,45 @@ const WorkScreen = ({
   const allItems = snapshot.data?.items;
   const shape = project.data;
   const { user } = useSession();
-  // More filters and the finished hidden, from the address, with only what the project still holds (design §6.34).
-  const filterAsked = useMemo(() => filterIn(search), [search]);
-  const { filter, dropped } = useMemo(
-    () =>
+  const rights = useWorkRights(shape);
+  const leads = useLeadsProject(shape);
+  // What the project holds now, which a view's filter is read against (design §6.34).
+  const known = useMemo(
+    (): KnownValues | null =>
       shape === undefined
-        ? { filter: filterAsked, dropped: false }
-        : knownFilter(filterAsked, {
+        ? null
+        : {
             statuses: new Set(shape.statuses.map((status) => status.id)),
             types: new Set(shape.types.map((type) => type.id)),
             // The members and the people the project names: a guest's members list holds only their conversations' people.
             people: idsOf(knownPeople(members, shape.people)),
-          }),
-    [filterAsked, shape, members],
+          },
+    [shape, members],
   );
+  const nameOfPerson = useCallback(
+    (userId: string): string | null =>
+      knownPeople(members, shape?.people)?.find((person) => person.id === userId)?.displayName ??
+      null,
+    [members, shape],
+  );
+  // The views bar (plan G1.V): which view the address opens and what it shows, the filter, grouping and sort among it.
+  const motion = useViewMotion();
+  const views = useViewBar({
+    projectId,
+    noProject,
+    write: rights.edit,
+    leads,
+    search,
+    pathname,
+    navigate,
+    known,
+    nameOfPerson,
+    onLeave: motion.leave,
+  });
+  useViewArrival(motion, views.currentId);
+  const view = standardView(views.kind);
+  const { filter, only, sort } = views.state;
+  const grouping = view.id === 'list' ? views.state.grouping : null;
   // What the search and the filter leave: the items that match, with every container above them, so the tree still reads.
   const items = useMemo(
     () =>
@@ -722,7 +740,6 @@ const WorkScreen = ({
     [changes, client, describe, allItems, members, note, shape, t, workspace.id, projectId],
   );
 
-  const rights = useWorkRights(shape);
   // The people the project names, as members: a guest's members list holds only the people of their conversations, and
   // the project's answer names the rest (its leads and assignees), so they are read by name and not as former members.
   const people = useMemo((): readonly WorkspaceMember[] | undefined => {
@@ -842,25 +859,11 @@ const WorkScreen = ({
   const askable = itemInSearch(search) !== null;
   const elsewhere = useElsewhere(noProject && absent && askable ? openId : null);
   const missing = absent && (!noProject || !askable || elsewhere === 'gone');
-  const namedView = new URLSearchParams(search).get(VIEW_PARAM);
-  const unknownView = namedView !== null && !PROJECT_VIEWS.some((each) => each.id === namedView);
-  // An address kept from before a status, a type or a person left the project is said, and put right.
   useEffect(() => {
-    if (!dropped) return;
-    show({ tone: 'error', message: t('projects.toolbar.filterDropped') });
-    go(filterAddress(filter), true);
-  }, [dropped, filter, show, t, go]);
-  useEffect(() => {
-    if (!missing && !unknownView) return;
-    if (missing) show({ tone: 'error', message: t('projects.work.itemMissing') });
-    go(
-      {
-        ...(missing ? { [ITEM_PARAM]: null } : {}),
-        ...(unknownView ? { [VIEW_PARAM]: null } : {}),
-      },
-      true,
-    );
-  }, [missing, unknownView, show, t, go]);
+    if (!missing) return;
+    show({ tone: 'error', message: t('projects.work.itemMissing') });
+    go({ [ITEM_PARAM]: null }, true);
+  }, [missing, show, t, go]);
 
   /**
    * An item New item made (G1.4): the items read again, then the item shown where it landed — its stage opened, its row scrolled
@@ -924,12 +927,6 @@ const WorkScreen = ({
   const latestItems = useRef(allItems ?? NO_ITEMS);
   latestItems.current = allItems ?? NO_ITEMS;
   const itemsNow = useCallback((): readonly SnapshotItem[] => latestItems.current, []);
-  const onView = useCallback(
-    (chosen: 'list' | 'board'): void => {
-      go({ [VIEW_PARAM]: chosen === PROJECT_VIEWS[0].id ? null : chosen });
-    },
-    [go],
-  );
   const newItemType = taskType ?? addTypes[0];
   const staged = shape !== undefined && stageType(shape) !== undefined;
   const containerWord = shape === undefined ? '' : containerLabel(t, shape);
@@ -952,27 +949,27 @@ const WorkScreen = ({
         : items.filter((each) => isWork(shape, each)).length,
     [items, allItems, shape, progress.total],
   );
+  const { change: changeView, state: viewState } = views;
   const onFilter = useCallback(
     (next: ItemFilter): void => {
-      go(filterAddress(next), true);
+      changeView({ ...viewState, filter: next });
     },
-    [go],
+    [changeView, viewState],
   );
   const showFinished = useCallback((): void => {
-    go(filterAddress({ ...filter, hideFinished: false }), true);
+    changeView({ ...viewState, filter: { ...viewState.filter, hideFinished: false } });
     // Show leaves with what it said: the focus goes to the Filter button drawn here (a phone's options), never to the page.
     window.requestAnimationFrame(() => {
       [...document.querySelectorAll<HTMLElement>('[data-filter-button]')]
         .find((button) => button.offsetParent !== null)
         ?.focus();
     });
-  }, [go, filter]);
+  }, [changeView, viewState]);
   // A search or a filter keeps rows out: a dragged row would have hidden siblings (addendum A4).
   const narrowed = items !== allItems;
   const toolbar = useMemo(
     (): Toolbar => ({
-      view: view.id === 'board' ? 'board' : 'list',
-      viewsInSidebar: !noProject && !sidebarHidden,
+      view: view.id,
       editable: rights.edit,
       staged,
       containerLabel: containerWord,
@@ -982,15 +979,15 @@ const WorkScreen = ({
       only,
       overdueCount,
       onOnly: (next): void => {
-        go({ [ONLY_PARAM]: next }, true);
+        changeView({ ...viewState, only: next });
       },
       hideFinished: filter.hideFinished === true,
       onHideFinished: (hide): void => {
-        go(filterAddress({ ...filter, hideFinished: hide }), true);
+        changeView({ ...viewState, filter: { ...filter, hideFinished: hide } });
       },
       filterCount: (only === null ? 0 : 1) + filterClauses(filter),
       onClearFilters: (): void => {
-        go({ [ONLY_PARAM]: null, ...filterAddress({}) }, true);
+        changeView({ ...viewState, only: null, filter: {} });
       },
       filter,
       onFilter,
@@ -999,7 +996,7 @@ const WorkScreen = ({
       totalCount: progress.total,
       grouping,
       onGrouping: (next): void => {
-        go({ group: next }, true);
+        changeView({ ...viewState, grouping: next });
       },
       sort,
       drag: listDrag({
@@ -1009,7 +1006,7 @@ const WorkScreen = ({
         edit: rights.edit && !noProject,
       }),
       onSort: (next): void => {
-        go({ sort: next === 'manual' ? null : next }, true);
+        changeView({ ...viewState, sort: next });
       },
       ...(newItemType === undefined
         ? {}
@@ -1022,7 +1019,6 @@ const WorkScreen = ({
     [
       view.id,
       noProject,
-      sidebarHidden,
       rights.edit,
       staged,
       containerWord,
@@ -1037,7 +1033,8 @@ const WorkScreen = ({
       overdueCount,
       grouping,
       sort,
-      go,
+      changeView,
+      viewState,
       newItemType,
       narrowed,
     ],
@@ -1072,7 +1069,8 @@ const WorkScreen = ({
       <WorkPage title={t('projects.title')}>
         <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
           <FailedHead />
-          <ViewRow onView={onView} toolbar={toolbar} />
+          <ViewBar {...views.bar} />
+          <ViewRow toolbar={toolbar} />
           <WorkError
             className="mt-6"
             title={t('projects.work.error.title')}
@@ -1115,8 +1113,9 @@ const WorkScreen = ({
 
   return (
     <WorkPage
-      // The phone's bar names the page (List, Board); the project's name is the title right under it (left menu v1 §6).
-      title={t(view.id === 'board' ? 'projects.view.board' : 'projects.view.list')}
+      // The phone's bar names the section; the project's name is the title right under it and the strip shows the view, so
+      // nothing is said twice (views spec §2).
+      title={t('projects.title')}
       fill
       overlays={
         <>
@@ -1159,7 +1158,16 @@ const WorkScreen = ({
             itemsNow={itemsNow}
           />
         )}
-        <ViewRow onView={onView} toolbar={toolbar} />
+        <ViewBar {...views.bar} />
+        <ViewRow toolbar={toolbar} />
+        {views.changes === null ? null : (
+          // On a phone Modified · Reset · Save view have a line of their own under the controls (views spec §2).
+          <ChangedCluster
+            changes={views.changes}
+            tight={false}
+            className="mt-2 ml-0 phone:hidden"
+          />
+        )}
         {noProject || work === null || allItems === undefined || allItems.length === 0 ? null : (
           <SummaryStrip
             project={shape}
@@ -1187,90 +1195,101 @@ const WorkScreen = ({
             onMade={madeHere}
           />
         )}
-        <div className="mt-4 flex min-h-0 flex-1 flex-col">
-          {snapshot.isError || work === null || allItems === undefined ? (
-            <WorkError
-              className="mt-6"
-              title={t('projects.work.error.title')}
-              body={describe(snapshot.error)}
-              failure={snapshot.error}
-              retryLabel={t('common.retry')}
-              onRetry={retry}
-            />
-          ) : allItems.length === 0 && adding === null ? (
-            <WorkState
-              className="mt-6"
-              glyph="projects"
-              title={
-                noProject
-                  ? t('projects.items.empty.all')
-                  : t('projects.list.emptyTitle', { name: shape.name })
-              }
-              body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
-              {...(newItemType === undefined
-                ? {}
-                : {
-                    actions: (
-                      <>
-                        <WorkButton
-                          tier="primary"
-                          glyph="plus"
-                          onClick={() => {
-                            setAdding(newItemType.id);
-                          }}
-                        >
-                          {t('projects.toolbar.newItem')}
-                        </WorkButton>
-                        {containerType === undefined || addContainerLabel === null ? null : (
+        <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+          {/* The leaving view's still copy, while the new one moves in (`view-motion.ts`); React never fills it. */}
+          <div
+            ref={motion.layer}
+            aria-hidden="true"
+            inert
+            className="pointer-events-none absolute inset-x-0 top-0 z-1"
+          />
+          <div ref={motion.content} className="flex min-h-0 flex-1 flex-col">
+            {views.pending ? (
+              <ProjectSkeleton />
+            ) : snapshot.isError || work === null || allItems === undefined ? (
+              <WorkError
+                className="mt-6"
+                title={t('projects.work.error.title')}
+                body={describe(snapshot.error)}
+                failure={snapshot.error}
+                retryLabel={t('common.retry')}
+                onRetry={retry}
+              />
+            ) : allItems.length === 0 && adding === null ? (
+              <WorkState
+                className="mt-6"
+                glyph="projects"
+                title={
+                  noProject
+                    ? t('projects.items.empty.all')
+                    : t('projects.list.emptyTitle', { name: shape.name })
+                }
+                body={noProject && rights.edit ? t('projects.none.emptyBody') : emptyBody}
+                {...(newItemType === undefined
+                  ? {}
+                  : {
+                      actions: (
+                        <>
                           <WorkButton
-                            glyph="flag"
+                            tier="primary"
+                            glyph="plus"
                             onClick={() => {
-                              setAdding(containerType.id);
+                              setAdding(newItemType.id);
                             }}
                           >
-                            {addContainerLabel}
+                            {t('projects.toolbar.newItem')}
                           </WorkButton>
-                        )}
-                      </>
-                    ),
-                  })}
-            />
-          ) : query.trim() !== '' && work.items.length === 0 ? (
-            <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-              {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                }}
-                className="font-medium text-accent-text hover:underline"
-              >
-                {t('projects.toolbar.clearSearch')}
-              </button>
-            </p>
-          ) : toolbar.filterCount > 0 && work.items.length === 0 ? (
-            // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
-            <p className="px-2 py-12 text-center text-row text-ink-tertiary">
-              {t('projects.toolbar.noFilterMatch')}{' '}
-              <button
-                type="button"
-                onClick={toolbar.onClearFilters}
-                className="font-medium text-accent-text hover:underline"
-              >
-                {t('projects.toolbar.clearFilter')}
-              </button>
-            </p>
-          ) : (
-            <Suspense fallback={<ProjectSkeleton />}>
-              <View
-                work={work}
-                view={shown}
-                actions={actions}
-                items={work.items}
-                label={shape.name}
+                          {containerType === undefined || addContainerLabel === null ? null : (
+                            <WorkButton
+                              glyph="flag"
+                              onClick={() => {
+                                setAdding(containerType.id);
+                              }}
+                            >
+                              {addContainerLabel}
+                            </WorkButton>
+                          )}
+                        </>
+                      ),
+                    })}
               />
-            </Suspense>
-          )}
+            ) : query.trim() !== '' && work.items.length === 0 ? (
+              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                {t('projects.toolbar.noMatch', { query: query.trim() })}{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                  }}
+                  className="font-medium text-accent-text hover:underline"
+                >
+                  {t('projects.toolbar.clearSearch')}
+                </button>
+              </p>
+            ) : toolbar.filterCount > 0 && work.items.length === 0 ? (
+              // A filter that keeps nothing is said as a search that finds nothing, with the one-step clear (r5 Coord 8).
+              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                {t('projects.toolbar.noFilterMatch')}{' '}
+                <button
+                  type="button"
+                  onClick={toolbar.onClearFilters}
+                  className="font-medium text-accent-text hover:underline"
+                >
+                  {t('projects.toolbar.clearFilter')}
+                </button>
+              </p>
+            ) : (
+              <Suspense fallback={<ProjectSkeleton />}>
+                <View
+                  work={work}
+                  view={shown}
+                  actions={actions}
+                  items={work.items}
+                  label={shape.name}
+                />
+              </Suspense>
+            )}
+          </div>
         </div>
         <VisuallyHidden>
           <span role="status">{said}</span>

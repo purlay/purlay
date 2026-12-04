@@ -247,7 +247,7 @@ describe('the items with no project, drawn as a project', () => {
     expect(main.querySelector('table')).toBeNull();
     // Its rows' boxes choose rows, as a project's do: none marks an item done.
     expect(within(main).queryByRole('button', { name: /^Edit/ })).toBeNull();
-    expect(within(main).getByRole('tab', { name: 'Board' })).toBeDefined();
+    expect(within(main).getByRole('link', { name: 'Board' })).toBeDefined();
     await expectNoAxeViolations(view.container);
     view.unmount();
   });

@@ -230,6 +230,31 @@ export const ProjectViews = /* @__PURE__ */ Type.Object({
 export type ProjectViews = Static<typeof ProjectViews>;
 
 /**
+ * The views as a client receives them, before each view's kind and definition are read: the envelope is held to the contract, a
+ * view is not, so a view a later build saved — a kind shipped since, a definition of a newer version — never refuses the whole
+ * answer to a tab left open across a deploy. The client reads each one on its own (`SavedViewDefinition`, the built kinds) and
+ * keeps what it cannot read out of its writes.
+ */
+const ViewChoiceReceived = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.Object({ kind: /* @__PURE__ */ Type.String() }),
+  /* @__PURE__ */ Type.Object({ viewId: Uuid }),
+]);
+export const SavedViewReceived = /* @__PURE__ */ Type.Object({
+  ...SavedView.properties,
+  kind: /* @__PURE__ */ Type.String(),
+  definition: /* @__PURE__ */ Type.Unknown(),
+});
+export type SavedViewReceived = Static<typeof SavedViewReceived>;
+export const ProjectViewsReceived = /* @__PURE__ */ Type.Object({
+  views: /* @__PURE__ */ Type.Array(SavedViewReceived),
+  defaults: /* @__PURE__ */ Type.Object({
+    project: /* @__PURE__ */ Type.Union([ViewChoiceReceived, /* @__PURE__ */ Type.Null()]),
+    mine: /* @__PURE__ */ Type.Union([ViewChoiceReceived, /* @__PURE__ */ Type.Null()]),
+  }),
+});
+export type ProjectViewsReceived = Static<typeof ProjectViewsReceived>;
+
+/**
  * `POST …/views` — a new view, last in its part. `id` is a UUIDv7 the client made: the same request again answers the view it
  * made (`200`), and an undone delete makes it again under that id.
  */

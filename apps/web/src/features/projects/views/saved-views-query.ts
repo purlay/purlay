@@ -1,0 +1,129 @@
+/**
+ * A project's saved views from the server (D-377): asked for beside the snapshot, never inside it, so a failure leaves the
+ * standard views working; and the writes, each putting the server's answer in the kept list at once, so the bar shows what
+ * was taken without asking again. A write that fails reads the list again: what the bar shows is then the server's.
+ */
+import { useMemo } from 'react';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import type {
+  CreateSavedViewRequest,
+  DuplicateSavedViewRequest,
+  ProjectViewsReceived,
+  PutViewDefaultRequest,
+  ReorderSavedViewsRequest,
+  SavedViewReceived,
+  UpdateSavedViewRequest,
+} from '@purlay/types';
+import { keys } from '../../../data/keys';
+import { useProjectsApi } from '../projects-api';
+import { useWorkspace } from '../../shell/workspace';
+import { readViews, type ViewsRead } from './saved-views';
+
+export const useProjectViews = (projectId: string, enabled: boolean): UseQueryResult<ViewsRead> => {
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  return useQuery({
+    queryKey: keys.projectViews(workspace.id, projectId),
+    queryFn: ({ signal }) => api.projectViews(workspace.id, projectId, signal),
+    select: readViews,
+    enabled,
+    // The browser asks with the answer's `ETag`: views nobody changed come back as a `304`.
+    refetchOnWindowFocus: 'always',
+  });
+};
+
+/** A view put in the list in its part: in place where the list holds it, else last among the views of its visibility. */
+const withView = (held: ProjectViewsReceived, view: SavedViewReceived): ProjectViewsReceived => {
+  if (held.views.some((each) => each.id === view.id))
+    return { ...held, views: held.views.map((each) => (each.id === view.id ? view : each)) };
+  const shared = held.views.filter((each) => each.visibility === 'shared');
+  const personal = held.views.filter((each) => each.visibility === 'personal');
+  return {
+    ...held,
+    views:
+      view.visibility === 'shared'
+        ? [...shared, view, ...personal]
+        : [...shared, ...personal, view],
+  };
+};
+
+/** A view taken out, and every default that named it cleared, as the server's foreign keys do. */
+const withoutView = (held: ProjectViewsReceived, viewId: string): ProjectViewsReceived => {
+  const kept = (
+    choice: ProjectViewsReceived['defaults']['mine'],
+  ): ProjectViewsReceived['defaults']['mine'] =>
+    choice !== null && 'viewId' in choice && choice.viewId === viewId ? null : choice;
+  return {
+    views: held.views.filter((each) => each.id !== viewId),
+    defaults: { project: kept(held.defaults.project), mine: kept(held.defaults.mine) },
+  };
+};
+
+export interface SavedViewWrites {
+  readonly create: (input: CreateSavedViewRequest) => Promise<SavedViewReceived>;
+  readonly update: (viewId: string, input: UpdateSavedViewRequest) => Promise<SavedViewReceived>;
+  readonly remove: (viewId: string) => Promise<void>;
+  readonly duplicate: (
+    viewId: string,
+    input: DuplicateSavedViewRequest,
+  ) => Promise<SavedViewReceived>;
+  readonly share: (viewId: string, shared: boolean) => Promise<void>;
+  readonly reorder: (input: ReorderSavedViewsRequest) => Promise<void>;
+  readonly setDefault: (input: PutViewDefaultRequest) => Promise<void>;
+  /** The list as the server answered it last, raw: what an Undo of a delete puts back. */
+  readonly held: () => ProjectViewsReceived | undefined;
+}
+
+export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
+  const api = useProjectsApi();
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  return useMemo((): SavedViewWrites => {
+    const key = keys.projectViews(workspace.id, projectId);
+    const held = (): ProjectViewsReceived | undefined => client.getQueryData(key);
+    const put = (change: (was: ProjectViewsReceived) => ProjectViewsReceived): void => {
+      client.setQueryData<ProjectViewsReceived>(key, (was) =>
+        was === undefined ? was : change(was),
+      );
+    };
+    /** Runs a write; on a failure the list is read again before the failure goes on to be said. */
+    const written = async <T>(write: Promise<T>): Promise<T> => {
+      try {
+        return await write;
+      } catch (failure) {
+        void client.invalidateQueries({ queryKey: key });
+        throw failure;
+      }
+    };
+    const answered = async (write: Promise<ProjectViewsReceived>): Promise<void> => {
+      const answer = await written(write);
+      client.setQueryData(key, answer);
+    };
+    return {
+      held,
+      create: async (input): Promise<SavedViewReceived> => {
+        const view = await written(api.createSavedView(workspace.id, projectId, input));
+        put((was) => withView(was, view));
+        return view;
+      },
+      update: async (viewId, input): Promise<SavedViewReceived> => {
+        const view = await written(api.updateSavedView(workspace.id, projectId, viewId, input));
+        put((was) => withView(was, view));
+        return view;
+      },
+      remove: async (viewId): Promise<void> => {
+        await written(api.deleteSavedView(workspace.id, projectId, viewId));
+        put((was) => withoutView(was, viewId));
+      },
+      duplicate: async (viewId, input): Promise<SavedViewReceived> => {
+        const view = await written(api.duplicateSavedView(workspace.id, projectId, viewId, input));
+        put((was) => withView(was, view));
+        return view;
+      },
+      share: (viewId, shared) =>
+        answered(api.shareSavedView(workspace.id, projectId, viewId, shared)),
+      reorder: (input) => answered(api.reorderSavedViews(workspace.id, projectId, input)),
+      setDefault: (input) => answered(api.putViewDefault(workspace.id, projectId, input)),
+    };
+  }, [api, client, workspace.id, projectId]);
+};

@@ -8,18 +8,25 @@ import {
   ProjectOverview,
   ProjectPage,
   ProjectSnapshot,
+  ProjectViewsReceived,
+  SavedViewReceived,
   WorkItem,
   WorkItemComment,
   WorkItemCommentPage,
   WorkItemFollow,
   WorkItemPage,
   type CreateProjectRequest,
+  type CreateSavedViewRequest,
   type CreateWorkItemRequest,
   type DashboardItemsQuery,
+  type DuplicateSavedViewRequest,
   type ProjectQuery,
   type PutProjectStatusesRequest,
   type PutProjectTypesRequest,
+  type PutViewDefaultRequest,
+  type ReorderSavedViewsRequest,
   type UpdateProjectRequest,
+  type UpdateSavedViewRequest,
   type UpdateWorkItemRequest,
   type WorkItemQuery,
 } from '@purlay/types';
@@ -90,6 +97,60 @@ export interface ProjectsApi {
     projectId: string,
     signal?: AbortSignal,
   ) => Promise<ProjectSnapshot>;
+  /**
+   * A project's saved views and the defaults (D-377): the project's shared views in its lead's order, then the caller's own, each
+   * read on its own by the client (`ProjectViewsReceived`). Asked for beside the snapshot, never inside it, so a failure leaves
+   * the standard views working.
+   */
+  readonly projectViews: (
+    workspaceId: string,
+    projectId: string,
+    signal?: AbortSignal,
+  ) => Promise<ProjectViewsReceived>;
+  /** A new view, last in its part; the same id again answers the view it made (an undone delete makes it again). */
+  readonly createSavedView: (
+    workspaceId: string,
+    projectId: string,
+    input: CreateSavedViewRequest,
+  ) => Promise<SavedViewReceived>;
+  /** A rename, or the view saved again over the `updatedAt` it was read at. */
+  readonly updateSavedView: (
+    workspaceId: string,
+    projectId: string,
+    viewId: string,
+    input: UpdateSavedViewRequest,
+  ) => Promise<SavedViewReceived>;
+  readonly deleteSavedView: (
+    workspaceId: string,
+    projectId: string,
+    viewId: string,
+  ) => Promise<void>;
+  /** A personal copy of a view the caller sees, under the name the client gives it in the person's language. */
+  readonly duplicateSavedView: (
+    workspaceId: string,
+    projectId: string,
+    viewId: string,
+    input: DuplicateSavedViewRequest,
+  ) => Promise<SavedViewReceived>;
+  /** Shares a personal view with the project (`true`), or makes a shared one its maker's again (`false`). */
+  readonly shareSavedView: (
+    workspaceId: string,
+    projectId: string,
+    viewId: string,
+    shared: boolean,
+  ) => Promise<ProjectViewsReceived>;
+  /** Every view of one part, in its new order. */
+  readonly reorderSavedViews: (
+    workspaceId: string,
+    projectId: string,
+    input: ReorderSavedViewsRequest,
+  ) => Promise<ProjectViewsReceived>;
+  /** The caller's default on the project, or the project's: a standard view, a saved one, or neither. */
+  readonly putViewDefault: (
+    workspaceId: string,
+    projectId: string,
+    input: PutViewDefaultRequest,
+  ) => Promise<ProjectViewsReceived>;
   /** The workspace's projects, newest first, a page from `query.before`; `archived` lists only the archived. */
   readonly projects: (
     workspaceId: string,
@@ -162,6 +223,8 @@ const ChangeAnswer = Type.Object({
 
 const projectPath = (workspaceId: string, projectId: string): string =>
   `/api/workspaces/${at(workspaceId)}/projects/${at(projectId)}`;
+const viewsPath = (workspaceId: string, projectId: string): string =>
+  `${projectPath(workspaceId, projectId)}/views`;
 const itemPath = (workspaceId: string, itemId: string): string =>
   `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`;
 
@@ -247,6 +310,57 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       `/api/workspaces/${at(workspaceId)}/projects/${at(projectId)}/items`,
       ProjectSnapshot,
       options({}, signal),
+    ),
+  projectViews: (workspaceId, projectId, signal) =>
+    http.request(
+      'GET',
+      viewsPath(workspaceId, projectId),
+      ProjectViewsReceived,
+      options({}, signal),
+    ),
+  createSavedView: (workspaceId, projectId, input) =>
+    http.request(
+      'POST',
+      viewsPath(workspaceId, projectId),
+      SavedViewReceived,
+      options({ body: input }),
+    ),
+  updateSavedView: (workspaceId, projectId, viewId, input) =>
+    http.request(
+      'PATCH',
+      `${viewsPath(workspaceId, projectId)}/${at(viewId)}`,
+      SavedViewReceived,
+      options({ body: input }),
+    ),
+  deleteSavedView: (workspaceId, projectId, viewId) =>
+    http.send('DELETE', `${viewsPath(workspaceId, projectId)}/${at(viewId)}`, options()),
+  duplicateSavedView: (workspaceId, projectId, viewId, input) =>
+    http.request(
+      'POST',
+      `${viewsPath(workspaceId, projectId)}/${at(viewId)}/duplicate`,
+      SavedViewReceived,
+      options({ body: input }),
+    ),
+  shareSavedView: (workspaceId, projectId, viewId, shared) =>
+    http.request(
+      shared ? 'PUT' : 'DELETE',
+      `${viewsPath(workspaceId, projectId)}/${at(viewId)}/shared`,
+      ProjectViewsReceived,
+      options(),
+    ),
+  reorderSavedViews: (workspaceId, projectId, input) =>
+    http.request(
+      'PUT',
+      `${viewsPath(workspaceId, projectId)}/order`,
+      ProjectViewsReceived,
+      options({ body: input }),
+    ),
+  putViewDefault: (workspaceId, projectId, input) =>
+    http.request(
+      'PUT',
+      `${viewsPath(workspaceId, projectId)}/default`,
+      ProjectViewsReceived,
+      options({ body: input }),
     ),
   projects: (workspaceId, query = {}, signal) =>
     http.request(

@@ -297,6 +297,9 @@
   --height-sub-row: var(--size-sub-row);
   --height-composer: var(--size-composer);
   --container-tip: var(--size-tip);
+  --height-view-tab: var(--size-view-tab);
+  --container-view-label: var(--size-view-label);
+  --container-view-hint: var(--size-view-hint);
   --height-board-window: var(--size-board-window);
   --container-list-status: var(--size-list-status);
   --container-list-status-narrow: var(--size-list-status-narrow);
@@ -368,6 +371,10 @@
   --transition-duration-dash-swap-out: var(--duration-dash-swap-out);
   --transition-duration-dash-swap-delay: var(--duration-dash-swap-delay);
   --transition-duration-dash-swap-in: var(--duration-dash-swap-in);
+  --transition-duration-view-line: var(--duration-view-line);
+  --transition-duration-view-out: var(--duration-view-out);
+  --transition-duration-view-delay: var(--duration-view-delay);
+  --transition-duration-view-in: var(--duration-view-in);
   --transition-duration-reveal-stagger: var(--duration-reveal-stagger);
   --transition-duration-reveal-stagger-ring: var(--duration-reveal-stagger-ring);
   --transition-duration-reveal-stagger-cell: var(--duration-reveal-stagger-cell);

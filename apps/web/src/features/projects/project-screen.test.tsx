@@ -1375,7 +1375,7 @@ describe('the Board', () => {
 
   test('is reached by its tab and kept in the address; its cards walk by the arrows, open by Enter and move by a number', async () => {
     const world = await open();
-    await person().click(within(world.main()).getByRole('tab', { name: 'Board' }));
+    await person().click(within(world.main()).getByRole('link', { name: 'Board' }));
     await settle();
     expect(world.here()).toContain('view=board');
     const card = within(world.main()).getByRole('listitem', { name: 'IZM-6 Raf montajı' });
@@ -1406,7 +1406,7 @@ describe('the Board', () => {
     await person().keyboard('{Enter}');
     await settle();
     expect(world.here()).toContain(`item=${id(6)}`);
-    await person().click(within(world.main()).getByRole('tab', { name: 'List' }));
+    await person().click(within(world.main()).getByRole('link', { name: 'List' }));
     await settle();
     expect(world.here()).not.toContain('view=board');
     await leave(world);
@@ -1615,7 +1615,7 @@ describe('waiting and failing', () => {
     });
     const main = within(world.main());
     expect(main.getByRole('heading', { level: 1, name: PROJECT.name })).toBeDefined();
-    expect(main.getByRole('tab', { name: 'List' })).toBeDefined();
+    expect(main.getByRole('link', { name: 'List' })).toBeDefined();
     expect(main.getByText('The project could not be loaded')).toBeDefined();
     const before = asked;
     await person().click(main.getByRole('button', { name: 'Retry' }));

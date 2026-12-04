@@ -136,6 +136,9 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-sub-row': '--height-sub-row',
   'size-composer': '--height-composer',
   'size-tip': '--container-tip',
+  'size-view-tab': '--height-view-tab',
+  'size-view-label': '--container-view-label',
+  'size-view-hint': '--container-view-hint',
 };
 
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */

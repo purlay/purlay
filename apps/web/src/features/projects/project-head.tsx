@@ -22,7 +22,7 @@ import { useWorkspace } from '../shell/workspace';
 import { useWorkCopier } from './parts/work-toast';
 import { shortDay } from './health-words';
 import { useProjectOverview } from './overview-query';
-import { DensitySwitch, segmentLook } from './parts/density-switch';
+import { DensitySwitch } from './parts/density-switch';
 import { Face } from './parts/face';
 import { HealthPill } from './parts/health-pill';
 import { WorkButton, WorkIconButton } from './parts/work-button';
@@ -37,7 +37,7 @@ import {
 import { pageTitleClasses } from './parts/work-page';
 import { rowChangesBetween } from './project-store';
 import { containerLabel } from './project-work';
-import type { ItemFilter, TreeGrouping, TreeSort } from '@purlay/types';
+import type { ItemFilter, ProjectViewKind, TreeGrouping, TreeSort } from '@purlay/types';
 import { GROUPINGS, SORTS } from './views/project-views';
 import type { ListDrag } from './views/manual-order';
 import { MoreFiltersPanel, type FilterChoices } from './views/more-filters-panel';
@@ -363,13 +363,8 @@ export const ProjectHead = ({
 };
 
 export interface Toolbar {
-  readonly view: 'list' | 'board';
-  /**
-   * The sidebar's pages switch the views on a wide window (a project's level, left menu v1 decision 3): the head's switch is
-   * then drawn below the narrow line only. With the sidebar hidden, and for the items in no project, which have no level of
-   * their own, it is drawn everywhere.
-   */
-  readonly viewsInSidebar: boolean;
+  /** The type of the view on screen: the List's controls (group, sort, density) or the Board's. */
+  readonly view: ProjectViewKind;
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly only: 'mine' | 'overdue' | null;
@@ -413,10 +408,6 @@ export interface Toolbar {
 /** Which button's menu asked for More filters: the Filter button, or a phone's one options button. */
 type MoreAt = 'filter' | 'options';
 
-const VIEWS = [
-  { id: 'list', glyph: 'list', label: 'projects.view.list' },
-  { id: 'board', glyph: 'board', label: 'projects.view.board' },
-] as const satisfies readonly { id: string; glyph: WorkGlyphName; label: PlainKey }[];
 /** The group menu's choices: the stages' tree (no grouping) first, then the product's groupings across levels. */
 const GROUP_CHOICES: readonly {
   readonly value: TreeGrouping | null;
@@ -461,10 +452,8 @@ const filterWord = (
 
 export const ViewRow = memo(function ViewRow({
   toolbar,
-  onView,
 }: {
   readonly toolbar: Toolbar;
-  readonly onView: (view: 'list' | 'board') => void;
 }): React.JSX.Element {
   const { t, format } = useI18n();
   const list = toolbar.view === 'list';
@@ -618,161 +607,136 @@ export const ViewRow = memo(function ViewRow({
     </>
   );
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-3">
-      {/* One owner for the views (left menu v1, decision 3): on a wide window a project's sidebar pages switch them; below the
-          narrow line, where the sidebar is a drawer, and while it is hidden, this compact switch does, on the same addresses.
-          Never both at once. */}
-      <div
-        role="tablist"
-        aria-label={t('projects.views.label')}
-        className={cn(
-          'inline-flex max-w-full shrink-0 gap-0-5 overflow-x-auto rounded-lg bg-surface-well p-0-75',
-          toolbar.viewsInSidebar && 'narrow:hidden',
-        )}
-      >
-        {VIEWS.map((each) => (
-          <button
-            key={each.id}
-            type="button"
-            role="tab"
-            aria-selected={toolbar.view === each.id}
-            onClick={() => {
-              onView(each.id);
-            }}
-            className={cn(segmentLook(toolbar.view === each.id, 'control'), 'max-phone:h-9')}
+    // The view's own controls, under the views bar (views spec §2): the search first, New item at the row's end.
+    <div className="mt-3-25 flex flex-wrap items-center gap-2">
+      <label className="relative flex items-center max-phone:flex-1">
+        <VisuallyHidden>{t('projects.toolbar.search')}</VisuallyHidden>
+        <WorkGlyph
+          name="search"
+          className="pointer-events-none absolute left-2-5 text-ink-tertiary"
+        />
+        <input
+          type="search"
+          value={toolbar.query}
+          autoComplete="off"
+          placeholder={t('projects.toolbar.search')}
+          onChange={(event) => {
+            toolbar.onQuery(event.target.value);
+          }}
+          className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-10 max-phone:w-full"
+        />
+      </label>
+      {toolbar.empty
+        ? null
+        : moreFilters(
+            'filter',
+            <WorkMenu
+              align="end"
+              label={t('projects.toolbar.filterLabel')}
+              onCloseAutoFocus={openMoreLater}
+              trigger={
+                <WorkButton
+                  glyph="filter"
+                  data-filter-button=""
+                  aria-pressed={toolbar.filterCount > 0}
+                >
+                  {t('projects.toolbar.filter')}
+                  {toolbar.filterCount === 0 ? null : (
+                    <span className="font-normal text-ink-tertiary">
+                      {filterWord(toolbar, t, format)}
+                    </span>
+                  )}
+                </WorkButton>
+              }
+            >
+              {filterChoices('filter')}
+            </WorkMenu>,
+          )}
+      {toolbar.empty ? null : list ? (
+        <>
+          <WorkMenu
+            align="end"
+            label={t('projects.toolbar.groupLabel')}
+            trigger={
+              <WorkButton glyph="group" className="max-phone:hidden">
+                {t('projects.toolbar.group')}
+                <span className="font-normal text-ink-tertiary">
+                  {(toolbar.grouping === null || toolbar.grouping === 'stage') && toolbar.staged
+                    ? toolbar.containerLabel
+                    : t(groupWord(toolbar.grouping, toolbar.staged))}
+                </span>
+              </WorkButton>
+            }
           >
-            <WorkGlyph
-              name={each.glyph}
-              className={toolbar.view === each.id ? 'text-accent-text' : 'text-ink-tertiary'}
-            />
-            {t(each.label)}
-          </button>
-        ))}
-      </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2 max-phone:ml-0 max-phone:w-full">
-        <label className="relative flex items-center max-phone:flex-1">
-          <VisuallyHidden>{t('projects.toolbar.search')}</VisuallyHidden>
-          <WorkGlyph
-            name="search"
-            className="pointer-events-none absolute left-2-5 text-ink-tertiary"
-          />
-          <input
-            type="search"
-            value={toolbar.query}
-            autoComplete="off"
-            placeholder={t('projects.toolbar.search')}
-            onChange={(event) => {
-              toolbar.onQuery(event.target.value);
-            }}
-            className="h-control w-search rounded-md border-hairline border-table-border bg-field pr-2-5 pl-8 text-control font-normal text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-edge-strong focus:border-accent focus:bg-table-surface focus:shadow-field-focus focus:outline-none max-phone:h-10 max-phone:w-full"
-          />
-        </label>
-        {toolbar.empty
-          ? null
-          : moreFilters(
-              'filter',
-              <WorkMenu
-                align="end"
-                label={t('projects.toolbar.filterLabel')}
-                onCloseAutoFocus={openMoreLater}
-                trigger={
-                  <WorkButton
-                    glyph="filter"
-                    data-filter-button=""
-                    aria-pressed={toolbar.filterCount > 0}
-                  >
-                    {t('projects.toolbar.filter')}
-                    {toolbar.filterCount === 0 ? null : (
-                      <span className="font-normal text-ink-tertiary">
-                        {filterWord(toolbar, t, format)}
-                      </span>
-                    )}
-                  </WorkButton>
-                }
-              >
-                {filterChoices('filter')}
-              </WorkMenu>,
-            )}
-        {toolbar.empty ? null : list ? (
-          <>
+            {groupChoices}
+          </WorkMenu>
+          <WorkMenu
+            align="end"
+            label={t('projects.toolbar.sortLabel')}
+            trigger={
+              <WorkButton glyph="sort" className="max-phone:hidden">
+                {t('projects.toolbar.sort')}
+                <span className="font-normal text-ink-tertiary">
+                  {t(`projects.work.sort.${toolbar.sort}`)}
+                </span>
+              </WorkButton>
+            }
+          >
+            {sortChoices}
+          </WorkMenu>
+          <DensitySwitch className="max-phone:hidden" />
+        </>
+      ) : !toolbar.editable ? null : (
+        <span className="inline-flex items-center gap-1-5 text-meta-loose text-ink-tertiary max-phone:hidden">
+          <WorkGlyph name="grip" size="sm" />
+          {t('projects.toolbar.dragHint')}
+        </span>
+      )}
+      {toolbar.empty
+        ? null
+        : // A phone has no room for three labelled buttons beside the search: one 40px button opens the three as one menu,
+          // pressed while a filter keeps items out (G0a, the approved design hides them at 720 and below).
+          moreFilters(
+            'options',
             <WorkMenu
               align="end"
-              label={t('projects.toolbar.groupLabel')}
+              label={t('projects.toolbar.viewOptions')}
+              onCloseAutoFocus={openMoreLater}
               trigger={
-                <WorkButton glyph="group" className="max-phone:hidden">
-                  {t('projects.toolbar.group')}
-                  <span className="font-normal text-ink-tertiary">
-                    {(toolbar.grouping === null || toolbar.grouping === 'stage') && toolbar.staged
-                      ? toolbar.containerLabel
-                      : t(groupWord(toolbar.grouping, toolbar.staged))}
-                  </span>
+                <WorkButton
+                  glyph="filter"
+                  aria-label={t('projects.toolbar.viewOptions')}
+                  data-filter-button=""
+                  aria-pressed={toolbar.filterCount > 0}
+                  className="w-10 px-0 aria-pressed:border-accent aria-pressed:text-accent-text"
+                >
+                  {null}
                 </WorkButton>
               }
             >
-              {groupChoices}
-            </WorkMenu>
-            <WorkMenu
-              align="end"
-              label={t('projects.toolbar.sortLabel')}
-              trigger={
-                <WorkButton glyph="sort" className="max-phone:hidden">
-                  {t('projects.toolbar.sort')}
-                  <span className="font-normal text-ink-tertiary">
-                    {t(`projects.work.sort.${toolbar.sort}`)}
-                  </span>
-                </WorkButton>
-              }
-            >
-              {sortChoices}
-            </WorkMenu>
-            <DensitySwitch className="max-phone:hidden" />
-          </>
-        ) : !toolbar.editable ? null : (
-          <span className="inline-flex items-center gap-1-5 text-meta-loose text-ink-tertiary max-phone:hidden">
-            <WorkGlyph name="grip" size="sm" />
-            {t('projects.toolbar.dragHint')}
-          </span>
-        )}
-        {toolbar.empty
-          ? null
-          : // A phone has no room for three labelled buttons beside the search: one 40px button opens the three as one menu,
-            // pressed while a filter keeps items out (G0a, the approved design hides them at 720 and below).
-            moreFilters(
-              'options',
-              <WorkMenu
-                align="end"
-                label={t('projects.toolbar.viewOptions')}
-                onCloseAutoFocus={openMoreLater}
-                trigger={
-                  <WorkButton
-                    glyph="filter"
-                    aria-label={t('projects.toolbar.viewOptions')}
-                    data-filter-button=""
-                    aria-pressed={toolbar.filterCount > 0}
-                    className="w-10 px-0 aria-pressed:border-accent aria-pressed:text-accent-text"
-                  >
-                    {null}
-                  </WorkButton>
-                }
-              >
-                {filterChoices('options')}
-                {list ? (
-                  <>
-                    <WorkMenuSeparator />
-                    {groupChoices}
-                    <WorkMenuSeparator />
-                    {sortChoices}
-                  </>
-                ) : null}
-              </WorkMenu>,
-            )}
-        {toolbar.onNewItem === undefined || toolbar.empty ? null : (
-          // A toolbar's primary is the toolbar's height (32); only a page's head keeps the 36 (polish v5.2).
-          <WorkButton tier="primary" glyph="plus" height="control" onClick={toolbar.onNewItem}>
-            {t('projects.toolbar.newItem')}
-          </WorkButton>
-        )}
-      </div>
+              {filterChoices('options')}
+              {list ? (
+                <>
+                  <WorkMenuSeparator />
+                  {groupChoices}
+                  <WorkMenuSeparator />
+                  {sortChoices}
+                </>
+              ) : null}
+            </WorkMenu>,
+          )}
+      {toolbar.onNewItem === undefined || toolbar.empty ? null : (
+        // A toolbar's primary is the toolbar's height (32); only a page's head keeps the 36 (polish v5.2).
+        <WorkButton
+          tier="primary"
+          glyph="plus"
+          height="control"
+          onClick={toolbar.onNewItem}
+          className="ml-auto"
+        >
+          {t('projects.toolbar.newItem')}
+        </WorkButton>
+      )}
     </div>
   );
 });

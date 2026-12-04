@@ -256,6 +256,8 @@ export const open = async ({
       members: () => Promise.resolve([...MEMBERS]),
       project: () => Promise.resolve(project),
       projectSnapshot: () => Promise.resolve({ projectId: PROJECT_ID, items: [...snapshot] }),
+      // No saved view and no default unless a test says: the project opens on List.
+      projectViews: () => Promise.resolve({ views: [], defaults: { project: null, mine: null } }),
       projectOverview: () =>
         Promise.resolve({
           rows: [{ ...ROW, name: project.name }],

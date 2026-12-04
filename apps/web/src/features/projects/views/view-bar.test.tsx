@@ -1,0 +1,311 @@
+/**
+ * The views bar on a project's screen (plan G1.V, views spec §2–§4, D-377): the standard views, then the project's shared views
+ * and the person's own; the address that names a view; a view's own state and its changes; the defaults; what a guest may do.
+ */
+import { describe, expect, test } from 'bun:test';
+import { act, waitFor, within } from '@testing-library/react';
+import type {
+  CreateSavedViewRequest,
+  ProjectViewsReceived,
+  SavedViewReceived,
+  UpdateSavedViewRequest,
+} from '@purlay/types';
+import { installDom } from '../../../testing/dom';
+import { IDS } from '../../../testing/fixtures';
+import { person } from '../../../testing/user';
+import {
+  PROJECT_ID,
+  id,
+  leave,
+  must,
+  open,
+  settle,
+  tallViewports,
+  type World,
+} from '../testing/project-world';
+
+installDom();
+tallViewports();
+
+const AYSE = id(611);
+const view = (n: number, over: Partial<SavedViewReceived> = {}): SavedViewReceived => ({
+  id: id(500 + n),
+  projectId: PROJECT_ID,
+  name: `View ${String(n)}`,
+  kind: 'list',
+  visibility: 'personal',
+  definition: { v: 1 },
+  createdBy: IDS.me,
+  position: n,
+  createdAt: '2026-12-04T10:00:00.000Z',
+  updatedAt: '2026-12-04T10:00:00.000Z',
+  ...over,
+});
+const DUE_SOON = view(1, {
+  name: 'Due soon',
+  visibility: 'shared',
+  createdBy: AYSE,
+  definition: { v: 1, sort: 'due', only: 'overdue' },
+});
+const MINE = view(2, { name: 'Benim işlerim', definition: { v: 1, only: 'mine' } });
+
+const answer = (
+  views: readonly SavedViewReceived[],
+  defaults: ProjectViewsReceived['defaults'] = { project: null, mine: null },
+): ProjectViewsReceived => ({ views: [...views], defaults });
+
+const barOf = (world: World): HTMLElement =>
+  within(world.main()).getByRole('navigation', { name: 'Views' });
+const tabsOf = (world: World): string[] =>
+  within(barOf(world))
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('aria-label') ?? '');
+const currentOf = (world: World): string | null =>
+  barOf(world).querySelector('[aria-current="page"]')?.getAttribute('aria-label') ?? null;
+
+describe('the views bar (G1.V)', () => {
+  test('List and Board are links in a bar above the tasks; the current one is the page, and choosing writes the address', async () => {
+    const world = await open();
+    expect(tabsOf(world)).toEqual(['List', 'Board']);
+    expect(currentOf(world)).toBe('List');
+    // Today's tablist is gone: the views are pages, each a link that opens in a new tab as a link does.
+    expect(within(world.main()).queryByRole('tab')).toBeNull();
+    await person().click(within(barOf(world)).getByRole('link', { name: 'Board' }));
+    await settle();
+    expect(world.here()).toContain('view=board');
+    expect(currentOf(world)).toBe('Board');
+    await leave(world);
+  });
+
+  test('the bar is one Tab stop: the current view takes it, and the arrows, Home and End move along it', async () => {
+    const world = await open({ over: { projectViews: () => Promise.resolve(answer([DUE_SOON])) } });
+    const bar = barOf(world);
+    const stops = [...bar.querySelectorAll<HTMLElement>('a, button')].filter(
+      (each) => each.tabIndex === 0,
+    );
+    expect(stops.map((each) => each.getAttribute('aria-label'))).toEqual(['List']);
+    act(() => {
+      stops[0]?.focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('List: view options');
+    await person().keyboard('{End}');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Add view');
+    await person().keyboard('{Home}');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('List');
+    await leave(world);
+  });
+
+  test('the standard views first, then the project’s shared views, then the person’s own; a shared one says so', async () => {
+    const world = await open({
+      over: { projectViews: () => Promise.resolve(answer([DUE_SOON, MINE])) },
+    });
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared', 'Benim işlerim']);
+    await leave(world);
+  });
+
+  test('a saved view opens as it was saved, not modified; a change marks it, Reset puts it back, Save keeps it', async () => {
+    const saves: UpdateSavedViewRequest[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        updateSavedView: (_w, _p, _v, input) => {
+          saves.push(input);
+          return Promise.resolve({ ...MINE, definition: input.definition ?? MINE.definition });
+        },
+      },
+    });
+    const main = within(world.main());
+    expect(currentOf(world)).toBe('Benim işlerim');
+    expect(main.getByRole('button', { name: /^Filter/ }).textContent).toContain('Assigned to me');
+    expect(main.queryByText('Modified')).toBeNull();
+    await person().click(main.getByRole('button', { name: /^Sort/ }));
+    await person().click(world.view.getByRole('menuitemradio', { name: 'Due' }));
+    await settle();
+    expect(world.here()).toContain('sort=due');
+    expect(currentOf(world)).toBe('Benim işlerim, Modified');
+    await person().click(must(main.getAllByRole('button', { name: 'Reset' })[0]));
+    await settle();
+    expect(world.here()).not.toContain('sort=');
+    expect(currentOf(world)).toBe('Benim işlerim');
+    // Clearing what the view holds is written as an explicit empty value, and saved as the view without it.
+    await person().click(main.getByRole('button', { name: /^Filter/ }));
+    await person().click(world.view.getByRole('menuitemradio', { name: 'Assigned to me' }));
+    await settle();
+    expect(world.here()).toContain('only=');
+    await person().click(must(main.getAllByRole('button', { name: 'Save view' })[0]));
+    await settle();
+    expect(saves).toEqual([{ definition: { v: 1 }, expectedUpdatedAt: MINE.updatedAt }]);
+    await leave(world);
+  });
+
+  test('a standard view changed offers Reset and Save as new view…, never Save', async () => {
+    const world = await open({ path: '?sort=due' });
+    const main = within(world.main());
+    expect(currentOf(world)).toBe('List, Modified');
+    expect(main.getAllByRole('button', { name: 'Save as new view…' }).length).toBeGreaterThan(0);
+    expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
+    await leave(world);
+  });
+
+  test('a view of a newer definition opens as its kind and is never saved over', async () => {
+    const newer = view(3, { name: 'From tomorrow', definition: { v: 2, zoom: 'week' } });
+    const world = await open({
+      path: `?view=${newer.id}&sort=due`,
+      over: { projectViews: () => Promise.resolve(answer([newer])) },
+    });
+    expect(currentOf(world)).toBe('From tomorrow, Modified');
+    expect(within(world.main()).queryByRole('button', { name: 'Save view' })).toBeNull();
+    await leave(world);
+  });
+
+  test('with no view asked the project opens on the person’s default, then the project’s', async () => {
+    const world = await open({
+      over: {
+        projectViews: () =>
+          Promise.resolve(
+            answer([DUE_SOON], { project: { viewId: DUE_SOON.id }, mine: { kind: 'board' } }),
+          ),
+      },
+    });
+    expect(currentOf(world)).toBe('Board');
+    expect(world.here()).not.toContain('view=');
+    // List is then a link of its own, so it does not bounce back to the default.
+    expect(within(barOf(world)).getByRole('link', { name: 'List' }).getAttribute('href')).toContain(
+      'view=list',
+    );
+    await leave(world);
+  });
+
+  test('a link to a view the person cannot open opens the default, said once', async () => {
+    const world = await open({
+      path: `?view=${id(599)}&sort=due`,
+      over: { projectViews: () => Promise.resolve(answer([MINE])) },
+    });
+    await world.view.findByText(
+      /That view isn’t available to you .* so the project opened on List\./,
+    );
+    expect(world.here()).not.toContain('view=');
+    expect(world.here()).not.toContain('sort=');
+    await leave(world);
+  });
+
+  test('a view made with + starts from what is on screen and opens', async () => {
+    const made: CreateSavedViewRequest[] = [];
+    const world = await open({
+      path: '?only=overdue',
+      over: {
+        createSavedView: (_w, _p, input) => {
+          made.push(input);
+          return Promise.resolve(view(9, { ...input, id: input.id }));
+        },
+      },
+    });
+    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    const form = await world.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Geciken işler');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await settle();
+    expect(made).toMatchObject([
+      {
+        name: 'Geciken işler',
+        kind: 'list',
+        visibility: 'personal',
+        definition: { v: 1, only: 'overdue' },
+      },
+    ]);
+    await waitFor(() => {
+      expect(world.here()).toContain(`view=${made[0]?.id ?? ''}`);
+    });
+    expect(world.here()).not.toContain('only=');
+    await leave(world);
+  });
+
+  test('a taken name is refused in the form, in words', async () => {
+    const world = await open({ over: { projectViews: () => Promise.resolve(answer([MINE])) } });
+    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    const form = await world.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'BENİM İŞLERİM');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    expect(within(form).getByText('You already have a view with this name')).toBeDefined();
+    await person().clear(within(form).getByRole('textbox', { name: /Name/ }));
+    await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Pano');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    expect(within(form).getByText('That is a standard view’s name')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a view deleted from its menu comes back with Undo, under the same id', async () => {
+    const made: CreateSavedViewRequest[] = [];
+    const deleted: string[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        deleteSavedView: (_w, _p, viewId) => {
+          deleted.push(viewId);
+          return Promise.resolve();
+        },
+        createSavedView: (_w, _p, input) => {
+          made.push(input);
+          return Promise.resolve(MINE);
+        },
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Delete view' }));
+    await settle();
+    expect(deleted).toEqual([MINE.id]);
+    expect(world.here()).not.toContain('view=');
+    await person().click(await world.view.findByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(made).toMatchObject([
+      { id: MINE.id, name: MINE.name, kind: 'list', visibility: 'personal' },
+    ]);
+    await leave(world);
+  });
+
+  test('a guest reads the views and keeps none of their own: no +, no Save, no default, Reset only', async () => {
+    const world = await open({
+      guest: true,
+      path: `?view=${DUE_SOON.id}&sort=title`,
+      over: { projectViews: () => Promise.resolve(answer([DUE_SOON])) },
+    });
+    const bar = within(barOf(world));
+    expect(bar.queryByRole('button', { name: 'Add view' })).toBeNull();
+    const main = within(world.main());
+    expect(main.getAllByRole('button', { name: 'Reset' }).length).toBeGreaterThan(0);
+    expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
+    expect(main.queryByRole('button', { name: 'Save as new view…' })).toBeNull();
+    await person().click(bar.getByRole('button', { name: 'Due soon: view options' }));
+    const menu = world.view.getByRole('menu');
+    expect(within(menu).getByText('Shared with the project')).toBeDefined();
+    expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Set as my default' })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: 'Duplicate' })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'Copy link' })).toBeDefined();
+    await leave(world);
+  });
+
+  test('saved views that fail to load leave the standard views working, with Retry', async () => {
+    let asked = 0;
+    const world = await open({
+      over: {
+        projectViews: () => {
+          asked += 1;
+          return Promise.reject(new Error('down'));
+        },
+      },
+    });
+    expect(tabsOf(world)).toEqual(['List', 'Board']);
+    expect(within(barOf(world)).getByText('Your saved views couldn’t load.')).toBeDefined();
+    expect(within(barOf(world)).queryByRole('button', { name: 'Add view' })).toBeNull();
+    const before = asked;
+    await person().click(within(barOf(world)).getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(asked).toBeGreaterThan(before);
+    await leave(world);
+  });
+});

@@ -894,6 +894,45 @@
   }
 }
 
+/*
+ * A project's views bar on a phone (views spec §2): a strip that scrolls sideways with no bar of its own, as an app's tabs do,
+ * its edge fading where more tabs wait (`data-more-start`, `data-more-end`, set while there is more to scroll that way).
+ */
+@utility view-strip {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  &[data-more-end] {
+    mask-image: linear-gradient(to left, transparent 0, #000 var(--space-5));
+  }
+  &[data-more-start] {
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--space-5));
+  }
+  &[data-more-start][data-more-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--space-5),
+      #000 calc(100% - var(--space-5)),
+      transparent
+    );
+  }
+}
+
+/* A view tab: its top corners round, its foot square on the bar's line (views spec §2). */
+@utility rounded-view-tab {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+/* The views bar's selection line, which forced colours would otherwise leave as the page's own. */
+@utility view-line {
+  @media (forced-colors: active) {
+    background-color: Highlight;
+  }
+}
+
 /**
  * The same bar, drawn only while the pointer is over what scrolls (or a keyboard has focus in it): a long list
  * that sits quietly until it is touched, and still says it scrolls — and its track keeps the room, so nothing

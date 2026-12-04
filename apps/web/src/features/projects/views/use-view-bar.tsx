@@ -1,0 +1,773 @@
+/**
+ * What a project's screen needs of its views (plan G1.V, views spec §2–§4, D-377): which view the address opens, what it shows,
+ * whether it is changed from its own state, and the bar with every action on a view — made, saved, reset, renamed, copied,
+ * shared, set as a default, moved and deleted with Undo. The screen draws the bar and the view; this decides.
+ *
+ * - **The address** names the view (`?view=list|board|<saved id>`); with none, the person's default, the project's, then List.
+ *   A saved view the person cannot open (deleted, or someone's personal view, both 404 alike) opens the default, said once.
+ * - **The state** is the view's own with the address's parameters over it (`view-state.ts`); clauses that name a status, a
+ *   type or a person the project no longer holds are dropped and said once, and never make a view read as modified.
+ * - **Rights**: a guest reads and keeps no view of their own (no saving, no default); an archived project's views only read.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  isStandardViewName,
+  messageId,
+  savedViewNameKey,
+  type ProjectViewKind,
+  type SavedViewVisibility,
+} from '@purlay/types';
+import { codeOf } from '../../../data/failure';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { systemClock } from '../../../system-clock';
+import { useSession } from '../../session/session';
+import { useDescribeWorkFailure } from '../projects-api';
+import { useWorkCopier, useWorkToast } from '../parts/work-toast';
+import { WorkMenuChoice, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
+import { VIEW_PARAM } from './item-views';
+import { NewView, type NewViewAsk } from './new-view';
+import { PROJECT_VIEWS, standardView } from './project-views';
+import { knownFilter, filterIn, type KnownValues } from './more-filters';
+import {
+  freeName,
+  mayChange,
+  mayDefaultForProject,
+  mayReorder,
+  mayShare,
+  openingId,
+  type BarView,
+  type ViewRights,
+} from './saved-views';
+import { useProjectViews, useSavedViewWrites } from './saved-views-query';
+import {
+  MenuOwner,
+  type AddMode,
+  type BarChanges,
+  type BarPart,
+  type BarTab,
+  type SavedState,
+  type ViewBarProps,
+} from './view-bar';
+import { preloadView } from './view-chunks';
+import {
+  CLEARED_STATE,
+  PLAIN_STATE,
+  addressOf,
+  definitionOf,
+  isModified,
+  stateIn,
+  stateOfDefinition,
+  type ViewState,
+} from './view-state';
+
+/** The parameters a view's address may hold beyond its state: which view, and the item open in the panel. */
+const ITEM = 'item';
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isStandardId = (id: string): id is ProjectViewKind =>
+  PROJECT_VIEWS.some((view) => view.id === id);
+/** Where the once-only first-use hint is remembered as seen, per person. */
+const HINT_SEEN = 'purlay.projects.viewsHintSeen';
+
+export interface ViewBarInputs {
+  readonly projectId: string;
+  /** The items in no project: standard views alone, and no saved views asked for. */
+  readonly noProject: boolean;
+  readonly write: boolean;
+  readonly leads: boolean;
+  readonly search: string;
+  readonly pathname: string;
+  readonly navigate: (to: string, options?: { readonly replace?: boolean }) => void;
+  /** What the project holds now, which a filter's ids are read against; null until the project is read. */
+  readonly known: KnownValues | null;
+  /** Moves the content out toward the view chosen, before the address changes. */
+  /** A person's name by id: who shared a view. */
+  readonly nameOfPerson: (userId: string) => string | null;
+  readonly onLeave: (from: string, to: string, order: readonly string[]) => void;
+}
+
+export interface ViewBarModel {
+  /** The view the address asks for waits on the saved views: the screen draws its skeleton meanwhile. */
+  readonly pending: boolean;
+  readonly kind: ProjectViewKind;
+  readonly currentId: string;
+  readonly state: ViewState;
+  /** Shows another state of the current view (a filter, a grouping, a sort): written to the address over the view's own. */
+  readonly change: (next: ViewState) => void;
+  readonly bar: ViewBarProps;
+  /** Modified · Reset · Save view for a phone, on their own line under the controls; null while nothing is changed. */
+  readonly changes: BarChanges | null;
+}
+
+const addressWith = (
+  path: string,
+  search: string,
+  changes: Readonly<Record<string, string | null>>,
+): string => {
+  const params = new URLSearchParams(search);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === null) params.delete(name);
+    else params.set(name, value);
+  }
+  const query = params.toString();
+  return query === '' ? path : `${path}?${query}`;
+};
+
+const readSeen = (): ReadonlySet<string> => {
+  try {
+    return new Set(
+      (window.localStorage.getItem(HINT_SEEN) ?? '').split(',').filter((id) => id !== ''),
+    );
+  } catch {
+    return new Set();
+  }
+};
+const markSeen = (userId: string): void => {
+  try {
+    window.localStorage.setItem(HINT_SEEN, [...readSeen(), userId].join(','));
+  } catch {
+    // A browser that keeps nothing shows the hint again next time: a hint, not a state that matters.
+  }
+};
+
+export const useViewBar = ({
+  projectId,
+  noProject,
+  write,
+  leads,
+  search,
+  pathname,
+  navigate,
+  known,
+  nameOfPerson,
+  onLeave,
+}: ViewBarInputs): ViewBarModel => {
+  const { t } = useI18n();
+  const { user } = useSession();
+  const { show } = useWorkToast();
+  const copy = useWorkCopier();
+  const describe = useDescribeWorkFailure();
+  const query = useProjectViews(projectId, !noProject);
+  const writes = useSavedViewWrites(projectId);
+  const read = query.data;
+  const rights = useMemo(
+    (): ViewRights => ({ write, leads, me: user.id }),
+    [write, leads, user.id],
+  );
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [adding, setAdding] = useState<AddMode | null>(null);
+  const orderRef = useRef<readonly string[]>([]);
+  const [hintSeen, setHintSeen] = useState(() => readSeen().has(user.id));
+
+  const saved: SavedState = noProject
+    ? 'none'
+    : query.isPending
+      ? 'loading'
+      : query.isError && read === undefined
+        ? 'failed'
+        : 'ready';
+  const views = useMemo(() => read?.views ?? [], [read]);
+  const asked = new URLSearchParams(search).get(VIEW_PARAM);
+  const opening = openingId(read);
+  const savedAsked = asked !== null && ID.test(asked);
+  const askedView = savedAsked ? views.find((view) => view.id === asked) : undefined;
+  // A saved view, or the default (which may be one), waits for the list rather than drawing List and jumping.
+  const pending = saved === 'loading' && (savedAsked || asked === null);
+  const unavailable = savedAsked && saved === 'ready' && askedView === undefined;
+  const currentId =
+    asked !== null && isStandardId(asked)
+      ? asked
+      : askedView !== undefined
+        ? askedView.id
+        : savedAsked
+          ? standardView('list').id
+          : opening;
+  const current = views.find((view) => view.id === currentId);
+  const kind: ProjectViewKind = current?.kind ?? (isStandardId(currentId) ? currentId : 'list');
+
+  // The view's own state, its clauses read against what the project holds: a clause dropped is never a change.
+  const baseRaw = current?.definition == null ? PLAIN_STATE : stateOfDefinition(current.definition);
+  const shownRaw = stateIn(search, baseRaw);
+  const knownOf = useCallback(
+    (state: ViewState): { readonly state: ViewState; readonly dropped: boolean } => {
+      if (known === null) return { state, dropped: false };
+      const kept = knownFilter(state.filter, known);
+      return {
+        state: kept.dropped ? { ...state, filter: kept.filter } : state,
+        dropped: kept.dropped,
+      };
+    },
+    [known],
+  );
+  const base = useStable(knownOf(baseRaw).state);
+  const shownKnown = knownOf(shownRaw);
+  const state = useStable(shownKnown.state);
+  const modified = !pending && isModified(base, state);
+
+  const go = useCallback(
+    (changes: Readonly<Record<string, string | null>>, replace = false): void => {
+      navigate(addressWith(pathname, search, changes), { replace });
+    },
+    [navigate, pathname, search],
+  );
+  const change = useCallback(
+    (next: ViewState): void => {
+      go(addressOf(base, next), true);
+    },
+    [go, base],
+  );
+
+  // A filter that names what the project no longer holds: said once, and the address put right where it named it.
+  const saidDropped = useRef<string | null>(null);
+  useEffect(() => {
+    if (!shownKnown.dropped) {
+      saidDropped.current = null;
+      return;
+    }
+    if (saidDropped.current === currentId) return;
+    saidDropped.current = currentId;
+    show({ tone: 'error', message: t('projects.toolbar.filterDropped') });
+    if (known !== null && knownFilter(filterIn(search), known).dropped)
+      go(addressOf(base, state), true);
+  }, [shownKnown.dropped, currentId, known, search, base, state, show, t, go]);
+
+  // A view the person cannot open: the default instead, said once, its parameters gone with it.
+  const openingName = nameOf(t, views, opening);
+  useEffect(() => {
+    if (!unavailable) return;
+    show({ tone: 'error', message: t('projects.views.unavailable', { name: openingName }) });
+    go({ [VIEW_PARAM]: null, ...CLEARED_STATE }, true);
+  }, [unavailable, openingName, show, t, go]);
+
+  // An address naming a view that is not one (an old or mistyped link) opens the default, as before.
+  const unknown = asked !== null && !isStandardId(asked) && !savedAsked;
+  useEffect(() => {
+    if (unknown) go({ [VIEW_PARAM]: null }, true);
+  }, [unknown, go]);
+
+  const hrefOf = useCallback(
+    (id: string): string => {
+      const params = new URLSearchParams();
+      const item = new URLSearchParams(search).get(ITEM);
+      if (id !== opening) params.set(VIEW_PARAM, id);
+      if (item !== null) params.set(ITEM, item);
+      const written = params.toString();
+      return written === '' ? pathname : `${pathname}?${written}`;
+    },
+    [opening, pathname, search],
+  );
+
+  const choose = useCallback(
+    (id: string): void => {
+      onLeave(currentId, id, orderRef.current);
+      navigate(hrefOf(id));
+    },
+    [onLeave, currentId, navigate, hrefOf],
+  );
+
+  const failed = useCallback(
+    (failure: unknown): void => {
+      const code = codeOf(failure);
+      const message =
+        code === 'SAVED_VIEWS_LIMIT'
+          ? t('projects.views.limit')
+          : code === 'SAVED_VIEW_CHANGED'
+            ? t('projects.views.changed')
+            : code === 'SAVED_VIEW_NOT_FOUND'
+              ? t('projects.views.gone')
+              : describe(failure);
+      show({ tone: 'error', message });
+    },
+    [t, describe, show],
+  );
+
+  /** Why a name is refused among the views it would sit beside, or null. */
+  const nameProblem = useCallback(
+    (name: string, visibility: SavedViewVisibility, except: string | null): string | null => {
+      const trimmed = name.trim();
+      if (trimmed === '') return t('projects.views.nameRequired');
+      if (isStandardViewName(trimmed)) return t('projects.views.nameStandard');
+      const key = savedViewNameKey(trimmed);
+      const taken = views.some(
+        (view) =>
+          view.id !== except &&
+          view.visibility === visibility &&
+          (visibility === 'shared' || view.createdBy === user.id) &&
+          savedViewNameKey(view.name) === key,
+      );
+      if (!taken) return null;
+      return t(
+        visibility === 'shared' ? 'projects.views.nameTakenShared' : 'projects.views.nameTaken',
+      );
+    },
+    [t, views, user.id],
+  );
+
+  const create = useCallback(
+    async (ask: NewViewAsk): Promise<string | null> => {
+      const id = messageId(systemClock.now());
+      const definition = ask.fromCurrent
+        ? definitionOf(state, current?.definition?.fields)
+        : { v: 1 as const };
+      try {
+        await writes.create({
+          id,
+          name: ask.name,
+          kind: ask.kind,
+          visibility: ask.visibility,
+          definition,
+        });
+      } catch (failure) {
+        if (codeOf(failure) === 'SAVED_VIEW_NAME_TAKEN')
+          return t(
+            ask.visibility === 'shared'
+              ? 'projects.views.nameTakenShared'
+              : 'projects.views.nameTaken',
+          );
+        setAdding(null);
+        failed(failure);
+        return null;
+      }
+      setAdding(null);
+      show({ glyph: 'check', message: t('projects.views.created', { name: ask.name }) });
+      onLeave(currentId, id, orderRef.current);
+      navigate(hrefOf(id));
+      return null;
+    },
+    [state, current, writes, t, failed, show, onLeave, currentId, navigate, hrefOf],
+  );
+
+  const reset = useCallback((): void => {
+    go(CLEARED_STATE, true);
+  }, [go]);
+
+  const save = useCallback(async (): Promise<void> => {
+    if (current?.definition == null) return;
+    try {
+      await writes.update(current.id, {
+        definition: definitionOf(state, current.definition.fields),
+        expectedUpdatedAt: current.updatedAt,
+      });
+    } catch (failure) {
+      failed(failure);
+      return;
+    }
+    show({ glyph: 'check', message: t('projects.views.saved', { name: current.name }) });
+    go(CLEARED_STATE, true);
+  }, [current, writes, state, failed, show, t, go]);
+
+  const viewOf = useCallback(
+    (id: string): BarView | undefined => views.find((view) => view.id === id),
+    [views],
+  );
+
+  const finishRename = useCallback(
+    (id: string, name: string | null): void => {
+      setRenaming(null);
+      const view = viewOf(id);
+      if (name === null || view === undefined) return;
+      writes.update(id, { name, expectedUpdatedAt: view.updatedAt }).catch(failed);
+    },
+    [viewOf, writes, failed],
+  );
+
+  const duplicate = useCallback(
+    async (view: BarView): Promise<void> => {
+      const mine = views.filter((each) => each.visibility === 'personal').map((each) => each.name);
+      const name = freeName(
+        (n) =>
+          n === 1
+            ? t('projects.views.copyName', { name: view.name })
+            : t('projects.views.copyNameN', { name: view.name, n }),
+        mine,
+      );
+      const id = messageId(systemClock.now());
+      try {
+        await writes.duplicate(view.id, { id, name });
+      } catch (failure) {
+        failed(failure);
+        return;
+      }
+      onLeave(currentId, id, orderRef.current);
+      navigate(hrefOf(id));
+      setRenaming(id);
+    },
+    [views, t, writes, failed, onLeave, currentId, navigate, hrefOf],
+  );
+
+  const setDefault = useCallback(
+    (scope: 'me' | 'project', id: string, on: boolean): void => {
+      const choice = !on ? {} : isStandardId(id) ? { kind: id } : { viewId: id };
+      writes.setDefault({ scope, ...choice }).then(() => {
+        if (!on) return;
+        const name = nameOf(t, views, id);
+        show({
+          glyph: 'check',
+          message: t(
+            scope === 'me' ? 'projects.views.defaultSet' : 'projects.views.projectDefaultSet',
+            { name },
+          ),
+        });
+      }, failed);
+    },
+    [writes, t, views, show, failed],
+  );
+
+  const share = useCallback(
+    (view: BarView): void => {
+      const sharing = view.visibility === 'personal';
+      writes.share(view.id, sharing).then(() => {
+        show({
+          glyph: sharing ? 'people' : 'eye',
+          message: t(sharing ? 'projects.views.sharedDone' : 'projects.views.unsharedDone', {
+            name: view.name,
+          }),
+        });
+      }, failed);
+    },
+    [writes, show, t, failed],
+  );
+
+  const partIds = useCallback(
+    (part: SavedViewVisibility): string[] =>
+      views
+        .filter(
+          (view) => view.visibility === part && (part === 'shared' || view.createdBy === user.id),
+        )
+        .map((view) => view.id),
+    [views, user.id],
+  );
+  const reorder = useCallback(
+    (part: SavedViewVisibility, ids: readonly string[]): void => {
+      writes.reorder({ visibility: part, ids: [...ids] }).catch(failed);
+    },
+    [writes, failed],
+  );
+  const move = useCallback(
+    (view: BarView, by: -1 | 1): void => {
+      const ids = partIds(view.visibility);
+      const at = ids.indexOf(view.id);
+      const to = at + by;
+      if (at === -1 || to < 0 || to >= ids.length) return;
+      [ids[at], ids[to]] = [ids[to] ?? view.id, view.id];
+      reorder(view.visibility, ids);
+    },
+    [partIds, reorder],
+  );
+
+  const remove = useCallback(
+    async (view: BarView): Promise<void> => {
+      const before = writes.held();
+      try {
+        await writes.remove(view.id);
+      } catch (failure) {
+        failed(failure);
+        return;
+      }
+      if (view.id === currentId) navigate(addressWith(pathname, '', {}), { replace: true });
+      const definition = view.definition;
+      const pointed = (
+        choice: { readonly kind: string } | { readonly viewId: string } | null | undefined,
+      ): boolean => choice != null && 'viewId' in choice && choice.viewId === view.id;
+      show({
+        glyph: 'trash',
+        message: t('projects.views.deleted', { name: view.name }),
+        ...(definition === null
+          ? {}
+          : {
+              actionLabel: t('common.undo'),
+              onAction: (): void => {
+                // The same id again: the view comes back as it was, and the defaults that named it name it again.
+                writes
+                  .create({
+                    id: view.id,
+                    name: view.name,
+                    kind: view.kind,
+                    visibility: view.visibility,
+                    definition,
+                  })
+                  .then(async () => {
+                    if (pointed(before?.defaults.mine))
+                      await writes.setDefault({ scope: 'me', viewId: view.id });
+                    if (pointed(before?.defaults.project))
+                      await writes.setDefault({ scope: 'project', viewId: view.id });
+                  })
+                  .catch(failed);
+              },
+            }),
+      });
+    },
+    [writes, failed, currentId, navigate, pathname, show, t],
+  );
+
+  const tabs = useMemo(
+    (): readonly BarTab[] => [
+      ...PROJECT_VIEWS.map((view) => ({
+        id: view.id,
+        label: t(view.label),
+        glyph: view.glyph,
+        href: hrefOf(view.id),
+        part: 'standard' as const,
+      })),
+      ...views.map((view) => ({
+        id: view.id,
+        label: view.name,
+        glyph: standardView(view.kind).glyph,
+        href: hrefOf(view.id),
+        part: view.visibility,
+      })),
+    ],
+    [views, t, hrefOf],
+  );
+
+  const sharedBy = useCallback(
+    (userId: string | null): string => {
+      const name = userId === null ? null : nameOfPerson(userId);
+      return name === null
+        ? t('projects.views.sharedWithProject')
+        : t('projects.views.sharedBy', { name });
+    },
+    [nameOfPerson, t],
+  );
+
+  const menuOf = useCallback(
+    (id: string): React.ReactNode => {
+      const view = viewOf(id);
+      const mine = read?.defaults.mine;
+      const projects = read?.defaults.project;
+      const isChoice = (choice: typeof mine): boolean =>
+        choice != null && ('kind' in choice ? choice.kind === id : choice.viewId === id);
+      const owner =
+        view === undefined
+          ? t('projects.views.standard')
+          : view.visibility === 'personal'
+            ? t('projects.views.onlyYou')
+            : view.createdBy === user.id
+              ? t('projects.views.sharedByYou')
+              : sharedBy(view.createdBy);
+      const changeable = view !== undefined && mayChange(view, rights);
+      const ids = view === undefined ? [] : partIds(view.visibility);
+      const at = view === undefined ? -1 : ids.indexOf(view.id);
+      const movable = view !== undefined && mayReorder(view.visibility, rights) && at !== -1;
+      const forProject = mayDefaultForProject(view ?? (isStandardId(id) ? id : 'list'), rights);
+      return (
+        <>
+          <MenuOwner words={owner} shared={view?.visibility === 'shared'} />
+          <WorkMenuSeparator />
+          {changeable ? (
+            <WorkMenuItem
+              glyph="edit"
+              shortcut="F2"
+              onSelect={() => {
+                setRenaming(id);
+              }}
+            >
+              {t('projects.views.rename')}
+            </WorkMenuItem>
+          ) : null}
+          {view !== undefined && rights.write ? (
+            <WorkMenuItem glyph="copy" onSelect={() => void duplicate(view)}>
+              {t('projects.views.duplicate')}
+            </WorkMenuItem>
+          ) : null}
+          <WorkMenuItem
+            glyph="link"
+            onSelect={() => {
+              const params = new URLSearchParams({ [VIEW_PARAM]: id });
+              copy(
+                `${window.location.origin}${pathname}?${params.toString()}`,
+                t('projects.views.linkCopied'),
+              );
+            }}
+          >
+            {t('projects.views.copyLink')}
+          </WorkMenuItem>
+          {rights.write ? (
+            <>
+              <WorkMenuSeparator />
+              <WorkMenuChoice
+                toggle
+                checked={isChoice(mine)}
+                onSelect={() => {
+                  setDefault('me', id, !isChoice(mine));
+                }}
+              >
+                {t('projects.views.myDefault')}
+              </WorkMenuChoice>
+              {forProject ? (
+                <WorkMenuChoice
+                  toggle
+                  checked={isChoice(projects)}
+                  onSelect={() => {
+                    setDefault('project', id, !isChoice(projects));
+                  }}
+                >
+                  {t('projects.views.projectDefault')}
+                </WorkMenuChoice>
+              ) : null}
+            </>
+          ) : null}
+          {view !== undefined && (mayShare(view, rights) || movable) ? <WorkMenuSeparator /> : null}
+          {view !== undefined && mayShare(view, rights) ? (
+            <WorkMenuItem
+              glyph={view.visibility === 'personal' ? 'people' : 'eye'}
+              onSelect={() => {
+                share(view);
+              }}
+            >
+              {t(
+                view.visibility === 'personal' ? 'projects.views.share' : 'projects.views.unshare',
+              )}
+            </WorkMenuItem>
+          ) : null}
+          {movable ? (
+            <>
+              <WorkMenuItem
+                glyph="chevron-left"
+                disabled={at === 0}
+                onSelect={() => {
+                  move(view, -1);
+                }}
+              >
+                {t('projects.views.moveLeft')}
+              </WorkMenuItem>
+              <WorkMenuItem
+                glyph="chevron-right"
+                disabled={at === ids.length - 1}
+                onSelect={() => {
+                  move(view, 1);
+                }}
+              >
+                {t('projects.views.moveRight')}
+              </WorkMenuItem>
+            </>
+          ) : null}
+          {changeable ? (
+            <>
+              <WorkMenuSeparator />
+              <WorkMenuItem glyph="trash" danger onSelect={() => void remove(view)}>
+                {t('projects.views.delete')}
+              </WorkMenuItem>
+            </>
+          ) : null}
+        </>
+      );
+    },
+    [
+      viewOf,
+      read,
+      t,
+      user.id,
+      sharedBy,
+      rights,
+      partIds,
+      duplicate,
+      copy,
+      pathname,
+      setDefault,
+      share,
+      move,
+      remove,
+    ],
+  );
+
+  const mayAdd = rights.write && saved === 'ready';
+  const changes = useMemo((): BarChanges | null => {
+    if (!modified) return null;
+    const ownable = current?.definition != null && mayChange(current, rights);
+    return {
+      onReset: reset,
+      ...(ownable ? { onSave: (): void => void save() } : {}),
+      ...(mayAdd
+        ? {
+            onSaveAsNew: (): void => {
+              setAdding('save');
+            },
+          }
+        : {}),
+    };
+  }, [modified, current, rights, reset, save, mayAdd]);
+
+  const firstUse = mayAdd && !hintSeen && !views.some((view) => view.createdBy === user.id);
+  orderRef.current = tabs.map((tab) => tab.id);
+  const bar: ViewBarProps = {
+    tabs,
+    currentId,
+    changes,
+    saved,
+    onRetry: () => void query.refetch(),
+    onChoose: choose,
+    onReach: (id): void => {
+      void preloadView(standardView(viewOf(id)?.kind ?? (isStandardId(id) ? id : 'list')));
+    },
+    menuOf: saved === 'none' ? null : menuOf,
+    newView: mayAdd
+      ? (mode): React.ReactNode => (
+          <NewView
+            mode={mode}
+            kinds={PROJECT_VIEWS}
+            kind={kind}
+            modified={modified}
+            leads={rights.leads}
+            problem={(name, visibility) => nameProblem(name, visibility, null)}
+            onCreate={create}
+            onClose={() => {
+              setAdding(null);
+            }}
+          />
+        )
+      : null,
+    adding,
+    onAdding: setAdding,
+    hint: firstUse
+      ? {
+          onDismiss: (): void => {
+            markSeen(user.id);
+            setHintSeen(true);
+          },
+        }
+      : null,
+    rename: {
+      id: renaming,
+      may: (id) => {
+        const view = viewOf(id);
+        return view !== undefined && mayChange(view, rights);
+      },
+      start: setRenaming,
+      problem: (id, name) => {
+        const view = viewOf(id);
+        return view === undefined ? null : nameProblem(name, view.visibility, id);
+      },
+      finish: finishRename,
+    },
+    reorder: {
+      may: (part: BarPart) => part !== 'standard' && mayReorder(part, rights),
+      onReorder: (part, ids) => {
+        if (part !== 'standard') reorder(part, ids);
+      },
+    },
+  };
+
+  return { pending, kind, currentId, state, change, bar, changes };
+};
+
+/** A view's name by its id: a standard view's words, or a saved view's name. */
+const nameOf = (
+  t: ReturnType<typeof useI18n>['t'],
+  views: readonly BarView[],
+  id: string,
+): string =>
+  isStandardId(id)
+    ? t(standardView(id).label)
+    : (views.find((view) => view.id === id)?.name ?? t(standardView('list').label));
+
+/** The same object while its value is the same: what the screen memoises its toolbar on. */
+const useStable = <T,>(value: T): T => {
+  const held = useRef(value);
+  const key = JSON.stringify(value);
+  const heldKey = useRef(key);
+  if (heldKey.current !== key) {
+    heldKey.current = key;
+    held.current = value;
+  }
+  return held.current;
+};

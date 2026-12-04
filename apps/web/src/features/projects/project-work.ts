@@ -63,14 +63,19 @@ export interface WorkRights {
   readonly containers: boolean;
 }
 
+/** Whether the person leads the project: its lead, or a workspace owner or admin (the server's `projects.delete-any`). */
+export const useLeadsProject = (project: Pick<ProjectDetail, 'leadId'> | undefined): boolean => {
+  const { role } = useWorkspace();
+  const { user } = useSession();
+  return role === 'owner' || role === 'admin' || project?.leadId === user.id;
+};
+
 export const useWorkRights = (
   project: Pick<ProjectDetail, 'archivedAt' | 'leadId'> | undefined,
 ): WorkRights => {
-  const { role } = useWorkspace();
-  const { user } = useSession();
   const member = useCanEditProjects();
   const edit = member && project?.archivedAt === null;
-  const leads = role === 'owner' || role === 'admin' || project?.leadId === user.id;
+  const leads = useLeadsProject(project);
   return useMemo(() => ({ edit, containers: edit && leads }), [edit, leads]);
 };
 

@@ -198,6 +198,9 @@ export const keys = {
   /** The recorded week (D-375), in the items' family too: a change to any item may have written a line. */
   projectEvents: (workspaceId: string, today: string, zone: string) =>
     ['work-items', workspaceId, 'events', today, zone] as const,
+  /** A project's saved views and its defaults (D-377): not in the items' family, as no change to an item touches them. */
+  projectViews: (workspaceId: string, projectId: string) =>
+    ['project-views', workspaceId, projectId] as const,
   /** A list behind one of the dashboard's numbers. */
   projectDashboardItems: (workspaceId: string, today: string, drill: string) =>
     ['work-items', workspaceId, 'dashboard-items', today, drill] as const,

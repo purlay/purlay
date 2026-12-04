@@ -4,7 +4,6 @@
  * the heading, the new item field, the filter, the loading, empty and failed states, and the next page. Adding a view is
  * writing its file and naming it in `ITEM_VIEWS`; no screen, switcher or address changes.
  *
- * The view chosen is in the address (`?view=`), the first of the list when it names none, so a link opens the same view.
  */
 import type { WorkItem, WorkspaceMember } from '@purlay/types';
 import type { GlyphName } from '../../../components/icon';
@@ -46,12 +45,3 @@ export const ITEM_VIEWS: readonly [ItemView, ...ItemView[]] = [
 
 /** The address's name for the view. */
 export const VIEW_PARAM = 'view';
-
-/** The view an address names among these; the first for anything else. */
-export const viewIn = <Props extends object = ItemViewProps>(
-  search: string,
-  views: readonly [ItemView<Props>, ...ItemView<Props>[]] = ITEM_VIEWS as never,
-): ItemView<Props> => {
-  const named = new URLSearchParams(search).get(VIEW_PARAM);
-  return views.find((view) => view.id === named) ?? views[0];
-};

@@ -212,7 +212,7 @@ describe('a failure names its request (design §6.34)', () => {
     expect(within(world.main()).getByRole('link', { name: 'Projects' })).toBeDefined();
     expect(head?.querySelectorAll('.bg-surface-200')).toHaveLength(0);
     expect(head?.textContent.trim()).toBe('Projects');
-    expect(within(world.main()).getByRole('tab', { name: /List/ })).toBeDefined();
+    expect(within(world.main()).getByRole('link', { name: /List/ })).toBeDefined();
     expect(within(world.main()).getByRole('alert').textContent).toContain('Request ID 7f3a21c9');
     await leave(world);
   });

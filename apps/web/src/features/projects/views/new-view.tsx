@@ -1,0 +1,213 @@
+/**
+ * New view (views spec §4, §11): a form that opens from "+", or from a changed view's Save as new view…, anchored to "+". A
+ * name, a type among the views built, who sees it — only the person, or everyone in the project — and whether it starts from
+ * what is on screen now. A name that is empty, a standard view's or taken is refused in words where it is typed.
+ */
+import { useId, useState } from 'react';
+import * as Popover from '@radix-ui/react-popover';
+import { SAVED_VIEW_NAME_MAX, type ProjectViewKind, type SavedViewVisibility } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { Checkbox } from '../../../ui/checkbox';
+import { cn } from '../../../ui/cn';
+import { WorkButton } from '../parts/work-button';
+import { FieldError, WorkInput } from '../parts/work-field';
+import { WorkGlyph } from '../parts/work-glyph';
+import type { AddMode } from './view-bar';
+import type { StandardView } from './project-views';
+
+export interface NewViewAsk {
+  readonly name: string;
+  readonly kind: ProjectViewKind;
+  readonly visibility: SavedViewVisibility;
+  readonly fromCurrent: boolean;
+}
+
+interface NewViewProps {
+  readonly mode: AddMode;
+  readonly kinds: readonly StandardView[];
+  /** The type on screen now: what a view made from it starts as. */
+  readonly kind: ProjectViewKind;
+  readonly modified: boolean;
+  /** Whether the person leads the project: the Everyone choice then says they alone change it. */
+  readonly leads: boolean;
+  /** Why a name is refused for that visibility, in words, or null. */
+  readonly problem: (name: string, visibility: SavedViewVisibility) => string | null;
+  /** Makes the view; answers the refusal of its name to say in the form, or null once made. */
+  readonly onCreate: (ask: NewViewAsk) => Promise<string | null>;
+  readonly onClose: () => void;
+}
+
+const choiceClasses = (chosen: boolean): string =>
+  cn(
+    'flex items-center gap-2 rounded-lg border-hairline text-left text-control font-normal text-ink transition duration-hover ease-standard',
+    chosen
+      ? 'border-accent bg-table-selected'
+      : 'border-control-edge bg-table-surface hover:border-control-edge-hover',
+  );
+
+export const NewView = ({
+  mode,
+  kinds,
+  kind: onScreen,
+  modified,
+  leads,
+  problem,
+  onCreate,
+  onClose,
+}: NewViewProps): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const ids = { title: useId(), name: useId(), why: useId(), type: useId(), who: useId() };
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<ProjectViewKind>(onScreen);
+  const [visibility, setVisibility] = useState<SavedViewVisibility>('personal');
+  const [fromCurrent, setFromCurrent] = useState(modified || mode === 'save');
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (): Promise<void> => {
+    if (busy) return;
+    const why = problem(name, visibility);
+    if (why !== null) {
+      setRefusal(why);
+      return;
+    }
+    setBusy(true);
+    const refused = await onCreate({ name: name.trim(), kind, visibility, fromCurrent });
+    setBusy(false);
+    if (refused !== null) setRefusal(refused);
+  };
+
+  return (
+    <Popover.Portal>
+      <Popover.Content
+        side="bottom"
+        align="end"
+        sideOffset={6}
+        collisionPadding={16}
+        aria-labelledby={ids.title}
+        onEscapeKeyDown={onClose}
+        className="work-type work-surface z-popover w-dialog-small rounded-2xl bg-table-surface p-4 text-ink shadow-float-edge data-[state=open]:animate-pop-in"
+      >
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <h2 id={ids.title} className="text-counter font-semibold">
+            {t(mode === 'save' ? 'projects.views.saveAsNewTitle' : 'projects.views.new')}
+          </h2>
+          <p className="mt-1 text-pill-small text-ink-tertiary">{t('projects.views.newSub')}</p>
+          <label
+            htmlFor={ids.name}
+            className="mt-3-5 mb-1-5 flex text-pill-small font-medium text-ink"
+          >
+            {t('projects.views.name')}
+            <span className="ml-auto font-normal text-ink-tertiary tabular-nums">
+              {format.number(name.length)}/{format.number(SAVED_VIEW_NAME_MAX)}
+            </span>
+          </label>
+          <WorkInput
+            id={ids.name}
+            autoFocus
+            autoComplete="off"
+            maxLength={SAVED_VIEW_NAME_MAX}
+            placeholder={t('projects.views.namePlaceholder')}
+            value={name}
+            invalid={refusal !== null}
+            aria-describedby={refusal === null ? undefined : ids.why}
+            onChange={(event) => {
+              setName(event.target.value);
+              setRefusal(null);
+            }}
+            className="h-primary rounded-md px-2-5 text-row"
+          />
+          {refusal === null ? null : <FieldError id={ids.why}>{refusal}</FieldError>}
+          <p id={ids.type} className="mt-3-5 mb-1-5 text-pill-small font-medium text-ink">
+            {t('projects.views.type')}
+          </p>
+          <div role="radiogroup" aria-labelledby={ids.type} className="grid grid-cols-2 gap-1-5">
+            {kinds.map((each) => (
+              <button
+                key={each.id}
+                type="button"
+                role="radio"
+                aria-checked={kind === each.id}
+                onClick={() => {
+                  setKind(each.id);
+                }}
+                className={cn(choiceClasses(kind === each.id), 'h-primary px-2-5')}
+              >
+                <WorkGlyph
+                  name={each.glyph}
+                  className={kind === each.id ? 'text-accent-text' : 'text-ink-tertiary'}
+                />
+                {t(each.label)}
+              </button>
+            ))}
+          </div>
+          <p id={ids.who} className="mt-3-5 mb-1-5 text-pill-small font-medium text-ink">
+            {t('projects.views.who')}
+          </p>
+          <div role="radiogroup" aria-labelledby={ids.who} className="flex flex-col gap-1">
+            {(['personal', 'shared'] as const).map((each) => (
+              <button
+                key={each}
+                type="button"
+                role="radio"
+                aria-checked={visibility === each}
+                onClick={() => {
+                  setVisibility(each);
+                  setRefusal(null);
+                }}
+                className={cn(choiceClasses(visibility === each), 'items-start px-2-5 py-2')}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'mt-px inline-grid size-icon-md shrink-0 place-items-center rounded-pill border-hairline',
+                    visibility === each ? 'border-accent' : 'border-border-strong',
+                  )}
+                >
+                  {visibility === each ? <span className="size-2 rounded-pill bg-accent" /> : null}
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-medium">
+                    {t(each === 'personal' ? 'projects.views.onlyMe' : 'projects.views.everyone')}
+                  </span>
+                  <span className="block text-pill-small text-ink-tertiary">
+                    {t(
+                      each === 'personal'
+                        ? 'projects.views.onlyMeSub'
+                        : leads
+                          ? 'projects.views.everyoneSubLead'
+                          : 'projects.views.everyoneSub',
+                    )}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <label className="mt-3 flex items-start gap-2 text-control font-normal text-ink-secondary">
+            <Checkbox
+              checked={fromCurrent}
+              onChange={(event) => {
+                setFromCurrent(event.target.checked);
+              }}
+            />
+            <span className="mt-0-5">{t('projects.views.fromCurrent')}</span>
+          </label>
+          <div className="mt-4 flex justify-end gap-2">
+            <WorkButton height="primary" onClick={onClose}>
+              {t('common.cancel')}
+            </WorkButton>
+            <WorkButton tier="primary" type="submit" disabled={busy}>
+              {t('projects.views.create')}
+            </WorkButton>
+          </div>
+        </form>
+      </Popover.Content>
+    </Popover.Portal>
+  );
+};

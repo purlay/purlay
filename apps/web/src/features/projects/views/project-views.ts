@@ -4,7 +4,9 @@
  * is open in the panel — and derives its own shape (a tree, columns) in the browser. As the item views (`item-views.ts`), a
  * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
  */
-import type { TreeGrouping, TreeSort } from '@purlay/types';
+import type { ProjectViewKind, TreeGrouping, TreeSort } from '@purlay/types';
+import type { PlainKey } from '../../../i18n/types';
+import type { WorkGlyphName } from '../parts/work-glyph';
 import type { OptimisticChanges } from '../optimistic-change';
 import type { Only, WorkRights } from '../project-work';
 import type {
@@ -133,21 +135,26 @@ export interface ProjectViewProps {
   readonly label: string;
 }
 
-export const PROJECT_VIEWS: readonly [ItemView<ProjectViewProps>, ...ItemView<ProjectViewProps>[]] =
-  [
-    {
-      id: 'list',
-      label: 'projects.view.list',
-      glyph: 'bullet-list',
-      load: () => import('./tree-view'),
-    },
-    {
-      id: 'board',
-      label: 'projects.view.board',
-      glyph: 'board',
-      load: () => import('./board-view'),
-    },
-  ];
+/**
+ * A standard view (views spec §3): fixed for every project, in the bar's order. A stage that builds one (Timeline, Calendar,
+ * Workload) declares it here and in `BUILT_PROJECT_VIEW_KINDS`; the bar and the New view form list exactly what is declared,
+ * so nothing ever says "soon".
+ */
+export interface StandardView {
+  readonly id: ProjectViewKind;
+  readonly label: PlainKey;
+  readonly glyph: WorkGlyphName;
+  readonly load: ItemView<ProjectViewProps>['load'];
+}
+
+export const PROJECT_VIEWS: readonly [StandardView, ...StandardView[]] = [
+  { id: 'list', label: 'projects.view.list', glyph: 'list', load: () => import('./tree-view') },
+  { id: 'board', label: 'projects.view.board', glyph: 'board', load: () => import('./board-view') },
+];
+
+/** The standard view of that kind. */
+export const standardView = (kind: ProjectViewKind): StandardView =>
+  PROJECT_VIEWS.find((view) => view.id === kind) ?? PROJECT_VIEWS[0];
 
 export const GROUPINGS: readonly TreeGrouping[] = ['status', 'assignee', 'stage'];
 // The design's three first — Manual order (the default, design §6.28), Due date, Priority — then the extras. What is left
@@ -174,7 +181,7 @@ export const sortIn = (search: string): TreeSort => {
 };
 
 /** The filter in the address (`?only=mine|overdue`), or none. */
-export const ONLY_PARAM = 'only';
+const ONLY_PARAM = 'only';
 export const onlyIn = (search: string): Only | null => {
   const named = new URLSearchParams(search).get(ONLY_PARAM);
   return named === 'mine' || named === 'overdue' ? named : null;

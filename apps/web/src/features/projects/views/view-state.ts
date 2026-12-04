@@ -1,0 +1,157 @@
+/**
+ * What a view shows the items as (plan G1.V, views spec §2, D-377): the quick filter, More filters, the grouping and the sort.
+ * One codec writes it to the address and to a saved view's definition, so a saved view opens the same address and a link with
+ * parameters reproduces a changed view exactly.
+ *
+ * - **Over a view.** On a saved view the address holds only what differs from it: a parameter left out is the view's own value,
+ *   and an explicit empty one (`status=`) clears what the view holds. A standard view is the plain state, so its addresses read
+ *   as they always have.
+ * - **Modified** is the canonical address of what is shown differing from the view's own; the item open in the panel and the
+ *   search box are never part of a view.
+ * - **The definition is versioned**: one this build cannot read (a later version, or broken) is `null`, never thrown, and the
+ *   screen keeps it out of its writes.
+ */
+import { Value } from '@sinclair/typebox/value';
+import {
+  SAVED_VIEW_SORTS,
+  SavedViewDefinition,
+  type ItemFilter,
+  type TreeGrouping,
+  type TreeSort,
+} from '@purlay/types';
+import type { Only } from '../project-work';
+import { filterAddress, filterIn } from './more-filters';
+import { groupingIn, onlyIn, sortIn } from './project-views';
+
+export interface ViewState {
+  readonly only: Only | null;
+  readonly filter: ItemFilter;
+  readonly grouping: TreeGrouping | null;
+  readonly sort: TreeSort;
+}
+
+/** A standard view: nothing filtered, the stage tree, manual order. */
+export const PLAIN_STATE: ViewState = { only: null, filter: {}, grouping: null, sort: 'manual' };
+
+/** The parameters a view's state is written as, each written or cleared as one. */
+const STATE_PARAMS = [
+  'only',
+  'group',
+  'sort',
+  'status',
+  'assignee',
+  'priority',
+  'type',
+  'due',
+  'done',
+] as const;
+type StateParam = (typeof STATE_PARAMS)[number];
+/** What the screen's address takes for a state: a value, `''` for a clause cleared on purpose, `null` to leave it out. */
+export type StateAddress = Readonly<Record<StateParam, string | null>>;
+
+/** Every parameter of a view's state left out: the view's own state again. */
+export const CLEARED_STATE: StateAddress = {
+  only: null,
+  group: null,
+  sort: null,
+  status: null,
+  assignee: null,
+  priority: null,
+  type: null,
+  due: null,
+  done: null,
+};
+
+/** The lists whose order says nothing: written sorted, so the same choice is the same address. */
+const UNORDERED: ReadonlySet<StateParam> = new Set(['status', 'assignee', 'priority', 'type']);
+const LIST = ',';
+
+const canonical = (param: StateParam, value: string | null): string | null =>
+  value === null || !UNORDERED.has(param) ? value : value.split(LIST).sort().join(LIST);
+
+/** A state as its parameters, `null` for each default, lists in their canonical order. */
+const paramsOf = (state: ViewState): StateAddress => {
+  const written: Record<StateParam, string | null> = {
+    only: state.only,
+    group: state.grouping,
+    sort: state.sort === 'manual' ? null : state.sort,
+    ...filterAddress(state.filter),
+  };
+  for (const param of STATE_PARAMS) written[param] = canonical(param, written[param]);
+  return written;
+};
+
+/** What the address asks a view to show: each parameter it holds, even empty, over the view's own value. */
+export const stateIn = (search: string, base: ViewState): ViewState => {
+  const asked = new URLSearchParams(search);
+  const own = paramsOf(base);
+  const merged = new URLSearchParams();
+  for (const param of STATE_PARAMS) {
+    const value = asked.has(param) ? asked.get(param) : own[param];
+    if (value !== null && value !== '') merged.set(param, value);
+  }
+  const read = `?${merged.toString()}`;
+  return {
+    only: onlyIn(read),
+    filter: filterIn(read),
+    grouping: groupingIn(read),
+    sort: sortIn(read),
+  };
+};
+
+/**
+ * The address's changes that show `next` over the view `base`: left out where the two agree, the value where they differ, and
+ * an empty value where `next` clears what `base` holds.
+ */
+export const addressOf = (base: ViewState, next: ViewState): StateAddress => {
+  const own = paramsOf(base);
+  const wanted = paramsOf(next);
+  const changes: Record<StateParam, string | null> = { ...wanted };
+  for (const param of STATE_PARAMS)
+    changes[param] = wanted[param] === own[param] ? null : (wanted[param] ?? '');
+  return changes;
+};
+
+/** Whether what is shown differs from the view's own state. */
+export const isModified = (base: ViewState, state: ViewState): boolean =>
+  Object.values(addressOf(base, state)).some((value) => value !== null);
+
+const hasClauses = (filter: ItemFilter): boolean => Object.keys(filter).length > 0;
+
+/** More filters' clauses as a definition keeps them: the same clauses, in lists of its own. */
+const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['filter']> => ({
+  ...(filter.statuses === undefined ? {} : { statuses: [...filter.statuses] }),
+  ...(filter.assignees === undefined ? {} : { assignees: [...filter.assignees] }),
+  ...(filter.priorities === undefined ? {} : { priorities: [...filter.priorities] }),
+  ...(filter.types === undefined ? {} : { types: [...filter.types] }),
+  ...(filter.due === undefined ? {} : { due: filter.due }),
+  ...(filter.hideFinished === undefined ? {} : { hideFinished: filter.hideFinished }),
+});
+
+/** A state as a saved view keeps it, its defaults left out; the fields it hides are carried as they were. */
+export const definitionOf = (
+  state: ViewState,
+  fields?: SavedViewDefinition['fields'],
+): SavedViewDefinition => {
+  // The address offers no sort a view cannot keep (`SORTS`); one that is not kept is the default.
+  const sort = SAVED_VIEW_SORTS.find((each) => each === state.sort);
+  return {
+    v: 1,
+    ...(state.only === null ? {} : { only: state.only }),
+    ...(hasClauses(state.filter) ? { filter: savedFilterOf(state.filter) } : {}),
+    ...(state.grouping === null ? {} : { group: state.grouping }),
+    ...(sort === undefined || sort === 'manual' ? {} : { sort }),
+    ...(fields === undefined ? {} : { fields }),
+  };
+};
+
+export const stateOfDefinition = (definition: SavedViewDefinition): ViewState => ({
+  only: definition.only ?? null,
+  filter: definition.filter ?? {},
+  grouping: definition.group ?? null,
+  sort: definition.sort ?? 'manual',
+});
+
+/** A definition this build reads, or `null` for one it cannot: a later version, or one that is not a definition. */
+export const readDefinition = (received: unknown): SavedViewDefinition | null =>
+  Value.Check(SavedViewDefinition, received) ? received : null;

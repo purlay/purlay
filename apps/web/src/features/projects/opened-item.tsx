@@ -21,7 +21,7 @@ import { ErrorState } from '../../ui/states';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectOverview } from './overview-query';
 import type { ItemView } from './views/item-views';
-import { componentOf } from './views/view-tabs';
+import { componentOf } from './views/view-chunks';
 
 const NO_ARRIVAL = (): Record<string, never> => ({});
 

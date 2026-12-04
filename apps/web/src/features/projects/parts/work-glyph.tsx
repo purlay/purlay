@@ -153,6 +153,20 @@ const GLYPHS = {
       <path d="M5 20a7 7 0 0 1 14 0" />
     </>
   ),
+  // A view shared with the project, and Reset of a changed view (views v1, 2026-12-04).
+  people: (
+    <>
+      <path d="M5.8 9a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0Z" />
+      <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+      <path d="M15.5 6.2a3 3 0 0 1 0 5.6M17 14.4A5 5 0 0 1 20.5 19" />
+    </>
+  ),
+  reset: (
+    <>
+      <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" />
+      <path d="M4 4v4.5h4.5" />
+    </>
+  ),
   edit: (
     <path d="M14.5 5.5 18.5 9.5M4 20l1-4.5L15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19 4 20Z" />
   ),

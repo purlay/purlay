@@ -859,6 +859,9 @@
   --size-sub-row: 30px;
   --size-composer: 42px;
   --size-tip: 260px;
+  --size-view-tab: 36px;
+  --size-view-label: 200px;
+  --size-view-hint: 300px;
   --size-phone: 720px;
   --size-laptop: 1180px;
   --size-desk: 1360px;
@@ -929,6 +932,10 @@
   --duration-dash-swap-out: 90ms;
   --duration-dash-swap-delay: 50ms;
   --duration-dash-swap-in: 180ms;
+  --duration-view-line: 240ms;
+  --duration-view-out: 90ms;
+  --duration-view-delay: 60ms;
+  --duration-view-in: 200ms;
   --duration-reveal-stagger: 28ms;
   --duration-reveal-stagger-ring: 70ms;
   --duration-reveal-stagger-cell: 9ms;
@@ -1174,6 +1181,10 @@
     --duration-dash-swap-out: 0ms;
     --duration-dash-swap-delay: 0ms;
     --duration-dash-swap-in: 0ms;
+    --duration-view-line: 0ms;
+    --duration-view-out: 0ms;
+    --duration-view-delay: 0ms;
+    --duration-view-in: 0ms;
     --duration-reveal-stagger: 0ms;
     --duration-reveal-stagger-ring: 0ms;
     --duration-reveal-stagger-cell: 0ms;

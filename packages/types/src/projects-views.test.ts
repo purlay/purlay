@@ -6,6 +6,7 @@ import {
   CreateSavedViewRequest,
   PERSONAL_VIEWS_PER_PERSON_MAX,
   PROJECT_VIEW_KINDS,
+  ProjectViewsReceived,
   PutViewDefaultRequest,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
   SAVED_VIEW_NAME_MAX,
@@ -137,5 +138,36 @@ describe('the requests of saved views', () => {
       false,
     );
     expect(Value.Check(PutViewDefaultRequest, { scope: 'all', kind: 'board' })).toBe(false);
+  });
+});
+
+describe('the views as a client receives them', () => {
+  const view = {
+    id: ID,
+    projectId: ID,
+    name: 'Bu hafta',
+    kind: 'board',
+    visibility: 'personal',
+    definition: { v: 1, sort: 'due' },
+    createdBy: ID,
+    position: 0,
+    createdAt: '2026-12-04T10:00:00.000Z',
+    updatedAt: '2026-12-04T10:00:00.000Z',
+  };
+
+  test('a view a later build saved (a kind or a definition version this one does not know) never refuses the answer', () => {
+    const answer = {
+      views: [view, { ...view, kind: 'timeline', definition: { v: 2, zoom: 'week' } }],
+      defaults: { project: { kind: 'calendar' }, mine: { viewId: ID } },
+    };
+    expect(Value.Check(ProjectViewsReceived, answer)).toBe(true);
+  });
+
+  test('the envelope is still held to the contract', () => {
+    const defaults = { project: null, mine: null };
+    expect(Value.Check(ProjectViewsReceived, { views: [{ ...view, id: 'x' }], defaults })).toBe(
+      false,
+    );
+    expect(Value.Check(ProjectViewsReceived, { views: [] })).toBe(false);
   });
 });

@@ -1068,7 +1068,10 @@ describe('the toolbar', () => {
   test('Hide finished keeps the finished out, in the address, counted on Filter with any other filter; Show everything lets both go', async () => {
     const world = await open();
     await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
-    await person().click(await world.view.findByRole('menuitemradio', { name: /Hide finished/ }));
+    // On or off by itself, not one of a set: a check box of the menu (r3 S12).
+    await person().click(
+      await world.view.findByRole('menuitemcheckbox', { name: /Hide finished/ }),
+    );
     await settle();
     expect(world.here()).toContain('done=hide');
     expect(world.main().querySelector('[data-item-row]')).not.toBeNull();

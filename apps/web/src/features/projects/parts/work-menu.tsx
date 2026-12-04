@@ -113,16 +113,21 @@ export const WorkMenuItem = ({
   </RadixMenu.Item>
 );
 
-/** One choice of several (a status): the chosen one checked, the others their number key. */
+/**
+ * One choice of several (a status): the chosen one checked, the others their number key. `toggle` is a thing on or off by itself
+ * (Hide finished), said as a check box of the menu rather than one of a set.
+ */
 export const WorkMenuChoice = ({
   checked,
   onSelect,
   mark,
   shortcut,
   disabled = false,
+  toggle = false,
   children,
 }: {
   readonly checked: boolean;
+  readonly toggle?: boolean;
   readonly onSelect: () => void;
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
@@ -133,7 +138,7 @@ export const WorkMenuChoice = ({
     checked={checked}
     onSelect={onSelect}
     disabled={disabled}
-    role="menuitemradio"
+    role={toggle ? 'menuitemcheckbox' : 'menuitemradio'}
     className={cn(workMenuItemClasses, 'text-ink')}
   >
     {mark}

@@ -465,6 +465,7 @@ export const ViewRow = memo(function ViewRow({
       </WorkMenuChoice>
       <WorkMenuSeparator />
       <WorkMenuChoice
+        toggle
         checked={toolbar.hideFinished}
         mark={<WorkGlyph name="eye-off" className="text-ink-tertiary" />}
         onSelect={() => {

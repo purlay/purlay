@@ -419,6 +419,8 @@ test('a carried row parts the rows: its place stands in the gap, the siblings it
     ),
   ).toBe(0);
   await expect(page.locator('[data-item-row][aria-hidden="true"]')).toHaveCount(0);
+  // The press had focused the row; its place was inert while carried, and the focus is back on it now it is a row.
+  await expect(itemRow(page, 'Kira sözleşmesi')).toBeFocused();
   await expect
     .poll(() => orderUnderPlan(owner, tenant.workspaceId, made))
     .toEqual(['Tadilat firması seçimi', 'Raf montajı', 'Kira sözleşmesi']);

@@ -343,6 +343,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       at: performance.now(),
     };
   };
+  /** A heading's, a refusal's or an add line's inner box, by its line's key: it moves with the rows as they part or settle. */
+  const innerBox =
+    (key: string) =>
+    (element: HTMLElement | null): void => {
+      if (element === null) inner.current.delete(key);
+      else inner.current.set(key, element);
+    };
   /** Measures the rows before a drag moves them; with the copy's box, the carried row settles from there, not from its place. */
   const measureFrom = (itemId: string, copy: DOMRect | null): void => {
     measure();
@@ -729,6 +736,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     );
   }
   rowsNow.current = shown;
+  // The focus a carried row had comes back to it once the drag is over: its place was inert while it was carried.
+  const lastDrag = useRef<ListDragState | null>(null);
+  useLayoutEffect(() => {
+    const was = lastDrag.current;
+    lastDrag.current = drag.state;
+    if (was === null || drag.state !== null || !was.focused) return;
+    const at = indexOf.current.get(was.itemId);
+    if (at !== undefined) handle.current?.focusRow(at);
+  });
   // Under reduced motion the rows part at once, and the place arrives by the calm fade where it stands (`duration-calm`).
   const placeId = carrying?.itemId ?? null;
   const placeGap = carrying?.gap ?? null;
@@ -827,6 +843,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
                   <div
+                    ref={innerBox(line.key)}
                     role="gridcell"
                     className={cn(
                       'flex h-full items-end gap-3 border-b-hairline border-table-divider pb-2 pl-2',
@@ -857,7 +874,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   role="row"
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
-                  <div role="gridcell" className="h-full pt-2 pb-1 pl-2">
+                  <div ref={innerBox(line.key)} role="gridcell" className="h-full pt-2 pb-1 pl-2">
                     <div
                       role="alert"
                       className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink"
@@ -896,7 +913,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   }}
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
-                  <div role="gridcell" className="h-full">
+                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
                     <button
                       type="button"
                       tabIndex={-1}
@@ -925,7 +942,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   }}
                   className={cn(attributes.className, 'focus-visible:-outline-offset-focus')}
                 >
-                  <div role="gridcell" className="h-full">
+                  <div ref={innerBox(line.key)} role="gridcell" className="h-full">
                     {editing ? (
                       <AddItem
                         stage={line.stage}

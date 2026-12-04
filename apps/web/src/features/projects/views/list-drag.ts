@@ -35,6 +35,8 @@ export interface ListDragState {
   readonly gap: number;
   /** Let go where the order changes: the place holds until the List's lines come back with the row there. */
   readonly dropped: boolean;
+  /** Whether the row had the focus when it was lifted: its place is inert, so the List gives it back once it is a row again. */
+  readonly focused: boolean;
   /** The lifted copy's width and where it is first drawn: the row's own box, under the pointer from then on. */
   readonly width: number;
   readonly left: number;
@@ -167,6 +169,7 @@ export const useListDrag = ({
         block,
         gap: block.from,
         dropped: false,
+        focused: taken.row.contains(document.activeElement),
         width: rowBox.width,
         left: pointer.current.x - (taken.x - rowBox.left),
         top: pointer.current.y - (taken.y - rowBox.top),

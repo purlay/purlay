@@ -37,7 +37,7 @@ export type ProjectEventCause = "due_moved" | "item_overdue" | "item_reopened" |
 
 export type ProjectEventHealth = "at_risk" | "done" | "empty" | "late" | "on_track";
 
-export type ProjectEventKind = "archived" | "due_moved" | "finished" | "health_changed" | "reopened" | "restored" | "stage_due_moved";
+export type ProjectEventKind = "archived" | "due_moved" | "finished" | "health_changed" | "item_due_moved" | "reopened" | "restored" | "stage_due_moved";
 
 export type SavedState = "archived" | "completed" | "in_progress";
 

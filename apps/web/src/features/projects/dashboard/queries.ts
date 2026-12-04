@@ -22,6 +22,7 @@ import { useProjectsApi } from '../projects-api';
 import { useRefetchOnWindowFocus } from '../project-store';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
+import { wholeWeek } from './changes';
 import type { Drill } from './model';
 
 /** The dashboard's query, so the Table can read it ahead and a switch back never waits on it. */
@@ -60,7 +61,8 @@ export const useProjectEvents = (): UseQueryResult<ProjectEventPage> => {
   const today = useToday();
   const query = useQuery({
     queryKey: keys.projectEvents(workspace.id, today, zone),
-    queryFn: ({ signal }) => api.projectEvents(workspace.id, today, zone, signal),
+    queryFn: ({ signal }) =>
+      wholeWeek((before) => api.projectEvents(workspace.id, today, zone, before, signal)),
     refetchOnWindowFocus: 'always',
   });
   useRefetchOnWindowFocus(query.refetch);

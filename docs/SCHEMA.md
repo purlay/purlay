@@ -3357,7 +3357,8 @@ CREATE INDEX idx_work_item_followers_workspace ON work_item_followers (workspace
 
 -- projects/0019 (D-375, dashboard v1.7 §1.2): what happened to a project, as it happened; append-only, never backfilled
 CREATE TYPE project_event_kind AS ENUM (
-    'health_changed', 'finished', 'reopened', 'due_moved', 'stage_due_moved', 'archived', 'restored'
+    'health_changed', 'finished', 'reopened', 'due_moved', 'stage_due_moved', 'archived', 'restored',
+    'item_due_moved'                                    -- projects/0021
 );
 CREATE TYPE project_event_health AS ENUM ('late', 'at_risk', 'on_track', 'empty', 'done');
 CREATE TYPE project_event_cause AS ENUM (
@@ -3386,8 +3387,10 @@ CREATE TABLE project_events (
     CONSTRAINT project_events_health_shape CHECK (
         (kind IN ('health_changed', 'finished', 'reopened')) = (to_health IS NOT NULL)
     ),
+    -- projects/0021: a task's moved date is a kind of its own; the kinds are named as text, as a new enum value cannot be
+    -- used in the transaction that adds it
     CONSTRAINT project_events_dates_shape CHECK (
-        kind NOT IN ('due_moved', 'stage_due_moved') OR from_date IS NOT NULL OR to_date IS NOT NULL
+        kind::text NOT IN ('due_moved', 'stage_due_moved', 'item_due_moved') OR from_date IS NOT NULL OR to_date IS NOT NULL
     )
 );
 CREATE INDEX idx_project_events_workspace ON project_events (workspace_id, occurred_at DESC);
@@ -4984,6 +4987,7 @@ projects/0017_projects_item_rank.sql      work_items: rank, each sibling set giv
 projects/0018_projects_item_rank_index.sql  work_items: the sibling index (project_id, parent_id, rank, id); CONCURRENTLY  (design §6.28)
 projects/0019_projects_events.sql          project_events, append-only, a line per change of a project's health, moved due date, archive or restore, with its types; project_events_since, one row, when recording began; no backfill  (D-375)
 projects/0020_projects_events_subject.sql  project_events: subject_number and subject_title, the named item as it was called, the lines written so far given their item's where it exists  (D-375)
+projects/0021_projects_events_item_due.sql  project_event_kind gains item_due_moved: a task's moved date is a line of its own whatever the health did; the dates check names the kinds as text; no backfill  (D-375)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

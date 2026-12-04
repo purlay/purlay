@@ -84,7 +84,9 @@ const verbOf = (
         words: t(
           event.kind === 'stage_due_moved'
             ? 'projects.dashboard.ev.stageMoved'
-            : 'projects.dashboard.ev.dueMoved',
+            : event.kind === 'item_due_moved'
+              ? 'projects.dashboard.ev.itemMoved'
+              : 'projects.dashboard.ev.dueMoved',
         ),
         tone: '',
       };
@@ -122,11 +124,19 @@ const subjectWords = (
   return subject.deleted ? [...said(name), ` ${t('projects.dashboard.ev.deleted')}`] : said(name);
 };
 
-/** The stage a stage's moved date names, before its days; nothing when the line names none. */
-const stageOfMove = (t: Translate, change: Change): Phrase => {
+/**
+ * Whose date a moved date's line names, before its days: a stage by its title, a task by its key and title, a deleted task
+ * whose name the line does not keep as `unnamed` (a sentence's first words on screen, mid-sentence in a file); nothing for the
+ * project's own date.
+ */
+const subjectOfMove = (t: Translate, change: Change, unnamed: string): Phrase => {
   const { event, project } = change;
-  if (event.kind !== 'stage_due_moved' || event.subject === null) return [];
-  return subjectWords(t, project.key, event.subject, false) ?? [];
+  if (event.subject === null) return [];
+  if (event.kind === 'stage_due_moved')
+    return subjectWords(t, project.key, event.subject, false) ?? [];
+  if (event.kind === 'item_due_moved')
+    return subjectWords(t, project.key, event.subject, true) ?? [unnamed];
+  return [];
 };
 
 /**
@@ -249,7 +259,11 @@ export const recordedWords = (
     return [`${verb} (${change.day})`, ...(cause.length === 0 ? [] : ['. ', ...cause])];
   }
   const none = t('projects.dashboard.ev.noDate');
-  const named = stageOfMove(t, change);
+  const named = subjectOfMove(
+    t,
+    change,
+    t('projects.dashboard.ev.aDeletedItem').toLocaleLowerCase(locale),
+  );
   const stage: Phrase = named.length === 0 ? [] : [', ', ...named, ':'];
   const who: Phrase = event.actorId === null ? [] : [' (', { said: nameOf(event.actorId) }, ')'];
   return [
@@ -283,7 +297,7 @@ const ChangeLine = ({
   const { event, project } = change;
   const verb = verbOf(t, change);
   const cause = plainPhrase(causeOf(t, change, nameOf, (day) => shortDay(locale, day)));
-  const stage = plainPhrase(stageOfMove(t, change));
+  const whose = plainPhrase(subjectOfMove(t, change, t('projects.dashboard.ev.aDeletedItem')));
   // The clock of the workspace's zone, the one the line's day is in, so a line just after its midnight reads 00:10 there.
   const time = days.format.inputValue(event.occurredAt).slice(11);
   return (
@@ -319,7 +333,7 @@ const ChangeLine = ({
         {change.group === 'date' ? (
           <>
             {' '}
-            {stage === '' ? null : `${stage}: `}
+            {whose === '' ? null : `${whose}: `}
             <span data-d="mv">
               <span data-d="sr">{t('projects.dashboard.ev.from')} </span>
               <s>

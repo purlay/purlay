@@ -81,7 +81,7 @@ describe('a change of health', () => {
     ).toBe('due_moved');
   });
 
-  test('a better health a task’s moved date cleared carries its two days; a stage’s and a project’s keep them on their own line', () => {
+  test('a better health a moved date cleared names whose date it was; the two days are on the date’s own line, never twice', () => {
     const moved = {
       ...itemDone,
       from: 'open',
@@ -94,7 +94,7 @@ describe('a change of health', () => {
       toHealth: 'on_track',
       cause: 'due_moved',
       causeRef: ITEM,
-      fromDate: '2026-11-01',
+      fromDate: null,
       toDate: null,
     });
     expect(
@@ -134,7 +134,7 @@ describe('a change of health', () => {
 });
 
 describe('a moved date', () => {
-  test('a project’s or a stage’s due date moved is a line of its own; the same date again, or a task’s date, is none', () => {
+  test('a project’s, a stage’s or a task’s due date moved is a line of its own; the same date again is none', () => {
     expect(dateLines({ kind: 'project_due', from: '2026-12-14', to: '2026-11-30' })).toEqual([
       {
         kind: 'due_moved',
@@ -157,7 +157,18 @@ describe('a moved date', () => {
     ).toMatchObject([
       { kind: 'stage_due_moved', causeRef: STAGE, fromDate: null, toDate: '2026-12-01' },
     ]);
-    expect(dateLines({ ...itemDone, due: { from: null, to: '2026-12-01' } })).toEqual([]);
+    expect(dateLines({ ...itemDone, due: { from: '2026-11-20', to: '2026-12-01' } })).toEqual([
+      {
+        kind: 'item_due_moved',
+        fromHealth: null,
+        toHealth: null,
+        cause: null,
+        causeRef: ITEM,
+        fromDate: '2026-11-20',
+        toDate: '2026-12-01',
+      },
+    ]);
+    expect(dateLines({ ...itemDone, due: { from: null, to: null } })).toEqual([]);
   });
 });
 

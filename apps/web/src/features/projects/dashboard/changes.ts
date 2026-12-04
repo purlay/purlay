@@ -43,6 +43,7 @@ const groupOf = (event: ProjectEvent): ChangeGroup | null => {
       return 'fin';
     case 'due_moved':
     case 'stage_due_moved':
+    case 'item_due_moved':
       return 'date';
     case 'reopened':
       return 'worse';
@@ -77,6 +78,40 @@ export const changesOf = (
     const lateDays = event.kind === 'finished' ? daysLateOf(event.toDate, day) : null;
     return [{ event, project, group, day, lateDays }];
   });
+};
+
+/** One page of the week, after the line `before`; the first without it. */
+export type WeekPageReader = (before: string | undefined) => Promise<ProjectEventPage>;
+
+/**
+ * The whole week, every page of it in turn, newest first: a busy week (a bulk change of due dates is a line an item) passes one
+ * page, and a card or an export counting from the first alone would leave the rest out. Each project and person once.
+ */
+export const wholeWeek = async (read: WeekPageReader): Promise<ProjectEventPage> => {
+  const first = await read(undefined);
+  if (first.nextCursor === null) return first;
+  const events = [...first.events];
+  const projects = new Map(first.projects.map((project) => [project.id, project]));
+  const people = new Map(first.people.map((person) => [person.id, person]));
+  let cursor: string | null = first.nextCursor;
+  while (cursor !== null) {
+    const next = await read(cursor);
+    // A page with nothing on it ends the walk, so a cursor that failed to move on can never spin.
+    if (next.events.length === 0) break;
+    events.push(...next.events);
+    for (const project of next.projects) projects.set(project.id, project);
+    for (const person of next.people) people.set(person.id, person);
+    cursor = next.nextCursor;
+  }
+  const byId = (a: { readonly id: string }, b: { readonly id: string }): number =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  return {
+    recordedSince: first.recordedSince,
+    events,
+    projects: [...projects.values()].toSorted(byId),
+    people: [...people.values()].toSorted(byId),
+    nextCursor: null,
+  };
 };
 
 /** How many changes of each group. */

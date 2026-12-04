@@ -110,19 +110,15 @@ const causeOfReason = (reason: HealthReason | null): ProjectEventCause | null =>
   }
 };
 
-/** The change that made a health better: its cause, what it names, and for an item's moved date the two days. */
+/** The change that made a health better: its cause and the item or stage it names. */
 interface Clearing {
   readonly cause: ProjectEventCause | null;
   readonly ref: string | null;
-  readonly fromDate: string | null;
-  readonly toDate: string | null;
 }
 
 const clearing = (cause: ProjectEventCause | null, ref: string | null = null): Clearing => ({
   cause,
   ref,
-  fromDate: null,
-  toDate: null,
 });
 
 const causeOfTrigger = (trigger: ProjectTrigger, next: ProjectEventHealth): Clearing => {
@@ -135,15 +131,8 @@ const causeOfTrigger = (trigger: ProjectTrigger, next: ProjectEventHealth): Clea
   if (trigger.from === 'done' && trigger.to === 'open')
     return clearing('item_reopened', trigger.itemId);
   if (trigger.due === undefined) return clearing(null);
-  // A stage's moved date has a line of its own; a task's has none, so the health line it moved says from which day to which.
-  return trigger.container
-    ? clearing('due_moved', trigger.itemId)
-    : {
-        cause: 'due_moved',
-        ref: trigger.itemId,
-        fromDate: trigger.due.from,
-        toDate: trigger.due.to,
-      };
+  // A stage's or a task's moved date has a line of its own with its two days (`dateLines`): the health line names whose it was.
+  return clearing('due_moved', trigger.itemId);
 };
 
 /**
@@ -163,7 +152,7 @@ export const healthLine = (
     next.health === 'done' ? 'finished' : previous === 'done' ? 'reopened' : 'health_changed';
   // A finish and a reopen are said by what did them; a health that got worse otherwise by the rule behind it.
   const worse = kind === 'health_changed' && SEVERITY[next.health] > SEVERITY[previous];
-  const { cause, ref, fromDate, toDate } = worse
+  const { cause, ref } = worse
     ? clearing(causeOfReason(next.reason), next.stageId)
     : causeOfTrigger(trigger, next.health);
   return {
@@ -172,16 +161,17 @@ export const healthLine = (
     toHealth: next.health,
     cause,
     causeRef: ref,
-    fromDate: kind === 'health_changed' ? fromDate : null,
+    // A moved date's days are on its own line (`dateLines`), never on the health it moved.
+    fromDate: null,
     // A finish keeps the date it was due by, so its days late survive a later move of the date.
-    toDate: kind === 'finished' ? next.dueOn : kind === 'health_changed' ? toDate : null,
+    toDate: kind === 'finished' ? next.dueOn : null,
   };
 };
 
-/** The lines a write's dates make, whatever the health did: a project's or a stage's due date moved. */
+/** The lines a write's dates make, whatever the health did: a project's, a stage's or a task's due date moved. */
 export const dateLines = (trigger: ProjectTrigger): readonly EventLine[] => {
   const moved = (
-    kind: 'due_moved' | 'stage_due_moved',
+    kind: 'due_moved' | 'stage_due_moved' | 'item_due_moved',
     from: string | null,
     to: string | null,
     ref: string | null,
@@ -196,13 +186,15 @@ export const dateLines = (trigger: ProjectTrigger): readonly EventLine[] => {
   });
   if (trigger.kind === 'project_due' && trigger.from !== trigger.to)
     return [moved('due_moved', trigger.from, trigger.to, null)];
-  if (
-    trigger.kind === 'item' &&
-    trigger.container &&
-    trigger.due !== undefined &&
-    trigger.due.from !== trigger.due.to
-  )
-    return [moved('stage_due_moved', trigger.due.from, trigger.due.to, trigger.itemId)];
+  if (trigger.kind === 'item' && trigger.due !== undefined && trigger.due.from !== trigger.due.to)
+    return [
+      moved(
+        trigger.container ? 'stage_due_moved' : 'item_due_moved',
+        trigger.due.from,
+        trigger.due.to,
+        trigger.itemId,
+      ),
+    ];
   return [];
 };
 

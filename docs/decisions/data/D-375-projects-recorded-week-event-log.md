@@ -19,8 +19,10 @@ rather than ship an "as things stand today" label first.
   line. A project with nothing recorded is judged against its health just before the change; a move between no work yet and on
   track is not news and writes nothing. An archived project has no health and the date check passes it by, so **a restore judges
   it again** against the last health recorded and writes the change as the restorer's, never as the next editor's (review round
-  3, M10). A health line a task's moved date made better carries that task's two days (`from_date`, `to_date`), since a task's
-  date has no line of its own; a project's or a stage's move keeps them on its own line (M4).
+  3, M10). A task's, a stage's or a project's moved date is a line of its own with its two days, written whatever the health
+  did (`projects/0021`, `item_due_moved`, plan G1c: "who, which item, from → to"); a health line it moved names whose date
+  it was and never carries the days again. Health lines written before 0021 may still carry a task's two days (M4), and the
+  week reads them as before.
 - **A line keeps the name of the item it names** (`projects/0020`, review round 4, F3): `subject_number` and `subject_title`,
   written with the line. A line outlives its item (`cause_ref` has no key), and read by `cause_ref` alone a deleted task's moved
   date passed for the project's own, with that task's days. The week names an existing item as it is called now and a deleted
@@ -55,5 +57,6 @@ rather than ship an "as things stand today" label first.
 - *A backfill from `completed_at` and the trail.* It would invent the dates of misses and recoveries nobody recorded.
 - *Netting a project's lines per week.* The meeting needs the scare and the recovery both.
 
-**Cost of reversing.** Drop the two tables and three types in a later migration and remove the worker and the route; the screens
+**Cost of reversing.** The workspace zone: drop `workspaces.time_zone` and the route; the days fall back to the lead's zone.
+The item lines: delete the `item_due_moved` lines and make the kind type again (`projects/0021`'s header). The log itself: drop the two tables and three types in a later migration and remove the worker and the route; the screens
 fall back to the v1.6 rebuild, which is still the shape of the dashboard's answer. Lines written until then are lost.

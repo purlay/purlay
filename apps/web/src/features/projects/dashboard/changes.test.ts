@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { ProjectEvent, ProjectEventPage } from '@purlay/types';
 import type { DashboardProject, OverviewRow } from '@purlay/types';
-import { changeCounts, changesOf, deliveredOf, recordedFrom } from './changes';
+import { changeCounts, changesOf, deliveredOf, recordedFrom, wholeWeek } from './changes';
 import type { DashRow } from './model';
 
 const PROJECT = '0199155c-a001-7b7f-8c11-2a4d3f9e1b70';
@@ -260,5 +260,37 @@ describe('the projects delivered in the week', () => {
       dayOf,
     );
     expect(deliveredOf(archived, [], null)).toEqual([]);
+  });
+});
+
+describe('the whole week', () => {
+  test('follows the cursor until the last page, joining the lines in order and naming each project and person once', async () => {
+    const asked: (string | undefined)[] = [];
+    const first = { ...page([line(3, {}), line(2, {})]), nextCursor: line(2, {}).id };
+    const second = {
+      ...page([line(1, { kind: 'item_due_moved', cause: null })]),
+      nextCursor: null,
+    };
+    const whole = await wholeWeek((before) => {
+      asked.push(before);
+      return Promise.resolve(before === undefined ? first : second);
+    });
+    expect(asked).toEqual([undefined, line(2, {}).id]);
+    expect(whole.events.map((event) => event.id)).toEqual([3, 2, 1].map((n) => line(n, {}).id));
+    expect(whole.projects.map((project) => project.id)).toEqual([PROJECT, OTHER]);
+    expect(whole.nextCursor).toBeNull();
+    expect(whole.recordedSince).toBe(first.recordedSince);
+  });
+
+  test('a week of one page is asked once', async () => {
+    let asked = 0;
+    const one = page([line(1, {})]);
+    expect(
+      await wholeWeek(() => {
+        asked += 1;
+        return Promise.resolve(one);
+      }),
+    ).toEqual(one);
+    expect(asked).toBe(1);
   });
 });

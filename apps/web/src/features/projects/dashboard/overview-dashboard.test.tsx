@@ -1180,6 +1180,57 @@ describe('What changed, as recorded (D-375)', () => {
     expect(hafta.textContent).toContain('Son günü değişti, Alice değiştirdi');
   });
 
+  test('a task’s moved date that changed no health is a line of its own: the item, from and to, and who, in English and Turkish (G1c)', async () => {
+    const lines: readonly Partial<ProjectEvent>[] = [
+      {
+        projectId: id(1),
+        kind: 'item_due_moved',
+        fromHealth: null,
+        toHealth: null,
+        cause: null,
+        subject: { id: id(50), deleted: false, number: 3, title: 'Tadilat' },
+        fromDate: '2026-11-28',
+        toDate: '2026-12-20',
+        actorId: IDS.alice,
+      },
+      {
+        projectId: id(2),
+        kind: 'item_due_moved',
+        fromHealth: null,
+        toHealth: null,
+        cause: null,
+        subject: { id: id(51), deleted: true, number: 1, title: 'Kira' },
+        fromDate: '2026-12-01',
+        toDate: null,
+        actorId: IDS.alice,
+        occurredAt: `${daysAgo(1)}T09:00:00.000Z`,
+      },
+    ];
+    const view = await visit(
+      '/w/acme/projects',
+      serving({ projectEvents: () => Promise.resolve(recordedWeek(lines)) }),
+    );
+    const week = part(view, '#w-week');
+    // “from” and “to” are said to a screen reader only.
+    expect(week.textContent).toContain(
+      'Item date moved. IZM-3 Tadilat: from Nov 28 → to Dec 20, by Alice.',
+    );
+    expect(week.textContent).toMatch(
+      /Item date moved\. [A-Z]+-1 Kira \(deleted\): from Dec 1 → to none/,
+    );
+    expect(week.textContent).toContain('2 dates moved');
+    view.unmount();
+
+    const turkish = await visit(
+      '/w/acme/projects',
+      serving({ projectEvents: () => Promise.resolve(recordedWeek(lines)) }),
+      'tr',
+    );
+    expect(part(turkish, '#w-week').textContent).toMatch(
+      /İş tarihi değişti\. IZM-3 Tadilat: eski tarih 28 Kas → yeni tarih 20 Ara, Alice değiştirdi/,
+    );
+  });
+
   test('a deleted item’s moved date reads as that item’s, named as recorded, never as the project’s own, in English and Turkish (r4 F3)', async () => {
     const lines: readonly Partial<ProjectEvent>[] = [
       {

@@ -71,6 +71,8 @@ export interface ProjectsApi {
     workspaceId: string,
     today: string,
     zone: string,
+    /** The page after this line, newest first; the first page without it. */
+    before: string | undefined,
     signal?: AbortSignal,
   ) => Promise<ProjectEventPage>;
   /** The open tasks a number on the dashboard counts, a page at a time. */
@@ -211,12 +213,12 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       ProjectDashboard,
       options({ query: { today, zone } }, signal),
     ),
-  projectEvents: (workspaceId, today, zone, signal) =>
+  projectEvents: (workspaceId, today, zone, before, signal) =>
     http.request(
       'GET',
       `/api/workspaces/${at(workspaceId)}/project-events`,
       ProjectEventPage,
-      options({ query: { today, zone } }, signal),
+      options({ query: { today, zone, before } }, signal),
     ),
   projectDashboardItems: (workspaceId, query, signal) =>
     http.request(

@@ -727,6 +727,62 @@ describe('the export dialog', () => {
       );
     });
 
+    test('a task’s moved date that changed no health is its own line in the .md, the .csv and the copy: who, which item, from and to (G1c)', async () => {
+      const depo = '0199155c-7303-7b7f-8c11-2a4d3f9e1b70';
+      const lines: readonly Partial<ProjectEvent>[] = [
+        {
+          projectId: depo,
+          kind: 'item_due_moved',
+          fromHealth: null,
+          toHealth: null,
+          cause: null,
+          subject: { id: depo, deleted: false, number: 4, title: 'Boya' },
+          fromDate: '2026-12-03',
+          toDate: '2026-12-10',
+          actorId: IDS.alice,
+        },
+        {
+          projectId: depo,
+          kind: 'item_due_moved',
+          fromHealth: null,
+          toHealth: null,
+          cause: null,
+          subject: { id: depo, deleted: true, number: null, title: null },
+          fromDate: null,
+          toDate: '2026-12-12',
+          actorId: IDS.alice,
+        },
+      ];
+      const nameOf = (userId: string | null): string => (userId === null ? '' : 'Ayşe');
+      const named =
+        'Depo taşıma: item date moved, KEY-4 Boya: 2026-12-03 → 2026-12-10 (Ayşe), 2026-12-01';
+      const unnamed =
+        'Depo taşıma: item date moved, a deleted item: none → 2026-12-12 (Ayşe), 2026-12-01';
+      catchDownloads();
+      const md = await open('md', { meeting: { week: recorded(ROWS, lines), nameOf } });
+      fireEvent.click(within(dialogOf(md)).getByRole('button', { name: 'Download .md' }));
+      await settle();
+      const text = await (created[0] ?? new Blob()).text();
+      expect(text).toContain(`- ${named}`);
+      expect(text).toContain(`- ${unnamed}`);
+      md.unmount();
+      created.length = 0;
+      const csv = await open('csv', { meeting: { week: recorded(ROWS, lines), nameOf } });
+      fireEvent.click(within(dialogOf(csv)).getByRole('button', { name: 'Download .csv' }));
+      await settle();
+      const rows = (await (created[0] ?? new Blob()).text()).split('\r\n');
+      expect(rows).toContain(
+        'Depo taşıma,"item date moved, KEY-4 Boya: 2026-12-03 → 2026-12-10 (Ayşe), 2026-12-01"',
+      );
+      csv.unmount();
+      copied.length = 0;
+      const copy = await open('copy', { meeting: { week: recorded(ROWS, lines), nameOf } });
+      fireEvent.click(within(dialogOf(copy)).getByRole('button', { name: 'Copy summary' }));
+      await settle();
+      expect(copied[0]).toContain(named);
+      copy.unmount();
+    });
+
     test('the spreadsheet says a week recorded in part under its first line, then what was delivered and what changed', async () => {
       catchDownloads();
       const week = {

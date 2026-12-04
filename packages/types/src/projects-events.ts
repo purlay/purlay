@@ -26,6 +26,7 @@ export const PROJECT_EVENT_KINDS = [
   'reopened',
   'due_moved',
   'stage_due_moved',
+  'item_due_moved',
   'archived',
   'restored',
 ] as const;
@@ -59,6 +60,7 @@ const KindSchema = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ Type.Literal('reopened'),
   /* @__PURE__ */ Type.Literal('due_moved'),
   /* @__PURE__ */ Type.Literal('stage_due_moved'),
+  /* @__PURE__ */ Type.Literal('item_due_moved'),
   /* @__PURE__ */ Type.Literal('archived'),
   /* @__PURE__ */ Type.Literal('restored'),
 ]);
@@ -130,8 +132,9 @@ export const ProjectEvent = /* @__PURE__ */ Type.Object({
   cause: /* @__PURE__ */ Type.Union([CauseSchema, /* @__PURE__ */ Type.Null()]),
   subject: /* @__PURE__ */ Type.Union([ProjectEventSubject, /* @__PURE__ */ Type.Null()]),
   /**
-   * A moved date's two days, either `null` for a date set or cleared; on a change of health a task's moved date made, that
-   * task's two days (its date has no line of its own). For a finish, `toDate` is the project's due date when it was finished.
+   * A moved date's two days (a project's, a stage's or a task's), either `null` for a date set or cleared. A change of health
+   * written before a task's moved date had a line of its own (`item_due_moved`, D-375) may carry that task's two days; a newer
+   * one does not, as they are on the move's own line. For a finish, `toDate` is the project's due date when it was finished.
    */
   fromDate: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   toDate: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),

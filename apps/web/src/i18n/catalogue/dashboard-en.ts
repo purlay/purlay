@@ -204,6 +204,7 @@ export const dashboardEn = {
   'projects.dashboard.ev.reopened': 'Reopened',
   'projects.dashboard.ev.dueMoved': 'Due date moved',
   'projects.dashboard.ev.stageMoved': 'Stage date moved',
+  'projects.dashboard.ev.itemMoved': 'Item date moved',
   'projects.dashboard.ev.itemPassed': '{item} passed its date',
   'projects.dashboard.ev.anItemPassed': 'An item passed its date',
   'projects.dashboard.ev.stagePassed': 'Stage {stage} passed its date',
@@ -217,6 +218,7 @@ export const dashboardEn = {
   'projects.dashboard.ev.itemDateMoved': 'Due date of {item} moved',
   'projects.dashboard.ev.deletedItemDateMoved': 'Due date of a deleted item moved',
   'projects.dashboard.ev.deleted': '(deleted)',
+  'projects.dashboard.ev.aDeletedItem': 'A deleted item',
   'projects.dashboard.ev.noWork': 'No work is left in it',
   'projects.dashboard.ev.daysLate': {
     one: '{count} day after the due date, {date}',

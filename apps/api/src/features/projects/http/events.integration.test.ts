@@ -8,7 +8,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { ProjectEventPage, type ProjectDetail, type WorkItem } from '@purlay/types';
+import { ProjectEventPage, messageId, type ProjectDetail, type WorkItem } from '@purlay/types';
 import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import { NOW, aMovableClock, testDependencies } from '../../../testing/doubles';
@@ -231,7 +231,7 @@ describe('integration: a change writes its line in its own transaction', () => {
     });
   });
 
-  test('a task’s moved date that moves the health carries who, which task and its two days, on the line and over HTTP', async () => {
+  test('a task’s moved date is a line of its own with who, which task and its two days; the health it cleared names the task, without the days again', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const project = await aProject(world);
@@ -240,27 +240,81 @@ describe('integration: a change writes its line in its own transaction', () => {
       expect((await ben('PATCH', `/work-items/${item.id}`, { dueOn: '2026-09-20' })).status).toBe(
         200,
       );
-      expect((await linesOf(world, project.id)).at(-1)).toEqual({
-        kind: 'health_changed',
-        from_health: 'at_risk',
-        to_health: 'on_track',
-        cause: 'due_moved',
-        cause_ref: item.id,
-        actor_id: world.ben.userId,
-        dedupe_key: null,
-        from: '2026-09-01',
-        to: '2026-09-20',
-      });
+      const by = { actor_id: world.ben.userId, dedupe_key: null };
+      expect((await linesOf(world, project.id)).slice(-2)).toEqual([
+        {
+          kind: 'item_due_moved',
+          from_health: null,
+          to_health: null,
+          cause: null,
+          cause_ref: item.id,
+          from: '2026-09-01',
+          to: '2026-09-20',
+          ...by,
+        },
+        {
+          kind: 'health_changed',
+          from_health: 'at_risk',
+          to_health: 'on_track',
+          cause: 'due_moved',
+          cause_ref: item.id,
+          from: null,
+          to: null,
+          ...by,
+        },
+      ]);
       const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
       expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
-      expect((read.body as ProjectEventPage).events[0]).toMatchObject({
-        kind: 'health_changed',
-        cause: 'due_moved',
-        subject: { id: item.id, number: item.number, title: 'Montaj' },
-        fromDate: '2026-09-01',
-        toDate: '2026-09-20',
-        actorId: world.ben.userId,
+      // Newest first: the health the move cleared, then the move.
+      expect((read.body as ProjectEventPage).events.slice(0, 2)).toMatchObject([
+        { kind: 'health_changed', cause: 'due_moved', fromDate: null, toDate: null },
+        {
+          kind: 'item_due_moved',
+          cause: null,
+          subject: { id: item.id, deleted: false, number: item.number, title: 'Montaj' },
+          fromDate: '2026-09-01',
+          toDate: '2026-09-20',
+          actorId: world.ben.userId,
+        },
+      ]);
+    });
+  });
+
+  test('a task’s moved date that leaves the health as it was is still recorded: set, moved and cleared, by who did it (G1c)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project);
+      const sub = await anItem(world, project, { title: 'Vida', parentId: item.id });
+      const ben = world.callAs(world.ben);
+      for (const [id, dueOn] of [
+        [item.id, '2026-09-20'],
+        [item.id, '2026-09-25'],
+        [item.id, null],
+        [sub.id, '2026-09-30'],
+      ] as const)
+        expect((await ben('PATCH', `/work-items/${id}`, { dueOn })).status).toBe(200);
+      // The same date again moves nothing.
+      expect((await ben('PATCH', `/work-items/${sub.id}`, { dueOn: '2026-09-30' })).status).toBe(
+        200,
+      );
+      const moved = (from: string | null, to: string | null, ref: string): Line => ({
+        kind: 'item_due_moved',
+        from_health: null,
+        to_health: null,
+        cause: null,
+        cause_ref: ref,
+        actor_id: world.ben.userId,
+        dedupe_key: null,
+        from,
+        to,
       });
+      expect(await linesOf(world, project.id)).toEqual([
+        moved(null, '2026-09-20', item.id),
+        moved('2026-09-20', '2026-09-25', item.id),
+        moved('2026-09-25', null, item.id),
+        moved(null, '2026-09-30', sub.id),
+      ]);
     });
   });
 
@@ -292,11 +346,14 @@ describe('integration: a change writes its line in its own transaction', () => {
       const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
       expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
       const events = (read.body as ProjectEventPage).events;
-      expect(events.find((event) => event.cause === 'due_moved')).toMatchObject({
-        kind: 'health_changed',
+      expect(events.find((event) => event.kind === 'item_due_moved')).toMatchObject({
         subject: { id: task.id, deleted: true, number: task.number, title: 'Montaj' },
         fromDate: '2026-09-01',
         toDate: '2026-09-20',
+      });
+      expect(events.find((event) => event.cause === 'due_moved')).toMatchObject({
+        kind: 'health_changed',
+        subject: { id: task.id, deleted: true, number: task.number, title: 'Montaj' },
       });
       expect(events.find((event) => event.kind === 'stage_due_moved')).toMatchObject({
         subject: { id: stage.id, deleted: true, number: stage.number, title: 'Kurulum aşaması' },
@@ -353,7 +410,7 @@ describe('integration: a change writes its line in its own transaction', () => {
       expect(
         (await world.call('PATCH', `/projects/${project.id}`, { archived: false })).status,
       ).toBe(200);
-      // Another member's next change moves nothing more: the late is the restore's.
+      // Another member's next change moves no health: the late is the restore's, the moved date is Ben's own line.
       const ben = world.callAs(world.ben);
       expect((await ben('PATCH', `/work-items/${item.id}`, { dueOn: '2026-10-20' })).status).toBe(
         200,
@@ -378,6 +435,16 @@ describe('integration: a change writes its line in its own transaction', () => {
           cause_ref: null,
           to: null,
           ...by,
+        },
+        {
+          kind: 'item_due_moved',
+          from_health: null,
+          to_health: null,
+          cause: null,
+          cause_ref: item.id,
+          to: '2026-10-20',
+          ...by,
+          actor_id: world.ben.userId,
         },
       ]);
     });
@@ -417,6 +484,7 @@ describe('integration: a change writes its line in its own transaction', () => {
         { kind: 'archived', from: null, to: null, actor_id: world.ada.userId },
         { kind: 'restored', from: null, to: null, actor_id: world.ada.userId },
         { kind: 'due_moved', from: '2026-09-25', to: '2026-10-30', actor_id: world.ada.userId },
+        { kind: 'item_due_moved', from: null, to: '2026-10-20', actor_id: world.ben.userId },
       ]);
     });
   });
@@ -592,6 +660,52 @@ describe('integration: the week over HTTP', () => {
       const after = await world.call('GET', path, undefined, { 'if-none-match': read.etag ?? '' });
       expect(after.status).toBe(200);
       expect(after.etag).not.toBe(read.etag);
+    });
+  });
+
+  test('a week of a bulk move (1 200 moved task dates) is read whole, a page after another, newest first, each line once', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const project = await aProject(world);
+      const item = await anItem(world, project);
+      const total = 1_200;
+      await db
+        .insertInto('project_events')
+        .values(
+          Array.from({ length: total }, (_, index) => ({
+            id: messageId(new Date(NOW.getTime() - 3_600_000 + index)),
+            workspace_id: world.workspaceId,
+            project_id: project.id,
+            occurred_at: new Date(NOW.getTime() - 3_600_000 + index),
+            kind: 'item_due_moved' as const,
+            cause_ref: item.id,
+            subject_number: item.number,
+            subject_title: item.title,
+            from_date: null,
+            to_date: '2026-09-30',
+            actor_id: world.ada.userId,
+          })),
+        )
+        .execute();
+      const seen: string[] = [];
+      let before: string | null = null;
+      const started = performance.now();
+      do {
+        const read = await world.call(
+          'GET',
+          `/project-events?today=2026-09-09&zone=UTC${before === null ? '' : `&before=${before}`}`,
+        );
+        expect(read.status).toBe(200);
+        const page = read.body as ProjectEventPage;
+        seen.push(...page.events.map((event) => event.id));
+        before = page.nextCursor;
+      } while (before !== null);
+      const elapsed = performance.now() - started;
+      expect(seen).toHaveLength(total);
+      expect(new Set(seen).size).toBe(total);
+      expect(seen).toEqual(seen.toSorted().toReversed());
+      // Three pages of a week read whole each time: well inside a second on a test database.
+      expect(elapsed).toBeLessThan(3_000);
     });
   });
 

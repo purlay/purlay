@@ -71,6 +71,7 @@ import {
   type SortKey,
   type TableSort,
 } from './overview-filter';
+import { useWorkspaceDays } from './workspace-days';
 
 /** The lead's face and name (the name dropped below 1360px, as the design does); nobody, or a former member, said as that. */
 const Lead = ({
@@ -141,13 +142,14 @@ const ProjectRow = ({
   readonly onFocusRow: () => void;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
+  const { dayOf } = useWorkspaceDays();
   const today = useToday();
   const density = useDensity();
   const compact = density === 'compact';
-  const reason = reasonWords(t, locale, row, format.isoDay);
+  const reason = reasonWords(t, locale, row, dayOf);
   const reasonId = useId();
   const due = row.dueOn === null ? null : shortDay(locale, row.dueOn);
-  const dueLine = dueWords(t, row, today, format.isoDay);
+  const dueLine = dueWords(t, row, today, dayOf);
   const overdue = row.health !== 'done' && row.dueOn !== null && row.dueOn < today;
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
@@ -157,7 +159,7 @@ const ProjectRow = ({
     compact ? 'h-row-overview-compact py-1-5' : 'h-row-overview py-3',
   );
   const share = shareOf(row);
-  const words = healthWords(t, locale, row, format.isoDay);
+  const words = healthWords(t, locale, row, dayOf);
   const plainHealth = words === t(HEALTH_WORD[row.health]);
   const cells: Readonly<Record<ColumnKey, React.ReactNode>> = {
     progress: (
@@ -311,10 +313,11 @@ const ProjectCard = ({
   readonly row: OverviewRow;
   readonly people: readonly User[] | undefined;
 }): React.JSX.Element => {
-  const { t, locale, format } = useI18n();
+  const { t, locale } = useI18n();
+  const { dayOf } = useWorkspaceDays();
   const { workspace } = useWorkspace();
   const lead = row.leadId === null ? undefined : people?.find((user) => user.id === row.leadId);
-  const reason = reasonWords(t, locale, row, format.isoDay);
+  const reason = reasonWords(t, locale, row, dayOf);
   return (
     <Link
       to="project"

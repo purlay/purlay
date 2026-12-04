@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import type { ProjectFacts } from '@purlay/types';
-import { dateLines, dayIn, healthLine, judge, type EventLine, type Judged } from './events';
+import { dateLines, healthLine, judge, type EventLine, type Judged } from './events';
 
 const ITEM = '0199155c-a001-7b7f-8c11-2a4d3f9e1b70';
 const STAGE = '0199155c-a002-7b7f-8c11-2a4d3f9e1b70';
@@ -162,12 +162,6 @@ describe('a moved date', () => {
 });
 
 describe('the day', () => {
-  test('an instant falls on its zone’s day: a minute before and after Auckland’s midnight', () => {
-    expect(dayIn('Pacific/Auckland', new Date('2026-09-09T11:59:00.000Z'))).toBe('2026-09-09');
-    expect(dayIn('Pacific/Auckland', new Date('2026-09-09T12:01:00.000Z'))).toBe('2026-09-10');
-    expect(dayIn('UTC', new Date('2026-09-09T12:01:00.000Z'))).toBe('2026-09-09');
-  });
-
   test('a project is judged on the day given: no work yet is told apart, a missed stage names its id', () => {
     expect(
       judge(facts({ items: 0, openItems: 0, tasks: 0, openTasks: 0 }), '2026-09-09').health,

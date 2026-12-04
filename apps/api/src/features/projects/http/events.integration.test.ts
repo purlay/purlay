@@ -1,7 +1,7 @@
 /**
  * A project's recorded week on a real database (dashboard v1.7 §1.2, D-375): a change writes its line in its own transaction,
  * against the health last recorded; the daily date check writes what the calendar moved, once a day, judged on the day of the
- * project's lead's profile zone; and the week is read over HTTP with a validator of its own.
+ * workspace’s zone (else its lead’s profile zone); and the week is read over HTTP with a validator of its own.
  *
  * @needs-modules projects
  */
@@ -449,7 +449,7 @@ describe('integration: the daily date check', () => {
     });
   });
 
-  test('judges the day in the lead’s profile zone: two minutes before Auckland’s midnight nothing, just after it the miss', async () => {
+  test('with no workspace zone, judges the day in the lead’s profile zone: two minutes before Auckland’s midnight nothing, just after it the miss', async () => {
     await withRollback(async (db) => {
       // 11:58 UTC is 23:58 on Sep 9 in Auckland (NZST, UTC+12).
       const world = await aWorld(db, new Date('2026-09-09T11:58:00.000Z'));
@@ -471,6 +471,83 @@ describe('integration: the daily date check', () => {
       ]);
       // Without a lead the day is UTC's, still Sep 9: nothing is overdue there yet.
       expect(await linesOf(world, unled.id)).toEqual([]);
+    });
+  });
+});
+
+describe('integration: the workspace’s zone decides the day (D-375, amended)', () => {
+  const zoned = async (world: World, zone: string): Promise<void> => {
+    await world.db
+      .updateTable('workspaces')
+      .set({ time_zone: zone })
+      .where('id', '=', world.workspaceId)
+      .execute();
+  };
+
+  test('the date check judges every project on the workspace’s day, over its lead’s zone: before Istanbul’s midnight nothing, after it the miss', async () => {
+    await withRollback(async (db) => {
+      // 20:58 UTC is 23:58 on Sep 9 in Istanbul (UTC+3) and 16:58 in New York (UTC-4).
+      const world = await aWorld(db, new Date('2026-09-09T20:58:00.000Z'));
+      await zoned(world, 'Europe/Istanbul');
+      await db
+        .updateTable('users')
+        .set({ time_zone: 'America/New_York' })
+        .where('id', '=', world.ada.userId)
+        .execute();
+      const led = await aProject(world, { leadId: world.ada.userId });
+      const unled = await aProject(world, { name: 'Sahipsiz' });
+      await anItem(world, led, { dueOn: '2026-09-09' });
+      await anItem(world, unled, { dueOn: '2026-09-09' });
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(0);
+
+      world.clock.advance(3 * 60_000);
+      expect(await checkDates(db, world.clock, world.workspaceId)).toBe(2);
+      for (const project of [led, unled])
+        expect((await linesOf(world, project.id)).map((line) => line.dedupe_key)).toEqual([
+          `${project.id}:date_check:2026-09-10`,
+        ]);
+    });
+  });
+
+  test('a change after the workspace’s midnight is judged on its day: a task still overdue there keeps the project at risk (r3 PM S1)', async () => {
+    await withRollback(async (db) => {
+      // 22:49 UTC on Sep 9 is 01:49 on Sep 10 in Istanbul: a task due Sep 9 is overdue there, not yet in UTC.
+      const world = await aWorld(db, new Date('2026-09-09T22:49:00.000Z'));
+      await zoned(world, 'Europe/Istanbul');
+      const project = await aProject(world);
+      const first = await anItem(world, project, { title: 'OD-1', dueOn: '2026-09-08' });
+      await anItem(world, project, { title: 'OD-2', dueOn: '2026-09-09' });
+      await checkDates(db, world.clock, world.workspaceId);
+      expect((await linesOf(world, project.id)).map((line) => line.to_health)).toEqual(['at_risk']);
+
+      expect(
+        (
+          await world.call('PATCH', `/work-items/${first.id}`, {
+            status: statusOf(project, 'done'),
+          })
+        ).status,
+      ).toBe(200);
+      // In UTC OD-2 is not due yet, and finishing OD-1 would have read "back on track" naming OD-1.
+      expect((await linesOf(world, project.id)).map((line) => line.to_health)).toEqual(['at_risk']);
+    });
+  });
+
+  test('a task due Sep 9 made just after the workspace’s midnight is overdue there, and not yet in UTC', async () => {
+    await withRollback(async (db) => {
+      for (const [zone, expected] of [
+        ['Europe/Istanbul', ['at_risk']],
+        ['UTC', []],
+      ] as const) {
+        // 21:01 UTC on Sep 9 is 00:01 on Sep 10 in Istanbul.
+        const world = await aWorld(db, new Date('2026-09-09T21:01:00.000Z'));
+        await zoned(world, zone);
+        const project = await aProject(world);
+        await anItem(world, project, { dueOn: '2026-09-09' });
+        // No work yet to on track is no news; to at risk is.
+        expect((await linesOf(world, project.id)).map((line) => line.to_health)).toEqual([
+          ...expected,
+        ]);
+      }
     });
   });
 });

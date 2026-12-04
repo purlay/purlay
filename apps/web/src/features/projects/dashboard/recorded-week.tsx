@@ -15,6 +15,7 @@ import { plainPhrase, type Phrase } from './export';
 import { typeOf, type DashboardFilters, type DashRow } from './model';
 import { Glyph, Icon, dd, useDashboard } from './parts';
 import { useProjectEvents } from './queries';
+import { useWorkspaceDays } from '../workspace-days';
 
 /** The week's changes under the dashboard's Lead and Type filters, and the day recording began when the week began before it. */
 export interface RecordedWeek {
@@ -31,7 +32,7 @@ export const useRecordedWeek = (
   filters: DashboardFilters,
   since: string,
 ): RecordedWeek => {
-  const { format } = useI18n();
+  const { dayOf } = useWorkspaceDays();
   const query = useProjectEvents();
   const page = query.data;
   return useMemo(() => {
@@ -45,13 +46,13 @@ export const useRecordedWeek = (
       };
     const known = new Map(rows.map(({ row, counts }) => [row.projectId, typeOf(counts)]));
     return {
-      changes: changesOf(page, filters, (projectId) => known.get(projectId) ?? null, format.isoDay),
-      from: recordedFrom(page, since, format.isoDay),
+      changes: changesOf(page, filters, (projectId) => known.get(projectId) ?? null, dayOf),
+      from: recordedFrom(page, since, dayOf),
       failed: false,
       loading: false,
       people: page.people,
     };
-  }, [page, rows, filters, since, format, query.isError, query.isPending]);
+  }, [page, rows, filters, since, dayOf, query.isError, query.isPending]);
 };
 
 /** The verb of a line and its colour: worse in red, better in green, a late finish in red, the rest in ink. */
@@ -276,13 +277,15 @@ const ChangeLine = ({
   readonly change: Change;
   readonly sheet: boolean;
 }): React.JSX.Element => {
-  const { t, locale, format } = useI18n();
+  const { t, locale } = useI18n();
+  const days = useWorkspaceDays();
   const { openProject, nameOf } = useDashboard();
   const { event, project } = change;
   const verb = verbOf(t, change);
   const cause = plainPhrase(causeOf(t, change, nameOf, (day) => shortDay(locale, day)));
   const stage = plainPhrase(stageOfMove(t, change));
-  const time = format.inputValue(event.occurredAt).slice(11);
+  // The clock of the workspace's zone, the one the line's day is in, so a line just after its midnight reads 00:10 there.
+  const time = days.format.inputValue(event.occurredAt).slice(11);
   return (
     <button
       type="button"

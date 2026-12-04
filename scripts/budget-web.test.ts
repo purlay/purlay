@@ -415,6 +415,7 @@ describe("where each module's code is", () => {
       'features/projects/views/tree-view.tsx',
       'features/projects/views/view-tabs.tsx',
       'features/projects/work-item-text.ts',
+      'features/projects/workspace-days.ts',
     ]);
     // The manifest and the tests are not held, nor what the shell imports with a listed reason or what that imports.
     expect(sources['chat']?.some((file) => file.endsWith('manifest.ts'))).toBe(false);

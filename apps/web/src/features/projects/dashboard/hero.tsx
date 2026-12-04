@@ -11,6 +11,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey } from '../../../i18n/types';
 import { parseDuration } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { useWorkspaceDays } from '../workspace-days';
 import { deliveredOf } from './changes';
 import {
   DUE_WEEK_DAYS,
@@ -56,9 +57,8 @@ export const PortfolioHero = (): React.JSX.Element => {
   // A figure is named by the label it shows (WCAG 2.5.3): a phone shows the short one.
   const shownLabel = (long: PlainKey, short: PlainKey): string => t(phone ? short : long);
   const ring = healthRing(scoped(rows, filters));
-  const doneThisMonth = kpis(scoped(rows, filters), today, (instant) =>
-    format.isoDay(instant),
-  ).doneThisMonth;
+  const { dayOf } = useWorkspaceDays();
+  const doneThisMonth = kpis(scoped(rows, filters), today, dayOf).doneThisMonth;
   const shown = narrowed(rows, filters);
   const need = (ring.parts[0]?.count ?? 0) + (ring.parts[1]?.count ?? 0);
   const overdue = shown.reduce((total, { row }) => total + row.overdueItems, 0);

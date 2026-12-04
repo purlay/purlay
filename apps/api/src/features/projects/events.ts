@@ -3,8 +3,9 @@
  * happened, in its own transaction, and the daily date check writes what the calendar moved. Nothing is rebuilt from today's
  * dates afterwards, so a week reads as it was lived.
  *
- * **The day a change is judged on** is the project's: today in its lead's profile zone, or UTC without one (D-375). One rule for
- * every writer of one project, so a user's change and the date check never disagree about the day and never flap at midnight.
+ * **The day a change is judged on** is the workspace's: today in its zone, else in the project lead's profile zone, else in UTC
+ * (`zoneOfDays`, D-375). One rule for every writer of one project, so a user's change and the date check never disagree about
+ * the day and never flap at midnight; the screens and the exports put a moment on its day by the same function (`dayInZone`).
  *
  * **The health before** is the last one recorded. A project with nothing recorded yet is judged against its health just before
  * the change (`watchProject`, read before the write), so its first line is a real change and never a "became on track" out of
@@ -15,8 +16,10 @@
  * first's line and neither repeats nor skips one. It takes no row, so it waits on nothing that waits on it.
  */
 import {
+  dayInZone,
   messageId as newId,
   projectHealth,
+  zoneOfDays,
   type HealthReason,
   type ProjectEventCause,
   type ProjectEventHealth,
@@ -203,34 +206,6 @@ export const dateLines = (trigger: ProjectTrigger): readonly EventLine[] => {
   return [];
 };
 
-const DAY_FORMAT = new Map<string, Intl.DateTimeFormat>();
-
-/** The calendar day `instant` falls on in `zone`, `YYYY-MM-DD`. */
-export const dayIn = (zone: string, instant: Date): string => {
-  let format = DAY_FORMAT.get(zone);
-  if (format === undefined) {
-    format = new Intl.DateTimeFormat('en-CA', {
-      timeZone: zone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    DAY_FORMAT.set(zone, format);
-  }
-  return format.format(instant);
-};
-
-/** A zone the runtime knows, or UTC: a profile's zone was checked when it was saved, and a later runtime may not know it. */
-const knownZone = (zone: string | null): string => {
-  if (zone === null) return 'UTC';
-  try {
-    dayIn(zone, new Date(0));
-    return zone;
-  } catch {
-    return 'UTC';
-  }
-};
-
 /** The project as a recorder reads it: its due date, archive, and the zone its days are judged in. */
 interface Watched {
   readonly id: string;
@@ -247,8 +222,15 @@ const watchedRow = async (
 ): Promise<Watched | undefined> => {
   const row = await transaction
     .selectFrom('projects')
+    .innerJoin('workspaces', 'workspaces.id', 'projects.workspace_id')
     .leftJoin('users', 'users.id', 'projects.lead_id')
-    .select(['projects.id', 'projects.due_on', 'projects.archived_at', 'users.time_zone as zone'])
+    .select([
+      'projects.id',
+      'projects.due_on',
+      'projects.archived_at',
+      'workspaces.time_zone as workspaceZone',
+      'users.time_zone as leadZone',
+    ])
     .where('projects.id', '=', projectId)
     .where('projects.workspace_id', '=', workspaceId)
     .executeTakeFirst();
@@ -259,7 +241,7 @@ const watchedRow = async (
         workspaceId,
         dueOn: row.due_on,
         archived: row.archived_at !== null,
-        zone: knownZone(row.zone),
+        zone: zoneOfDays(row.workspaceZone, row.leadZone),
       };
 };
 
@@ -283,6 +265,8 @@ const lastRecorded = async (
 export interface ProjectWatch {
   readonly projectId: string;
   readonly baseline: ProjectEventHealth | null;
+  /** The zone the baseline was judged in, which the line is judged in too, so a change of the zone between never splits them. */
+  readonly zone: string;
 }
 
 /**
@@ -297,12 +281,17 @@ export const watchProject = async (
 ): Promise<ProjectWatch | null> => {
   const project = await watchedRow(transaction, workspaceId, projectId);
   if (project === undefined || project.archived) return null;
-  if ((await lastRecorded(transaction, projectId)) !== null) return { projectId, baseline: null };
+  if ((await lastRecorded(transaction, projectId)) !== null)
+    return { projectId, baseline: null, zone: project.zone };
   const facts = await projectFactsOf(transaction, workspaceId, {
     id: projectId,
     due_on: project.dueOn,
   });
-  return { projectId, baseline: judge(facts, dayIn(project.zone, clock.now())).health };
+  return {
+    projectId,
+    baseline: judge(facts, dayInZone(project.zone, clock.now())).health,
+    zone: project.zone,
+  };
 };
 
 /** The project's turn at its log: last of every lock the transaction takes (`lock-order.ts`, level 5). */
@@ -435,7 +424,7 @@ export const recordProjectChange = async (
   if (project === undefined || project.archived) return;
   await lockLog(transaction, project.id);
   const previous = (await lastRecorded(transaction, project.id)) ?? watch.baseline;
-  const day = dayIn(project.zone, clock.now());
+  const day = dayInZone(watch.zone, clock.now());
   const health =
     previous === null ? null : await judgedLine(transaction, project, previous, day, trigger);
   await insertLines(
@@ -484,7 +473,7 @@ export const recordArchive = async (
   const health =
     previous === null
       ? null
-      : await judgedLine(transaction, project, previous, dayIn(project.zone, clock.now()), {
+      : await judgedLine(transaction, project, previous, dayInZone(project.zone, clock.now()), {
           kind: 'restored',
         });
   await insertLines(
@@ -525,8 +514,14 @@ export const checkDates = async (
   const now = clock.now();
   const projects = await transaction
     .selectFrom('projects')
+    .innerJoin('workspaces', 'workspaces.id', 'projects.workspace_id')
     .leftJoin('users', 'users.id', 'projects.lead_id')
-    .select(['projects.id', 'projects.due_on', 'users.time_zone as zone'])
+    .select([
+      'projects.id',
+      'projects.due_on',
+      'workspaces.time_zone as workspaceZone',
+      'users.time_zone as leadZone',
+    ])
     .where('projects.workspace_id', '=', workspaceId)
     .where('projects.archived_at', 'is', null)
     .orderBy('projects.id')
@@ -548,15 +543,15 @@ export const checkDates = async (
   const facts = await workspaceFactsOf(transaction, workspaceId, projects);
   let written = 0;
   for (const row of projects) {
-    const zone = knownZone(row.zone);
-    const day = dayIn(zone, now);
+    const zone = zoneOfDays(row.workspaceZone, row.leadZone);
+    const day = dayInZone(zone, now);
     const projectFacts = facts.get(row.id);
     if (projectFacts === undefined) continue;
     const today = judge(projectFacts, day).health;
     // With nothing recorded, the calendar's move is the one from yesterday to today, the same facts on two days.
     const previous =
       recorded.get(row.id) ??
-      judge(projectFacts, dayIn(zone, new Date(now.getTime() - 86_400_000))).health;
+      judge(projectFacts, dayInZone(zone, new Date(now.getTime() - 86_400_000))).health;
     if (previous === today) continue;
     const project: Watched = {
       id: row.id,

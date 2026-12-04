@@ -17,14 +17,16 @@ import { DueTimeline } from './charts';
 import { Glyph, Icon, useDashboard, dd } from './parts';
 import { healthWord } from './export';
 import type { DueRange } from './model';
+import { useWorkspaceDays } from '../workspace-days';
 
 /** The week in one block (spec v1.6 §1.10): the health counts, then what the items did. Copy summary starts with the same line. */
 const Summary = (): React.JSX.Element => {
   const { t, locale, format } = useI18n();
+  const { dayOf } = useWorkspaceDays();
   const { rows, filters, today, since, failed, week } = useDashboard();
   const inScope = scoped(rows, filters);
   const ring = healthRing(inScope);
-  const doneThisMonth = kpis(inScope, today, (instant) => format.isoDay(instant)).doneThisMonth;
+  const doneThisMonth = kpis(inScope, today, dayOf).doneThisMonth;
   const list = narrowed(rows, filters);
   const finished = finishedSince(list, since);
   // The week as recorded (D-375), the same lines as What changed: never rebuilt from today's dates.
@@ -108,6 +110,7 @@ const Summary = (): React.JSX.Element => {
 
 export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
+  const { dayOf } = useWorkspaceDays();
   const {
     rows,
     filters,
@@ -213,7 +216,7 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
                       </span>
                     )}
                   </div>
-                  <div data-d="att-why">{reasonWords(t, locale, row, format.isoDay)}</div>
+                  <div data-d="att-why">{reasonWords(t, locale, row, dayOf)}</div>
                   <StartWith item={item} />
                   <div data-d="wr-since">
                     <Icon name="clock" />

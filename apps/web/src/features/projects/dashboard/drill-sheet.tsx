@@ -31,6 +31,7 @@ import {
 } from './model';
 import { drillKey, useDashboardItems, type Drill, type TaskDrill } from './queries';
 import { weekdayDay } from './days';
+import { useWorkspaceDays } from '../workspace-days';
 
 const ROW_HEIGHT = 56;
 const OVERSCAN = 4;
@@ -142,6 +143,7 @@ export const DrillSheet = ({
   readonly onClose: () => void;
 }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
+  const { dayOf } = useWorkspaceDays();
   const { rows, filters, today, since, nameOf, personOf, openItem, openProject, openTable, week } =
     useDashboard();
   const drill = open?.drill ?? null;
@@ -244,9 +246,7 @@ export const DrillSheet = ({
     () =>
       drill?.kind === 'month'
         ? {
-            delivered: deliveredThisMonth(scoped(rows, filters), today, (instant) =>
-              format.isoDay(instant),
-            ),
+            delivered: deliveredThisMonth(scoped(rows, filters), today, dayOf),
             stages: stagesClosedSince(scoped(rows, filters), firstOfMonth),
           }
         : null,

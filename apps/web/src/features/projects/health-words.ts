@@ -56,8 +56,8 @@ export const daysFrom = (from: string, to: string): number => {
 };
 
 /**
- * The calendar day of an instant in the person's own zone (`format.isoDay`, their profile's): what "finished on" means to the
- * person reading it. Every word about a finish takes it, so the screen, the Table and the export date a finish one way.
+ * The calendar day of an instant in the workspace's zone (`useWorkspaceDays`, D-375): what "finished on" means. Every word about
+ * a finish takes it, so the screen, the Table, the export and the server's log date a finish one way.
  */
 export type DayOfInstant = (instant: string) => string;
 

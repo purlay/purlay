@@ -15,6 +15,7 @@ import { WorkButton } from '../parts/work-button';
 import { WorkDialog } from '../parts/work-dialog';
 import { WorkGlyph } from '../parts/work-glyph';
 import { useWorkToast } from '../parts/work-toast';
+import { useWorkspaceDays } from '../workspace-days';
 import {
   EXPORT_COLUMNS,
   asText,
@@ -101,11 +102,12 @@ export const useExport = (): {
   readonly summary: () => string;
   readonly run: (kind: ExportFormat, choice?: ExportChoice) => void;
 } => {
-  const { t, locale, format } = useI18n();
+  const { t, locale } = useI18n();
   const { copy } = useContentPorts();
   const toast = useWorkToast();
   const { rows, filters, today, since, nameOf, notes, discussed, range, review, week, table } =
     useDashboard();
+  const { dayOf } = useWorkspaceDays();
   // From the Table, the rows it lists in its order (its health tab and With overdue items included); else the filters'.
   const list = table === null ? narrowed(rows, filters) : listedFor(rows, table.order);
   const exportRows: readonly ExportRow[] = list.map(({ row, counts }) => {
@@ -115,7 +117,7 @@ export const useExport = (): {
       group,
       health: healthWord(t, group),
       project: row.name,
-      why: reasonWords(t, locale, row, format.isoDay),
+      why: reasonWords(t, locale, row, dayOf),
       lead: row.leadId === null ? t('projects.overview.lead.none') : nameOf(row.leadId),
       stage: row.stage ?? '',
       stageDue: row.stageDueOn ?? '',
@@ -142,7 +144,6 @@ export const useExport = (): {
     table?.overdue === true,
   );
   const filterLine = filter === '' ? '' : t('projects.dashboard.xd.filterLine', { filter });
-  const dayOf = (instant: string): string => format.isoDay(instant);
   const rowOf = (projectId: string): DashRow['row'] | undefined =>
     list.find(({ row }) => row.projectId === projectId)?.row;
   const nameOfProject = (projectId: string): string => rowOf(projectId)?.name ?? '';

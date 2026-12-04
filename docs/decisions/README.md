@@ -235,7 +235,7 @@ Schema, migrations, identifiers, storage, retention, export, search
 | [D-242](data/D-242-owner-deletes-workspace.md) | An owner deletes a workspace: gone at once, kept for a week, then erased |  |  |
 | [D-256](data/D-256-erased-account-stays-named.md) | An erased account stays named where it was the actor or the adder |  |  |
 | [D-275](data/D-275-core-table-module-column-listed.md) | A column of a core table that exists for one module is acceptable only if it is listed, and a new one is a table of the module's own |  |  |
-| [D-375](data/D-375-projects-recorded-week-event-log.md) | Projects record what happened to a project as it happens: an append-only log, judged on the lead's day | 2026-12-03 |  |
+| [D-375](data/D-375-projects-recorded-week-event-log.md) | Projects record what happened to a project as it happens: an append-only log, judged on the workspace's day | 2026-12-03 |  |
 
 ### security (49)
 

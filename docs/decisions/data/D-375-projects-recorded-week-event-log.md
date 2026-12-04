@@ -1,4 +1,4 @@
-# D-375. Projects record what happened to a project as it happens: an append-only log, judged on the lead's day — amends D-364
+# D-375. Projects record what happened to a project as it happens: an append-only log, judged on the workspace's day — amends D-364
 
 **Decided (the owner, 2026-12-03).** The Overview's "What changed" and the weekly review rebuilt the week from today's dates
 (dashboard v1.6): a project that recovered dropped out of the week, a moved date read as a miss, and a finish never read as late,
@@ -26,20 +26,30 @@ rather than ship an "as things stand today" label first.
   date passed for the project's own, with that task's days. The week names an existing item as it is called now and a deleted
   one as the line recorded it, marked deleted (`subject.deleted`); only a line that names no item is the project's. Lines already
   written were given their item's name where it still existed; one whose item was deleted before that is said as a deleted item.
-- **The day a change is judged on is the project's**: today in its lead's profile zone (`users.time_zone`), UTC without a lead or
-  a zone. One rule for every writer of a project, so a person's change and the date check never disagree about the day. The web
-  still draws every moment on the viewer's day in their profile zone (the one rule of the round-2 audit, F2); a finish's days late
-  are counted there from the finish and the due date the line keeps (`to_date`), not stored.
+- **The day a change is judged on is the workspace's** (amended 2026-12-04, plan G1c, review round 3 PM S1): today in the
+  workspace's zone (`workspaces.time_zone`, core `0139`, set by an owner or admin in Settings → General), else in the project
+  lead's profile zone (`users.time_zone`), else UTC. One function chooses the zone (`zoneOfDays`) and one puts a moment on its
+  day (`dayInZone`, `@purlay/types`); the API's writers, the daily date check, the web's today, its "finished on" and days
+  late, What changed, the Weekly review and the Markdown, CSV and copied exports all use them, so the log, the screen and the
+  file never disagree about a day. The web's fallback for an unset zone is the viewer's own (profile, else browser), where the
+  server's is the lead's: they agree once a zone is set, and Settings says what an unset zone does. A finish's days late are
+  counted from the finish and the due date the line keeps (`to_date`), not stored. Until an owner sets a zone, a workspace
+  behaves as before this amendment.
 - **The daily date check** is a worker of the module (`check:dates`, every 15 minutes, per granted workspace): each active project
   judged on its own today, a line written where the calendar moved its health past the last recorded one, keyed
   `project:date_check:day` so a restart writes one line a day. It deletes lines older than thirteen months.
-- `GET /api/workspaces/:workspaceId/project-events?today=&zone=` reads the seven days to the viewer's today, newest first, with a
-  validator of its own; the dashboard's validator does not read the log.
+- `GET /api/workspaces/:workspaceId/project-events?today=&zone=` reads the seven days to `today` in `zone`, newest first, a page
+  at a time, with a validator of its own; the web asks in the workspace's zone and reads every page of the week, since a bulk
+  change of due dates writes a line an item. The dashboard's validator does not read the log.
 
 **Rejected.**
 
 - *Rebuild the week from state (v1.6), with a label.* It keeps the report unreconcilable, which is the defect.
-- *The workspace's zone.* Workspaces have none; adding one is a settings change for every workspace, out of this cut.
+- *The lead's profile zone, UTC without one* (the rule until 2026-12-04). With nobody's zone set, the log judged in UTC
+  while the team's screens judged in Istanbul, so between midnight and 03:00 it named the wrong item and wrote a recovery the
+  header did not show (review round 3, PM S1). It stays the fallback of an unset workspace zone.
+- *Default the workspace zone from the browser of whoever opens it.* A server-side writer (the date check) has no browser, and
+  two people's browsers would judge one project on two days.
 - *The actor's zone.* Two people in different zones would judge one project on different days, and its health would flap at
   midnight between their changes.
 - *A backfill from `completed_at` and the trail.* It would invent the dates of misses and recoveries nobody recorded.

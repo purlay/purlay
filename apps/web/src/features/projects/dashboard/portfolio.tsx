@@ -38,6 +38,7 @@ import {
 } from './parts';
 import { ChangeLines, ChangeSummary, RecordedNote } from './recorded-week';
 import { healthWord } from './export';
+import { useWorkspaceDays } from '../workspace-days';
 
 /** The word under a figure: the figure is drawn beside it, so the word carries no number of its own. */
 const figureUnit = (t: Translate, figure: AttentionFigure): string => {
@@ -129,6 +130,7 @@ export const StartWith = ({ item }: { readonly item: DashRow }): React.JSX.Eleme
 
 const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element => {
   const { t, locale, format } = useI18n();
+  const { dayOf } = useWorkspaceDays();
   const { personOf, openProject, failed } = useDashboard();
   const { row } = item;
   const current = failed ? null : currentStageOf(item);
@@ -155,7 +157,7 @@ const AttentionRow = ({ item }: { readonly item: DashRow }): React.JSX.Element =
               {row.name}
             </button>
           </div>
-          <div data-d="att-why">{reasonWords(t, locale, row, format.isoDay)}</div>
+          <div data-d="att-why">{reasonWords(t, locale, row, dayOf)}</div>
           {failed ? null : <StartWith item={item} />}
         </div>
         <div data-d="att-stage">

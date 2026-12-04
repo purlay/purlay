@@ -17,11 +17,11 @@ import type {
   ProjectEventPage,
 } from '@purlay/types';
 import { keys } from '../../../data/keys';
-import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
 import { useProjectsApi } from '../projects-api';
 import { useRefetchOnWindowFocus } from '../project-store';
 import { useToday } from '../today';
+import { useWorkspaceDays } from '../workspace-days';
 import type { Drill } from './model';
 
 /** The dashboard's query, so the Table can read it ahead and a switch back never waits on it. */
@@ -31,11 +31,11 @@ export const useProjectDashboardQuery = (): {
 } => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
-  const { format } = useI18n();
+  const { zone } = useWorkspaceDays();
   const today = useToday();
   return {
-    queryKey: keys.projectDashboard(workspace.id, today, format.zone),
-    queryFn: ({ signal }) => api.projectDashboard(workspace.id, today, format.zone, signal),
+    queryKey: keys.projectDashboard(workspace.id, today, zone),
+    queryFn: ({ signal }) => api.projectDashboard(workspace.id, today, zone, signal),
   };
 };
 
@@ -56,11 +56,11 @@ export const useProjectDashboard = (): UseQueryResult<ProjectDashboard> => {
 export const useProjectEvents = (): UseQueryResult<ProjectEventPage> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
-  const { format } = useI18n();
+  const { zone } = useWorkspaceDays();
   const today = useToday();
   const query = useQuery({
-    queryKey: keys.projectEvents(workspace.id, today, format.zone),
-    queryFn: ({ signal }) => api.projectEvents(workspace.id, today, format.zone, signal),
+    queryKey: keys.projectEvents(workspace.id, today, zone),
+    queryFn: ({ signal }) => api.projectEvents(workspace.id, today, zone, signal),
     refetchOnWindowFocus: 'always',
   });
   useRefetchOnWindowFocus(query.refetch);
@@ -118,21 +118,21 @@ export const useDashboardItems = (
 ): UseInfiniteQueryResult<InfiniteData<DashboardItemPage, string | undefined>> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
-  const { format } = useI18n();
+  const { zone } = useWorkspaceDays();
   const today = useToday();
-  // A finish is put on its day where the viewer is: another zone is another list.
+  // A finish is put on its day in the workspace's zone: another zone is another list.
   const key = drill === null ? '' : drillKey(drill);
   return useInfiniteQuery({
     queryKey: keys.projectDashboardItems(
       workspace.id,
       today,
-      drill?.kind === 'finished' ? `${key}@${format.zone}` : key,
+      drill?.kind === 'finished' ? `${key}@${zone}` : key,
     ),
     queryFn: ({ pageParam, signal }) =>
       api.projectDashboardItems(
         workspace.id,
         {
-          ...queryOf(drill ?? { kind: 'overdue' }, today, format.zone),
+          ...queryOf(drill ?? { kind: 'overdue' }, today, zone),
           ...(pageParam === undefined ? {} : { after: pageParam }),
         },
         signal,

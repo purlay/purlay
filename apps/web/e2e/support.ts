@@ -413,6 +413,112 @@ export const openNav = async (page: Page): Promise<Locator> => {
   return sidebar;
 };
 
+/** Where a stop of the shell's navigation sits, and so which ring it owes (`UX.md` §7). */
+export type ShellStop = 'rail' | 'head' | 'row' | 'control' | 'elsewhere';
+
+/** The ring of the focused element, whether it is a row or a lone control of the shell, and every box that cuts it. */
+export interface ShellRing {
+  readonly name: string;
+  readonly stop: ShellStop;
+  readonly style: string;
+  readonly width: string;
+  readonly offset: string;
+  /** Each box that clips its overflow, and the window, past whose edge the ring reaches, with by how much. */
+  readonly cut: readonly string[];
+}
+
+/**
+ * The exact ring offset each kind of stop of the shell's navigation owes (owner, 2026-12-04): a lone control — every place on the
+ * rail, everything in the sidebar's head band, an icon or a lone button in the column — draws it on itself (offset 0); a row the
+ * column lists — a page, a project, a fold, Back, the project's header — draws it 2px inward.
+ */
+export const RING_OFFSET_OF: Readonly<Record<Exclude<ShellStop, 'elsewhere'>, string>> = {
+  rail: '0px',
+  head: '0px',
+  control: '0px',
+  row: '-2px',
+};
+
+/**
+ * Measures the focused element's ring in the page. The stop is classed by what it is, never by the rule that draws its ring: on the
+ * rail (the "Places" navigation), in the sidebar's head band (the column's first child), a row of a level (its roving name: a page,
+ * a row, a fold, Back, the header), or another control in the column. Its ring is the box grown by width plus offset (nothing when
+ * drawn inward); it is cut where it reaches past the padding edge of any box around it that clips its overflow, or past the window.
+ */
+export const shellRingOfFocused = (page: Page): Promise<ShellRing | null> =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement) || element === document.body) return null;
+    const style = getComputedStyle(element);
+    const rove = element.dataset['rove'] ?? '';
+    const sidebar = element.closest('aside');
+    const stop =
+      element.closest('nav[aria-label="Places"]') !== null
+        ? 'rail'
+        : sidebar === null
+          ? 'elsewhere'
+          : sidebar.firstElementChild?.contains(element) === true && element.closest('nav') === null
+            ? 'head'
+            : /^(page|row|fold):|^(back|header)$/.test(rove)
+              ? 'row'
+              : 'control';
+    const box = element.getBoundingClientRect();
+    const reach = Math.max(
+      0,
+      Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
+    );
+    const ring = {
+      left: box.left - reach,
+      top: box.top - reach,
+      right: box.right + reach,
+      bottom: box.bottom + reach,
+    };
+    const cut: string[] = [];
+    const against = (
+      edge: { left: number; top: number; right: number; bottom: number },
+      by: string,
+    ): void => {
+      const past = Object.entries({
+        left: edge.left - ring.left,
+        top: edge.top - ring.top,
+        right: ring.right - edge.right,
+        bottom: ring.bottom - edge.bottom,
+      }).filter(([, amount]) => amount > 0.5);
+      if (past.length > 0)
+        cut.push(
+          `${by}: ${past.map(([side, amount]) => `${side} ${amount.toFixed(1)}`).join(', ')}`,
+        );
+    };
+    for (let box = element.parentElement; box !== null; box = box.parentElement) {
+      const look = getComputedStyle(box);
+      if (look.overflowX === 'visible' && look.overflowY === 'visible') continue;
+      const outer = box.getBoundingClientRect();
+      const left = outer.left + box.clientLeft;
+      const top = outer.top + box.clientTop;
+      against(
+        { left, top, right: left + box.clientWidth, bottom: top + box.clientHeight },
+        `${box.tagName.toLowerCase()}.${String(box.className).split(' ').slice(0, 2).join('.')}`,
+      );
+    }
+    against(
+      {
+        left: 0,
+        top: 0,
+        right: document.documentElement.clientWidth,
+        bottom: document.documentElement.clientHeight,
+      },
+      'the window',
+    );
+    return {
+      name: (element.getAttribute('aria-label') ?? element.textContent).trim().slice(0, 40),
+      stop,
+      style: style.outlineStyle,
+      width: style.outlineWidth,
+      offset: style.outlineOffset,
+      cut,
+    };
+  });
+
 /**
  * A workspace's front door (`/w/:slug`), opened. At a wide width the shell is the same one for the door and for the
  * channel it hands over to, so a menu opened on its sidebar survives the hand-over and nothing is waited for. At a

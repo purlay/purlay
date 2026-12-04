@@ -9,57 +9,48 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { makeProject, projectReady } from './projects-world';
-import { isNarrow, shellReady, uniqueName } from './support';
+import {
+  isNarrow,
+  RING_OFFSET_OF,
+  shellReady,
+  shellRingOfFocused,
+  uniqueName,
+  type ShellRing,
+} from './support';
 
 const sidebarOf = (page: Page): Locator => page.getByRole('complementary', { name: 'Workspace' });
 const levelOf = (page: Page, level: 'root' | 'context'): Locator =>
   page.locator(`[data-nav-level="${level}"]`);
 
-/** The focused element's ring and whether it stands whole inside the box that scrolls it and the sidebar. */
-const ringOfFocused = (
+/** The focused element's ring, the stop it is, whether it stands whole (no box and not the window cuts it), and its level's Tab stops. */
+const ringOfFocused = async (
   page: Page,
-): Promise<{
-  readonly style: string;
-  readonly width: string;
-  readonly offset: string;
-  readonly inside: boolean;
-  readonly tabStops: number;
-} | null> =>
-  page.evaluate(() => {
-    const element = document.activeElement;
-    if (!(element instanceof HTMLElement)) return null;
-    const style = getComputedStyle(element);
-    const box = element.getBoundingClientRect();
-    const ring = Math.max(
-      0,
-      Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
-    );
-    let scroller: HTMLElement | null = element.parentElement;
-    while (
-      scroller !== null &&
-      !/(auto|scroll|hidden|clip)/.test(getComputedStyle(scroller).overflowY)
-    ) {
-      scroller = scroller.parentElement;
-    }
-    const clip = (scroller ?? document.documentElement).getBoundingClientRect();
-    const level = element.closest('[data-nav-level]');
-    return {
-      style: style.outlineStyle,
-      width: style.outlineWidth,
-      offset: style.outlineOffset,
-      inside:
-        box.left - ring >= clip.left - 0.5 &&
-        box.right + ring <= clip.right + 0.5 &&
-        box.top - ring >= clip.top - 0.5 &&
-        box.bottom + ring <= clip.bottom + 0.5,
-      tabStops:
-        level === null
-          ? -1
-          : [...level.querySelectorAll('[data-rove]')].filter(
-              (each) => (each as HTMLElement).tabIndex === 0,
-            ).length,
-    };
+): Promise<(ShellRing & { readonly inside: boolean; readonly tabStops: number }) | null> => {
+  const ring = await shellRingOfFocused(page);
+  if (ring === null) return null;
+  const tabStops = await page.evaluate(() => {
+    const level = document.activeElement?.closest('[data-nav-level]') ?? null;
+    return level === null
+      ? -1
+      : [...level.querySelectorAll('[data-rove]')].filter(
+          (each) => (each as HTMLElement).tabIndex === 0,
+        ).length;
   });
+  return { ...ring, inside: ring.cut.length === 0, tabStops };
+};
+
+/** The ring is exactly the offset its kind of stop owes (`RING_OFFSET_OF`) and stands whole; a stop outside the navigation fails. */
+const expectShellRing = (ring: ShellRing | null, where: string): void => {
+  expect(ring, `${where}: something is focused`).not.toBeNull();
+  if (ring === null) return;
+  const say = `${where}, ${ring.stop} “${ring.name}”`;
+  expect(ring.stop, `${say}: in the navigation`).not.toBe('elsewhere');
+  if (ring.stop === 'elsewhere') return;
+  expect(ring.style, `${say}: its ring`).toBe('solid');
+  expect(ring.width, `${say}: its width`).toBe('2px');
+  expect(ring.offset, `${say}: its offset`).toBe(RING_OFFSET_OF[ring.stop]);
+  expect(ring.cut, `${say}: nothing cuts it`).toEqual([]);
+};
 
 const twoProjects = async (
   api: Parameters<typeof makeProject>[0],
@@ -191,11 +182,28 @@ test.describe('the left menu on a wide window', () => {
       await page.goto(`/w/${tenant.slug}/projects`);
       await shellReady(page);
       const sidebar = sidebarOf(page);
-      // From the workspace's name: Hide sidebar, New item, then the level, one stop, then out of the sidebar.
+      // The rail, place by place: each a lone control, its ring on it (offset 0), whole.
+      const places = page.getByRole('navigation', { name: 'Places' });
+      await places.getByRole('link', { name: 'Chat' }).focus();
+      const rail: string[] = [];
+      for (let step = 0; step < 20; step++) {
+        const stop = await ringOfFocused(page);
+        if (stop?.stop !== 'rail') break;
+        expectShellRing(stop, `at ${String(width)}, the rail`);
+        rail.push(stop.name);
+        await page.keyboard.press('Tab');
+      }
+      expect(rail.length, `the rail's stops: ${rail.join(', ')}`).toBeGreaterThan(3);
+
+      // From the workspace's name: Hide sidebar, New item, then the level, one stop, then out of the sidebar; the head band's
+      // controls draw the ring on themselves.
       await sidebar.getByRole('button', { name: /Switch workspace$/ }).focus();
+      expectShellRing(await ringOfFocused(page), `at ${String(width)}, the head`);
       const names: string[] = [];
       for (let step = 0; step < 4; step++) {
         await page.keyboard.press('Tab');
+        const stop = await ringOfFocused(page);
+        if (stop?.stop === 'head') expectShellRing(stop, `at ${String(width)}, the head`);
         names.push(
           await page.evaluate(() => {
             const element = document.activeElement;
@@ -208,15 +216,27 @@ test.describe('the left menu on a wide window', () => {
       expect(names.slice(0, 3)).toEqual(['Hide sidebar', 'New item', 'Overview']);
       expect(names[3]).toBe('outside');
 
+      // Every stop of the level by ↓: its rows draw the ring 2px inward, its icons and lone buttons on themselves; none is cut.
+      await sidebar.getByRole('link', { name: 'Overview' }).focus();
+      const kinds = new Set<string>();
+      let previous = '';
+      for (let step = 0; step < 40; step++) {
+        const stop = await ringOfFocused(page);
+        expectShellRing(stop, `at ${String(width)}, the level`);
+        if (stop === null || stop.name === previous) break;
+        kinds.add(stop.stop);
+        previous = stop.name;
+        await page.keyboard.press('ArrowDown');
+      }
+      expect([...kinds].sort()).toEqual(['control', 'row']);
+
       // Inside the level: ↓ walks, End and Home jump, the ring is drawn inside the row and stands whole.
       await sidebar.getByRole('link', { name: 'Overview' }).focus();
       await page.keyboard.press('ArrowDown');
       await expect(sidebar.getByRole('link', { name: /^No project/ })).toBeFocused();
       const ring = await ringOfFocused(page);
-      expect(ring?.style).toBe('solid');
-      expect(ring?.width).toBe('2px');
-      expect(ring?.offset).toBe('-2px');
-      expect(ring?.inside).toBe(true);
+      expect(ring?.stop).toBe('row');
+      expectShellRing(ring, `at ${String(width)}, a row`);
       expect(ring?.tabStops).toBe(1);
       await page.keyboard.press('End');
       const last = await ringOfFocused(page);
@@ -230,14 +250,17 @@ test.describe('the left menu on a wide window', () => {
       await page.keyboard.press('ArrowRight');
       await projectReady(page, first.name);
       await expect(levelOf(page, 'context').getByRole('link', { name: 'List' })).toBeFocused();
-      expect((await ringOfFocused(page))?.inside).toBe(true);
+      expectShellRing(await ringOfFocused(page), `at ${String(width)}, the project's page`);
       await page.keyboard.press('ArrowUp');
       await expect(
         levelOf(page, 'context').getByRole('button', {
           name: new RegExp(`^${first.name}.*, Switch project$`),
         }),
       ).toBeFocused();
-      expect((await ringOfFocused(page))?.inside).toBe(true);
+      // The project's header is a row of its level, as Back is: drawn inward.
+      const header = await ringOfFocused(page);
+      expect(header?.stop).toBe('row');
+      expectShellRing(header, `at ${String(width)}, the project's header`);
       await page.keyboard.press('ArrowLeft');
       await expect(
         levelOf(page, 'root').getByRole('link', { name: new RegExp(`^${first.name}`) }),
@@ -541,25 +564,20 @@ test.describe('the left menu on a phone', () => {
     await expect(dialog.getByRole('navigation', { name: 'Places' })).toBeVisible();
     await expect(dialog.getByRole('complementary', { name: 'Workspace' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Close navigation' })).toBeVisible();
-    // Focus is contained: forty Tabs never leave the dialog, and every stop's ring sits on its control, never outside it, whole.
+    // Focus is contained: forty Tabs never leave the dialog, and every stop's ring is its kind's, whole.
+    const kinds = new Set<string>();
     for (let step = 0; step < 40; step++) {
       await page.keyboard.press('Tab');
       expect(
         await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null),
       ).toBe(true);
+      // The drawer's rail and head band are lone controls, the ring on them (offset 0); its rows draw it 2px inward. Exactly.
       const ring = await ringOfFocused(page);
-      const stop = await page.evaluate(
-        () =>
-          document.activeElement?.getAttribute('aria-label') ??
-          document.activeElement?.textContent.trim() ??
-          '',
-      );
-      expect(ring?.style, `${stop}: its ring`).toBe('solid');
-      expect(ring?.width, `${stop}: its width`).toBe('2px');
-      // Everything in the drawer is the packed navigation (the rail, the sidebar): the ring is drawn 2px inward, exactly.
-      expect(ring?.offset, `${stop}: drawn inward`).toBe('-2px');
-      expect(ring?.inside, `${stop}: whole`).toBe(true);
+      expectShellRing(ring, 'in the drawer');
+      if (ring !== null) kinds.add(ring.stop);
     }
+    for (const kind of ['rail', 'head', 'row'])
+      expect([...kinds], `a ${kind} was reached`).toContain(kind);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();

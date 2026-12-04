@@ -266,6 +266,7 @@ const RowsBody = ({
         <button
           type="button"
           data-rove="retry"
+          data-ring-on
           onClick={rows.retry}
           className="press-icon inline-flex h-small items-center rounded-md px-2 text-control font-medium text-nav-ink hover:bg-nav-hover"
         >
@@ -295,6 +296,7 @@ const RowsBody = ({
         <button
           type="button"
           data-rove="more"
+          data-ring-on
           disabled={rows.more.busy}
           onClick={rows.more.load}
           className="press-icon inline-flex h-small items-center self-start rounded-md px-2-5 text-control font-medium text-nav-ink hover:bg-nav-hover disabled:text-nav-ink-muted"
@@ -396,6 +398,7 @@ const Sections = ({
                     <a
                       href={actionAddress}
                       data-rove={`action:${section.id}`}
+                      data-ring-on
                       aria-label={t(action.label)}
                       onClick={(event) => {
                         go.onClick(event, actionAddress);

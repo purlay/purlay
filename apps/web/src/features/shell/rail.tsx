@@ -273,6 +273,7 @@ export const Rail = ({ overlay = false }: RailProps): React.JSX.Element => {
     <nav
       aria-label={t('rail.label')}
       data-shell="rail"
+      data-ring-on
       className={
         overlay
           ? 'work-type flex h-full w-rail shrink-0 flex-col items-center gap-1 bg-nav-rail py-3'

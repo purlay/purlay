@@ -71,7 +71,10 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         <LazySettingsNav />
       ) : own !== null ? (
         <>
-          <div className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4">
+          <div
+            data-ring-on
+            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4"
+          >
             <div className="mr-auto flex min-w-0 items-center">
               <WorkspaceMenu />
             </div>
@@ -92,7 +95,10 @@ export const Sidebar = ({ overlay = false }: SidebarProps): React.JSX.Element =>
         >
           {/* The workspace's band is as tall as the header beside it and ends on the same line, so the
               first row of the sidebar and the first row of the screen read as one. */}
-          <div className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4">
+          <div
+            data-ring-on
+            className="work-type flex h-header shrink-0 items-center gap-0-5 pr-3 pl-4"
+          >
             <div className="mr-auto flex min-w-0 items-center">
               <WorkspaceMenu />
             </div>

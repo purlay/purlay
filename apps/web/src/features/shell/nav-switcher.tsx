@@ -94,6 +94,7 @@ export const ContextHeader = ({
         <button
           type="button"
           data-rove="retry"
+          data-ring-on
           onClick={header.retry}
           className="press-icon inline-flex h-small items-center rounded-md px-2 text-control font-medium text-nav-ink hover:bg-nav-hover"
         >

@@ -70,6 +70,13 @@ const takeErasedPersonOffTheWork = async (
   if (await tableExists(transaction, 'work_item_followers')) {
     await transaction.deleteFrom('work_item_followers').where('user_id', '=', userId).execute();
   }
+  // Their default views and personal views go: a person's working state, which nobody else ever read (D-377). The defaults
+  // first, so deleting the views clears nothing about to go; a view they shared stays the project's, naming the anonymised
+  // account. After the projects and the items, as `lock-order.ts` says.
+  if (await tableExists(transaction, 'project_saved_views')) {
+    await transaction.deleteFrom('project_view_prefs').where('user_id', '=', userId).execute();
+    await transaction.deleteFrom('project_saved_views').where('owner_id', '=', userId).execute();
+  }
 };
 
 /**
@@ -103,6 +110,8 @@ const projectsWorkspacePurge: WorkspacePurge = {
     'work_item_comments',
     'work_items',
     'project_events',
+    'project_view_prefs',
+    'project_saved_views',
     'project_statuses',
     'project_types',
     'projects',

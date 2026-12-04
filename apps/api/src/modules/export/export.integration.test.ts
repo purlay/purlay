@@ -179,6 +179,53 @@ const fill = async (
       actor_id: author.userId,
     })
     .execute();
+  // A view the author shared with the project, which the export holds; the other's own view and default view, which it does
+  // not: a person's working state is in their own export alone (D-377).
+  const sharedView = messageId(next());
+  await db
+    .insertInto('project_saved_views')
+    .values([
+      {
+        id: sharedView,
+        ...inWorkspace,
+        project_id: project,
+        visibility: 'shared',
+        created_by: author.userId,
+        name: 'Bu hafta',
+        name_key: 'bu hafta',
+        kind: 'board',
+        definition: JSON.stringify({ v: 1, only: 'mine' }),
+        position: 0,
+      },
+      {
+        id: messageId(next()),
+        ...inWorkspace,
+        project_id: project,
+        visibility: 'personal',
+        owner_id: member(room, other).userId,
+        created_by: member(room, other).userId,
+        name: 'Gizli',
+        name_key: 'gizli',
+        kind: 'list',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      },
+    ])
+    .execute();
+  await db
+    .updateTable('projects')
+    .set({ default_view_id: sharedView })
+    .where('id', '=', project)
+    .execute();
+  await db
+    .insertInto('project_view_prefs')
+    .values({
+      ...inWorkspace,
+      project_id: project,
+      user_id: member(room, other).userId,
+      default_kind: 'board',
+    })
+    .execute();
   const template = messageId(next());
   await db
     .insertInto('project_templates')
@@ -866,6 +913,8 @@ describe('integration: the shape of an export', () => {
 // D-375 (projects/0020) adds a recorded line's item number and title, as the item was called, so a deleted item is still named.
 // D-375 (0139, amended) adds the workspace's time zone, its own setting as its retention is.
 // D-375 (projects/0022) removes the recorded line's item title: a line keeps the item's number alone, never its words.
+// D-377 (projects/0023) adds a project's shared views and the view it opens on; a person's own views and default views are
+// their own state and stay out, in their own export.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -888,6 +937,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
       'project_events.ndjson',
+      'project_saved_views.ndjson',
       'project_statuses.ndjson',
       'project_templates.ndjson',
       'project_types.ndjson',
@@ -1138,6 +1188,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'archived_at',
           'created_at',
           'created_by',
+          'default_kind',
+          'default_view_id',
           'description',
           'due_on',
           'id',
@@ -1154,6 +1206,24 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_saved_views: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'owner_id',
+          'position',
+          'project_id',
+          'updated_at',
+          'visibility',
+          'workspace_id',
+        ],
       },
       project_events: {
         rows: 1,
@@ -1286,6 +1356,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
       'project_events.ndjson',
+      'project_saved_views.ndjson',
       'project_statuses.ndjson',
       'project_templates.ndjson',
       'project_types.ndjson',
@@ -1536,6 +1607,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'archived_at',
           'created_at',
           'created_by',
+          'default_kind',
+          'default_view_id',
           'description',
           'due_on',
           'id',
@@ -1552,6 +1625,24 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_saved_views: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'owner_id',
+          'position',
+          'project_id',
+          'updated_at',
+          'visibility',
+          'workspace_id',
+        ],
       },
       project_events: {
         rows: 1,

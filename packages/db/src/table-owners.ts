@@ -160,6 +160,9 @@ export const TABLE_OWNERS = {
   // What happened to a project, as it happened, and when recording began (D-375, `projects/0019`).
   project_events: 'projects',
   project_events_since: 'projects',
+  // Saved views, and each person's default view on a project (D-377, `projects/0023`).
+  project_saved_views: 'projects',
+  project_view_prefs: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;
 
 /** The tables one owner has, as a union of their names: what a module's handle is made of (`module-db.ts`). */

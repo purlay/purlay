@@ -350,14 +350,17 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
   };
   await anItem(ann, pat, 'handed to pat');
   await anItem(pat, ann, 'pat handed on');
+  const led: string[] = [];
   for (const [lead, name] of [
     [pat, 'pat leads it'],
     [ann, 'ann leads it'],
   ] as const) {
+    const id = messageId(next());
+    led.push(id);
     await db
       .insertInto('projects')
       .values({
-        id: messageId(next()),
+        id,
         workspace_id: a.workspaceId,
         name,
         key: lead === pat ? 'PAT' : 'ANN',
@@ -366,6 +369,37 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
       })
       .execute();
   }
+  // Views on ann's project (D-377): pat's own and pat's default view are pat's; ann's own and ann's default are not, and a
+  // view pat shared with the project is the team's, not pat's working state.
+  const annsProject = led[1] ?? '';
+  const aView = (owner: Member | null, by: Member, name: string) => ({
+    id: messageId(next()),
+    workspace_id: a.workspaceId,
+    project_id: annsProject,
+    visibility: owner === null ? 'shared' : 'personal',
+    owner_id: owner?.userId ?? null,
+    created_by: by.userId,
+    name,
+    name_key: name,
+    kind: 'list',
+    definition: JSON.stringify({ v: 1 }),
+    position: 0,
+  });
+  await db
+    .insertInto('project_saved_views')
+    .values([aView(pat, pat, 'pat’s own'), aView(ann, ann, 'ann’s own'), aView(null, pat, 'pat shared')])
+    .execute();
+  await db
+    .insertInto('project_view_prefs')
+    .values(
+      [pat, ann].map((who) => ({
+        workspace_id: a.workspaceId,
+        project_id: annsProject,
+        user_id: who.userId,
+        default_kind: 'board',
+      })),
+    )
+    .execute();
 
   // pat's secrets, each in its own table: none may ride out.
   const passwordHash = `scrypt:${crypto.randomUUID()}`;
@@ -781,6 +815,7 @@ describe('integration: a person’s export that fails', () => {
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 // Design §6.28 adds `work_items.rank`, an item's place among its siblings in the manual order.
+// D-377 adds a person's own saved views and default views, and the default view of a project they lead.
 const FROZEN_SHAPE: Record<string, unknown> = {
   order: [
     'users',
@@ -808,6 +843,8 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'work_items',
     'work_item_comments',
     'work_item_followers',
+    'project_saved_views',
+    'project_view_prefs',
   ],
   files: [
     'attachments.ndjson',
@@ -823,6 +860,8 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'manifest.json',
     'message_attachments.ndjson',
     'messages.ndjson',
+    'project_saved_views.ndjson',
+    'project_view_prefs.ndjson',
     'projects.ndjson',
     'reactions.ndjson',
     'saved_messages.ndjson',
@@ -1047,6 +1086,8 @@ const FROZEN_SHAPE: Record<string, unknown> = {
       columns: [
         'archived_at',
         'created_at',
+        'default_kind',
+        'default_view_id',
         'description',
         'due_on',
         'id',
@@ -1076,6 +1117,28 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     work_item_followers: {
       rows: 2,
       columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
+    },
+    project_saved_views: {
+      rows: 1,
+      columns: [
+        'created_at',
+        'created_by',
+        'definition',
+        'id',
+        'kind',
+        'name',
+        'name_key',
+        'owner_id',
+        'position',
+        'project_id',
+        'updated_at',
+        'visibility',
+        'workspace_id',
+      ],
+    },
+    project_view_prefs: {
+      rows: 1,
+      columns: ['default_kind', 'default_view_id', 'project_id', 'updated_at', 'user_id', 'workspace_id'],
     },
     work_items: {
       rows: 4,

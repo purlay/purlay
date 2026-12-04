@@ -300,4 +300,9 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
       kept: 'one row, the start of every workspace’s recorded week',
     },
   ),
+  // A shared view is the project's: it stays under an erased person who shared it, as a project does, and goes with its project.
+  // A personal view is a person's working state: the erasure hook and a departure delete it (D-377).
+  project_saved_views: decided('anonymised', 'until-removed'),
+  // A person's default view on a project: theirs, so it goes with them, and with the project.
+  project_view_prefs: decided('deleted', 'with-parent'),
 };

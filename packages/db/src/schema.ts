@@ -675,6 +675,8 @@ export interface Projects {
   archived_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  default_kind: string | null;
+  default_view_id: string | null;
   description: Generated<string>;
   due_on: Timestamp | null;
   id: string;
@@ -685,6 +687,22 @@ export interface Projects {
   starts_on: Timestamp | null;
   template_name: string | null;
   updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
+export interface ProjectSavedViews {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  id: string;
+  kind: string;
+  name: string;
+  name_key: string;
+  owner_id: string | null;
+  position: number;
+  project_id: string;
+  updated_at: Generated<Timestamp>;
+  visibility: string;
   workspace_id: string;
 }
 
@@ -716,6 +734,15 @@ export interface ProjectTypes {
   name: string;
   position: number;
   project_id: string;
+  workspace_id: string;
+}
+
+export interface ProjectViewPrefs {
+  default_kind: string | null;
+  default_view_id: string | null;
+  project_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
   workspace_id: string;
 }
 
@@ -1680,9 +1707,11 @@ export interface DB {
   pinned_messages: PinnedMessages;
   project_events: ProjectEvents;
   project_events_since: ProjectEventsSince;
+  project_saved_views: ProjectSavedViews;
   project_statuses: ProjectStatuses;
   project_templates: ProjectTemplates;
   project_types: ProjectTypes;
+  project_view_prefs: ProjectViewPrefs;
   projects: Projects;
   push_deliveries: PushDeliveries;
   push_intents: PushIntents;

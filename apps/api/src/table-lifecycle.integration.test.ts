@@ -1297,6 +1297,18 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A person's default view on a project is theirs, and goes with them (D-377).
+  project_view_prefs: ofAda('project_view_prefs', async (db, world) => {
+    await db
+      .insertInto('project_view_prefs')
+      .values({
+        workspace_id: world.workspaceId,
+        project_id: await aProject(db, world),
+        user_id: world.adaId,
+        default_kind: 'board',
+      })
+      .execute();
+  }),
   work_item_followers: ofAda('work_item_followers', async (db, world) => {
     const item = anId();
     await db
@@ -1331,6 +1343,24 @@ const UNSEEDED_ERASURE: Readonly<Record<Table, string>> = {};
  * Tables decided `anonymised` whose row the erasure must leave: a row that names the person, counted by the column
  * that names them, which the soft deletion keeps pointing at the same (anonymised) account.
  */
+/** A project of the world's, with a key of its own. */
+const aProject = async (db: Transaction, world: World): Promise<string> => {
+  const id = anId();
+  await db
+    .insertInto('projects')
+    .values({
+      id,
+      workspace_id: world.workspaceId,
+      name: 'viewed',
+      key: `V${id
+        .slice(-4)
+        .toUpperCase()
+        .replaceAll(/[^A-Z0-9]/g, 'X')}`,
+    })
+    .execute();
+  return id;
+};
+
 /** A project of the world's and one recorded line of it, at `at`. */
 const anEvent = async (
   db: Transaction,
@@ -1545,6 +1575,26 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
   // A project's recorded change names who made it, and stays under the anonymised account (D-375).
   project_events: by('project_events', 'actor_id', adas, async (db, world) => {
     await anEvent(db, world, anId(), NOW, world.adaId);
+  }),
+  // A view ada shared with a project stays the project's, under the anonymised account (D-377); her own views go, as her
+  // default does (`ERASURE_PROBES`, and the hook's own test).
+  project_saved_views: by('project_saved_views', 'created_by', adas, async (db, world) => {
+    const project = await aProject(db, world);
+    await db
+      .insertInto('project_saved_views')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        project_id: project,
+        visibility: 'shared',
+        created_by: world.adaId,
+        name: 'Ada’s shared view',
+        name_key: 'ada’s shared view',
+        kind: 'board',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      })
+      .execute();
   }),
   project_templates: by('project_templates', 'created_by', adas, async (db, world) => {
     await db

@@ -1,17 +1,22 @@
 /**
  * What projects puts in a workspace's export (D-140, D-250, D-364): every project of the workspace with its types and
- * statuses, every work item, the projects' recorded changes (D-375), and the workspace's own templates, whole — they are the team's, so nothing of them is a
+ * statuses, every work item, the projects' recorded changes (D-375), their shared views (D-377), and the workspace's own templates, whole — they are the team's, so nothing of them is a
  * person's own state to leave out. The people they name (who made or last changed an item, who made a project, who it was given to, who leads
  * it, who saved a template) are named in the export's people, so a reader can say who each one is.
  */
 import type { RawBuilder } from '@purlay/db';
 import {
   inWorkspace,
+  inWorkspaceWhere,
   namedInWorkspace,
+  namedInWorkspaceWhere,
   tableExport,
   type ExportContribution,
   type Scope,
 } from '../../modules/export/catalogue';
+
+/** A project's shared views are the workspace's; a personal one is its maker's alone. */
+const SHARED = 'shared';
 
 // Parents before their children: a project, then its types and statuses, then the items that name all three.
 const tables = [
@@ -32,6 +37,9 @@ const tables = [
       created_by: 'export',
       created_at: 'export',
       updated_at: 'export',
+      // The view the project opens on: a standard kind, or one of its shared views, which follow it in the export.
+      default_kind: 'export',
+      default_view_id: 'export',
     },
     inWorkspace,
   ),
@@ -137,6 +145,27 @@ const tables = [
     },
     inWorkspace,
   ),
+  // The project's shared views, the team's (D-377). A personal view is a person's working state that nobody else reads, admins
+  // included: it is written to that person's own export, never to the workspace's.
+  tableExport(
+    'project_saved_views',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      visibility: 'export',
+      owner_id: 'export',
+      created_by: 'export',
+      name: 'export',
+      name_key: 'export',
+      kind: 'export',
+      definition: 'export',
+      position: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspaceWhere('visibility', SHARED),
+  ),
   tableExport(
     'project_templates',
     {
@@ -165,8 +194,9 @@ const OWN_SET = [
 export const projectsExport = {
   id: 'projects',
   tables,
-  // The log (`projects/0019`) is asked after too, so a database before it exports the rest and leaves the log out.
-  ownSet: [...OWN_SET, 'project_events'],
+  // The log (`projects/0019`) and the saved views (`projects/0023`) are asked after too, so a database before them exports the
+  // rest and leaves them out.
+  ownSet: [...OWN_SET, 'project_events', 'project_saved_views'],
   people: (scope: Scope): RawBuilder<unknown>[] =>
     OWN_SET.some((table) => scope.absent?.includes(table) === true)
       ? []
@@ -183,9 +213,18 @@ export const projectsExport = {
           ...(scope.absent?.includes('project_events') === true
             ? []
             : [namedInWorkspace('project_events', 'actor_id', scope)]),
+          ...(scope.absent?.includes('project_saved_views') === true
+            ? []
+            : [
+                namedInWorkspaceWhere('project_saved_views', 'created_by', scope, {
+                  column: 'visibility',
+                  value: SHARED,
+                }),
+              ]),
         ],
   excluded: {
     project_events_since: 'one row, when recording began: no workspace’s',
+    project_view_prefs: 'each person’s own default view on a project: their own state, in their own export',
   },
   audit: (rows: Readonly<Record<string, number>>): Record<string, string> => ({
     work_items: String(rows['work_items'] ?? 0),

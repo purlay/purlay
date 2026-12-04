@@ -1724,6 +1724,230 @@ describe('integration: a recorded line keeps its item’s key alone (projects/00
   );
 });
 
+describe('integration: saved views and the views a project opens on (projects/0023, D-377)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b901';
+  const PROJECT = '00000000-0000-7000-8000-00000000c901';
+  const OTHER_PROJECT = '00000000-0000-7000-8000-00000000c902';
+  const AYSE = '00000000-0000-7000-8000-00000000a901';
+  const SHARED = '00000000-0000-7000-8000-00000000e901';
+  const MINE = '00000000-0000-7000-8000-00000000e902';
+  const ELSEWHERE = '00000000-0000-7000-8000-00000000e903';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the recorded week left it: its files up to `0022`, under the set's own id. */
+  const atRecordedWeek = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0022-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00(0\d|1\d|2[0-2])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0023_projects_saved_views.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  interface Defaults {
+    readonly id: string;
+    readonly default_kind: string | null;
+    readonly default_view_id: string | null;
+  }
+
+  const projectRows = async (db: Kysely<unknown>): Promise<readonly Defaults[]> =>
+    (
+      await sql<Defaults>`select id, default_kind, default_view_id from projects order by id`.execute(
+        db,
+      )
+    ).rows;
+
+  const view = (
+    db: Kysely<unknown>,
+    id: string,
+    project: string,
+    owner: string | null,
+    name: string,
+    definition = '{"v":1}',
+  ): Promise<unknown> =>
+    sql`insert into project_saved_views
+          (id, workspace_id, project_id, visibility, owner_id, created_by, name, name_key, kind, definition, position)
+        values (${id}, ${WORKSPACE}, ${project}, ${owner === null ? 'shared' : 'personal'}, ${owner}, ${AYSE}, ${name},
+                lower(${name}), 'list', ${definition}::jsonb, 0)`.execute(db);
+
+  const tables = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select table_name as name from information_schema.tables
+         where table_schema = current_schema() and table_name in ('project_saved_views', 'project_view_prefs')
+         order by 1`.execute(db)
+    ).rows.map((row) => row.name);
+
+  test(
+    'projects keep every row with no default, a deleted view clears the defaults that named it, a default stays in its project; and the way back rehearses',
+    async () => {
+      const db = await scratch();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atRecordedWeek()]);
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0023@example.test', 'ayse0023', 'Ayşe Yılmaz')`.execute(db);
+        await sql`insert into workspaces (id, name, slug) values (${WORKSPACE}, 'Acme', 'acme-0023')`.execute(
+          db,
+        );
+        await sql`insert into projects (id, workspace_id, name, key) values
+            (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM'), (${OTHER_PROJECT}, ${WORKSPACE}, 'Iğdır', 'IGD')`.execute(
+          db,
+        );
+        const before = await sql<{ line: string }>`
+          select to_jsonb(p)::text as line from projects p order by id`.execute(db);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        // Every project as it was, with no default of its own: List.
+        expect(await projectRows(db)).toEqual([
+          { id: PROJECT, default_kind: null, default_view_id: null },
+          { id: OTHER_PROJECT, default_kind: null, default_view_id: null },
+        ]);
+        const after = await sql<{ line: string }>`
+          select (to_jsonb(p) - 'default_kind' - 'default_view_id')::text as line
+            from projects p order by id`.execute(db);
+        expect(after.rows.map((row) => JSON.parse(row.line) as unknown)).toEqual(
+          before.rows.map((row) => JSON.parse(row.line) as unknown),
+        );
+        // The checks and the key were validated, not left NOT VALID.
+        const unvalidated = await sql<{ name: string }>`
+          select conname as name from pg_constraint
+           where conrelid in ('projects'::regclass, 'project_saved_views'::regclass, 'project_view_prefs'::regclass)
+             and not convalidated`.execute(db);
+        expect(unvalidated.rows).toEqual([]);
+
+        await view(db, SHARED, PROJECT, null, 'Bu hafta');
+        await view(db, MINE, PROJECT, AYSE, 'Benim');
+        await view(db, ELSEWHERE, OTHER_PROJECT, null, 'Başka');
+        await sql`update projects set default_view_id = ${SHARED} where id = ${PROJECT}`.execute(db);
+        await sql`insert into project_view_prefs (workspace_id, project_id, user_id, default_view_id)
+            values (${WORKSPACE}, ${PROJECT}, ${AYSE}, ${MINE})`.execute(db);
+        // A default is a view of its own project, and one default at most, of a kind there is.
+        expect(
+          await refusal(
+            sql`update projects set default_view_id = ${ELSEWHERE} where id = ${PROJECT}`.execute(db),
+          ),
+        ).toBe(FOREIGN_KEY_VIOLATION_CODE);
+        expect(
+          await refusal(
+            sql`update projects set default_kind = 'board' where id = ${PROJECT}`.execute(db),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(
+            sql`update projects set default_view_id = null, default_kind = 'gantt'
+                 where id = ${PROJECT}`.execute(db),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        // A personal view has an owner and a shared one none; a name is unique in its part, by its key.
+        expect(
+          await refusal(
+            sql`insert into project_saved_views
+                  (id, workspace_id, project_id, visibility, owner_id, name, name_key, kind, definition, position)
+                values (${crypto.randomUUID()}, ${WORKSPACE}, ${PROJECT}, 'personal', null, 'x', 'x', 'list', '{}', 0)`.execute(
+              db,
+            ),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(view(db, crypto.randomUUID(), PROJECT, null, 'Bu hafta'))).toBe(
+          UNIQUE_VIOLATION_CODE,
+        );
+        expect(await refusal(view(db, crypto.randomUUID(), PROJECT, AYSE, 'Bu hafta'))).toBe('none');
+        // A definition is an object, and the backstop holds its size.
+        expect(await refusal(view(db, crypto.randomUUID(), PROJECT, AYSE, 'Dizi', '[]'))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(
+          await refusal(
+            view(
+              db,
+              crypto.randomUUID(),
+              PROJECT,
+              AYSE,
+              'Büyük',
+              JSON.stringify({ v: 1, x: 'ş'.repeat(5000) }),
+            ),
+          ),
+        ).toBe(CHECK_VIOLATION_CODE);
+
+        // Deleting a view clears the project's default and a person's that named it, and nothing else.
+        await sql`delete from project_saved_views where id = ${SHARED}`.execute(db);
+        expect((await projectRows(db))[0]).toEqual({
+          id: PROJECT,
+          default_kind: null,
+          default_view_id: null,
+        });
+        await sql`delete from project_saved_views where id = ${MINE}`.execute(db);
+        const prefs = await sql<{ user_id: string; default_view_id: string | null }>`
+          select user_id, default_view_id from project_view_prefs`.execute(db);
+        expect(prefs.rows).toEqual([{ user_id: AYSE, default_view_id: null }]);
+        // A project's delete takes its views and its defaults with it, its own default naming one of them.
+        await sql`update projects set default_view_id = ${ELSEWHERE} where id = ${OTHER_PROJECT}`.execute(
+          db,
+        );
+        await sql`delete from projects where id = ${OTHER_PROJECT}`.execute(db);
+        const left = await sql<{
+          id: string;
+        }>`select id from project_saved_views where id = ${ELSEWHERE}`.execute(db);
+        expect(left.rows).toEqual([]);
+
+        // Run again, nothing is pending and nothing changes.
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await tables(db)).toEqual(['project_saved_views', 'project_view_prefs']);
+
+        // The way back the header gives: the tables and the columns go; projects keep every other column and row.
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await tables(db)).toEqual([]);
+        const columns = await sql<{ name: string }>`
+          select column_name as name from information_schema.columns
+           where table_name = 'projects' and column_name like 'default%'`.execute(db);
+        expect(columns.rows).toEqual([]);
+        const back = await sql<{ id: string }>`select id from projects order by id`.execute(db);
+        expect(back.rows).toEqual([{ id: PROJECT }]);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await tables(db)).toEqual(['project_saved_views', 'project_view_prefs']);
+        expect(await projectRows(db)).toEqual([
+          { id: PROJECT, default_kind: null, default_view_id: null },
+        ]);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 const CHECK_VIOLATION_CODE = '23514';
 const FOREIGN_KEY_VIOLATION_CODE = '23503';
 const UNIQUE_VIOLATION_CODE = '23505';

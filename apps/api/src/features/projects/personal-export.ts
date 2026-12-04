@@ -1,6 +1,6 @@
 /**
  * What projects puts in a person's export of their own data (D-241, D-250, D-364): the work items they made or were given,
- * and the projects they lead, as they stand (design §6.8). Who else an item or a project names — the one who made an item
+ * and the projects they lead, as they stand (design §6.8), with their personal views and default views (D-377). Who else an item or a project names — the one who made an item
  * given to them, the one they gave theirs to, whoever made the project they lead — is somebody else's and stays out, so
  * those columns are not written: the same column names the person on one row and somebody else on the next.
  */
@@ -31,6 +31,8 @@ const tables = [
       template_name: 'export',
       created_at: 'export',
       updated_at: 'export',
+      default_kind: 'export',
+      default_view_id: 'export',
       // Another person's, on a project somebody else made.
       created_by: 'omit',
     },
@@ -95,6 +97,40 @@ const tables = [
     // A follow has no id of its own: by the item it is of.
     ownedByIn('item_id', 'user_id'),
   ),
+  // Their personal views and their default view on each project (D-377): their own working state, which only they read.
+  personalTableExport(
+    'project_saved_views',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      visibility: 'export',
+      owner_id: 'export',
+      // On a personal view, the person themselves.
+      created_by: 'export',
+      name: 'export',
+      name_key: 'export',
+      kind: 'export',
+      definition: 'export',
+      position: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    ownedBy('owner_id'),
+  ),
+  personalTableExport(
+    'project_view_prefs',
+    {
+      workspace_id: 'export',
+      project_id: 'export',
+      user_id: 'export',
+      default_kind: 'export',
+      default_view_id: 'export',
+      updated_at: 'export',
+    },
+    // A default has no id of its own: by the project it is of.
+    ownedByIn('project_id', 'user_id'),
+  ),
 ] as const;
 
 /** The tables no export of a person writes, each with why. */
@@ -111,6 +147,8 @@ export const projectsPersonalExport = {
   tables,
   // `workspaces` reads them all, so a database without one asks none.
   ownSet: ['projects', 'work_items', 'work_item_comments', 'work_item_followers'],
+  // Made by `projects/0023`: a database before it has the rest and not these.
+  optionalTables: ['project_saved_views', 'project_view_prefs'],
   workspaces: (userId: string): RawBuilder<unknown>[] => [
     workspacesOwnedBy('work_items', 'created_by', userId),
     workspacesOwnedBy('work_items', 'assignee_id', userId),

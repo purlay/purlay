@@ -3268,7 +3268,15 @@ CREATE TABLE projects (
     CONSTRAINT projects_dates_in_order CHECK (starts_on IS NULL OR due_on IS NULL OR due_on >= starts_on),
     -- projects/0011: added NOT VALID after the backfill, then validated
     CONSTRAINT projects_key_shape CHECK (key ~ '^[A-Z][A-Z0-9]{1,9}$'),
-    CONSTRAINT projects_last_item_number_range CHECK (last_item_number >= 0)
+    CONSTRAINT projects_last_item_number_range CHECK (last_item_number >= 0),
+    -- projects/0023 (D-377): the view the project opens on, its lead's or an admin's choice; both NULL is List. A saved view is
+    -- held to this project by the composite key, and its delete clears it. Checks and key added NOT VALID, then validated
+    default_kind    TEXT,
+    default_view_id UUID,
+    CONSTRAINT projects_default_kind_known CHECK (default_kind IN ('list', 'board', 'timeline', 'calendar', 'workload')),
+    CONSTRAINT projects_one_default CHECK (default_kind IS NULL OR default_view_id IS NULL),
+    CONSTRAINT projects_default_view_fkey FOREIGN KEY (id, default_view_id)
+        REFERENCES project_saved_views(project_id, id) ON DELETE SET NULL (default_view_id)
 );
 CREATE INDEX idx_projects_workspace  ON projects (workspace_id, id DESC);
 CREATE INDEX idx_projects_lead       ON projects (lead_id) WHERE lead_id IS NOT NULL;
@@ -3402,6 +3410,50 @@ CREATE TABLE project_events_since (
     one            BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one),   -- one row
     recorded_since TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- projects/0023 (D-377, plan G1.V): saved views, personal (owner_id: whose; nobody else reads it, admins included) or shared
+-- with the project (owner_id NULL), and each person's default view on a project. The standard views are stored nowhere.
+CREATE TABLE project_saved_views (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the client: a repeated create, an undone delete
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id   UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    visibility   TEXT NOT NULL CHECK (visibility IN ('personal', 'shared')),
+    owner_id     UUID REFERENCES users(id) ON DELETE CASCADE,       -- personal only; the erasure hook deletes these
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,      -- "shared by"; an erased account stays, anonymised
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    name_key     TEXT NOT NULL CHECK (char_length(name_key) BETWEEN 1 AND 240),   -- savedViewNameKey: one folding for all
+    kind         TEXT NOT NULL CHECK (kind IN ('list', 'board', 'timeline', 'calendar', 'workload')),
+    definition   JSONB NOT NULL CHECK (jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 8192),
+    position     INTEGER NOT NULL CHECK (position >= 0),  -- its place in its part: the shared views, or its owner's
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT project_saved_views_owner_shape CHECK ((visibility = 'personal') = (owner_id IS NOT NULL)),
+    CONSTRAINT project_saved_views_project_view UNIQUE (project_id, id)
+);
+CREATE INDEX idx_project_saved_views_workspace  ON project_saved_views (workspace_id);
+CREATE INDEX idx_project_saved_views_shared     ON project_saved_views (project_id, position) WHERE visibility = 'shared';
+CREATE INDEX idx_project_saved_views_owner      ON project_saved_views (owner_id, project_id, position)
+    WHERE owner_id IS NOT NULL;
+CREATE INDEX idx_project_saved_views_created_by ON project_saved_views (created_by) WHERE created_by IS NOT NULL;
+CREATE UNIQUE INDEX uq_project_saved_views_shared_name   ON project_saved_views (project_id, name_key)
+    WHERE visibility = 'shared';
+CREATE UNIQUE INDEX uq_project_saved_views_personal_name ON project_saved_views (project_id, owner_id, name_key)
+    WHERE owner_id IS NOT NULL;
+
+CREATE TABLE project_view_prefs (
+    workspace_id    UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id      UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    default_kind    TEXT CHECK (default_kind IN ('list', 'board', 'timeline', 'calendar', 'workload')),
+    default_view_id UUID,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (project_id, user_id),
+    CONSTRAINT project_view_prefs_one_default CHECK (default_kind IS NULL OR default_view_id IS NULL),
+    CONSTRAINT project_view_prefs_default_view_fkey FOREIGN KEY (project_id, default_view_id)
+        REFERENCES project_saved_views(project_id, id) ON DELETE SET NULL (default_view_id)
+);
+CREATE INDEX idx_project_view_prefs_workspace ON project_view_prefs (workspace_id);
+CREATE INDEX idx_project_view_prefs_user      ON project_view_prefs (user_id);
 ```
 
 ## 8. GitHub Integration
@@ -4990,6 +5042,7 @@ projects/0019_projects_events.sql          project_events, append-only, a line p
 projects/0020_projects_events_subject.sql  project_events: subject_number and subject_title, the named item as it was called, the lines written so far given their item's where it exists  (D-375)
 projects/0021_projects_events_item_due.sql  project_event_kind gains item_due_moved: a task's moved date is a line of its own whatever the health did; the dates check names the kinds as text; no backfill  (D-375)
 projects/0022_projects_events_keep_key_only.sql  project_events: subject_title and its titles dropped, a line keeps the item's number alone; the lines that wrote a first due date as a move deleted  (D-375)
+projects/0023_projects_saved_views.sql    project_saved_views and project_view_prefs; projects: default_kind and default_view_id, the checks and the composite key NOT VALID then validated; no backfill, no rewrite; the way back in its header  (D-377)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

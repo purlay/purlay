@@ -8,13 +8,24 @@
  * behind (the erasure hook clears an assignee without it, a departure's fact stamps the moment it was delivered) and a write
  * that commits after another stamped later, which would answer `304` over a changed project. A save of what an item already
  * holds changes no column, and the reader is still answered `304`.
+ *
+ * **Links** (plan G2, design §6.29): the snapshot carries every link with an end in the project and the items of other projects,
+ * or of none, at the far ends, which the browser derives the Blocked chip from (`blockedIds`). Both are hashed into the validator
+ * in the same database snapshot, so a blocker finished, renamed or archived in another project changes it.
  */
 import { createHash } from 'node:crypto';
 import { Value } from '@sinclair/typebox/value';
-import { Uuid, type ProjectSnapshot, type SnapshotItem } from '@purlay/types';
+import {
+  Uuid,
+  type LinkedItem,
+  type ProjectSnapshot,
+  type SnapshotItem,
+  type WorkItemLink,
+} from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { linkedItemsOf } from './links';
 import type { ProjectsTx } from './schema';
 
 /** The columns a snapshot sends, in one list, which the validator hashes too: a column added here is in both. */
@@ -101,8 +112,9 @@ export const projectSnapshot = async (
     ])
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
+  const linked = await hashOfLinks(transaction, projectId);
   const validator = createHash('sha256')
-    .update(`${hashed.rows}:${hashed.sum ?? '0'}`)
+    .update(`${hashed.rows}:${hashed.sum ?? '0'}:${linked}`)
     .digest('hex')
     .slice(0, 32);
   if (held(validator)) return { unchanged: true, validator };
@@ -137,5 +149,114 @@ export const projectSnapshot = async (
     createdBy: row.created_by,
     commentCount: row.comment_count,
   }));
-  return { unchanged: false, validator, snapshot: { projectId, items } };
+  const links = await linksOf(transaction, projectId);
+  const own = new Set(items.map((item) => item.id));
+  const far = [
+    ...new Set(
+      links.flatMap((link) => [link.sourceId, link.targetId]).filter((id) => !own.has(id)),
+    ),
+  ];
+  const linkedItems: readonly LinkedItem[] = await linkedItemsOf(transaction, far);
+  return {
+    unchanged: false,
+    validator,
+    snapshot: { projectId, items, links: [...links], linkedItems: [...linkedItems] },
+  };
+};
+
+/** Every link with an end in the project, by id. */
+const linksOf = async (
+  transaction: ProjectsTx,
+  projectId: string,
+): Promise<readonly WorkItemLink[]> => {
+  // The project's items, which a link with an end in it names.
+  const own = transaction
+    .selectFrom('work_items')
+    .select('work_items.id')
+    .where('project_id', '=', projectId);
+  const rows = await transaction
+    .selectFrom('work_item_links')
+    .select(['id', 'kind', 'source_id', 'target_id'])
+    .where((where) => where.or([where('source_id', 'in', own), where('target_id', 'in', own)]))
+    .orderBy('id')
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    sourceId: row.source_id,
+    targetId: row.target_id,
+  }));
+};
+
+/**
+ * The links' share of the validator: a sum of each link's own hash, and of each far item's as `LinkedItem` names it (its key's
+ * project key and number, title, state, due day, project, the project's name and whether it is archived), summed as the items'
+ * rows are, so nothing is sorted or sent for a `304`.
+ */
+const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<string> => {
+  // The project's items, which a link with an end in it names.
+  const own = transaction
+    .selectFrom('work_items')
+    .select('work_items.id')
+    .where('project_id', '=', projectId);
+  const links = await transaction
+    .selectFrom('work_item_links')
+    .select((builder) => [
+      builder.fn.countAll<string>().as('rows'),
+      builder.fn
+        .sum<string | null>(
+          builder.fn('hash_record_extended', [
+            builder.fn('row', [
+              builder.ref('id'),
+              builder.ref('kind'),
+              builder.ref('source_id'),
+              builder.ref('target_id'),
+            ]),
+            builder.lit(0),
+          ]),
+        )
+        .as('sum'),
+    ])
+    .where((where) => where.or([where('source_id', 'in', own), where('target_id', 'in', own)]))
+    .executeTakeFirstOrThrow();
+  if (Number(links.rows) === 0) return '0';
+  const farEnds = transaction
+    .selectFrom('work_item_links')
+    .select('work_item_links.source_id as id')
+    .where('target_id', 'in', own)
+    .union(
+      transaction
+        .selectFrom('work_item_links')
+        .select('work_item_links.target_id as id')
+        .where('source_id', 'in', own),
+    );
+  const far = await transaction
+    .selectFrom('work_items as far')
+    .leftJoin('projects', 'projects.id', 'far.project_id')
+    .select((builder) =>
+      builder.fn
+        .sum<string | null>(
+          builder.fn('hash_record_extended', [
+            builder.fn('row', [
+              builder.ref('far.id'),
+              builder.ref('far.number'),
+              builder.ref('far.title'),
+              builder.ref('far.state'),
+              builder.ref('far.due_on'),
+              builder.ref('far.project_id'),
+              builder.ref('projects.key'),
+              builder.ref('projects.name'),
+              builder.ref('projects.archived_at'),
+            ]),
+            builder.lit(0),
+          ]),
+        )
+        .as('sum'),
+    )
+    .where('far.id', 'in', farEnds)
+    .where((where) =>
+      where.or([where('far.project_id', 'is', null), where('far.project_id', '<>', projectId)]),
+    )
+    .executeTakeFirstOrThrow();
+  return `${links.rows}:${links.sum ?? '0'}:${far.sum ?? '0'}`;
 };

@@ -1076,6 +1076,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/blocking.integration.test.ts'],
   },
   {
+    id: 'projects-snapshot-validator-misses-far-items',
+    why: 'a blocker finished, renamed or archived in another project answers 304 over a snapshot that would now say otherwise (plan G2, design §6.29)',
+    file: 'apps/api/src/features/projects/snapshot.ts',
+    find: "  return `${links.rows}:${links.sum ?? '0'}:${far.sum ?? '0'}`;\n",
+    replace: "  return `${links.rows}:${links.sum ?? '0'}`;\n",
+    tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
+  },
+  {
+    id: 'projects-blocked-filter-counts-done-blockers',
+    why: 'the Blocked filter keeps an item whose blockers are all done (plan G2, design §6.12)',
+    file: 'apps/api/src/features/projects/list.ts',
+    find: "          .where('blocker.state', '=', 'open'),\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
+  },
+  {
     id: 'purge-forgets-a-modules-table',
     why: 'a module owns a table with a workspace_id and forgets to list it in its workspacePurge.tables: the workspace keeps its tombstone row, no key cascades, and the module’s rows stay for ever (#901)',
     file: 'apps/api/src/features/projects/module.ts',

@@ -4,7 +4,9 @@
  */
 import {
   isIsoDate,
+  itemKeyOf,
   parseItemKey,
+  type BlockedBy,
   type WorkItem,
   type WorkItemPage,
   type WorkItemQuery,
@@ -90,6 +92,21 @@ export const workItemPage = async (
       query.assignee === 'me' ? context.userId : query.assignee,
     );
   if (query.parent !== undefined) statement = statement.where('parent_id', '=', query.parent);
+  // Blocked: open, with an open blocker (plan G2, design §6.12), by the links' `(target_id, kind)` index.
+  if (query.blocked === true)
+    statement = statement
+      .where('state', '=', 'open')
+      .where((where) =>
+        where.exists(
+          where
+            .selectFrom('work_item_links')
+            .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+            .select('work_item_links.id')
+            .whereRef('work_item_links.target_id', '=', 'work_items.id')
+            .where('work_item_links.kind', '=', 'blocks')
+            .where('blocker.state', '=', 'open'),
+        ),
+      );
   if (query.due_from !== undefined)
     statement = statement.where((where) =>
       where('due_on', '>=', where.cast<Date>(where.val(query.due_from), 'date')),
@@ -131,7 +148,56 @@ export const workItemPage = async (
   return {
     data: page.map(toWorkItem),
     nextCursor: rows.length > limit && last !== undefined ? cursorOf(last) : null,
+    blocked: await blockedOf(
+      executor,
+      page.filter((item) => item.state === 'open').map((item) => item.id),
+    ),
   };
+};
+
+/**
+ * Why each of a page's open items is blocked (plan G2, design §6.29): its open blockers' count and the first by due day (the
+ * undated last, then by id), in one statement over the page's ids, never one a row. An item with no open blocker is not named.
+ */
+const blockedOf = async (
+  executor: ProjectsDb,
+  ids: readonly string[],
+): Promise<Record<string, BlockedBy>> => {
+  if (ids.length === 0) return {};
+  const rows = await executor
+    .selectFrom('work_item_links')
+    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+    .leftJoin('projects', 'projects.id', 'blocker.project_id')
+    .select([
+      'work_item_links.target_id',
+      'blocker.id',
+      'blocker.title',
+      'blocker.number',
+      'projects.key',
+    ])
+    .where('work_item_links.target_id', 'in', ids)
+    .where('work_item_links.kind', '=', 'blocks')
+    .where('blocker.state', '=', 'open')
+    .orderBy('work_item_links.target_id')
+    .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
+    .orderBy('blocker.id')
+    .execute();
+  const blocked: Record<string, BlockedBy> = {};
+  for (const row of rows) {
+    const held = blocked[row.target_id];
+    blocked[row.target_id] =
+      held === undefined
+        ? {
+            count: 1,
+            first: {
+              id: row.id,
+              key: row.key === null || row.number === null ? null : itemKeyOf(row.key, row.number),
+              title: row.title,
+            },
+          }
+        : { ...held, count: held.count + 1 };
+  }
+  return blocked;
 };
 
 /**

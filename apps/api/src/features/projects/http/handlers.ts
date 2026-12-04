@@ -46,7 +46,10 @@ export const listWorkItems = async (
   workspaceId: string,
 ): Promise<WorkItemPage> => {
   const { userId } = await requireSession(auth, request);
-  const query = validated(WorkItemQuery, queryOf(new URL(request.url), { numbers: ['limit'] }));
+  const query = validated(
+    WorkItemQuery,
+    queryOf(new URL(request.url), { numbers: ['limit'], booleans: ['blocked'] }),
+  );
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(
     async (transaction) => await workItemPage(transaction, context, query),

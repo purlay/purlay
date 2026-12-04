@@ -1147,7 +1147,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
       // Finished: the delivered project first, then the tasks. The prototype at 1440: the head 71 tall, the block's first
       // heading 12 below it, each project 54 tall from 4 under the heading, the list's heading 12 under the last project, and
       // the block's edge 4 under that heading.
-      await openList(own, /^Finished, last 7 days 3 items and 1 project/);
+      await openList(own, /^Finished, (last )?7 days 3 items and 1 project/);
       let boxes = await sheetOf(own);
       expect(boxes.crossing, `${where} Finished: nothing crosses the sheet`).toEqual([]);
       // At a desk the head is one line of sub; on a phone the sub wraps, as the prototype's does.
@@ -1188,7 +1188,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
       await closeList(own);
 
       // Due in 7 days: that week's dates first (the stage of the two tasks is not dated, so none), then the tasks.
-      await openList(own, /^Due in the next 7 days 2 items/);
+      await openList(own, /^Due in (the next )?7 days 2 items/);
       boxes = await sheetOf(own);
       expect(boxes.crossing, `${where} Due in 7 days: nothing crosses the sheet`).toEqual([]);
       expect([...new Set(boxes.rows.map((each) => each[1]))]).toEqual([56]);
@@ -1212,7 +1212,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
       if (size === undefined) continue;
       await own.setViewportSize(size);
       const where = `empty ${String(size.width)}`;
-      await openList(own, /^Finished, last 7 days 0 items and 0 projects/);
+      await openList(own, /^Finished, (last )?7 days 0 items and 0 projects/);
       let boxes = await sheetOf(own);
       expect(boxes.top, `${where} Finished: no block above an empty list`).toBeNull();
       expect(boxes.crossing).toEqual([]);
@@ -1226,7 +1226,7 @@ test.describe('the lists behind Finished, Done this month and Due in 7 days line
         'No stage closed yet this month.',
       ]);
       await closeList(own);
-      await openList(own, /^Due in the next 7 days 0 items/);
+      await openList(own, /^Due in (the next )?7 days 0 items/);
       boxes = await sheetOf(own);
       expect(boxes.top).toBeNull();
       await closeList(own);

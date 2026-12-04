@@ -197,7 +197,6 @@ export const dashboardTr: Words = {
   'projects.dashboard.ev.itemDone': '{item} bitti',
   'projects.dashboard.ev.itemReopened': '{item} yeniden açıldı',
   'projects.dashboard.ev.projectDateMoved': 'Son günü değişti',
-  'projects.dashboard.ev.stageDateMoved': '{stage} aşamasının tarihi değişti',
   'projects.dashboard.ev.itemDateMoved': '{item} işinin son günü değişti',
   'projects.dashboard.ev.noWork': 'İçinde iş kalmadı',
   'projects.dashboard.ev.daysLate': { other: 'Son günü olan {date} tarihinden {count} gün sonra' },

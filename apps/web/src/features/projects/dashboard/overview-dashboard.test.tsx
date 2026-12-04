@@ -1157,6 +1157,27 @@ describe('What changed, as recorded (D-375)', () => {
     );
     // A line written before the server kept the days still says whose date and who.
     expect(week.textContent).toContain('Back on track. Due date of IZM-3 Tadilat moved, by Alice');
+    view.unmount();
+
+    // The project's own date names no item; in Turkish the item's date reads as the language says it.
+    const turkish = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              moved({ fromDate: '2026-11-28', toDate: '2026-12-20' }),
+              moved({ projectId: id(2), subject: null, occurredAt: `${daysAgo(1)}T09:00:00.000Z` }),
+            ]),
+          ),
+      }),
+      'tr',
+    );
+    const hafta = part(turkish, '#w-week');
+    expect(hafta.textContent).toMatch(
+      /IZM-3 Tadilat işinin son günü değişti 28 Kas → 20 Ara, Alice değiştirdi/,
+    );
+    expect(hafta.textContent).toContain('Son günü değişti, Alice değiştirdi');
   });
 
   test('Show all opens every line with chips by kind; Escape closes it and gives the focus back', async () => {

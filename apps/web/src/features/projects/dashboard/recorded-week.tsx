@@ -168,7 +168,7 @@ const causeOf = (
 };
 
 /**
- * A moved date as the cause of a line: whose date (the project's, a stage's or an item's), from and to when the line keeps them
+ * A moved date as the cause of a line: whose date (the project's, or a stage's or task's), from and to when the line keeps them
  * (a day missing on one side is none), and who moved it.
  */
 const dateMovedCause = (
@@ -179,12 +179,11 @@ const dateMovedCause = (
   dateWord: (day: string) => string,
 ): Phrase => {
   const { event } = change;
+  // A stage is an item too, keyed and numbered, so one wording names either.
   const whose: Phrase =
     event.subject === null
       ? [t('projects.dashboard.ev.projectDateMoved')]
-      : event.subject.number === null
-        ? sentence(t('projects.dashboard.ev.stageDateMoved', { stage: slot(0) }), [item])
-        : sentence(t('projects.dashboard.ev.itemDateMoved', { item: slot(0) }), [item]);
+      : sentence(t('projects.dashboard.ev.itemDateMoved', { item: slot(0) }), [item]);
   const none = t('projects.dashboard.ev.noDate');
   const dates =
     event.fromDate === null && event.toDate === null

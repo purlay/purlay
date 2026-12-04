@@ -348,7 +348,7 @@ const Column = ({
           onCollapsed(false);
         }}
         className={cn(
-          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch max-phone:snap-start rounded-xl border-hairline border-table-divider bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover',
           over && 'bg-accent-soft',
         )}
       >
@@ -935,8 +935,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       aria-label={label}
       className={cn(
         // 20 between columns when comfortable (G1.density, spec v1.7 §8), 12 when compact: at 1440 four columns of 240 and three
-        // gaps of 16 ran past the toolbar's right edge (polish v5.2).
-        'relative flex min-h-board-min items-start overflow-x-auto pb-4 max-phone:-mr-4 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
+        // gaps of 16 ran past the toolbar's right edge (polish v5.2). The board clips sideways, so it gives a collapsed column's
+        // strip, a button at its edge, 2px of room for the ring on it, cancelled by a margin so nothing moves, and on a phone snaps
+        // the columns that far in (UX §7).
+        'relative -mx-0-5 -mt-0-5 flex min-h-board-min items-start overflow-x-auto px-0-5 pt-0-5 pb-4 max-phone:-mr-4 max-phone:scroll-pl-0-5 max-phone:snap-x max-phone:snap-mandatory max-phone:pr-4',
         density === 'compact' ? 'gap-3' : 'gap-5',
         drag !== null && 'cursor-grabbing select-none',
       )}

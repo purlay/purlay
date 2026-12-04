@@ -10,7 +10,7 @@ import { HealthPill } from '../parts/health-pill';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { useExport } from './export-dialog';
-import { changeCounts } from './changes';
+import { changeCounts, deliveredOf } from './changes';
 import { finishedSince, healthRing, isFiltered, kpis, narrowed, scoped } from './model';
 import { Changes, Figure, StartWith } from './portfolio';
 import { DueTimeline } from './charts';
@@ -38,7 +38,10 @@ const Summary = (): React.JSX.Element => {
         change.event.toHealth === health,
     ).length;
   const counts = changeCounts(week.changes);
-  const finishedLate = week.changes.filter((change) => change.lateDays !== null).length;
+  // Projects delivered by the rule the hero, This week and the exports count by (`deliveredOf`): one reopened since its finish
+  // is not, and one finished twice in the week is one.
+  const delivered = deliveredOf(week.changes, rows, filters.health);
+  const finishedLate = delivered.filter((project) => project.lateDays !== null).length;
   const overdue = list.reduce((total, { row }) => total + row.overdueItems, 0);
   return (
     <section data-d="wr-sum" aria-labelledby="wr-sum-title">
@@ -81,7 +84,7 @@ const Summary = (): React.JSX.Element => {
                   {t('projects.dashboard.ev.sum.better')}
                 </span>
                 <span>
-                  <b>{format.number(counts.fin)}</b>
+                  <b>{format.number(delivered.length)}</b>
                   {t('projects.dashboard.ev.sum.fin')}
                   {finishedLate === 0
                     ? null

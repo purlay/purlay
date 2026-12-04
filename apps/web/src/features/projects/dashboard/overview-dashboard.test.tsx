@@ -1438,6 +1438,38 @@ describe('the lists behind Finished, Done this month and Due in 7 days', () => {
     expect(legend(view, /this month 0 projects/)).toBeTruthy();
   });
 
+  test('the Weekly review’s summary counts projects delivered by the screen’s rule: one reopened since is not finished, one finished twice once (G1c)', async () => {
+    const view = await visit(
+      '/w/acme/projects?review=1',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                projectId: id(2),
+                kind: 'reopened',
+                fromHealth: 'done',
+                toHealth: 'late',
+                cause: 'item_reopened',
+              },
+              {
+                projectId: id(2),
+                occurredAt: `${daysAgo(1)}T09:00:00.000Z`,
+                kind: 'finished',
+                fromHealth: 'late',
+                toHealth: 'done',
+                cause: 'items_done',
+                toDate: daysAgo(3),
+              },
+            ]),
+          ),
+      }),
+    );
+    const summary = part(view, '[data-d="wr-sum"]');
+    expect(summary.textContent).toContain('0finished');
+    expect(summary.textContent).not.toMatch(/late,|\d+ late/);
+  });
+
   test('each figure and Done this month is named by the label it shows first, in English and Turkish (WCAG 2.5.3)', async () => {
     for (const locale of [undefined, 'tr'] as const) {
       const view = await visit('/w/acme/projects', serving(), locale);

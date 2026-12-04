@@ -60,9 +60,15 @@ import {
 } from './parts/work-menu';
 import { WorkPage, pageTitleClasses } from './parts/work-page';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
-import { Skeleton } from '../../ui/skeleton';
 import { WorkButton } from './parts/work-button';
-import { ProjectHead, ViewRow, useAssigneeIds, useProgress, type Toolbar } from './project-head';
+import {
+  ProjectCrumbs,
+  ProjectHead,
+  ViewRow,
+  useAssigneeIds,
+  useProgress,
+  type Toolbar,
+} from './project-head';
 import { projectSnapshotKey, rowChangesBetween, useProjectSnapshot } from './project-store';
 import {
   NO_PROJECT_ID,
@@ -182,12 +188,17 @@ const ProjectSkeleton = (): React.JSX.Element => {
   return <SkeletonRows label={t('projects.work.loading')} rows={8} />;
 };
 
-/** The head's place while there is no project to draw in it: its crumb, its title and its line, quiet, so nothing moves. */
-const HeadPlace = (): React.JSX.Element => (
-  <div aria-hidden="true" data-head-place="" className="flex flex-col gap-3 pt-1 pb-2">
-    <Skeleton className="w-1/4" />
-    <Skeleton className="h-6 w-1/2" />
-    <Skeleton className="w-1/3" />
+/**
+ * The head of a project that could not be read (addendum Q11): its crumb back to Projects, and the title's place left empty —
+ * no skeleton bars over an error, which would say something is still coming. The error and Retry are the view's.
+ */
+const FailedHead = (): React.JSX.Element => (
+  <div data-head-place="">
+    <ProjectCrumbs />
+    {/* The title's height, empty, so the view switch and the error stand where they will. */}
+    <div aria-hidden="true" className={cn(pageTitleClasses, 'invisible')}>
+      {'\u00a0'}
+    </div>
   </div>
 );
 
@@ -1060,7 +1071,7 @@ const WorkScreen = ({
     return (
       <WorkPage title={t('projects.title')}>
         <div data-screen="project" className="flex min-h-0 flex-1 flex-col">
-          <HeadPlace />
+          <FailedHead />
           <ViewRow onView={onView} toolbar={toolbar} />
           <WorkError
             className="mt-6"

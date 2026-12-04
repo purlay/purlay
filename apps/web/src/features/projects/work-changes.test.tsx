@@ -200,7 +200,12 @@ describe('a failure names its request (design §6.34)', () => {
     const world = await open({ over: { project: () => Promise.reject(failedWith('INTERNAL')) } });
     // The sidebar's header says it too, with its own Retry (left menu v1 §5): the view's is the one in the page.
     await within(world.main()).findByRole('button', { name: 'Retry' });
-    expect(world.main().querySelector('[data-head-place]')).not.toBeNull();
+    // The head keeps its crumb and leaves the title's place empty: no skeleton bars over an error (addendum Q11).
+    const head = world.main().querySelector('[data-head-place]');
+    expect(head).not.toBeNull();
+    expect(within(world.main()).getByRole('link', { name: 'Projects' })).toBeDefined();
+    expect(head?.querySelectorAll('.bg-surface-200')).toHaveLength(0);
+    expect(head?.textContent.trim()).toBe('Projects');
     expect(within(world.main()).getByRole('tab', { name: /List/ })).toBeDefined();
     expect(within(world.main()).getByRole('alert').textContent).toContain('Request ID 7f3a21c9');
     await leave(world);

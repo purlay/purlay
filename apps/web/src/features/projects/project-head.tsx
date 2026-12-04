@@ -168,6 +168,35 @@ export const useProgress = (
   }, [project, items]);
 };
 
+/** The head's crumbs: back to Projects, and where the project stands (Active or Archived) once it is read. */
+export const ProjectCrumbs = ({ trail }: { readonly trail?: string }): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  return (
+    <nav
+      aria-label={t('projects.title')}
+      // On a phone the crumb is a finger's 40 tall, drawn up into the page's empty top padding so the title moves 10, not 20
+      // (G0a audit B4).
+      className="mb-1-5 flex items-center gap-1-5 text-control font-normal text-ink-tertiary max-phone:-mt-2-5"
+    >
+      <Link
+        to="projectsOverview"
+        params={{ slug: workspace.slug }}
+        // 20 tall as words; the press it takes is 28 (polish v5.2: no target under 24), 40 on a phone.
+        className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:inline-flex max-phone:h-10 max-phone:items-center max-phone:after:inset-y-0"
+      >
+        {t('projects.title')}
+      </Link>
+      {trail === undefined ? null : (
+        <>
+          <WorkGlyph name="chevron-right" size="xs" />
+          <span>{trail}</span>
+        </>
+      )}
+    </nav>
+  );
+};
+
 /** Up to four faces of the people with items in the project, then how many more. */
 const People = ({
   ids,
@@ -240,29 +269,11 @@ export const ProjectHead = ({
   const progress = counts.total === 0 ? 0 : Math.round((counts.done / counts.total) * 100);
   return (
     <>
-      <nav
-        aria-label={t('projects.title')}
-        // On a phone the crumb is a finger's 40 tall, drawn up into the page's empty top padding so the title moves 10, not 20
-        // (G0a audit B4).
-        className="mb-1-5 flex items-center gap-1-5 text-control font-normal text-ink-tertiary max-phone:-mt-2-5"
-      >
-        <Link
-          to="projectsOverview"
-          params={{ slug: workspace.slug }}
-          // 20 tall as words; the press it takes is 28 (polish v5.2: no target under 24), 40 on a phone.
-          className="relative rounded-sm transition-colors duration-hover ease-standard after:absolute after:-inset-x-0-5 after:-inset-y-1 hover:text-ink max-phone:inline-flex max-phone:h-10 max-phone:items-center max-phone:after:inset-y-0"
-        >
-          {t('projects.title')}
-        </Link>
-        <WorkGlyph name="chevron-right" size="xs" />
-        <span>
-          {t(
-            project.archivedAt === null
-              ? 'projects.head.crumbActive'
-              : 'projects.head.crumbArchived',
-          )}
-        </span>
-      </nav>
+      <ProjectCrumbs
+        trail={t(
+          project.archivedAt === null ? 'projects.head.crumbActive' : 'projects.head.crumbArchived',
+        )}
+      />
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <h1 tabIndex={-1} className={pageTitleClasses}>

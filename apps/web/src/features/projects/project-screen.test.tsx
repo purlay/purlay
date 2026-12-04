@@ -1239,6 +1239,21 @@ describe('manual order (design §6.28)', () => {
     await leave(world);
   });
 
+  test('Alt+↓ with the focus on a control of the row (its box) moves the row too, and the page stays (addendum A5)', async () => {
+    const world = await open({ items: RANKED });
+    const box = within(rowOf(world, 'Kira sözleşmesi')).getByRole('checkbox');
+    act(() => {
+      box.focus();
+    });
+    const pressed = fireEvent.keyDown(box, { key: 'ArrowDown', altKey: true });
+    await settle();
+    expect(world.updated.at(-1)).toEqual({ itemId: id(3), request: { after: id(4) } });
+    // Kept from chat's own Alt+↓, which would have left Projects.
+    expect(pressed).toBe(false);
+    expect(world.here()).toContain('/projects/p/');
+    await leave(world);
+  });
+
   test('a reorder the server refuses moves back', async () => {
     const asked: unknown[] = [];
     const world = await open({

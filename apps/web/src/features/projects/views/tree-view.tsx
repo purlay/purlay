@@ -880,8 +880,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     if (drag.consumeClick()) event.stopPropagation();
                   }}
                   onKeyDown={(event) => {
+                    if (
+                      event.target instanceof Node &&
+                      event.currentTarget.contains(event.target) &&
+                      reorderByKey(event, item, work.rights.containers)
+                    )
+                      return;
                     if (event.target !== event.currentTarget) return;
-                    if (reorderByKey(event, item, work.rights.containers)) return;
                     // Enter on a stage's heading opens the stage in the panel, as on any item's row.
                     if (event.key !== 'Enter') return;
                     event.preventDefault();
@@ -944,8 +949,15 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                     event.currentTarget.focus();
                     return;
                   }
+                  // Alt+↑ / Alt+↓ are the row's from any control of it (its box, a button), never from a menu it opened, which is
+                  // drawn elsewhere in the page: chat's same chord must not take the page away (addendum A5).
+                  if (
+                    event.target instanceof Node &&
+                    event.currentTarget.contains(event.target) &&
+                    reorderByKey(event, rowNow(item), true)
+                  )
+                    return;
                   if (event.target !== event.currentTarget) return;
-                  if (reorderByKey(event, rowNow(item), true)) return;
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     actions.open(item.id);

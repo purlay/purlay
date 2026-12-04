@@ -165,7 +165,7 @@ describe('the platform', () => {
     );
     const group = getByRole('region', { name: en['shortcuts.group.projects'] });
     const rows = [...group.querySelectorAll('li')].map((row) => [
-      row.firstElementChild?.textContent,
+      row.querySelector('[data-shortcut-label]')?.textContent,
       capsIn(row),
     ]);
     expect(rows).toEqual([
@@ -183,5 +183,18 @@ describe('the platform', () => {
       [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
       [en['shortcuts.projects.close'], ['Esc']],
     ]);
+  });
+
+  test('Alt+↑ / Alt+↓ say where each does what, a List row’s and chat’s (addendum A5)', async () => {
+    const { getByText } = await renderApp(
+      <ShortcutsDialog
+        open
+        mac={false}
+        modules={['chat', 'projects']}
+        onOpenChange={() => undefined}
+      />,
+    );
+    expect(getByText(en['shortcuts.projects.reorderScope'])).toBeDefined();
+    expect(getByText(en['shortcuts.channelsScope'])).toBeDefined();
   });
 });

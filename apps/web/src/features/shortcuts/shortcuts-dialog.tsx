@@ -27,6 +27,8 @@ export interface ShortcutsDialogProps {
 
 interface Row {
   readonly label: PlainKey;
+  /** Where the keys do this, under the label, where the same keys do something else elsewhere. */
+  readonly scope?: PlainKey;
   /** Alternatives; each is the keys pressed together, in order. */
   readonly keys: (k: KeyLabels) => readonly (readonly string[])[];
 }
@@ -95,7 +97,14 @@ export const ShortcutList = ({
             {group.rows.map((row) => (
               // A row is a cap's height and a line's; a long label wraps beside its keys, which never do.
               <li key={row.label} className="flex min-h-6 items-center justify-between gap-4">
-                <span className="text-body text-ink">{t(row.label)}</span>
+                <span className="flex flex-col">
+                  <span data-shortcut-label="" className="text-body text-ink">
+                    {t(row.label)}
+                  </span>
+                  {row.scope === undefined ? null : (
+                    <span className="text-caption text-ink-muted">{t(row.scope)}</span>
+                  )}
+                </span>
                 <span className="flex shrink-0 items-center gap-2">
                   {row.keys(labels).map((sequence, at) => (
                     <Fragment key={sequence.join('+')}>

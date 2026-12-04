@@ -4048,6 +4048,8 @@ export const en = {
   'shortcuts.or': 'or',
 
   // ── The setup wizard (D-179 §4, UX §11) ─────────────────────────────────
+  'shortcuts.channelsScope': 'When no List row has focus',
+  'shortcuts.projects.reorderScope': 'On a focused List row',
   'shortcuts.group.projects': 'Projects',
   'shortcuts.projects.walk': 'Move between the List’s rows or the Board’s cards',
   'shortcuts.projects.branch': 'Close or open a branch of the List, or go to its parent',

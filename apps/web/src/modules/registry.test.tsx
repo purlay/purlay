@@ -132,7 +132,9 @@ describe('where a module’s pages and keys sit', () => {
     const view = await renderApp(<ShortcutList mac={false} modules={allIds} />);
     const groups = [...view.container.querySelectorAll('section')].map((section) => ({
       title: section.querySelector('h3')?.textContent,
-      rows: [...section.querySelectorAll('li')].map((row) => row.firstElementChild?.textContent),
+      rows: [...section.querySelectorAll('li')].map(
+        (row) => row.querySelector('[data-shortcut-label]')?.textContent,
+      ),
     }));
     for (const module of MODULES) {
       for (const row of module.shortcuts as readonly ModuleShortcut[]) {

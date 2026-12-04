@@ -62,6 +62,8 @@ export const chat = defineModule({
         [k.alt, '↓'],
       ],
       'shortcuts.close',
+      // On a focused List row of Projects the same keys move the row (addendum A5).
+      'shortcuts.channelsScope',
     ),
     shortcut(
       'shortcuts.group.navigation',

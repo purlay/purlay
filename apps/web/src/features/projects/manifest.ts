@@ -116,10 +116,17 @@ export const projects = defineModule({
     shortcut('shortcuts.group.projects', 'shortcuts.projects.due', () => [['D']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.newItem', () => [['C']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.step', () => [['J'], ['K']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.reorder', (k) => [
-      [k.alt, '↑'],
-      [k.alt, '↓'],
-    ]),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.reorder',
+      (k) => [
+        [k.alt, '↑'],
+        [k.alt, '↓'],
+      ],
+      undefined,
+      // Chat's next unread conversation everywhere else (addendum A5).
+      'shortcuts.projects.reorderScope',
+    ),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.close', (k) => [[k.escape]]),
   ],
   settings: [],

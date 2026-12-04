@@ -72,15 +72,22 @@ describe('one item menu', () => {
     const board = await open({ path: '?view=board' });
     await person().click(board.view.getByRole('button', { name: /^More for IZM-6/ }));
     const card = await entries(board);
-    // The card keeps its statuses after the shared entries: how touch moves it.
-    expect(card.slice(0, SHARED.length + 1)).toEqual(['Open', ...SHARED]);
-    expect(card.slice(SHARED.length + 1)).toEqual(['To do', 'In progress', 'Done']);
+    // The card keeps its statuses after the shared entries (how touch moves it), and Delete stays last (r3 S5).
+    expect(card).toEqual([
+      'Open',
+      ...SHARED.slice(0, -1),
+      'To do',
+      'In progress',
+      'Done',
+      'Delete',
+    ]);
     await leave(board);
 
     const panel = await open({ path: `?item=${id(6)}` });
     await person().click(within(panelOf(panel)).getByRole('button', { name: 'More' }));
     const inPanel = await entries(panel);
-    expect(inPanel.slice(0, SHARED.length)).toEqual(SHARED);
+    expect(inPanel.slice(0, SHARED.length - 1)).toEqual(SHARED.slice(0, -1));
+    expect(inPanel.at(-1)).toBe('Delete');
     await leave(panel);
   });
 

@@ -13,7 +13,7 @@
  *   allow, in the plan's order with No stage first; in a project without stages it is Move under…, over every place allowed.
  *   The places are worked out only while the picker is open: a List of 5 000 rows pays nothing for it.
  * - What a place adds of its own goes after the shared entries (`children`): the card's statuses, how touch moves a card; the
- *   panel's Move under… and Move to project….
+ *   panel's Move under… and Move to project…. Delete comes after them, last in every menu.
  */
 import { createContext, use, useMemo, useRef, useState } from 'react';
 import { currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
@@ -300,7 +300,9 @@ export const ItemMenu = ({
                 actions={actions}
               />
             )}
-            {/* What the server would refuse is not offered: another's item to a member (`useCanDelete`). */}
+            {children}
+            {/* Last wherever the menu is, the one entry that cannot be taken back (r3 S5); not offered where the server would
+                refuse it: another's item to a member (`useCanDelete`). */}
             {onDelete === undefined || !edit || !governs || !canDelete(item) ? null : (
               <>
                 <WorkMenuSeparator />
@@ -309,7 +311,6 @@ export const ItemMenu = ({
                 </WorkMenuItem>
               </>
             )}
-            {children}
           </AfterClose>
         </WorkMenu>
       }

@@ -39,6 +39,7 @@ import { useNewItem } from './new-item';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkIconButton } from './parts/work-button';
 import { useWorkspace } from '../shell/workspace';
+import { useWorkspaceDays } from './workspace-days';
 
 /**
  * New item at the column's head, beside the workspace's name (design §6.34; tooltip "New item  C"): on a project's screen it opens
@@ -96,7 +97,9 @@ const STATUS_TONE: Readonly<Record<Health, NavHeaderStatus['tone']>> = {
 };
 
 const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
-  const { t, locale, format } = useI18n();
+  const { t, locale } = useI18n();
+  // A finish is dated on the workspace's day, as every other surface dates it (D-375).
+  const { dayOf } = useWorkspaceDays();
   const canEdit = useCanEditProjects();
   const overview = useProjectOverview();
   const failure = useOverviewFailure();
@@ -233,7 +236,7 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
         else if (shape === 'empty') meta = t('projects.health.empty');
         else if (row?.health === 'done' && row.finishedAt !== null)
           meta = t('nav.projects.doneOn', {
-            date: shortDay(locale, format.isoDay(row.finishedAt)),
+            date: shortDay(locale, dayOf(row.finishedAt)),
           });
         else if (!late && detail.dueOn !== null)
           meta = t('nav.projects.due', { date: shortDay(locale, detail.dueOn) });
@@ -306,7 +309,7 @@ const ProjectsNavSource: NavSource = ({ place, open, switching, onData }) => {
     canEdit,
     collator,
     t,
-    format,
+    dayOf,
     locale,
   ]);
 

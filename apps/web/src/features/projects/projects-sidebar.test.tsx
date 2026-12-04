@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type { MeResponse, Project, ProjectOverview } from '@purlay/types';
+import type { MeResponse, Project, ProjectDetail, ProjectOverview } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
@@ -612,5 +612,40 @@ describe('the Overview', () => {
     );
     expect(days).toHaveLength(1);
     expect(days[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('the open project’s header', () => {
+  test('dates a finish on the workspace’s day, not the viewer’s', async () => {
+    // 21:30 UTC on Sep 9 is 00:30 on Sep 10 in Istanbul; the viewer's own zone is UTC (`renderApp`).
+    const done = { ...aRow(4, 'Iğdır deposu', 'done'), finishedAt: '2026-09-09T21:30:00.000Z' };
+    const detail: ProjectDetail = {
+      ...anArchived(0, 'Iğdır deposu'),
+      id: done.projectId,
+      archivedAt: null,
+      types: [],
+      statuses: [],
+      itemCounts: { total: 2, open: 0, done: 2, finishedAt: done.finishedAt },
+    };
+    const session = aSession();
+    const view = await visit(
+      `/w/acme/projects/p/${done.projectId}`,
+      aSignedInApi({
+        me: () =>
+          Promise.resolve({
+            ...session,
+            modules: ['chat', 'projects'],
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              timeZone: 'Europe/Istanbul',
+            })),
+          }),
+        projectOverview: () => Promise.resolve({ ...OVERVIEW, rows: [done] }),
+        project: () => Promise.resolve(detail),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+      }),
+    );
+    expect(view.getByText('Done Sep 10')).toBeTruthy();
+    expect(view.queryByText('Done Sep 9')).toBeNull();
   });
 });

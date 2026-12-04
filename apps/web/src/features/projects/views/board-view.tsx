@@ -12,7 +12,7 @@ import { itemKeyOf, itemOrder } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { layoutMotion, playFlip } from '../../../ui/flip';
+import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { useWorkToast, requestDetail } from '../parts/work-toast';
@@ -46,6 +46,7 @@ import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 import { lookOf, useRowHeight } from './row-parts';
+import { useCollapsedColumns } from './collapsed-columns';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -295,6 +296,11 @@ interface ColumnProps {
   readonly body: (element: HTMLElement | null) => void;
   readonly renderCard: (card: SnapshotItem, fixed: boolean) => React.ReactNode;
   readonly handle: (element: WindowedRowsHandle | null) => void;
+  /** Folded to a strip of its name and count (addendum Q5). */
+  readonly collapsed: boolean;
+  readonly onCollapsed: (collapsed: boolean) => void;
+  /** The column's outer element, a section or its strip: what slides when a column folds, and what takes the focus. */
+  readonly element: (element: HTMLElement | null) => void;
 }
 
 const Column = ({
@@ -305,6 +311,9 @@ const Column = ({
   body,
   renderCard,
   handle,
+  collapsed,
+  onCollapsed,
+  element,
 }: ColumnProps): React.JSX.Element => {
   const { t, format } = useI18n();
   const compact = useDensity() === 'compact';
@@ -315,9 +324,42 @@ const Column = ({
   // Add item here was chosen: the field opens once the menu has gone, in place of the menu's return of focus to its button,
   // which at the end of the menu's exit motion took the focus from the new field, and its leaving empty closed it (r3 M1).
   const addNext = useRef(false);
+  // Collapse column was chosen: the column folds once the menu has gone, as Add item here opens its field then.
+  const collapseNext = useRef(false);
   const look = lookOf(work, status.id);
   const label = t('projects.board.column', { status: status.name, count: cards.length });
   const over = drag !== null && drag.over === status.id && drag.from !== status.id;
+  if (collapsed) {
+    return (
+      // A 44px strip, the status's pill on its side and the count under it; a click or Enter opens the column again. A card
+      // dropped on it moves to its status, as on the column. Its ring is drawn inside it: the board's scroller clips its edges.
+      <button
+        type="button"
+        ref={(strip) => {
+          element(strip);
+          body(strip);
+        }}
+        data-board-column={status.id}
+        data-board-strip=""
+        aria-label={t('projects.board.expandColumn', { status: status.name, count: cards.length })}
+        onClick={() => {
+          onCollapsed(false);
+        }}
+        className={cn(
+          'flex w-11 shrink-0 cursor-pointer flex-col items-center gap-2-5 self-stretch rounded-xl border-hairline border-table-border bg-surface-raised-2 py-3 text-ink-secondary transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus',
+          over && 'bg-accent-soft',
+        )}
+      >
+        <span className={pillLook(look.hue, 'side')}>
+          <StatusGlyph shape={look.shape} />
+          {status.name}
+        </span>
+        <span className="text-fine-loose font-semibold text-ink-tertiary tabular-nums">
+          {format.number(cards.length)}
+        </span>
+      </button>
+    );
+  }
   const windowed = cards.length >= WINDOW_ALL_BELOW;
   const placeholder =
     over && !windowed ? (
@@ -330,6 +372,7 @@ const Column = ({
     ) : null;
   return (
     <section
+      ref={element}
       aria-label={label}
       data-board-column={status.id}
       className="flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col rounded-xl max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start"
@@ -354,11 +397,17 @@ const Column = ({
                 setAdding(true);
               }}
             />
-            {/* The column's menu (design §6.34): Add item here; Collapse column waits for its drawing (owner question Q5). */}
+            {/* The column's menu (design §6.34, addendum Q5): Add item here, Collapse column. */}
             <WorkMenu
               align="end"
               label={t('projects.board.columnMenu', { status: status.name })}
               onCloseAutoFocus={(event) => {
+                if (collapseNext.current) {
+                  collapseNext.current = false;
+                  event.preventDefault();
+                  onCollapsed(true);
+                  return;
+                }
                 if (!addNext.current) return;
                 addNext.current = false;
                 event.preventDefault();
@@ -368,6 +417,7 @@ const Column = ({
                 <WorkIconButton
                   glyph="more"
                   size="sm"
+                  data-column-menu=""
                   label={t('projects.board.columnMenu', { status: status.name })}
                 />
               }
@@ -379,6 +429,14 @@ const Column = ({
                 }}
               >
                 {t('projects.board.addHere')}
+              </WorkMenuItem>
+              <WorkMenuItem
+                glyph="chevron-left"
+                onSelect={() => {
+                  collapseNext.current = true;
+                }}
+              >
+                {t('projects.board.collapse')}
               </WorkMenuItem>
             </WorkMenu>
           </>
@@ -469,6 +527,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const density = useDensity();
   const facts = useFacts(work);
   const statuses = work.project.statuses;
+  const { collapsed, setCollapsed } = useCollapsedColumns(user.id, work.project.id);
+  // The columns whose cards are drawn: what the arrows, J and K and the first tab stop walk; a collapsed one is passed by.
+  const open = useMemo(
+    () => statuses.filter((status) => !collapsed.has(status.id)),
+    [statuses, collapsed],
+  );
   const columns = useMemo(() => {
     const by = new Map<string, SnapshotItem[]>(statuses.map((status) => [status.id, []]));
     for (const item of work.items) {
@@ -483,6 +547,28 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   }, [work.items, work.project, statuses, view.sort, collator]);
 
   const cards = useRef(new Map<string, HTMLElement>());
+  // Each column's outer element by status, a section or its strip: measured before a fold, the others slide into the space.
+  const columnElements = useRef(new Map<string, HTMLElement>());
+  const folding = useRef<{ readonly boxes: Boxes; readonly statusId: string } | null>(null);
+  const fold = (statusId: string, to: boolean): void => {
+    folding.current = { boxes: captureBoxes(columnElements.current.values()), statusId };
+    setCollapsed(statusId, to);
+  };
+  useLayoutEffect(() => {
+    const done = folding.current;
+    if (done === null) return;
+    folding.current = null;
+    playFlip(
+      new Map([...done.boxes].filter(([element]) => element.isConnected)),
+      layoutMotion(reduced),
+    );
+    // The focus goes to what now stands for the column: its strip, or the menu that folds it again.
+    const column = columnElements.current.get(done.statusId);
+    const target = column?.matches('[data-board-strip]')
+      ? column
+      : column?.querySelector<HTMLElement>('[data-column-menu]');
+    target?.focus();
+  });
   const bodies = useRef(new Map<string, HTMLElement>());
   const handles = useRef(new Map<string, WindowedRowsHandle>());
   const [focused, setFocused] = useState<string | null>(null);
@@ -556,7 +642,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     if (actions.stepItem !== undefined) {
       // J and K in the panel: the next or the previous card, down a column and on into the next.
       actions.stepItem.current = (itemId, by): string | null => {
-        const order = statuses.flatMap((status) => columns.get(status.id) ?? []);
+        const order = open.flatMap((status) => columns.get(status.id) ?? []);
         const at = order.findIndex((card) => card.id === itemId);
         return at === -1 ? null : (order[at + by]?.id ?? null);
       };
@@ -564,6 +650,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     actions.focusItem.current = (itemId): void => {
       const item = work.items.find((each) => each.id === itemId);
       if (item === undefined) return;
+      if (collapsed.has(item.statusId)) {
+        // Its column is folded: the strip stands for the card.
+        columnElements.current.get(item.statusId)?.focus();
+        return;
+      }
       const column = columns.get(item.statusId) ?? [];
       if (column.length >= WINDOW_ALL_BELOW) {
         handles.current.get(item.statusId)?.focusRow(column.indexOf(item));
@@ -580,6 +671,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   useLayoutEffect(() => {
     const moved = following.current;
     if (moved === null) return;
+    if (collapsed.has(moved.statusId)) {
+      // Into a folded column: the card is not drawn there, so the focus stays with the strip that stands for it.
+      following.current = null;
+      columnElements.current.get(moved.statusId)?.focus();
+      return;
+    }
     const drawn = columns.get(moved.statusId)?.some((card) => card.id === moved.itemId) ?? false;
     if (!drawn) return;
     following.current = null;
@@ -587,7 +684,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   });
 
   // The roving tab stop: the focused card, or the first card of the board.
-  const firstCard = statuses
+  const firstCard = open
     .map((status) => columns.get(status.id)?.[0])
     .find((card) => card !== undefined);
   const tabStop =
@@ -596,7 +693,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       : (firstCard?.id ?? null);
 
   const focusAt = (statusIndex: number, index: number): void => {
-    const status = statuses[statusIndex];
+    const status = open[statusIndex];
     if (status === undefined) return;
     const column = columns.get(status.id) ?? [];
     const card = column[Math.min(index, column.length - 1)];
@@ -615,7 +712,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   const onKey = (event: React.KeyboardEvent<HTMLElement>, item: SnapshotItem): void => {
     if (event.target !== event.currentTarget) return;
-    const statusIndex = statuses.findIndex((status) => status.id === item.statusId);
+    const statusIndex = open.findIndex((status) => status.id === item.statusId);
     const index = (columns.get(item.statusId) ?? []).indexOf(item);
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -846,6 +943,14 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             else handles.current.set(status.id, element);
           }}
           renderCard={renderCard}
+          collapsed={collapsed.has(status.id)}
+          onCollapsed={(to) => {
+            fold(status.id, to);
+          }}
+          element={(element) => {
+            if (element === null) columnElements.current.delete(status.id);
+            else columnElements.current.set(status.id, element);
+          }}
         />
       ))}
       {drag !== null && lifted !== undefined ? (

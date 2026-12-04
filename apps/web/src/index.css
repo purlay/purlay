@@ -302,6 +302,13 @@
   stroke-width: var(--stroke-tick);
 }
 
+/* Words turned on their side, read bottom to top: a collapsed Board column's status pill (addendum Q5). */
+@utility text-sideways {
+  writing-mode: vertical-rl;
+  /* Turned half round (both axes flipped), so the words read bottom to top. */
+  transform: scale(-1);
+}
+
 /* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
 @utility mark-hidden {
   opacity: 0;

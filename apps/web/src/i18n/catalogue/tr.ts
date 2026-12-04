@@ -2485,6 +2485,11 @@ export const tr = {
   'projects.board.cardMenu': '{key} için diğer işlemler',
   'projects.board.columnMenu': '{status} sütunu için diğer işlemler',
   'projects.board.addHere': 'Buraya iş ekle',
+  'projects.board.collapse': 'Sütunu daralt',
+  'projects.board.expandColumn': {
+    one: '{status}, {count} iş. Sütunu aç',
+    other: '{status}, {count} iş. Sütunu aç',
+  },
   'projects.board.moveTo': 'Şuraya taşı',
   'projects.board.subDone': { other: '{count} alt işin {done} tanesi bitti' },
   'projects.board.comments': { other: '{count} yorum' },

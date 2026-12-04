@@ -387,3 +387,67 @@ describe('the board', () => {
     expect(field.value).toBe('Teklif');
   });
 });
+
+describe('a collapsed column (addendum Q5)', () => {
+  const strip = (view: Awaited<ReturnType<typeof renderApp>>, name: RegExp): HTMLElement =>
+    view.getByRole('button', { name });
+
+  test('Collapse column folds it to a strip of its name and count, kept for this person and project; the strip opens it again', async () => {
+    localStorage.clear();
+    const { view } = await draw();
+    const done = columns(view)[2];
+    if (done === undefined) throw new Error('no column');
+    await person().click(within(done).getByRole('button', { name: 'More for Done' }));
+    expect((await view.findAllByRole('menuitem')).map((each) => each.textContent)).toEqual([
+      'Add item here',
+      'Collapse column',
+    ]);
+    await person().click(view.getByRole('menuitem', { name: 'Collapse column' }));
+    await settle();
+    const folded = strip(view, /^Done, 1 item\. Expand column$/);
+    expect(folded.textContent).toBe('Done1');
+    // Its cards are not drawn; the focus is on the strip that stands for it.
+    expect(view.queryByRole('listitem', { name: /^IZM-15 / })).toBeNull();
+    expect(document.activeElement === folded).toBe(true);
+    view.unmount();
+    // Kept on this device for this person and this project.
+    const again = await draw();
+    expect(strip(again.view, /^Done, 1 item\. Expand column$/)).toBeDefined();
+    await person().click(strip(again.view, /^Done, 1 item\. Expand column$/));
+    await settle();
+    expect(card(again.view, 'IZM-15')).toBeDefined();
+    expect(
+      document.activeElement === again.view.getByRole('button', { name: 'More for Done' }),
+    ).toBe(true);
+    again.view.unmount();
+    const another = await draw({ project: { ...PROJECT, id: id(701) } });
+    expect(another.view.queryByRole('button', { name: /Expand column/ })).toBeNull();
+    another.view.unmount();
+    localStorage.clear();
+  });
+
+  test('the arrows walk past a collapsed column, and a card moved into one leaves the focus on its strip', async () => {
+    localStorage.clear();
+    const { view, changes } = await draw();
+    const doing = columns(view)[1];
+    if (doing === undefined) throw new Error('no column');
+    await person().click(within(doing).getByRole('button', { name: 'More for In progress' }));
+    await person().click(await view.findByRole('menuitem', { name: 'Collapse column' }));
+    await settle();
+    act(() => {
+      card(view, 'IZM-14').focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    expect(document.activeElement === card(view, 'IZM-15')).toBe(true);
+    await person().keyboard('{ArrowLeft}');
+    expect(document.activeElement === card(view, 'IZM-14')).toBe(true);
+    await person().keyboard('2');
+    expect(changes).toEqual([{ status: DOING }]);
+    await settle();
+    expect(document.activeElement === strip(view, /^In progress, 1 item\. Expand column$/)).toBe(
+      true,
+    );
+    view.unmount();
+    localStorage.clear();
+  });
+});

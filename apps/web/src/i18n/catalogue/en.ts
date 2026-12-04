@@ -2526,6 +2526,11 @@ export const en = {
   'projects.board.cardMenu': 'More for {key}',
   'projects.board.columnMenu': 'More for {status}',
   'projects.board.addHere': 'Add item here',
+  'projects.board.collapse': 'Collapse column',
+  'projects.board.expandColumn': {
+    one: '{status}, {count} item. Expand column',
+    other: '{status}, {count} items. Expand column',
+  },
   'projects.board.moveTo': 'Move to',
   'projects.board.subDone': {
     one: '{done} of {count} sub-item done',

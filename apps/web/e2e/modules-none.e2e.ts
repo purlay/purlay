@@ -95,7 +95,12 @@ test.describe('a server with no module', () => {
     await expect(
       sidebar.getByRole('link', { name: /^(unread )?(api|deploys|incidents)/ }),
     ).toHaveCount(0);
-    await expect(rail.getByRole('link', { name: 'Settings' })).toBeVisible();
+    // The shell's own door to Settings stands with no module: the person at the rail's foot, whose menu holds it (the rail
+    // has no gear of its own since the approved left menu, UX.md §2), and it opens the page.
+    await expectNoAxe();
+    await rail.getByRole('button', { name: /^Account: / }).click();
+    await page.getByRole('menuitem', { name: /^Settings/ }).click();
+    await expect(main.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
     await expectNoAxe();
 
     // The address of a screen of chat.

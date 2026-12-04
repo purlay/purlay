@@ -581,7 +581,12 @@ const fullPortfolio = (
     fromHealth: 'on_track',
     toHealth: 'at_risk',
     cause: 'stage_window',
-    subject: { id: projectOf(at).replace('7300', '7400'), number: 4, title: 'Veri taşıma' },
+    subject: {
+      id: projectOf(at).replace('7300', '7400'),
+      deleted: false,
+      number: 4,
+      title: 'Veri taşıma',
+    },
     fromDate: null,
     toDate: null,
     actorId: null,

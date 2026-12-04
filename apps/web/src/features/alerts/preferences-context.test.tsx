@@ -187,4 +187,67 @@ describe('personal alert controls', () => {
     expect(view.getByText('ready')).toBeTruthy();
     view.unmount();
   });
+  test('the press that turns the sound off still readies the tab, as any other press does', async () => {
+    const storage = memoryStorage();
+    storage.setItem('purlay.person', 'alice');
+    let unlocks = 0;
+    const view = await renderApp(
+      <ChimeContext.Provider
+        value={{
+          unlock: () => {
+            unlocks += 1;
+            return Promise.resolve(true);
+          },
+          play: () => true,
+          stop: () => undefined,
+          dispose: () => undefined,
+        }}
+      >
+        <AlertPreferencesProvider userId="alice">
+          <Controls />
+        </AlertPreferencesProvider>
+      </ChimeContext.Provider>,
+      { storage },
+    );
+    // A real press: its pointerdown asks for the sound, and its click, before the next frame, turns the sound off.
+    await person().click(view.getByRole('button', { name: 'Mute' }));
+    expect(view.getByText('Sound off')).toBeTruthy();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(unlocks).toBe(1);
+    expect(view.getByText('ready')).toBeTruthy();
+    view.unmount();
+  });
+  test('a press whose unlock is still waiting when the provider goes writes nothing after it', async () => {
+    const storage = memoryStorage();
+    storage.setItem('purlay.person', 'alice');
+    let unlocks = 0;
+    const view = await renderApp(
+      <ChimeContext.Provider
+        value={{
+          unlock: () => {
+            unlocks += 1;
+            return Promise.resolve(true);
+          },
+          play: () => true,
+          stop: () => undefined,
+          dispose: () => undefined,
+        }}
+      >
+        <AlertPreferencesProvider userId="alice">
+          <Controls />
+        </AlertPreferencesProvider>
+      </ChimeContext.Provider>,
+      { storage },
+    );
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown'));
+    });
+    view.unmount();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(unlocks).toBe(0);
+  });
 });

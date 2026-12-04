@@ -239,6 +239,13 @@ export const WeeklyReview = ({ range }: { readonly range: DueRange }): React.JSX
                       setNote(row.projectId, event.target.value);
                     }}
                   />
+                  {/* Paper cannot scroll a field: the note is printed whole from this copy, which only print shows; the
+                      field above is what a screen reader reads (r5 PM 4). */}
+                  {(notes[row.projectId] ?? '').trim() === '' ? null : (
+                    <p data-d="wr-note-print" aria-hidden="true">
+                      {notes[row.projectId]}
+                    </p>
+                  )}
                   {/* Notes are kept in this browser until they have a place on the server: said, so nobody expects to
                       find them on another device or see a colleague's. */}
                   <p data-d="wr-where" id={`note-where-${row.projectId}`}>

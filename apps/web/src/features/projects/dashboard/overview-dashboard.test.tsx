@@ -1059,6 +1059,28 @@ describe('the words stay true under a filter and through the screen', () => {
     );
   });
 
+  test('on paper a meeting note is printed whole as text, and an empty one prints no box (r5 PM 4)', async () => {
+    const review = await visit('/w/acme/projects?review=1');
+    const notes = [
+      ...review.container.querySelectorAll<HTMLTextAreaElement>('[data-d~="wr-side"] textarea'),
+    ];
+    expect(notes.length).toBeGreaterThan(0);
+    // Nothing typed: no copy to print, so the stylesheet hides the empty box and its label on paper.
+    expect(review.container.querySelector('[data-d~="wr-note-print"]')).toBeNull();
+    const first = notes[0];
+    if (first === undefined) throw new Error('no note');
+    await person().type(first, 'Karar: Cuma’ya kadar tedarikçi.{Enter}İkinci satır daha.');
+    const long = 'Karar: Cuma’ya kadar tedarikçi.\nİkinci satır daha.';
+    const printed = [...review.container.querySelectorAll('[data-d~="wr-note-print"]')];
+    expect(printed).toHaveLength(1);
+    expect(printed[0]?.textContent).toBe(long);
+    // A screen reader reads the field; the paper copy is not said twice.
+    expect(printed[0]?.getAttribute('aria-hidden')).toBe('true');
+    // The note is kept on this device: the next test starts without it.
+    for (const key of Object.keys(localStorage))
+      if (key.endsWith('.notes')) localStorage.removeItem(key);
+  });
+
   test('the Weekly review’s Export starts with the meeting’s columns and is titled the review; the Overview’s is not', async () => {
     const review = await visit('/w/acme/projects?review=1');
     fireEvent.click(enabledButton(review, 'Export'));

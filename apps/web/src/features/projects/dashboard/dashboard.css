@@ -2437,12 +2437,25 @@
   & [data-d~='sb-review'] {
     background: var(--dash-st-review);
   }
+  & [data-d~='wr-note-print'] {
+    display: none;
+  }
+  /* On paper a field cannot scroll: the note is printed whole from its copy, and an empty one prints no box and no label. */
   @media print {
     & [data-d~='wr-side'] textarea {
-      min-height: var(--space-12);
+      display: none;
     }
-    & [data-d~='wr-side'] textarea::placeholder {
-      color: transparent;
+    & [data-d~='wr-note-print'] {
+      display: block;
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: var(--ink);
+      font-size: var(--text-control-size);
+      line-height: var(--space-4-5);
+    }
+    & [data-d~='wr-side']:not(:has([data-d~='wr-note-print'])) label {
+      display: none;
     }
   }
 

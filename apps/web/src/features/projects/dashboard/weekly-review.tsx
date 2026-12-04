@@ -85,7 +85,7 @@ const Summary = (): React.JSX.Element => {
                 </span>
                 <span>
                   <b>{format.number(delivered.length)}</b>
-                  {t('projects.dashboard.review.projectsFin', { count: delivered.length })}
+                  {t('projects.dashboard.review.projectsFin')}
                   {finishedLate === 0
                     ? null
                     : `, ${t('projects.dashboard.review.finLate', { count: finishedLate })}`}

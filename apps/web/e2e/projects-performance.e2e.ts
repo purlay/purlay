@@ -656,3 +656,66 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
     });
   }
 });
+
+test.describe('the New item split on a project of 5 000 items (buttons v1 §9)', () => {
+  // The press, the menu's opening and closing and the glyph's morph are motion: measured with it.
+  test.use({ reducedMotion: 'no-preference' });
+
+  test.beforeEach(({ page }, info) => {
+    test.skip(
+      onEngine(info, 'webkit', 'firefox'),
+      'the CPU is slowed through a CDP session, which only Chromium has',
+    );
+    test.skip(isNarrow(page), 'the budgets do not depend on the width; measured at the wide one');
+  });
+
+  for (const profile of PROFILES) {
+    test(`at ${String(profile.cpu)}× CPU: New item pressed, its menu opened, a kind chosen and the default changed, ten times`, async ({
+      newcomer,
+      world,
+    }, info) => {
+      test.setTimeout(300_000);
+      const { page, slug, projectId } = await aLargeWorld(newcomer, world.database);
+      const cdp = await page.context().newCDPSession(page);
+      await slowed(cdp, profile.cpu);
+      await page.goto(`/w/${slug}/projects/p/${projectId}`);
+      const main = page.getByRole('main');
+      await expect(main.locator('[data-stage-row], [data-item-row]').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+      const refresh = await refreshInterval(page);
+      const split = main.getByRole('group', { name: 'New item' });
+      const addRow = main.getByPlaceholder('Add an item and press Enter');
+      // The add row's first opening on this List is one long task of its own (about 100 ms at 1x, measured the same with the
+      // menu taken out): the List's, not the button's, and outside what this measures. It is opened once before.
+      await split.getByRole('button', { name: 'New item' }).click();
+      await expect(addRow).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(addRow).toBeHidden();
+      const pressed = await framesWhile(page, async () => {
+        for (let turn = 0; turn < 10; turn++) {
+          await split.getByRole('button', { name: 'New item' }).click();
+          await expect(addRow).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(addRow).toBeHidden();
+          await split.getByRole('button', { name: 'Other kinds of item' }).click();
+          await expect(page.getByRole('menu')).toBeVisible();
+          // Stage and Task in turn: the default changes every time, so the glyph morphs every time.
+          await page.keyboard.press(turn % 2 === 0 ? '1' : '2');
+          await expect(addRow).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(addRow).toBeHidden();
+        }
+      });
+      const numbers = {
+        items: ITEMS,
+        cpuSlowdown: profile.cpu,
+        refreshIntervalMs: refresh,
+        split: framesOf(pressed.frames, pressed.long),
+      };
+      say(`projects-buttons-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      framesUnderTheLine(numbers.split, profile, 'New item split');
+    });
+  }
+});

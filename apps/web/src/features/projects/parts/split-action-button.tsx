@@ -55,16 +55,16 @@ export const SplitActionButton = ({
   const [open, setOpen] = useState(false);
   const main = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLButtonElement>(null);
-  // Whether the menu closed on a choice: what the choice ran then has the focus (the add row's title), so the menu leaves it.
-  const chose = useRef(false);
+  // A choice, run once the menu has gone: what it opens (the add row's title) takes the focus then, which the menu would
+  // otherwise keep while it closes and hand back to the chevron.
+  const chosen = useRef<SplitOption | null>(null);
   const describedBy = useId();
   const current = options.find((option) => option.id === defaultId) ?? options[0];
 
   const choose = (option: SplitOption): void => {
-    chose.current = true;
-    setOpen(false);
+    chosen.current = option;
     onChoose(option.id);
-    onRun(option.id);
+    setOpen(false);
   };
 
   return (
@@ -117,9 +117,11 @@ export const SplitActionButton = ({
         open={open}
         onOpenChange={setOpen}
         onCloseAutoFocus={(event) => {
-          if (!chose.current) return;
-          chose.current = false;
+          const option = chosen.current;
+          if (option === null) return;
+          chosen.current = null;
           event.preventDefault();
+          onRun(option.id);
         }}
         onKeyDown={(event) => {
           if (!DIGIT.test(event.key)) return;

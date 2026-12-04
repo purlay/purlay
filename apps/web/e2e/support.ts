@@ -497,7 +497,7 @@ export const shellRingOfFocused = (page: Page): Promise<ShellRing | null> =>
       const top = outer.top + box.clientTop;
       against(
         { left, top, right: left + box.clientWidth, bottom: top + box.clientHeight },
-        `${box.tagName.toLowerCase()}.${String(box.className).split(' ').slice(0, 2).join('.')}`,
+        `${box.tagName.toLowerCase()}.${box.className.split(' ').slice(0, 2).join('.')}`,
       );
     }
     against(

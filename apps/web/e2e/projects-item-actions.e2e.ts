@@ -116,15 +116,24 @@ test.describe('acting on items', () => {
       return { assigneeId: found?.assigneeId ?? null, statusId: found?.statusId ?? '' };
     };
     await expect.poll(async () => (await itemNow(first.id)).assigneeId).not.toBeNull();
+    // Said with Undo, as a status is (r3 S4).
+    await expect(
+      toasts(page).getByText(`Assigned ${keyOf(made.detail, first)} to you`),
+    ).toBeVisible();
     const inProgress = made.detail.statuses[1];
     if (inProgress === undefined) throw new Error('no second status');
     await row.focus();
     await page.keyboard.press('2');
     await expect.poll(async () => (await itemNow(first.id)).statusId).toBe(inProgress.id);
-    await expect(
-      toasts(page).getByText(`Moved ${keyOf(made.detail, first)} to ${inProgress.name}`),
-    ).toBeVisible();
-    await toasts(page).getByRole('button', { name: 'Undo' }).click();
+    const moved = toasts(page).getByText(
+      `Moved ${keyOf(made.detail, first)} to ${inProgress.name}`,
+    );
+    await expect(moved).toBeVisible();
+    await toasts(page)
+      .locator('div', { has: moved })
+      .last()
+      .getByRole('button', { name: 'Undo' })
+      .click();
     await expect.poll(async () => (await itemNow(first.id)).statusId).toBe(first.statusId);
 
     await row.focus();
@@ -179,7 +188,7 @@ test.describe('acting on items', () => {
         .filter((item) => item.id === one.id || item.id === two.id)
         .map((item) => item.dueOn);
     await expect.poll(dues).toEqual(['2026-12-24', '2026-12-24']);
-    await expect(toasts(page).getByText('Due date set on 2 items')).toBeVisible();
+    await expect(toasts(page).getByText('Due date set to Dec 24 on 2 items')).toBeVisible();
     await toasts(page).getByRole('button', { name: 'Undo' }).click();
     await expect.poll(dues).toEqual([null, null]);
   });
@@ -367,7 +376,7 @@ test.describe('round 3: the bar and a move’s Undo', () => {
       .locator('input[type="date"]')
       .fill('2026-12-24');
     await page.getByRole('button', { name: 'Set', exact: true }).click();
-    await expect(toasts(page).getByText('Due date set on 2 items')).toBeVisible();
+    await expect(toasts(page).getByText('Due date set to Dec 24 on 2 items')).toBeVisible();
     // Every control of the bar is what a press at its centre reaches.
     for (const button of await bar.getByRole('button').all()) {
       const reached = await button.evaluate((element) => {

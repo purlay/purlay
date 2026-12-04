@@ -2350,7 +2350,7 @@ export const tr = {
   'projects.list.quick': 'Hızlı işlemler',
   'projects.list.open': 'Aç',
   'projects.list.copyLink': 'Bağlantıyı kopyala',
-  'projects.list.more': 'Diğer',
+  'projects.list.moreFor': '{key} için diğer işlemler',
   'projects.list.assignMe': 'Bana ata',
   'projects.list.delete': 'Sil',
   'projects.bulk.moved': {
@@ -2362,8 +2362,8 @@ export const tr = {
     other: '{count} iş {name} kişisine atandı',
   },
   'projects.bulk.dated': {
-    one: '{count} işe son tarih verildi',
-    other: '{count} işe son tarih verildi',
+    one: '{count} işe {date} son tarihi verildi',
+    other: '{count} işe {date} son tarihi verildi',
   },
   'projects.bulk.undated': {
     one: '{count} işin son tarihi kaldırıldı',
@@ -2377,6 +2377,7 @@ export const tr = {
   'projects.bulk.refusedOne': '{key} ({reason})',
   'projects.bulk.more': '{count} tane daha',
   'projects.bulk.noneChanged': 'Hiçbir şey değişmedi',
+  'projects.bulk.nothingToChange': 'Değişecek bir şey yok: seçili işlerde bu zaten var',
   'projects.bulk.progress': '{total} işten {done} tanesi değiştirildi…',
   'projects.bulk.startsAfter': 'o günden sonra başlıyor',
   'projects.bulk.stageStays': 'aşamalar en üstte kalır',

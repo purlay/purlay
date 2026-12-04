@@ -17,6 +17,7 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Face } from '../parts/face';
 import { DOT_TEXT, StatusGlyph, hueOfTone } from '../parts/pill';
+import { shortDay } from '../health-words';
 import { useCanDelete } from '../item-change';
 import { PlacePicker } from '../parts/place-picker';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
@@ -101,7 +102,9 @@ export const BulkBar = ({
                 back: { shown: { dueOn: item.dueOn }, request: { dueOn: item.dueOn } },
               },
       (count) =>
-        day === null ? t('projects.bulk.undated', { count }) : t('projects.bulk.dated', { count }),
+        day === null
+          ? t('projects.bulk.undated', { count })
+          : t('projects.bulk.dated', { count, date: shortDay(locale, day) }),
     );
   };
   const staged = stageType(work.project) !== undefined;

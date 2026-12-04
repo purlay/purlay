@@ -178,7 +178,11 @@ export const useBulkChange = (
       ),
       ...sent.filter((_, at) => taken[at] !== true).map((each) => keyOf(each.item)),
     ];
-    if (kept.length === 0 && refused.length === 0) return;
+    // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
+    if (kept.length === 0 && refused.length === 0) {
+      show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
+      return;
+    }
     const named = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
       refused.length > NAMED_MAX
         ? [

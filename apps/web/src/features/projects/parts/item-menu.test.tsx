@@ -39,10 +39,11 @@ const entries = async (world: World): Promise<string[]> => {
   );
 };
 
+// Named with the item's key, as a card's is (r3 S15): a list of rows' buttons all named "More" says nothing apart.
 const rowMore = (world: World, title: string): HTMLElement =>
   within(within(rowOf(world, title)).getByRole('group', { name: 'Quick actions' })).getByRole(
     'button',
-    { name: 'More' },
+    { name: /^More for IZM-\d+$/ },
   );
 
 const panelOf = (world: World): HTMLElement => {

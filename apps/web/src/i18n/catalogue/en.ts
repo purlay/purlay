@@ -2386,7 +2386,7 @@ export const en = {
   'projects.list.quick': 'Quick actions',
   'projects.list.open': 'Open',
   'projects.list.copyLink': 'Copy link',
-  'projects.list.more': 'More',
+  'projects.list.moreFor': 'More for {key}',
   'projects.list.assignMe': 'Assign to me',
   'projects.list.delete': 'Delete',
   'projects.bulk.moved': {
@@ -2398,8 +2398,8 @@ export const en = {
     other: 'Assigned {count} items to {name}',
   },
   'projects.bulk.dated': {
-    one: 'Due date set on {count} item',
-    other: 'Due date set on {count} items',
+    one: 'Due date set to {date} on {count} item',
+    other: 'Due date set to {date} on {count} items',
   },
   'projects.bulk.undated': {
     one: 'Due date taken off {count} item',
@@ -2413,6 +2413,7 @@ export const en = {
   'projects.bulk.refusedOne': '{key} ({reason})',
   'projects.bulk.more': '{count} more',
   'projects.bulk.noneChanged': 'Nothing was changed',
+  'projects.bulk.nothingToChange': 'Nothing to change: the chosen items have that already',
   'projects.bulk.progress': 'Changing {done} of {total} items…',
   'projects.bulk.startsAfter': 'it starts after that day',
   'projects.bulk.stageStays': 'a stage stays at the top',

@@ -109,7 +109,7 @@ describe('the bar', () => {
       { timeout: 3000 },
     );
     expect(world.updated.some((each) => each.itemId === id(13))).toBe(false);
-    const said = await world.view.findByText('Due date set on 11 items');
+    const said = await world.view.findByText('Due date set to Dec 15 on 11 items');
     expect(said.parentElement?.textContent).toContain('IZM-13 (it starts after that day)');
     await person().click(
       world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
@@ -304,6 +304,19 @@ describe('the bar, round 3', () => {
       .map((row) => /Sıra \d/.exec(row.textContent)?.[0])
       .filter((title) => title !== undefined);
     expect(order).toEqual(['Sıra 1', 'Sıra 2', 'Sıra 3', 'Sıra 4', 'Sıra 5']);
+    await leave(world);
+  });
+
+  test('a change that changes nothing says so, rather than nothing at all (r3 S15)', async () => {
+    const world = await open();
+    await person().click(box(world, 'Raf montajı'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Status' }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /^To do/ }));
+    await settle();
+    expect(world.updated).toHaveLength(0);
+    expect(
+      await world.view.findByText('Nothing to change: the chosen items have that already'),
+    ).toBeDefined();
     await leave(world);
   });
 });

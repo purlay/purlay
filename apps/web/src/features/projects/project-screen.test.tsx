@@ -304,7 +304,7 @@ describe('the List', () => {
     await person().click(
       within(
         within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
-      ).getByRole('button', { name: 'More' }),
+      ).getByRole('button', { name: /^More for / }),
     );
     await person().click(await world.view.findByRole('menuitem', { name: /^Assign to me/ }));
     await settle();
@@ -312,13 +312,13 @@ describe('the List', () => {
     await person().click(
       within(
         within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
-      ).getByRole('button', { name: 'More' }),
+      ).getByRole('button', { name: /^More for / }),
     );
     await person().click(await world.view.findByRole('menuitem', { name: 'Copy link' }));
     await person().click(
       within(
         within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
-      ).getByRole('button', { name: 'More' }),
+      ).getByRole('button', { name: /^More for / }),
     );
     await settle();
     await person().click(await world.view.findByRole('menuitem', { name: /^Open/ }));
@@ -1000,7 +1000,7 @@ describe('a guest', () => {
     await person().click(
       within(
         within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
-      ).getByRole('button', { name: 'More' }),
+      ).getByRole('button', { name: /^More for / }),
     );
     expect(world.view.queryByRole('menuitem', { name: 'Assign to me' })).toBeNull();
     expect(world.view.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
@@ -1212,7 +1212,7 @@ describe('manual order (design §6.28)', () => {
     await person().click(
       within(
         within(rowOf(world, 'Kira sözleşmesi')).getByRole('group', { name: 'Quick actions' }),
-      ).getByRole('button', { name: 'More' }),
+      ).getByRole('button', { name: /^More for / }),
     );
     await person().click(await world.view.findByRole('menuitem', { name: /Move down/ }));
     await settle();
@@ -1835,7 +1835,7 @@ describe('the List, further', () => {
       over: { deleteWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')) },
     });
     const quick = within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' });
-    await person().click(within(quick).getByRole('button', { name: 'More' }));
+    await person().click(within(quick).getByRole('button', { name: /^More for / }));
     await person().click(await world.view.findByRole('menuitem', { name: 'Delete' }));
     const ask = await world.view.findByRole('dialog', { name: 'Delete 1 item?' });
     await person().click(within(ask).getByRole('button', { name: 'Delete' }));

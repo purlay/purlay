@@ -329,14 +329,14 @@ export const RowBody = memo(function RowBody({
               item={item}
               place="row"
               me={ctx.me}
-              label={t('projects.list.more')}
+              label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
               itemsNow={ctx.itemsNow}
               trigger={
                 <WorkIconButton
                   glyph="more"
                   size="sm"
                   tabIndex={-1}
-                  label={t('projects.list.more')}
+                  label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
                   onClick={(event) => {
                     event.stopPropagation();
                   }}

@@ -865,6 +865,7 @@ describe('integration: the shape of an export', () => {
 // Design §6.28 adds an item's rank, its place among its siblings in the manual order the team set.
 // D-375 (projects/0020) adds a recorded line's item number and title, as the item was called, so a deleted item is still named.
 // D-375 (0139, amended) adds the workspace's time zone, its own setting as its retention is.
+// D-375 (projects/0022) removes the recorded line's item title: a line keeps the item's number alone, never its words.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [

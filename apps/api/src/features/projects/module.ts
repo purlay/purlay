@@ -136,6 +136,7 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/work-items',
       '/api/workspaces/:workspaceId/work-items/**',
       '/api/workspaces/:workspaceId/work-item-comments/**',
+      '/api/workspaces/:workspaceId/work-item-links/**',
       '/api/workspaces/:workspaceId/projects',
       '/api/workspaces/:workspaceId/projects/**',
       '/api/workspaces/:workspaceId/project-overview',

@@ -1031,7 +1031,7 @@ export const AUDIT_ACTIONS = [
   'saved_view.shared',
   'saved_view.deleted',
   /**
-   * A link between two items made or removed (plan G2): the target is one end, `other` the other end's id, `kind` the link's
+   * A link between two items made or removed (plan G2): the target is one end, `linkId` the link, `other` the other end's id, `kind` the link's
    * (`blocks`, `relates`) and `role` which end the target is (`source`, `target`).
    */
   'work_item.link_added',

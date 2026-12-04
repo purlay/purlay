@@ -328,6 +328,22 @@ const aTenant = async (
     projectId,
   });
   expect(placed.status).toBe(201);
+  const { id: placedItemId } = (await placed.json()) as { id: string };
+  // A link from the first item to a third (plan G2), to read and remove; a link to the placed one is the make's to try.
+  const linkedTo = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
+    title: 'Crossing linked',
+  });
+  expect(linkedTo.status).toBe(201);
+  const { id: linkedToId } = (await linkedTo.json()) as { id: string };
+  const madeLink = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/work-items/${itemId}/links`,
+    cookie,
+    { kind: 'blocks', otherId: linkedToId },
+  );
+  expect(madeLink.status).toBe(201);
+  const { id: linkId } = (await madeLink.json()) as { id: string };
   // A view of it shared with the project (D-377), so its views' list holds a row and a view's crossings name a real one.
   const view = await call(
     db,
@@ -485,6 +501,8 @@ const aTenant = async (
     projectDoneId: projectDone.id,
     commentId,
     viewId,
+    placedItemId,
+    linkId,
     webhookId,
     outgoingWebhookId,
     deliveryId,

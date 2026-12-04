@@ -533,7 +533,7 @@ describe('blocked, derived from the snapshot (plan G2, design §6.29)', () => {
     source: SnapshotItem,
     target: SnapshotItem,
     kind: 'blocks' | 'relates' = 'blocks',
-  ) => ({
+  ): { kind: 'blocks' | 'relates'; sourceId: string; targetId: string } => ({
     kind,
     sourceId: source.id,
     targetId: target.id,

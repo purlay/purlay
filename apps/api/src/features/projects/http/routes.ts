@@ -1,6 +1,6 @@
 /**
  * The routes of projects (D-364, D-280): the plugin `createApp` uses for this module, at the paths its manifest lists. The
- * statuses are the handlers' own, set here as the application sets any: `201` for a made item, project or view (`200` for a view the
+ * statuses are the handlers' own, set here as the application sets any: `201` for a made item, project, view or link (`200` for a view the
  * same id made before), `204` for a deleted one.
  */
 import { Elysia, type AnyElysia } from 'elysia';
@@ -28,6 +28,7 @@ import {
   getProjectDashboardItems,
 } from './dashboard';
 import { getProjectEvents } from './events';
+import { getWorkItemLinks, postWorkItemLink, removeWorkItemLink } from './links';
 import { getProjectOverview } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
 import {
@@ -102,6 +103,33 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       '/api/workspaces/:workspaceId/work-item-comments/:commentId',
       async ({ request, params, set }) => {
         await removeComment(context, request, params.workspaceId, params.commentId);
+        set.status = 204;
+        return null;
+      },
+    )
+    .get(
+      '/api/workspaces/:workspaceId/work-items/:itemId/links',
+      async ({ request, params }) =>
+        await getWorkItemLinks(context, request, params.workspaceId, params.itemId),
+    )
+    .post(
+      '/api/workspaces/:workspaceId/work-items/:itemId/links',
+      async ({ request, params, body, set }) => {
+        const link = await postWorkItemLink(
+          context,
+          request,
+          params.workspaceId,
+          params.itemId,
+          body,
+        );
+        set.status = 201;
+        return link;
+      },
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/work-item-links/:linkId',
+      async ({ request, params, set }) => {
+        await removeWorkItemLink(context, request, params.workspaceId, params.linkId);
         set.status = 204;
         return null;
       },

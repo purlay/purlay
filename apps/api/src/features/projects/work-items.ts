@@ -53,6 +53,7 @@ import {
   type ItemRow,
   type Place,
 } from './item-row';
+import { requireNoCycle } from './links';
 import { lockItems, lockProjectForNumbers, lockWorkspace, type LockedItem } from './lock-order';
 import { nextItemNumber, placeAfter, placeOfNew } from './place';
 import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
@@ -443,6 +444,11 @@ export const updateWorkItem = async (
     });
   requireDatesInOrder(before, changes);
   const place = await placeAfter(transaction, context, before, input, branch);
+  // A new parent adds an edge to the wait graph, the parent waiting on the child (design §6.12): refused when the child already waits,
+  // through links, on the new parent. The walk a link's write runs, under the workspace's row this
+  // change already holds.
+  if (place.parent_id !== null && place.parent_id !== before.parent_id)
+    await requireNoCycle(transaction, before.id, place.parent_id);
   await passContainerGate(transaction, context, permissions, before, place);
   const rank = await rankFor(transaction, before, place, input.after);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has

@@ -10,7 +10,7 @@
  * 3. work items, deepest first: those at level 3, then 2, then 1, each level by id (the items of a project's delete, a branch on
  *    its delete or its move, everything assigned to a person who left or was erased, every item of a deleted workspace's purge).
  *    "Those that hold no others before the stages" was this rule for two levels;
- * 4. rows that hang off an item — comments, followers, and later links, time entries and timers — after the items they hang
+ * 4. rows that hang off an item — comments, followers, links, and later time entries and timers — after the items they hang
  *    off, by id. They are never locked on their own but by the statement that writes them, after the item rows above.
  * 5. a project's recorded week (`events.ts`, D-375): a transaction-level advisory lock on the project, taken last of all, after
  *    every row the write holds, by a write that records what it did to the project's health or dates, and by the daily date
@@ -23,6 +23,12 @@
  * no key update, at level 2, and touch no item: the view's row, then the rows its keys reach (a deleted view clears the defaults
  * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
  * projects and the items those take, by the statement that deletes them; no other writer holds a person's own rows.
+ *
+ * A link between two items (`links.ts`, plan G2, design §6.12, §6.29) is written, or removed, under the workspace's row (level 1),
+ * which serialises every walk of the wait graph and every count of the links' limits; then the one or two projects of its items
+ * by id, held for share (level 2), so neither is archived or deleted under it; then its two items for key share, deepest first and
+ * then by id (level 3); the link's row last, by the statement that writes it (level 4). A parent change runs the same walk under
+ * the workspace's row it already holds. The blocker check of a finish takes no lock on the blockers (design §6.12).
  *
  * A reorder (design §6.28, `rank.ts`) holds the project's row for no key update while it reads its neighbours, taken at level 2
  * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,

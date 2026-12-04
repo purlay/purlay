@@ -1275,6 +1275,15 @@ export const tr = {
   'audit.action.project.types_changed':
     '{actor} bir projenin türlerini değiştirdi: {from} yerine {to}',
   'audit.action.project.lead_changed': '{actor} bir projenin sorumlusunu değiştirdi',
+  'audit.action.saved_view.created': '{actor} bir projeyle yeni bir görünüm paylaştı: “{name}”',
+  'audit.action.saved_view.updated':
+    '{actor} bir projenin paylaşılan “{name}” görünümünü değiştirdi',
+  'audit.action.saved_view.renamed':
+    '{actor} bir projenin paylaşılan görünümünün adını “{from}” yerine “{name}” yaptı',
+  'audit.action.saved_view.shared': '{actor} “{name}” görünümünü bir projeyle paylaştı',
+  'audit.action.saved_view.unshared':
+    '{actor} bir projenin paylaşılan “{name}” görünümünü kişisel yaptı',
+  'audit.action.saved_view.deleted': '{actor} bir projenin paylaşılan “{name}” görünümünü sildi',
   'audit.kind.issue.created': 'Sorun açıldı',
   'audit.kind.issue.status_changed': 'Sorun bitirildi ya da yeniden açıldı',
   'audit.kind.issue.assigned': 'Sorun atandı ya da geri alındı',
@@ -1294,6 +1303,10 @@ export const tr = {
   'audit.kind.project.statuses_changed': 'Projenin durumları değişti',
   'audit.kind.project.types_changed': 'Projenin türleri değişti',
   'audit.kind.project.lead_changed': 'Projenin sorumlusu değişti',
+  'audit.kind.saved_view.created': 'Paylaşılan görünüm oluşturuldu',
+  'audit.kind.saved_view.updated': 'Paylaşılan görünüm değişti',
+  'audit.kind.saved_view.shared': 'Görünüm paylaşıldı ya da kişisel yapıldı',
+  'audit.kind.saved_view.deleted': 'Paylaşılan görünüm silindi',
   'audit.action.member.role_changed': '{actor}, {target} rolünü {from} yerine {to} yaptı',
   'audit.action.member.guest_access_changed': '{actor}, {target} için misafir erişimini değiştirdi',
   'audit.action.member.removed': '{actor}, {target} kişisini çıkardı',

@@ -19,6 +19,11 @@
  *    takes its row first and records nothing, so it never waits on a log it would then hold up. Two projects' logs are taken by
  *    id, as the date check takes them.
  *
+ * A project's saved views and the defaults that name them (`saved-views.ts`, D-377) are written under the project's row held for
+ * no key update, at level 2, and touch no item: the view's row, then the rows its keys reach (a deleted view clears the defaults
+ * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
+ * projects and the items those take, by the statement that deletes them; no other writer holds a person's own rows.
+ *
  * A reorder (design §6.28, `rank.ts`) holds the project's row for no key update while it reads its neighbours, taken at level 2
  * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,
  * then every sibling by id.

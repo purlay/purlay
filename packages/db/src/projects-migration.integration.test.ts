@@ -1845,13 +1845,17 @@ describe('integration: saved views and the views a project opens on (projects/00
         await view(db, SHARED, PROJECT, null, 'Bu hafta');
         await view(db, MINE, PROJECT, AYSE, 'Benim');
         await view(db, ELSEWHERE, OTHER_PROJECT, null, 'Başka');
-        await sql`update projects set default_view_id = ${SHARED} where id = ${PROJECT}`.execute(db);
+        await sql`update projects set default_view_id = ${SHARED} where id = ${PROJECT}`.execute(
+          db,
+        );
         await sql`insert into project_view_prefs (workspace_id, project_id, user_id, default_view_id)
             values (${WORKSPACE}, ${PROJECT}, ${AYSE}, ${MINE})`.execute(db);
         // A default is a view of its own project, and one default at most, of a kind there is.
         expect(
           await refusal(
-            sql`update projects set default_view_id = ${ELSEWHERE} where id = ${PROJECT}`.execute(db),
+            sql`update projects set default_view_id = ${ELSEWHERE} where id = ${PROJECT}`.execute(
+              db,
+            ),
           ),
         ).toBe(FOREIGN_KEY_VIOLATION_CODE);
         expect(
@@ -1878,7 +1882,9 @@ describe('integration: saved views and the views a project opens on (projects/00
         expect(await refusal(view(db, crypto.randomUUID(), PROJECT, null, 'Bu hafta'))).toBe(
           UNIQUE_VIOLATION_CODE,
         );
-        expect(await refusal(view(db, crypto.randomUUID(), PROJECT, AYSE, 'Bu hafta'))).toBe('none');
+        expect(await refusal(view(db, crypto.randomUUID(), PROJECT, AYSE, 'Bu hafta'))).toBe(
+          'none',
+        );
         // A definition is an object, and the backstop holds its size.
         expect(await refusal(view(db, crypto.randomUUID(), PROJECT, AYSE, 'Dizi', '[]'))).toBe(
           CHECK_VIOLATION_CODE,

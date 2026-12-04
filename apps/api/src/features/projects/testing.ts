@@ -91,7 +91,12 @@ export const seedLifecycle = async (
     // Their default view on the project (D-377), a person's as a follow is.
     await transaction
       .insertInto('project_view_prefs')
-      .values({ ...inWorkspace, project_id: projectId, user_id: member.user_id, default_kind: 'board' })
+      .values({
+        ...inWorkspace,
+        project_id: projectId,
+        user_id: member.user_id,
+        default_kind: 'board',
+      })
       .execute();
   }
   // A line of the project's recorded week (D-375), written by the date check, so it names nobody.

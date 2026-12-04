@@ -1022,6 +1022,14 @@ export const AUDIT_ACTIONS = [
   'project.key_changed',
   'project.statuses_changed',
   'project.types_changed',
+  /**
+   * A project's shared view made, saved again or renamed, shared or made personal (`to`: `true` or `false`), or deleted
+   * (D-377): `view` its id and `name` its name, the project's words. A personal view is nobody else's and is never recorded.
+   */
+  'saved_view.created',
+  'saved_view.updated',
+  'saved_view.shared',
+  'saved_view.deleted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -1141,6 +1149,10 @@ export const PROJECTS_AUDIT_ACTIONS = [
   'project.key_changed',
   'project.statuses_changed',
   'project.types_changed',
+  'saved_view.created',
+  'saved_view.updated',
+  'saved_view.shared',
+  'saved_view.deleted',
 ] as const satisfies readonly AuditAction[];
 
 export const PROJECTS_HISTORICAL_AUDIT_ACTIONS = [

@@ -340,6 +340,10 @@ const uploadRefusal = (
     case 'WORK_ITEM_CHANGED':
     case 'PROJECT_ARCHIVED':
     case 'COMMENT_NOT_FOUND':
+    case 'SAVED_VIEW_NOT_FOUND':
+    case 'SAVED_VIEWS_LIMIT':
+    case 'SAVED_VIEW_NAME_TAKEN':
+    case 'SAVED_VIEW_CHANGED':
     case 'COMMENTS_LIMIT':
     case 'FOLLOWERS_LIMIT':
     case 'USER_NOT_FOUND':

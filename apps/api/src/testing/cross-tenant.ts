@@ -94,6 +94,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly projectDoneId?: string;
   /** A comment of the work item: what changing and deleting one act on (D-366). */
   readonly commentId?: string;
+  /** A view of the project shared with it: what changing, sharing, ordering and deleting one act on (D-377). */
+  readonly viewId?: string;
   /** An incoming webhook of the channel: what revoking one acts on (D-245). */
   readonly webhookId: string;
   readonly outgoingWebhookId: string;
@@ -133,6 +135,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'projectId') return ids.projectId;
     // A comment of the item (D-366); a crossing made of ids that never existed names a fresh one.
     if (name === 'commentId') return ids.commentId ?? crypto.randomUUID();
+    // A saved view of the project (D-377); a crossing made of ids that never existed names a fresh one.
+    if (name === 'viewId') return ids.viewId ?? crypto.randomUUID();
     if (name === 'outgoingWebhookId') return ids.outgoingWebhookId;
     if (name === 'deliveryId') return ids.deliveryId;
     if (name === 'webhookId') return ids.webhookId;
@@ -178,6 +182,7 @@ type Visibility =
  * the body was read is told from one that came after.
  */
 export interface OwnerIds extends Partial<CompanyCatalogueIds> {
+  readonly viewId?: string;
   readonly projectTypeId?: string;
   readonly projectToDoId?: string;
   readonly projectDoneId?: string;
@@ -989,6 +994,81 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project; no channel is named or listed',
+    },
+  },
+  // A project's saved views (D-377). The seeded view is the owner's, shared with the project, so the owner's request succeeds.
+  'GET /api/workspaces/:workspaceId/projects/:projectId/views': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/projects/:projectId/views': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({
+      id: crypto.randomUUID(),
+      name: 'Crossing',
+      kind: 'list',
+      visibility: 'personal',
+      definition: { v: 1 },
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/projects/:projectId/views/:viewId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ name: 'Crossed' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/views/:viewId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/projects/:projectId/views/:viewId/duplicate': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ id: crypto.randomUUID(), name: 'Crossing copy' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/views/:viewId/shared': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/projects/:projectId/views/:viewId/shared': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/views/order': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({ visibility: 'shared', ids: [owner.viewId] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/projects/:projectId/views/default': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ scope: 'me', kind: 'board' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own project’s saved views; no channel is named or listed',
     },
   },
   // The viewer's today is held to a day of the server's: the day of `NOW` in `doubles.ts`, the clock every crossing runs on.

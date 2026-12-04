@@ -1,6 +1,7 @@
 /**
  * The routes of projects (D-364, D-280): the plugin `createApp` uses for this module, at the paths its manifest lists. The
- * statuses are the handlers' own, set here as the application sets any: `201` for a made item or project, `204` for a deleted one.
+ * statuses are the handlers' own, set here as the application sets any: `201` for a made item, project or view (`200` for a view the
+ * same id made before), `204` for a deleted one.
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import { strictJsonBody } from '../../../ingress/http/validate';
@@ -29,6 +30,17 @@ import {
 import { getProjectEvents } from './events';
 import { getProjectOverview } from './overview';
 import { getProjectSnapshot, SNAPSHOT_CACHE_CONTROL } from './snapshot';
+import {
+  getProjectViews,
+  patchSavedView,
+  postSavedView,
+  postSavedViewCopy,
+  putProjectViewDefault,
+  putSavedViewOrder,
+  putSavedViewShared,
+  removeSavedView,
+  VIEWS_CACHE_CONTROL,
+} from './saved-views';
 import {
   getProject,
   listProjects,
@@ -142,6 +154,110 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
         set.status = answer.status;
         return answer.status === 304 ? null : answer.body;
       },
+    )
+    .get(
+      '/api/workspaces/:workspaceId/projects/:projectId/views',
+      async ({ request, params, set }) => {
+        const answer = await getProjectViews(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+        );
+        set.headers.etag = answer.etag;
+        set.headers['cache-control'] = VIEWS_CACHE_CONTROL;
+        set.status = answer.status;
+        return answer.status === 304 ? null : answer.body;
+      },
+    )
+    .post(
+      '/api/workspaces/:workspaceId/projects/:projectId/views',
+      async ({ request, params, body, set }) => {
+        const { view, made } = await postSavedView(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          body,
+        );
+        set.status = made ? 201 : 200;
+        return view;
+      },
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/views/order',
+      async ({ request, params, body }) =>
+        await putSavedViewOrder(context, request, params.workspaceId, params.projectId, body),
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/views/default',
+      async ({ request, params, body }) =>
+        await putProjectViewDefault(context, request, params.workspaceId, params.projectId, body),
+    )
+    .patch(
+      '/api/workspaces/:workspaceId/projects/:projectId/views/:viewId',
+      async ({ request, params, body }) =>
+        await patchSavedView(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.viewId,
+          body,
+        ),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/projects/:projectId/views/:viewId',
+      async ({ request, params, set }) => {
+        await removeSavedView(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.viewId,
+        );
+        set.status = 204;
+        return null;
+      },
+    )
+    .post(
+      '/api/workspaces/:workspaceId/projects/:projectId/views/:viewId/duplicate',
+      async ({ request, params, body, set }) => {
+        const { view, made } = await postSavedViewCopy(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.viewId,
+          body,
+        );
+        set.status = made ? 201 : 200;
+        return view;
+      },
+    )
+    .put(
+      '/api/workspaces/:workspaceId/projects/:projectId/views/:viewId/shared',
+      async ({ request, params }) =>
+        await putSavedViewShared(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.viewId,
+          true,
+        ),
+    )
+    .delete(
+      '/api/workspaces/:workspaceId/projects/:projectId/views/:viewId/shared',
+      async ({ request, params }) =>
+        await putSavedViewShared(
+          context,
+          request,
+          params.workspaceId,
+          params.projectId,
+          params.viewId,
+          false,
+        ),
     )
     .patch(
       '/api/workspaces/:workspaceId/projects/:projectId',

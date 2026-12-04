@@ -146,6 +146,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'MESSAGE_VERSION_NOT_FOUND':
     case 'WORK_ITEM_NOT_FOUND':
     case 'COMMENT_NOT_FOUND':
+    case 'SAVED_VIEW_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
@@ -238,6 +239,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LAST_CHANNEL_MEMBER':
     // Said in words of its own by the channel's retention form (D-225); anywhere else, refused.
     case 'RETENTION_TOO_SHORT':
+    // Saved views (D-377): the bar that says them in words of their own is built with the views' screens.
+    case 'SAVED_VIEWS_LIMIT':
+    case 'SAVED_VIEW_NAME_TAKEN':
+    case 'SAVED_VIEW_CHANGED':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

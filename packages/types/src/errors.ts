@@ -155,6 +155,14 @@ export const ErrorCode = Type.Union([
   Type.Literal('PROJECT_ARCHIVED'),
   /** A comment of an item that is not there, or not in this workspace (D-366). */
   Type.Literal('COMMENT_NOT_FOUND'),
+  /** A saved view that is not there, not this project's, or somebody else's personal view, which nobody else reads (D-377). */
+  Type.Literal('SAVED_VIEW_NOT_FOUND'),
+  /** A project already has as many shared views, or the person as many personal views on it, as it may (D-377). */
+  Type.Literal('SAVED_VIEWS_LIMIT'),
+  /** Another view of the same part (the project's shared views, or the person's own) is already called that (D-377). */
+  Type.Literal('SAVED_VIEW_NAME_TAKEN'),
+  /** A view changed against an older reading of it (`expectedUpdatedAt`), or an order that is not the part as it stands (D-377). */
+  Type.Literal('SAVED_VIEW_CHANGED'),
   /** An item already holds as many comments as it may (D-366). */
   Type.Literal('COMMENTS_LIMIT'),
   /** An item already has as many followers as it may (D-366). */
@@ -422,6 +430,10 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   WORK_ITEM_CHANGED: 409,
   PROJECT_ARCHIVED: 409,
   COMMENT_NOT_FOUND: 404,
+  SAVED_VIEW_NOT_FOUND: 404,
+  SAVED_VIEWS_LIMIT: 409,
+  SAVED_VIEW_NAME_TAKEN: 409,
+  SAVED_VIEW_CHANGED: 409,
   COMMENTS_LIMIT: 409,
   FOLLOWERS_LIMIT: 409,
   THREAD_NOT_RESOLVABLE: 409,

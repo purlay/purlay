@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'bun:test';
+import { Value } from '@sinclair/typebox/value';
+import './formats';
+import {
+  BUILT_PROJECT_VIEW_KINDS,
+  CreateSavedViewRequest,
+  PERSONAL_VIEWS_PER_PERSON_MAX,
+  PROJECT_VIEW_KINDS,
+  PutViewDefaultRequest,
+  SAVED_VIEW_DEFINITION_MAX_BYTES,
+  SAVED_VIEW_NAME_MAX,
+  SHARED_VIEWS_PER_PROJECT_MAX,
+  SavedViewDefinition,
+  UpdateSavedViewRequest,
+  isStandardViewName,
+  savedViewDefinitionBytes,
+  savedViewNameKey,
+} from './projects-views';
+
+const ID = '01890a5d-ac96-774b-bcce-b302099a8057';
+
+describe('the limits of saved views (D-377, spec §4)', () => {
+  test('each has the value the spec gives it', () => {
+    expect({
+      SHARED_VIEWS_PER_PROJECT_MAX,
+      PERSONAL_VIEWS_PER_PERSON_MAX,
+      SAVED_VIEW_NAME_MAX,
+      SAVED_VIEW_DEFINITION_MAX_BYTES,
+    }).toEqual({
+      SHARED_VIEWS_PER_PROJECT_MAX: 50,
+      PERSONAL_VIEWS_PER_PERSON_MAX: 50,
+      SAVED_VIEW_NAME_MAX: 60,
+      SAVED_VIEW_DEFINITION_MAX_BYTES: 4096,
+    });
+  });
+
+  test('the stored kinds are the five standard views in the bar’s order; only List and Board are built', () => {
+    expect(PROJECT_VIEW_KINDS).toEqual(['list', 'board', 'timeline', 'calendar', 'workload']);
+    expect(BUILT_PROJECT_VIEW_KINDS).toEqual(['list', 'board']);
+  });
+});
+
+describe('a saved view’s name key', () => {
+  test('folds the Turkish i’s and the case one way in every language, and trims and joins the spaces', () => {
+    for (const same of ['İstanbul', 'istanbul', 'ISTANBUL', 'ıstanbul', '  İstanbul ', 'İSTANBUL'])
+      expect({ same, key: savedViewNameKey(same) }).toEqual({ same, key: 'istanbul' });
+    expect(savedViewNameKey('Bu   hafta')).toBe('bu hafta');
+    expect(savedViewNameKey('Iğdır')).toBe('iğdir');
+    // NFKC: a compatibility form is its plain letter.
+    expect(savedViewNameKey('ﬁli')).toBe('fili');
+  });
+
+  test('a standard view’s name, in English or Turkish, is one; another name is not', () => {
+    for (const name of [
+      'List',
+      'board',
+      'TIMELINE',
+      'Takvim',
+      'iş yükü',
+      'İŞ YÜKÜ',
+      'zaman çizelgesi',
+      'Pano',
+    ])
+      expect({ name, standard: isStandardViewName(name) }).toEqual({ name, standard: true });
+    for (const name of ['Lists', 'Bu hafta', 'Gecikenler'])
+      expect({ name, standard: isStandardViewName(name) }).toEqual({ name, standard: false });
+  });
+});
+
+describe('a saved view’s definition (version 1)', () => {
+  test('takes its clauses and nothing else', () => {
+    expect(Value.Check(SavedViewDefinition, { v: 1 })).toBe(true);
+    expect(
+      Value.Check(SavedViewDefinition, {
+        v: 1,
+        only: 'overdue',
+        filter: {
+          statuses: [ID],
+          assignees: [ID, null],
+          priorities: ['urgent'],
+          types: [ID],
+          due: { kind: 'between', from: '2026-12-01', to: '2026-12-31' },
+          hideFinished: true,
+        },
+        group: 'stage',
+        sort: 'manual',
+        fields: { hidden: ['priority', 'timeSpent'] },
+      }),
+    ).toBe(true);
+    for (const wrong of [
+      {},
+      { v: 2 },
+      { v: 1, extra: true },
+      { v: 1, sort: 'remaining' },
+      { v: 1, group: 'priority' },
+      { v: 1, filter: { statuses: [ID, ID] } },
+      { v: 1, filter: { due: { kind: 'before' } } },
+      { v: 1, fields: { hidden: ['Priority'] } },
+      { v: 1, fields: { hidden: ['a'.repeat(33)] } },
+    ])
+      expect({ wrong, valid: Value.Check(SavedViewDefinition, wrong) }).toEqual({
+        wrong,
+        valid: false,
+      });
+  });
+
+  test('its size is the octets of its compact JSON, Turkish letters counted as two', () => {
+    expect(savedViewDefinitionBytes({ v: 1 })).toBe('{"v":1}'.length);
+    expect(savedViewDefinitionBytes({ v: 1, fields: { hidden: ['ş'] } })).toBe(
+      '{"v":1,"fields":{"hidden":["ş"]}}'.length + 1,
+    );
+  });
+});
+
+describe('the requests of saved views', () => {
+  test('a make names its id, name, built kind, visibility and definition', () => {
+    const make = {
+      id: ID,
+      name: 'Bu hafta',
+      kind: 'board',
+      visibility: 'shared',
+      definition: { v: 1 },
+    };
+    expect(Value.Check(CreateSavedViewRequest, make)).toBe(true);
+    expect(Value.Check(CreateSavedViewRequest, { ...make, kind: 'timeline' })).toBe(false);
+    expect(Value.Check(CreateSavedViewRequest, { ...make, name: '' })).toBe(false);
+    expect(Value.Check(CreateSavedViewRequest, { ...make, name: 'a‮b' })).toBe(false);
+  });
+
+  test('a change gives at least one field; a default is a kind, a view or neither, never both', () => {
+    expect(Value.Check(UpdateSavedViewRequest, {})).toBe(false);
+    expect(Value.Check(UpdateSavedViewRequest, { name: 'Yeni' })).toBe(true);
+    expect(Value.Check(PutViewDefaultRequest, { scope: 'me' })).toBe(true);
+    expect(Value.Check(PutViewDefaultRequest, { scope: 'project', kind: 'board' })).toBe(true);
+    expect(Value.Check(PutViewDefaultRequest, { scope: 'me', viewId: ID })).toBe(true);
+    expect(Value.Check(PutViewDefaultRequest, { scope: 'me', kind: 'board', viewId: ID })).toBe(
+      false,
+    );
+    expect(Value.Check(PutViewDefaultRequest, { scope: 'all', kind: 'board' })).toBe(false);
+  });
+});

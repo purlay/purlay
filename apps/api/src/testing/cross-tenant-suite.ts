@@ -328,6 +328,22 @@ const aTenant = async (
     projectId,
   });
   expect(placed.status).toBe(201);
+  // A view of it shared with the project (D-377), so its views' list holds a row and a view's crossings name a real one.
+  const view = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/projects/${projectId}/views`,
+    cookie,
+    {
+      id: messageId(NOW),
+      name: 'Crossing',
+      kind: 'board',
+      visibility: 'shared',
+      definition: { v: 1 },
+    },
+  );
+  expect(view.status).toBe(201);
+  const { id: viewId } = (await view.json()) as { id: string };
   // A due date for it, then moved, so the project's recorded week holds a line (D-375): a first date is set, not moved, and
   // writes none.
   for (const dueOn of ['2026-12-30', '2026-12-31']) {
@@ -468,6 +484,7 @@ const aTenant = async (
     projectToDoId: projectToDo.id,
     projectDoneId: projectDone.id,
     commentId,
+    viewId,
     webhookId,
     outgoingWebhookId,
     deliveryId,

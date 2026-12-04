@@ -372,7 +372,27 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
   // Views on ann's project (D-377): pat's own and pat's default view are pat's; ann's own and ann's default are not, and a
   // view pat shared with the project is the team's, not pat's working state.
   const annsProject = led[1] ?? '';
-  const aView = (owner: Member | null, by: Member, name: string) => ({
+  const aView = (
+    owner: Member | null,
+    by: Member,
+    name: string,
+  ): Readonly<
+    Record<
+      | 'id'
+      | 'workspace_id'
+      | 'project_id'
+      | 'visibility'
+      | 'created_by'
+      | 'name'
+      | 'name_key'
+      | 'kind'
+      | 'definition',
+      string
+    >
+  > & {
+    readonly owner_id: string | null;
+    readonly position: number;
+  } => ({
     id: messageId(next()),
     workspace_id: a.workspaceId,
     project_id: annsProject,
@@ -387,7 +407,11 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
   });
   await db
     .insertInto('project_saved_views')
-    .values([aView(pat, pat, 'pat’s own'), aView(ann, ann, 'ann’s own'), aView(null, pat, 'pat shared')])
+    .values([
+      aView(pat, pat, 'pat’s own'),
+      aView(ann, ann, 'ann’s own'),
+      aView(null, pat, 'pat shared'),
+    ])
     .execute();
   await db
     .insertInto('project_view_prefs')
@@ -1138,7 +1162,14 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     },
     project_view_prefs: {
       rows: 1,
-      columns: ['default_kind', 'default_view_id', 'project_id', 'updated_at', 'user_id', 'workspace_id'],
+      columns: [
+        'default_kind',
+        'default_view_id',
+        'project_id',
+        'updated_at',
+        'user_id',
+        'workspace_id',
+      ],
     },
     work_items: {
       rows: 4,

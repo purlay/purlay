@@ -494,6 +494,25 @@ export const AuditPage = (): React.JSX.Element => {
           from: entry.metadata['from'] ?? '',
           to: entry.metadata['to'] ?? '',
         });
+      // A project's shared view (D-377), named by the project's own words; a personal view is never recorded.
+      case 'saved_view.created':
+      case 'saved_view.deleted':
+        return t(`audit.action.${action}`, { actor, name: entry.metadata['name'] ?? '' });
+      case 'saved_view.updated':
+        return entry.metadata['from'] === undefined
+          ? t('audit.action.saved_view.updated', { actor, name: entry.metadata['name'] ?? '' })
+          : t('audit.action.saved_view.renamed', {
+              actor,
+              name: entry.metadata['name'] ?? '',
+              from: entry.metadata['from'],
+            });
+      case 'saved_view.shared':
+        return t(
+          entry.metadata['to'] === 'false'
+            ? 'audit.action.saved_view.unshared'
+            : 'audit.action.saved_view.shared',
+          { actor, name: entry.metadata['name'] ?? '' },
+        );
       case undefined:
         return t('audit.unknown', { actor, action: entry.action });
     }

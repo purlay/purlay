@@ -23,6 +23,8 @@ const completed = [
   entrypoint,
 ];
 
+const HANG_GUARD_MS = 15_000;
+
 const run = (
   options: {
     readonly args?: readonly string[];
@@ -82,7 +84,8 @@ esac
         },
         stdout: 'pipe',
         stderr: 'pipe',
-        timeout: 1_000,
+        // Only a guard against a hung script: a cold bash start under a loaded machine can take over a second.
+        timeout: HANG_GUARD_MS,
       },
     );
     return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };

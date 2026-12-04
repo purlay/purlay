@@ -58,6 +58,24 @@ export const COMMENTS_PER_ITEM_MAX = 1_000;
 export const FOLLOWERS_PER_ITEM_MAX = 200;
 /** The people one comment mentions: more is `400 VALIDATION_FAILED` on `body`. */
 export const MENTIONS_PER_COMMENT_MAX = 20;
+/**
+ * An item's links, both directions and kinds (plan G2, design §6.19): `409 LINKS_LIMIT`. Bounds an item's panel and one step of
+ * the wait graph's walk.
+ */
+export const WORK_ITEM_LINKS_PER_ITEM_MAX = 50;
+/** A workspace's links, counted under its row as a link's write takes it: `409 LINKS_LIMIT`. Bounds the cycle walk. */
+export const WORK_ITEM_LINKS_PER_WORKSPACE_MAX = 100_000;
+/**
+ * The items one cycle walk visits before it gives up (design §6.12): a link whose check would go further is
+ * `409 WAIT_GRAPH_TOO_LARGE`, rather than walk long under the workspace's row.
+ */
+export const WAIT_GRAPH_VISIT_MAX = 20_000;
+/** The longest path a `LINK_CYCLE` refusal names, from the link's target back round to its source. */
+export const LINK_CYCLE_PATH_MAX = 10;
+/** The open blockers a `BLOCKED_BY_OPEN_ITEM` refusal names, the first by due date; `count` says how many there are. */
+export const BLOCKERS_NAMED_MAX = 3;
+/** The reason the lead gives for finishing an item over an open blocker, in characters (design §6.12). */
+export const OVERRIDE_REASON_MAX = 500;
 
 /**
  * The kinds of notice projects writes to a person's inbox (D-286), declared in its manifest. An assignment and a mention are
@@ -72,6 +90,8 @@ export const PROJECTS_NOTIFICATION_KINDS = [
   { type: 'work_item_status_changed', needsYou: false, pushed: false, mailed: false },
   // D-373: the lead is told when somebody else moves the project's due date, as a line in their inbox.
   { type: 'project_due_changed', needsYou: false, pushed: false, mailed: false },
+  // Plan G2, design §6.21: an item's assignee and followers are told when its last open blocker finished or went.
+  { type: 'work_item_unblocked', needsYou: false, pushed: false, mailed: false },
 ] as const;
 
 /** Open or done: what every derived rule reads. A status in a project has one of the two as its category. */
@@ -222,6 +242,94 @@ export const SnapshotItem = /* @__PURE__ */ Type.Object({
 export type SnapshotItem = Static<typeof SnapshotItem>;
 
 /**
+ * How two items are linked (plan G2, design §6.12): `blocks`, the source blocks the target, which cannot reach a done status while
+ * the source is open; `relates`, a pointer for people, stored the smaller id first.
+ */
+export const WorkItemLinkKind = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.Literal('blocks'),
+  /* @__PURE__ */ Type.Literal('relates'),
+]);
+export type WorkItemLinkKind = Static<typeof WorkItemLinkKind>;
+
+/** A link between two items of a workspace, across projects or none; one per pair of items, whatever the kind and direction. */
+export const WorkItemLink = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  kind: WorkItemLinkKind,
+  sourceId: Uuid,
+  targetId: Uuid,
+});
+export type WorkItemLink = Static<typeof WorkItemLink>;
+
+/**
+ * An item at a link's end, as another project draws it (design §6.29): its key (`null` in no project), title, state and due
+ * day, and its project's id and name with whether it is archived ("(archived project)" beside it), so it is named without
+ * opening it.
+ */
+export const LinkedItem = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  key: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
+  title: /* @__PURE__ */ Type.String(),
+  state: WorkItemState,
+  dueOn: /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
+  projectId: /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]),
+  projectName: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.String(),
+    /* @__PURE__ */ Type.Null(),
+  ]),
+  archived: /* @__PURE__ */ Type.Boolean(),
+});
+export type LinkedItem = Static<typeof LinkedItem>;
+
+/** One line of an item's Dependencies: the link, to remove it by, and the item at its other end. */
+export const WorkItemLinkEntry = /* @__PURE__ */ Type.Object({
+  linkId: Uuid,
+  item: LinkedItem,
+});
+export type WorkItemLinkEntry = Static<typeof WorkItemLinkEntry>;
+
+/**
+ * `GET /api/workspaces/:workspaceId/work-items/:itemId/links` — the item's Dependencies (design §6.29): what it blocks, what blocks
+ * it, and what it is related to, each by the other item's due day (undated last) and then its id. At most
+ * `WORK_ITEM_LINKS_PER_ITEM_MAX` in all. Kept off `WorkItem`, which every list carries, as following is.
+ */
+export const WorkItemLinks = /* @__PURE__ */ Type.Object({
+  itemId: Uuid,
+  blocks: /* @__PURE__ */ Type.Array(WorkItemLinkEntry),
+  blockedBy: /* @__PURE__ */ Type.Array(WorkItemLinkEntry),
+  related: /* @__PURE__ */ Type.Array(WorkItemLinkEntry),
+});
+export type WorkItemLinks = Static<typeof WorkItemLinks>;
+
+/**
+ * `POST /api/workspaces/:workspaceId/work-items/:itemId/links` — a link from this item to `otherId`: `blocks` (this blocks the
+ * other), `blocked_by` (the other blocks this) or `relates`. `201` with the `WorkItemLink`.
+ */
+export const CreateWorkItemLinkRequest = /* @__PURE__ */ FromClient({
+  kind: /* @__PURE__ */ Type.Union([
+    /* @__PURE__ */ Type.Literal('blocks'),
+    /* @__PURE__ */ Type.Literal('blocked_by'),
+    /* @__PURE__ */ Type.Literal('relates'),
+  ]),
+  otherId: Uuid,
+});
+export type CreateWorkItemLinkRequest = Static<typeof CreateWorkItemLinkRequest>;
+
+/** An item a refusal or a list names by its key and title: a blocker, a step of a cycle's path. */
+export const NamedItem = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  key: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
+  title: /* @__PURE__ */ Type.String(),
+});
+export type NamedItem = Static<typeof NamedItem>;
+
+/** Why a row of the keyset lists is blocked (design §6.29): how many open blockers it has, and the first by due date. */
+export const BlockedBy = /* @__PURE__ */ Type.Object({
+  count: /* @__PURE__ */ Type.Integer({ minimum: 1 }),
+  first: NamedItem,
+});
+export type BlockedBy = Static<typeof BlockedBy>;
+
+/**
  * `GET /api/workspaces/:workspaceId/projects/:projectId/items` — every item of the project, in the order they were made (by id),
  * in one answer: not paged, bounded by `WORK_ITEMS_PER_PROJECT_MAX`. Answered with an `ETag`, and `304` with no body while
  * nothing in it changed.
@@ -229,6 +337,14 @@ export type SnapshotItem = Static<typeof SnapshotItem>;
 export const ProjectSnapshot = /* @__PURE__ */ Type.Object({
   projectId: Uuid,
   items: /* @__PURE__ */ Type.Array(SnapshotItem),
+  /**
+   * Every link with an end in the project (plan G2, design §6.29), by id; with `linkedItems`, what `blockedIds` derives the
+   * Blocked chip from. Always sent by the server; optional so a snapshot a client puts together of its own (No project's) needs
+   * none.
+   */
+  links: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(WorkItemLink)),
+  /** The items of other projects, or of none, at the far end of those links, by id. Sent and optional as `links`. */
+  linkedItems: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(LinkedItem)),
 });
 export type ProjectSnapshot = Static<typeof ProjectSnapshot>;
 
@@ -239,6 +355,14 @@ export type ProjectSnapshot = Static<typeof ProjectSnapshot>;
 export const WorkItemPage = /* @__PURE__ */ Type.Object({
   data: /* @__PURE__ */ Type.Array(WorkItem),
   nextCursor: /* @__PURE__ */ Type.Union([Uuid, WorkItemDueCursor, /* @__PURE__ */ Type.Null()]),
+  /**
+   * The page's blocked items by id, each with its open blockers' count and first (plan G2, design §6.29): an open item with an
+   * open blocker. An item not named is not blocked. Read in one grouped statement over the page's ids, never per row. Always
+   * sent by the server; optional so a page a client puts together of its own needs none.
+   */
+  blocked: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Record(/* @__PURE__ */ Type.String(), BlockedBy),
+  ),
 });
 export type WorkItemPage = Static<typeof WorkItemPage>;
 
@@ -267,6 +391,8 @@ export const WorkItemQuery = /* @__PURE__ */ FromClient({
   due_from: /* @__PURE__ */ Type.Optional(Day),
   due_to: /* @__PURE__ */ Type.Optional(Day),
   order: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Literal('due')),
+  /** `true`: only the blocked items, open with an open blocker (plan G2); `false` is every item, as without it. */
+  blocked: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
   before: /* @__PURE__ */ Type.Optional(Uuid),
   after: /* @__PURE__ */ Type.Optional(WorkItemDueCursor),
   limit: /* @__PURE__ */ Type.Optional(
@@ -365,6 +491,23 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
      * nowhere, and the caller reads the item again (design §6.25). Without it the last write wins.
      */
     expectedUpdatedAt: /* @__PURE__ */ Type.Optional(Timestamp),
+    /**
+     * Finishing an item over an open blocker anyway (design §6.12), by the project's lead or whoever holds
+     * `projects.override-block`: the reason is posted on the item as a comment of kind `override_reason`. Read only by a change
+     * that finishes a blocked item; with no open blocker the change lands as it would without it and nothing is posted.
+     */
+    override: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Object(
+        {
+          reason: /* @__PURE__ */ Type.String({
+            minLength: 1,
+            maxLength: OVERRIDE_REASON_MAX,
+            format: 'plain-text',
+          }),
+        },
+        { additionalProperties: false },
+      ),
+    ),
   },
   { minProperties: 1 },
 );

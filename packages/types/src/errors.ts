@@ -163,6 +163,18 @@ export const ErrorCode = Type.Union([
   Type.Literal('SAVED_VIEW_NAME_TAKEN'),
   /** A view changed against an older reading of it (`expectedUpdatedAt`), or an order that is not the part as it stands (D-377). */
   Type.Literal('SAVED_VIEW_CHANGED'),
+  /** A link between items that is not there, or not in this workspace (plan G2). */
+  Type.Literal('LINK_NOT_FOUND'),
+  /** The two items are already linked, in either direction and of either kind; `details.link` is that link (plan G2). */
+  Type.Literal('LINK_EXISTS'),
+  /** The link would close a cycle in the wait graph; `details.path` names the items round it (plan G2, design §6.12). */
+  Type.Literal('LINK_CYCLE'),
+  /** The wait graph is too large to check a link against; some links are removed first (plan G2, design §6.12). */
+  Type.Literal('WAIT_GRAPH_TOO_LARGE'),
+  /** An item, or the workspace, already has as many links as it may (plan G2). */
+  Type.Literal('LINKS_LIMIT'),
+  /** An item finishes while something that blocks it is open; `details.blockers` names them (plan G2, design §6.12). */
+  Type.Literal('BLOCKED_BY_OPEN_ITEM'),
   /** An item already holds as many comments as it may (D-366). */
   Type.Literal('COMMENTS_LIMIT'),
   /** An item already has as many followers as it may (D-366). */
@@ -434,6 +446,12 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   SAVED_VIEWS_LIMIT: 409,
   SAVED_VIEW_NAME_TAKEN: 409,
   SAVED_VIEW_CHANGED: 409,
+  LINK_NOT_FOUND: 404,
+  LINK_EXISTS: 409,
+  LINK_CYCLE: 409,
+  WAIT_GRAPH_TOO_LARGE: 409,
+  LINKS_LIMIT: 409,
+  BLOCKED_BY_OPEN_ITEM: 409,
   COMMENTS_LIMIT: 409,
   FOLLOWERS_LIMIT: 409,
   THREAD_NOT_RESOLVABLE: 409,

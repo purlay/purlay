@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { SnapshotItem } from './projects';
 import {
+  blockedIds,
   buildTree,
   compareBy,
   filterClauses,
@@ -524,5 +525,52 @@ describe('More filters: every field of an item, pure (design §6.34)', () => {
     const took = performance.now() - started;
     expect(shown.length).toBeGreaterThan(0);
     expect(took).toBeLessThan(8);
+  });
+});
+
+describe('blocked, derived from the snapshot (plan G2, design §6.29)', () => {
+  const link = (
+    source: SnapshotItem,
+    target: SnapshotItem,
+    kind: 'blocks' | 'relates' = 'blocks',
+  ) => ({
+    kind,
+    sourceId: source.id,
+    targetId: target.id,
+  });
+
+  test('an open item with an open blocker is blocked; a done blocker, a done dependant and a related pair block nothing', () => {
+    const [a, b, c, d, e, f] = [1, 2, 3, 4, 5, 6].map((n) => item(n));
+    const done = item(7, { state: 'done' });
+    const finished = item(8, { state: 'done' });
+    if (!a || !b || !c || !d || !e || !f) throw new Error('six items');
+    const blocked = blockedIds(
+      [a, b, c, d, e, f, done, finished],
+      [link(a, b), link(done, c), link(a, finished), link(d, e, 'relates'), link(b, f)],
+    );
+    // b waits on a; f waits on b, which is open though itself blocked.
+    expect([...blocked].toSorted()).toEqual([b.id, f.id]);
+  });
+
+  test('a blocker of another project counts by the state the snapshot names it with', () => {
+    const mine = item(1);
+    const other = item(2);
+    const farOpen = { id: item(90).id, state: 'open' as const };
+    const farDone = { id: item(91).id, state: 'done' as const };
+    const blocked = blockedIds(
+      [mine, other],
+      [
+        { kind: 'blocks', sourceId: farOpen.id, targetId: mine.id },
+        { kind: 'blocks', sourceId: farDone.id, targetId: other.id },
+        // A far item this project blocks is the far project's to call blocked, not this one's.
+        { kind: 'blocks', sourceId: mine.id, targetId: farOpen.id },
+      ],
+      [farOpen, farDone],
+    );
+    expect([...blocked]).toEqual([mine.id]);
+  });
+
+  test('no links, nothing blocked', () => {
+    expect(blockedIds([item(1)], []).size).toBe(0);
   });
 });

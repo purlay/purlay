@@ -1253,6 +1253,10 @@ export const en = {
   'audit.action.work_item.moved': '{actor} moved an item',
   'audit.action.work_item.priority_changed': '{actor} changed an item’s priority',
   'audit.action.work_item.deleted': '{actor} deleted an item',
+  'audit.action.work_item.link_added': '{actor} linked two items',
+  'audit.action.work_item.link_removed': '{actor} removed a link between two items',
+  'audit.action.work_item.block_overridden':
+    '{actor} finished an item while something blocking it was open',
   'audit.action.comment.deleted': '{actor} deleted somebody else’s comment on an item',
   'audit.action.project.created': '{actor} made a project',
   'audit.action.project.deleted': '{actor} deleted a project',
@@ -1283,6 +1287,9 @@ export const en = {
   'audit.kind.work_item.moved': 'Item moved to another project or stage',
   'audit.kind.work_item.priority_changed': 'Item given another priority',
   'audit.kind.work_item.deleted': 'Item deleted',
+  'audit.kind.work_item.link_added': 'Items linked',
+  'audit.kind.work_item.link_removed': 'Link between items removed',
+  'audit.kind.work_item.block_overridden': 'Item finished over a blocker',
   'audit.kind.comment.deleted': 'Comment deleted',
   'audit.kind.project.created': 'Project made',
   'audit.kind.project.deleted': 'Project deleted',
@@ -2246,6 +2253,10 @@ export const en = {
   'projects.items.notice.finishedTitled': '{name} finished “{title}”',
   'projects.items.notice.reopened': '{name} reopened an item you follow',
   'projects.items.notice.reopenedTitled': '{name} reopened “{title}”',
+  'projects.items.notice.unblocked':
+    'Nothing blocks an item you follow any more: {name} cleared the last of it',
+  'projects.items.notice.unblockedTitled':
+    'Nothing blocks “{title}” any more: {name} cleared the last of it',
   'projects.items.assignedFormer': 'Assigned to a former member',
   'projects.items.save': 'Save',
   'projects.items.deleteTitle': 'Delete this item?',

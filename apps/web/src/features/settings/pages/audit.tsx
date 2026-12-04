@@ -464,6 +464,11 @@ export const AuditPage = (): React.JSX.Element => {
         return t('audit.action.work_item.priority_changed', { actor });
       case 'work_item.deleted':
         return t('audit.action.work_item.deleted', { actor });
+      // Links between items (plan G2): who linked or unlinked, and who finished an item over an open blocker.
+      case 'work_item.link_added':
+      case 'work_item.link_removed':
+      case 'work_item.block_overridden':
+        return t(`audit.action.${action}`, { actor });
       case 'comment.deleted':
         return t('audit.action.comment.deleted', { actor });
       case 'project.created':

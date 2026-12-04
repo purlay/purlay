@@ -4,7 +4,13 @@
  * snapshot (`ProjectSnapshot`), so the browser derives every view from the one answer it holds, and a test reads each rule
  * case by case. Every sort is stable: items that compare equal keep the order they were numbered in.
  */
-import { WORK_ITEM_PRIORITIES, type SnapshotItem, type WorkItemPriority } from './projects';
+import {
+  WORK_ITEM_PRIORITIES,
+  type SnapshotItem,
+  type WorkItemLink,
+  type WorkItemPriority,
+  type WorkItemState,
+} from './projects';
 
 /**
  * What a list is sorted by: the manual order people set by hand (design §6.28), the priority (urgent first, none last, ties in
@@ -419,3 +425,33 @@ export const filterClauses = (filter: ItemFilter): number =>
     asked(filter.types),
     filter.due !== undefined,
   ].filter(Boolean).length;
+
+/** An item as blocking reads it: whether it is open. */
+interface Stated {
+  readonly id: string;
+  readonly state: WorkItemState;
+}
+
+/**
+ * Which of a project's items are blocked (plan G2, design §6.12, §6.29): open, with at least one open blocker, whether the
+ * blocker is of this project or another (`linkedItems`, the snapshot's far ends). Derived on read, never stored: the browser
+ * runs it over the snapshot it holds, so finishing a blocker unblocks at once, and the server's tests hold it to the same rule.
+ * A far item is never answered: whether it is blocked is its own project's to say, with links this snapshot does not carry.
+ */
+export const blockedIds = (
+  items: readonly Stated[],
+  links: readonly Pick<WorkItemLink, 'kind' | 'sourceId' | 'targetId'>[],
+  linkedItems: readonly Stated[] = [],
+): ReadonlySet<string> => {
+  const open = new Set(
+    [...items, ...linkedItems].filter((one) => one.state === 'open').map((one) => one.id),
+  );
+  const own = new Set(items.map((one) => one.id));
+  const blocked = new Set<string>();
+  for (const link of links) {
+    if (link.kind !== 'blocks') continue;
+    if (own.has(link.targetId) && open.has(link.targetId) && open.has(link.sourceId))
+      blocked.add(link.targetId);
+  }
+  return blocked;
+};

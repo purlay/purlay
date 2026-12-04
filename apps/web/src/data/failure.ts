@@ -147,6 +147,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'WORK_ITEM_NOT_FOUND':
     case 'COMMENT_NOT_FOUND':
     case 'SAVED_VIEW_NOT_FOUND':
+    case 'LINK_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
@@ -243,6 +244,12 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'SAVED_VIEWS_LIMIT':
     case 'SAVED_VIEW_NAME_TAKEN':
     case 'SAVED_VIEW_CHANGED':
+    // Links between items (plan G2): the panel that says them in words of their own is built with G2's screens.
+    case 'LINK_EXISTS':
+    case 'LINK_CYCLE':
+    case 'WAIT_GRAPH_TOO_LARGE':
+    case 'LINKS_LIMIT':
+    case 'BLOCKED_BY_OPEN_ITEM':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

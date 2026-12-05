@@ -43,6 +43,14 @@ const GLYPHS = {
       <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
     </>
   ),
+  // An arrow into a bar: what this item holds back (G2's Blocks chip).
+  blocks: (
+    <>
+      <path d="M3.5 12h11" />
+      <path d="M10.5 7.5 15 12l-4.5 4.5" />
+      <path d="M19.5 5.5v13" />
+    </>
+  ),
   more: (
     <>
       <path d="M4.3 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z" fill="currentColor" />

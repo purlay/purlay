@@ -69,6 +69,7 @@ import {
   type Toolbar,
 } from './project-head';
 import { projectSnapshotKey, rowChangesBetween, useProjectSnapshot } from './project-store';
+import { NO_LINKED, NO_LINKS, blockingOf, type Blocking } from './blocking';
 import {
   NO_PROJECT_ID,
   noProjectDetail,
@@ -668,6 +669,24 @@ const WorkScreen = ({
     );
     return overdueKept.current.count;
   }, [shape, allItems, today]);
+  // What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row.
+  const blockingKept = useRef<Blocking | null>(null);
+  const links = snapshot.data?.links ?? NO_LINKS;
+  const linkedItems = snapshot.data?.linkedItems ?? NO_LINKED;
+  const blocking = useMemo(() => {
+    const items = allItems ?? NO_ITEMS;
+    const key = shape?.key ?? '';
+    blockingKept.current = blockingOf(
+      blockingKept.current,
+      items,
+      links,
+      linkedItems,
+      (item) => itemKeyOf(key, item.number),
+      rowChangesBetween(blockingKept.current?.items, items),
+    );
+    return blockingKept.current;
+  }, [allItems, links, linkedItems, shape?.key]);
+  const { blockedBy, blocks } = blocking;
   const change: ItemChange = useCallback(
     (item, shown, request: UpdateWorkItemRequest, then) => {
       if (shape === undefined) return;
@@ -790,8 +809,24 @@ const WorkScreen = ({
             movingBack,
             changes,
             ...(noProject ? { noProject: { changes } } : {}),
+            blockedBy,
+            blocks,
           },
-    [shape, items, allItems, finding, people, today, rights, notes, movingBack, noProject, changes],
+    [
+      shape,
+      items,
+      allItems,
+      finding,
+      people,
+      today,
+      rights,
+      notes,
+      movingBack,
+      noProject,
+      changes,
+      blockedBy,
+      blocks,
+    ],
   );
   const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.

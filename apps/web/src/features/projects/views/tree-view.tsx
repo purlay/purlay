@@ -45,6 +45,8 @@ import {
   useExpanded,
 } from '../project-work';
 import { rowChangesBetween } from '../project-store';
+import { blockedProps } from '../blocking';
+import { BlockedTip } from '../parts/blocked-chip';
 import { useProjectsApi } from '../projects-api';
 import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
 import { lookOf, tokenPixels } from './row-parts';
@@ -678,6 +680,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const listBox = useRef<HTMLDivElement>(null);
+  const blockedEntryOf = (itemId: string): ReturnType<typeof work.blockedBy.get> =>
+    work.blockedBy.get(itemId);
   const draggable =
     listDrag({
       sort: view.sort,
@@ -844,6 +848,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           drag.state !== null && 'cursor-grabbing select-none *:pointer-events-none',
         )}
       >
+        <BlockedTip root={listBox} entryOf={blockedEntryOf} />
         <WindowedRows
           role={view.grouping === null ? 'treegrid' : 'grid'}
           label={label}
@@ -1184,6 +1189,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   isChosen={isChosen}
                   anySelected={selected.size > 0}
                   stop={stop}
+                  {...blockedProps(work, item.id)}
                   ctx={rowContext}
                 />
                 {dropLine}

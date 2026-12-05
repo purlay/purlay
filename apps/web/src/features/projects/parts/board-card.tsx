@@ -9,6 +9,8 @@ import { forwardRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { shortDay } from '../health-words';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from './blocked-chip';
 import { Face } from './face';
 import { Pill } from './pill';
 import { WorkGlyph } from './work-glyph';
@@ -37,6 +39,10 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly chosen?: boolean;
   /** The compact density's 10px inside, not the comfortable 16 (G1.density, spec v1.7 §8). */
   readonly compact?: boolean;
+  /** How many open items block it (0: none), the first as a line names it, and how many it holds back (plan G2.6). */
+  readonly blockedCount?: number;
+  readonly firstBlocker?: string;
+  readonly blocksCount?: number;
 }
 
 export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
@@ -50,6 +56,9 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       note,
       chosen = false,
       compact = false,
+      blockedCount = 0,
+      firstBlocker = '',
+      blocksCount = 0,
       className,
       ...rest
     },
@@ -121,6 +130,14 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
               {shortDay(locale, item.dueOn)}
             </span>
           )}
+          {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
+          {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
+          {blockedCount > 0 ? (
+            <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+          ) : null}
+          {blocksCount > 0 ? (
+            <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
+          ) : null}
           {facts.subItems === null ? null : (
             <span
               className="inline-flex items-center gap-1"

@@ -162,6 +162,8 @@ const Harness = ({
     notes: new Map(),
     movingBack: new Set(),
     changes,
+    blockedBy: new Map(),
+    blocks: new Map(),
   };
   const actions: WorkActions = {
     open: onOpen,

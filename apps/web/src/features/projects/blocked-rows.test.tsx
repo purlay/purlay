@@ -1,0 +1,84 @@
+/**
+ * Blocked, on every row (plan G2.6, design §6.29): the List's row and the Board's card of an item that waits on open work carry
+ * the Blocked chip and one sentence for a screen reader; what it holds back carries Blocks; finishing the blocker unblocks it at
+ * once, from the snapshot alone.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import { itemKeyOf, type LinkedItem } from '@purlay/types';
+import { installDom } from '../../testing/dom';
+import { person } from '../../testing/user';
+import {
+  DONE,
+  PROJECT,
+  blocksLink,
+  clearToasts,
+  id,
+  leave,
+  open,
+  rowOf,
+  tallViewports,
+} from './testing/project-world';
+
+installDom();
+tallViewports();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const RAF = id(6);
+const TADILAT = id(4);
+const far: LinkedItem = {
+  id: id(500),
+  key: 'TED-9',
+  title: 'Tedarikçi onayı',
+  state: 'open',
+  dueOn: null,
+  projectId: id(701),
+  projectName: 'Tedarik',
+  archived: false,
+};
+const keyOf = (n: number): string => itemKeyOf(PROJECT.key, n);
+
+describe('Blocked on the List and the Board', () => {
+  test('a blocked row says what blocks it, its blocker says how many it holds, and finishing the blocker unblocks it', async () => {
+    const world = await open({
+      links: [blocksLink(1, TADILAT, RAF), blocksLink(2, far.id, RAF)],
+      linkedItems: [far],
+    });
+    const raf = rowOf(world, 'Raf montajı');
+    expect(raf.querySelector('[data-chip="blocked"]')?.textContent).toBe('Blocked2');
+    expect(raf.textContent).toContain(`Blocked by ${keyOf(4)} Tadilat firması seçimi and 1 more`);
+    expect(
+      rowOf(world, 'Tadilat firması seçimi').querySelector('[data-chip="blocks"]')?.textContent,
+    ).toBe('Blocks1');
+    expect(rowOf(world, 'Kira sözleşmesi').querySelector('[data-chip]')).toBeNull();
+
+    // Done from its status menu: one blocker is left, the far one.
+    await person().click(
+      within(rowOf(world, 'Tadilat firması seçimi')).getByRole('button', {
+        name: /^Status of Tadilat firması seçimi/,
+      }),
+    );
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await waitFor(() => {
+      expect(rowOf(world, 'Raf montajı').querySelector('[data-chip="blocked"]')?.textContent).toBe(
+        'Blocked',
+      );
+    });
+    expect(rowOf(world, 'Raf montajı').textContent).toContain(
+      'Blocked by TED-9 Tedarikçi onayı (Tedarik)',
+    );
+    expect(world.updated.at(-1)?.request.status).toBe(DONE);
+    await leave(world);
+  });
+
+  test('a blocked card on the Board carries the chip in its foot', async () => {
+    const world = await open({ path: '?view=board', links: [blocksLink(1, TADILAT, RAF)] });
+    const card = within(world.main()).getByRole('listitem', { name: `${keyOf(6)} Raf montajı` });
+    expect(card.querySelector('[data-chip="blocked"]')?.textContent).toBe('Blocked');
+    expect(card.textContent).toContain(`Blocked by ${keyOf(4)} Tadilat firması seçimi`);
+    await leave(world);
+  });
+});

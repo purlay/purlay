@@ -6,6 +6,8 @@
 import { afterAll, beforeAll } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import type {
+  LinkedItem,
+  WorkItemLink,
   ChangedWorkItem,
   CreateWorkItemRequest,
   MeResponse,
@@ -151,6 +153,14 @@ export const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem 
 });
 
 // Plan › Kira sözleşmesi (done), Tadilat firması seçimi › Açılış daveti; Hazırlık › Raf montajı (late).
+/** A link that `source` blocks `target`, numbered as items are. */
+export const blocksLink = (n: number, source: string, target: string): WorkItemLink => ({
+  id: id(600 + n),
+  kind: 'blocks',
+  sourceId: source,
+  targetId: target,
+});
+
 export const ITEMS: readonly SnapshotItem[] = [
   item(1, { typeId: STAGE, title: 'Plan', dueOn: '2026-12-10' }),
   item(2, { typeId: STAGE, title: 'Hazırlık', dueOn: '2026-11-20' }),
@@ -244,6 +254,8 @@ export const open = async ({
   role = 'owner',
   over = {},
   refuse = (): boolean => false,
+  links = [],
+  linkedItems = [],
 }: {
   readonly path?: string;
   readonly project?: ProjectDetail;
@@ -253,6 +265,9 @@ export const open = async ({
   readonly over?: Partial<Api>;
   /** A change the server refuses, after it is recorded in `updated`. */
   readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean;
+  /** The snapshot's links and the items of other projects at their far ends (plan G2.4). */
+  readonly links?: readonly WorkItemLink[];
+  readonly linkedItems?: readonly LinkedItem[];
 } = {}): Promise<World> => {
   await clearToasts();
   const created: CreateWorkItemRequest[] = [];
@@ -276,7 +291,13 @@ export const open = async ({
       me: () => Promise.resolve(me),
       members: () => Promise.resolve([...MEMBERS]),
       project: () => Promise.resolve(project),
-      projectSnapshot: () => Promise.resolve({ projectId: PROJECT_ID, items: [...snapshot] }),
+      projectSnapshot: () =>
+        Promise.resolve({
+          projectId: PROJECT_ID,
+          items: [...snapshot],
+          links: [...links],
+          linkedItems: [...linkedItems],
+        }),
       // No saved view and no default unless a test says: the project opens on List.
       projectViews: () => Promise.resolve({ views: [], defaults: { project: null, mine: null } }),
       projectOverview: () =>

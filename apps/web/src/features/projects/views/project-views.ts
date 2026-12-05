@@ -16,6 +16,7 @@ import type {
   WorkspaceMember,
 } from '@purlay/types';
 import type { ItemView } from './item-views';
+import type { BlockedEntry } from '../blocking';
 
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
 export type ChangeEnd = 'accepted' | 'refused';
@@ -80,6 +81,12 @@ export interface ProjectWork {
    * through `changes`, which speak to the server as it takes them for those items. Absent for a project.
    */
   readonly noProject?: { readonly changes: OptimisticChanges };
+  /**
+   * What blocks what (`blocking.ts`, plan G2.6): each open item with an open blocker, and how many open items each holds back.
+   * Rows read primitives out of them, so a row is drawn again only when its own count or first blocker changes.
+   */
+  readonly blockedBy: ReadonlyMap<string, BlockedEntry>;
+  readonly blocks: ReadonlyMap<string, number>;
 }
 
 /** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */

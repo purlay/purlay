@@ -47,6 +47,8 @@ import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 import { lookOf, useRowHeight } from './row-parts';
+import { blockedProps } from '../blocking';
+import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
 
 /** Cards by due day, the undated last, then in the order they were made. */
@@ -885,6 +887,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         compact={density === 'compact'}
         chosen={view.openId === card.id}
         note={work.notes.get(card.id)}
+        {...blockedProps(work, card.id)}
         {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
         onFocus={(event) => {
           setFocused(card.id);
@@ -967,6 +970,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         drag !== null && 'cursor-grabbing select-none',
       )}
     >
+      <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
       {statuses.map((status) => (
         <Column
           key={status.id}

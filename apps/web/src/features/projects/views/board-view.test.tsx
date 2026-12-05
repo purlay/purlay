@@ -143,6 +143,8 @@ const draw = async (
     movingBack: new Set(),
     // The Board changes items through the screen's `actions.change`, never through these directly.
     changes: { change: () => new Promise(() => undefined) },
+    blockedBy: new Map(),
+    blocks: new Map(),
     ...over,
   };
   const actions: WorkActions = {

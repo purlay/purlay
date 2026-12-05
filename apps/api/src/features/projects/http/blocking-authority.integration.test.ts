@@ -741,7 +741,8 @@ describe('integration: one change that reopens and moves at once asks both says 
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const container = await aStageInIzmir(world);
-      await blocks(world, container, await anItem(world, 'Yalova teslimi', world.yalova));
+      const dependant = await anItem(world, 'Yalova teslimi', world.yalova);
+      await blocks(world, container, dependant);
       for (const who of [world.member, world.leadY])
         expect(await change(world, container, who, { state: 'done', projectId: null })).toEqual(
           FORBIDDEN,
@@ -754,8 +755,13 @@ describe('integration: one change that reopens and moves at once asks both says 
           FORBIDDEN,
         );
       expect(await stored(world, container)).toEqual({ state: 'done', project_id: world.izmir.id });
+      // Its gate passes for its own lead; with the dependant done, the block still asks the dependant's lead.
+      await finished(world, dependant);
       expect(
         await change(world, container, world.leadX, { state: 'open', projectId: null }),
+      ).toEqual(gated('reopen'));
+      expect(
+        await change(world, container, world.owner, { state: 'open', projectId: null }),
       ).toEqual({ status: 200 });
     });
   });

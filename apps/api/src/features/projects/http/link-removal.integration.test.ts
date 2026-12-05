@@ -398,6 +398,21 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
     });
   });
 
+  test('two items in no project: a blocks link with a done end is the owner’s or an admin’s, even for the member who made both', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const blocker = await anItem(world, 'Projesiz engel');
+      const link = await blocks(world, blocker, await anItem(world, 'Projesiz bekleyen'));
+      expect((await finish(world, blocker, world.member)).status).toBe(200);
+      expect(outcome(await remove(world, link, world.member))).toEqual(GATED);
+      expect(detailsOf(await remove(world, link, world.member))).toEqual({
+        act: 'unlink',
+        leadless: true,
+      });
+      expect((await remove(world, link, world.admin)).status).toBe(204);
+    });
+  });
+
   test('the four-request undo inside one project is closed: finish, finish, remove the link, reopen', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

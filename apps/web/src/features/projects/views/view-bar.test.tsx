@@ -446,6 +446,35 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a moved view takes its place before the server answers, and goes back if the server refuses', async () => {
+    const second = view(4, { name: 'Second' });
+    const answers: { refuse: (failure: Error) => void }[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE, second])),
+        reorderSavedViews: () =>
+          new Promise((_resolve, reject) => {
+            answers.push({ refuse: reject });
+          }),
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
+    await settle();
+    // A dropped or moved tab stays where it was put for the whole round trip, not back at its old place.
+    expect(tabsOf(world).slice(2)).toEqual(['Second', 'Benim işlerim']);
+    act(() => {
+      answers[0]?.refuse(new Error('offline'));
+    });
+    await waitFor(() => {
+      expect(tabsOf(world).slice(2)).toEqual(['Benim işlerim', 'Second']);
+    });
+    await leave(world);
+  });
+
   test('a default set while the project is open does not move the view on screen', async () => {
     const world = await open({
       over: {

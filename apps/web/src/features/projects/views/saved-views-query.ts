@@ -1,7 +1,8 @@
 /**
  * A project's saved views from the server (D-377): asked for beside the snapshot, never inside it, so a failure leaves the
  * standard views working; and the writes, each putting the server's answer in the kept list at once, so the bar shows what
- * was taken without asking again. A write that fails reads the list again: what the bar shows is then the server's.
+ * was taken without asking again; a new order is shown before the answer. A write that fails reads the list again: what the
+ * bar shows is then the server's.
  */
 import { useMemo } from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -72,6 +73,24 @@ const withoutView = (held: ProjectViewsReceived, viewId: string): ProjectViewsRe
   };
 };
 
+/** A part's views put in the order asked, in the places the part holds now; the other part's views stay where they are. */
+const withOrder = (
+  held: ProjectViewsReceived,
+  { visibility, ids }: ReorderSavedViewsRequest,
+): ProjectViewsReceived => {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  const ordered = held.views
+    .filter((each) => each.visibility === visibility && rank.has(each.id))
+    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  let next = 0;
+  return {
+    ...held,
+    views: held.views.map((each) =>
+      each.visibility === visibility && rank.has(each.id) ? (ordered[next++] ?? each) : each,
+    ),
+  };
+};
+
 export interface SavedViewWrites {
   readonly create: (input: CreateSavedViewRequest) => Promise<SavedViewReceived>;
   readonly update: (viewId: string, input: UpdateSavedViewRequest) => Promise<SavedViewReceived>;
@@ -135,7 +154,17 @@ export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
       },
       share: (viewId, shared) =>
         answered(api.shareSavedView(workspace.id, projectId, viewId, shared)),
-      reorder: (input) => answered(api.reorderSavedViews(workspace.id, projectId, input)),
+      // The order is put in the list at once, so a dropped tab stays where it was dropped; a refusal puts the list back.
+      reorder: async (input): Promise<void> => {
+        const before = held();
+        put((was) => withOrder(was, input));
+        try {
+          await answered(api.reorderSavedViews(workspace.id, projectId, input));
+        } catch (failure) {
+          if (before !== undefined) client.setQueryData(key, before);
+          throw failure;
+        }
+      },
       setDefault: (input) => answered(api.putViewDefault(workspace.id, projectId, input)),
     };
   }, [api, client, workspace.id, projectId]);

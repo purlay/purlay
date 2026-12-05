@@ -1320,8 +1320,9 @@ test.describe('the views bar (G1.V)', () => {
     await projectReady(page, name);
     const strip = page.locator('[data-view-tabs]');
     await page.locator('[data-view-bar] a[aria-current="page"]').focus();
-    for (let step = 0; step < 24; step++) {
-      await page.keyboard.press('ArrowRight');
+    for (let step = 0; step < 48; step++) {
+      // Along to the end and back: each fade, the end's and the start's, is met.
+      await page.keyboard.press(step < 24 ? 'ArrowRight' : 'ArrowLeft');
       const where = await page.evaluate(async () => {
         // The strip marks its faded sides on its scroll event, a frame after the scroll.
         for (let frame = 0; frame < 2; frame++)
@@ -1340,7 +1341,7 @@ test.describe('the views bar (G1.V)', () => {
           underEndFade: row.hasAttribute('data-more-end') && tab.right > box.right - fade + 1,
         };
       });
-      if (where === null) break;
+      if (where === null) continue;
       expect(where, `step ${String(step)}`).toEqual({
         tab: where.tab,
         underStartFade: false,

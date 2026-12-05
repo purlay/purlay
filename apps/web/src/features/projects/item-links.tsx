@@ -275,6 +275,7 @@ export const ItemLinks = ({
                     {entries.map((entry) => (
                       <LinkRow
                         key={entry.linkId}
+                        projectId={work.project.id}
                         group={group}
                         entry={entry}
                         say={sayOf(group, entry)}
@@ -299,6 +300,7 @@ export const ItemLinks = ({
 };
 
 const LinkRow = ({
+  projectId,
   group,
   entry,
   say,
@@ -306,6 +308,8 @@ const LinkRow = ({
   onOpen,
   onRemove,
 }: {
+  /** The panel's project: another project's item is named with its project, one of this project's is not. */
+  readonly projectId: string;
   readonly group: Group;
   readonly entry: WorkItemLinkEntry;
   readonly say: Say;
@@ -342,7 +346,7 @@ const LinkRow = ({
           </span>
         ) : null}
       </button>
-      {far.projectName !== null && !far.archived ? (
+      {far.projectName !== null && !far.archived && far.projectId !== projectId ? (
         <span
           className="max-w-progress shrink-0 truncate text-fine-loose text-ink-tertiary"
           title={far.projectName}

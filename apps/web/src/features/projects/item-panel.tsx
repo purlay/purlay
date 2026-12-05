@@ -69,6 +69,7 @@ import { PersonPicker } from './parts/person-picker';
 import type { BlockedRefusal, PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { RefusalActions } from './views/row-parts';
 import { ItemLinks } from './item-links';
+import { BlockedChip, BlocksChip } from './parts/blocked-chip';
 import { isApiError } from '../../data/errors';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { ItemMenu, ItemMenuOpener, useCopyItemLink } from './parts/item-menu';
@@ -550,6 +551,17 @@ const ItemPanel = ({
                 {look.name}
               </span>
             )}
+            {/* What it waits on, beside its status (G2 design §3.2); the Dependencies below name them. */}
+            {(work.blockedBy.get(row.id)?.count ?? 0) > 0 ? (
+              <BlockedChip
+                itemId={row.id}
+                count={work.blockedBy.get(row.id)?.count ?? 0}
+                className="ml-2"
+              />
+            ) : null}
+            {(work.blocks.get(row.id) ?? 0) > 0 ? (
+              <BlocksChip count={work.blocks.get(row.id) ?? 0} className="ml-2" />
+            ) : null}
             {changedBy('statusId')}
           </Prop>
           <Prop glyph="user" label={t('projects.panel.assignee')}>

@@ -619,3 +619,40 @@ describe('integration: deleting what holds open work back (D-378, rule 2)', () =
     });
   });
 });
+
+describe('integration: deleting a project whose items hold open work back elsewhere (D-378, rule 2)', () => {
+  const removeProject = async (
+    world: World,
+    project: ProjectDetail,
+    who: SignedInUser,
+  ): Promise<Outcome> =>
+    outcome(
+      await world.call('DELETE', `/api/workspaces/${world.workspace}/projects/${project.id}`, who),
+    );
+
+  test('its lead alone may not; whoever leads both ends may, and the owner; links within it go with it', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const blocker = await anItem(world, 'Tedarik', world.yalova);
+      await blocks(world, blocker, await anItem(world, 'Kurulum', world.izmir));
+      expect(await removeProject(world, world.yalova, world.leadY)).toEqual(gated('delete'));
+      expect(await removeProject(world, world.yalova, world.member)).toEqual(FORBIDDEN);
+      expect(await stored(world, blocker)).toBeDefined();
+      expect(await trail(world, 'project.deleted')).toBe(0);
+      await blocks(
+        world,
+        await anItem(world, 'Ölçü', world.iznik),
+        await anItem(world, 'Montaj', world.izmir),
+      );
+      expect(await removeProject(world, world.iznik, world.leadX)).toEqual({ status: 204 });
+      expect(await removeProject(world, world.yalova, world.owner)).toEqual({ status: 204 });
+      // Only what is left of İzmir holds it back now: its lead deletes it with the link inside it.
+      await blocks(
+        world,
+        await anItem(world, 'İç', world.izmir),
+        await anItem(world, 'İç bekleyen', world.izmir),
+      );
+      expect(await removeProject(world, world.izmir, world.leadX)).toEqual({ status: 204 });
+    });
+  });
+});

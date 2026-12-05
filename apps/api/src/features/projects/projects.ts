@@ -38,6 +38,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { passHeldBack } from './blocking';
 import { dayOf } from './dates';
 import { whoReachTheItem } from './followers';
 import { recordArchive, recordProjectChange, watchProject } from './events';
@@ -683,10 +684,17 @@ export const deleteProject = async (
       'Only the one who made a project, its lead, or an owner or an admin, can delete it.',
     );
   }
-  await lockItems(transaction, 'update', {
+  const items = await lockItems(transaction, 'update', {
     workspaceId: context.workspaceId,
     projectId: project.id,
   });
+  // Its items' links go with them: one that holds open work back in another project is the say of who may remove it (D-378).
+  await passHeldBack(
+    transaction,
+    context,
+    permissions,
+    items.map((item) => item.id),
+  );
   // Counted before they go: the trail says what was deleted, since the id then names nothing (D-373).
   const counted = await transaction
     .selectFrom('work_items')

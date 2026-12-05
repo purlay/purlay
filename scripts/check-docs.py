@@ -12,7 +12,7 @@ import json, os, re, pathlib, collections, sys
 
 # A person's own tooling lives in directories no clone has and no commit carries (`.git/info/exclude`
 # names them on one machine). Reading them would fail the check here for a file CI never sees.
-PERSONAL = {'.agents', '.claude', '.superpowers', '.superdesign', '.swarm'}
+PERSONAL = {'.agents', '.claude', '.superpowers', '.superdesign', '.swarm', '.tmp'}
 _PRUNE = {'.git', 'node_modules', '.tsbuild', 'dist', 'coverage'} | PERSONAL
 
 

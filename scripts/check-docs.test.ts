@@ -95,7 +95,12 @@ describe('the document check', () => {
   test("does not read a person's own tooling directories, which no clone has and no commit carries", () => {
     const root = aCopy();
     // What an agent's notes on one machine look like: a pinned version, a stale count, a conflict marker.
-    for (const dir of ['.superpowers/sdd/plan', '.superdesign/notes', '.swarm/log']) {
+    for (const dir of [
+      '.superpowers/sdd/plan',
+      '.superdesign/notes',
+      '.swarm/log',
+      '.tmp/reports',
+    ]) {
       mkdirSync(join(root, dir), { recursive: true });
       writeFileSync(
         join(root, dir, 'report.md'),

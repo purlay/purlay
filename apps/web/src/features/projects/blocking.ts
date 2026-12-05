@@ -4,7 +4,7 @@
  * `blocks` it; the set of blocked items is the contract's `blockedIds`, so the filter's count is always the chips'. A row reads
  * primitives out of it (a count, a name), so its memo holds while nothing it draws changed.
  */
-import type { LinkedItem, SnapshotItem, WorkItemLink } from '@purlay/types';
+import { itemKeyOf, type LinkedItem, type SnapshotItem, type WorkItemLink } from '@purlay/types';
 import type { RowChange } from './project-store';
 
 /** A blocker as a row names it: its key (none in no project), its title, and its project's name where it is another project. */
@@ -31,6 +31,8 @@ export interface Blocking {
   readonly items: readonly SnapshotItem[];
   readonly links: readonly WorkItemLink[];
   readonly linkedItems: readonly LinkedItem[];
+  /** The project's key the names were made with: one read after the snapshot names them anew. */
+  readonly projectKey: string;
 }
 
 /** The blockers a tooltip names before "and n more". */
@@ -72,10 +74,15 @@ export const blockingOf = (
   items: readonly SnapshotItem[],
   links: readonly WorkItemLink[],
   linkedItems: readonly LinkedItem[],
-  keyOf: (item: SnapshotItem) => string,
+  projectKey: string,
   told?: readonly RowChange[],
 ): Blocking => {
-  if (was !== null && was.links === links && was.linkedItems === linkedItems) {
+  if (
+    was !== null &&
+    was.links === links &&
+    was.linkedItems === linkedItems &&
+    was.projectKey === projectKey
+  ) {
     if (was.items === items) return was;
     if (told !== undefined) {
       const ends = new Set(links.flatMap((link) => [link.sourceId, link.targetId]));
@@ -88,7 +95,12 @@ export const blockingOf = (
   for (const item of items)
     if (wanted.has(item.id))
       ends.set(item.id, {
-        name: { id: item.id, key: keyOf(item), title: item.title, project: null },
+        name: {
+          id: item.id,
+          key: itemKeyOf(projectKey, item.number),
+          title: item.title,
+          project: null,
+        },
         open: item.state === 'open',
         dueOn: item.dueOn,
         own: true,
@@ -121,7 +133,7 @@ export const blockingOf = (
       names: sorted.slice(0, BLOCKERS_NAMED).map((end) => end.name),
     });
   }
-  return { blockedBy, blocks, items, links, linkedItems };
+  return { blockedBy, blocks, items, links, linkedItems, projectKey };
 };
 
 /** A blocker as a line names it: its key and title, and its project where it is another one. */

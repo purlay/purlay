@@ -179,7 +179,9 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             data-refusal-line={item.id}
             className="mt-3 flex flex-col gap-1-5 rounded-lg bg-pill-red-bg px-2-5 py-2 text-fine-loose text-pill-red-ink"
           >
-            <b className="font-semibold">{note.words}</b>
+            <b title={note.words} className="font-semibold">
+              {note.words}
+            </b>
             {note.more === undefined ? null : (
               <span className="text-ink-secondary">{note.more}</span>
             )}

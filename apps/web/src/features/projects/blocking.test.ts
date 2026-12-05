@@ -9,7 +9,7 @@ const blocks = (source: SnapshotItem | LinkedItem, target: SnapshotItem, n = 0):
   sourceId: source.id,
   targetId: target.id,
 });
-const keyOf = (one: SnapshotItem): string => `IZM-${String(one.number)}`;
+const keyOf = 'IZM';
 
 const far: LinkedItem = {
   id: '20000000-0000-7000-8000-000000000001',
@@ -69,5 +69,16 @@ describe('what blocks what, as every row draws it', () => {
     ]);
     expect(after.blockedBy.has(b.id)).toBe(false);
     expect(after.blocks.has(a.id)).toBe(false);
+  });
+
+  test('the project’s key read after the snapshot names its blockers anew, though nothing else changed', () => {
+    const a = item(1);
+    const b = item(2);
+    const links = [blocks(a, b, 1)];
+    const items = [a, b];
+    const before = blockingOf(null, items, links, NO_LINKED, '');
+    expect(blockingOf(before, items, links, NO_LINKED, 'IZM').blockedBy.get(b.id)?.first.key).toBe(
+      'IZM-1',
+    );
   });
 });

@@ -667,13 +667,12 @@ const WorkScreen = ({
   const linkedItems = snapshot.data?.linkedItems ?? NO_LINKED;
   const blocking = useMemo(() => {
     const items = allItems ?? NO_ITEMS;
-    const key = shape?.key ?? '';
     blockingKept.current = blockingOf(
       blockingKept.current,
       items,
       links,
       linkedItems,
-      (item) => itemKeyOf(key, item.number),
+      shape?.key ?? '',
       rowChangesBetween(blockingKept.current?.items, items),
     );
     return blockingKept.current;

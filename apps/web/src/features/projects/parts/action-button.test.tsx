@@ -36,10 +36,22 @@ const deferred = (): {
   return { promise, resolve, reject };
 };
 
-const Harness = ({ work }: { readonly work: () => Promise<unknown> }): React.JSX.Element => {
+const Harness = ({
+  work,
+  afterDone,
+}: {
+  readonly work: () => Promise<unknown>;
+  readonly afterDone?: () => void;
+}): React.JSX.Element => {
   const cycle = useActionCycle();
   return (
-    <ActionButton cycle={cycle} work={work} labels={LABELS} glyph="plus">
+    <ActionButton
+      cycle={cycle}
+      work={work}
+      labels={LABELS}
+      glyph="plus"
+      {...(afterDone === undefined ? {} : { afterDone })}
+    >
       Create
     </ActionButton>
   );
@@ -58,13 +70,14 @@ const advance = async (ms: number): Promise<void> => {
 
 const mount = (
   work: () => Promise<unknown>,
+  afterDone?: () => void,
 ): {
   readonly button: () => HTMLButtonElement;
   readonly said: () => string;
   readonly press: () => Promise<void>;
   readonly unmount: () => void;
 } => {
-  const view = render(<Harness work={work} />);
+  const view = render(<Harness work={work} {...(afterDone === undefined ? {} : { afterDone })} />);
   const button = (): HTMLButtonElement =>
     view.getByRole('button', { name: 'Create' }) as HTMLButtonElement;
   return {
@@ -243,10 +256,17 @@ describe('an action button', () => {
       // Gone mid-grace, mid-wait (the waiting look shown), and mid-hold (Created showing).
       for (const leaveAfter of [0, ACTION_TIMING.graceMs, -1]) {
         const answer = deferred();
-        const view = mount(() => (leaveAfter === -1 ? Promise.resolve() : answer.promise));
+        // Mid-hold also has the dialog's own close waiting, so two timers run there.
+        const view = mount(
+          () => (leaveAfter === -1 ? Promise.resolve() : answer.promise),
+          leaveAfter === -1 ? () => undefined : undefined,
+        );
         await view.press();
         if (leaveAfter > 0) await advance(leaveAfter);
-        expect({ leaveAfter, running: live.size }).toEqual({ leaveAfter, running: 1 });
+        expect({ leaveAfter, running: live.size }).toEqual({
+          leaveAfter,
+          running: leaveAfter === -1 ? 2 : 1,
+        });
         view.unmount();
         expect({ leaveAfter, left: live.size }).toEqual({ leaveAfter, left: 0 });
         await act(async () => {
@@ -272,5 +292,132 @@ describe('an action button', () => {
     expect(view.button().className).toContain('bg-button-success-bg');
     expect(view.button().className).not.toContain('bg-primary ');
     view.unmount();
+  });
+});
+
+describe('an action button that ends what it sits in', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('shows Created for its hold, then ends the dialog once, even when the answer was quick', async () => {
+    let ended = 0;
+    const view = mount(
+      () => Promise.resolve(),
+      () => {
+        ended += 1;
+      },
+    );
+    await view.press();
+    expect(view.button().dataset['phase']).toBe('done');
+    expect(ended).toBe(0);
+    await advance(ACTION_TIMING.closeHoldMs - 1);
+    expect(ended).toBe(0);
+    await advance(1);
+    expect(ended).toBe(1);
+    await advance(ACTION_TIMING.doneHoldMs);
+    expect(ended).toBe(1);
+    view.unmount();
+  });
+
+  test('counts its hold from Created, not from the press, after a slow answer', async () => {
+    const answer = deferred();
+    let ended = 0;
+    const view = mount(
+      () => answer.promise,
+      () => {
+        ended += 1;
+      },
+    );
+    await view.press();
+    await advance(ACTION_TIMING.graceMs);
+    await advance(ACTION_TIMING.minPendingMs);
+    await act(async () => {
+      answer.resolve();
+      await flush();
+    });
+    expect(view.button().dataset['phase']).toBe('done');
+    await advance(ACTION_TIMING.closeHoldMs - 1);
+    expect(ended).toBe(0);
+    await advance(1);
+    expect(ended).toBe(1);
+    view.unmount();
+  });
+
+  test('ignores a second press during the hold, so nothing is sent twice', async () => {
+    let runs = 0;
+    let ended = 0;
+    const view = mount(
+      () => {
+        runs += 1;
+        return Promise.resolve();
+      },
+      () => {
+        ended += 1;
+      },
+    );
+    await view.press();
+    await view.press();
+    await advance(ACTION_TIMING.closeHoldMs);
+    expect({ runs, ended }).toEqual({ runs: 1, ended: 1 });
+    view.unmount();
+  });
+
+  test('a refusal ends nothing', async () => {
+    let ended = 0;
+    const view = mount(
+      () => Promise.reject(new Error('refused')),
+      () => {
+        ended += 1;
+      },
+    );
+    await view.press();
+    await advance(ACTION_TIMING.failedHoldMs);
+    expect(ended).toBe(0);
+    view.unmount();
+  });
+
+  test('ends nothing when the dialog is closed during the hold', async () => {
+    let ended = 0;
+    const view = mount(
+      () => Promise.resolve(),
+      () => {
+        ended += 1;
+      },
+    );
+    await view.press();
+    view.unmount();
+    await advance(ACTION_TIMING.doneHoldMs);
+    expect(ended).toBe(0);
+  });
+
+  test('holds a shorter moment under reduced motion, long enough to read the word', async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('reduce'),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      let ended = 0;
+      const view = mount(
+        () => Promise.resolve(),
+        () => {
+          ended += 1;
+        },
+      );
+      await view.press();
+      await advance(ACTION_TIMING.closeHoldReducedMs - 1);
+      expect(ended).toBe(0);
+      await advance(1);
+      expect(ended).toBe(1);
+      view.unmount();
+    } finally {
+      window.matchMedia = real;
+    }
   });
 });

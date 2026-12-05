@@ -33,6 +33,8 @@ export interface ActionButtonProps extends Omit<
   readonly cycle: ActionCycle;
   /** Its work, run through the cycle on a press; a submit button leaves it to its form, whose submit calls `cycle.press`. */
   readonly work?: () => Promise<unknown>;
+  /** What the dialog or form does once its work is done, after "Created" has shown (see `ActionCycle.press`). */
+  readonly afterDone?: () => void;
   readonly labels: ActionLabels;
   readonly tier?: Tier;
   readonly height?: ButtonHeight;
@@ -65,6 +67,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
     {
       cycle,
       work,
+      afterDone,
       labels,
       tier = 'primary',
       height,
@@ -94,7 +97,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
               event.preventDefault();
               return;
             }
-            if (work !== undefined) cycle.press(work);
+            if (work !== undefined) cycle.press(work, afterDone);
           }}
           className={cn('group', workButtonClasses(tier, height, ended), className)}
         >

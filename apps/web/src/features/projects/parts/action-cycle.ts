@@ -5,6 +5,7 @@
  * after the button has gone or after a newer press.
  */
 import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useReducedMotion } from '../../../ui/reduced-motion';
 
 /**
  * The cycle's lengths, in ms. They time states, not motion, and run under reduced motion too, so they are here rather than in
@@ -17,6 +18,13 @@ export const ACTION_TIMING = {
   minPendingMs: 400,
   /** How long "Added" stays before the button is at rest again. */
   doneHoldMs: 1400,
+  /**
+   * How long "Created" shows before a dialog or form that ends on success goes (the spec's 600 ms in a dialog): the green is
+   * shown on every success, a quick answer included, or the owner would never see it. Counted from Created, not the press.
+   */
+  closeHoldMs: 600,
+  /** The same under reduced motion: the words cross in a 120 ms fade, so this is the fade and a moment to read. */
+  closeHoldReducedMs: 400,
   /** How long "Try again" stays unless pressed; the reason is said beside it meanwhile. */
   failedHoldMs: 5000,
 } as const;
@@ -92,9 +100,11 @@ export interface ActionCycle {
   readonly phase: ActionPhase;
   /**
    * Runs the work, unless the last press is still working. A rejected promise is the failure: its reason is the caller's to
-   * say (a toast, a field's error), as it already is; the button says "Try again".
+   * say (a toast, a field's error), as it already is; the button says "Try again". `afterDone` is what a dialog or form does
+   * once it is made (close, go on): it runs once, `closeHoldMs` after Created shows, never on a failure and never if the
+   * button has gone first; a press during that hold is ignored, as a second press would make it twice.
    */
-  readonly press: (work: () => Promise<unknown>) => void;
+  readonly press: (work: () => Promise<unknown>, afterDone?: () => void) => void;
 }
 
 export const useActionCycle = (): ActionCycle => {
@@ -109,7 +119,23 @@ export const useActionCycle = (): ActionCycle => {
     };
   }, []);
 
+  const reduced = useReducedMotion();
+  const afterDone = useRef<(() => void) | null>(null);
   const timed = TIMED[state.phase];
+  useEffect(() => {
+    if (state.phase !== 'done' || afterDone.current === null) return undefined;
+    const timer = setTimeout(
+      () => {
+        const finish = afterDone.current;
+        afterDone.current = null;
+        finish?.();
+      },
+      reduced ? ACTION_TIMING.closeHoldReducedMs : ACTION_TIMING.closeHoldMs,
+    );
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [state.phase, state.run, reduced]);
   // Keyed on the phase and the press, so a fresh press restarts the grace and leaving a phase clears its timer.
   useEffect(() => {
     if (timed === undefined) return undefined;
@@ -121,9 +147,12 @@ export const useActionCycle = (): ActionCycle => {
     };
   }, [timed, state.run]);
 
-  const press = useCallback((work: () => Promise<unknown>): void => {
+  const press = useCallback((work: () => Promise<unknown>, finish?: () => void): void => {
     const now = latest.current;
     if (now.phase === 'waiting' || now.phase === 'pending') return;
+    // Made, and only waiting to go: another press would make it again.
+    if (now.phase === 'done' && afterDone.current !== null) return;
+    afterDone.current = finish ?? null;
     // Ahead of the render, so a second press in the same moment (a double click, Enter held) finds it working.
     latest.current = nextCycle(now, { type: 'press' });
     const { run } = latest.current;

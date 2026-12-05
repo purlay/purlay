@@ -501,6 +501,9 @@ describe('More filters: every field of an item, pure (design §6.34)', () => {
     expect(kept(filter)).toEqual([4]);
     expect(filterClauses(filter)).toBe(4);
     expect(filterClauses({ due: { kind: 'none' }, priorities: [] })).toBe(1);
+    // Blocked is a clause of its own, read against the links (`itemsShown`), never by one item alone.
+    expect(filterClauses({ blocked: true, hideFinished: true })).toBe(2);
+    expect(kept({ blocked: true })).toEqual([1, 2, 3, 4]);
   });
 
   test('five thousand items filtered well within a frame', () => {

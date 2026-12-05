@@ -143,6 +143,10 @@ const draw = async (
     movingBack: new Set(),
     // The Board changes items through the screen's `actions.change`, never through these directly.
     changes: { change: () => new Promise(() => undefined) },
+    blockedBy: new Map(),
+    links: [],
+    linkedItems: [],
+    blocks: new Map(),
     ...over,
   };
   const actions: WorkActions = {
@@ -155,6 +159,8 @@ const draw = async (
     },
     movedBack: () => undefined,
     dismissNote: () => undefined,
+    openLinked: () => undefined,
+    finishAnyway: () => undefined,
     focusItem: { current: null },
   };
   const view = await renderApp(

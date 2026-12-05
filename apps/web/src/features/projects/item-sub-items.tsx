@@ -16,6 +16,8 @@ import { WorkGlyph } from './parts/work-glyph';
 import { shortDay } from './health-words';
 import { patchSnapshot, snapshotItemOf } from './project-store';
 import { refusalWords } from './project-work';
+import { blockedProps } from './blocking';
+import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from './parts/blocked-chip';
 import { useDescribeWorkFailure } from './projects-api';
 import type { ProjectWork } from './views/project-views';
 
@@ -145,6 +147,7 @@ export const SubItems = ({
                     >
                       {child.title}
                     </span>
+                    <SubItemBlocking work={work} itemId={child.id} />
                     {child.dueOn !== null && (
                       <span
                         className={cn(
@@ -226,5 +229,33 @@ export const SubItems = ({
         </div>
       )}
     </section>
+  );
+};
+
+/** A sub-item line's Blocked and Blocks chips, after its title (plan G2.6), with the sentences a screen reader hears. */
+const SubItemBlocking = ({
+  work,
+  itemId,
+}: {
+  readonly work: ProjectWork;
+  readonly itemId: string;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  const { blockedCount, firstBlocker, blocksCount } = blockedProps(work, itemId);
+  return (
+    <>
+      {blockedCount > 0 ? (
+        <>
+          <BlockedChip itemId={itemId} count={blockedCount} />
+          <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+        </>
+      ) : null}
+      {blocksCount > 0 ? (
+        <>
+          <BlocksChip count={blocksCount} />
+          <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
+        </>
+      ) : null}
+    </>
   );
 };

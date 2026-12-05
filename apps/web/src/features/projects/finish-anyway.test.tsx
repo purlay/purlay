@@ -1,0 +1,116 @@
+/**
+ * A finish refused over an open blocker (plan G2.5, G2.6, D-378, G2 design §3.4): the status moves back, and a toast and a line
+ * under the row say why. A member reads who may finish it anyway and can open the blocker; the project's lead, an owner or an
+ * admin is offered Finish anyway…, whose dialog asks a reason of 1 to 500 characters and sends it with the finish.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { fireEvent, waitFor, within } from '@testing-library/react';
+import type { UpdateWorkItemRequest } from '@purlay/types';
+import { installDom } from '../../testing/dom';
+import { person } from '../../testing/user';
+import {
+  DONE,
+  blockedRefusal,
+  blocksLink,
+  clearToasts,
+  id,
+  leave,
+  must,
+  open,
+  recordOf,
+  item,
+  rowOf,
+  settle,
+  tallViewports,
+} from './testing/project-world';
+
+installDom();
+tallViewports();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const RAF = id(6);
+const TADILAT = id(4);
+const blocker = {
+  id: TADILAT,
+  key: 'IZM-4',
+  title: 'Tadilat firması seçimi',
+  projectId: null,
+  archived: false,
+};
+
+const finishRaf = async (world: Awaited<ReturnType<typeof open>>): Promise<void> => {
+  await person().click(
+    within(rowOf(world, 'Raf montajı')).getByRole('button', { name: /^Status of Raf montajı/ }),
+  );
+  await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+  await settle();
+  fireEvent.animationEnd(must(rowOf(world, 'Raf montajı').firstElementChild));
+};
+
+describe('a finish refused over an open blocker', () => {
+  test('a member reads why and who may under the row, can open the blocker, and is offered no Finish anyway', async () => {
+    const world = await open({
+      role: 'member',
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: { updateWorkItem: () => Promise.reject(blockedRefusal([blocker], 1, false)) },
+    });
+    await finishRaf(world);
+    const line = must(world.main().querySelector<HTMLElement>('[data-refusal-line]'));
+    expect(line.textContent).toContain('can’t be done yet: something it waits on is still open.');
+    expect(line.textContent).toContain(
+      'Only the project’s lead, an owner or an admin can finish it anyway.',
+    );
+    expect(within(line).queryByRole('button', { name: 'Finish anyway…' })).toBeNull();
+    await person().click(within(line).getByRole('button', { name: 'Open IZM-4' }));
+    await waitFor(() => {
+      expect(world.here()).toContain(`item=${TADILAT}`);
+    });
+    await leave(world);
+  });
+
+  test('the lead finishes it anyway with a reason: grey until one is typed, grey past 500, sent with the finish', async () => {
+    const sent: UpdateWorkItemRequest[] = [];
+    const world = await open({
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: {
+        updateWorkItem: (_workspace, _itemId, request) => {
+          sent.push(request);
+          if (request.override === undefined)
+            return Promise.reject(blockedRefusal([blocker], 1, true));
+          return Promise.resolve({
+            ...recordOf(item(6, { title: 'Raf montajı', statusId: DONE, state: 'done' })),
+            previousUpdatedBy: null,
+          });
+        },
+      },
+    });
+    await finishRaf(world);
+    const line = must(world.main().querySelector<HTMLElement>('[data-refusal-line]'));
+    expect(line.textContent).toContain('Finish it first, or remove the link.');
+    await person().click(within(line).getByRole('button', { name: 'Finish anyway…' }));
+    const dialog = await world.view.findByRole('dialog', { name: /anyway\?$/ });
+    expect(dialog.textContent).toContain('Still open');
+    expect(dialog.textContent).toContain('IZM-4 Tadilat firması seçimi');
+    const finish = within(dialog).getByRole('button', { name: 'Finish anyway' });
+    expect((finish as HTMLButtonElement).disabled).toBe(true);
+    const reason = within(dialog).getByRole('textbox', { name: /Why it can finish now/ });
+    // Over 500 (the user's own keys: a paste is not heard as typing by the test DOM): the counter turns red, the primary stays grey.
+    await person().type(reason, 'x'.repeat(501));
+    expect((finish as HTMLButtonElement).disabled).toBe(true);
+    expect(dialog.textContent).toContain('501/500');
+    await person().clear(reason);
+    await person().type(reason, '  Tedarikçi sözlü onay verdi.  ');
+    expect((finish as HTMLButtonElement).disabled).toBe(false);
+    await person().click(finish);
+    await waitFor(() => {
+      expect(sent.at(-1)).toMatchObject({
+        status: DONE,
+        override: { reason: 'Tedarikçi sözlü onay verdi.' },
+      });
+    });
+    await leave(world);
+  });
+});

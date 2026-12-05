@@ -11,8 +11,10 @@ import {
   itemKeyOf,
   matchesFilter,
   type ItemFilter,
+  type LinkedItem,
   type ProjectDetail,
   type SnapshotItem,
+  type WorkItemLink,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
@@ -396,12 +398,17 @@ export const refusalLines = (
   project: ProjectDetail,
   items: readonly SnapshotItem[],
   item: SnapshotItem,
+  /** The snapshot's links, which a block's refusal names its items from; without them it is said as any refusal is. */
+  context?: LinksContext,
 ): { readonly words: string; readonly more: string | null } => {
   const only = (words: string): { readonly words: string; readonly more: null } => ({
     words,
     more: null,
   });
   if (!isApiError(failure)) return only(describe(failure));
+  const blocking =
+    context === undefined ? null : blockingLeadWords(t, failure, project, item, context);
+  if (blocking !== null) return only(blocking);
   const container = isContainer(project, item);
   // A refusal of an archived project's change says so, before anything else it could have been refused for.
   if (failure.code === PROJECT_ARCHIVED) return only(t('projects.work.refused.archived'));
@@ -435,10 +442,13 @@ export const refusalLines = (
       words: t('projects.work.refused.blocked', {
         key: itemKeyOf(project.key, item.number) || item.title,
       }),
+      // The one who may finish it anyway is told what to do instead; anyone else, who may.
       more: t(
-        project.leadId === null
-          ? 'projects.work.refused.blockedMoreNoLead'
-          : 'projects.work.refused.blockedMore',
+        failure.blocked?.mayOverride === true
+          ? 'projects.work.refused.panelFix'
+          : project.leadId === null
+            ? 'projects.work.refused.blockedMoreNoLead'
+            : 'projects.work.refused.blockedMore',
       ),
     };
   if (failure.code === 'CONTAINER_DONE') return only(t('projects.work.refused.parentDone'));
@@ -456,8 +466,9 @@ export const refusalWords = (
   project: ProjectDetail,
   items: readonly SnapshotItem[],
   item: SnapshotItem,
+  context?: LinksContext,
 ): string => {
-  const { words, more } = refusalLines(t, describe, failure, project, items, item);
+  const { words, more } = refusalLines(t, describe, failure, project, items, item, context);
   return more === null ? words : `${words} ${more}`;
 };
 
@@ -473,14 +484,120 @@ export const moveRefusalWords = (
   failure: unknown,
   project: ProjectDetail,
   item: SnapshotItem,
+  context?: LinksContext,
 ): string =>
-  isApiError(failure) && failure.code === 'FORBIDDEN' && !isContainer(project, item)
+  (context === undefined ? null : blockingLeadWords(t, failure, project, item, context)) ??
+  (isApiError(failure) && failure.code === 'FORBIDDEN' && !isContainer(project, item)
     ? t(
         project.leadId === null
           ? 'projects.work.refused.blockedMoveNoLead'
           : 'projects.work.refused.blockedMove',
       )
-    : describe(failure);
+    : describe(failure));
+
+/** Why a delete of `item` was refused: a block's say in its own words (G2 design §3.5), else as any refusal is. */
+export const deleteRefusalWords = (
+  t: Translate,
+  describe: (failure: unknown) => string,
+  failure: unknown,
+  project: ProjectDetail,
+  item: SnapshotItem | undefined,
+  context: LinksContext,
+): string =>
+  (item === undefined ? null : blockingLeadWords(t, failure, project, item, context)) ??
+  describe(failure);
+
+/** What the snapshot holds of a project's links: what a block's refusal names its items and projects from. */
+export interface LinksContext {
+  readonly items: readonly SnapshotItem[];
+  readonly links: readonly WorkItemLink[];
+  readonly linkedItems: readonly LinkedItem[];
+}
+
+/** The links' context of a project's work, every item counted whatever the filter leaves. */
+export const linksOf = (work: {
+  readonly items: readonly SnapshotItem[];
+  readonly allItems?: readonly SnapshotItem[];
+  readonly links: readonly WorkItemLink[];
+  readonly linkedItems: readonly LinkedItem[];
+}): LinksContext => ({
+  items: work.allItems ?? work.items,
+  links: work.links,
+  linkedItems: work.linkedItems,
+});
+
+/**
+ * A block's refusal in the words of G2 design §3.5 (`403 BLOCKING_LEAD_REQUIRED`, D-378): a reopen names the done item that
+ * waits on it and that item's project; a move says it stays in its project; a delete names every project whose open work it
+ * holds back. With no lead (`leadless`), an owner or an admin alone. `null` for any other failure, said as any is.
+ */
+export const blockingLeadWords = (
+  t: Translate,
+  failure: unknown,
+  project: ProjectDetail,
+  item: SnapshotItem,
+  context: LinksContext,
+): string | null => {
+  if (!isApiError(failure) || failure.blockingLead === null) return null;
+  const { act, leadless } = failure.blockingLead;
+  const key = itemKeyOf(project.key, item.number) || item.title;
+  const own = new Map(context.items.map((each) => [each.id, each]));
+  const far = new Map(context.linkedItems.map((each) => [each.id, each]));
+  /** The items it blocks, each with its name and its project's, in the links' order. */
+  const dependants = context.links
+    .filter((link) => link.kind === 'blocks' && link.sourceId === item.id)
+    .flatMap((link) => {
+      const here = own.get(link.targetId);
+      if (here !== undefined)
+        return [
+          {
+            state: here.state,
+            name: `${itemKeyOf(project.key, here.number)} ${here.title}`.trim(),
+            project: project.name,
+          },
+        ];
+      const there = far.get(link.targetId);
+      return there === undefined
+        ? []
+        : [
+            {
+              state: there.state,
+              name: `${there.key ?? ''} ${there.title}`.trim(),
+              project: there.projectName,
+            },
+          ];
+    });
+  if (act === 'reopen') {
+    const dep = dependants.find((each) => each.state === 'done');
+    if (dep === undefined) return null;
+    return leadless
+      ? t('projects.rule.reopenNoLead', { key, dep: dep.name })
+      : t('projects.rule.reopen', { key, dep: dep.name, project: dep.project ?? project.name });
+  }
+  if (act === 'move')
+    return t(leadless ? 'projects.rule.moveNoLead' : 'projects.rule.move', {
+      key,
+      project: project.name,
+    });
+  if (act === 'delete') {
+    const projects = [
+      ...new Set(
+        dependants
+          .filter((each) => each.state === 'open')
+          .flatMap((each) => (each.project === null ? [] : [each.project])),
+      ),
+    ];
+    // Nothing it holds back is known here (a link the snapshot does not carry): said as any refusal is.
+    if (projects.length === 0) return null;
+    const who = leadless
+      ? 'projects.rule.deleteWhoNoLead'
+      : projects.length > 1
+        ? 'projects.rule.deleteWhoMany'
+        : 'projects.rule.deleteWhoOne';
+    return `${t('projects.rule.delete', { key, projects: projects.join(', ') })} ${t(who)}`;
+  }
+  return null;
+};
 
 /** The code an archived project's every change is refused with, before it is read (`docs/API.md`). */
 const PROJECT_ARCHIVED = 'PROJECT_ARCHIVED';
@@ -556,6 +673,8 @@ export const itemsShown = (
     readonly keyOf: (item: SnapshotItem) => string;
     /** Whether an item is work (`isWork`): a container is never what a filter finds, only kept above what it found. */
     readonly isWork: (item: SnapshotItem) => boolean;
+    /** The blocked items (`blocking.ts`), which Blocked only keeps (`filter.blocked`). */
+    readonly blocked?: { readonly has: (id: string) => boolean };
   },
 ): readonly SnapshotItem[] => {
   // Folded as Turkish lowers case, then ı as i and every mark taken off (ç, ş, ğ, ö, ü): a key (IZM-14) and a name (İzmir,
@@ -573,6 +692,7 @@ export const itemsShown = (
   const passes = (item: SnapshotItem): boolean => {
     if (filtering && !asked.isWork(item)) return false;
     if (!matchesFilter(item, filter)) return false;
+    if (filter.blocked === true && asked.blocked?.has(item.id) !== true) return false;
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
     if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;

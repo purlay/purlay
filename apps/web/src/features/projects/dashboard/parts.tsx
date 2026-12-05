@@ -154,7 +154,17 @@ export const CountUp = ({
 
 /** What each widget's menu says its numbers come from, in one sentence. */
 export type WidgetId =
-  'week' | 'att' | 'health' | 'chg' | 'burn' | 'status' | 'due' | 'heat' | 'plan' | 'stage';
+  | 'week'
+  | 'att'
+  | 'health'
+  | 'chg'
+  | 'burn'
+  | 'status'
+  | 'due'
+  | 'heat'
+  | 'plan'
+  | 'blocked'
+  | 'stage';
 
 const SOURCE: Readonly<Record<WidgetId, (t: Translate) => string>> = {
   week: (t) => t('projects.dashboard.source.week'),
@@ -166,6 +176,7 @@ const SOURCE: Readonly<Record<WidgetId, (t: Translate) => string>> = {
   due: (t) => t('projects.dashboard.source.due'),
   heat: (t) => t('projects.dashboard.source.heat'),
   plan: (t) => t('projects.dashboard.source.plan'),
+  blocked: (t) => t('projects.dashboard.source.blocked'),
   stage: (t) => t('projects.dashboard.source.stage'),
 };
 

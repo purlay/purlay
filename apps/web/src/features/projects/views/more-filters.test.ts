@@ -19,7 +19,7 @@ describe('More filters in the address (design §6.34)', () => {
   });
 
   test('every clause read from the address, and written back the same', () => {
-    const search = `?status=${STATUS},${GONE_STATUS}&assignee=${ADA},none&priority=urgent,high&type=${TYPE}&due=between:2026-12-01..2026-12-20&done=hide`;
+    const search = `?status=${STATUS},${GONE_STATUS}&assignee=${ADA},none&priority=urgent,high&type=${TYPE}&due=between:2026-12-01..2026-12-20&done=hide&blocked=1`;
     const filter = filterIn(search);
     expect(filter).toEqual({
       statuses: [STATUS, GONE_STATUS],
@@ -28,6 +28,7 @@ describe('More filters in the address (design §6.34)', () => {
       types: [TYPE],
       due: { kind: 'between', from: '2026-12-01', to: '2026-12-20' },
       hideFinished: true,
+      blocked: true,
     });
     const written = filterAddress(filter);
     const params = new URLSearchParams();
@@ -57,6 +58,7 @@ describe('More filters in the address (design §6.34)', () => {
       type: null,
       due: null,
       done: null,
+      blocked: null,
     });
   });
 

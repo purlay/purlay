@@ -43,11 +43,15 @@ import {
   stageProgress,
   stageType,
   useExpanded,
+  deleteRefusalWords,
+  linksOf,
 } from '../project-work';
 import { rowChangesBetween } from '../project-store';
+import { blockedProps } from '../blocking';
+import { BlockedTip } from '../parts/blocked-chip';
 import { useProjectsApi } from '../projects-api';
 import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
-import { lookOf, tokenPixels } from './row-parts';
+import { RefusalActions, lookOf, refusalToastAction, tokenPixels } from './row-parts';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
@@ -225,6 +229,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       refusal: tokenPixels('--size-refusal'),
       // One more line of the refusal's 18: its second sentence wraps once at a phone's width.
       phoneRefusalMore: tokenPixels('--space-4-5'),
+      // A blocked finish's line on a phone: its words wrap three more times, and its actions take a 44 row of their own.
+      phoneBlockedMore:
+        3 * tokenPixels('--space-4-5') + tokenPixels('--size-touch') + tokenPixels('--space-2'),
     }),
     [],
   );
@@ -242,7 +249,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.group + airier;
       // A refusal is two lines; on a phone its second wraps once more.
       if (line.kind === 'refusal')
-        return phone ? sizes.refusal + sizes.phoneRefusalMore : sizes.refusal;
+        return phone
+          ? sizes.refusal +
+              (line.blocked === undefined ? sizes.phoneRefusalMore : sizes.phoneBlockedMore)
+          : sizes.refusal;
       if (line.kind === 'add' || line.kind === 'add-stage')
         return (
           (density === 'compact' ? sizes.compact : sizes.row) +
@@ -316,7 +326,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   };
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
-  const toldRefusals = useRef(new Set<string>());
+  // A blocked finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not
+  // say it again.
+  const toldRefusals = useRef(
+    new Set(
+      [...work.notes].flatMap(([itemId, note]) => (note.blocked === undefined ? [] : [itemId])),
+    ),
+  );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
       if (!note.refused || toldRefusals.current.has(itemId)) continue;
@@ -325,11 +341,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         tone: 'error',
         message: note.words,
         ...(note.more === undefined ? {} : { detail: note.more }),
+        ...refusalToastAction(t, note, itemId, actions),
       });
     }
     for (const itemId of toldRefusals.current)
       if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
-  }, [work.notes, show]);
+  }, [work.notes, show, t, actions]);
 
   // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played once the rows drawn change — a
   // render in between that draws the same rows (a focus, a toast) keeps them, as the item store's change is drawn a task later.
@@ -678,6 +695,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
 
   // A row dragged among its siblings (addendum A4): offered as the Sort menu says, one change and one Undo for a drop.
   const listBox = useRef<HTMLDivElement>(null);
+  const blockedEntryOf = (itemId: string): ReturnType<typeof work.blockedBy.get> =>
+    work.blockedBy.get(itemId);
   const draggable =
     listDrag({
       sort: view.sort,
@@ -844,6 +863,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           drag.state !== null && 'cursor-grabbing select-none *:pointer-events-none',
         )}
       >
+        <BlockedTip root={listBox} entryOf={blockedEntryOf} />
         <WindowedRows
           role={view.grouping === null ? 'treegrid' : 'grid'}
           label={label}
@@ -939,8 +959,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 >
                   <div ref={innerBox(line.key)} role="gridcell" className="h-full pt-2 pb-1 pl-2">
                     <div
-                      role="alert"
-                      className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink"
+                      {...(line.blocked === undefined
+                        ? { role: 'alert' }
+                        : { 'data-refusal-line': line.stage.id })}
+                      className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink max-phone:flex-wrap"
                     >
                       <WorkGlyph name="lock" className="mt-hair" />
                       <div className="min-w-0 flex-1">
@@ -949,6 +971,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                           <div className="text-ink-secondary">{line.more}</div>
                         )}
                       </div>
+                      {line.blocked === undefined ? null : (
+                        <RefusalActions
+                          itemId={line.stage.id}
+                          refusal={line.blocked}
+                          actions={actions}
+                        />
+                      )}
                       <WorkIconButton
                         glyph="close"
                         size="sm"
@@ -1184,6 +1213,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   isChosen={isChosen}
                   anySelected={selected.size > 0}
                   stop={stop}
+                  {...blockedProps(work, item.id)}
                   ctx={rowContext}
                 />
                 {dropLine}
@@ -1271,14 +1301,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           const next =
             lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
           // At the server's pace, as every change of many is (`bulk-changes.ts`); the first failure is said.
-          let failure: { readonly reason: unknown } | null = null;
+          let failure: { readonly reason: unknown; readonly id: string } | null = null;
           void pacedRun(
             ids,
             (id) =>
               api.deleteWorkItem(workspace.id, id).then(
                 () => true,
                 (reason: unknown) => {
-                  failure ??= { reason };
+                  failure ??= { reason, id };
                   return false;
                 },
               ),
@@ -1286,7 +1316,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           ).then(async () => {
             if (failure !== null) {
               show({
-                message: `${t('projects.list.deleteFailed')} ${describe(failure.reason)}`,
+                message: `${t('projects.list.deleteFailed')} ${deleteRefusalWords(t, describe, failure.reason, work.project, tree.byId.get(failure.id), linksOf(work))}`,
                 ...requestDetail(t, failure.reason),
               });
             }

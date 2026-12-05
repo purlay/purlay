@@ -233,6 +233,77 @@ describe('the projects endpoints', () => {
     expect((failure as ApiError).status).toBe(409);
   });
 
+  test('a blocked finish carries its blockers and whether the caller may finish it anyway (D-378)', async () => {
+    const blocker = {
+      id: ID,
+      key: 'TED-9',
+      title: 'Tedarikçi onayı',
+      projectId: null,
+      archived: false,
+    };
+    const refused = harness(
+      {
+        error: {
+          code: 'BLOCKED_BY_OPEN_ITEM',
+          message: 'blocked',
+          details: { blockers: [blocker], count: 3, mayOverride: true },
+        },
+      },
+      409,
+    );
+    const failure = await refused.api.updateWorkItem(ID, ITEM, { state: 'done' }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({
+      code: 'BLOCKED_BY_OPEN_ITEM',
+      blocked: { blockers: [blocker], count: 3, mayOverride: true },
+    });
+  });
+
+  test('a link refused for a loop names the loop, and one refused as a duplicate names the link there is', async () => {
+    const step = { id: ITEM, key: 'IZM-3', title: 'Keşif' };
+    const loop = await harness(
+      { error: { code: 'LINK_CYCLE', message: 'loop', details: { path: [step] } } },
+      409,
+    )
+      .api.createLink(ID, ITEM, { kind: 'blocks', otherId: ID })
+      .catch((error: unknown) => error);
+    expect(loop).toMatchObject({ code: 'LINK_CYCLE', cycle: [step] });
+    const link = { id: ID, kind: 'blocks', sourceId: ID, targetId: ITEM };
+    const twice = await harness(
+      { error: { code: 'LINK_EXISTS', message: 'twice', details: { link } } },
+      409,
+    )
+      .api.createLink(ID, ITEM, { kind: 'relates', otherId: ID })
+      .catch((error: unknown) => error);
+    expect(twice).toMatchObject({ code: 'LINK_EXISTS', existingLink: link });
+  });
+
+  test('an item’s links are read, made and removed at their paths', async () => {
+    const links = { itemId: ITEM, blocks: [], blockedBy: [], related: [] };
+    const read = harness(links);
+    expect(await read.api.itemLinks(ID, ITEM)).toEqual(links);
+    expect(read.calls[0]).toMatchObject({
+      method: 'GET',
+      url: `/api/workspaces/${ID}/work-items/${ITEM}/links`,
+    });
+    const link = { id: ID, kind: 'blocks' as const, sourceId: ITEM, targetId: ID };
+    const made = harness(link, 201);
+    expect(await made.api.createLink(ID, ITEM, { kind: 'blocks', otherId: ID })).toEqual(link);
+    expect(made.calls[0]).toMatchObject({
+      method: 'POST',
+      url: `/api/workspaces/${ID}/work-items/${ITEM}/links`,
+      body: { kind: 'blocks', otherId: ID },
+    });
+    const gone = harness(null, 204);
+    await gone.api.removeLink(ID, ITEM);
+    expect(gone.calls[0]).toMatchObject({
+      method: 'DELETE',
+      url: `/api/workspaces/${ID}/work-item-links/${ITEM}`,
+    });
+  });
+
   test('an answer that is not the contract’s is refused, and a refusal of the server is an ApiError with its code', async () => {
     const odd = await harness({ data: [{ id: 'not-an-id' }], nextCursor: null })
       .api.workItems(ID)

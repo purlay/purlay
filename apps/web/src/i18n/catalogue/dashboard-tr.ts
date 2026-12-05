@@ -128,6 +128,8 @@ export const dashboardTr: Words = {
   'projects.dashboard.source.plan':
     'Tarihsiz işler, projesinden sonra biten aşamalar, aşamasından sonra biten işler.',
   'projects.dashboard.source.stage': 'Her projenin aşamaları: kapanan, şu anki ve sıradakiler.',
+  'projects.dashboard.source.blocked':
+    'Proje başına, en az bir açık işi bekleyen açık işler; son tarihi en yakın olan ve onu engelleyen iş.',
   'projects.dashboard.kpi.doneMonth': 'Bu ay biten',
   'projects.dashboard.kpi.overdue': 'Gecikmiş işler',
   'projects.dashboard.week.title': 'Bu hafta',
@@ -466,10 +468,27 @@ export const dashboardTr: Words = {
     'Bazı sayılar yüklenemedi. Gidişat ve nedenleri güncel; yüklenemeyen bölümler sıfır göstermek yerine bunu söylüyor.',
   'projects.dashboard.later.title': 'Daha sonra gelecek.',
   'projects.dashboard.later.body':
-    'Engellenen işler, ekip iş yükü ve hareket akışı; bağımlılıklar, süre tahminleri ve iş geçmişi tutulmaya başlayınca burada görünür.',
+    'Ekip iş yükü ve etkinlik akışı, süre tahminleri ve iş geçmişi tutulmaya başlayınca burada görünür.',
   'projects.dashboard.later.what': 'Her biri için ne gerekiyor',
   'projects.dashboard.later.needs':
-    'Engellenen işler için işler arası bağımlılıklar, iş yükü için süre tahminleri, hareket akışı için her işin geçmişi gerekir.',
+    'İş yükü için süre tahminleri, etkinlik akışı için her işin geçmişi gerekir.',
+  'projects.dashboard.blocked.title': 'Engellenen işler',
+  'projects.dashboard.blocked.summary': {
+    other: '{projects} {count} açık iş, açık bir işi bekliyor',
+  },
+  'projects.dashboard.blocked.projects': { other: '{count} projede' },
+  'projects.dashboard.blocked.byProject': 'Projeye göre',
+  'projects.dashboard.blocked.every': 'Engellenen tüm işler',
+  'projects.dashboard.blocked.showEvery': { other: 'Engellenen tüm işleri göster ({count})' },
+  'projects.dashboard.blocked.fewer': 'Daha azını göster',
+  'projects.dashboard.blocked.dueFirst': 'Her projeden son tarihi en yakın olan',
+  'projects.dashboard.blocked.late': { other: '{count} gün gecikti' },
+  'projects.dashboard.blocked.empty':
+    'Engellenmiş iş yok. Açık bir işi bekleyen işler burada görünür.',
+  'projects.dashboard.blocked.failed':
+    'Engellenen işler yüklenemedi. Yanlış bir sıfır göstermek yerine hiçbir şey gösterilmiyor.',
+  'projects.dashboard.blocked.foot':
+    'Etkin projelerde açık olan ve en az bir açık işi bekleyen işleri sayar. Bir proje, Yalnızca engellenenler seçili listesiyle açılır.',
   'projects.dashboard.burn.paceAbout': { other: 'Haftada yaklaşık {count} hızla' },
   'projects.dashboard.burn.paceNote': {
     other:

@@ -10,12 +10,16 @@ import type { WorkGlyphName } from '../parts/work-glyph';
 import type { OptimisticChanges } from '../optimistic-change';
 import type { Only, WorkRights } from '../project-work';
 import type {
+  BlockedByOpenItemDetails,
+  LinkedItem,
+  WorkItemLink,
   ProjectDetail,
   SnapshotItem,
   UpdateWorkItemRequest,
   WorkspaceMember,
 } from '@purlay/types';
 import type { ItemView } from './item-views';
+import type { BlockedEntry } from '../blocking';
 
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
 export type ChangeEnd = 'accepted' | 'refused';
@@ -36,11 +40,25 @@ export type ItemChange = (
   then?: (end: ChangeEnd) => void,
 ) => void;
 
+/**
+ * A finish refused over open blockers (`409 BLOCKED_BY_OPEN_ITEM`, D-378): what holds it back, whether the person may finish it
+ * anyway, and the change they asked for, which Finish anyway sends again with a reason.
+ */
+export interface BlockedRefusal {
+  readonly blockers: BlockedByOpenItemDetails['blockers'];
+  readonly count: number;
+  readonly mayOverride: boolean;
+  readonly shown: Parameters<ItemChange>[1];
+  readonly request: UpdateWorkItemRequest;
+}
+
 /** A note beside an item: its words, a second line under them where there is one, and whether it is a refusal. */
 export interface Note {
   readonly words: string;
   readonly more?: string | undefined;
   readonly refused: boolean;
+  /** A refused finish over open blockers: kept until dismissed or the row's next change, with its line under the row. */
+  readonly blocked?: BlockedRefusal | undefined;
 }
 
 /** The project's items and what is drawn around them, from the screen: what every view of a project draws from. */
@@ -80,6 +98,15 @@ export interface ProjectWork {
    * through `changes`, which speak to the server as it takes them for those items. Absent for a project.
    */
   readonly noProject?: { readonly changes: OptimisticChanges };
+  /**
+   * What blocks what (`blocking.ts`, plan G2.6): each open item with an open blocker, and how many open items each holds back.
+   * Rows read primitives out of them, so a row is drawn again only when its own count or first blocker changes.
+   */
+  readonly blockedBy: ReadonlyMap<string, BlockedEntry>;
+  readonly blocks: ReadonlyMap<string, number>;
+  /** The snapshot's links and the items at their far ends, which a block's refusal names its items from (D-378). */
+  readonly links: readonly WorkItemLink[];
+  readonly linkedItems: readonly LinkedItem[];
 }
 
 /** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */
@@ -100,6 +127,10 @@ export type PanelAsk = 'due' | 'sub-item';
 export interface WorkActions {
   /** Opens the item in the panel, with `ask` open there where it is given. */
   readonly open: (itemId: string, ask?: PanelAsk) => void;
+  /** Opens an item a link names: in this project's panel, or on its own project's screen (`null`: in no project). */
+  readonly openLinked: (itemId: string, projectId: string | null) => void;
+  /** Opens Finish anyway for an item whose finish was refused over open blockers (the lead's, an owner's, an admin's). */
+  readonly finishAnyway: (itemId: string, refusal: BlockedRefusal) => void;
   readonly change: ItemChange;
   readonly movedBack: (itemId: string) => void;
   /** Takes away what is said beside an item: a refusal the person has read and dismissed. */

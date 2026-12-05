@@ -31,7 +31,13 @@ import {
   WorkMenuLabel,
   WorkMenuSeparator,
 } from '../parts/work-menu';
-import { branchOf, currentStageOf, isContainer } from '../project-work';
+import {
+  branchOf,
+  currentStageOf,
+  deleteRefusalWords,
+  isContainer,
+  linksOf,
+} from '../project-work';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useStatusMove } from '../status-moves';
 import { itemKeyFrom, pressOf } from '../keys';
@@ -46,7 +52,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
-import { lookOf, useRowHeight } from './row-parts';
+import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-parts';
+import { blockedProps } from '../blocking';
+import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
 
 /** Cards by due day, the undated last, then in the order they were made. */
@@ -601,7 +609,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   // A refusal is said in a toast once, as the List says it: from its note, whether or not a card slides back, since with less
   // motion the screen plays no move back at all (`useOptimisticChanges`).
-  const told = useRef(new Set<string>());
+  // A blocked finish standing when the view is drawn (it stays until dismissed) was said already: a switch of view does not
+  // say it again.
+  const told = useRef(
+    new Set(
+      [...work.notes].flatMap(([itemId, note]) => (note.blocked === undefined ? [] : [itemId])),
+    ),
+  );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
       if (!note.refused || told.current.has(itemId)) continue;
@@ -610,11 +624,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         tone: 'error',
         message: note.words,
         ...(note.more === undefined ? {} : { detail: note.more }),
+        ...refusalToastAction(t, note, itemId, actions),
       });
     }
     for (const itemId of told.current)
       if (work.notes.get(itemId)?.refused !== true) told.current.delete(itemId);
-  }, [work.notes, show]);
+  }, [work.notes, show, t, actions]);
   // With less motion there is no slide to wait for: a card asked back is back at once.
   useEffect(() => {
     if (!reduced) return;
@@ -865,6 +880,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
     const cardFacts = facts(card);
+    const refusal = work.notes.get(card.id)?.blocked;
     const movingBack = work.movingBack.has(card.id);
     return (
       <BoardCard
@@ -885,6 +901,21 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         compact={density === 'compact'}
         chosen={view.openId === card.id}
         note={work.notes.get(card.id)}
+        {...(refusal === undefined || fixed
+          ? {}
+          : {
+              refusalActions: (
+                <RefusalActions
+                  itemId={card.id}
+                  refusal={refusal}
+                  actions={actions}
+                  onDismiss={() => {
+                    actions.dismissNote(card.id);
+                  }}
+                />
+              ),
+            })}
+        {...blockedProps(work, card.id)}
         {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
         onFocus={(event) => {
           setFocused(card.id);
@@ -967,6 +998,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         drag !== null && 'cursor-grabbing select-none',
       )}
     >
+      <BlockedTip root={boardRef} entryOf={(itemId) => work.blockedBy.get(itemId)} />
       {statuses.map((status) => (
         <Column
           key={status.id}
@@ -1041,7 +1073,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             })
             .catch((failure: unknown) => {
               show({
-                message: `${t('projects.items.deleteFailed')} ${describe(failure)}`,
+                message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, deleting, linksOf(work))}`,
                 ...requestDetail(t, failure),
               });
             });

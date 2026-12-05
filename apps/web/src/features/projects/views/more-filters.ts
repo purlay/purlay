@@ -5,7 +5,7 @@
  * what the project no longer holds — a status renamed away, a type removed, a person gone — which the screen then says.
  *
  *   status=<id>,<id>  assignee=<id>,none  priority=urgent,high  type=<id>
- *   due=before:YYYY-MM-DD | due=between:YYYY-MM-DD..YYYY-MM-DD | due=none  done=hide
+ *   due=before:YYYY-MM-DD | due=between:YYYY-MM-DD..YYYY-MM-DD | due=none  done=hide  blocked=1
  */
 import {
   WORK_ITEM_PRIORITIES,
@@ -16,12 +16,14 @@ import {
 import { isDay } from '../../../ui/calendar-month';
 
 /** The parameters More filters owns, each written or cleared as one. */
-type FilterParam = 'status' | 'assignee' | 'priority' | 'type' | 'due' | 'done';
+type FilterParam = 'status' | 'assignee' | 'priority' | 'type' | 'due' | 'done' | 'blocked';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** An item given to nobody, as the address says it. */
 const NOBODY = 'none';
 const HIDE = 'hide';
+/** Blocked only, as the address says it. */
+const ON = '1';
 const LIST = ',';
 
 const listIn = (params: URLSearchParams, name: FilterParam): string[] =>
@@ -64,6 +66,7 @@ export const filterIn = (search: string): ItemFilter => {
     ...(types.length > 0 ? { types } : {}),
     ...(due === undefined ? {} : { due }),
     ...(params.get('done') === HIDE ? { hideFinished: true } : {}),
+    ...(params.get('blocked') === ON ? { blocked: true } : {}),
   };
 };
 
@@ -80,6 +83,7 @@ export const filterAddress = (
   type: joined(filter.types),
   due: filter.due === undefined ? null : dueWord(filter.due),
   done: filter.hideFinished === true ? HIDE : null,
+  blocked: filter.blocked === true ? ON : null,
 });
 
 /** What the project holds now, which a filter's ids are read against; `people` is `null` until the members are read. */
@@ -114,6 +118,7 @@ export const knownFilter = (
       ...(filter.priorities === undefined ? {} : { priorities: filter.priorities }),
       ...(filter.due === undefined ? {} : { due: filter.due }),
       ...(filter.hideFinished === true ? { hideFinished: true } : {}),
+      ...(filter.blocked === true ? { blocked: true } : {}),
       ...(statuses === undefined || statuses.length === 0 ? {} : { statuses }),
       ...(types === undefined || types.length === 0 ? {} : { types }),
       ...(assignees === undefined || assignees.length === 0 ? {} : { assignees }),

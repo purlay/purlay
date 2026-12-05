@@ -120,6 +120,16 @@ describe('the saved definition (D-377, version 1)', () => {
     expect(stateOfDefinition(definition)).toEqual(SAVED);
   });
 
+  test('Blocked only is saved as filter.blocked, with Overdue, opens as the same state, and reads back from the address', () => {
+    const blocked = { ...PLAIN_STATE, only: 'overdue' as const, filter: { blocked: true } };
+    const definition = definitionOf(blocked);
+    expect(definition).toEqual({ v: 1, only: 'overdue', filter: { blocked: true } });
+    expect(readDefinition(definition)).toEqual(definition);
+    expect(stateOfDefinition(definition)).toEqual(blocked);
+    expect(isModified(PLAIN_STATE, blocked)).toBe(true);
+    expect(stateIn('?only=overdue&blocked=1', PLAIN_STATE)).toEqual(blocked);
+  });
+
   test('the fields a view hides are kept as they were: no control changes them yet', () => {
     expect(definitionOf(SAVED, { hidden: ['priority'] }).fields).toEqual({ hidden: ['priority'] });
   });

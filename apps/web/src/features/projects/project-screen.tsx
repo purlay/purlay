@@ -33,6 +33,7 @@ import {
   type WorkItem,
   type WorkspaceMember,
 } from '@purlay/types';
+import { isApiError } from '../../data/errors';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
@@ -69,6 +70,7 @@ import {
   type Toolbar,
 } from './project-head';
 import { projectSnapshotKey, rowChangesBetween, useProjectSnapshot } from './project-store';
+import { NO_LINKED, NO_LINKS, blockingOf, type Blocking } from './blocking';
 import {
   NO_PROJECT_ID,
   noProjectDetail,
@@ -113,6 +115,7 @@ import { NEW_PARAM, asksNewItem } from './new-item';
 import {
   PROJECT_VIEWS,
   standardView,
+  type BlockedRefusal,
   type ItemChange,
   type Note,
   type PanelAsk,
@@ -127,6 +130,7 @@ import { useViewBar } from './views/use-view-bar';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
+import { FinishAnywayDialog } from './finish-anyway-dialog';
 import { SummaryStrip } from './parts/summary-strip';
 
 const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
@@ -143,6 +147,14 @@ const ITEM_PARAM = 'item';
 /** No members yet, one array for every render, so what is memoised over them is not drawn again for nothing. */
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 const NO_ITEMS: readonly SnapshotItem[] = [];
+
+/** The filter with Blocked only chosen, or without it: left out rather than `false`, so a plain view's state stays plain. */
+const withBlocked = (filter: ItemFilter, blocked: boolean): ItemFilter =>
+  Object.fromEntries(
+    Object.entries({ ...filter, blocked: blocked || undefined }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
 
 /** The ids of the people a project's screen knows, `null` until the members are read. */
 const idsOf = (
@@ -523,6 +535,11 @@ const WorkScreen = ({
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
+  // The item whose refused finish Finish anyway is open for (G2 design §3.4).
+  const [overriding, setOverriding] = useState<{
+    readonly itemId: string;
+    readonly refusal: BlockedRefusal;
+  } | null>(null);
   const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(new Set());
   // What the panel was asked to open on with its item (the item menu's Change due date, Add sub-item; D), and when.
   const [ask, setAsk] = useState<{ readonly what: PanelAsk; readonly at: number } | null>(null);
@@ -550,7 +567,13 @@ const WorkScreen = ({
   );
 
   const note = useCallback(
-    (itemId: string, words: string | null, refused = false, more?: string): void => {
+    (
+      itemId: string,
+      words: string | null,
+      refused = false,
+      more?: string,
+      blocked?: BlockedRefusal,
+    ): void => {
       offlineNotes.current.delete(itemId);
       const held = timers.current.get(itemId);
       if (held !== undefined) clearTimeout(held);
@@ -560,12 +583,14 @@ const WorkScreen = ({
         if (words === null && !was.has(itemId)) return was;
         const next = new Map(was);
         if (words === null) next.delete(itemId);
-        else next.set(itemId, { words, more, refused });
+        else next.set(itemId, { words, more, refused, blocked });
         return next;
       });
       if (words === null) return;
       // A refusal is said by its error toast, which the List and the Board raise from this note: said here too, it was heard twice.
       if (!refused) setSaid(more === undefined ? words : `${words} ${more}`);
+      // A refused finish over a blocker stays until it is dismissed or its row changes again (G2 design §3.1).
+      if (blocked !== undefined) return;
       timers.current.set(
         itemId,
         setTimeout(() => {
@@ -636,6 +661,23 @@ const WorkScreen = ({
   const view = standardView(views.kind);
   const { filter, only, sort } = views.state;
   const grouping = view.id === 'list' ? views.state.grouping : null;
+  // What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row.
+  const blockingKept = useRef<Blocking | null>(null);
+  const links = snapshot.data?.links ?? NO_LINKS;
+  const linkedItems = snapshot.data?.linkedItems ?? NO_LINKED;
+  const blocking = useMemo(() => {
+    const items = allItems ?? NO_ITEMS;
+    blockingKept.current = blockingOf(
+      blockingKept.current,
+      items,
+      links,
+      linkedItems,
+      shape?.key ?? '',
+      rowChangesBetween(blockingKept.current?.items, items),
+    );
+    return blockingKept.current;
+  }, [allItems, links, linkedItems, shape?.key]);
+  const { blockedBy, blocks } = blocking;
   // What the search and the filter leave: the items that match, with every container above them, so the tree still reads.
   const items = useMemo(
     () =>
@@ -649,8 +691,28 @@ const WorkScreen = ({
             today,
             keyOf: (item) => itemKeyOf(shape.key, item.number),
             isWork: (item) => isWork(shape, item),
+            blocked: blockedBy,
           }),
-    [allItems, shape, query, only, filter, user.id, today],
+    // The blocked set narrows only while Blocked only is chosen: a status change does not filter again for it otherwise.
+    [
+      allItems,
+      shape,
+      query,
+      only,
+      filter,
+      user.id,
+      today,
+      filter.blocked === true ? blockedBy : null,
+    ],
+  );
+  // Blocked only's count: the chips of the work in this project (G2 design §3.3), counted when what is blocked changes.
+  const blockedCount = useMemo(
+    () =>
+      shape === undefined
+        ? 0
+        : (allItems ?? NO_ITEMS).filter((item) => blockedBy.has(item.id) && isWork(shape, item))
+            .length,
+    [blockedBy, shape],
   );
   const finding =
     query.trim() !== '' || only !== null || filterClauses({ ...filter, hideFinished: false }) > 0;
@@ -697,8 +759,13 @@ const WorkScreen = ({
             shape,
             allItems ?? [],
             item,
+            { items: allItems ?? [], links, linkedItems },
           );
-          note(item.id, words, true, more ?? undefined);
+          const blocked =
+            isApiError(outcome.failure) && outcome.failure.blocked !== null
+              ? { ...outcome.failure.blocked, shown, request }
+              : undefined;
+          note(item.id, words, true, more ?? undefined, blocked);
           if (failureKey(codeOf(outcome.failure)) === 'failure.network')
             offlineNotes.current.add(item.id);
         } else if (outcome.kind === 'conflict') {
@@ -790,13 +857,33 @@ const WorkScreen = ({
             movingBack,
             changes,
             ...(noProject ? { noProject: { changes } } : {}),
+            blockedBy,
+            blocks,
+            links,
+            linkedItems,
           },
-    [shape, items, allItems, finding, people, today, rights, notes, movingBack, noProject, changes],
+    [
+      shape,
+      items,
+      allItems,
+      finding,
+      people,
+      today,
+      rights,
+      notes,
+      movingBack,
+      noProject,
+      changes,
+      blockedBy,
+      blocks,
+      links,
+      linkedItems,
+    ],
   );
   const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
-  const latestActions = useRef({ go, change, containerType });
-  latestActions.current = { go, change, containerType };
+  const latestActions = useRef({ go, change, containerType, navigate, slug: workspace.slug });
+  latestActions.current = { go, change, containerType, navigate, slug: workspace.slug };
   const addsContainer = containerType !== undefined;
   const actions: WorkActions = useMemo(
     () => ({
@@ -807,6 +894,18 @@ const WorkScreen = ({
       },
       change: (item, shownFields, request, then): void => {
         latestActions.current.change(item, shownFields, request, then);
+      },
+      openLinked: (itemId, linkedProjectId): void => {
+        if (linkedProjectId === projectId) {
+          latestActions.current.go({ [ITEM_PARAM]: itemId });
+          return;
+        }
+        latestActions.current.navigate(
+          projectItemHref(latestActions.current.slug, linkedProjectId ?? NO_PROJECT_ID, itemId),
+        );
+      },
+      finishAnyway: (itemId, refusal): void => {
+        setOverriding({ itemId, refusal });
       },
       dismissNote: (itemId): void => {
         note(itemId, null);
@@ -831,7 +930,7 @@ const WorkScreen = ({
       stepItem,
       showItem,
     }),
-    [addsContainer, note],
+    [addsContainer, note, projectId],
   );
 
   useScreenKeys({
@@ -991,6 +1090,11 @@ const WorkScreen = ({
       onHideFinished: (hide): void => {
         changeView({ ...viewState, filter: { ...filter, hideFinished: hide } });
       },
+      blocked: filter.blocked === true,
+      blockedCount,
+      onBlocked: (next): void => {
+        changeView({ ...viewState, filter: withBlocked(filter, next) });
+      },
       filterCount: (only === null ? 0 : 1) + filterClauses(filter),
       onClearFilters: (): void => {
         changeView({ ...viewState, only: null, filter: {} });
@@ -1043,6 +1147,7 @@ const WorkScreen = ({
       shownCount,
       progress.total,
       overdueCount,
+      blockedCount,
       grouping,
       sort,
       changeView,
@@ -1109,6 +1214,8 @@ const WorkScreen = ({
   }
 
   const View = componentOf<ProjectViewProps>(view);
+  const overriddenItem =
+    overriding === null ? undefined : allItems?.find((each) => each.id === overriding.itemId);
   // The empty project's words name the container its button adds: a stage, or the epic or milestone it has instead (G0a O16).
   const emptyBody = !rights.edit
     ? t('projects.list.emptyBodyRead')
@@ -1145,6 +1252,20 @@ const WorkScreen = ({
               />
             </Suspense>
           )}
+          {overriding !== null && overriddenItem !== undefined ? (
+            <FinishAnywayDialog
+              item={overriddenItem}
+              itemKey={itemKeyOf(shape.key, overriddenItem.number)}
+              refusal={overriding.refusal}
+              changes={changes}
+              onDone={() => {
+                note(overriddenItem.id, null);
+              }}
+              onClose={() => {
+                setOverriding(null);
+              }}
+            />
+          ) : null}
           {editing && (
             <Suspense fallback={null}>
               <EditProjectDialog
@@ -1279,6 +1400,18 @@ const WorkScreen = ({
                   className="font-medium text-accent-text hover:underline"
                 >
                   {t('projects.toolbar.clearSearch')}
+                </button>
+              </p>
+            ) : toolbar.blocked && toolbar.filterCount === 1 && work.items.length === 0 ? (
+              // Blocked only, and nothing waits on open work (G2 design §3.3).
+              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                {t('projects.filter.blockedEmpty')}{' '}
+                <button
+                  type="button"
+                  onClick={toolbar.onClearFilters}
+                  className="font-medium text-accent-text hover:underline"
+                >
+                  {t('projects.filter.showAll')}
                 </button>
               </p>
             ) : toolbar.filterCount > 0 && work.items.length === 0 ? (

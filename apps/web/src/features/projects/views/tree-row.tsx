@@ -11,6 +11,7 @@ import { PriorityMark, StatusGlyph, hueOfTone, pillLook } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { ItemMenu } from '../parts/item-menu';
+import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../parts/blocked-chip';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
@@ -67,6 +68,11 @@ interface RowBodyProps {
   readonly isChosen: boolean;
   readonly anySelected: boolean;
   readonly stop: 0 | -1;
+  /** How many open items block it (0: not blocked), and the first of them as a line names it (plan G2.6). */
+  readonly blockedCount: number;
+  readonly firstBlocker: string;
+  /** How many open items it holds back. */
+  readonly blocksCount: number;
   readonly ctx: RowContext;
 }
 
@@ -86,6 +92,9 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.isChosen === b.isChosen &&
   a.anySelected === b.anySelected &&
   a.stop === b.stop &&
+  a.blockedCount === b.blockedCount &&
+  a.firstBlocker === b.firstBlocker &&
+  a.blocksCount === b.blocksCount &&
   a.ctx === b.ctx;
 
 /**
@@ -111,6 +120,9 @@ export const RowBody = memo(function RowBody({
   isChosen,
   anySelected,
   stop,
+  blockedCount,
+  firstBlocker,
+  blocksCount,
   ctx,
 }: RowBodyProps): React.JSX.Element {
   const { t, locale, format } = useI18n();
@@ -238,6 +250,19 @@ export const RowBody = memo(function RowBody({
             >
               {item.title}
             </span>
+            {blockedCount > 0 ? (
+              <BlockedChip itemId={item.id} count={blockedCount} className={phoneOff} />
+            ) : null}
+            {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
+            {blocksCount > 0 && !opened ? (
+              <BlocksChip count={blocksCount} className={phoneOff} />
+            ) : null}
+            {blockedCount > 0 ? (
+              <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+            ) : null}
+            {blocksCount > 0 ? (
+              <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
+            ) : null}
             {children.length > 0 && (
               <span
                 title={t('projects.list.subDone')}
@@ -268,7 +293,7 @@ export const RowBody = memo(function RowBody({
               >
                 {noted.words}
               </span>
-            ) : noted?.refused === true ? (
+            ) : noted?.refused === true && noted.blocked === undefined ? (
               <span
                 className="min-w-0 truncate text-fine-loose text-pill-red-ink"
                 title={noted.words}
@@ -287,6 +312,8 @@ export const RowBody = memo(function RowBody({
             )}
           </span>
           <span className="hidden items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+            {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
+            {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
             {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
               <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
                 {t('projects.work.overdueBelow', { count: line.overdueBelow })}

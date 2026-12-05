@@ -143,6 +143,8 @@ export const dashboardEn = {
   'projects.dashboard.source.plan':
     'Items with no date, stages ending after their project, items due after their stage.',
   'projects.dashboard.source.stage': 'Each project’s stages, closed, current and to come.',
+  'projects.dashboard.source.blocked':
+    'Open tasks that wait on at least one open item, per project, with the one due first and what blocks it.',
   'projects.dashboard.kpi.doneMonth': 'Done this month',
   'projects.dashboard.kpi.overdue': 'Overdue items',
   'projects.dashboard.week.title': 'This week',
@@ -535,10 +537,31 @@ export const dashboardEn = {
     'Some numbers couldn’t load. Health and its reasons are current; the parts that failed say so instead of showing zeros.',
   'projects.dashboard.later.title': 'Coming later.',
   'projects.dashboard.later.body':
-    'Blocked items, team workload and an activity feed appear here once dependencies, time estimates and item history are tracked.',
+    'Team workload and an activity feed appear here once time estimates and item history are tracked.',
   'projects.dashboard.later.what': 'What each needs',
   'projects.dashboard.later.needs':
-    'Blocked items need dependencies between items. Workload needs time estimates. The activity feed needs a history of each item.',
+    'Workload needs time estimates. The activity feed needs a history of each item.',
+  'projects.dashboard.blocked.title': 'Blocked work',
+  'projects.dashboard.blocked.summary': {
+    one: '{count} open item waits on open work, in {projects}',
+    other: '{count} open items wait on open work, in {projects}',
+  },
+  'projects.dashboard.blocked.projects': { one: '{count} project', other: '{count} projects' },
+  'projects.dashboard.blocked.byProject': 'By project',
+  'projects.dashboard.blocked.every': 'Every blocked task',
+  'projects.dashboard.blocked.showEvery': {
+    one: 'Show every blocked task ({count})',
+    other: 'Show every blocked task ({count})',
+  },
+  'projects.dashboard.blocked.fewer': 'Show fewer',
+  'projects.dashboard.blocked.dueFirst': 'Due first, one per project',
+  'projects.dashboard.blocked.late': { one: '{count} day late', other: '{count} days late' },
+  'projects.dashboard.blocked.empty':
+    'Nothing is blocked. Work that waits on open work shows here.',
+  'projects.dashboard.blocked.failed':
+    'Blocked work couldn’t load. Nothing is shown rather than a wrong zero.',
+  'projects.dashboard.blocked.foot':
+    'Counts tasks that are open and wait on at least one open item, in active projects. A project opens its List with Blocked only.',
   'projects.dashboard.burn.paceAbout': { other: 'At about {count} a week' },
   'projects.dashboard.burn.paceNote': {
     other:

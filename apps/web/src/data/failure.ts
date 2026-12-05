@@ -51,6 +51,8 @@ export type FailureKey =
   | 'failure.blockingMoveNoLead'
   | 'failure.blockingDelete'
   | 'failure.blockingDeleteNoLead'
+  | 'failure.blockingUnlink'
+  | 'failure.blockingUnlinkNoLead'
   | 'failure.depthLimit'
   | 'failure.workItemChanged'
   | 'failure.commentsLimit'
@@ -338,6 +340,8 @@ const blockingLeadKey = (details: BlockingLeadRequiredDetails): FailureKey => {
       return details.leadless ? 'failure.blockingMoveNoLead' : 'failure.blockingMove';
     case 'delete':
       return details.leadless ? 'failure.blockingDeleteNoLead' : 'failure.blockingDelete';
+    case 'unlink':
+      return details.leadless ? 'failure.blockingUnlinkNoLead' : 'failure.blockingUnlink';
   }
 };
 

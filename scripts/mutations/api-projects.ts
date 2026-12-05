@@ -618,8 +618,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-link-removal-ignores-the-leads',
     why: 'any member removes a link that holds open work back and finishes the dependant over its lead (D-378)',
     file: 'apps/api/src/features/projects/links.ts',
-    find: '  if (holdsBack && !mayRemoveBlocking(context, permissions, ends.values(), held))',
-    replace: '  if (false && !mayRemoveBlocking(context, permissions, ends.values(), held))',
+    find: '  if (held && !mayRemoveBlocking(context, permissions, both, projects))',
+    replace: '  if (false && !mayRemoveBlocking(context, permissions, both, projects))',
     tests: ['apps/api/src/features/projects/http/link-removal.integration.test.ts'],
   },
   {

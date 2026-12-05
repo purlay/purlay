@@ -190,12 +190,16 @@ const REFUSALS: Readonly<Record<BlockingLeadRequiredDetails['act'], string>> = {
   reopen:
     'Something done waits on this: only the lead of its project, or an owner or an admin, can reopen it.',
   move: 'Other work depends on this: only the lead of the project it is in, or an owner or an admin, can move it.',
+  unlink: 'Only the lead of each project this link joins, or an owner or an admin, can remove it.',
   delete:
     'This holds open work back: only the lead of each project its links join, or an owner or an admin, can delete it.',
 };
 
 /** The refusal of a change that would undo what a block holds, saying which and whether a lead could make it. */
-const leadRequired = (act: BlockingLeadRequiredDetails['act'], leadless: boolean): AppError =>
+export const leadRequired = (
+  act: BlockingLeadRequiredDetails['act'],
+  leadless: boolean,
+): AppError =>
   new AppError({
     code: 'BLOCKING_LEAD_REQUIRED',
     message: REFUSALS[act],

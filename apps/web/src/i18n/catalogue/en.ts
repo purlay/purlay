@@ -3740,6 +3740,10 @@ export const en = {
     'Other work depends on this. Only an owner or an admin can move it.',
   'failure.blockingDelete':
     'This holds back open work. Only the lead of each project involved, an owner or an admin can delete it.',
+  'failure.blockingUnlink':
+    'This dependency joins work across projects. Only the lead of each project, an owner or an admin can remove it.',
+  'failure.blockingUnlinkNoLead':
+    'This dependency joins work across projects. Only an owner or an admin can remove it.',
   'failure.blockingDeleteNoLead':
     'This holds back open work. Only an owner or an admin can delete it.',
   'failure.depthLimit': 'Items nest three levels at most: put it under an item higher up.',

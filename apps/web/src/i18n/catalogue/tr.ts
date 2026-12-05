@@ -3670,6 +3670,10 @@ export const tr = {
     'Başka işler buna bağlı. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
   'failure.blockingDelete':
     'Bu, açık bir işi bekletiyor. Bunu yalnızca ilgili her projenin sorumlusu, bir sahip ya da yönetici silebilir.',
+  'failure.blockingUnlink':
+    'Bu bağımlılık işleri projeler arasında bağlıyor. Bunu yalnızca her projenin sorumlusu, bir sahip ya da yönetici kaldırabilir.',
+  'failure.blockingUnlinkNoLead':
+    'Bu bağımlılık işleri projeler arasında bağlıyor. Bunu yalnızca bir sahip ya da yönetici kaldırabilir.',
   'failure.blockingDeleteNoLead':
     'Bu, açık bir işi bekletiyor. Bunu yalnızca bir sahip ya da yönetici silebilir.',
   'failure.depthLimit':

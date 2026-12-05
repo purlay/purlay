@@ -97,6 +97,8 @@ describe('what a screen says', () => {
     ['move', true, 'failure.blockingMoveNoLead'],
     ['delete', false, 'failure.blockingDelete'],
     ['delete', true, 'failure.blockingDeleteNoLead'],
+    ['unlink', false, 'failure.blockingUnlink'],
+    ['unlink', true, 'failure.blockingUnlinkNoLead'],
   ] as const)(
     'a block’s refusal of a %s (no lead: %p) says who may make it, in both languages (D-378)',
     async (act, leadless, key) => {

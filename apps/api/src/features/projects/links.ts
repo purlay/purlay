@@ -9,8 +9,9 @@
  * the limits; then the one or two projects of its items, by id, held for share, so neither is archived or deleted under it;
  * then its two items for key share, deepest first and then by id; the link's own row last, by the statement that writes it.
  *
- * **Who.** Any member who sees both items makes a link, and removes one; a `blocks` link whose two ends are open is removed only by
- * the lead of each project it joins or whoever holds `projects.override-block` (`deleteLink`, D-378).
+ * **Who.** Any member who sees both items makes a link, and removes one; a `blocks` link across projects, whatever its ends'
+ * states, or one inside a project whose two ends are open, is removed only by the lead of each project it joins or whoever holds
+ * `projects.override-block` (`deleteLink`, D-378).
  *
  * **The walk** is one recursive statement that carries only the node's id and de-duplicates with `UNION`, so each item is visited
  * once whatever the number of paths to it, bounded by `WAIT_GRAPH_VISIT_MAX`: a graph that reaches the bound is refused
@@ -38,7 +39,7 @@ import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { PROJECTS_OVERRIDE_BLOCK } from './blocking';
+import { PROJECTS_OVERRIDE_BLOCK, leadRequired } from './blocking';
 import { dayOf } from './dates';
 import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
 import { holdProjects, lockWorkspace, type HeldProjects } from './lock-order';
@@ -47,9 +48,6 @@ import { projectArchived } from './write-rule';
 
 const linkNotFound = (): AppError =>
   new AppError({ code: 'LINK_NOT_FOUND', message: 'Link not found.' });
-
-const BLOCKING_LINK_REFUSAL =
-  'Only the lead of each project this link joins, or an owner or an admin, can remove it while it holds open work back.';
 
 /** An item as a link's write reads it: where it is, how deep, and whether it is done. */
 interface LinkEnd {
@@ -442,10 +440,11 @@ const mayRemoveBlocking = (
   );
 
 /**
- * Removes a link, recorded on the link's source. A `blocks` link whose blocker and dependant are both open is the say of
- * `mayRemoveBlocking` (D-378, amended 2026-12-05): else any member could take it away and finish the dependant over the lead
- * the override is for. Any other link, related, or one whose blocker or dependant is done, is any member's who sees both items
- * (design §6.12). The states are read under the items' key share, as the finish's check reads them: a blocker reopened at the
+ * Removes a link, recorded on the link's source. A `blocks` link whose blocker and dependant are both open, and any `blocks` link
+ * across projects whatever its ends, is the say of `mayRemoveBlocking` (D-378, amended twice 2026-12-05): else any member could
+ * take it away and finish the dependant over the lead the override is for, or, with a done end, remove it, reopen the blocker
+ * and finish the dependant. Any other link, related, or one inside a project with a done end, is any member's who sees both
+ * items (design §6.12); a refusal is `403 BLOCKING_LEAD_REQUIRED`, `act: unlink`. The states are read under the items' key share, as the finish's check reads them: a blocker reopened at the
  * same moment is the same history in the other order (`blocking.ts`).
  */
 export const deleteLink = async (
@@ -460,12 +459,20 @@ export const deleteLink = async (
   const link = await linkEnds(transaction, context, linkId);
   if (link === undefined) throw linkNotFound();
   const seen = await endsOf(transaction, context, [link.source_id, link.target_id], false);
-  const held = await holdProjectsOf(transaction, context, seen.values());
+  const projects = await holdProjectsOf(transaction, context, seen.values());
   const ends = await endsOf(transaction, context, [link.source_id, link.target_id], true);
-  const holdsBack =
-    link.kind === 'blocks' && [...ends.values()].every((end) => end.state === 'open');
-  if (holdsBack && !mayRemoveBlocking(context, permissions, ends.values(), held))
-    throw new AppError({ code: 'FORBIDDEN', message: BLOCKING_LINK_REFUSAL });
+  const both = [...ends.values()];
+  // Across projects, whatever its ends' states: with a done end it could be removed and the blocker reopened free, and the
+  // dependant finished over its lead (D-378, 2026-12-05). Inside one project, while both ends are open.
+  const held =
+    link.kind === 'blocks' &&
+    (new Set(both.map((end) => end.project_id)).size > 1 ||
+      both.every((end) => end.state === 'open'));
+  if (held && !mayRemoveBlocking(context, permissions, both, projects))
+    throw leadRequired(
+      'unlink',
+      both.some((end) => end.project_id === null || projects.get(end.project_id)?.leadId == null),
+    );
   const gone = await transaction
     .deleteFrom('work_item_links')
     .where('id', '=', link.id)

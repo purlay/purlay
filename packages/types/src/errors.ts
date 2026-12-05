@@ -177,7 +177,7 @@ export const ErrorCode = Type.Union([
   Type.Literal('BLOCKED_BY_OPEN_ITEM'),
   /**
    * A change that would undo what a block holds (D-378, 2026-12-05): reopening an item a done one waits on, moving one that holds
-   * open work back out of its project, or deleting one that holds open work back. `details.act` says which, `details.leadless`
+   * open work back out of its project, deleting one that holds open work back, or removing a link that a block's say holds. `details.act` says which, `details.leadless`
    * whether only an owner or an admin can (a project of the say has no lead, or the item is in none).
    */
   Type.Literal('BLOCKING_LEAD_REQUIRED'),
@@ -708,10 +708,16 @@ export type BlockedByOpenItemDetails = Static<typeof BlockedByOpenItemDetails>;
 /**
  * Which change a block's say refused (`403 BLOCKING_LEAD_REQUIRED`, D-378): a reopen of an item a done one waits on, a move of
  * one that holds open work back out of its project, or a delete of one (or of a project holding one); and whether nobody but an
- * owner or an admin can make it, because a project whose say it is has no lead, or the item is in none.
+ * owner or an admin can make it, because a project whose say it is has no lead, or the item is in none. `unlink` is the
+ * removal of a `blocks` link across projects, or of one whose two ends are open.
  */
 export const BlockingLeadRequiredDetails = Type.Object({
-  act: Type.Union([Type.Literal('reopen'), Type.Literal('move'), Type.Literal('delete')]),
+  act: Type.Union([
+    Type.Literal('reopen'),
+    Type.Literal('move'),
+    Type.Literal('delete'),
+    Type.Literal('unlink'),
+  ]),
   leadless: Type.Boolean(),
 });
 export type BlockingLeadRequiredDetails = Static<typeof BlockingLeadRequiredDetails>;

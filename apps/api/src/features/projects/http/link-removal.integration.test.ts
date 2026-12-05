@@ -226,6 +226,11 @@ const refusedFor = async (
 };
 
 const FORBIDDEN = { status: 403, code: 'FORBIDDEN' } as const;
+/** The refusal a person without a block's say gets (D-378): which act, and whether only an owner or an admin can. */
+const GATED = { status: 403, code: 'BLOCKING_LEAD_REQUIRED' } as const;
+
+const detailsOf = (answer: Answer): unknown =>
+  (answer.body as { error?: { details?: unknown } } | null)?.error?.details;
 
 describe('integration: who may remove a link that blocks (plan G2.3, D-378)', () => {
   test('across two projects: neither lead alone, nor a member, a guest or a stranger; the owner and an admin may', async () => {
@@ -234,8 +239,13 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
       const blocker = await anItem(world, 'Tedarik', world.yalova);
       const blocked = await anItem(world, 'Kurulum', world.izmir);
       const link = await blocks(world, blocker, blocked);
-      for (const who of [world.leadX, world.leadY, world.member, world.guest])
-        await refusedFor(world, link, who, FORBIDDEN);
+      for (const who of [world.leadX, world.leadY, world.member])
+        await refusedFor(world, link, who, GATED);
+      expect(detailsOf(await remove(world, link, world.member))).toEqual({
+        act: 'unlink',
+        leadless: false,
+      });
+      await refusedFor(world, link, world.guest, FORBIDDEN);
       await refusedFor(world, link, world.outsider, { status: 404, code: 'WORKSPACE_NOT_FOUND' });
       // From the stranger's own workspace the link is not there at all.
       expect(
@@ -264,7 +274,7 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
         await anItem(world, 'Uygulama', world.izmir),
       );
       for (const who of [world.leadY, world.member]) {
-        expect(outcome(await remove(world, within, who))).toEqual(FORBIDDEN);
+        expect(outcome(await remove(world, within, who))).toEqual(GATED);
         expect((await left(world, within)).there).toBe(true);
       }
       expect((await remove(world, within, world.leadX)).status).toBe(204);
@@ -292,7 +302,7 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
       );
       for (const link of [loose, looseBlocked, leaderless])
         for (const who of [world.leadX, world.member])
-          expect(outcome(await remove(world, link, who))).toEqual(FORBIDDEN);
+          expect(outcome(await remove(world, link, who))).toEqual(GATED);
       expect(await left(world, loose)).toEqual({ there: true, removals: 0 });
       expect((await remove(world, loose, world.admin)).status).toBe(204);
       expect((await remove(world, looseBlocked, world.owner)).status).toBe(204);
@@ -322,7 +332,7 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
     });
   });
 
-  test('a link that holds nothing back stays any member’s: related, a done blocker, a done dependant', async () => {
+  test('a related link stays any member’s; a blocks link inside one project with a done end too', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const one = await anItem(world, 'Bir', world.yalova);
@@ -333,12 +343,12 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
       });
       expect(related.status).toBe(201);
       expect((await remove(world, related.body as WorkItemLink, world.member)).status).toBe(204);
-      const doneBlocker = await anItem(world, 'Bitti', world.yalova);
+      const doneBlocker = await anItem(world, 'Bitti', world.izmir);
       const waiting = await anItem(world, 'Bekleyen', world.izmir);
       const fromDone = await blocks(world, doneBlocker, waiting);
       expect((await finish(world, doneBlocker, world.member)).status).toBe(200);
       expect((await remove(world, fromDone, world.member)).status).toBe(204);
-      const openBlocker = await anItem(world, 'Açık', world.yalova);
+      const openBlocker = await anItem(world, 'Açık', world.izmir);
       const doneDependant = await anItem(world, 'Bitmiş bekleyen', world.izmir);
       expect((await finish(world, doneDependant, world.member)).status).toBe(200);
       const toDone = await blocks(world, openBlocker, doneDependant);
@@ -356,13 +366,46 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
     });
   });
 
+  test('across projects a blocks link is the say of its leads whatever its ends: the four-request undo is closed (D-378, 2026-12-05)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      // Finish the blocker, then the dependant: removing the link as a member is refused, so the blocker cannot be reopened free.
+      const blocker = await anItem(world, 'Tedarik', world.yalova);
+      const blocked = await anItem(world, 'Kurulum', world.izmir);
+      const link = await blocks(world, blocker, blocked);
+      expect((await finish(world, blocker, world.member)).status).toBe(200);
+      await refusedFor(world, link, world.member, GATED);
+      expect((await finish(world, blocked, world.member)).status).toBe(200);
+      for (const who of [world.member, world.leadX, world.leadY])
+        await refusedFor(world, link, who, GATED);
+      await refusedFor(world, link, world.guest, FORBIDDEN);
+      await refusedFor(world, link, world.outsider, { status: 404, code: 'WORKSPACE_NOT_FOUND' });
+      expect((await remove(world, link, world.admin)).status).toBe(204);
+      // A done dependant behind an open blocker the same; the one who leads both projects may.
+      const toDone = await anItem(world, 'Bitmiş', world.izmir);
+      expect((await finish(world, toDone, world.member)).status).toBe(200);
+      const across = await blocks(world, await anItem(world, 'Ölçü', world.iznik), toDone);
+      expect(outcome(await remove(world, across, world.member))).toEqual(GATED);
+      expect((await remove(world, across, world.leadX)).status).toBe(204);
+      // An end in no project leaves it to the owner and an admin.
+      const loose = await anItem(world, 'Projesiz');
+      expect((await finish(world, loose, world.member)).status).toBe(200);
+      const fromLoose = await blocks(world, loose, await anItem(world, 'Bekleyen', world.izmir));
+      expect(detailsOf(await remove(world, fromLoose, world.leadX))).toEqual({
+        act: 'unlink',
+        leadless: true,
+      });
+      expect((await remove(world, fromLoose, world.owner)).status).toBe(204);
+    });
+  });
+
   test('a member can no longer take the link away to finish over the lead: the delete is 403, the finish still 409', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const blocker = await anItem(world, 'Onay', world.izmir);
       const blocked = await anItem(world, 'Teslim', world.izmir);
       const link = await blocks(world, blocker, blocked);
-      await refusedFor(world, link, world.member, FORBIDDEN);
+      await refusedFor(world, link, world.member, GATED);
       expect(outcome(await finish(world, blocked, world.member))).toEqual({
         status: 409,
         code: 'BLOCKED_BY_OPEN_ITEM',

@@ -72,7 +72,7 @@ export const SplitActionButton = ({
     <div
       role="group"
       aria-label={label}
-      className={cn('group isolate inline-flex shrink-0', className)}
+      className={cn('group group/split isolate inline-flex shrink-0', className)}
     >
       <Tooltip
         look="slip"

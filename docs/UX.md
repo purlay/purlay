@@ -1226,13 +1226,15 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
 - **The primary** is a calm fill a step deeper than the accent (`primary`), its words at 500 like every tier, a control's
   corners at every height and a crisp inner edge for a shadow, no gloss. A filled button's keyboard ring is
   `focus-on-fill` (ink in light, near-white in dark), on it with no gap, so it shows on the fill and on the page; the blue ring
-  vanished on the blue fill. The Overview's New project sits at the head row's control height, beside Export. The disabled
+  vanished on the blue fill. While it shows, the button keeps its resting fill when hovered or held (both parts of a split
+  too), since the light ring is under 3:1 on the darker hover and press tones; a press still sinks it. The Overview's New project sits at the head row's control height, beside Export. The disabled
   primary keeps its light tone until the owner answers whether it turns grey.
 - **A button that waits on the server** (Create, Save) shows its own cycle and never moves the focus: nothing for a short
   grace, then a turning ring and *Creating…* only if the answer is slow, held long enough not to flicker; then solid green
   *Created* for a moment, or *Try again* in the red tint, its reason said where the screen says it. While it works it is
   busy and not pressable, but still focusable; a second press asks nothing twice. Its name is always its words at rest, and
-  what happened is said in a polite line. It never changes width. In a dialog or form that ends on success the green holds
+  a polite line says *Creating…* once it shows, then *Created* or the failure, each once; where a toast says the work was
+  made, *Created* is the toast's alone. It never changes width. In a dialog or form that ends on success the green holds
   for a moment (600 ms, shorter under reduced motion) before it closes or the route changes, so *Created* is read; Escape and
   Cancel still close at once. Under reduced motion its words cross in the calm fade and
   the ring stands still. A button that only opens something (New item, New project) only sinks as it is pressed.

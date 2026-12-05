@@ -3,7 +3,8 @@
  *
  * - **The ring on a fill**: a primary reached by the keyboard draws its 2px outline on itself (offset 0) in the ink that shows
  *   on the fill (at least 3:1 against the fill and against the page); each part of the split New item draws its own, the
- *   focused part raised above its neighbour so its ring is never under it.
+ *   focused part raised above its neighbour so its ring is never under it. Hovered or held, the ringed button keeps the fill the
+ *   ring is 3:1 against, and so does the split's other part beside it.
  * - **The split**: one Tab stop, the arrows between its parts, the chevron's menu with its digits, and the kind chosen kept for
  *   that person and project across a reload.
  * - **The cycle**: a slow Create project shows its waiting look after the grace and Try again on a refusal, its width the same
@@ -145,6 +146,59 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
         expect(drawn.zIndex, say(`${part}: raised above its neighbour`)).toBe('1');
         await page.keyboard.press('ArrowRight');
       }
+    }
+  });
+
+  test('a ring on a fill keeps 3:1 against it when hovered or held, and on the split’s neighbour hovered beside it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const { main } = await aStagedProject(page, signIn, api, tenant, 'Halka üstte');
+    const newItem = main.getByRole('button', { name: 'New item' });
+    const more = main.getByRole('button', { name: 'Other kinds of item' });
+    const fillOf = (button: Locator): Promise<string> =>
+      button.evaluate((element) => getComputedStyle(element).backgroundColor);
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(250);
+      const resting = await fillOf(newItem);
+      // A pointer's hover, with no keyboard ring, still darkens it.
+      await newItem.hover();
+      await page.waitForTimeout(250);
+      expect(await fillOf(newItem), say('hovered by a pointer alone')).not.toBe(resting);
+      await page.mouse.move(0, 0);
+      await newItem.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      const ring = (await drawnByFocused(page))?.outlineColor ?? '';
+      expect(ring, say('the ring drawn')).not.toBe('');
+      await newItem.hover();
+      // The fill's colour settles after its short transition.
+      await page.waitForTimeout(250);
+      expect(
+        ratio(ring, await fillOf(newItem)),
+        say('hovered under its ring'),
+      ).toBeGreaterThanOrEqual(NON_TEXT);
+      // The ring spills over the line between the parts onto the chevron's edge: that fill keeps it readable too.
+      await more.hover();
+      await page.waitForTimeout(250);
+      await expect(newItem).toBeFocused();
+      expect(ratio(ring, await fillOf(more)), say('the neighbour hovered')).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+      await page.mouse.move(0, 0);
+      await page.keyboard.down('Space');
+      await page.waitForTimeout(250);
+      expect(ratio(ring, await fillOf(newItem)), say('held under its ring')).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+      await page.keyboard.up('Space');
+      await page.keyboard.press('Escape');
     }
   });
 

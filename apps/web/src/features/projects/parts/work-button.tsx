@@ -43,17 +43,26 @@ const DISABLED_LOOK = DISABLED_LOOKS.halfTone;
  * Option A, the calm fill (buttons v1, chosen 2026-12-04): a deeper blue than the accent, the words at 500 like every tier, a
  * crisp inner edge for a shadow and no gloss line.
  */
+const PRIMARY_FILL = cn(
+  'work-on-fill border-transparent bg-primary font-medium text-on-accent shadow-primary',
+  DISABLED_LOOK.fill,
+);
+
+/*
+ * A filled button showing the keyboard's ring keeps its resting fill when hovered or held (`pairs.ts`, D-380): the light ring
+ * is 3:1 on the resting blue, red and green but under it on the darker hover and press tones. A press still sinks it.
+ */
 const TIER: Readonly<Record<Tier, string>> = {
   primary: cn(
-    'work-on-fill border-transparent bg-primary font-medium text-on-accent shadow-primary hover:bg-primary-hover active:bg-primary-press',
-    DISABLED_LOOK.fill,
+    PRIMARY_FILL,
+    'not-focus-visible:hover:bg-primary-hover not-focus-visible:active:bg-primary-press',
   ),
   secondary:
     'border-control-edge bg-table-surface text-ink shadow-control hover:border-control-edge-hover hover:bg-button-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   ghost:
     'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
   danger:
-    'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-focus-visible:hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
   quiet:
     'border-transparent text-pill-red-ink hover:bg-pill-red-bg disabled:bg-disabled-bg disabled:text-disabled-ink',
 };
@@ -107,7 +116,8 @@ export const workButtonClasses = (tier: Tier, height?: ButtonHeight, outcome?: O
 
 /**
  * The two parts of a split primary at a toolbar's height (buttons v1 §7): one shape, corners on its outer sides only, a finger's
- * 44 on a phone. A focused part rises above the other inside the split's own stacking, so its ring is never under its neighbour.
+ * 44 on a phone. A focused part rises above the other inside the split's own stacking, so its ring is never under its neighbour;
+ * while either part shows the ring, both keep the resting fill, since the ring reaches over the line onto the other's edge.
  */
 type SplitPart = 'main' | 'more';
 const SPLIT_PART: Readonly<Record<SplitPart, string>> = {
@@ -117,7 +127,8 @@ const SPLIT_PART: Readonly<Record<SplitPart, string>> = {
 export const splitPartClasses = (part: SplitPart): string =>
   cn(
     FRAME,
-    TIER.primary,
+    PRIMARY_FILL,
+    'group-not-has-focus-visible/split:hover:bg-primary-hover group-not-has-focus-visible/split:active:bg-primary-press',
     'relative h-control rounded-md focus-visible:z-raised max-phone:h-touch',
     SPLIT_PART[part],
   );

@@ -218,6 +218,16 @@ export const PAIRS: readonly Pair[] = [
     BOUNDARY,
     'the keyboard focus ring on a filled button, against the page around it',
   ),
+  // In light the ring is under 3:1 on these darker tones, so a ringed button keeps its resting fill (`work-button.tsx`, D-380);
+  // the browser proves that (`projects-buttons.e2e.ts`). In dark and midnight the fill does change under the ring.
+  ...['dark', 'midnight'].flatMap((theme) =>
+    cross(
+      ['focus-on-fill'],
+      ['primary-hover', 'primary-press', 'danger-fill-hover'],
+      BOUNDARY,
+      'the keyboard focus ring on a filled button hovered or held, where its fill turns to the hover or press tone',
+    ).map((pair): Pair => ({ ...pair, theme })),
+  ),
   ...cross(
     ['toast-ink', 'toast-ink-muted', 'toast-action'],
     ['toast-bg'],

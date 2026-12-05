@@ -32,8 +32,10 @@ import { dashboardOf } from '../dashboard';
 import { requireNoCycle } from '../links';
 import type { ProjectsTx } from '../schema';
 
-/** Design §6.23: a link's write with its cycle walk, no cycle, on this graph. */
-const LINK_WRITE_BUDGET_MS = 50;
+/** Design §6.23: a link's write with its cycle walk, no cycle, on this graph; printed beside the time, held by `budget:latency`. */
+const LINK_WRITE_LINE_MS = 50;
+/** A shared, loaded machine's bound: the line is the reference run's (`budget:latency`'s `linkWrite`, D-49), not this test's. */
+const LINK_WRITE_BUDGET_MS = 500;
 /** Generous for a shared, loaded machine, as the dashboard's own volume test; the measured time is printed beside it. */
 const DASHBOARD_BUDGET_MS = 2_000;
 const LAYERS = 10;
@@ -168,7 +170,7 @@ describe('integration: links at volume (plan G2.2, design §6.23)', () => {
     });
   });
 
-  test('a link with no cycle is written within the design’s line, its walk by (source_id, kind); the next one is LINKS_LIMIT', async () => {
+  test('a link with no cycle is written in time, its walk by (source_id, kind)', async () => {
     // From the first layer to the fifth: the walk reads the fifth layer onwards, thousands of items, under the bound.
     const from = await itemOf(0, 4_000);
     const to = await itemOf(4, 4_000);
@@ -193,11 +195,15 @@ describe('integration: links at volume (plan G2.2, design §6.23)', () => {
     const plans = await plansOf((transaction) => requireNoCycle(transaction, from, to));
     const walk = plans.find((plan) => plan.includes('Recursive Union'));
     process.stdout.write(
-      `link write on ${String(WORK_ITEMS_PER_WORKSPACE_MAX)} items and ${String(WORK_ITEM_LINKS_PER_WORKSPACE_MAX - 1)} links: walk of ${String(reach)} items, median ${median(times).toFixed(1)} ms (max ${Math.max(...times).toFixed(1)}), line ${String(LINK_WRITE_BUDGET_MS)} ms\n`,
+      `link write on ${String(WORK_ITEMS_PER_WORKSPACE_MAX)} items and ${String(WORK_ITEM_LINKS_PER_WORKSPACE_MAX - 1)} links: walk of ${String(reach)} items, median ${median(times).toFixed(1)} ms (max ${Math.max(...times).toFixed(1)}), line ${String(LINK_WRITE_LINE_MS)} ms\n`,
     );
     expect(walk).toContain('idx_work_item_links_source');
     expect(median(times)).toBeLessThan(LINK_WRITE_BUDGET_MS);
+  }, 120_000);
 
+  test('the hundred thousandth link is made, and the next is LINKS_LIMIT', async () => {
+    const from = await itemOf(0, 4_000);
+    const to = await itemOf(4, 4_000);
     // The hundred thousandth link is made; the next is past the workspace's cap.
     expect(
       (

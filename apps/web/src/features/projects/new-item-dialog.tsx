@@ -387,6 +387,7 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
                     cycle={cycle}
                     disabled={!ready}
                     labels={createLabels(t)}
+                    toastSaysDone
                   >
                     {t('projects.newItem.create')}
                   </ActionButton>

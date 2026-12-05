@@ -219,6 +219,8 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     await expect(create).toHaveAttribute('data-phase', 'waiting');
     await expect(create).toHaveAttribute('data-phase', 'pending');
     await expect(create).toHaveAttribute('aria-busy', 'true');
+    // What a screen reader hears while it waits: the waiting words, once, in the button's polite line.
+    await expect(dialog.getByRole('status').filter({ hasText: 'Creating…' })).toHaveCount(1);
     await expect(create).toBeFocused();
     expect(await widthOf(), 'the width while it waits').toBe(width);
     await expect(create).toHaveAttribute('data-phase', 'failed');

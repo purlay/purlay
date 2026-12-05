@@ -390,6 +390,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
             labels={createLabels(t)}
             work={make}
             afterDone={leave}
+            toastSaysDone
           >
             {t('projects.newProject.create')}
           </ActionButton>

@@ -39,9 +39,11 @@ const deferred = (): {
 const Harness = ({
   work,
   afterDone,
+  toastSaysDone,
 }: {
   readonly work: () => Promise<unknown>;
   readonly afterDone?: () => void;
+  readonly toastSaysDone?: boolean;
 }): React.JSX.Element => {
   const cycle = useActionCycle();
   return (
@@ -51,6 +53,7 @@ const Harness = ({
       labels={LABELS}
       glyph="plus"
       {...(afterDone === undefined ? {} : { afterDone })}
+      {...(toastSaysDone === undefined ? {} : { toastSaysDone })}
     >
       Create
     </ActionButton>
@@ -73,13 +76,20 @@ const advance = async (ms: number): Promise<void> => {
 const mount = (
   work: () => Promise<unknown>,
   afterDone?: () => void,
+  toastSaysDone?: boolean,
 ): {
   readonly button: () => HTMLButtonElement;
   readonly said: () => string;
   readonly press: () => Promise<void>;
   readonly unmount: () => void;
 } => {
-  const view = render(<Harness work={work} {...(afterDone === undefined ? {} : { afterDone })} />);
+  const view = render(
+    <Harness
+      work={work}
+      {...(afterDone === undefined ? {} : { afterDone })}
+      {...(toastSaysDone === undefined ? {} : { toastSaysDone })}
+    />,
+  );
   const button = (): HTMLButtonElement =>
     view.getByRole('button', { name: 'Create' }) as HTMLButtonElement;
   return {
@@ -177,6 +187,43 @@ describe('an action button', () => {
     expect(view.button().dataset['phase']).toBe('pending');
     await advance(ACTION_TIMING.minPendingMs);
     expect(view.button().dataset['phase']).toBe('done');
+    view.unmount();
+  });
+
+  test('a slow answer says Creating… once, politely, as the waiting look shows, and Created once it is done', async () => {
+    const answer = deferred();
+    const view = mount(() => answer.promise);
+    const heard: string[] = [];
+    const status = (): string => view.said();
+    await view.press();
+    heard.push(status());
+    await advance(ACTION_TIMING.graceMs);
+    heard.push(status());
+    await advance(ACTION_TIMING.minPendingMs);
+    heard.push(status());
+    await act(async () => {
+      answer.resolve();
+      await flush();
+    });
+    heard.push(status());
+    // Inside the grace nothing is said; then the waiting words, kept, not said again; then Created.
+    expect(heard).toEqual(['', LABELS.pending, LABELS.pending, LABELS.done]);
+    view.unmount();
+  });
+
+  test('where a toast says it was made, Created is the toast’s alone: the button says only its waiting', async () => {
+    const answer = deferred();
+    const view = mount(() => answer.promise, undefined, true);
+    await view.press();
+    await advance(ACTION_TIMING.graceMs);
+    expect(view.said()).toBe(LABELS.pending);
+    await advance(ACTION_TIMING.minPendingMs);
+    await act(async () => {
+      answer.resolve();
+      await flush();
+    });
+    expect(view.button().getAttribute('aria-busy')).toBeNull();
+    expect(view.said()).toBe('');
     view.unmount();
   });
 

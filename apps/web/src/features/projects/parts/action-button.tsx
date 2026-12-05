@@ -2,7 +2,8 @@
  * A button whose press does work the server answers (buttons v1 §6): Create, Save. It shows its cycle (`action-cycle.ts`) on
  * itself, never moving the focus: at rest, a turning ring and "Creating…" only when the answer is slow, solid green "Created",
  * or "Try again" in red. It keeps its width through all of them, and its name is always its words at rest, so a screen reader
- * hears what it is; what happened is said in its own polite line. While it works it is `aria-disabled` and `aria-busy`, never
+ * hears what it is; what happens is said in its own polite line: the waiting words once they show, then Created or the
+ * failure, each once. Where the screen's toast says the work was made, Created is the toast's to say alone. While it works it is `aria-disabled` and `aria-busy`, never
  * `disabled`, which would drop the focus and its ring.
  *
  * Openers (New item, New project) are plain buttons: they answer at once, so they only sink as they are pressed.
@@ -39,6 +40,8 @@ export interface ActionButtonProps extends Omit<
   readonly tier?: Tier;
   readonly height?: ButtonHeight;
   readonly glyph?: WorkGlyphName;
+  /** The screen says a success in a toast of its own: the polite line then leaves Created to it, so it is heard once. */
+  readonly toastSaysDone?: boolean;
   /** Its words at rest, and always its name. */
   readonly children: string;
 }
@@ -72,6 +75,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
       tier = 'primary',
       height,
       glyph,
+      toastSaysDone = false,
       type = 'button',
       className,
       children,
@@ -121,7 +125,13 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
           </span>
         </button>
         <VisuallyHidden role="status" aria-live="polite">
-          {phase === 'done' ? labels.done : phase === 'failed' ? labels.failed : ''}
+          {phase === 'pending'
+            ? labels.pending
+            : phase === 'done' && !toastSaysDone
+              ? labels.done
+              : phase === 'failed'
+                ? labels.failed
+                : ''}
         </VisuallyHidden>
       </>
     );

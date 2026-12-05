@@ -299,6 +299,39 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     expect(await ring.evaluate((svg) => getComputedStyle(svg).animationName)).toBe('none');
   });
 
+  test('a made project’s Created is heard once: the toast says it where a screen reader hears it, the button does not repeat it', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects/new`);
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    await expect(dialog).toBeVisible();
+    const name = uniqueName('Duyulan proje');
+    await dialog.getByLabel('Name').fill(name);
+    await dialog.getByRole('button', { name: 'Create project' }).click();
+    const toast = page.locator('[data-work-toasts]').getByText(`Created ${name}`);
+    await expect(toast).toBeVisible();
+    // While the dialog still holds Created, the toast is outside everything the dialog hides from a screen reader.
+    const seen = await toast.evaluate((element) => ({
+      dialogOpen: document.querySelector('[role="dialog"]') !== null,
+      hidden: element.closest('[aria-hidden="true"], [inert]') !== null,
+    }));
+    expect(
+      seen,
+      'the toast, with the dialog still open, is not hidden from a screen reader',
+    ).toEqual({
+      dialogOpen: true,
+      hidden: false,
+    });
+    const said = await page
+      .locator('[role="status"], [aria-live]')
+      .evaluateAll((regions) => regions.map((region) => region.textContent.trim()));
+    expect(said.filter((each) => each === 'Created')).toEqual([]);
+  });
+
   test('axe finds nothing on the toolbar with its split, nor on the split’s open menu', async ({
     page,
     signIn,

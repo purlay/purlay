@@ -93,6 +93,8 @@ interface World {
   readonly guest: SignedInUser;
   readonly outsider: SignedInUser;
   readonly workspace: string;
+  /** The outsider's own workspace. */
+  readonly elsewhere: string;
   readonly izmir: ProjectDetail;
   readonly iznik: ProjectDetail;
   readonly yalova: ProjectDetail;
@@ -171,6 +173,7 @@ const aWorld = async (db: Executor): Promise<World> => {
     guest,
     outsider,
     workspace,
+    elsewhere,
     izmir: await project('İzmir', leadX),
     iznik: await project('İznik', leadX),
     yalova: await project('Yalova', leadY),
@@ -266,6 +269,15 @@ describe('integration: reopening what a done item waits on (D-378, rule b)', () 
         expect(await change(world, blocker, who, { state: 'open' })).toEqual(gated('reopen'));
       expect(await change(world, blocker, world.guest, { state: 'open' })).toEqual(FORBIDDEN);
       expect(await change(world, blocker, world.outsider, { state: 'open' })).toEqual(STRANGER);
+      // From the stranger's own workspace the item is not there at all.
+      const fromElsewhere = `/api/workspaces/${world.elsewhere}/work-items/${blocker.id}`;
+      expect(
+        outcome(await world.call('PATCH', fromElsewhere, world.outsider, { state: 'open' })),
+      ).toEqual({ status: 404, code: 'WORK_ITEM_NOT_FOUND' });
+      expect(outcome(await world.call('DELETE', fromElsewhere, world.outsider))).toEqual({
+        status: 404,
+        code: 'WORK_ITEM_NOT_FOUND',
+      });
       // Refused, it stays done and nothing is recorded.
       expect((await stored(world, blocker))?.state).toBe('done');
       expect(await trail(world, 'work_item.status_changed')).toBe(statusChanges);

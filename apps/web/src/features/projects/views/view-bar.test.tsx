@@ -267,6 +267,11 @@ describe('the views bar (G1.V)', () => {
     expect(
       within(form).getByRole('button', { name: 'Create view' }).getAttribute('data-phase'),
     ).toBe('failed');
+    // What a person hears and can do: the failure said politely, the button still named Create view and pressable again.
+    expect(within(form).getByRole('status').textContent).toBe('Not created. Try again.');
+    expect(
+      within(form).getByRole('button', { name: 'Create view' }).getAttribute('aria-disabled'),
+    ).toBeNull();
     expect(world.here()).not.toContain('view=');
     await leave(world);
   });

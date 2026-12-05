@@ -339,6 +339,9 @@ describe('an action button', () => {
     await view.press();
     expect(faces()[2]?.hasAttribute('data-on')).toBe(true);
     expect(view.button().className).toContain('bg-button-success-bg');
+    // Whatever face shows, it is still found by its name at rest (`button()` asks for Create), and what happened is said.
+    expect(view.button().getAttribute('aria-busy')).toBeNull();
+    expect(view.said()).toBe('Created');
     expect(view.button().className).not.toContain('bg-primary ');
     view.unmount();
   });

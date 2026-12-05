@@ -259,6 +259,27 @@ const aDoneDependant = async (
   return { blocker, blocked };
 };
 
+/** A container (a stage) in İzmir, made by its lead once İzmir has a stage type. */
+const aStageInIzmir = async (world: World): Promise<WorkItem> => {
+  const task = world.izmir.types.find((type) => !type.contains);
+  if (task === undefined) throw new Error('no task type');
+  const shaped = await world.call(
+    'PUT',
+    `/api/workspaces/${world.workspace}/projects/${world.izmir.id}/types`,
+    world.leadX,
+    {
+      types: [
+        { id: task.id, name: task.name, glyph: task.glyph, contains: false },
+        { name: 'Aşama', glyph: 'stage', contains: true },
+      ],
+    },
+  );
+  expect(shaped.status).toBe(200);
+  const stage = (shaped.body as ProjectDetail).types.find((type) => type.contains);
+  if (stage === undefined) throw new Error('no stage type');
+  return await anItem(world, 'Aşama 1', world.izmir, world.leadX, { typeId: stage.id });
+};
+
 describe('integration: reopening what a done item waits on (D-378, rule b)', () => {
   test('across projects: the dependant’s lead, the owner and an admin may; its own lead, a member, a guest and a stranger not', async () => {
     await withRollback(async (db) => {
@@ -320,6 +341,10 @@ describe('integration: reopening what a done item waits on (D-378, rule b)', () 
       expect(
         await change(world, blocker, world.leadX, { projectId: world.iznik.id, state: 'open' }),
       ).toEqual(gated('reopen'));
+      // The dependant's lead passes the reopen, but the move out of İzmir is still İzmir's lead's.
+      expect(
+        await change(world, blocker, world.leadY, { projectId: world.yalova.id, state: 'open' }),
+      ).toEqual(gated('move'));
       expect(await stored(world, blocker)).toEqual({ state: 'done', project_id: world.izmir.id });
     });
   });
@@ -392,25 +417,7 @@ describe('integration: reopening what a done item waits on (D-378, rule b)', () 
   test('a container reopened by its own lead needs the done dependant’s lead too; the dependant’s lead does not pass the gate', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
-      const task = world.izmir.types.find((type) => !type.contains);
-      if (task === undefined) throw new Error('no task type');
-      const shaped = await world.call(
-        'PUT',
-        `/api/workspaces/${world.workspace}/projects/${world.izmir.id}/types`,
-        world.leadX,
-        {
-          types: [
-            { id: task.id, name: task.name, glyph: task.glyph, contains: false },
-            { name: 'Aşama', glyph: 'stage', contains: true },
-          ],
-        },
-      );
-      expect(shaped.status).toBe(200);
-      const stage = (shaped.body as ProjectDetail).types.find((type) => type.contains);
-      if (stage === undefined) throw new Error('no stage type');
-      const container = await anItem(world, 'Aşama 1', world.izmir, world.leadX, {
-        typeId: stage.id,
-      });
+      const container = await aStageInIzmir(world);
       const blocked = await anItem(world, 'Yalova teslimi', world.yalova);
       await blocks(world, container, blocked);
       expect(await change(world, container, world.leadX, { state: 'done' })).toEqual({
@@ -566,6 +573,190 @@ describe('integration: moving an item that holds open work back (D-378, rule 1)'
       expect(archived.status).toBe(200);
       for (const who of [world.owner, world.leadY, world.member])
         expect(await change(world, blocker, who, { projectId: world.iznik.id })).toEqual(ARCHIVED);
+    });
+  });
+});
+
+/** A project the member makes and leads, as any member may. */
+const aProjectOfTheMember = async (world: World): Promise<ProjectDetail> => {
+  const made = await world.call(
+    'POST',
+    `/api/workspaces/${world.workspace}/projects`,
+    world.member,
+    { templateId: 'simple-list', name: 'Benim', leadId: world.member.userId },
+  );
+  expect(made.status).toBe(201);
+  return made.body as ProjectDetail;
+};
+
+const openStatusOf = (project: ProjectDetail): string => {
+  const open = project.statuses.find((status) => status.category === 'open');
+  if (open === undefined) throw new Error('no open status');
+  return open.id;
+};
+
+describe('integration: one change that reopens and moves at once asks both says (P0.3b audit F1)', () => {
+  test('B1a: a done blocker of open work, reopened and moved, is its own project’s lead’s to move', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const blocker = await anItem(world, 'Tedarik', world.yalova);
+      await blocks(world, blocker, await anItem(world, 'Kurulum', world.izmir));
+      await finished(world, blocker);
+      const moves = await trail(world, 'work_item.moved');
+      expect(
+        await change(world, blocker, world.member, { state: 'open', projectId: null }),
+      ).toEqual(gated('move'));
+      expect(
+        await change(world, blocker, world.leadX, { state: 'open', projectId: world.izmir.id }),
+      ).toEqual(gated('move'));
+      expect(await stored(world, blocker)).toEqual({ state: 'done', project_id: world.yalova.id });
+      expect(await trail(world, 'work_item.moved')).toBe(moves);
+      expect(
+        await change(world, blocker, world.leadY, { state: 'open', projectId: world.izmir.id }),
+      ).toEqual({ status: 200 });
+    });
+  });
+
+  test('B1f: by a status id of the project it lands in, into a project the member leads', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mine = await aProjectOfTheMember(world);
+      const blocker = await anItem(world, 'Tedarik', world.yalova);
+      await blocks(world, blocker, await anItem(world, 'Kurulum', world.izmir));
+      await finished(world, blocker);
+      expect(
+        await change(world, blocker, world.member, {
+          projectId: mine.id,
+          status: openStatusOf(mine),
+        }),
+      ).toEqual(gated('move'));
+      expect(await stored(world, blocker)).toEqual({ state: 'done', project_id: world.yalova.id });
+    });
+  });
+
+  test('B1c: the dependant’s lead passes the reopen, but moving the blocker in is still its own lead’s, so the link stays', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const { blocker } = await aDoneDependant(world, world.yalova, world.izmir);
+      expect(
+        await change(world, blocker, world.leadX, { projectId: world.izmir.id, state: 'open' }),
+      ).toEqual(gated('move'));
+      expect(await stored(world, blocker)).toEqual({ state: 'done', project_id: world.yalova.id });
+      expect(
+        await change(world, blocker, world.owner, { projectId: world.izmir.id, state: 'open' }),
+      ).toEqual({ status: 200 });
+    });
+  });
+
+  test('B1d: the five-step bypass by a member who leads a project of their own ends at the first step', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mine = await aProjectOfTheMember(world);
+      const { blocker, blocked } = await aDoneDependant(world, world.yalova, world.izmir);
+      expect(
+        await change(world, blocked, world.member, { projectId: mine.id, state: 'open' }),
+      ).toEqual(gated('move'));
+      expect(await change(world, blocked, world.member, { state: 'done' })).toEqual({
+        status: 200,
+      });
+      expect(await change(world, blocker, world.member, { state: 'open' })).toEqual(
+        gated('reopen'),
+      );
+      expect(await stored(world, blocker)).toEqual({ state: 'done', project_id: world.yalova.id });
+      expect(await stored(world, blocked)).toEqual({ state: 'done', project_id: world.izmir.id });
+    });
+  });
+
+  test('B1e: a dependant finished over an open blocker, reopened and moved, is its own lead’s to move', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mine = await aProjectOfTheMember(world);
+      const blocker = await anItem(world, 'Onay', world.yalova);
+      const blocked = await anItem(world, 'Teslim', world.izmir);
+      await blocks(world, blocker, blocked);
+      expect(
+        await change(world, blocked, world.leadX, {
+          state: 'done',
+          override: { reason: 'Müşteri onayladı' },
+        }),
+      ).toEqual({ status: 200 });
+      expect(
+        await change(world, blocked, world.member, { projectId: mine.id, state: 'open' }),
+      ).toEqual(gated('move'));
+      expect(await stored(world, blocked)).toEqual({ state: 'done', project_id: world.izmir.id });
+      expect(
+        await change(world, blocked, world.leadX, { projectId: world.iznik.id, state: 'open' }),
+      ).toEqual({ status: 200 });
+    });
+  });
+
+  test('reopened, moved and put under a parent in one change', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mine = await aProjectOfTheMember(world);
+      const parent = await anItem(world, 'Üst', mine);
+      const blocker = await anItem(world, 'Tedarik', world.yalova);
+      await blocks(world, blocker, await anItem(world, 'Kurulum', world.izmir));
+      await finished(world, blocker);
+      expect(
+        await change(world, blocker, world.member, {
+          state: 'open',
+          projectId: mine.id,
+          parentId: parent.id,
+        }),
+      ).toEqual(gated('move'));
+      expect(await stored(world, blocker)).toEqual({ state: 'done', project_id: world.yalova.id });
+    });
+  });
+
+  test('finished and moved in one change: a blocked item over its lead, or a blocker out of its project', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const mine = await aProjectOfTheMember(world);
+      const blocker = await anItem(world, 'Onay', world.yalova);
+      const blocked = await anItem(world, 'Teslim', world.izmir);
+      await blocks(world, blocker, blocked);
+      expect(
+        await change(world, blocked, world.member, {
+          state: 'done',
+          projectId: mine.id,
+          override: { reason: 'Benim projem' },
+        }),
+      ).toEqual(FORBIDDEN);
+      expect(
+        await change(world, blocker, world.member, { state: 'done', projectId: mine.id }),
+      ).toEqual(gated('move'));
+      expect(
+        await change(world, blocker, world.member, {
+          projectId: mine.id,
+          status: mine.statuses.find((status) => status.category === 'done')?.id,
+        }),
+      ).toEqual(gated('move'));
+      expect(await stored(world, blocker)).toEqual({ state: 'open', project_id: world.yalova.id });
+      expect(await stored(world, blocked)).toEqual({ state: 'open', project_id: world.izmir.id });
+    });
+  });
+
+  test('a container closed or reopened and moved in one change: its gate and its block each ask where it is', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const container = await aStageInIzmir(world);
+      await blocks(world, container, await anItem(world, 'Yalova teslimi', world.yalova));
+      for (const who of [world.member, world.leadY])
+        expect(await change(world, container, who, { state: 'done', projectId: null })).toEqual(
+          FORBIDDEN,
+        );
+      expect(await change(world, container, world.leadX, { state: 'done' })).toEqual({
+        status: 200,
+      });
+      for (const who of [world.member, world.leadY])
+        expect(await change(world, container, who, { state: 'open', projectId: null })).toEqual(
+          FORBIDDEN,
+        );
+      expect(await stored(world, container)).toEqual({ state: 'done', project_id: world.izmir.id });
+      expect(
+        await change(world, container, world.leadX, { state: 'open', projectId: null }),
+      ).toEqual({ status: 200 });
     });
   });
 });

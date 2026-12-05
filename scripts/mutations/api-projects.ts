@@ -125,10 +125,19 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/blocking-authority.integration.test.ts'],
   },
   {
+    id: 'projects-block-reopen-and-move-skips-the-move',
+    why: 'a member reopens a done blocker and moves it out of its project in one change, and the lead of its project is never asked (P0.3b audit F1)',
+    file: 'apps/api/src/features/projects/blocking.ts',
+    find: "      if (!say.allowed) throw leadRequired('reopen', say.leadless);\n    }\n  }\n",
+    replace:
+      "      if (!say.allowed) throw leadRequired('reopen', say.leadless);\n    }\n    return;\n  }\n",
+    tests: ['apps/api/src/features/projects/http/blocking-authority.integration.test.ts'],
+  },
+  {
     id: 'projects-block-reopen-ignores-done-dependants',
     why: 'any member finishes the blocker, finishes the dependant and reopens the blocker, leaving a done item over an open blocker without its lead (D-378)',
     file: 'apps/api/src/features/projects/blocking.ts',
-    find: "    if (!say.allowed) throw leadRequired('reopen', say.leadless);\n",
+    find: "      if (!say.allowed) throw leadRequired('reopen', say.leadless);\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/blocking-authority.integration.test.ts'],
   },

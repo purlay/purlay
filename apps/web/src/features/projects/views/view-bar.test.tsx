@@ -14,6 +14,7 @@ import {
 } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 import {
@@ -122,7 +123,7 @@ describe('the views bar (G1.V)', () => {
           key,
           kept: false,
         });
-        expect(document.activeElement).toBe(list);
+        expectFocusOn(list);
       }
     }
     await leave(world);

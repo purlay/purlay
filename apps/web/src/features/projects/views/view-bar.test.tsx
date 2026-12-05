@@ -96,6 +96,26 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a key held with Alt, Ctrl, Meta or Shift is the browser’s: the bar neither moves nor keeps it', async () => {
+    const world = await open({ over: { projectViews: () => Promise.resolve(answer([DUE_SOON])) } });
+    const list = within(barOf(world)).getByRole('link', { name: 'List' });
+    act(() => {
+      list.focus();
+    });
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const) {
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End', ' ', 'F2']) {
+        const press = new KeyboardEvent('keydown', { key, [modifier]: true, bubbles: true, cancelable: true });
+        act(() => {
+          list.dispatchEvent(press);
+        });
+        // Alt+Left is the browser's Back, Cmd+Arrow and Ctrl+Home/End move the page: the bar lets them through.
+        expect({ modifier, key, kept: press.defaultPrevented }).toEqual({ modifier, key, kept: false });
+        expect(document.activeElement).toBe(list);
+      }
+    }
+    await leave(world);
+  });
+
   test('the standard views first, then the project’s shared views, then the person’s own; a shared one says so', async () => {
     const world = await open({
       over: { projectViews: () => Promise.resolve(answer([DUE_SOON, MINE])) },

@@ -283,6 +283,8 @@ export const ViewBar = memo(function ViewBar({
       setMenuFor(tabId);
       return;
     }
+    // A held modifier makes the key the browser's (Alt+Left is Back, Ctrl+Home scrolls), as the shell's roving lists do.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key === 'F2' && tabId !== undefined && rename.may(tabId)) {
       event.preventDefault();
       rename.start(tabId);

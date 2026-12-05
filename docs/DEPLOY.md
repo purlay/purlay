@@ -382,6 +382,14 @@ rolling back”, step 2), where the new container migrates while the old one dra
    down from the stop until the new node is ready; the migration renames in place and rewrites only the rows that name the
    module.
 
+The release that first carries projects applies the whole chain in that one step: `0138_projects_absorb_issues` in the core,
+`projects/0001` to `0024`, then the core's `0139_workspace_time_zone`. Only `projects/0001` is the exception above. The
+others add tables, columns, indexes and constraints (the time zone is one nullable column, the saved views, the events and the
+item links each a table of their own), and `projects/0017` ranks the items of projects (none yet on this upgrade) and then adds its constraint; with every
+old node stopped none of them meets an old writer. `projects/0020` to `0022` change tables that this release made, so on a
+database upgraded from the issues release they act on no row. A release after this one upgrades as [ARCHITECTURE.md](ARCHITECTURE.md#11-deployment)
+describes, the old container draining while the new one migrates, with no exception needed.
+
 How each way of upgrading meets these two steps:
 
 - **`scripts/deploy.sh`** ([Manual updates](#manual-updates-and-recovery)) takes the backup and stops the old scheduler

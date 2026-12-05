@@ -430,7 +430,7 @@ Added by decisions 11–15 (each declared in the manifest where it is first aske
 | Action | Who | How |
 |---|---|---|
 | Close a parent that is not a container (a task with sub-tasks) | any member, once its children are done | **Call:** only a container is a sign-off; a task's own sub-tasks are the assignee's to finish |
-| Add or remove a link | any member who can see both items | **Call:** a link states a fact about the work, as a status does; removing one is audited |
+| Add or remove a link (but the row below) | any member who can see both items | **Call:** a link states a fact about the work, as a status does; removing one is audited |
 | Remove a `blocks` link whose blocker and dependant are both open | the lead of each project it joins (one, when both ends are in it), or `projects.override-block` (admin and owner); with an end in no project or in a project with no lead, only the latter | **Call (owner, 2026-12-05, D-378):** taking the link away would finish the dependant over the lead the override is for; a related link, or one whose blocker or dependant is done, stays any member's |
 | Finish a blocked item while a blocker is open ("Finish anyway") | the lead of the item's project, or `projects.override-block` (admin and owner); with no lead, only the latter | **Call:** an override is a judgement over somebody else's work; it needs a reason, posted as a comment, and is audited (§6.12) |
 | Move an open item with an open blocker out of its project (to another or to none) | the same people as "Finish anyway", for the project it is in; with no project, only `projects.override-block` | **Call (D-378, audit F1):** the say stays where the item is; otherwise the lead of the project it lands in could finish it over its own lead |
@@ -1469,7 +1469,7 @@ drop changes its status only (§6.25, the owner's native drag), never its rank.
   it first, or remove the link."). **Call:** both, since the design draws the toast and the List's line already says more.
   The lead (or `projects.override-block`) is offered **Finish anyway** with a reason, as §6.12.
 - **Filter → Blocked** with its count, beside Assigned to me and Overdue.
-- **Who.** Any member who sees both items adds or removes a link; a guest none (decision 21). An override as §6.7.
+- **Who.** Any member who sees both items adds or removes a link; a guest none (decision 21). An override as §6.7, and so the removal of a `blocks` link whose two ends are open (§6.7, D-378).
 - **Across projects, in lists.** The keyset lists (My work, No project) carry per row `blocked` and the first open blocker's
   `{ id, key, title }` with the count, from one grouped read over the page's ids (§6.20's rule: never per row), so My work says by
   what an item is blocked without the snapshot.

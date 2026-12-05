@@ -359,6 +359,8 @@ export const useViewBar = ({
     go(CLEARED_STATE, true);
   }, [go]);
 
+  // The view just saved, whose bar stays while Saved shows: what it saved no longer reads as modified, but the bar is not yet gone.
+  const [settling, setSettling] = useState<string | null>(null);
   const save = useCallback(async (): Promise<void> => {
     if (current?.definition == null) return;
     try {
@@ -368,11 +370,20 @@ export const useViewBar = ({
       });
     } catch (failure) {
       failed(failure);
-      return;
+      // Thrown, not answered: the button then shows Try again, and Saved is never said for a view not saved.
+      throw failure;
     }
     show({ glyph: 'check', message: t('projects.views.saved', { name: current.name }) });
+    setSettling(current.id);
+  }, [current, writes, state, failed, show, t]);
+  const afterSave = useCallback((): void => {
+    setSettling(null);
     go(CLEARED_STATE, true);
-  }, [current, writes, state, failed, show, t, go]);
+  }, [go]);
+  // A bar left for another view is not held for the one it was saved on.
+  useEffect(() => {
+    if (settling !== null && settling !== currentId) setSettling(null);
+  }, [settling, currentId]);
 
   const finishRename = useCallback(
     (id: string, name: string | null): void => {
@@ -707,11 +718,11 @@ export const useViewBar = ({
 
   const mayAdd = rights.write && saved === 'ready';
   const changes = useMemo((): BarChanges | null => {
-    if (!modified) return null;
+    if (!modified && settling === null) return null;
     const ownable = current?.definition != null && mayChange(current, rights);
     return {
       onReset: reset,
-      ...(ownable ? { onSave: (): void => void save() } : {}),
+      ...(ownable ? { onSave: save, afterSave } : {}),
       ...(mayAdd
         ? {
             onSaveAsNew: (): void => {
@@ -720,7 +731,7 @@ export const useViewBar = ({
           }
         : {}),
     };
-  }, [modified, current, rights, reset, save, mayAdd]);
+  }, [modified, settling, current, rights, reset, save, afterSave, mayAdd]);
 
   // The hint comes once, at the moment it answers something: the first time a person with no view of their own changes one,
   // so it never stands over the controls of somebody only reading the project.

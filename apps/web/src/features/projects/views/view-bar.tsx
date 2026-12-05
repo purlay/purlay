@@ -24,6 +24,8 @@ import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
+import { ActionButton, saveLabels } from '../parts/action-button';
+import { useActionCycle } from '../parts/action-cycle';
 import { WorkButton, workButtonClasses } from '../parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuItem, WorkMenuLabel, workMenuContentClasses } from '../parts/work-menu';
@@ -50,8 +52,13 @@ export type SavedState = 'none' | 'loading' | 'failed' | 'ready';
 /** Modified · Reset · Save view, for the view on screen. */
 export interface BarChanges {
   readonly onReset: () => void;
-  /** Save into the view; absent where the person may not change it (Save as new view… only). */
-  readonly onSave?: () => void;
+  /**
+   * Save into the view; absent where the person may not change it (Save as new view… only). It settles once answered and
+   * rejects on a failure, for Save view to show Saved or Try again.
+   */
+  readonly onSave?: () => Promise<void>;
+  /** What follows a save once Saved has shown: the changes are put away, and the bar with them. */
+  readonly afterSave?: () => void;
   /** Save as new view…; absent for a guest, who keeps no view of their own. */
   readonly onSaveAsNew?: () => void;
 }
@@ -769,6 +776,32 @@ const ClusterRuler = ({
 const CLUSTER = 'mb-1 ml-2 inline-flex shrink-0 items-center gap-1 self-end';
 const MODIFIED_WORD = 'mr-1 text-control font-normal whitespace-nowrap text-ink-secondary';
 
+/** Save view, as Create view is: it works, shows Saved while the bar holds, and the bar goes after (`afterDone`). */
+const SaveViewButton = ({
+  work,
+  afterDone,
+}: {
+  readonly work: () => Promise<void>;
+  readonly afterDone: (() => void) | undefined;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const cycle = useActionCycle();
+  return (
+    <ActionButton
+      cycle={cycle}
+      work={work}
+      {...(afterDone === undefined ? {} : { afterDone })}
+      labels={saveLabels(t)}
+      tier="secondary"
+      height="small"
+      toastSaysDone
+      className="rounded-r-none max-phone:h-10 focus-visible:z-raised"
+    >
+      {t('projects.views.save')}
+    </ActionButton>
+  );
+};
+
 export const ChangedCluster = ({
   changes,
   tight,
@@ -816,13 +849,7 @@ export const ChangedCluster = ({
         )
       ) : (
         <span className="inline-flex">
-          <WorkButton
-            height="small"
-            onClick={changes.onSave}
-            className="rounded-r-none max-phone:h-10 focus-visible:z-raised"
-          >
-            {t('projects.views.save')}
-          </WorkButton>
+          <SaveViewButton work={changes.onSave} afterDone={changes.afterSave} />
           {changes.onSaveAsNew === undefined ? null : (
             <WorkMenu
               align="end"

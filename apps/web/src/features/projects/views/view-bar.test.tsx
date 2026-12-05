@@ -173,6 +173,67 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('Save view is an action button: it works, shows Saved in green while the bar holds, then the bar and the changes go', async () => {
+    const world = await open({
+      path: `?view=${MINE.id}&sort=due`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        updateSavedView: (_w, _p, _v, input) =>
+          Promise.resolve({ ...MINE, definition: input.definition ?? MINE.definition }),
+      },
+    });
+    const main = within(world.main());
+    const save = must(main.getAllByRole('button', { name: 'Save view' })[0]);
+    await person().click(save);
+    await waitFor(() => {
+      expect(save.dataset['phase']).toBe('done');
+    });
+    // The bar stays for the green to be seen, and the change is not yet put away.
+    expect(save.isConnected).toBe(true);
+    expect(world.here()).toContain('sort=due');
+    await waitFor(
+      () => {
+        expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
+      },
+      { timeout: 2_000 },
+    );
+    expect(world.here()).not.toContain('sort=');
+    expect(currentOf(world)).toBe('Benim işlerim');
+    await leave(world);
+  });
+
+  test('a Save view that fails says Try again on the button, keeps the changes and tries again on a press', async () => {
+    let refuse = true;
+    const saves: UpdateSavedViewRequest[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}&sort=due`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        updateSavedView: (_w, _p, _v, input) => {
+          saves.push(input);
+          return refuse
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'no'))
+            : Promise.resolve({ ...MINE, definition: input.definition ?? MINE.definition });
+        },
+      },
+    });
+    const main = within(world.main());
+    const save = must(main.getAllByRole('button', { name: 'Save view' })[0]);
+    await person().click(save);
+    await waitFor(() => {
+      expect(save.dataset['phase']).toBe('failed');
+    });
+    expect(world.here()).toContain('sort=due');
+    expect(currentOf(world)).toBe('Benim işlerim, Modified');
+    refuse = false;
+    await person().click(save);
+    await waitFor(() => {
+      expect(save.dataset['phase']).toBe('done');
+    });
+    expect(saves).toHaveLength(2);
+    await leave(world);
+  });
+
   test('a standard view changed offers Reset and Save as new view…, never Save', async () => {
     const world = await open({ path: '?sort=due' });
     const main = within(world.main());

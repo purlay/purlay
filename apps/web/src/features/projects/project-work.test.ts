@@ -328,7 +328,7 @@ describe('a refused finish says what else the person may do (D-378)', () => {
         })),
         count: projectIds.length,
         mayOverride,
-      } as never,
+      },
     );
   const more = (failure: ApiError, rights?: UnlinkRights): string | null =>
     refusalLines(t, describe_, failure, lead, items, item('task-1', 'stage-a', 2), {

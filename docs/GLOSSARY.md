@@ -41,7 +41,7 @@ their platform does. The word is the same.
 | Project, template | Project, Template | Proje, Şablon | *Şablon olarak kaydet* |
 | Blank (template) | Blank | Boş | The template of one type and four statuses, nothing ready-made (design §6.33) |
 | Stage | Stage | Aşama | The Overview's word for a container; a template may name its type otherwise |
-| Overview, My work | Overview, My work | Genel bakış, İşlerim | Sidebar entries |
+| Overview | Overview | Genel bakış | The Projects sidebar's first entry and the Overview's title |
 | Hide sidebar | Hide sidebar; Hide or show the sidebar; Close navigation | Kenar çubuğunu gizle; Kenar çubuğunu gizle ya da göster; Gezinmeyi kapat | ⌘\ or Ctrl \ on a wide window; on a phone the drawer's own Close (left menu v1, decision 7) |
 | Lead (of a project), due date | Lead, Due | Proje sorumlusu, Son tarih | *Proje sorumlusu* as a label (a filter, a column, a field), so it is never read as the person doing an item; *Sorumlu* only inside a sentence about the project. Never *Bitiş* for a due date |
 | Assignee (of an item) | Assignee | Atanan kişi | Who an item is given to. Never *Sorumlu*, which is the project's lead |
@@ -63,17 +63,16 @@ their platform does. The word is the same.
 | Needs attention | Needs attention | Dikkat isteyenler | The Overview's late and at-risk projects; never *İlgi bekleyenler* |
 | Items due (on a day) | Items due | Son tarihi gelen işler | Counted by due date; never *bitecek işler*, which forecasts a finish |
 | Late, At risk, On track, Done | Late, At risk, On track, Done | Gecikmiş, Riskte, Yolunda, Bitti | A project's health |
-| Board, List, Calendar | Board, List, Calendar | Pano, Liste, Takvim | A project's views |
+| Board, List | Board, List | Pano, Liste | A project's views |
 | Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
 | Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |
 | Request ID | Request ID | İstek kimliği | The id the server gave a failed request, shown by its first nine characters for a person to quote (design §6.34) |
 | Undo | Undo | Geri al | A toast's way back from the change it says |
-| Blocks, Blocked by, Related | Blocks, Blocked by, Related | Engelliyor, Engelleniyor, İlişkili | *Engellendi* as the state word, *Engellenen işler* for the items; never *Engelli*, which means disabled (a person) |
+| Blocks, Blocked by, Related | Blocks, Blocked by, Related | Engelledikleri, Engelleyenler, İlgili | The three lists of an item's Dependencies; the chips on a row say *Engellendi* (blocked) and *Engelliyor* (blocks), and the Overview's count of such items is *Engellenen işler*. Never *Engelli*, which means disabled (a person) |
 | Finish anyway | Finish anyway | Yine de bitir | Finishing a blocked item, by the lead or an admin, with a reason (D-366) |
-| Start, Estimate, Logged, Remaining | Start, Estimate, Logged, Remaining | Başlangıç, Tahmin, Harcanan, Kalan | Hours and minutes as *3 sa 30 dk* |
-| Timer | Timer | Sayaç | *Sayacı başlat*, *Sayacı durdur* |
+| Start, Estimate | Start, Estimate | Başlangıç, Tahmin | An item's start day and its estimate, typed as *6h* or *6 sa* and read back as *1 sa 30 dk* |
 | Progress | Progress | İlerleme | Of a parent, a stage, a project |
 | Comment, Follow | Comment, Follow | Yorum, Takip et | |
-| Timeline, Workload, Saved view | Timeline, Workload, Saved view | Zaman çizelgesi, İş yükü, Kayıtlı görünüm | |
+| Saved view | Saved view | Kayıtlı görünüm | A view type with its filters, grouping and sort kept under a name (D-377) |
 | Saved items | Saved | Kaydedilenler | |
 | Guest | Guest | Misafir | |

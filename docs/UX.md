@@ -1141,7 +1141,7 @@ one Undo, Escape puts it back; otherwise the Sort menu says why. A **Board colum
 lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
 
-`T` is kept for the timer (G3) and binds nothing yet. **What a change says**: a status, a stage move, a bulk change, Follow and a
+`T` binds nothing. **What a change says**: a status, a stage move, a bulk change, Follow and a
 new item are each said in the Projects toast once the server took them, with Undo (or Open for a new item); a refusal is said in
 a toast as well as beside its row; a failed request's state and toast say "Request ID" and its first nine characters, and the
 state's copies the whole id. On a phone, with the item panel over the page, Tab goes round the panel and the toasts, so a toast's
@@ -1775,3 +1775,79 @@ Loading, no files/links yet, no matches, older links being added, initial error 
 stale/offline list all explain the next action. Load more is bounded. Source edits and reconnect refresh
 the list; hidden/deleted sources disappear at once, and removed content cannot remain in an open
 preview. Access changes clear cached content and old in-flight reads before another grant is observed.
+
+## 13. Projects
+
+Purlay Projects is the second product beside chat (D-364). This section is its map: what each screen holds and how it
+behaves, in the order a person meets them. Where a rule is shared with the rest of the product it is written once
+elsewhere and named here: the rail and the module's sidebar and views bar (§2), the single keys and the focus (§7), the
+required states (§8), motion, buttons and finish (§9). What is **not in this release** is not drawn, never as "soon": time
+tracking, a My work page, the Timeline, Calendar and Workload views, a project's health reason, the Chat link and
+templates, settings, backup and import.
+
+**Doors.** The rail's **Projects** door (each where the server runs the module) opens the Overview. The module's sidebar
+lists Overview, No project with its count, the projects in use (a fold, `+` New project) and the archived ones. The
+addresses are `/w/:slug/projects` (Overview), `projects/none`, `projects/new`, `projects/p/:projectId` (a project) and
+`projects/i/:itemId` (an item opened in its panel). The old `/w/:slug/issues` address redirects to No project, where every
+issue of an earlier release now is an item.
+
+**Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
+switches between the **Dashboard** and the **Table**, to the **Weekly review** and to **Export**; New project sits in the
+same row. The dashboard reads from the top: Portfolio health (a ring and a legend whose rows filter the page), the work
+numbers (overdue, due in the next 7 days, finished in the last 7 days, each opening the list of exactly what it counts),
+**Needs attention** (late and at-risk projects, worst first), the blocked items, and the recorded week, **What changed**: a
+project's changes of health, finishes and moved dates, each written when it happened and never rebuilt. A week that begins
+before recording did says it was recorded in part, and a workspace whose time zone is not set reads its days in UTC and tells
+its owners and admins once; the zone is set in Settings → General (D-375). The **Table** sorts by its headers (health, worst
+first and grouped, by default), says how many projects it shows and in which order, and offers the filter that would show
+more when nothing matches. The **Weekly review** walks the late and at-risk projects in meeting order: each is marked
+discussed and takes a note that stays on this device only. **Export** writes what is on screen as a spreadsheet (separator
+chosen, columns chosen), Markdown, a summary copied as plain text, or a print or PDF of the dashboard. Every figure that
+is a count of projects or items opens the drill list behind it, each listing exactly what its number counts. A chart draws
+itself in once and never again on the same data; under reduced motion it is drawn at once.
+
+**A project's screen.** The head holds the name and key, breadcrumb (Active or Archived), lead, due date, current stage,
+progress (by items done), the people, Share (copy the project's link), and Edit. Under it the views bar (§2) chooses the
+**List**, the **Board** or a saved view, and above the tasks sits **Project in numbers**. The List is a tree: stages and
+items to the depth the project's types allow, each row with its status, assignee, priority and due day, folded or opened,
+in **Manual order** by default (dragging, **Alt+↑** and **Alt+↓**, Move up and Move down), or sorted, filtered and grouped
+as §7 lists. The Board has a column for each status in the project's order, cards drag between columns and collapse to a
+strip. Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
+and what it refused, with one Undo. An empty project offers only its search and its one **New item**; **New item** is a
+split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
+own add line; an item moved into a project lands as the destination's first plain type (a container as its first container type), in its first status of the item's open or done kind, with no parent; the toast names both.
+
+**The item panel** opens beside the List or Board (over the page on a phone) and is its own address. It holds the title,
+Type, Status, Assignee, Priority, Start, Due, Estimate, Stage and the project's place for it (Move to project, Move
+under…), its description in markdown, **Sub-items** with their progress, **Dependencies**, **Activity** and **Comments**,
+with **Follow** at its head. A field saves where it is changed; a change someone else made while it was being edited is
+shown with **Use mine**. **J** and **K** walk the view's order. A comment mentions people (at most twenty), may be edited by its
+author and is deleted for good; a follower is told of comments and of the item being finished or reopened. The item's
+**Discuss** thread is not in this release.
+
+**Dependencies** (D-378). Three lists, **Blocked by**, **Blocks** and **Related**, across projects and for items in no project;
+**Add link** finds an item by its key or title in any project the person can see, and says why a candidate cannot be linked
+(itself, already linked, holds or is under it). A link that would close a circle is refused with the circle named, item by
+item. An item whose blocker is open wears the **Blocked** chip (naming the blocker, and how many more), is filtered by
+**Blocked only**, and **cannot be finished**: the refusal says which item waits. Only the lead of the project it is in,
+an owner or an admin can **Finish anyway**, with a reason of up to 500 characters; whose say it is does not change when the
+item is moved, and moving a blocked open item to another project, like removing a blocking link, belongs to the leads of
+both projects, an owner or an admin (the dialog says who may, and when nobody does). A related link stays any member's. A
+guest reads dependencies and changes none.
+
+**New project** offers a template (**Staged delivery**, **Software team**, **Simple list** or **Blank**, each said in a line, as
+`new-project-dialog.tsx` draws them), a name, a lead and dates, in one dialog; the key is made from the name, and **Edit
+project** changes the name, key, lead, dates and the list's types and statuses. A template the workspace saved itself is not
+offered yet. An archived project is read, never changed, until restored.
+
+**Buttons and states.** A primary action that takes more than a moment shows its wait after 200 ms, turns green with what it
+made for a moment and offers *Try again* on a refusal (D-380); a disabled primary is grey. Loading shows a skeleton of the
+screen's own shape (a tree's indentation, a board's columns, the dashboard's cards); nothing shifts when data arrives. An
+error says what failed with **Retry**, and a failed request names its *Request ID*. Empty is said once with its one action.
+
+**Keyboard.** One Tab stop for each list (the sidebar, the views bar, the List, the Board's columns); the single keys are
+§7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
+
+**Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
+its Back returns to it, the bulk bar hides Due date and Move, controls take the touch height and the Overview shows its
+short labels (*Review*, *Last 7 days*). Nothing needs a hover.

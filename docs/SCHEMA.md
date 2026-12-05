@@ -3413,6 +3413,8 @@ CREATE TABLE project_events_since (
 
 -- projects/0023 (D-377, plan G1.V): saved views, personal (owner_id: whose; nobody else reads it, admins included) or shared
 -- with the project (owner_id NULL), and each person's default view on a project. The standard views are stored nowhere.
+-- `kind` and `default_kind` name every view type a project may ever show; the API stores only the ones built, `list` and
+-- `board` (`BUILT_PROJECT_VIEW_KINDS`), so the others need no migration the day a stage ships them.
 CREATE TABLE project_saved_views (
     id           UUID PRIMARY KEY,                      -- UUIDv7 made by the client: a repeated create, an undone delete
     workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,

@@ -436,6 +436,60 @@ describe('integration: making a project', () => {
     });
   });
 
+  test('a Staged delivery stage waits on the one before: closed over it refused, by its lead too; with no lead, a member deletes no blocking stage (D-378)', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner', ben: 'member' });
+      const ada = person(w, 'ada');
+      const ben = person(w, 'ben');
+      const items = `/api/workspaces/${w.id}/work-items`;
+      const stagesOf = async (projectId: string): Promise<readonly string[]> =>
+        (
+          await db
+            .selectFrom('work_items')
+            .select('id')
+            .where('project_id', '=', projectId)
+            .orderBy('number')
+            .execute()
+        ).map((row) => row.id);
+      const led = (
+        await call('POST', w.path, ada, {
+          templateId: 'staged-delivery',
+          name: 'Led',
+          leadId: ada.userId,
+        })
+      ).body as ProjectDetail;
+      const [plan, prepare] = await stagesOf(led.id);
+      const early = await call('PATCH', `${items}/${prepare ?? ''}`, ada, { state: 'done' });
+      expect([
+        early.status,
+        (early.body as { error: { code: string; details: { blockers: { id: string }[] } } }).error,
+      ]).toMatchObject([
+        409,
+        { code: 'BLOCKED_BY_OPEN_ITEM', details: { blockers: [{ id: plan }] } },
+      ]);
+      // In order, each stage closes: Plan is blocked by nothing.
+      expect((await call('PATCH', `${items}/${plan ?? ''}`, ada, { state: 'done' })).status).toBe(
+        200,
+      );
+      expect(
+        (await call('PATCH', `${items}/${prepare ?? ''}`, ada, { state: 'done' })).status,
+      ).toBe(200);
+
+      // Made by a member with no lead (the default): the stages hold each other, so only an owner or an admin deletes one.
+      const leadless = (
+        await call('POST', w.path, ben, { templateId: 'staged-delivery', name: 'No lead' })
+      ).body as ProjectDetail;
+      const [first] = await stagesOf(leadless.id);
+      const refused = await call('DELETE', `${items}/${first ?? ''}`, ben);
+      expect([refused.status, (refused.body as { error: unknown }).error]).toMatchObject([
+        403,
+        { code: 'BLOCKING_LEAD_REQUIRED', details: { act: 'delete', leadless: true } },
+      ]);
+      expect((await call('DELETE', `${items}/${first ?? ''}`, ada)).status).toBe(204);
+    });
+  });
+
   test('a template’s items count against the workspace’s items: a workspace without room for them makes no project', async () => {
     await withRollback(async (db) => {
       const call = caller(db);

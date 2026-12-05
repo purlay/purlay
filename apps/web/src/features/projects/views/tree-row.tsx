@@ -204,7 +204,7 @@ export const RowBody = memo(function RowBody({
               event.stopPropagation();
               open(line, !line.expanded);
             }}
-            className="relative inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard after:absolute after:-inset-1 hover:bg-tint-hover hover:text-ink"
+            className="relative inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard after:absolute after:-inset-1 hover:bg-tint-hover hover:text-ink max-phone:after:-inset-y-3 max-phone:after:-right-5 max-phone:after:-left-1"
           >
             <WorkGlyph
               name="chevron"

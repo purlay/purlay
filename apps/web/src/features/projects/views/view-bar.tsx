@@ -450,7 +450,7 @@ export const ViewBar = memo(function ViewBar({
                 {...{ [ROVE]: '' }}
                 tabIndex={-1}
                 aria-label={t('projects.views.options', { name: tab.label })}
-                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-5-5 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary hover:bg-surface-well hover:text-ink aria-expanded:bg-surface-well aria-expanded:text-ink"
+                className="mb-1-75 -ml-1-5 mr-1 inline-grid size-5-5 shrink-0 place-items-center self-end rounded-chip text-ink-tertiary hover:bg-surface-well hover:text-ink aria-expanded:bg-surface-well aria-expanded:text-ink max-phone:relative max-phone:z-raised max-phone:after:absolute max-phone:after:-inset-2-75"
               >
                 <WorkGlyph name="chevron" size="sm" />
               </button>
@@ -523,7 +523,7 @@ export const ViewBar = memo(function ViewBar({
         ref={strip}
         onScroll={edges}
         data-view-tabs=""
-        className="flex min-w-0 items-end gap-0-5 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-0-5 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-0-5"
+        className="flex min-w-0 items-end gap-0-5 max-phone:flex-1 max-phone:overflow-x-auto max-phone:view-strip max-phone:-mb-1 max-phone:px-0-5 max-phone:pt-0-5 max-phone:pb-1"
       >
         {standard.map(renderTab)}
         {savedTabs.length > 0 && savedShown ? (
@@ -583,7 +583,10 @@ export const ViewBar = memo(function ViewBar({
                       aria-label={t('projects.views.add')}
                       aria-haspopup="dialog"
                       onClick={() => hint?.onDismiss()}
-                      className={cn(SMALL, 'mb-0 w-7 justify-center px-0 max-phone:size-9')}
+                      className={cn(
+                        SMALL,
+                        'mb-0 w-7 justify-center px-0 max-phone:relative max-phone:size-9 max-phone:after:absolute max-phone:after:-inset-1',
+                      )}
                     >
                       <WorkGlyph name="plus" size="md" className="text-ink-tertiary" />
                     </button>

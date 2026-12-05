@@ -725,3 +725,53 @@ test('at 390 a collapsed column’s strip and the New item dialog’s buttons ta
   await expect(dialog.getByRole('button', { name: 'Create' })).toBeFocused();
   await expectRing(page, 'Create at 390', 'control');
 });
+
+test('on a phone the view options, Add view and a row’s expand each take a 44 px press, the drawn control kept', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const owner = api('dogancan');
+  const { made, ids } = await threeTasks(owner, tenant, 'Telefon hedef');
+  await addItem(owner, tenant.workspaceId, made.detail.id, 'Raf ölçüsü', { parentId: ids[0] });
+  await signIn();
+  await page.goto(made.path);
+  await projectReady(page, made.detail.name);
+  const main = page.getByRole('main');
+  // Each with how far its press reaches left and right of what is drawn: 11 and 11 where there is room, a row's expand, at
+  // the grid's edge, reaching right (a 44 px press either way).
+  const targets = [
+    {
+      control: main.getByRole('button', { name: 'List: view options', exact: true }),
+      left: 11,
+      right: 11,
+    },
+    { control: main.getByRole('button', { name: 'Add view', exact: true }), left: 4, right: 4 },
+    { control: main.getByRole('button', { name: /what is under/ }).first(), left: 4, right: 20 },
+  ];
+  for (const { control, left, right } of targets) {
+    await control.scrollIntoViewIfNeeded();
+    const box = await control.boundingBox();
+    if (box === null) throw new Error('a control is not drawn');
+    // Its press is a 44 px square: each corner of it, a pixel in, lands on the control.
+    const reached = await control.evaluate(
+      (element, square) =>
+        [square.left, square.right].flatMap((x) =>
+          [square.top, square.bottom].map((y) => element.contains(document.elementFromPoint(x, y))),
+        ),
+      {
+        left: box.x - left + 1,
+        right: box.x + box.width + right - 1,
+        top: box.y + box.height / 2 - 21,
+        bottom: box.y + box.height / 2 + 21,
+      },
+    );
+    expect(box.width + left + right).toBe(44);
+    expect(reached, `${String(await control.getAttribute('aria-label'))} from its corners`).toEqual(
+      [true, true, true, true],
+    );
+  }
+});

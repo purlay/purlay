@@ -60,7 +60,7 @@ export const saveLabels = (t: Translate): ActionLabels => ({
 });
 
 /** Marks the face that shows (`stacked-faces`, `index.css`). */
-export const on = (shown: boolean): { readonly 'data-on'?: '' } => (shown ? { 'data-on': '' } : {});
+const on = (shown: boolean): { readonly 'data-on'?: '' } => (shown ? { 'data-on': '' } : {});
 
 export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
   (

@@ -57,6 +57,8 @@ const Harness = ({
   );
 };
 
+const noop = (): void => undefined;
+
 const flush = async (): Promise<void> => {
   for (let turn = 0; turn < 4; turn++) await Promise.resolve();
 };
@@ -259,7 +261,7 @@ describe('an action button', () => {
         // Mid-hold also has the dialog's own close waiting, so two timers run there.
         const view = mount(
           () => (leaveAfter === -1 ? Promise.resolve() : answer.promise),
-          leaveAfter === -1 ? () => undefined : undefined,
+          leaveAfter === -1 ? noop : undefined,
         );
         await view.press();
         if (leaveAfter > 0) await advance(leaveAfter);
@@ -395,13 +397,17 @@ describe('an action button that ends what it sits in', () => {
   });
 
   test('holds a shorter moment under reduced motion, long enough to read the word', async () => {
-    const real = window.matchMedia;
-    window.matchMedia = ((query: string) => ({
-      matches: query.includes('reduce'),
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
+    const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (query: string): object => ({
+        matches: query.includes('reduce'),
+        media: query,
+        addEventListener: noop,
+        removeEventListener: noop,
+      }),
+    });
     try {
       let ended = 0;
       const view = mount(
@@ -417,7 +423,8 @@ describe('an action button that ends what it sits in', () => {
       expect(ended).toBe(1);
       view.unmount();
     } finally {
-      window.matchMedia = real;
+      if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
+      else Object.defineProperty(window, 'matchMedia', real);
     }
   });
 });

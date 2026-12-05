@@ -69,6 +69,8 @@ interface World {
   /** The owner of another workspace, a stranger to this one. */
   readonly outsider: SignedInUser;
   readonly workspace: string;
+  /** The outsider's own workspace. */
+  readonly elsewhere: string;
   readonly izmir: ProjectDetail;
   readonly iznik: ProjectDetail;
   readonly yalova: ProjectDetail;
@@ -147,6 +149,7 @@ const aWorld = async (db: Executor): Promise<World> => {
     guest,
     outsider,
     workspace,
+    elsewhere,
     izmir: await project('İzmir', leadX),
     iznik: await project('İznik', leadX),
     yalova: await project('Yalova', leadY),
@@ -236,8 +239,8 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
       await refusedFor(world, link, world.outsider, { status: 404, code: 'WORKSPACE_NOT_FOUND' });
       // From the stranger's own workspace the link is not there at all.
       expect(
-        outcome(await world.call('DELETE', linkPath(world, link, 'nope'), world.outsider)).status,
-      ).toBe(404);
+        outcome(await world.call('DELETE', linkPath(world, link, world.elsewhere), world.outsider)),
+      ).toEqual({ status: 404, code: 'LINK_NOT_FOUND' });
       expect((await remove(world, link, world.owner)).status).toBe(204);
       expect(await left(world, link)).toEqual({ there: false, removals: 1 });
       const again = await blocks(world, blocker, blocked);

@@ -38,10 +38,11 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
 import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { PROJECTS_OVERRIDE_BLOCK, passHeldBack, projectsHeldBackFrom } from './blocking';
 import { dayOf } from './dates';
 import { whoReachTheItem } from './followers';
 import { recordArchive, recordProjectChange, watchProject } from './events';
-import { lockItems, lockWorkspace } from './lock-order';
+import { holdProjects, lockItems, lockWorkspace, type HeldProjects } from './lock-order';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import {
   STATUS_RULES,
@@ -677,16 +678,35 @@ export const deleteProject = async (
   // `lock-order.ts`, which the departure sweep and the erasure hook take as well. Removing the project before its items were held, a write holding its item and reaching for the project
   // waited on the delete while the delete's cascade waited on it, and one of the two failed.
   await lockWorkspace(transaction, context);
+  requireProjectId(projectId);
+  // The projects its items' blocking links reach are held for share with it, by id, so the leads `passHeldBack` asks stay the
+  // leads until the delete commits; under the workspace's row no link is made or removed and no item moves meanwhile.
+  const held: HeldProjects = permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)
+    ? new Map()
+    : await holdProjects(
+        transaction,
+        context,
+        await projectsHeldBackFrom(transaction, context, { projectId }),
+        projectId,
+      );
   const project = await lockedProject(transaction, context, projectId);
   if (!mayGovern(permissions, context, project)) {
     throw forbidden(
       'Only the one who made a project, its lead, or an owner or an admin, can delete it.',
     );
   }
-  await lockItems(transaction, 'update', {
+  const items = await lockItems(transaction, 'update', {
     workspaceId: context.workspaceId,
     projectId: project.id,
   });
+  // Its items' links go with them: one that holds open work back in another project is the say of who may remove it (D-378).
+  await passHeldBack(
+    transaction,
+    context,
+    permissions,
+    held,
+    items.map((item) => item.id),
+  );
   // Counted before they go: the trail says what was deleted, since the id then names nothing (D-373).
   const counted = await transaction
     .selectFrom('work_items')

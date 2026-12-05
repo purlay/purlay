@@ -7,6 +7,7 @@ import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import type { ItemRow, Place } from './item-row';
+import { leadIn, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 
 const forbidden = (message: string): AppError => new AppError({ code: 'FORBIDDEN', message });
@@ -65,22 +66,18 @@ const MOVE_REFUSAL =
 /**
  * Whether the caller passes the project's gates (design §6.7): its lead, or whoever holds the permission to pass any; with no lead,
  * only the latter. Every door to a passed gate asks it: a close or a reopen, a stage made done, and a stage carried into or out
- * of a project, which would otherwise let a member close a stage in a project they lead and carry it back.
+ * of a project, which would otherwise let a member close a stage in a project they lead and carry it back. `leadId` is the
+ * project's lead as the write read it under its hold of the project (`holdProjects`, a make's `requireShape`), so a change of
+ * lead at the same moment is before it or after it.
  */
-export const requireGatekeeper = async (
-  transaction: ProjectsTx,
+export const requireGatekeeper = (
   context: WorkspaceContext,
   permissions: PermissionTable,
-  projectId: string,
+  leadId: string | null,
   refusal: string,
-): Promise<void> => {
+): void => {
   if (permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE)) return;
-  const project = await transaction
-    .selectFrom('projects')
-    .select('lead_id')
-    .where('id', '=', projectId)
-    .executeTakeFirstOrThrow();
-  if (project.lead_id !== context.userId) throw forbidden(refusal);
+  if (leadId !== context.userId) throw forbidden(refusal);
 };
 
 /** Whether items of this type hold others: whether an item of it is a container, and so a gate. */
@@ -130,22 +127,25 @@ export const passContainerGate = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   permissions: PermissionTable,
+  held: HeldProjects,
   before: ItemRow,
   after: Place,
 ): Promise<void> => {
+  const gatekeeper = (projectId: string, refusal: string): void => {
+    if (permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE)) return;
+    requireGatekeeper(context, permissions, leadIn(held, projectId), refusal);
+  };
   if (
     after.project_id !== before.project_id &&
     (await isContainerType(transaction, before.type_id))
   ) {
     for (const projectId of [before.project_id, after.project_id]) {
-      if (projectId !== null)
-        await requireGatekeeper(transaction, context, permissions, projectId, MOVE_REFUSAL);
+      if (projectId !== null) gatekeeper(projectId, MOVE_REFUSAL);
     }
   }
   if (after.state === before.state || after.project_id === null) return;
   const container = await isContainerType(transaction, after.type_id);
-  if (container)
-    await requireGatekeeper(transaction, context, permissions, after.project_id, CLOSE_REFUSAL);
+  if (container) gatekeeper(after.project_id, CLOSE_REFUSAL);
   if (after.state === 'open') return;
   const open = await openUnder(transaction, before.id);
   if (open === 0) return;

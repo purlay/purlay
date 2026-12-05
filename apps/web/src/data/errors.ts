@@ -10,7 +10,7 @@
  * - `MALFORMED` — a response that is not what the contract says. A server frame
  *   or body that fails the schema is never trusted partially (D-82).
  */
-import type { ErrorCode } from '@purlay/types';
+import type { BlockingLeadRequiredDetails, ErrorCode } from '@purlay/types';
 
 export type ApiErrorCode = ErrorCode | 'NETWORK' | 'MALFORMED';
 
@@ -36,6 +36,11 @@ export class ApiError extends Error {
    * failure (design §6.34). Null where no answer carried one (the network's failures).
    */
   readonly requestId: string | null;
+  /**
+   * Which change a block's say refused and whether only an owner or an admin can make it (`BLOCKING_LEAD_REQUIRED`, D-378); else
+   * null.
+   */
+  readonly blockingLead: BlockingLeadRequiredDetails | null;
 
   constructor(
     status: number,
@@ -50,6 +55,7 @@ export class ApiError extends Error {
     retryAfter: number | null = null,
     openItems: number | null = null,
     requestId: string | null = null,
+    blockingLead: BlockingLeadRequiredDetails | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -63,6 +69,7 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter;
     this.requestId = requestId;
     this.openItems = openItems;
+    this.blockingLead = blockingLead;
   }
 }
 

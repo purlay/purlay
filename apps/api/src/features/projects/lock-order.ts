@@ -28,7 +28,13 @@
  * which serialises every walk of the wait graph and every count of the links' limits; then the one or two projects of its items
  * by id, held for share (level 2), so neither is archived or deleted under it; then its two items for key share, deepest first and
  * then by id (level 3); the link's row last, by the statement that writes it (level 4). A parent change runs the same walk under
- * the workspace's row it already holds. The blocker check of a finish takes no lock on the blockers (design §6.12).
+ * the workspace's row it already holds. The blocker check of a finish takes no lock on the blockers (design §6.12), but on the
+ * links that block its item, for share, at level 4 after its item; a reopen of a blocker that a done item may wait on takes the
+ * links its item blocks through for no key update, the same way, so the two take turns (D-378, 2026-12-05).
+ *
+ * An item's change or delete that asks a project's lead (a gate, a block's say) holds that project for share at level 2, before
+ * its item, in the same pass by id as the project a move numbers its item under (`holdProjects`, audit finding 5); a project's
+ * delete holds the projects its items' blocking links reach the same way, its own for no key update.
  *
  * A reorder (design §6.28, `rank.ts`) holds the project's row for no key update while it reads its neighbours, taken at level 2
  * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,
@@ -41,6 +47,7 @@
  * grandchild's write while it waited on the delete's hold of its parent.
  */
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { changedMeanwhile } from './item-row';
 import type { ProjectsTx } from './schema';
 
 /** Which items a writer is about to change: every condition given narrows the last. */
@@ -103,23 +110,57 @@ export const lockItems = async (
   ).execute();
 };
 
+/** A project a write holds, as it read it under the hold: its lead, and whether it is archived. */
+interface HeldProject {
+  readonly leadId: string | null;
+  readonly archived: boolean;
+}
+
+/** The projects a write holds, by id (`holdProjects`). */
+export type HeldProjects = ReadonlyMap<string, HeldProject>;
+
 /**
- * The project a change moves an item into, locked for no key update before any item, since the move numbers the item under it
- * (`nextItemNumber`). Taken for any project the change names: whether it is another than the item's own is known only once the
- * item is read, under its lock. One not of this workspace locks nothing; the move's own read refuses it.
+ * Holds the projects a write reads the lead of, or numbers an item under, at level 2 before any item, one statement each by id:
+ * `changing`, the one it numbers an item under (`nextItemNumber`) or deletes, for no key update; every other for share. A change
+ * of a project's lead locks its row for no key update (`projects.ts`), so a lead read here stays the lead until the write
+ * commits, and a demoted lead's say never lands after the demotion (audit finding 5). Which projects a write needs is known
+ * only once its item is locked, so the caller reads them before without a lock and treats one it did not hold as a change it
+ * missed (`leadIn`). A project not of this workspace holds nothing and is not answered; the write's own read refuses it.
  */
-export const lockProjectForNumbers = async (
+export const holdProjects = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
-  projectId: string,
-): Promise<void> => {
-  await transaction
-    .selectFrom('projects')
-    .select('id')
-    .where('id', '=', projectId)
-    .where('workspace_id', '=', context.workspaceId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
+  ids: Iterable<string | null>,
+  changing: string | null = null,
+): Promise<HeldProjects> => {
+  const sorted = [...new Set([...ids, changing])]
+    .filter((id): id is string => id !== null)
+    .toSorted();
+  const held = new Map<string, HeldProject>();
+  for (const id of sorted) {
+    const found = transaction
+      .selectFrom('projects')
+      .select(['lead_id', 'archived_at'])
+      .where('id', '=', id)
+      .where('workspace_id', '=', context.workspaceId);
+    const project = await (
+      id === changing ? found.forNoKeyUpdate() : found.forShare()
+    ).executeTakeFirst();
+    if (project !== undefined)
+      held.set(id, { leadId: project.lead_id, archived: project.archived_at !== null });
+  }
+  return held;
+};
+
+/**
+ * The lead of a project the write holds: none for one with no lead. A project it does not hold is one the item moved into, or a
+ * link reached, after the write looked and before it locked the item: the write is refused as a change it missed, and read
+ * again.
+ */
+export const leadIn = (held: HeldProjects, projectId: string): string | null => {
+  const project = held.get(projectId);
+  if (project === undefined) throw changedMeanwhile();
+  return project.leadId;
 };
 
 /** Locks, for no key update and by id, the projects a person leads: in this workspace, or in every one. */

@@ -496,7 +496,7 @@ describe('integration: the override is the say of the project a blocked item is 
     });
   });
 
-  test('an item blocked by nothing open, or already done, moves for any member as before', async () => {
+  test('an item with no blocking link moves for any member; one at either end of a link, done or not, by its lead (D-378, 2026-12-05)', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const landing = await kars(world);
@@ -507,24 +507,33 @@ describe('integration: the override is the say of the project a blocked item is 
       ).toBe(200);
       const { blocker, blocked } = await aBlockedItem(world, world.izmir);
       expect((await finish(world, blocked, world.lea, OVERRIDE)).status).toBe(200);
-      expect(
-        (
-          await world.call('PATCH', itemPath(world, blocked.id), world.mel, {
-            projectId: landing.id,
-          })
-        ).status,
-      ).toBe(200);
-      // A blocker that is done blocks nothing: the item it held moves for any member.
+      // Done, it still carries the say over its blocker's reopen: it leaves İzmir by İzmir's lead.
+      for (const [who, status] of [
+        [world.mel, 403],
+        [world.lea, 200],
+      ] as const)
+        expect(
+          (
+            await world.call('PATCH', itemPath(world, blocked.id), who, {
+              projectId: landing.id,
+            })
+          ).status,
+        ).toBe(status);
+      // Behind a done blocker the same: the blocker may reopen.
       const waiting = await anItem(world, 'Sonra', { project: world.izmir });
       await blocks(world, blocker, waiting);
       await finish(world, blocker, world.mel);
-      expect(
-        (
-          await world.call('PATCH', itemPath(world, waiting.id), world.mel, {
-            projectId: landing.id,
-          })
-        ).status,
-      ).toBe(200);
+      for (const [who, status] of [
+        [world.mel, 403],
+        [world.lea, 200],
+      ] as const)
+        expect(
+          (
+            await world.call('PATCH', itemPath(world, waiting.id), who, {
+              projectId: landing.id,
+            })
+          ).status,
+        ).toBe(status);
     });
   });
 
@@ -678,8 +687,14 @@ describe('integration: who is told an item is no longer blocked (plan G2, design
         assignee: world.ali,
       });
       await blocks(world, blocker, blocked);
-      expect((await world.call('DELETE', itemPath(world, blocker.id), world.mel)).status).toBe(204);
-      expect(await unblockedNotices(db, blocked.id)).toEqual([{ recipient: world.ali.userId }]);
+      // It holds open work back in another project, so its delete is the owner's, not its maker's alone (D-378, rule 2).
+      expect((await world.call('DELETE', itemPath(world, blocker.id), world.mel)).status).toBe(403);
+      expect((await world.call('DELETE', itemPath(world, blocker.id), world.oz)).status).toBe(204);
+      expect(await unblockedNotices(db, blocked.id)).toEqual(
+        [{ recipient: world.ali.userId }, { recipient: world.mel.userId }].toSorted((a, b) =>
+          a.recipient < b.recipient ? -1 : 1,
+        ),
+      );
       const deleted = await db
         .selectFrom('audit_log')
         .select('metadata')

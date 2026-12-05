@@ -248,6 +248,30 @@ describe('a refusal in words', () => {
       );
   });
 
+  test('a block’s say over a reopen, a move or a delete is described as any refusal, never as the blocked item’s or the gate’s (D-378)', () => {
+    for (const act of ['reopen', 'move', 'delete'] as const) {
+      const refusal = new ApiError(
+        403,
+        'BLOCKING_LEAD_REQUIRED',
+        'no',
+        {},
+        undefined,
+        [],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { act, leadless: false },
+      );
+      for (const of of [item('task-1', 'stage-a', 2), item('stage-c', null, 1)]) {
+        expect(say(refusal, of)).toBe('described');
+        expect(moveRefusalWords(t, describe_, refusal, project, of)).toBe('described');
+      }
+    }
+  });
+
   test('with no lead, in no project too, an owner or an admin alone is named, and an item with no key by its title', () => {
     const leaderless = { ...project, leadId: null } as ProjectDetail;
     const noProject = { ...project, key: '', leadId: null } as ProjectDetail;

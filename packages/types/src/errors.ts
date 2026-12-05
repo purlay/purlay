@@ -175,6 +175,12 @@ export const ErrorCode = Type.Union([
   Type.Literal('LINKS_LIMIT'),
   /** An item finishes while something that blocks it is open; `details.blockers` names them (plan G2, design §6.12). */
   Type.Literal('BLOCKED_BY_OPEN_ITEM'),
+  /**
+   * A change that would undo what a block holds (D-378, 2026-12-05): reopening an item a done one waits on, moving one that holds
+   * open work back out of its project, deleting one that holds open work back, or removing a link that a block's say holds. `details.act` says which, `details.leadless`
+   * whether only an owner or an admin can (a project of the say has no lead, or the item is in none).
+   */
+  Type.Literal('BLOCKING_LEAD_REQUIRED'),
   /** An item already holds as many comments as it may (D-366). */
   Type.Literal('COMMENTS_LIMIT'),
   /** An item already has as many followers as it may (D-366). */
@@ -452,6 +458,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   WAIT_GRAPH_TOO_LARGE: 409,
   LINKS_LIMIT: 409,
   BLOCKED_BY_OPEN_ITEM: 409,
+  BLOCKING_LEAD_REQUIRED: 403,
   COMMENTS_LIMIT: 409,
   FOLLOWERS_LIMIT: 409,
   THREAD_NOT_RESOLVABLE: 409,
@@ -698,6 +705,23 @@ export const BlockedByOpenItemDetails = Type.Object({
 });
 export type BlockedByOpenItemDetails = Static<typeof BlockedByOpenItemDetails>;
 
+/**
+ * Which change a block's say refused (`403 BLOCKING_LEAD_REQUIRED`, D-378): a reopen of an item a done one waits on, a move of
+ * one that holds open work back out of its project, or a delete of one (or of a project holding one); and whether nobody but an
+ * owner or an admin can make it, because a project whose say it is has no lead, or the item is in none. `unlink` is the
+ * removal of a `blocks` link across projects, or of one whose two ends are open.
+ */
+export const BlockingLeadRequiredDetails = Type.Object({
+  act: Type.Union([
+    Type.Literal('reopen'),
+    Type.Literal('move'),
+    Type.Literal('delete'),
+    Type.Literal('unlink'),
+  ]),
+  leadless: Type.Boolean(),
+});
+export type BlockingLeadRequiredDetails = Static<typeof BlockingLeadRequiredDetails>;
+
 export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('WORKSPACE_ACCESS_REQUIRED'),
@@ -776,6 +800,11 @@ export const AppErrorBody = Type.Union([
     details: BlockedByOpenItemDetails,
   }),
   Type.Object({
+    code: Type.Literal('BLOCKING_LEAD_REQUIRED'),
+    message: Type.String(),
+    details: BlockingLeadRequiredDetails,
+  }),
+  Type.Object({
     // Derived, so the codes are listed once. A new code lands here automatically
     // rather than in a second list somebody has to remember to update.
     code: Type.Exclude(
@@ -796,6 +825,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('LINK_EXISTS'),
         Type.Literal('LINK_CYCLE'),
         Type.Literal('BLOCKED_BY_OPEN_ITEM'),
+        Type.Literal('BLOCKING_LEAD_REQUIRED'),
       ]),
     ),
     message: Type.String(),

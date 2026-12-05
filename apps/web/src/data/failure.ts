@@ -16,6 +16,7 @@
  */
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import type { BlockingLeadRequiredDetails } from '@purlay/types';
 import { useI18n } from '../i18n/i18n-provider';
 import { isApiError, type ApiErrorCode } from './errors';
 import { keys } from './keys';
@@ -44,6 +45,14 @@ export type FailureKey =
   | 'failure.stageHasOpenItems'
   | 'failure.containerDone'
   | 'failure.projectArchived'
+  | 'failure.blockingReopen'
+  | 'failure.blockingReopenNoLead'
+  | 'failure.blockingMove'
+  | 'failure.blockingMoveNoLead'
+  | 'failure.blockingDelete'
+  | 'failure.blockingDeleteNoLead'
+  | 'failure.blockingUnlink'
+  | 'failure.blockingUnlinkNoLead'
   | 'failure.depthLimit'
   | 'failure.workItemChanged'
   | 'failure.commentsLimit'
@@ -250,6 +259,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'WAIT_GRAPH_TOO_LARGE':
     case 'LINKS_LIMIT':
     case 'BLOCKED_BY_OPEN_ITEM':
+    case 'BLOCKING_LEAD_REQUIRED':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':
@@ -318,6 +328,23 @@ const refreshSession = (client: QueryClient): void => {
   void client.invalidateQueries({ queryKey: keys.me });
 };
 
+/**
+ * What a block's refusal says (`BLOCKING_LEAD_REQUIRED`, D-378): which change only the lead whose work it holds may make, and
+ * who that is; with no lead (or in no project), an owner or an admin alone.
+ */
+const blockingLeadKey = (details: BlockingLeadRequiredDetails): FailureKey => {
+  switch (details.act) {
+    case 'reopen':
+      return details.leadless ? 'failure.blockingReopenNoLead' : 'failure.blockingReopen';
+    case 'move':
+      return details.leadless ? 'failure.blockingMoveNoLead' : 'failure.blockingMove';
+    case 'delete':
+      return details.leadless ? 'failure.blockingDeleteNoLead' : 'failure.blockingDelete';
+    case 'unlink':
+      return details.leadless ? 'failure.blockingUnlinkNoLead' : 'failure.blockingUnlink';
+  }
+};
+
 /** The sentence for a failure, in the language the person reads, with the 401 consequence applied. */
 export const useDescribeFailure = (): ((error: unknown) => string) => {
   const { t } = useI18n();
@@ -328,6 +355,8 @@ export const useDescribeFailure = (): ((error: unknown) => string) => {
       if (isApiError(error) && code === 'WORKSPACE_ACCESS_REQUIRED' && error.workspaceId !== null)
         workspaceAccessRequired(client, error.workspaceId);
       if (code === 'UNAUTHENTICATED' || code === 'TWO_FACTOR_REQUIRED') refreshSession(client);
+      if (isApiError(error) && error.blockingLead !== null)
+        return t(blockingLeadKey(error.blockingLead));
       return t(failureKey(code));
     },
     [t, client],

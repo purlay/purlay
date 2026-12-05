@@ -51,6 +51,8 @@ const requireProjectRoom = async (
 interface Shape extends Destination {
   readonly statuses: readonly (Destination['statuses'][number] & { readonly name: string })[];
   readonly archived: boolean;
+  /** Its lead: held for a make, which locks the row for no key update, and so what a make's gate reads (`requireGatekeeper`). */
+  readonly leadId: string | null;
 }
 
 /**
@@ -68,7 +70,7 @@ const requireShape = async (
 ): Promise<Shape> => {
   const found = transaction
     .selectFrom('projects')
-    .select('archived_at')
+    .select(['archived_at', 'lead_id'])
     .where('id', '=', projectId)
     .where('workspace_id', '=', context.workspaceId);
   const project = await (
@@ -89,7 +91,13 @@ const requireShape = async (
     .orderBy('position')
     .forKeyShare()
     .execute();
-  return { projectId, types, statuses, archived: project.archived_at !== null };
+  return {
+    projectId,
+    types,
+    statuses,
+    archived: project.archived_at !== null,
+    leadId: project.lead_id,
+  };
 };
 
 /**
@@ -198,11 +206,10 @@ export const placeOfNew = async (
       ? firstStatusOf(shape, 'open')
       : statusOf(shape, input.statusId, 'statusId');
   if (type.contains)
-    await requireGatekeeper(
-      transaction,
+    requireGatekeeper(
       context,
       permissions,
-      shape.projectId,
+      shape.leadId,
       status.category === 'done' ? MAKE_DONE_REFUSAL : MAKE_CONTAINER_REFUSAL,
     );
   const depth =

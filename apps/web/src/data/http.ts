@@ -172,6 +172,7 @@ const failureOf = (
     waitOf(retryAfter),
     body.code === 'STAGE_HAS_OPEN_ITEMS' ? body.details.open : null,
     requestId === '' ? null : requestId,
+    body.code === 'BLOCKING_LEAD_REQUIRED' ? body.details : null,
   );
 };
 

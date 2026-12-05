@@ -21,6 +21,7 @@ import {
   STAGE,
   TASK,
   TODO,
+  blockingLeadRefusal,
   clearToasts,
   id,
   item,
@@ -727,6 +728,42 @@ describe('a stage that cannot close', () => {
     expect(said).toHaveLength(1);
     expect(said[0]).toContain(who);
     fireEvent.animationEnd(must(rowOf(world, 'Raf montajı').firstElementChild));
+    await leave(world);
+  });
+});
+
+describe('a block’s say (D-378)', () => {
+  test('a reopen refused because something finished waits on it says who may reopen it, beside its row', async () => {
+    const world = await open({
+      over: { updateWorkItem: () => Promise.reject(blockingLeadRefusal('reopen')) },
+    });
+    const row = rowOf(world, 'Kira sözleşmesi');
+    await person().click(within(row).getByRole('button', { name: /^Status of Kira sözleşmesi/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /To do/ }));
+    await settle();
+    expect(rowOf(world, 'Kira sözleşmesi').textContent).toContain(
+      'Something finished waits on this. Only the lead of that item’s project, an owner or an admin can reopen it.',
+    );
+    fireEvent.animationEnd(must(rowOf(world, 'Kira sözleşmesi').firstElementChild));
+    await leave(world);
+  });
+
+  test('a project’s delete refused because its work holds back another project’s names an owner or an admin alone when a project has no lead', async () => {
+    const world = await open({
+      over: { deleteProject: () => Promise.reject(blockingLeadRefusal('delete', true)) },
+    });
+    await person().click(within(world.main()).getByRole('button', { name: 'Project actions' }));
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete project' }));
+    const ask = await world.view.findByRole('dialog', { name: 'Delete this project?' });
+    await person().click(within(ask).getByRole('button', { name: 'Delete project' }));
+    await settle();
+    expect(
+      await world.view.findByText(
+        /This holds back open work\. Only an owner or an admin can delete it\./,
+      ),
+    ).toBeDefined();
+    expect(world.here()).not.toBe('/w/acme/projects');
+    await clearToasts();
     await leave(world);
   });
 });

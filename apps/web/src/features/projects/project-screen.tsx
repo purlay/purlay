@@ -102,7 +102,7 @@ import {
 } from './projects-api';
 import { useToday } from './today';
 import { useNewTitle, useCreateItem } from './item-change';
-import { fallbackOrder, newItemContext, newItemKindOptions } from './new-item-kinds';
+import { fallbackOrder, kindGlyph, newItemContext, newItemKindOptions } from './new-item-kinds';
 import { useRememberedChoice } from './parts/remembered-choice';
 import { FieldError } from './parts/work-field';
 import { cn } from '../../ui/cn';
@@ -380,7 +380,7 @@ const NewItem = ({
   const { saving, create } = useCreateItem(title);
   const input = useRef<HTMLInputElement>(null);
   const type = types.find((each) => each.id === typeId);
-  const glyph = type?.contains === true ? 'flag' : 'task';
+  const glyph = type === undefined ? 'task' : kindGlyph(type);
   // A stage goes at the top; anything else into the current stage, said at the row's end.
   const into = type?.contains === true ? undefined : stage;
   const said = title.reason !== null;
@@ -435,9 +435,7 @@ const NewItem = ({
               <WorkMenuChoice
                 key={each.id}
                 checked={each.id === typeId}
-                mark={
-                  <WorkGlyph name={each.contains ? 'flag' : 'task'} className="text-ink-tertiary" />
-                }
+                mark={<WorkGlyph name={kindGlyph(each)} className="text-ink-tertiary" />}
                 onSelect={() => {
                   onType(each.id);
                   input.current?.focus();

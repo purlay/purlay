@@ -490,6 +490,36 @@ describe('New item and Add stage', () => {
     await leave(world);
   });
 
+  test('a bug is added with the bug’s own glyph in the add row and its type menu, not a task’s, and the bug type is what is sent', async () => {
+    const BUG = id(903);
+    const software = {
+      ...PROJECT,
+      types: [
+        ...PROJECT.types,
+        { id: BUG, name: 'Bug', position: 2, glyph: 'bug' as const, contains: false },
+      ],
+    };
+    const world = await open({ project: software });
+    const main = within(world.main());
+    await person().click(main.getByRole('button', { name: 'Other kinds of item' }));
+    const bugItem = await world.view.findByRole('menuitemradio', { name: /Bug/ });
+    const bugArt = must(bugItem.querySelector('svg')).innerHTML;
+    await person().click(bugItem);
+    await settle();
+    const trigger = main.getByRole('button', { name: 'Type of the new item: Bug' });
+    expect(must(trigger.querySelector('svg')).innerHTML).toBe(bugArt);
+    await person().click(trigger);
+    const inMenu = await world.view.findByRole('menuitemradio', { name: /Bug/ });
+    expect(must(inMenu.querySelector('svg')).innerHTML).toBe(bugArt);
+    await person().click(inMenu);
+    await settle();
+    await person().type(main.getByPlaceholderText('Add an item and press Enter'), 'Çökme{Enter}');
+    await settle();
+    expect(world.created.at(-1)).toMatchObject({ title: 'Çökme', typeId: BUG });
+    localStorage.clear();
+    await leave(world);
+  });
+
   test('a member who does not lead the project makes tasks only, with no choice of type and no Add stage', async () => {
     const world = await open({ role: 'member' });
     await person().click(within(world.main()).getByRole('button', { name: 'New item' }));

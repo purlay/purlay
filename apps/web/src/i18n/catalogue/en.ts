@@ -2548,8 +2548,8 @@ export const en = {
   'projects.links.cycle': 'This link would make a loop.',
   'projects.links.cycleWhy': 'Nothing in a loop can ever finish.',
   'projects.links.cycleLabel': 'The loop',
-  'projects.links.waitsOn': 'waits on the next',
-  'projects.links.wouldWaitOn': 'would wait on the first',
+  'projects.links.waitsOn': 'holds up the next',
+  'projects.links.wouldWaitOn': 'would hold up the first',
   'projects.links.cycleFix': 'Remove one of these links first, or pick another item.',
   'projects.links.exists':
     'These two are already linked. {a} blocks {b}. Remove that link first to link them another way.',

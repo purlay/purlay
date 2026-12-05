@@ -13,7 +13,7 @@ import {
   blockingLeadWords,
   branchOf,
   isWork,
-  type LinksContext,
+  type UnlinkRights,
   itemsShown,
   moveRefusalWords,
   overdueCountOf,
@@ -319,8 +319,8 @@ describe('a refused finish says what else the person may do (D-378)', () => {
       null,
       {
         blockers: projectIds.map((projectId, at) => ({
-          id: `b${at}`,
-          key: `B-${at}`,
+          id: `b${String(at)}`,
+          key: `B-${String(at)}`,
           title: 'b',
           state: 'open' as const,
           projectId,
@@ -330,14 +330,14 @@ describe('a refused finish says what else the person may do (D-378)', () => {
         mayOverride,
       } as never,
     );
-  const more = (failure: ApiError, rights?: LinksContext['unlink']): string | null =>
+  const more = (failure: ApiError, rights?: UnlinkRights): string | null =>
     refusalLines(t, describe_, failure, lead, items, item('task-1', 'stage-a', 2), {
       items,
       links: [],
       linkedItems: [],
       ...(rights === undefined ? {} : { unlink: rights }),
     }).more;
-  const leads = (admin: boolean, byProject: Record<string, string | null>) => ({
+  const leads = (admin: boolean, byProject: Record<string, string | null>): UnlinkRights => ({
     admin,
     userId: 'me',
     leadOf: (projectId: string) => byProject[projectId],

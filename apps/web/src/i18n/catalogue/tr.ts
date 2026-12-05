@@ -2506,8 +2506,8 @@ export const tr = {
   'projects.links.cycle': 'Bu bağlantı bir döngü kurar.',
   'projects.links.cycleWhy': 'Döngüdeki hiçbir iş bitemez.',
   'projects.links.cycleLabel': 'Döngü',
-  'projects.links.waitsOn': 'bir sonrakini bekliyor',
-  'projects.links.wouldWaitOn': 'ilkini bekleyecekti',
+  'projects.links.waitsOn': 'bir sonrakini bekletiyor',
+  'projects.links.wouldWaitOn': 'ilkini bekletecek',
   'projects.links.cycleFix': 'Önce bu bağlantılardan birini kaldırın ya da başka bir iş seçin.',
   'projects.links.exists':
     'Bu iki iş zaten bağlı. Engelleyen {a}, engellenen {b}. Başka türlü bağlamak için önce o bağlantıyı kaldırın.',

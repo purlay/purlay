@@ -150,7 +150,11 @@ describe('Dependencies in the panel', () => {
       expect(popover.textContent).toContain('This link would make a loop.');
     });
     const loop = within(popover).getByRole('list', { name: 'The loop' });
-    expect(within(loop).getAllByRole('listitem')).toHaveLength(2);
+    const steps = within(loop).getAllByRole('listitem');
+    expect(steps).toHaveLength(2);
+    // The server's path runs along the blocks: each item holds up the next, and the last would hold up the first.
+    expect(steps[0]?.textContent).toBe('IZM-4 Tadilat firması seçimi holds up the next');
+    expect(steps[1]?.textContent).toBe('IZM-6 Raf montajı would hold up the first');
     await leave(world);
   });
 

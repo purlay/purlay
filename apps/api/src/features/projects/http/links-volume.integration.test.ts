@@ -8,7 +8,13 @@
  * @needs-modules projects
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { cloneIntegrationDatabase, DROP_HOOK_MS, sql, type ClonedDatabase } from '@purlay/db';
+import {
+  cloneIntegrationDatabase,
+  CLONE_HOOK_MS,
+  DROP_HOOK_MS,
+  sql,
+  type ClonedDatabase,
+} from '@purlay/db';
 import {
   WAIT_GRAPH_VISIT_MAX,
   WORK_ITEM_LINKS_PER_WORKSPACE_MAX,
@@ -53,6 +59,9 @@ const median = (values: readonly number[]): number =>
 
 beforeAll(async () => {
   cloned = await cloneIntegrationDatabase();
+}, CLONE_HOOK_MS);
+
+beforeAll(async () => {
   const first = await aProjectWorld(cloned.db, PROJECT_WORLDS.large);
   const into = { workspaceId: first.workspaceId, ownerId: first.ownerId };
   worlds = [first];

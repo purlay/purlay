@@ -60,7 +60,11 @@ test.describe('the rules of blocking, as a member meets them', () => {
       main.getByRole('region', { name: new RegExp(`^${status}, `) });
     const card = main.getByRole('listitem', { name: `${key} Kurulum` });
     await expect(column('Not started').getByRole('listitem')).toHaveCount(2);
-    const before = await column('Not started').boundingBox();
+    const sibling = main.getByRole('listitem', {
+      name: `${keyOf(made.detail, blocker)} Tedarikçi onayı`,
+    });
+    const siblingBefore = await sibling.boundingBox();
+    const cardBefore = await card.boundingBox();
 
     // Done by the number key: refused by the server, the card is back in its column and keeps the focus.
     await card.focus();
@@ -81,10 +85,15 @@ test.describe('the rules of blocking, as a member meets them', () => {
     await expect(
       page.locator('[role="status"], [role="alert"]').filter({ hasText: reason }),
     ).toHaveCount(1);
-    // The column does not move under the note.
-    const after = await column('Not started').boundingBox();
-    expect(after?.y).toBe(before?.y);
-    expect(after?.x).toBe(before?.x);
+    // Nothing else moves under the note: the other card keeps its box, and this one its place (it grows by the note's line).
+    expect(await sibling.boundingBox()).toEqual(siblingBefore);
+    const cardAfter = await card.boundingBox();
+    expect(cardAfter?.x).toBe(cardBefore?.x);
+    expect(cardAfter?.y).toBe(cardBefore?.y);
+    test.info().annotations.push({
+      type: 'card height',
+      description: `${String(cardBefore?.height)} -> ${String(cardAfter?.height)}`,
+    });
 
     // Moved to another project from the panel: refused, said with who may, and the item is where it was.
     await page.goto(`${made.path}?item=${blocked.id}`);
@@ -102,6 +111,8 @@ test.describe('the rules of blocking, as a member meets them', () => {
       page.locator('[aria-live], [role="status"], [role="alert"]').filter({ hasText: refused }),
     ).toHaveCount(1);
     await expect(panel).toBeVisible();
+    // The menu gone, the focus is back on the panel's More, where the move was asked.
+    await expect(panel.getByRole('button', { name: 'More' })).toBeFocused();
     await expect(panel.getByText(/^Moved to/)).toHaveCount(0);
     expect((await itemNow(blocked.id)).projectId).toBe(made.detail.id);
   });

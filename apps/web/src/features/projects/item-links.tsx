@@ -164,6 +164,16 @@ export const ItemLinks = ({
     ]);
   };
 
+  /** The link goes from the list at once: focus moves to the next row, else the one before, else Add link, never to the page. */
+  const keepFocus = (control: HTMLElement): void => {
+    const row = control.closest('li');
+    const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
+    const next =
+      neighbour?.querySelector<HTMLElement>('button') ??
+      control.closest('section')?.querySelector<HTMLElement>('[data-add-link]');
+    next?.focus();
+  };
+
   const remove = (group: Group, entry: WorkItemLinkEntry, words: string): void => {
     setRemoving((was) => new Set(was).add(entry.linkId));
     const back = (): void => {
@@ -279,7 +289,8 @@ export const ItemLinks = ({
                         onOpen={() => {
                           actions.openLinked(entry.item.id, entry.item.projectId);
                         }}
-                        onRemove={(words) => {
+                        onRemove={(words, control) => {
+                          keepFocus(control);
                           remove(group, entry, words);
                         }}
                       />
@@ -311,7 +322,7 @@ const LinkRow = ({
   readonly say: Say;
   readonly arrived: boolean;
   readonly onOpen: () => void;
-  readonly onRemove: (words: string) => void;
+  readonly onRemove: (words: string, control: HTMLElement) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const far = entry.item;
@@ -356,8 +367,8 @@ const LinkRow = ({
           size="sm"
           label={t('projects.links.remove', { key: label })}
           className="opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 max-phone:opacity-100"
-          onClick={() => {
-            onRemove('');
+          onClick={(event) => {
+            onRemove('', event.currentTarget);
           }}
         />
       ) : say.kind === 'locked' ? (
@@ -639,8 +650,12 @@ const AddLink = ({
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (step === 0) return;
     event.preventDefault();
-    const next = KINDS[(at + step + KINDS.length) % KINDS.length];
-    if (next !== undefined) setKind(next.kind);
+    const nextAt = (at + step + KINDS.length) % KINDS.length;
+    const next = KINDS[nextAt];
+    if (next === undefined) return;
+    setKind(next.kind);
+    // A radio group's focus goes with its choice: the checked one is the group's only tab stop.
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[nextAt]?.focus();
   };
 
   // Grouped by project, this project first, as the find reads them.
@@ -664,7 +679,13 @@ const AddLink = ({
       }}
     >
       <Popover.Trigger asChild>
-        <WorkButton tier="ghost" height="small" glyph="plus" className="ml-auto max-phone:h-touch">
+        <WorkButton
+          tier="ghost"
+          height="small"
+          glyph="plus"
+          data-add-link=""
+          className="ml-auto max-phone:h-touch"
+        >
           {t('projects.links.add')}
         </WorkButton>
       </Popover.Trigger>

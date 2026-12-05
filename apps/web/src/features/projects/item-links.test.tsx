@@ -9,6 +9,7 @@ import { waitFor, within } from '@testing-library/react';
 import type { CreateWorkItemLinkRequest, LinkedItem, WorkItemLinks } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
 import { clearToasts, id, leave, must, open, settle, tallViewports } from './testing/project-world';
 
@@ -211,6 +212,61 @@ describe('Dependencies in the panel', () => {
     const who = await world.view.findByRole('dialog', { name: 'Who can remove this link' });
     expect(who.textContent).toContain('Lead: Ayşe Yılmaz');
     await settle();
+    await leave(world);
+  });
+
+  test('the kind control moves focus with its choice: the arrow keys land on the newly checked radio', async () => {
+    const world = await open({
+      path: `?item=${RAF}`,
+      over: {
+        itemLinks: () => Promise.resolve({ ...LINKS, blockedBy: [], related: [] }),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+      },
+    });
+    const deps = await section(world);
+    await person().click(within(deps).getByRole('button', { name: 'Add link' }));
+    const popover = await world.view.findByRole('dialog', { name: 'Add link' });
+    const radio = (name: string): HTMLElement => within(popover).getByRole('radio', { name });
+    radio('Blocked by').focus();
+    await person().keyboard('{ArrowRight}');
+    expect(radio('Blocks').getAttribute('aria-checked')).toBe('true');
+    expectFocusOn(radio('Blocks'));
+    await person().keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(radio('Related').getAttribute('aria-checked')).toBe('true');
+    expectFocusOn(radio('Related'));
+    await leave(world);
+  });
+
+  test('after a keyboard remove focus stays in the list: the next row, else the one before, else Add link', async () => {
+    const gone = new Set<string>();
+    const world = await open({
+      path: `?item=${RAF}`,
+      over: {
+        itemLinks: () =>
+          Promise.resolve({
+            ...LINKS,
+            blockedBy: LINKS.blockedBy.filter((entry) => !gone.has(entry.linkId)),
+          }),
+        removeLink: (_workspace, linkId) => {
+          gone.add(linkId);
+          return Promise.resolve();
+        },
+      },
+    });
+    const deps = await section(world);
+    await waitFor(() => {
+      expect(deps.textContent).toContain('Kira sözleşmesi');
+    });
+    const rowButton = (key: string): HTMLElement =>
+      within(deps).getByRole('button', { name: new RegExp(`^${key} `) });
+    must(within(deps).getByRole('button', { name: 'Remove the link to IZM-4' })).focus();
+    await person().keyboard('{Enter}');
+    expectFocusOn(rowButton('TED-9'));
+    must(within(deps).getByRole('button', { name: 'Remove the link to TED-9' })).focus();
+    await person().keyboard('{Enter}');
+    // Nothing is left beside it in Blocked by: focus goes to Add link, not to the page.
+    expectFocusOn(within(deps).getByRole('button', { name: 'Add link' }));
     await leave(world);
   });
 

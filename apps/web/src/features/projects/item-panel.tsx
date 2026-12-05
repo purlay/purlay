@@ -50,6 +50,7 @@ import {
   allowedParents,
   branchOf,
   isContainer,
+  moveRefusalWords,
   noContainerWords,
   placesInPlanOrder,
   refusalWords,
@@ -803,7 +804,7 @@ const ItemPanel = ({
         await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
       } catch (failure) {
         show({
-          message: `${t('projects.items.updateFailed')} ${describe(failure)}`,
+          message: `${t('projects.items.updateFailed')} ${moveRefusalWords(t, describe, failure, work.project, row)}`,
           ...requestDetail(t, failure),
         });
       }

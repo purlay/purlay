@@ -676,6 +676,29 @@ describe('a stage that cannot close', () => {
     fireEvent.animationEnd(must(rowOf(world, 'Tadilat firması seçimi').firstElementChild));
     await leave(world);
   });
+
+  test('a finish refused over an open blocker says what holds it back and who may, beside its row and once to a screen reader', async () => {
+    const world = await open({
+      over: {
+        updateWorkItem: () => Promise.reject(new ApiError(409, 'BLOCKED_BY_OPEN_ITEM', 'waits')),
+      },
+    });
+    const row = rowOf(world, 'Raf montajı');
+    await person().click(within(row).getByRole('button', { name: /^Status of Raf montajı/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Done/ }));
+    await settle();
+    const reason = 'can’t be done yet: something it waits on is still open.';
+    const who = 'Only the project’s lead, an owner or an admin can finish it anyway.';
+    expect(rowOf(world, 'Raf montajı').textContent).toContain(reason);
+    // Said by the error toast alone: the screen's own status line stays quiet.
+    const said = [...world.view.baseElement.querySelectorAll('[role="status"], [role="alert"]')]
+      .map((each) => each.textContent)
+      .filter((text) => text.includes(reason));
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain(who);
+    fireEvent.animationEnd(must(rowOf(world, 'Raf montajı').firstElementChild));
+    await leave(world);
+  });
 });
 
 describe('a change lost to the connection (G0a B6)', () => {

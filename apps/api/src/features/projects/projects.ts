@@ -56,6 +56,7 @@ import {
 import { shippedTemplate } from './shipped-templates';
 import { requireWriter } from './item-row';
 import { projectArchived } from './write-rule';
+import { requireWorkspaceLinksRoom } from './links';
 import { rowsFromTemplate, wordsIn } from './template-copy';
 import { PROJECTS_DELETE_ANY, isAssignable, requireRoom as requireItemsRoom } from './work-items';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
@@ -354,11 +355,16 @@ export const createProject = async (
   const key = input.key ?? uniqueProjectKey(projectKeyFrom(name), taken);
   const language = input.locale ?? (await languageOf(transaction, context.userId));
   const now = clock.now();
-  const { types, statuses, items } = rowsFromTemplate(template.definition, startsOn, language, () =>
-    newId(now),
+  const { types, statuses, items, links } = rowsFromTemplate(
+    template.definition,
+    startsOn,
+    language,
+    () => newId(now),
   );
   // Its ready-made items are the workspace's items from now on, counted as a make counts one (D-366).
   if (items.length > 0) await requireItemsRoom(transaction, context, items.length);
+  // Its links too, under the workspace's row `requireRoom` holds (plan G2).
+  if (links.length > 0) await requireWorkspaceLinksRoom(transaction, context, links.length);
   const row = await transaction
     .insertInto('projects')
     .values({
@@ -411,6 +417,22 @@ export const createProject = async (
           starts_on: item.startsOn,
           due_on: item.dueOn,
           estimate_minutes: item.estimateMinutes,
+        })),
+      )
+      .execute();
+  }
+  if (links.length > 0) {
+    await transaction
+      .insertInto('work_item_links')
+      .values(
+        links.map((link) => ({
+          id: link.id,
+          workspace_id: context.workspaceId,
+          kind: link.kind,
+          source_id: link.sourceId,
+          target_id: link.targetId,
+          created_by: context.userId,
+          created_at: now,
         })),
       )
       .execute();

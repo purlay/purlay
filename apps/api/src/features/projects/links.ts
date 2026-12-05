@@ -287,6 +287,24 @@ const linksOfItem = async (transaction: ProjectsTx, itemId: string): Promise<num
 
 const linksLimit = (message: string): AppError => new AppError({ code: 'LINKS_LIMIT', message });
 
+/**
+ * Whether the workspace may hold `adding` more links, its hundred thousand counted under the workspace's row the caller already
+ * holds (`lockWorkspace`): a link's write, or a project made from a template that has links.
+ */
+export const requireWorkspaceLinksRoom = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
+  adding: number,
+): Promise<void> => {
+  const counted = await transaction
+    .selectFrom('work_item_links')
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirstOrThrow();
+  if (Number(counted.count) + adding > WORK_ITEM_LINKS_PER_WORKSPACE_MAX)
+    throw linksLimit('This workspace has as many links as it may: remove some first.');
+};
+
 /** The limits, counted under the workspace's row the write already holds: an item's fifty, the workspace's hundred thousand. */
 const requireRoom = async (
   transaction: ProjectsTx,
@@ -299,13 +317,7 @@ const requireRoom = async (
         `An item has at most ${String(WORK_ITEM_LINKS_PER_ITEM_MAX)} links: remove one first.`,
       );
   }
-  const counted = await transaction
-    .selectFrom('work_item_links')
-    .select((builder) => builder.fn.countAll<string>().as('count'))
-    .where('workspace_id', '=', context.workspaceId)
-    .executeTakeFirstOrThrow();
-  if (Number(counted.count) >= WORK_ITEM_LINKS_PER_WORKSPACE_MAX)
-    throw linksLimit('This workspace has as many links as it may: remove some first.');
+  await requireWorkspaceLinksRoom(transaction, context, 1);
 };
 
 /** What the trail says of a link: on the item the request named, the other end, the kind, and which end the item is. */

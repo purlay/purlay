@@ -946,8 +946,9 @@ const OffsetDays = /* @__PURE__ */ Type.Integer({ minimum: 0 });
 /**
  * A template (design §6.2), version 2 (D-366): types and statuses, and ready-made items, each named by a key of the template's
  * own, nested up to three levels by their parents' keys. An item's dates are offsets in days from the project's start, since
- * calendar dates mean nothing for the next project, and its estimate is whole minutes. Version 1 is read as version 2 without
- * starts and estimates. Copied whole, never referenced; what the schema cannot say is `templateDefinitionProblems`'.
+ * calendar dates mean nothing for the next project, and its estimate is whole minutes; its links join two of its items, one
+ * blocking the other or the two related. Version 1 is read as version 2 without starts, estimates and links. Copied whole,
+ * never referenced; what the schema cannot say is `templateDefinitionProblems`'.
  */
 export const TemplateDefinition = /* @__PURE__ */ Type.Object({
   version: /* @__PURE__ */ Type.Union([
@@ -986,8 +987,28 @@ export const TemplateDefinition = /* @__PURE__ */ Type.Object({
       ),
     }),
   ),
+  // Version 2: an item blocking another, or two related, by their keys; copied as the project's links.
+  links: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(
+      /* @__PURE__ */ Type.Object({
+        kind: /* @__PURE__ */ Type.Union([
+          /* @__PURE__ */ Type.Literal('blocks'),
+          /* @__PURE__ */ Type.Literal('relates'),
+        ]),
+        fromKey: TemplateKey,
+        toKey: TemplateKey,
+      }),
+    ),
+  ),
 });
 export type TemplateDefinition = Static<typeof TemplateDefinition>;
+
+/** A link of a template: `fromKey` blocks `toKey`, or the two are related (a pair the same whichever is named first). */
+export interface TemplateLink {
+  readonly kind: 'blocks' | 'relates';
+  readonly fromKey: string;
+  readonly toKey: string;
+}
 
 /**
  * What the rules of a template read, whatever words it holds: a saved template's plain names, or a shipped one's per language.
@@ -1003,6 +1024,7 @@ export interface TemplateShape {
     readonly dueOffsetDays?: number;
     readonly estimateMinutes?: number;
   }[];
+  readonly links?: readonly TemplateLink[];
 }
 
 /** One thing wrong with a template, by name, so a refusal can say which. */
@@ -1019,7 +1041,8 @@ export type TemplateProblem =
   | 'too-deep'
   | 'offset'
   | 'estimate'
-  | 'start-after-due';
+  | 'start-after-due'
+  | 'link';
 
 /** An offset that is a whole number of days from the start, not before it. */
 const isOffset = (days: number | undefined): boolean =>
@@ -1028,10 +1051,59 @@ const isOffset = (days: number | undefined): boolean =>
 const hasRepeats = (keys: readonly string[]): boolean => new Set(keys).size !== keys.length;
 
 /**
+ * Whether a template's links break a rule a link's write holds (design §6.12): a link to itself, a second link of a pair either
+ * way, more than `WORK_ITEM_LINKS_PER_ITEM_MAX` on an item, a blocking link between an item and one above or under it, or a cycle
+ * in the wait graph (the blocking links and every child to its parent). Links naming no item are `unknown-key`'s, and skipped.
+ */
+const hasBadLink = (
+  links: readonly TemplateLink[],
+  parentOf: ReadonlyMap<string, string | undefined>,
+): boolean => {
+  const known = links.filter((link) => parentOf.has(link.fromKey) && parentOf.has(link.toKey));
+  if (known.some((link) => link.fromKey === link.toKey)) return true;
+  if (hasRepeats(known.map((link) => [link.fromKey, link.toKey].toSorted().join('\n'))))
+    return true;
+  const counts = new Map<string, number>();
+  for (const key of known.flatMap((link) => [link.fromKey, link.toKey]))
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  if ([...counts.values()].some((count) => count > WORK_ITEM_LINKS_PER_ITEM_MAX)) return true;
+  // The wait graph's edges out of each item: the items it blocks, and its parent.
+  const next = new Map<string, string[]>();
+  for (const [key, parent] of parentOf) next.set(key, parent === undefined ? [] : [parent]);
+  const blocking = known.filter((link) => link.kind === 'blocks');
+  for (const link of blocking) next.get(link.fromKey)?.push(link.toKey);
+  /** Whether `goal` is reached from `start` (a bounded walk: a loop of parents is `too-deep`'s, never walked twice). */
+  const reaches = (
+    start: string,
+    goal: string,
+    edges: ReadonlyMap<string, readonly string[]>,
+  ): boolean => {
+    const seen = new Set<string>();
+    const frontier = [start];
+    for (let at = frontier.pop(); at !== undefined; at = frontier.pop()) {
+      if (at === goal) return true;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      frontier.push(...(edges.get(at) ?? []));
+    }
+    return false;
+  };
+  const parentsOnly = new Map(
+    [...parentOf].map(([key, parent]) => [key, parent === undefined ? [] : [parent]]),
+  );
+  return blocking.some(
+    (link) =>
+      reaches(link.fromKey, link.toKey, parentsOnly) ||
+      reaches(link.toKey, link.fromKey, parentsOnly) ||
+      reaches(link.toKey, link.fromKey, next),
+  );
+};
+
+/**
  * What is wrong with a template (D-366, design §6.2): more types or statuses than a board has columns, more items than one
  * copy makes, more octets than the column holds, no open or no done status, a key used twice or naming nothing, a container
  * under another item, a fourth level (a loop of parents is deeper than any), an offset before the start or not whole days, an
- * estimate past the bound, a start after the due day. Each problem once, in this order; `[]` for a template that is whole.
+ * estimate past the bound, a start after the due day, a link naming no item or breaking a link's rules. Each problem once, in this order; `[]` for a template that is whole.
  */
 export const templateDefinitionProblems = (definition: TemplateShape): TemplateProblem[] => {
   const problems = new Set<TemplateProblem>();
@@ -1087,6 +1159,11 @@ export const templateDefinitionProblems = (definition: TemplateShape): TemplateP
     )
       problems.add('start-after-due');
   }
+  const links = definition.links ?? [];
+  if (links.some((link) => !byKey.has(link.fromKey) || !byKey.has(link.toKey)))
+    problems.add('unknown-key');
+  if (hasBadLink(links, new Map(items.map((item) => [item.key, item.parentKey]))))
+    problems.add('link');
   const order: readonly TemplateProblem[] = [
     'types',
     'statuses',
@@ -1101,6 +1178,7 @@ export const templateDefinitionProblems = (definition: TemplateShape): TemplateP
     'offset',
     'estimate',
     'start-after-due',
+    'link',
   ];
   return order.filter((problem) => problems.has(problem));
 };

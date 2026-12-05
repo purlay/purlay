@@ -1,7 +1,7 @@
 /**
  * The Projects buttons' tiers and heights (polish v5.2): a button is one height, never two height classes for the stylesheet's
  * order to settle (nothing merges classes here), a primary is a page head's 36 unless it sits in a toolbar, where it is the
- * toolbar's 32, and a disabled primary stays a primary in half tone while every other tier greys out.
+ * toolbar's 32, and a disabled primary greys out like every other tier (owner, 2026-12-05, which reverses B7a), and a button that is merely busy or done does not.
  */
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
@@ -66,20 +66,29 @@ describe('a Projects button', () => {
     }
   });
 
-  test('a disabled primary is the primary in half tone; every other tier greys out', () => {
+  test('a disabled primary is grey like every other tier, and its glyph takes the grey ink', () => {
     const { getByRole } = render(
       <WorkButton tier="primary" glyph="plus" disabled>
         New item
       </WorkButton>,
     );
     const button = getByRole('button', { name: 'New item' });
-    expect(button.className).toContain('disabled:bg-primary-disabled-bg');
-    expect(button.className).not.toContain('disabled:bg-disabled-bg');
+    expect(button.className).toContain('disabled:bg-disabled-bg');
+    expect(button.className).toContain('disabled:text-disabled-ink');
+    expect(button.className).not.toContain('primary-disabled');
     expect(button.querySelector('svg')?.getAttribute('class')).toContain(
-      'group-disabled:text-primary-disabled-ink',
+      'group-disabled:text-disabled-ink',
     );
-    for (const tier of TIERS.filter((each) => each !== 'primary')) {
+    for (const tier of TIERS) {
       expect(workButtonClasses(tier), tier).toContain('disabled:bg-disabled-bg');
+    }
+  });
+
+  test('a busy or finished primary is not the grey one: only the disabled attribute greys it', () => {
+    for (const outcome of ['done', 'failed'] as const) {
+      const classes = workButtonClasses('primary', undefined, outcome);
+      expect(classes, outcome).not.toContain('disabled:bg-disabled-bg');
+      expect(classes, outcome).not.toContain('disabled:text-disabled-ink');
     }
   });
 });

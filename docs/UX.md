@@ -1206,7 +1206,7 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   an item panel's section heading is 14/600. No half pixel outside a glyph's initials.
 - **Buttons are one height each**, chosen, never two classes for the stylesheet to settle: a page head's primary 36, a
   toolbar's 32 (its primary too), a dialog's footer 36 for both, a small one 28, and 40 on a phone, where an icon button is
-  44. A disabled primary is the primary in a light tone (`primary-disabled-bg`), not grey, its words in the accent in the light theme (`primary-disabled-ink`), so it reads as not yet rather than washed out (G0a audit, 2026-12-02).
+  44. A disabled primary is grey like every other disabled tier (`disabled-bg`, `disabled-ink`, the words kept legible); this reverses the G0a audit's light-tone decision B7a on 2026-12-05 (owner), since the light tone read as enabled.
 - **Glyphs** draw a 1.75 line at 14–20px and 2 at 12 (`stroke-work-icon`, `stroke-work-icon-sm`); chat keeps 1.5.
   Icons come in four sizes, each a token: 12 beside a caption (`size-icon-sm`), 14 beside a control's or a row's
   13–14px words (`size-icon-compact`), 16 a row's default (`size-icon-md`) and 20 beside a title (`size-icon-lg`). The 14 is
@@ -1227,8 +1227,8 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   corners at every height and a crisp inner edge for a shadow, no gloss. A filled button's keyboard ring is
   `focus-on-fill` (ink in light, near-white in dark), on it with no gap, so it shows on the fill and on the page; the blue ring
   vanished on the blue fill. While it shows, the button keeps its resting fill when hovered or held (both parts of a split
-  too), since the light ring is under 3:1 on the darker hover and press tones; a press still sinks it. The Overview's New project sits at the head row's control height, beside Export. The disabled
-  primary keeps its light tone until the owner answers whether it turns grey.
+  too), since the light ring is under 3:1 on the darker hover and press tones; a press still sinks it. The Overview's New project sits at the head row's control height, beside Export. A disabled
+  primary is grey (owner, 2026-12-05).
 - **A button that waits on the server** (Create, Save) shows its own cycle and never moves the focus: nothing for a short
   grace, then a turning ring and *Creating…* only if the answer is slow, held long enough not to flicker; then solid green
   *Created* for a moment, or *Try again* in the red tint, its reason said where the screen says it. While it works it is

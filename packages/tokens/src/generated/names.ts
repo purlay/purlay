@@ -137,8 +137,6 @@ export const colorTokens = [
   'dash-print-hatch',
   'disabled-bg',
   'disabled-ink',
-  'primary-disabled-bg',
-  'primary-disabled-ink',
   'tint-hover',
   'field-ring',
   'input-ring',

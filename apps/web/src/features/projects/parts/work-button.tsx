@@ -23,21 +23,8 @@ const FRAME =
   'press inline-flex shrink-0 items-center justify-center gap-1-5 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
 const BASE = cn(FRAME, 'max-phone:h-10');
 
-/**
- * How a disabled primary looks. The owner has not yet answered whether it turns grey like every other disabled control (buttons
- * v1 D10, which would reverse the G0a audit's B7a); until then it stays the primary in half tone. The answer is the one line `DISABLED_LOOK` below.
- */
-const DISABLED_LOOKS = {
-  halfTone: {
-    fill: 'disabled:bg-primary-disabled-bg disabled:text-primary-disabled-ink',
-    glyph: 'group-disabled:text-primary-disabled-ink',
-  },
-  grey: {
-    fill: 'disabled:bg-disabled-bg disabled:text-disabled-ink',
-    glyph: 'group-disabled:text-disabled-ink',
-  },
-} as const;
-const DISABLED_LOOK = DISABLED_LOOKS.halfTone;
+/** A disabled primary is grey like every other disabled tier (owner, 2026-12-05, which reverses the G0a audit's B7a half tone). */
+const DISABLED_FILL = 'disabled:bg-disabled-bg disabled:text-disabled-ink';
 
 /**
  * Option A, the calm fill (buttons v1, chosen 2026-12-04): a deeper blue than the accent, the words at 500 like every tier, a
@@ -45,7 +32,7 @@ const DISABLED_LOOK = DISABLED_LOOKS.halfTone;
  */
 const PRIMARY_FILL = cn(
   'work-on-fill border-transparent bg-primary font-medium text-on-accent shadow-primary',
-  DISABLED_LOOK.fill,
+  DISABLED_FILL,
 );
 
 /*
@@ -80,7 +67,7 @@ const PRIMARY_AT_CONTROL = 'h-control rounded-md px-3-5';
 
 /** A glyph's colour per tier: muted beside a secondary's words, the words' own colour elsewhere. */
 const GLYPH_TONE: Readonly<Record<Tier, string>> = {
-  primary: DISABLED_LOOK.glyph,
+  primary: 'group-disabled:text-disabled-ink',
   secondary: 'text-ink-secondary group-disabled:text-disabled-ink',
   ghost: '',
   danger: '',

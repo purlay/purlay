@@ -136,8 +136,6 @@
   --color-dash-print-hatch: var(--dash-print-hatch);
   --color-disabled-bg: var(--disabled-bg);
   --color-disabled-ink: var(--disabled-ink);
-  --color-primary-disabled-bg: var(--primary-disabled-bg);
-  --color-primary-disabled-ink: var(--primary-disabled-ink);
   --color-tint-hover: var(--tint-hover);
   --color-field-ring: var(--field-ring);
   --color-input-ring: var(--input-ring);

@@ -129,6 +129,14 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'text on a primary button, at rest and hovered',
   ),
+  // WCAG asks nothing of an inactive control, but the words must stay legible on the grey (owner, 2026-12-05, a disabled
+  // primary is grey like every other tier).
+  ...cross(
+    ['disabled-ink'],
+    ['disabled-bg'],
+    BOUNDARY,
+    'a disabled button’s words on its grey fill, the primary’s too',
+  ),
   ...cross(['on-status'], ['danger', 'warning', 'success'], TEXT, 'text on a status fill'),
   ...cross(
     ['danger-text', 'warning-text', 'success-text'],
@@ -405,8 +413,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'template-art-on':
     'translucent: the drawing on a chosen template card, whose edge and tick say it is chosen',
   'refusal-hover': 'translucent: the fill under the close button of a refusal',
-  'disabled-bg': 'a disabled control’s fill; WCAG asks no contrast of an inactive control',
-  'disabled-ink': 'a disabled control’s words; WCAG asks no contrast of an inactive control',
+  'disabled-bg': 'a background; it is the `background` of the `disabled-ink` pair',
   skeleton: 'decorative: the shape of what is loading, with a status said to a screen reader',
   'skeleton-hi': 'decorative: the shimmer across a skeleton',
   'composer-rest':
@@ -426,10 +433,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     'decorative: a bar’s empty part; the percentage or the count is said in words beside it',
   'split-divider':
     'decorative: the line between a split button’s two parts; each part is a button with its own name and its own focus ring',
-  'primary-disabled-bg':
-    'a disabled control’s fill, the primary’s half tone; WCAG asks no contrast of an inactive control (1.4.3)',
-  'primary-disabled-ink':
-    'a disabled primary’s words; WCAG asks no contrast of an inactive control (1.4.3)',
   danger:
     'a fill; its legibility is `on-status` on it, and it never carries meaning without a label',
   warning:

@@ -274,9 +274,7 @@
   --dash-chip-hover: rgba(37, 99, 235, 0.14);
   --dash-print-hatch: rgba(0, 0, 0, 0.35);
   --disabled-bg: #1f1f23;
-  --disabled-ink: #6b6b75;
-  --primary-disabled-bg: #193065;
-  --primary-disabled-ink: rgba(255, 255, 255, 0.78);
+  --disabled-ink: #8a8a96;
   --tint-hover: rgba(244, 244, 245, 0.08);
   --field-ring: rgba(37, 99, 235, 0.22);
   --input-ring: rgba(37, 99, 235, 0.2);
@@ -468,9 +466,7 @@
   --dash-chip-hover: rgba(37, 99, 235, 0.14);
   --dash-print-hatch: rgba(0, 0, 0, 0.35);
   --disabled-bg: #f1f1f3;
-  --disabled-ink: #9b9ba5;
-  --primary-disabled-bg: #cbdafb;
-  --primary-disabled-ink: #3d64c9;
+  --disabled-ink: #75757f;
   --tint-hover: rgba(24, 24, 27, 0.08);
   --field-ring: rgba(37, 99, 235, 0.22);
   --input-ring: rgba(37, 99, 235, 0.2);
@@ -662,9 +658,7 @@
   --dash-chip-hover: rgba(37, 99, 235, 0.14);
   --dash-print-hatch: rgba(0, 0, 0, 0.35);
   --disabled-bg: #1f1f23;
-  --disabled-ink: #6b6b75;
-  --primary-disabled-bg: #193065;
-  --primary-disabled-ink: rgba(255, 255, 255, 0.78);
+  --disabled-ink: #8a8a96;
   --tint-hover: rgba(244, 244, 245, 0.08);
   --field-ring: rgba(37, 99, 235, 0.22);
   --input-ring: rgba(37, 99, 235, 0.2);

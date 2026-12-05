@@ -71,6 +71,15 @@ describe('the real token file', () => {
     expect(audit(sound())).toEqual([]);
   });
 
+  test('a disabled control’s words stay legible on its grey fill in every theme, and no half-tone primary is left (owner, 2026-12-05)', () => {
+    const model = sound();
+    const pair = PAIRS.find(
+      (each) => each.foreground === 'disabled-ink' && each.background === 'disabled-bg',
+    );
+    expect(pair?.minimum).toBe(3);
+    expect(model.colors.some((color) => color.name.startsWith('primary-disabled'))).toBe(false);
+  });
+
   test('has every theme complete, and dark first: black, the light one, and Midnight (D-184)', () => {
     const model = sound();
     expect(model.themes.map((theme) => theme.id)).toEqual(['dark', 'light', 'midnight']);

@@ -25,9 +25,13 @@ and whose menu sets a new one per person.
      the other part's edge. A press still sinks it. `projects-buttons.e2e.ts` measures the ring on the hovered, the held and
      the neighbouring fill in both themes. (Audit F2, 2026-12-05.) Lighter hover and press tones would let the light ring
      hold without this; that changes the approved colours, so it is the owner's to choose.
-2. **The disabled primary keeps its half tone.** The design proposed grey (its D10), which would reverse the G0a audit's
-   B7a. The owner has not answered yet, so the look is the one line `DISABLED_LOOK` in `work-button.tsx`, which switches to
-   `DISABLED_LOOKS.grey`.
+2. **The disabled primary is grey** (amended 2026-12-05). The design proposed grey (its D10) and the 2026-12-04 build kept the
+   G0a audit's B7a half tone until the owner answered; on 2026-12-05 the owner chose grey, so this **reverses B7a** (2026-12-02).
+   The pale blue read as "enabled, light", not as "cannot". A disabled primary takes `disabled-bg` and `disabled-ink` like
+   every other tier, in the one line `DISABLED_FILL` in `work-button.tsx`; `primary-disabled-bg` and `primary-disabled-ink`
+   are retired. `disabled-ink` is darker (light #75757f, dark and midnight #8a8a96) and `pairs.ts` holds it to 3:1 on
+   `disabled-bg` in every theme: WCAG asks nothing of an inactive control, but the label must stay legible. A busy button
+   is never grey: it is `aria-disabled`, not `disabled`, and its waiting, done and failed looks are its own.
 3. **`ActionButton`** (`parts/action-button.tsx`, `parts/action-cycle.ts`) is the cycle of a button whose press waits on the
    server:
    - No waiting look for the first 200 ms. If the answer is still out, a turning ring and "Creating…" or "Saving…" show for

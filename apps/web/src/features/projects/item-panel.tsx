@@ -64,7 +64,9 @@ import {
   useProjectsApi,
 } from './projects-api';
 import { PersonPicker } from './parts/person-picker';
-import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
+import type { BlockedRefusal, PanelAsk, ProjectWork, WorkActions } from './views/project-views';
+import { RefusalActions } from './views/row-parts';
+import { isApiError } from '../../data/errors';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { ItemMenu, ItemMenuOpener, useCopyItemLink } from './parts/item-menu';
 import { tabRound } from './parts/phone-cycle';
@@ -212,6 +214,8 @@ const ItemPanel = ({
   const [asking, setAsking] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // A refused finish over open blockers: its banner offers Open and, for the one who may, Finish anyway… (G2 design §3.2).
+  const [blockedRefusal, setBlockedRefusal] = useState<BlockedRefusal | null>(null);
   // Whether the refusal said is the connection's: once it is back, the words are no longer true and go (as a row's, G0a B6).
   const offline = useRef(false);
   useEffect(() => {
@@ -325,11 +329,14 @@ const ItemPanel = ({
     accepted?: () => void,
   ): void => {
     setRefusal(null);
+    setBlockedRefusal(null);
     offline.current = false;
     void changes.change(item.id, shown, request, true).then((outcome: ChangeOutcome) => {
       if (outcome.kind === 'settled') accepted?.();
       if (outcome.kind === 'refused') {
         setRefusal(refusalWords(t, describe, outcome.failure, work.project, work.items, item));
+        if (isApiError(outcome.failure) && outcome.failure.blocked !== null)
+          setBlockedRefusal({ ...outcome.failure.blocked, shown, request });
         offline.current = failureKey(codeOf(outcome.failure)) === 'failure.network';
       } else if (outcome.kind === 'conflict') {
         const { theirs, both } = conflictOf(outcome.shown, outcome.current, request);
@@ -469,6 +476,9 @@ const ItemPanel = ({
           >
             <WorkGlyph name="lock" className="mt-hair" />
             <span className="min-w-0 flex-1">{refusal}</span>
+            {blockedRefusal === null ? null : (
+              <RefusalActions itemId={row.id} refusal={blockedRefusal} actions={actions} />
+            )}
           </p>
         )}
         <dl className="mt-4 mb-0 flex flex-col gap-0-5 text-control">

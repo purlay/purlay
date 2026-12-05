@@ -18,7 +18,9 @@ import {
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
 import { statusOfKey } from '../project-work';
-import type { ProjectWork } from './project-views';
+import { WorkButton } from '../parts/work-button';
+import type { Translate } from '../../../i18n/types';
+import type { BlockedRefusal, Note, ProjectWork, WorkActions } from './project-views';
 
 /** A pixel length from a token on the root (`--size-row`): the windows are arithmetic on it, so it is read, not written. */
 export const tokenPixels = (name: string): number =>
@@ -197,4 +199,78 @@ export const Assignee = ({
       )}
     </span>
   );
+};
+
+/**
+ * What a refused finish over open blockers offers, in its line under the row or the card (G2 design §3.1, §3.4): open the
+ * first blocker, and for the one who may, Finish anyway…, which a toast that timed out cannot take away.
+ */
+export const RefusalActions = ({
+  itemId,
+  refusal,
+  actions,
+}: {
+  readonly itemId: string;
+  readonly refusal: BlockedRefusal;
+  readonly actions: Pick<WorkActions, 'openLinked' | 'finishAnyway'>;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const first = refusal.blockers[0];
+  return (
+    <span className="flex shrink-0 flex-wrap items-center gap-1">
+      {first === undefined ? null : (
+        <WorkButton
+          tier="ghost"
+          height="small"
+          className="max-phone:h-touch"
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.openLinked(first.id, first.projectId);
+          }}
+        >
+          {t('projects.refusal.open', { key: first.key ?? first.title })}
+        </WorkButton>
+      )}
+      {refusal.mayOverride ? (
+        <WorkButton
+          tier="secondary"
+          height="small"
+          className="max-phone:h-touch"
+          onClick={(event) => {
+            event.stopPropagation();
+            actions.finishAnyway(itemId, refusal);
+          }}
+        >
+          {t('projects.override.open')}
+        </WorkButton>
+      ) : null}
+    </span>
+  );
+};
+
+/** A refused finish's toast action: Finish anyway… for the one who may, else open the first blocker; none for another refusal. */
+export const refusalToastAction = (
+  t: Translate,
+  note: Note,
+  itemId: string,
+  actions: Pick<WorkActions, 'openLinked' | 'finishAnyway'>,
+): { readonly actionLabel?: string; readonly onAction?: () => void } => {
+  const refusal = note.blocked;
+  if (refusal === undefined) return {};
+  if (refusal.mayOverride)
+    return {
+      actionLabel: t('projects.override.open'),
+      onAction: (): void => {
+        actions.finishAnyway(itemId, refusal);
+      },
+    };
+  const first = refusal.blockers[0];
+  return first === undefined
+    ? {}
+    : {
+        actionLabel: t('projects.refusal.open', { key: first.key ?? first.title }),
+        onAction: (): void => {
+          actions.openLinked(first.id, first.projectId);
+        },
+      };
 };

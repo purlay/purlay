@@ -35,7 +35,11 @@ interface BoardCardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** The menu, drawn by the board: shown on hover and focus. */
   readonly menu: React.ReactNode;
   /** A refusal said on the card while it stands. */
-  readonly note?: { readonly words: string; readonly refused: boolean } | undefined;
+  readonly note?:
+    | { readonly words: string; readonly more?: string | undefined; readonly refused: boolean }
+    | undefined;
+  /** A refused finish over open blockers: its actions, in the line under the card's foot (G2 design §3.1). */
+  readonly refusalActions?: React.ReactNode;
   readonly chosen?: boolean;
   /** The compact density's 10px inside, not the comfortable 16 (G1.density, spec v1.7 §8). */
   readonly compact?: boolean;
@@ -56,6 +60,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
       note,
       chosen = false,
       compact = false,
+      refusalActions,
       blockedCount = 0,
       firstBlocker = '',
       blocksCount = 0,
@@ -96,7 +101,7 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         >
           {item.title}
         </div>
-        {note !== undefined ? (
+        {note !== undefined && refusalActions === undefined ? (
           <div
             title={note.words}
             className={cn(
@@ -169,6 +174,18 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
             />
           )}
         </div>
+        {note !== undefined && refusalActions !== undefined ? (
+          <div
+            data-refusal-line={item.id}
+            className="mt-3 flex flex-col gap-1-5 rounded-lg bg-pill-red-bg px-2-5 py-2 text-fine-loose text-pill-red-ink"
+          >
+            <b className="font-semibold">{note.words}</b>
+            {note.more === undefined ? null : (
+              <span className="text-ink-secondary">{note.more}</span>
+            )}
+            {refusalActions}
+          </div>
+        ) : null}
       </div>
     );
   },

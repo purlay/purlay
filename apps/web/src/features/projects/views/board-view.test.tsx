@@ -157,6 +157,8 @@ const draw = async (
     },
     movedBack: () => undefined,
     dismissNote: () => undefined,
+    openLinked: () => undefined,
+    finishAnyway: () => undefined,
     focusItem: { current: null },
   };
   const view = await renderApp(

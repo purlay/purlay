@@ -9,7 +9,7 @@ import {
 } from '@purlay/types';
 import type { Hue } from '../parts/pill';
 import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
-import type { ProjectWork, WorkView } from './project-views';
+import type { BlockedRefusal, ProjectWork, WorkView } from './project-views';
 import { lookOf } from './row-parts';
 
 /** A line that holds an item: a stage's heading or an item's row. */
@@ -39,9 +39,11 @@ export type Line =
   | {
       readonly kind: 'refusal';
       readonly key: string;
+      /** The item refused: a stage whose close was, or an item whose finish waits on open work (G2 design §3.1). */
       readonly stage: SnapshotItem;
       readonly words: string;
       readonly more: string | undefined;
+      readonly blocked?: BlockedRefusal | undefined;
     };
 
 /** A line's key in the window: an item's own id, which its place keeps, so the place becomes its row again on a drop. */
@@ -103,6 +105,20 @@ const itemsBelow = (tree: ItemTree, id: string): number => {
   let count = 0;
   for (const child of tree.children.get(id) ?? []) count += 1 + itemsBelow(tree, child.id);
   return count;
+};
+
+/** The line under an item whose finish was refused over open blockers, while its note stands (G2 design §3.1). */
+const pushBlockedRefusal = (lines: Line[], work: ProjectWork, item: SnapshotItem): void => {
+  const refused = work.notes.get(item.id);
+  if (refused?.blocked === undefined) return;
+  lines.push({
+    kind: 'refusal',
+    key: `refusal:${item.id}`,
+    stage: item,
+    words: refused.words,
+    more: refused.more,
+    blocked: refused.blocked,
+  });
 };
 
 /** The rows the tree or the groups show, in order: a stage's heading, its items, its add line. */
@@ -177,6 +193,7 @@ export const linesOf = (
         last: next === undefined || next.level < row.level,
         ...row,
       });
+      pushBlockedRefusal(lines, work, row.item);
     });
     closeStage();
     // The design's Add stage, after the last stage, for one who may add one.
@@ -225,16 +242,22 @@ export const linesOf = (
       statusId: grouping === 'status' ? group.key : null,
       glyph: grouping === 'status' ? null : 'user',
     },
-    ...group.items.map((item, index): Line => ({
-      kind: 'item',
-      item,
-      level: 1,
-      depth: 1,
-      last: index === group.items.length - 1,
-      hasChildren: false,
-      expanded: false,
-      overdueBelow: 0,
-    })),
+    ...group.items.flatMap((item, index): Line[] => {
+      const lines: Line[] = [
+        {
+          kind: 'item',
+          item,
+          level: 1,
+          depth: 1,
+          last: index === group.items.length - 1,
+          hasChildren: false,
+          expanded: false,
+          overdueBelow: 0,
+        },
+      ];
+      pushBlockedRefusal(lines, work, item);
+      return lines;
+    }),
   ]);
 };
 

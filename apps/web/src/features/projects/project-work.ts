@@ -435,10 +435,13 @@ export const refusalLines = (
       words: t('projects.work.refused.blocked', {
         key: itemKeyOf(project.key, item.number) || item.title,
       }),
+      // The one who may finish it anyway is told what to do instead; anyone else, who may.
       more: t(
-        project.leadId === null
-          ? 'projects.work.refused.blockedMoreNoLead'
-          : 'projects.work.refused.blockedMore',
+        failure.blocked?.mayOverride === true
+          ? 'projects.work.refused.panelFix'
+          : project.leadId === null
+            ? 'projects.work.refused.blockedMoreNoLead'
+            : 'projects.work.refused.blockedMore',
       ),
     };
   if (failure.code === 'CONTAINER_DONE') return only(t('projects.work.refused.parentDone'));

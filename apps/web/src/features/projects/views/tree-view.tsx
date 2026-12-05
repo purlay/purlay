@@ -49,7 +49,7 @@ import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useProjectsApi } from '../projects-api';
 import type { ItemChange, ProjectViewProps, ProjectWork } from './project-views';
-import { lookOf, tokenPixels } from './row-parts';
+import { RefusalActions, lookOf, refusalToastAction, tokenPixels } from './row-parts';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { CloseStageDialog } from './close-stage-dialog';
 import { BulkBar } from './bulk-bar';
@@ -327,11 +327,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         tone: 'error',
         message: note.words,
         ...(note.more === undefined ? {} : { detail: note.more }),
+        ...refusalToastAction(t, note, itemId, actions),
       });
     }
     for (const itemId of toldRefusals.current)
       if (work.notes.get(itemId)?.refused !== true) toldRefusals.current.delete(itemId);
-  }, [work.notes, show]);
+  }, [work.notes, show, t, actions]);
 
   // The rows' inner boxes, by item, for FLIP: measured before a change that moves them, played once the rows drawn change — a
   // render in between that draws the same rows (a focus, a toast) keeps them, as the item store's change is drawn a task later.
@@ -944,7 +945,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                 >
                   <div ref={innerBox(line.key)} role="gridcell" className="h-full pt-2 pb-1 pl-2">
                     <div
-                      role="alert"
+                      {...(line.blocked === undefined
+                        ? { role: 'alert' }
+                        : { 'data-refusal-line': line.stage.id })}
                       className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink"
                     >
                       <WorkGlyph name="lock" className="mt-hair" />
@@ -954,6 +957,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                           <div className="text-ink-secondary">{line.more}</div>
                         )}
                       </div>
+                      {line.blocked === undefined ? null : (
+                        <RefusalActions
+                          itemId={line.stage.id}
+                          refusal={line.blocked}
+                          actions={actions}
+                        />
+                      )}
                       <WorkIconButton
                         glyph="close"
                         size="sm"

@@ -293,7 +293,7 @@ export const RowBody = memo(function RowBody({
               >
                 {noted.words}
               </span>
-            ) : noted?.refused === true ? (
+            ) : noted?.refused === true && noted.blocked === undefined ? (
               <span
                 className="min-w-0 truncate text-fine-loose text-pill-red-ink"
                 title={noted.words}

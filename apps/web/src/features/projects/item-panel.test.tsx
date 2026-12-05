@@ -167,6 +167,8 @@ const Harness = ({
   };
   const actions: WorkActions = {
     open: onOpen,
+    openLinked: () => undefined,
+    finishAnyway: () => undefined,
     change: () => undefined,
     movedBack: () => undefined,
     dismissNote: () => undefined,

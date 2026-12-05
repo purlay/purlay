@@ -6,6 +6,7 @@
 import { afterAll, beforeAll } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import type {
+  BlockedByOpenItemDetails,
   LinkedItem,
   WorkItemLink,
   ChangedWorkItem,
@@ -153,6 +154,29 @@ export const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem 
 });
 
 // Plan › Kira sözleşmesi (done), Tadilat firması seçimi › Açılış daveti; Hazırlık › Raf montajı (late).
+/** A finish refused over open blockers (`409 BLOCKED_BY_OPEN_ITEM`, D-378): which, how many, and whether the caller may override. */
+export const blockedRefusal = (
+  blockers: BlockedByOpenItemDetails['blockers'],
+  count: number,
+  mayOverride: boolean,
+): ApiError =>
+  new ApiError(
+    409,
+    'BLOCKED_BY_OPEN_ITEM',
+    'waits',
+    {},
+    undefined,
+    [],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    { blockers, count, mayOverride },
+  );
+
 /** A link that `source` blocks `target`, numbered as items are. */
 export const blocksLink = (n: number, source: string, target: string): WorkItemLink => ({
   id: id(600 + n),

@@ -46,7 +46,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
-import { lookOf, useRowHeight } from './row-parts';
+import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-parts';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useCollapsedColumns } from './collapsed-columns';
@@ -612,11 +612,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         tone: 'error',
         message: note.words,
         ...(note.more === undefined ? {} : { detail: note.more }),
+        ...refusalToastAction(t, note, itemId, actions),
       });
     }
     for (const itemId of told.current)
       if (work.notes.get(itemId)?.refused !== true) told.current.delete(itemId);
-  }, [work.notes, show]);
+  }, [work.notes, show, t, actions]);
   // With less motion there is no slide to wait for: a card asked back is back at once.
   useEffect(() => {
     if (!reduced) return;
@@ -867,6 +868,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => {
     const cardFacts = facts(card);
+    const refusal = work.notes.get(card.id)?.blocked;
     const movingBack = work.movingBack.has(card.id);
     return (
       <BoardCard
@@ -887,6 +889,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         compact={density === 'compact'}
         chosen={view.openId === card.id}
         note={work.notes.get(card.id)}
+        {...(refusal === undefined
+          ? {}
+          : {
+              refusalActions: (
+                <RefusalActions itemId={card.id} refusal={refusal} actions={actions} />
+              ),
+            })}
         {...blockedProps(work, card.id)}
         {...(drag?.itemId === card.id ? { style: { opacity: LEFT_BEHIND } } : {})}
         onFocus={(event) => {

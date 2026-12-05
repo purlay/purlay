@@ -33,6 +33,7 @@ import {
   type WorkItem,
   type WorkspaceMember,
 } from '@purlay/types';
+import { isApiError } from '../../data/errors';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
@@ -114,6 +115,7 @@ import { NEW_PARAM, asksNewItem } from './new-item';
 import {
   PROJECT_VIEWS,
   standardView,
+  type BlockedRefusal,
   type ItemChange,
   type Note,
   type PanelAsk,
@@ -128,6 +130,7 @@ import { useViewBar } from './views/use-view-bar';
 import { useViewArrival, useViewMotion } from './views/view-motion';
 import { preloadable, usePreloadWhenIdle } from './parts/preloadable';
 import { WorkConfirmDialog } from './parts/work-dialog';
+import { FinishAnywayDialog } from './finish-anyway-dialog';
 import { SummaryStrip } from './parts/summary-strip';
 
 const { Component: ItemPanel, preload: preloadItemPanel } = preloadable(
@@ -524,6 +527,11 @@ const WorkScreen = ({
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<ReadonlyMap<string, Note>>(new Map());
+  // The item whose refused finish Finish anyway is open for (G2 design §3.4).
+  const [overriding, setOverriding] = useState<{
+    readonly itemId: string;
+    readonly refusal: BlockedRefusal;
+  } | null>(null);
   const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(new Set());
   // What the panel was asked to open on with its item (the item menu's Change due date, Add sub-item; D), and when.
   const [ask, setAsk] = useState<{ readonly what: PanelAsk; readonly at: number } | null>(null);
@@ -551,7 +559,13 @@ const WorkScreen = ({
   );
 
   const note = useCallback(
-    (itemId: string, words: string | null, refused = false, more?: string): void => {
+    (
+      itemId: string,
+      words: string | null,
+      refused = false,
+      more?: string,
+      blocked?: BlockedRefusal,
+    ): void => {
       offlineNotes.current.delete(itemId);
       const held = timers.current.get(itemId);
       if (held !== undefined) clearTimeout(held);
@@ -561,12 +575,14 @@ const WorkScreen = ({
         if (words === null && !was.has(itemId)) return was;
         const next = new Map(was);
         if (words === null) next.delete(itemId);
-        else next.set(itemId, { words, more, refused });
+        else next.set(itemId, { words, more, refused, blocked });
         return next;
       });
       if (words === null) return;
       // A refusal is said by its error toast, which the List and the Board raise from this note: said here too, it was heard twice.
       if (!refused) setSaid(more === undefined ? words : `${words} ${more}`);
+      // A refused finish over a blocker stays until it is dismissed or its row changes again (G2 design §3.1).
+      if (blocked !== undefined) return;
       timers.current.set(
         itemId,
         setTimeout(() => {
@@ -717,7 +733,11 @@ const WorkScreen = ({
             allItems ?? [],
             item,
           );
-          note(item.id, words, true, more ?? undefined);
+          const blocked =
+            isApiError(outcome.failure) && outcome.failure.blocked !== null
+              ? { ...outcome.failure.blocked, shown, request }
+              : undefined;
+          note(item.id, words, true, more ?? undefined, blocked);
           if (failureKey(codeOf(outcome.failure)) === 'failure.network')
             offlineNotes.current.add(item.id);
         } else if (outcome.kind === 'conflict') {
@@ -830,8 +850,8 @@ const WorkScreen = ({
   );
   const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);
   // What the views and the panel do, one object while the screen shows the project: each reads the screen's latest state.
-  const latestActions = useRef({ go, change, containerType });
-  latestActions.current = { go, change, containerType };
+  const latestActions = useRef({ go, change, containerType, navigate, slug: workspace.slug });
+  latestActions.current = { go, change, containerType, navigate, slug: workspace.slug };
   const addsContainer = containerType !== undefined;
   const actions: WorkActions = useMemo(
     () => ({
@@ -842,6 +862,18 @@ const WorkScreen = ({
       },
       change: (item, shownFields, request, then): void => {
         latestActions.current.change(item, shownFields, request, then);
+      },
+      openLinked: (itemId, linkedProjectId): void => {
+        if (linkedProjectId === projectId) {
+          latestActions.current.go({ [ITEM_PARAM]: itemId });
+          return;
+        }
+        latestActions.current.navigate(
+          projectItemHref(latestActions.current.slug, linkedProjectId ?? NO_PROJECT_ID, itemId),
+        );
+      },
+      finishAnyway: (itemId, refusal): void => {
+        setOverriding({ itemId, refusal });
       },
       dismissNote: (itemId): void => {
         note(itemId, null);
@@ -866,7 +898,7 @@ const WorkScreen = ({
       stepItem,
       showItem,
     }),
-    [addsContainer, note],
+    [addsContainer, note, projectId],
   );
 
   useScreenKeys({
@@ -1144,6 +1176,8 @@ const WorkScreen = ({
   }
 
   const View = componentOf<ProjectViewProps>(view);
+  const overriddenItem =
+    overriding === null ? undefined : allItems?.find((each) => each.id === overriding.itemId);
   // The empty project's words name the container its button adds: a stage, or the epic or milestone it has instead (G0a O16).
   const emptyBody = !rights.edit
     ? t('projects.list.emptyBodyRead')
@@ -1180,6 +1214,20 @@ const WorkScreen = ({
               />
             </Suspense>
           )}
+          {overriding !== null && overriddenItem !== undefined ? (
+            <FinishAnywayDialog
+              item={overriddenItem}
+              itemKey={itemKeyOf(shape.key, overriddenItem.number)}
+              refusal={overriding.refusal}
+              changes={changes}
+              onDone={() => {
+                note(overriddenItem.id, null);
+              }}
+              onClose={() => {
+                setOverriding(null);
+              }}
+            />
+          ) : null}
           {editing && (
             <Suspense fallback={null}>
               <EditProjectDialog

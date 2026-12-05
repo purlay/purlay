@@ -2,7 +2,7 @@
  * The Projects toast (approved design, 2026-11-30): bottom centre and apart from chat's, its glyph or face, its words, a
  * quieter line and one action; an error said at once; at most three, the oldest sinking away when a fourth comes.
  */
-import { describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { ToastProvider, Toaster } from '../../../ui/toast';
@@ -154,5 +154,73 @@ describe('the Projects toast', () => {
     // The pointer never leaves: past the hold, the toast's own time runs again.
     await wait(300);
     expect(shown()).toBeUndefined();
+  });
+
+  describe('with its own time', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+    const shownNow = (container: HTMLElement, words: string): boolean =>
+      stack(container).some(
+        (each) => each.textContent === words && !each.className.includes('-out'),
+      );
+    const tick = async (ms: number): Promise<void> => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+        await Promise.resolve();
+      });
+    };
+
+    test('a toast that offers an action outlasts a plain one, long enough to reach Undo, then goes by itself', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
+        toast().show({ message: 'Said' });
+      });
+      await tick(6_500);
+      expect(shownNow(container, 'Said')).toBe(false);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      await tick(8_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(false);
+    });
+
+    test('a toast with an action given a time of its own keeps it', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({
+          message: 'Brief',
+          actionLabel: 'Undo',
+          onAction: () => undefined,
+          durationMs: 1_000,
+        });
+      });
+      await tick(1_500);
+      expect(shownNow(container, 'BriefUndo')).toBe(false);
+    });
+
+    test('the keyboard focus in an action toast holds it past its time, and it runs again from the full time once focus leaves', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
+      });
+      const button = stack(container)
+        .find((each) => each.textContent === 'MovedUndo')
+        ?.querySelector('button');
+      act(() => {
+        button?.focus();
+      });
+      await tick(60_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      act(() => {
+        button?.blur();
+      });
+      await tick(6_500);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      await tick(8_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(false);
+    });
   });
 });

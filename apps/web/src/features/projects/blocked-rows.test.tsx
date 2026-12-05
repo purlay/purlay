@@ -17,6 +17,7 @@ import {
   leave,
   open,
   rowOf,
+  settle,
   tallViewports,
 } from './testing/project-world';
 
@@ -79,6 +80,42 @@ describe('Blocked on the List and the Board', () => {
     const card = within(world.main()).getByRole('listitem', { name: `${keyOf(6)} Raf montajı` });
     expect(card.querySelector('[data-chip="blocked"]')?.textContent).toBe('Blocked');
     expect(card.textContent).toContain(`Blocked by ${keyOf(4)} Tadilat firması seçimi`);
+    await leave(world);
+  });
+
+  test('Blocked only counts the chips, keeps the blocked rows alone, combines with Overdue, and says so in the address and on Filter', async () => {
+    const world = await open({ links: [blocksLink(1, TADILAT, RAF)] });
+    await person().click(within(world.main()).getByRole('button', { name: 'Filter' }));
+    const blocked = await world.view.findByRole('menuitemcheckbox', { name: /Blocked only/ });
+    // As many as there are chips: Raf montajı alone.
+    expect(blocked.textContent).toBe('Blocked only1');
+    await person().click(blocked);
+    await settle();
+    expect(
+      [...world.main().querySelectorAll('[data-item-row]')].map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('Raf montajı') as unknown as string]);
+    expect(world.here()).toContain('blocked=1');
+    expect(within(world.main()).getByRole('button', { name: /^Filter/ }).textContent).toContain(
+      'Blocked',
+    );
+    // With Overdue as well (Raf montajı is late too): both are said.
+    await person().click(within(world.main()).getByRole('button', { name: /^Filter/ }));
+    await person().click(await world.view.findByRole('menuitemradio', { name: /Overdue/ }));
+    await settle();
+    expect(within(world.main()).getByRole('button', { name: /^Filter/ }).textContent).toContain(
+      'Overdue, Blocked',
+    );
+    expect(world.main().querySelectorAll('[data-item-row]')).toHaveLength(1);
+    await leave(world);
+  });
+
+  test('Blocked only with nothing blocked says so, and Show all items lets it go', async () => {
+    const world = await open({ path: '?blocked=1' });
+    expect(world.main().textContent).toContain('Nothing in this project is blocked.');
+    await person().click(within(world.main()).getByRole('button', { name: 'Show all items' }));
+    await settle();
+    expect(world.here()).not.toContain('blocked=1');
+    expect(world.main().querySelectorAll('[data-item-row]').length).toBeGreaterThan(1);
     await leave(world);
   });
 });

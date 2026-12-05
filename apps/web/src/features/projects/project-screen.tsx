@@ -148,6 +148,14 @@ const ITEM_PARAM = 'item';
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 const NO_ITEMS: readonly SnapshotItem[] = [];
 
+/** The filter with Blocked only chosen, or without it: left out rather than `false`, so a plain view's state stays plain. */
+const withBlocked = (filter: ItemFilter, blocked: boolean): ItemFilter =>
+  Object.fromEntries(
+    Object.entries({ ...filter, blocked: blocked || undefined }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+
 /** The ids of the people a project's screen knows, `null` until the members are read. */
 const idsOf = (
   people: readonly { readonly id: string }[] | undefined,
@@ -653,38 +661,6 @@ const WorkScreen = ({
   const view = standardView(views.kind);
   const { filter, only, sort } = views.state;
   const grouping = view.id === 'list' ? views.state.grouping : null;
-  // What the search and the filter leave: the items that match, with every container above them, so the tree still reads.
-  const items = useMemo(
-    () =>
-      allItems === undefined || shape === undefined
-        ? allItems
-        : itemsShown(allItems, {
-            query,
-            only,
-            filter,
-            me: user.id,
-            today,
-            keyOf: (item) => itemKeyOf(shape.key, item.number),
-            isWork: (item) => isWork(shape, item),
-          }),
-    [allItems, shape, query, only, filter, user.id, today],
-  );
-  const finding =
-    query.trim() !== '' || only !== null || filterClauses({ ...filter, hideFinished: false }) > 0;
-  // Counted from the last count on a change, where only the changed rows are weighed again (D-369).
-  const overdueKept = useRef<OverdueCount | null>(null);
-  const overdueCount = useMemo(() => {
-    if (shape === undefined) return 0;
-    const items = allItems ?? NO_ITEMS;
-    overdueKept.current = overdueCountOf(
-      overdueKept.current,
-      shape,
-      items,
-      today,
-      rowChangesBetween(overdueKept.current?.items, items),
-    );
-    return overdueKept.current.count;
-  }, [shape, allItems, today]);
   // What blocks what, from the last answer where a patch touched no linked item (plan G2.6): one pass, never per row.
   const blockingKept = useRef<Blocking | null>(null);
   const links = snapshot.data?.links ?? NO_LINKS;
@@ -703,6 +679,58 @@ const WorkScreen = ({
     return blockingKept.current;
   }, [allItems, links, linkedItems, shape?.key]);
   const { blockedBy, blocks } = blocking;
+  // What the search and the filter leave: the items that match, with every container above them, so the tree still reads.
+  const items = useMemo(
+    () =>
+      allItems === undefined || shape === undefined
+        ? allItems
+        : itemsShown(allItems, {
+            query,
+            only,
+            filter,
+            me: user.id,
+            today,
+            keyOf: (item) => itemKeyOf(shape.key, item.number),
+            isWork: (item) => isWork(shape, item),
+            blocked: blockedBy,
+          }),
+    // The blocked set narrows only while Blocked only is chosen: a status change does not filter again for it otherwise.
+    [
+      allItems,
+      shape,
+      query,
+      only,
+      filter,
+      user.id,
+      today,
+      filter.blocked === true ? blockedBy : null,
+    ],
+  );
+  // Blocked only's count: the chips of the work in this project (G2 design §3.3), counted when what is blocked changes.
+  const blockedCount = useMemo(
+    () =>
+      shape === undefined
+        ? 0
+        : (allItems ?? NO_ITEMS).filter((item) => blockedBy.has(item.id) && isWork(shape, item))
+            .length,
+    [blockedBy, shape],
+  );
+  const finding =
+    query.trim() !== '' || only !== null || filterClauses({ ...filter, hideFinished: false }) > 0;
+  // Counted from the last count on a change, where only the changed rows are weighed again (D-369).
+  const overdueKept = useRef<OverdueCount | null>(null);
+  const overdueCount = useMemo(() => {
+    if (shape === undefined) return 0;
+    const items = allItems ?? NO_ITEMS;
+    overdueKept.current = overdueCountOf(
+      overdueKept.current,
+      shape,
+      items,
+      today,
+      rowChangesBetween(overdueKept.current?.items, items),
+    );
+    return overdueKept.current.count;
+  }, [shape, allItems, today]);
   const change: ItemChange = useCallback(
     (item, shown, request: UpdateWorkItemRequest, then) => {
       if (shape === undefined) return;
@@ -1058,6 +1086,11 @@ const WorkScreen = ({
       onHideFinished: (hide): void => {
         changeView({ ...viewState, filter: { ...filter, hideFinished: hide } });
       },
+      blocked: filter.blocked === true,
+      blockedCount,
+      onBlocked: (next): void => {
+        changeView({ ...viewState, filter: withBlocked(filter, next) });
+      },
       filterCount: (only === null ? 0 : 1) + filterClauses(filter),
       onClearFilters: (): void => {
         changeView({ ...viewState, only: null, filter: {} });
@@ -1110,6 +1143,7 @@ const WorkScreen = ({
       shownCount,
       progress.total,
       overdueCount,
+      blockedCount,
       grouping,
       sort,
       changeView,
@@ -1362,6 +1396,18 @@ const WorkScreen = ({
                   className="font-medium text-accent-text hover:underline"
                 >
                   {t('projects.toolbar.clearSearch')}
+                </button>
+              </p>
+            ) : toolbar.blocked && toolbar.filterCount === 1 && work.items.length === 0 ? (
+              // Blocked only, and nothing waits on open work (G2 design §3.3).
+              <p className="px-2 py-12 text-center text-row text-ink-tertiary">
+                {t('projects.filter.blockedEmpty')}{' '}
+                <button
+                  type="button"
+                  onClick={toolbar.onClearFilters}
+                  className="font-medium text-accent-text hover:underline"
+                >
+                  {t('projects.filter.showAll')}
                 </button>
               </p>
             ) : toolbar.filterCount > 0 && work.items.length === 0 ? (

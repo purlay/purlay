@@ -103,6 +103,8 @@ const SavedFilter = /* @__PURE__ */ FromClient({
   ),
   due: /* @__PURE__ */ Type.Optional(SavedDue),
   hideFinished: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
+  /** Only the items that wait on open work (plan G2.6): additive, so a view saved before it reads as it did. */
+  blocked: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
 });
 
 /** A field a view hides, by the key the web gives its column or card field. */

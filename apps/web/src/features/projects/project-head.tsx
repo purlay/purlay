@@ -381,6 +381,11 @@ export interface Toolbar {
   /** Whether the finished items are hidden (the address's `done=hide`), which a stand-up of hundreds of rows asks for. */
   readonly hideFinished: boolean;
   readonly onHideFinished: (hide: boolean) => void;
+  /** Blocked only (`filter.blocked`, G2 design §3.3): a check under the radios, so it combines with Mine or Overdue. */
+  readonly blocked: boolean;
+  /** How many items are blocked: the chips' count. */
+  readonly blockedCount: number;
+  readonly onBlocked: (blocked: boolean) => void;
   /** How many filters hold, `only` and the finished hidden among them: what the Filter button counts (design §6.34). */
   readonly filterCount: number;
   /** Takes every filter away: `only`, the finished hidden and More filters' clauses. */
@@ -451,13 +456,20 @@ const groupWord = (grouping: TreeGrouping | null, staged: boolean): PlainKey =>
  * (design §6.34: counted on the Filter button).
  */
 const filterWord = (
-  toolbar: Pick<Toolbar, 'only' | 'hideFinished' | 'filterCount'>,
+  toolbar: Pick<Toolbar, 'only' | 'hideFinished' | 'filterCount' | 'blocked'>,
   t: Translate,
   format: Formatters,
 ): string => {
+  const onlyWord =
+    toolbar.only === null
+      ? null
+      : t(toolbar.only === 'mine' ? 'projects.toolbar.mine' : 'projects.toolbar.overdue');
+  // Blocked alone, or with Mine or Overdue: said in words ("Overdue, Blocked"), as the design's toolbar reads.
+  if (toolbar.blocked && toolbar.filterCount === 1) return t('projects.chip.blocked');
+  if (toolbar.blocked && toolbar.filterCount === 2 && onlyWord !== null)
+    return `${onlyWord}, ${t('projects.chip.blocked')}`;
   if (toolbar.filterCount > 1) return format.number(toolbar.filterCount);
-  if (toolbar.only !== null)
-    return t(toolbar.only === 'mine' ? 'projects.toolbar.mine' : 'projects.toolbar.overdue');
+  if (onlyWord !== null) return onlyWord;
   return toolbar.hideFinished
     ? t('projects.toolbar.hideFinished')
     : format.number(toolbar.filterCount);
@@ -536,6 +548,17 @@ export const ViewRow = memo(function ViewRow({
         }}
       >
         {t('projects.toolbar.overdue')}
+      </WorkMenuChoice>
+      <WorkMenuChoice
+        toggle
+        checked={toolbar.blocked}
+        mark={<WorkGlyph name="lock" className="text-ink-tertiary" />}
+        shortcut={format.number(toolbar.blockedCount)}
+        onSelect={() => {
+          toolbar.onBlocked(!toolbar.blocked);
+        }}
+      >
+        {t('projects.filter.blockedOnly')}
       </WorkMenuChoice>
       <WorkMenuSeparator />
       <WorkMenuChoice

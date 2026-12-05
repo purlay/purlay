@@ -2473,6 +2473,10 @@ export const tr = {
   'projects.override.refused':
     'Artık yine de bitiremezsiniz: bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici yapabilir.',
   'projects.override.failed': 'Bitmedi, hiçbir şey değişmedi. Yeniden deneyin.',
+  'projects.filter.blockedOnly': 'Yalnızca engellenenler',
+  'projects.filter.blockedEmpty':
+    'Bu projede engellenmiş iş yok. Açık bir işi bekleyen işler burada görünür.',
+  'projects.filter.showAll': 'Tüm işleri göster',
   'projects.list.comments': { other: '{count} yorum' },
   'projects.list.saving': 'Kaydediliyor…',
   'projects.list.stageDone': '{done}/{total} bitti',

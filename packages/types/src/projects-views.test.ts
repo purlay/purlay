@@ -82,6 +82,7 @@ describe('a saved view’s definition (version 1)', () => {
           types: [ID],
           due: { kind: 'between', from: '2026-12-01', to: '2026-12-31' },
           hideFinished: true,
+          blocked: true,
         },
         group: 'stage',
         sort: 'manual',
@@ -96,6 +97,7 @@ describe('a saved view’s definition (version 1)', () => {
       { v: 1, group: 'priority' },
       { v: 1, filter: { statuses: [ID, ID] } },
       { v: 1, filter: { due: { kind: 'before' } } },
+      { v: 1, filter: { blocked: 'yes' } },
       { v: 1, fields: { hidden: ['Priority'] } },
       { v: 1, fields: { hidden: ['a'.repeat(33)] } },
     ])

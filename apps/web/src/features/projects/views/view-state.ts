@@ -44,6 +44,7 @@ const STATE_PARAMS = [
   'type',
   'due',
   'done',
+  'blocked',
 ] as const;
 type StateParam = (typeof STATE_PARAMS)[number];
 /** What the screen's address takes for a state: a value, `''` for a clause cleared on purpose, `null` to leave it out. */
@@ -60,6 +61,7 @@ export const CLEARED_STATE: StateAddress = {
   type: null,
   due: null,
   done: null,
+  blocked: null,
 };
 
 /** The lists whose order says nothing: written sorted, so the same choice is the same address. */
@@ -126,6 +128,7 @@ const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['fil
   ...(filter.types === undefined ? {} : { types: [...filter.types] }),
   ...(filter.due === undefined ? {} : { due: filter.due }),
   ...(filter.hideFinished === undefined ? {} : { hideFinished: filter.hideFinished }),
+  ...(filter.blocked === undefined ? {} : { blocked: filter.blocked }),
 });
 
 /** A state as a saved view keeps it, its defaults left out; the fields it hides are carried as they were. */

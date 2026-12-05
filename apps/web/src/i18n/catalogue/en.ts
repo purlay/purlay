@@ -2515,6 +2515,10 @@ export const en = {
   'projects.override.refused':
     'You can’t finish it anyway any more: only the project’s lead, an owner or an admin can.',
   'projects.override.failed': 'It didn’t finish, and nothing changed. Try again.',
+  'projects.filter.blockedOnly': 'Blocked only',
+  'projects.filter.blockedEmpty':
+    'Nothing in this project is blocked. Items that wait on open work show here.',
+  'projects.filter.showAll': 'Show all items',
   'projects.list.comments': { one: '{count} comment', other: '{count} comments' },
   'projects.list.saving': 'Saving…',
   'projects.list.stageDone': '{done}/{total} done',

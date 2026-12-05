@@ -395,6 +395,11 @@ export interface ItemFilter {
   readonly types?: readonly string[];
   readonly due?: DueClause;
   readonly hideFinished?: boolean;
+  /**
+   * Only the items that wait on open work (plan G2.6). It needs the links, so `matchesFilter` leaves it to the caller, which holds
+   * the blocked set (`blockedIds`); it is counted as a clause like the rest.
+   */
+  readonly blocked?: boolean;
 }
 
 const asked = <Value>(values: readonly Value[] | undefined): values is readonly Value[] =>
@@ -424,6 +429,7 @@ export const filterClauses = (filter: ItemFilter): number =>
     asked(filter.priorities),
     asked(filter.types),
     filter.due !== undefined,
+    filter.blocked === true,
   ].filter(Boolean).length;
 
 /** An item as blocking reads it: whether it is open. */

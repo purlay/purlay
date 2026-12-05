@@ -559,6 +559,8 @@ export const itemsShown = (
     readonly keyOf: (item: SnapshotItem) => string;
     /** Whether an item is work (`isWork`): a container is never what a filter finds, only kept above what it found. */
     readonly isWork: (item: SnapshotItem) => boolean;
+    /** The blocked items (`blocking.ts`), which Blocked only keeps (`filter.blocked`). */
+    readonly blocked?: { readonly has: (id: string) => boolean };
   },
 ): readonly SnapshotItem[] => {
   // Folded as Turkish lowers case, then ı as i and every mark taken off (ç, ş, ğ, ö, ü): a key (IZM-14) and a name (İzmir,
@@ -576,6 +578,7 @@ export const itemsShown = (
   const passes = (item: SnapshotItem): boolean => {
     if (filtering && !asked.isWork(item)) return false;
     if (!matchesFilter(item, filter)) return false;
+    if (filter.blocked === true && asked.blocked?.has(item.id) !== true) return false;
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
     if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;

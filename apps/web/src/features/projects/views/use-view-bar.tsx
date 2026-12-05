@@ -342,7 +342,7 @@ export const useViewBar = ({
         failed(failure);
         return null;
       }
-      setAdding(null);
+      // Left open for Create view to show Created: its form closes itself after that.
       show({ glyph: 'check', message: t('projects.views.created', { name: ask.name }) });
       goTo(id);
       return null;

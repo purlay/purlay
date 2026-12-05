@@ -20,6 +20,7 @@ import {
   tallViewports,
   type World,
 } from './testing/project-world';
+import { settleHold } from './testing/settle-hold';
 
 installDom();
 tallViewports();
@@ -79,6 +80,8 @@ describe('New item', () => {
     expect(world.created.at(-1)).toEqual({ title: 'Tabela ölçüleri' });
     // Made in no project, and said so: the toast names where it went (r5 Coord 2).
     expect(await world.view.findByText('“Tabela ölçüleri” added to No project')).toBeDefined();
+    // Created shows for its hold before the dialog goes.
+    await settleHold();
     expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
     expect(world.here()).toBe('/w/acme/projects');
     await leave(world);
@@ -135,10 +138,35 @@ describe('New item', () => {
     await person().keyboard('{Enter}');
     await settle();
     expect(world.created.at(-1)).toMatchObject({ title: 'Vitrin camı', projectId: PROJECT_ID });
+    await settleHold();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
     await person().keyboard('c');
     dialog = await world.view.findByRole('dialog', { name: 'New item' });
     expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('');
     expect(within(dialog).getByRole('button', { name: 'Project: No project' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    await leave(world);
+  });
+
+  test('while Created shows, a second Enter makes nothing more and Escape closes at once without keeping the title as a draft', async () => {
+    const world = await open();
+    await toOverview(world);
+    await person().keyboard('c');
+    await world.view.findByRole('dialog', { name: 'New item' });
+    await person().keyboard('Cam balkon{Enter}');
+    await settle();
+    expect(world.created).toHaveLength(1);
+    // Still open, showing Created: a second Enter is ignored.
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).not.toBeNull();
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(world.created).toHaveLength(1);
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('');
     await person().keyboard('{Escape}');
     await leave(world);
   });

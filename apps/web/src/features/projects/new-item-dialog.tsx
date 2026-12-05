@@ -91,6 +91,7 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
   const projectRead = useProject(projectId);
   const project = projectRead.data;
   const cycle = useActionCycle();
+  const made = useRef(false);
   const rights = useWorkRights(project);
   const types = project === undefined ? [] : typesToAdd(project, rights);
   const [chosenType, setChosenType] = useState<string | null>(begun?.typeId ?? null);
@@ -118,6 +119,11 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
 
   /** Closed by the person: a title begun is kept with its choices; an empty one forgets them. */
   const dismiss = (): void => {
+    // Made, and only waiting for Created to be read: nothing is left to keep as a draft.
+    if (made.current) {
+      onClose();
+      return;
+    }
     if (title.title.trim() === '') drafts.delete(draftKey);
     else drafts.set(draftKey, { title: title.title, projectId, typeId: chosenType });
     onClose();
@@ -168,9 +174,10 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
           },
           made: async (item) => {
             resolve();
-            // Closed once it is made: a refusal gives the title back to the field, which is still there. Made, it is no draft.
+            // Closed once Created has shown (the press's `afterDone`): a refusal gives the title back to the field, which is
+            // still there. Made, it is no draft.
             drafts.delete(draftKey);
-            if (!keepOpen) onClose();
+            made.current = !keepOpen;
             await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
             show({
               glyph: 'check',
@@ -202,7 +209,7 @@ const NewItemDialog = ({ onClose }: { readonly onClose: () => void }): React.JSX
       return;
     }
     // A second Create while the first is on its way is ignored: it would make the item twice.
-    cycle.press(() => make(keepOpen));
+    cycle.press(() => make(keepOpen), keepOpen ? undefined : onClose);
   };
 
   return (

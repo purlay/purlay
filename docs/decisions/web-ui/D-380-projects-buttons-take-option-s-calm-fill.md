@@ -29,6 +29,13 @@ and whose menu sets a new one per person.
    - No waiting look for the first 200 ms. If the answer is still out, a turning ring and "Creating…" or "Saving…" show for
      at least 400 ms.
    - Then solid green `button-success-bg` "Created" or "Saved" for 1.4 s, or the red tint "Try again" for 5 s.
+   - Where the button sits in a dialog or form that ends on success (Create item, Create project, Save, Create view), the
+     green shows for `closeHoldMs` (600 ms, 400 ms under reduced motion) before the dialog closes or the route changes
+     (`press(work, afterDone)`, spec §8's "hold 600"). It holds on every success, a quick answer included, whether or not
+     the waiting look showed, because a fast server is exactly when the green would otherwise never be seen. It counts from
+     Created, not from the press. A press during the hold is ignored, so nothing is made twice. Escape, Cancel and a click
+     outside close at once; an item already made is then not kept as a draft. Nothing runs if the button has gone first, and
+     a failure ends nothing. ⌘/Ctrl Enter's "keep open" has no close, so it shows Created for the usual 1.4 s.
    - A press while it works is ignored, so nothing is made twice. A press from done or failed starts afresh.
    - It is `aria-busy` and `aria-disabled` while it works, never `disabled`, so the focus and its ring stay.
    - Its name is always its words at rest. What happened is said in its own polite line.
@@ -41,8 +48,9 @@ and whose menu sets a new one per person.
      stay plain buttons that only sink when pressed.
 4. **`SplitActionButton`** (`parts/split-action-button.tsx`) is the toolbar's New item where a project offers two kinds or
    more:
-   - The main part keeps its name ("New item") and opens the add row on the default kind. Its glyph turns into the kind's
-     and its description names it.
+   - The main part keeps its name ("New item") and its plus (spec D6: a kind's glyph in a blue button, a check-square,
+     reads as "done") and opens the add row on the default kind. The kind shows in the menu (checked) and in the part's
+     tooltip and accessible description ("Makes: Bug").
    - The chevron opens a `WorkMenu` of the kinds, as `menuitemradio` rows with digits. A choice opens the add row on that
      kind and becomes the default.
    - The default is kept in this browser per person and project, under `purlay.addDefault.v1.<personId>.<context>`
@@ -64,7 +72,8 @@ and whose menu sets a new one per person.
 - **The design's two Tab stops for the split (its D8).** The brief asked for one stop with arrows between the halves, the
   pattern of a toolbar group.
 - **A label that names the kind ("New bug").** The button's name would change with the default, and every place that asks
-  for New item would have to follow. The glyph and the description carry the kind instead.
+  for New item would have to follow. The menu, the tooltip and the description carry the kind instead.
+- **A main glyph that turns into the kind's** (first shipped, reversed 2026-12-05). Spec D6 preferred the plus.
 - **A server-side default.** It needs a migration and an endpoint for a preference this browser can keep.
 - **Moving Chat's `ui/button` now.** It uses the accent, not `primary`, so Chat is untouched until its own redesign.
 

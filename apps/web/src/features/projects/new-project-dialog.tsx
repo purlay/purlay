@@ -307,6 +307,11 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         );
   const lastLate = lateStages.at(-1);
 
+  /** Back on the Overview, once Created has shown. */
+  const leave = (): void => {
+    navigate(href('projectsOverview', { slug: workspace.slug }));
+  };
+
   /** Asks the server for the project; settles once it has answered, for Create project to show. A refusal is said by its field. */
   const make = (): Promise<void> => {
     setRefused(null);
@@ -326,7 +331,6 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         // Back on the Overview, where the new project takes its place among the others, with Open beside its name (the
         // owner's answer, 2026-12-02; design §12 question 19).
         const stages = template === 'staged-delivery' ? STAGED_DELIVERY_STAGE_DUE_DAYS.length : 0;
-        navigate(href('projectsOverview', { slug: workspace.slug }));
         show({
           glyph: 'check',
           message: t('projects.newProject.created', { name: name.trim() }),
@@ -365,7 +369,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const create = (): void => {
     setTried(true);
     // A second Create project while the first is on its way is ignored (the cycle's), so the project is made once.
-    if (ready) cycle.press(make);
+    if (ready) cycle.press(make, leave);
   };
 
   return (
@@ -380,7 +384,13 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           <WorkButton height="primary" onClick={onClose}>
             {t('common.cancel')}
           </WorkButton>
-          <ActionButton cycle={cycle} disabled={!ready} labels={createLabels(t)} work={make}>
+          <ActionButton
+            cycle={cycle}
+            disabled={!ready}
+            labels={createLabels(t)}
+            work={make}
+            afterDone={leave}
+          >
             {t('projects.newProject.create')}
           </ActionButton>
         </>

@@ -338,7 +338,6 @@ const EditProjectDialog = ({
       })
       .then(async () => {
         await reread();
-        onClose();
       })
       .catch((failure: unknown) => {
         setRefused(`${t('projects.edit.failed')} ${describe(failure)}`);
@@ -362,6 +361,7 @@ const EditProjectDialog = ({
             disabled={nameSaid !== null}
             labels={saveLabels(t)}
             work={save}
+            afterDone={onClose}
           >
             {t('projects.edit.save')}
           </ActionButton>

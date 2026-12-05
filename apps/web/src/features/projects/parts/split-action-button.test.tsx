@@ -8,6 +8,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
+import { TooltipProvider } from '../../../ui/tooltip';
 import { chosenOf, rememberedKey, useRememberedChoice } from './remembered-choice';
 import { SplitActionButton, type SplitOption } from './split-action-button';
 
@@ -33,17 +34,19 @@ const Harness = ({
     OPTIONS.map((option) => option.id),
   );
   return (
-    <SplitActionButton
-      options={OPTIONS}
-      defaultId={chosen ?? 'task'}
-      onRun={(id) => {
-        runs.push(id);
-      }}
-      onChoose={choose}
-      label="New item"
-      moreLabel="Other kinds of item"
-      describeDefault={(option) => `Makes a ${option.label}`}
-    />
+    <TooltipProvider>
+      <SplitActionButton
+        options={OPTIONS}
+        defaultId={chosen ?? 'task'}
+        onRun={(id) => {
+          runs.push(id);
+        }}
+        onChoose={choose}
+        label="New item"
+        moreLabel="Other kinds of item"
+        describeDefault={(option) => `Makes a ${option.label}`}
+      />
+    </TooltipProvider>
   );
 };
 
@@ -109,6 +112,21 @@ describe('a split primary', () => {
     expect(runs).toEqual(['task']);
     const describedBy = main().getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(describedBy)?.textContent).toBe('Makes a Task');
+    view.unmount();
+  });
+
+  test('its main part keeps the plus whatever the default is; the kind is in its description and the menu', async () => {
+    const { main, more, view } = mount();
+    const glyphOf = (): string => main().querySelector('svg')?.innerHTML ?? '';
+    const atTask = glyphOf();
+    expect(main().querySelectorAll('svg')).toHaveLength(1);
+    await openMenu(more());
+    await act(async () => {
+      fireEvent.click(view.getByRole('menuitemradio', { name: /Bug/ }));
+      await Promise.resolve();
+    });
+    expect(glyphOf()).toBe(atTask);
+    expect(main().querySelectorAll('svg')).toHaveLength(1);
     view.unmount();
   });
 

@@ -81,7 +81,7 @@ export const NewView = ({
       return;
     }
     // A second press while the first is on its way is ignored (the cycle's), so the view is made once.
-    cycle.press(create);
+    cycle.press(create, onClose);
   };
 
   return (
@@ -209,7 +209,7 @@ export const NewView = ({
             <WorkButton height="primary" onClick={onClose}>
               {t('common.cancel')}
             </WorkButton>
-            <ActionButton type="submit" cycle={cycle} labels={createLabels(t)}>
+            <ActionButton type="submit" cycle={cycle} labels={createLabels(t)} afterDone={onClose}>
               {t('projects.views.create')}
             </ActionButton>
           </div>

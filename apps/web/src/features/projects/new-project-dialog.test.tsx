@@ -21,6 +21,7 @@ import { expectFocusOn } from '../../testing/focus';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { monthsAfter } from './new-project-dialog';
+import { settleHold } from './testing/settle-hold';
 import { person } from '../../testing/user';
 
 installDom();
@@ -360,6 +361,8 @@ describe('what the New project dialog is told and says', () => {
     await person().click(dialog.getByRole('button', { name: 'Create project' }));
     await settle();
     expect(asked[0]).toMatchObject({ name: 'Ofis', leadId: null });
+    // Created shows for its hold before the dialog goes.
+    await settleHold();
     expect(view.queryByRole('dialog', { name: 'New project' })).toBeNull();
   });
 });
@@ -375,6 +378,7 @@ describe('a project made', () => {
     await person().type(dialog.getByLabelText('Start'), '2026-12-01');
     await person().click(dialog.getByRole('button', { name: 'Create project' }));
     await settle();
+    await settleHold();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
     // The Projects toasts outlive a screen: an earlier test's may still be there, and this one is the newest.
     const toast = (await view.findAllByText('Created Ofis')).at(-1)?.parentElement;

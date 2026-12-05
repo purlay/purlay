@@ -22,6 +22,7 @@ import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
 import EditProjectDialog from './edit-project-dialog';
+import { settleHold } from './testing/settle-hold';
 
 installDom();
 
@@ -179,7 +180,8 @@ describe('Edit project', () => {
         leadId: ALICE.id,
       },
     ]);
-    // Saved, it closes, and the button that opened it has the focus again.
+    // Saved, it shows Saved for its hold, then closes, and the button that opened it has the focus again.
+    await settleHold();
     expect(view.queryByRole('dialog')).toBeNull();
     expectFocusOn(view.getByRole('button', { name: 'Edit' }));
   });
@@ -316,6 +318,7 @@ describe('its types and statuses', () => {
     expect(asked.statuses).toHaveLength(1);
     expect(asked.statuses[0]?.statuses[0]?.name).toBe('Gözden geçirme');
     expect(asked.project).toHaveLength(1);
+    await settleHold();
     expect(view.queryByRole('dialog', { name: 'Edit project' })).toBeNull();
   });
 

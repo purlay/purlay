@@ -1,7 +1,8 @@
 /**
  * A split primary (buttons v1 §7): its main part runs the default option, its chevron opens a menu of all of them, and choosing
- * one runs it and makes it the default (`remembered-choice.ts` keeps it per person and place). The main part's glyph turns into
- * the default's, its words stay, so its name is the same whatever the default; the default is said in its description.
+ * one runs it and makes it the default (`remembered-choice.ts` keeps it per person and place). The main part keeps its plus
+ * (spec D6: a kind's glyph in a blue button, a check-square, reads as "done") and its words, so its name is the same whatever
+ * the default; the default is said in its description and its tip, and drawn in the menu.
  *
  * One Tab stop (the brief of 2026-12-04): the two parts are a group, the Tab stop is the part last focused, and ArrowRight and
  * ArrowLeft move between them. ArrowDown, Enter or Space on the chevron, or Alt+ArrowDown on the main part, opens the menu; inside
@@ -10,8 +11,8 @@
  */
 import { useId, useRef, useState } from 'react';
 import { cn } from '../../../ui/cn';
+import { Tooltip } from '../../../ui/tooltip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { on } from './action-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 import { splitPartClasses } from './work-button';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './work-menu';
@@ -73,37 +74,37 @@ export const SplitActionButton = ({
       aria-label={label}
       className={cn('group isolate inline-flex shrink-0', className)}
     >
-      <button
-        ref={main}
-        type="button"
-        tabIndex={stop === 'main' ? 0 : -1}
-        aria-describedby={describedBy}
-        className={splitPartClasses('main')}
-        onFocus={() => {
-          setStop('main');
-        }}
-        onClick={() => {
-          if (current !== undefined) onRun(current.id);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowRight') {
-            event.preventDefault();
-            more.current?.focus();
-          } else if (event.key === 'ArrowDown' && event.altKey) {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
+      <Tooltip
+        look="slip"
+        side="bottom"
+        content={current === undefined ? label : describeDefault(current)}
       >
-        <span className="stacked-faces" aria-hidden="true">
-          {options.map((option) => (
-            <span key={option.id} data-face="" {...on(option.id === current?.id)}>
-              <WorkGlyph name={option.glyph} />
-            </span>
-          ))}
-        </span>
-        {label}
-      </button>
+        <button
+          ref={main}
+          type="button"
+          tabIndex={stop === 'main' ? 0 : -1}
+          aria-describedby={describedBy}
+          className={splitPartClasses('main')}
+          onFocus={() => {
+            setStop('main');
+          }}
+          onClick={() => {
+            if (current !== undefined) onRun(current.id);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              more.current?.focus();
+            } else if (event.key === 'ArrowDown' && event.altKey) {
+              event.preventDefault();
+              setOpen(true);
+            }
+          }}
+        >
+          <WorkGlyph name="plus" />
+          {label}
+        </button>
+      </Tooltip>
       <VisuallyHidden id={describedBy}>
         {current === undefined ? '' : describeDefault(current)}
       </VisuallyHidden>

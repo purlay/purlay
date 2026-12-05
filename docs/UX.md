@@ -1232,10 +1232,12 @@ clipped"; the one-pixel gap of polish v5.2 is gone). Inside the dark toast the l
   grace, then a turning ring and *Creating…* only if the answer is slow, held long enough not to flicker; then solid green
   *Created* for a moment, or *Try again* in the red tint, its reason said where the screen says it. While it works it is
   busy and not pressable, but still focusable; a second press asks nothing twice. Its name is always its words at rest, and
-  what happened is said in a polite line. It never changes width. Under reduced motion its words cross in the calm fade and
+  what happened is said in a polite line. It never changes width. In a dialog or form that ends on success the green holds
+  for a moment (600 ms, shorter under reduced motion) before it closes or the route changes, so *Created* is read; Escape and
+  Cancel still close at once. Under reduced motion its words cross in the calm fade and
   the ring stands still. A button that only opens something (New item, New project) only sinks as it is pressed.
-- **New item is a split** where a project offers two kinds or more: the main part opens the add row on the default kind, its
-  glyph the kind's, and the chevron's menu offers every kind with its digit. A choice becomes the default for that person in
+- **New item is a split** where a project offers two kinds or more: the main part keeps its plus and opens the add row on the
+  default kind, named in its tooltip and description, and the chevron's menu offers every kind with its digit. A choice becomes the default for that person in
   that project, kept in this browser; C and the palette follow it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
   button. The sidebar's New item is a plus.

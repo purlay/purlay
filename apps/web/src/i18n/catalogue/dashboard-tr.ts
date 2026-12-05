@@ -474,8 +474,9 @@ export const dashboardTr: Words = {
     'İş yükü için süre tahminleri, etkinlik akışı için her işin geçmişi gerekir.',
   'projects.dashboard.blocked.title': 'Engellenen işler',
   'projects.dashboard.blocked.summary': {
-    other: '{projects} projede {count} açık iş, açık bir işi bekliyor',
+    other: '{projects} {count} açık iş, açık bir işi bekliyor',
   },
+  'projects.dashboard.blocked.projects': { other: '{count} projede' },
   'projects.dashboard.blocked.byProject': 'Projeye göre',
   'projects.dashboard.blocked.dueFirst': 'Her projeden son tarihi en yakın olan',
   'projects.dashboard.blocked.late': { other: '{count} gün gecikti' },

@@ -543,9 +543,10 @@ export const dashboardEn = {
     'Workload needs time estimates. The activity feed needs a history of each item.',
   'projects.dashboard.blocked.title': 'Blocked work',
   'projects.dashboard.blocked.summary': {
-    one: '{count} open item waits on open work, in {projects} projects',
-    other: '{count} open items wait on open work, in {projects} projects',
+    one: '{count} open item waits on open work, in {projects}',
+    other: '{count} open items wait on open work, in {projects}',
   },
+  'projects.dashboard.blocked.projects': { one: '{count} project', other: '{count} projects' },
   'projects.dashboard.blocked.byProject': 'By project',
   'projects.dashboard.blocked.dueFirst': 'Due first, one per project',
   'projects.dashboard.blocked.late': { one: '{count} day late', other: '{count} days late' },

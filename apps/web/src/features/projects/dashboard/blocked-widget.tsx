@@ -65,7 +65,7 @@ export const BlockedWidget = (): React.JSX.Element => {
           : {
               sub: t('projects.dashboard.blocked.summary', {
                 count: total,
-                projects: format.number(blocked.length),
+                projects: t('projects.dashboard.blocked.projects', { count: blocked.length }),
               }),
             })}
       />

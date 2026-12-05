@@ -618,6 +618,14 @@ describe('integration: the override is the say of the project a blocked item is 
           ),
         ),
       ).toEqual({ status: 404, code: 'WORK_ITEM_NOT_FOUND' });
+      // Nor is a project of another workspace a place to move it to: refused as no project here, before whose say it is.
+      expect(
+        outcome(
+          await world.call('PATCH', itemPath(world, blocked.id), world.ali, {
+            projectId: theirs.id,
+          }),
+        ),
+      ).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
       await world.call(
         'PATCH',
         `/api/workspaces/${world.workspace}/projects/${world.izmir.id}`,

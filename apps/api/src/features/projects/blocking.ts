@@ -32,7 +32,10 @@ import { whoReachTheItem } from './followers';
 import type { Place } from './item-row';
 import type { ProjectsTx } from './schema';
 
-/** The permission to finish an item over an open blocker without leading its project, as the manifest declares it. */
+/**
+ * The permission to finish an item over an open blocker, or move it out of its project, without leading that project, as the
+ * manifest declares it.
+ */
 export const PROJECTS_OVERRIDE_BLOCK = 'projects.override-block';
 
 const OVERRIDE_REFUSAL =

@@ -553,6 +553,7 @@ export const dashboardEn = {
     one: 'Show every blocked task ({count})',
     other: 'Show every blocked task ({count})',
   },
+  'projects.dashboard.blocked.shown': 'Showing {shown} of {total}',
   'projects.dashboard.blocked.fewer': 'Show fewer',
   'projects.dashboard.blocked.dueFirst': 'Due first, one per project',
   'projects.dashboard.blocked.late': { one: '{count} day late', other: '{count} days late' },

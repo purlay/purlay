@@ -43,7 +43,7 @@ export interface ProjectsApi {
     workspaceId: string,
     query?: Pick<
       WorkItemQuery,
-      'project' | 'state' | 'before' | 'limit' | 'key' | 'blocked' | 'order'
+      'project' | 'state' | 'before' | 'after' | 'limit' | 'key' | 'blocked' | 'order'
     >,
     signal?: AbortSignal,
   ) => Promise<WorkItemPage>;

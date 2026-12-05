@@ -5,7 +5,7 @@
  * list: no endpoint lists every blocked item across projects, so the foot says how a project's own list is reached.
  */
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { itemKeyOf, type OverviewRow } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useProjectsApi } from '../projects-api';
@@ -19,22 +19,40 @@ import { WorkGlyph } from '../parts/work-glyph';
 import { narrowed, type DashRow } from './model';
 import { LocalError, Widget, WidgetHead, useDashboard } from './parts';
 
-/** The drill's one page: the workspace's blocked tasks due first (`GET /work-items?blocked=true&order=due`). */
+/** The drill's page: the workspace's blocked tasks due first (`GET /work-items?blocked=true&order=due`), one more on each ask. */
 const DRILL_PAGE = 100;
 
 /**
  * Every blocked task of the projects the dashboard shows, due first, each with what blocks it first: read when asked, from the
  * keyset list's `blocked=true` (one read, its `blocked` map naming the blockers), never per row.
  */
-const BlockedDrill = ({ shown }: { readonly shown: ReadonlySet<string> }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+const BlockedDrill = ({
+  shown,
+  total,
+}: {
+  readonly shown: ReadonlySet<string>;
+  /** How many blocked tasks the dashboard counts, which the list says it has not reached while pages remain. */
+  readonly total: number;
+}): React.JSX.Element => {
+  const { t, locale, format } = useI18n();
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const { rows, openItem, today } = useDashboard();
-  const page = useQuery({
+  const page = useInfiniteQuery({
     queryKey: [...keys.workItems(workspace.id), 'blocked-drill'],
-    queryFn: ({ signal }) =>
-      api.workItems(workspace.id, { blocked: true, order: 'due', limit: DRILL_PAGE }, signal),
+    queryFn: ({ pageParam, signal }) =>
+      api.workItems(
+        workspace.id,
+        {
+          blocked: true,
+          order: 'due',
+          limit: DRILL_PAGE,
+          ...(pageParam === undefined ? {} : { after: pageParam }),
+        },
+        signal,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const projects = useQuery({
     queryKey: [...keys.workItems(workspace.id), 'link-projects'],
@@ -49,57 +67,82 @@ const BlockedDrill = ({ shown }: { readonly shown: ReadonlySet<string> }): React
         ))}
       </div>
     );
-  const items = page.data.data.filter(
-    (item) => item.projectId !== null && shown.has(item.projectId),
-  );
+  const loaded = page.data.pages;
+  const blockers = Object.fromEntries(loaded.flatMap((each) => Object.entries(each.blocked ?? {})));
+  const items = loaded
+    .flatMap((each) => each.data)
+    .filter((item) => item.projectId !== null && shown.has(item.projectId));
   return (
-    <ul
-      aria-label={t('projects.dashboard.blocked.every')}
-      className="m-0 flex list-none flex-col p-0"
-    >
-      {items.map((item) => {
-        const projectKey = projects.data?.data.find((each) => each.id === item.projectId)?.key;
-        const blocker = page.data.blocked?.[item.id]?.first;
-        const late = item.dueOn !== null && item.dueOn < today;
-        return (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => {
-                if (item.projectId !== null) openItem(item.projectId, item.id);
-              }}
-              className="flex min-h-control w-full items-center gap-2-5 rounded-md px-1-5 text-left text-control hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
-            >
-              {projectKey === undefined || item.number === null ? null : (
-                <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                  {itemKeyOf(projectKey, item.number)}
-                </span>
-              )}
-              <span className="min-w-0 flex-1 truncate text-ink">{item.title}</span>
-              {blocker === undefined ? null : (
-                <span className="hidden min-w-0 max-w-tip items-center gap-1 truncate text-fine-loose text-pill-red-ink laptop:inline-flex">
-                  <WorkGlyph name="lock" size="xs" className="shrink-0" />
-                  <span className="truncate">
-                    {blocker.key === null ? blocker.title : `${blocker.key} ${blocker.title}`}
-                  </span>
-                </span>
-              )}
-              <span className="shrink-0 truncate text-fine-loose text-ink-secondary">
-                {rows.find((row) => row.row.projectId === item.projectId)?.row.name ?? ''}
-              </span>
-              <span
-                className={cn(
-                  'w-14 shrink-0 text-right text-fine-loose tabular-nums',
-                  late ? 'font-medium text-danger-text' : 'text-ink-secondary',
-                )}
+    <>
+      <ul
+        aria-label={t('projects.dashboard.blocked.every')}
+        className="m-0 flex list-none flex-col p-0"
+      >
+        {items.map((item) => {
+          const projectKey = projects.data?.data.find((each) => each.id === item.projectId)?.key;
+          const blocker = blockers[item.id]?.first;
+          const late = item.dueOn !== null && item.dueOn < today;
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (item.projectId !== null) openItem(item.projectId, item.id);
+                }}
+                className="flex min-h-control w-full items-center gap-2-5 rounded-md px-1-5 text-left text-control hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
               >
-                {item.dueOn === null ? '—' : shortDay(locale, item.dueOn)}
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+                {projectKey === undefined || item.number === null ? null : (
+                  <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                    {itemKeyOf(projectKey, item.number)}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 truncate text-ink">{item.title}</span>
+                {blocker === undefined ? null : (
+                  <span className="hidden min-w-0 max-w-tip items-center gap-1 truncate text-fine-loose text-pill-red-ink laptop:inline-flex">
+                    <WorkGlyph name="lock" size="xs" className="shrink-0" />
+                    <span className="truncate">
+                      {blocker.key === null ? blocker.title : `${blocker.key} ${blocker.title}`}
+                    </span>
+                  </span>
+                )}
+                <span className="shrink-0 truncate text-fine-loose text-ink-secondary">
+                  {rows.find((row) => row.row.projectId === item.projectId)?.row.name ?? ''}
+                </span>
+                <span
+                  className={cn(
+                    'w-14 shrink-0 text-right text-fine-loose tabular-nums',
+                    late ? 'font-medium text-danger-text' : 'text-ink-secondary',
+                  )}
+                >
+                  {item.dueOn === null ? '—' : shortDay(locale, item.dueOn)}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {page.hasNextPage ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="m-0 min-w-0 flex-1 text-fine-loose text-ink-tertiary">
+            {t('projects.dashboard.blocked.shown', {
+              shown: format.number(items.length),
+              total: format.number(total),
+            })}
+          </p>
+          <WorkButton
+            tier="ghost"
+            height="small"
+            className="max-phone:h-touch"
+            disabled={page.isFetchingNextPage}
+            onClick={() => {
+              void page.fetchNextPage();
+            }}
+          >
+            {t('projects.items.more')}
+          </WorkButton>
+        </div>
+      ) : null}
+    </>
   );
 };
 
@@ -260,7 +303,10 @@ export const BlockedWidget = (): React.JSX.Element => {
           </div>
           {every ? (
             <div className="mt-4">
-              <BlockedDrill shown={new Set(blocked.map((each) => each.row.projectId))} />
+              <BlockedDrill
+                shown={new Set(blocked.map((each) => each.row.projectId))}
+                total={total}
+              />
             </div>
           ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">

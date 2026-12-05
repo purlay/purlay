@@ -53,7 +53,14 @@ import {
   type ItemRow,
   type Place,
 } from './item-row';
-import { openDependantsOf, passBlockers, recordOverride, tellUnblocked } from './blocking';
+import {
+  openDependantsOf,
+  passBlockers,
+  passDependants,
+  passHeldBack,
+  recordOverride,
+  tellUnblocked,
+} from './blocking';
 import { requireNoCycle } from './links';
 import { lockItems, lockProjectForNumbers, lockWorkspace, type LockedItem } from './lock-order';
 import { nextItemNumber, placeAfter, placeOfNew } from './place';
@@ -464,6 +471,7 @@ export const updateWorkItem = async (
     input.override,
     before.id,
   );
+  await passDependants(transaction, context, permissions, before, place, before.id);
   const rank = await rankFor(transaction, before, place, input.after);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
@@ -679,6 +687,9 @@ export const deleteWorkItem = async (
       message: 'Only the one who made an item, or an owner or an admin, can delete it.',
     });
   }
+  const ids = branch.map((row) => row.id);
+  // Its links go with it: one that holds open work back is the say of who may remove it (D-378), whoever made the item.
+  await passHeldBack(transaction, context, permissions, ids);
   // Every item under it, at both levels, goes with it; a container's trail says how many even when none.
   const held = branch.filter((row) => row.id !== itemId).length;
   const container = await isContainerType(transaction, item.type_id);
@@ -689,7 +700,6 @@ export const deleteWorkItem = async (
       : await watchProject(transaction, clock, context.workspaceId, item.project_id);
   // The links its branch held go with it by their keys; the trail counts them. An item that holds no others, deleted on its own,
   // may have been the last open blocker of the items it blocks; a branch's delete tells nobody (design §6.21).
-  const ids = branch.map((row) => row.id);
   const links = await linksOfItems(transaction, ids);
   const dependants =
     held === 0

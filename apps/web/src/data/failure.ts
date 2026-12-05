@@ -250,6 +250,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'WAIT_GRAPH_TOO_LARGE':
     case 'LINKS_LIMIT':
     case 'BLOCKED_BY_OPEN_ITEM':
+    case 'BLOCKING_LEAD_REQUIRED':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':

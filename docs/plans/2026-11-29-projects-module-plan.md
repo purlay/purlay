@@ -1945,8 +1945,9 @@ afterwards. Mutations `projects-link-walk-skips-the-parent-edge`, `projects-link
 
 **Order:** After Task G2.2.
 
-**Files:** Modify `gate.ts` (after the gate, the blocker check without lock; `override: { reason }` for the lead or
-`projects.override-block`, writing a comment of kind `override_reason` and `work_item.block_overridden`; on a single item's
+**Files:** Modify `gate.ts` (after the gate, the blocker check without lock; `override: { reason }` for the lead of the project the item is in before the change, never
+the one a move takes it to, or `projects.override-block`, and a blocked open item moved out of its project only by that same
+caller (D-378, audit F1), writing a comment of kind `override_reason` and `work_item.block_overridden`; on a single item's
 finish or delete, the items unblocked are told `work_item_unblocked`, recipients filtered by `membershipReachesModule`; a
 project's or a branch's delete tells nobody), `comments.ts` (an override reason is neither edited nor deleted alone, nor
 counted), `list.ts` (`blocked` and the first blocker on the keyset rows; the snapshot's links are G2.4), `module.ts` (permission `projects.override-block`, notice kind
@@ -1954,7 +1955,8 @@ counted), `list.ts` (`blocked` and the first blocker on the keyset rows; the sna
 `notice-words.ts`. Test: `http/blocking.integration.test.ts`.
 
 **Tests first:** finishing B while A is open → `409 BLOCKED_BY_OPEN_ITEM` naming A, with *Won't do* the same; a member's
-override → `403` naming who may; the lead's → `200`, a reason comment that cannot be edited (`403`) or deleted alone, the trail
+override → `403` naming who may; the lead of the project a move would land it in → `403` for the move and finish in one change and for the move alone, the
+lead of the project it is in, an owner or an admin → `200` for both in one; the lead's → `200`, a reason comment that cannot be edited (`403`) or deleted alone, the trail
 entry with blocker ids and comment id; an admin's with no lead → `200`; on an item with 1 000 comments the override still
 works; finishing A tells B's assignee and followers once, a guest without `projects` nobody; deleting A tells them too and the
 trail counts `links`; deleting A's project tells nobody; a stage blocked by another stage cannot close; the gate's refusal

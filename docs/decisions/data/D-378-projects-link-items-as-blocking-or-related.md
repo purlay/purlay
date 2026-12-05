@@ -27,10 +27,19 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
   PROJECT_ARCHIVED`, before the body is read). A link it already holds stays, still blocks, and is named "archived".
 - **A blocked item cannot finish.** After the gate (§6.11), a change that finishes an open item while one of its blockers is
   open is `409 BLOCKED_BY_OPEN_ITEM` with the first three blockers by due day, their count, and whether the caller may finish it
-  anyway. The lead of the project it ends in, or whoever holds `projects.override-block` (owner, admin), finishes it with
+  anyway. The lead of the project it is in, or whoever holds `projects.override-block` (owner, admin), finishes it with
   `override: { reason }`: the reason is an `override_reason` comment, not counted and never edited or deleted alone, and the
   trail records `work_item.block_overridden` with the blockers and the comment by id. The check takes no lock on the blockers.
   `override` on a change that finishes nothing blocked is ignored.
+- **The say is where the item is (amended 2026-12-05 for audit F1, at the owner's word: least privilege, decided on the
+  server).** The first text gave it to the lead of the project the item *ends in*, so the lead of project X could finish a
+  blocked item of project Y over Y's lead, by moving and finishing it in one change, or moving it first. Authority now comes
+  from where the item is when the change is asked: the override is weighed against the project the item is in before the
+  change (an item in no project: owner and admin only), and the `409`'s `mayOverride` says the same. A change that moves an
+  open item with an open blocker out of its project, into another or into none, is `403 FORBIDDEN` but for that same caller;
+  once moved by them, the say is the new project's. One change that moves and finishes is so never worth more than its two
+  steps. Unblocked and done items move as before; a container's move still also needs the gates of both projects (§6.6). No
+  migration; the order of locks is unchanged.
 - **Unblocked.** A finish, or the delete of an item that holds no others, that leaves an item blocked by nothing open tells its
   assignee and followers but the actor (`work_item_unblocked`), filtered by whether they still reach projects; a branch's or a
   project's delete tells nobody.

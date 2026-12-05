@@ -35,7 +35,7 @@ have it.
 
 - **Projects** — a project's views can be saved: a view type with its filters, grouping, sort and hidden fields under a name, personal by default and shared with the project by choice, in the lead's order, with a default of a person's own and of the project's; the API comes first, the view bar next (D-377)
 
-- **Projects** — items can block each other or be related, across projects: an item cannot be finished while what blocks it is open, unless its project's lead gives a reason, and a link that would make items wait on each other in a circle is refused with the circle named; the API comes first, the screens next (D-378)
+- **Projects** — items can block each other or be related, across projects: an item cannot be finished while what blocks it is open, unless the lead of the project it is in gives a reason (moving it to another project first does not change whose say it is), and a link that would make items wait on each other in a circle is refused with the circle named; the API comes first, the screens next (D-378)
 
 ### Changed
 

@@ -373,6 +373,265 @@ describe('integration: a blocked item cannot finish (plan G2)', () => {
   });
 });
 
+describe('integration: the override is the say of the project a blocked item is in, not of one it is moved to (D-378)', () => {
+  const OVERRIDE = { override: { reason: 'Karar verildi' } };
+
+  /** Kars, led by Ali: the project a blocked item of İzmir (led by Lea) would be moved to. */
+  const kars = async (world: World): Promise<ProjectDetail> =>
+    (
+      await world.call('POST', `/api/workspaces/${world.workspace}/projects`, world.oz, {
+        templateId: 'simple-list',
+        name: 'Kars',
+        leadId: world.ali.userId,
+      })
+    ).body as ProjectDetail;
+
+  const aBlockedItem = async (
+    world: World,
+    project?: ProjectDetail,
+  ): Promise<{ blocker: WorkItem; blocked: WorkItem }> => {
+    const blocker = await anItem(world, 'Engel', { project: world.igdir });
+    const blocked = await anItem(world, 'Bekleyen', project === undefined ? {} : { project });
+    await blocks(world, blocker, blocked);
+    return { blocker, blocked };
+  };
+
+  const placeOf = async (
+    world: World,
+    item: WorkItem,
+  ): Promise<{ projectId: string | null; state: string }> => {
+    const read = (await world.call('GET', itemPath(world, item.id), world.mel)).body as WorkItem;
+    return { projectId: read.projectId, state: read.state };
+  };
+
+  test('the lead of the project it would land in neither moves and finishes it in one change nor in two', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const landing = await kars(world);
+      const { blocked } = await aBlockedItem(world, world.izmir);
+      const moveAndFinish = { projectId: landing.id, state: 'done' };
+      // Asked without a reason, the refusal says Ali may not: the say is İzmir's, where the item is.
+      const asked = await world.call(
+        'PATCH',
+        itemPath(world, blocked.id),
+        world.ali,
+        moveAndFinish,
+      );
+      expect(outcome(asked)).toEqual({ status: 409, code: 'BLOCKED_BY_OPEN_ITEM' });
+      expect(detailsOf(asked)).toMatchObject({ mayOverride: false });
+      expect(
+        outcome(
+          await world.call('PATCH', itemPath(world, blocked.id), world.ali, {
+            ...moveAndFinish,
+            ...OVERRIDE,
+          }),
+        ),
+      ).toEqual({ status: 403, code: 'FORBIDDEN' });
+      // Nor in two steps: the move out of İzmir is İzmir's lead's to make while something blocks it.
+      const moved = await world.call('PATCH', itemPath(world, blocked.id), world.ali, {
+        projectId: landing.id,
+      });
+      expect(outcome(moved)).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect((moved.body as { error: { message: string } }).error.message).toContain('lead');
+      expect(
+        outcome(
+          await world.call('PATCH', itemPath(world, blocked.id), world.mel, {
+            projectId: landing.id,
+          }),
+        ),
+      ).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect(await placeOf(world, blocked)).toEqual({ projectId: world.izmir.id, state: 'open' });
+      const trail = await db
+        .selectFrom('audit_log')
+        .select('action')
+        .where('workspace_id', '=', world.workspace)
+        .where('target_id', '=', blocked.id)
+        .where('action', 'in', ['work_item.moved', 'work_item.block_overridden'])
+        .execute();
+      expect(trail).toEqual([]);
+    });
+  });
+
+  test('the lead of the project it is in, an owner or an admin moves it and finishes it in one change', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const landing = await kars(world);
+      const admin = await aSignedInUser(db, nextClock(), 'ada');
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: world.workspace, user_id: admin.userId, role: 'admin' })
+        .execute();
+      for (const who of [world.lea, world.oz, admin]) {
+        const { blocked } = await aBlockedItem(world, world.izmir);
+        const asked = await world.call('PATCH', itemPath(world, blocked.id), who, {
+          projectId: landing.id,
+          state: 'done',
+        });
+        expect(detailsOf(asked)).toMatchObject({ mayOverride: true });
+        const done = await world.call('PATCH', itemPath(world, blocked.id), who, {
+          projectId: landing.id,
+          state: 'done',
+          ...OVERRIDE,
+        });
+        expect(done.status).toBe(200);
+        expect(await placeOf(world, blocked)).toEqual({ projectId: landing.id, state: 'done' });
+      }
+    });
+  });
+
+  test('once its own lead moved it, the say is the new project’s: its lead finishes it, the old one no longer may', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const landing = await kars(world);
+      const { blocked } = await aBlockedItem(world, world.izmir);
+      const moved = await world.call('PATCH', itemPath(world, blocked.id), world.lea, {
+        projectId: landing.id,
+      });
+      expect(moved.status).toBe(200);
+      expect(outcome(await finish(world, blocked, world.lea, OVERRIDE))).toEqual({
+        status: 403,
+        code: 'FORBIDDEN',
+      });
+      expect((await finish(world, blocked, world.ali, OVERRIDE)).status).toBe(200);
+    });
+  });
+
+  test('an item blocked by nothing open, or already done, moves for any member as before', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const landing = await kars(world);
+      const free = await anItem(world, 'Serbest', { project: world.izmir });
+      expect(
+        (await world.call('PATCH', itemPath(world, free.id), world.mel, { projectId: landing.id }))
+          .status,
+      ).toBe(200);
+      const { blocker, blocked } = await aBlockedItem(world, world.izmir);
+      expect((await finish(world, blocked, world.lea, OVERRIDE)).status).toBe(200);
+      expect(
+        (
+          await world.call('PATCH', itemPath(world, blocked.id), world.mel, {
+            projectId: landing.id,
+          })
+        ).status,
+      ).toBe(200);
+      // A blocker that is done blocks nothing: the item it held moves for any member.
+      const waiting = await anItem(world, 'Sonra', { project: world.izmir });
+      await blocks(world, blocker, waiting);
+      await finish(world, blocker, world.mel);
+      expect(
+        (
+          await world.call('PATCH', itemPath(world, waiting.id), world.mel, {
+            projectId: landing.id,
+          })
+        ).status,
+      ).toBe(200);
+    });
+  });
+
+  test('a blocked item in no project is moved into one, or out of its own to none, only by who may finish it where it is', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const landing = await kars(world);
+      const { blocked: loose } = await aBlockedItem(world);
+      for (const who of [world.mel, world.ali])
+        expect(
+          outcome(
+            await world.call('PATCH', itemPath(world, loose.id), who, { projectId: landing.id }),
+          ),
+        ).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect(
+        (await world.call('PATCH', itemPath(world, loose.id), world.oz, { projectId: landing.id }))
+          .status,
+      ).toBe(200);
+      const { blocked } = await aBlockedItem(world, world.izmir);
+      expect(
+        outcome(
+          await world.call('PATCH', itemPath(world, blocked.id), world.mel, { projectId: null }),
+        ),
+      ).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect(
+        (await world.call('PATCH', itemPath(world, blocked.id), world.lea, { projectId: null }))
+          .status,
+      ).toBe(200);
+    });
+  });
+
+  test('a guest is 403, a stranger 404, and an item of an archived project 409 before any of it', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const landing = await kars(world);
+      const { blocked } = await aBlockedItem(world, world.izmir);
+      const moveAndFinish = { projectId: landing.id, state: 'done', ...OVERRIDE };
+      // A guest let into projects reads the item and changes none of it.
+      const guest = await aSignedInUser(db, nextClock(), 'gus');
+      await db
+        .insertInto('workspace_members')
+        .values({
+          workspace_id: world.workspace,
+          user_id: guest.userId,
+          role: 'member',
+          access_kind: 'guest',
+          guest_since: new Date(0),
+          guest_expires_at: null,
+          guest_modules: ['projects'],
+        })
+        .execute();
+      expect(
+        outcome(await world.call('PATCH', itemPath(world, blocked.id), guest, moveAndFinish)),
+      ).toEqual({ status: 403, code: 'FORBIDDEN' });
+      // The lead of a project in another workspace reaches neither this workspace nor its item.
+      const stranger = await aSignedInUser(db, nextClock(), 'zed');
+      const { id: elsewhere } = await db
+        .insertInto('workspaces')
+        .values({ name: 'Başka', slug: aUniqueSlug('bk') })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: elsewhere, user_id: stranger.userId, role: 'owner' })
+        .execute();
+      const theirs = (
+        await world.call('POST', `/api/workspaces/${elsewhere}/projects`, stranger, {
+          templateId: 'simple-list',
+          name: 'Van',
+          leadId: stranger.userId,
+        })
+      ).body as ProjectDetail;
+      expect(
+        outcome(
+          await world.call('PATCH', itemPath(world, blocked.id), stranger, {
+            ...moveAndFinish,
+            projectId: theirs.id,
+          }),
+        ),
+      ).toEqual({ status: 404, code: 'WORKSPACE_NOT_FOUND' });
+      expect(
+        outcome(
+          await world.call(
+            'PATCH',
+            `/api/workspaces/${elsewhere}/work-items/${blocked.id}`,
+            stranger,
+            {
+              ...moveAndFinish,
+              projectId: theirs.id,
+            },
+          ),
+        ),
+      ).toEqual({ status: 404, code: 'WORK_ITEM_NOT_FOUND' });
+      await world.call(
+        'PATCH',
+        `/api/workspaces/${world.workspace}/projects/${world.izmir.id}`,
+        world.oz,
+        { archived: true },
+      );
+      expect(
+        outcome(await world.call('PATCH', itemPath(world, blocked.id), world.lea, moveAndFinish)),
+      ).toEqual({ status: 409, code: 'PROJECT_ARCHIVED' });
+      expect(await placeOf(world, blocked)).toEqual({ projectId: world.izmir.id, state: 'open' });
+    });
+  });
+});
+
 describe('integration: who is told an item is no longer blocked (plan G2, design §6.21)', () => {
   test('finishing the last open blocker tells the dependant’s assignee and followers once, never the actor or one who no longer reaches projects', async () => {
     await withRollback(async (db) => {

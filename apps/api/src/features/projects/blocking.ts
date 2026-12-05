@@ -1,8 +1,12 @@
 /**
  * An item cannot finish while something that blocks it is open (plan G2, design §6.12), but by its project's lead's recorded
  * word: a finishing change of a blocked item is `409 BLOCKED_BY_OPEN_ITEM` naming its open blockers, unless it carries
- * `override: { reason }` from the lead of the project it ends in or whoever holds `projects.override-block`; then the reason is
+ * `override: { reason }` from the lead of the project it is in or whoever holds `projects.override-block`; then the reason is
  * posted on the item as a comment of kind `override_reason` and the trail records the blockers and the comment. The link stays.
+ *
+ * **The say is where the item is** (D-378): the project it is in when the change is asked, never one the same change moves it
+ * to, and a blocked item leaves its project only by who has that say there. Otherwise the lead of any project could take a
+ * blocked item in, in one change or two, and finish it over the lead whose work it waits in.
  *
  * **No lock on the blockers.** A blocker reopened after its dependant was finished is allowed (the work was done when it was
  * done), so a blocker reopening at the same moment is the same history in another order; the gate of §6.11 needs its lock
@@ -33,6 +37,9 @@ export const PROJECTS_OVERRIDE_BLOCK = 'projects.override-block';
 
 const OVERRIDE_REFUSAL =
   'Only the project’s lead, or an owner or an admin, can finish this while something blocks it.';
+
+const MOVE_REFUSAL =
+  'Only the lead of the project it is in, or an owner or an admin, can move this while something blocks it.';
 
 /** An open blocker, as a refusal names it. */
 interface OpenBlocker {
@@ -93,8 +100,9 @@ export interface Override {
 
 /**
  * The blocker check of an item's change, after its gate (§6.11): a change that finishes an open item with an open blocker is
- * refused, or let through by an override the caller may give. Any other change, and a finish with nothing open blocking it,
- * passes with nothing to record, whatever `override` says.
+ * refused, or let through by an override the caller may give where the item is (`before`); one that moves such an item out of
+ * its project is the same caller's to make, so a move never hands the say to the project it lands in. Any other change, and a
+ * finish or a move with nothing open blocking it, passes with nothing to record, whatever `override` says.
  */
 export const passBlockers = async (
   transaction: ProjectsTx,
@@ -105,10 +113,16 @@ export const passBlockers = async (
   override: UpdateWorkItemRequest['override'],
   itemId: string,
 ): Promise<Override | null> => {
-  if (before.state !== 'open' || after.state !== 'done') return null;
+  if (before.state !== 'open') return null;
+  const finishes = after.state === 'done';
+  if (!finishes && after.project_id === before.project_id) return null;
   const blockers = await openBlockersOf(transaction, itemId);
   if (blockers.length === 0) return null;
-  const allowed = await mayOverride(transaction, context, permissions, after.project_id);
+  const allowed = await mayOverride(transaction, context, permissions, before.project_id);
+  if (!finishes) {
+    if (!allowed) throw new AppError({ code: 'FORBIDDEN', message: MOVE_REFUSAL });
+    return null;
+  }
   if (override === undefined)
     throw new AppError({
       code: 'BLOCKED_BY_OPEN_ITEM',

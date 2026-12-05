@@ -566,7 +566,8 @@ const WorkScreen = ({
         return next;
       });
       if (words === null) return;
-      setSaid(more === undefined ? words : `${words} ${more}`);
+      // A refusal is said by its error toast, which the List and the Board raise from this note: said here too, it was heard twice.
+      if (!refused) setSaid(more === undefined ? words : `${words} ${more}`);
       timers.current.set(
         itemId,
         setTimeout(() => {

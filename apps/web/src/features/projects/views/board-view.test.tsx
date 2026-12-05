@@ -308,6 +308,40 @@ describe('the board', () => {
     expect(view.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
+  test('a card moved from the keys and refused takes the focus back, once it is drawn again where it was', async () => {
+    const { view, ends } = await draw();
+    act(() => {
+      card(view, 'IZM-14').focus();
+    });
+    await person().keyboard('3');
+    // Drawn anew in Done and back, the card's element went: the focus was left on the page.
+    act(() => {
+      card(view, 'IZM-14').blur();
+    });
+    expect(document.activeElement === document.body).toBe(true);
+    act(() => {
+      ends[0]?.('refused');
+    });
+    await settle();
+    expect(document.activeElement === card(view, 'IZM-14')).toBe(true);
+  });
+
+  test('a refused move leaves the focus where the person took it meanwhile', async () => {
+    const { view, ends } = await draw();
+    act(() => {
+      card(view, 'IZM-14').focus();
+    });
+    await person().keyboard('3');
+    await person().keyboard('{ArrowDown}');
+    const elsewhere = document.activeElement;
+    expect(elsewhere === card(view, 'IZM-14')).toBe(false);
+    act(() => {
+      ends[0]?.('refused');
+    });
+    await settle();
+    expect(document.activeElement === elsewhere).toBe(true);
+  });
+
   test('a refused move says why, once, as the card goes back', async () => {
     const { view } = await draw({
       movingBack: new Set([id(19)]),

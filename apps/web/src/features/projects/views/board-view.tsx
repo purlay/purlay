@@ -631,8 +631,27 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     remember(item.id, box);
     setSettling(item.id);
     moveStatus(item, to, (end) => {
-      // Refused: the card is back where it was, and a later render must not take the focus to it.
-      if (end !== 'accepted' && following.current?.itemId === item.id) following.current = null;
+      const fromKeys = keyed.current === item.id;
+      if (fromKeys) keyed.current = null;
+      if (end === 'accepted') return;
+      // Refused: the card is back where it was. One moved from the keys, whose focus went with it and has not gone elsewhere
+      // since, takes it back there, so the keys carry on from it (a card drawn anew leaves the focus on the page); any other
+      // keeps the focus where the person has it.
+      const active = document.activeElement;
+      const lost =
+        active === null ||
+        active === document.body ||
+        (cards.current.get(item.id)?.contains(active) ?? false);
+      if (!(fromKeys && lost)) {
+        if (following.current?.itemId === item.id) following.current = null;
+        return;
+      }
+      // Already drawn back where it was: focused now; else by the render that draws it there.
+      const now = latestWork.current.items.find((each) => each.id === item.id);
+      if (now?.statusId === item.statusId && cards.current.get(item.id)?.isConnected === true) {
+        following.current = null;
+        actions.focusItem.current?.(item.id);
+      } else following.current = { itemId: item.id, statusId: item.statusId };
     });
   };
 
@@ -680,6 +699,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // A card moved from the keyboard is drawn anew in its new column: the focus follows it there, so the keys carry on from it.
   // Held until a render draws it in that column: one drawn before the move reaches the board must not spend it.
   const following = useRef<{ readonly itemId: string; readonly statusId: string } | null>(null);
+  /** The card last moved from the keys, until its move is answered: a refusal takes the focus back with it. */
+  const keyed = useRef<string | null>(null);
   useLayoutEffect(() => {
     const moved = following.current;
     if (moved === null) return;
@@ -760,6 +781,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       if (to.id === item.statusId) return;
       event.preventDefault();
       following.current = { itemId: item.id, statusId: to.id };
+      keyed.current = item.id;
       move(item, to);
     }
   };

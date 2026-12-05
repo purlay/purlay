@@ -27,6 +27,7 @@ import {
   WORK_ITEM_DEPTH_MAX,
   ESTIMATE_MAX_MINUTES,
   WORK_ITEMS_PER_WORKSPACE_MAX,
+  WORK_ITEM_LINKS_PER_ITEM_MAX,
   PROJECT_SHAPE_NAME_MAX,
   PROJECTS_FACTS,
   PROJECTS_ITEM_STATUS_CHANGED,
@@ -323,6 +324,32 @@ describe('a project on the wire', () => {
     expect(Value.Check(TemplateDefinition, { ...definition, version: 3 })).toBe(false);
   });
 
+  test('version 2 may link two of its items, blocking or related, by their keys (design §6.2)', () => {
+    const linked = {
+      version: 2,
+      types: [{ key: 'stage', name: 'Aşama', glyph: 'stage', contains: true }],
+      statuses: [{ key: 'done', name: 'Bitti', category: 'done' }],
+      items: [
+        { key: 'plan', typeKey: 'stage', title: 'Plan' },
+        { key: 'trial', typeKey: 'stage', title: 'Deneme' },
+      ],
+      links: [{ kind: 'blocks', fromKey: 'plan', toKey: 'trial' }],
+    };
+    expect(Value.Check(TemplateDefinition, linked)).toBe(true);
+    expect(
+      Value.Check(TemplateDefinition, {
+        ...linked,
+        links: [{ kind: 'relates', fromKey: 'plan', toKey: 'trial' }],
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(TemplateDefinition, {
+        ...linked,
+        links: [{ kind: 'blocked_by', fromKey: 'plan', toKey: 'trial' }],
+      }),
+    ).toBe(false);
+  });
+
   test('version 2 adds a start offset and an estimate, and is read beside version 1 (D-366)', () => {
     const second = {
       version: 2,
@@ -517,6 +544,53 @@ describe('what is wrong with a template, each problem by its name (D-366)', () =
         'start-after-due',
         shape([{ key: 'x', typeKey: 'task', startOffsetDays: 15, dueOffsetDays: 14 }]),
       ],
+      ['unknown-key', shape(fine, { links: [{ kind: 'blocks', fromKey: 'plan', toKey: 'x' }] })],
+      ['link', shape(fine, { links: [{ kind: 'relates', fromKey: 'brief', toKey: 'brief' }] })],
+      [
+        'link',
+        shape([...fine, { key: 'trial', typeKey: 'stage' }], {
+          links: [
+            { kind: 'blocks', fromKey: 'plan', toKey: 'trial' },
+            { kind: 'relates', fromKey: 'trial', toKey: 'plan' },
+          ],
+        }),
+      ],
+      // A blocking link between an item and an item under it waits on itself: a parent waits for its children.
+      ['link', shape(fine, { links: [{ kind: 'blocks', fromKey: 'page', toKey: 'plan' }] })],
+      ['link', shape(fine, { links: [{ kind: 'blocks', fromKey: 'plan', toKey: 'page' }] })],
+      // Trial blocks Brief, which Plan waits for, and Plan blocks Test, which Trial waits for: a circle through two parents.
+      [
+        'link',
+        shape(
+          [
+            ...fine,
+            { key: 'trial', typeKey: 'stage' },
+            { key: 'test', typeKey: 'task', parentKey: 'trial' },
+          ],
+          {
+            links: [
+              { kind: 'blocks', fromKey: 'trial', toKey: 'brief' },
+              { kind: 'blocks', fromKey: 'plan', toKey: 'test' },
+            ],
+          },
+        ),
+      ],
+      [
+        'link',
+        shape(
+          [
+            { key: 'hub', typeKey: 'task' },
+            ...many(WORK_ITEM_LINKS_PER_ITEM_MAX + 1, 'n').map((n) => ({ ...n, typeKey: 'task' })),
+          ],
+          {
+            links: many(WORK_ITEM_LINKS_PER_ITEM_MAX + 1, 'n').map((n) => ({
+              kind: 'relates' as const,
+              fromKey: 'hub',
+              toKey: n.key,
+            })),
+          },
+        ),
+      ],
       // A loop of parents is never a tree: it is deeper than any level.
       [
         'too-deep',
@@ -532,6 +606,27 @@ describe('what is wrong with a template, each problem by its name (D-366)', () =
         found: [problem],
       });
     }
+  });
+
+  test('a chain of blocking links and a related pair under one stage is nothing wrong', () => {
+    expect(
+      templateDefinitionProblems(
+        shape(
+          [
+            ...fine,
+            { key: 'trial', typeKey: 'stage' },
+            { key: 'test', typeKey: 'task', parentKey: 'trial' },
+          ],
+          {
+            links: [
+              { kind: 'blocks', fromKey: 'plan', toKey: 'trial' },
+              { kind: 'blocks', fromKey: 'page', toKey: 'test' },
+              { kind: 'relates', fromKey: 'brief', toKey: 'page' },
+            ],
+          },
+        ),
+      ),
+    ).toEqual([]);
   });
 
   test('a definition past its octets is named, counted as UTF-8', () => {

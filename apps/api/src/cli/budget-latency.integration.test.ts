@@ -28,13 +28,15 @@ describe('integration: measuring the latency budget', () => {
     }
   }, 120_000);
 
-  test('times projects’ list through its route while chat’s senders are answered, each request of it', async () => {
+  test('times projects’ list and a link’s write at the caps through their routes while chat’s senders are answered, each request of them', async () => {
     const { samples, busy } = await measureUnder('projects', 5, ['chat']);
     expect(samples['list']).toHaveLength(5);
     for (const value of samples['list'] ?? []) {
       expect(value).toBeGreaterThan(0);
       expect(value).toBeLessThan(5_000);
     }
+    // A link's write at the caps, each one timed (design §6.23).
+    expect(samples['linkWrite']).toHaveLength(5);
     expect(busy.chat?.answered).toBeGreaterThan(0);
-  }, 120_000);
+  }, 180_000);
 });

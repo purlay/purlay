@@ -196,6 +196,13 @@ const STAGED_DELIVERY: ShippedTemplate = {
         dueOffsetDays: STAGE_DUE[4],
       },
     ].map((stage) => ({ ...stage, typeKey: 'stage' })),
+    // Each stage waits on the one before it (plan G2): it cannot finish while that one is open, but by the lead's word.
+    links: [
+      { kind: 'blocks', fromKey: 'plan', toKey: 'prepare' },
+      { kind: 'blocks', fromKey: 'prepare', toKey: 'trial' },
+      { kind: 'blocks', fromKey: 'trial', toKey: 'approval' },
+      { kind: 'blocks', fromKey: 'approval', toKey: 'handover' },
+    ],
   },
 };
 

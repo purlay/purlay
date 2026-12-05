@@ -22,6 +22,8 @@ import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
+import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { dashboardOf } from '../dashboard';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -297,6 +299,39 @@ describe('integration: what is blocked, as the reads say it (plan G2)', () => {
         count: 0,
         first: null,
       });
+    });
+  });
+
+  test('the dashboard counts the blocked in the database: the rows it reads do not grow with the blocked tasks (audit F7)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const blocker = await anItem(world, 'Tedarikçi onayı', world.igdir);
+      const tasks: WorkItem[] = [];
+      for (let made = 0; made < 30; made += 1)
+        tasks.push(await anItem(world, `Görev ${String(made)}`, world.izmir));
+      const context = await requireWorkspaceMembership(db, world.oz.userId, world.workspace);
+      /** The dashboard's answer and how many rows its statements brought back from the database. */
+      const read = async (): Promise<{ rows: number; blocked: unknown }> => {
+        let rows = 0;
+        const counted = db.withPlugin({
+          transformQuery: (args) => args.node,
+          transformResult: (args) => {
+            rows += args.result.rows.length;
+            return Promise.resolve(args.result);
+          },
+        });
+        const answer = await dashboardOf(counted, context, '2026-09-09', 'Europe/Istanbul');
+        return {
+          rows,
+          blocked: answer.projects.find((one) => one.projectId === world.izmir.id)?.blocked?.count,
+        };
+      };
+      for (const task of tasks.slice(0, 1)) await blocks(world, blocker, task);
+      const one = await read();
+      for (const task of tasks.slice(1)) await blocks(world, blocker, task);
+      const all = await read();
+      expect([one.blocked, all.blocked]).toEqual([1, 30]);
+      expect(all.rows).toBe(one.rows);
     });
   });
 

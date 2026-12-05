@@ -219,3 +219,41 @@ export const aProjectWorld = async (
     items: itemsOf(shape),
   };
 };
+
+/**
+ * A layered, diamond-shaped wait graph over `worlds` (design §6.23's link-write line): each world one layer, in the order given;
+ * every item of a layer blocks two or three items of the next, and every item of the next is blocked by two or three of the one
+ * before, so paths fork and meet again. Only forward between layers, never within one, so the graph has no cycle whatever the
+ * parents. Exactly `links` rows, in one statement; each item's own links stay far under `WORK_ITEM_LINKS_PER_ITEM_MAX`.
+ */
+export const aLinkGraph = async (
+  executor: Executor,
+  worlds: readonly ProjectWorld[],
+  links: number,
+): Promise<void> => {
+  const [first] = worlds;
+  if (first === undefined || worlds.length < 2) throw new Error('a graph needs two layers');
+  const perLayer = first.items;
+  if (worlds.some((world) => world.items !== perLayer || world.workspaceId !== first.workspaceId))
+    throw new Error('the layers are worlds of one shape in one workspace');
+  const fanOut = Math.ceil(links / ((worlds.length - 1) * perLayer));
+  const projects = worlds.map((world) => world.projectId);
+  // The k-th item of a layer blocks the next layer's (7k + 1237j) mod n for each j: 7 is prime to n's twos and fives, so each j
+  // is a bijection and two js give every item two blockers. Rows are taken j by j, spread over every layer.
+  await sql`
+    with placed as (
+      select id, array_position(${projects}::uuid[], project_id) - 1 as layer,
+             row_number() over (partition by project_id order by number) - 1 as at
+      from work_items where project_id = any(${projects}::uuid[])
+    ), edges as (
+      select source.id as source_id, target.id as target_id, j, source.at, source.layer
+      from placed as source
+      cross join generate_series(0, ${sql.lit(fanOut - 1)}) as j
+      join placed as target
+        on target.layer = source.layer + 1
+       and target.at = (source.at * 7 + j * 1237) % ${sql.lit(perLayer)}
+    )
+    insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
+    select gen_random_uuid(), ${first.workspaceId}, 'blocks', source_id, target_id, ${first.ownerId}
+    from edges order by j, at, layer limit ${sql.lit(links)}`.execute(executor);
+};

@@ -684,22 +684,20 @@ const timeSends = async (scene: Scene): Promise<(count: number) => Promise<Timed
  * tasks under each, twelve sub-tasks under each task, a fifth of them done. The shape of the tests' large world
  * (`testing/projects-volume.ts`), which this harness, as production code, does not import (D-47).
  */
-const aProjectAtTheCap = async (scene: Scene): Promise<string> => {
+const aProjectAtTheCap = async (scene: Scene, workspaceId: string): Promise<string> => {
   const db = scene.clone.db;
   const projectId = crypto.randomUUID();
   const [stageType, taskType, open, done] = [1, 2, 3, 4].map(() => crypto.randomUUID());
   // Its items numbered 1 to 5 000 below, its key one no other project of the scene's holds.
   await sql`insert into projects (id, workspace_id, name, key, last_item_number, created_by)
-            values (${projectId}, ${scene.workspaceId}, 'At the cap', ${`C${projectId.slice(-9).toUpperCase()}`}, 5000,
+            values (${projectId}, ${workspaceId}, 'At the cap', ${`C${projectId.slice(-9).toUpperCase()}`}, 5000,
                     ${scene.sender.id})`.execute(db);
   await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains) values
-            (${stageType}, ${scene.workspaceId}, ${projectId}, 'Stage', 0, 'stage', true),
-            (${taskType}, ${scene.workspaceId}, ${projectId}, 'Task', 1, 'task', false)`.execute(
-    db,
-  );
+            (${stageType}, ${workspaceId}, ${projectId}, 'Stage', 0, 'stage', true),
+            (${taskType}, ${workspaceId}, ${projectId}, 'Task', 1, 'task', false)`.execute(db);
   await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category) values
-            (${open}, ${scene.workspaceId}, ${projectId}, 'To do', 0, 'open'),
-            (${done}, ${scene.workspaceId}, ${projectId}, 'Done', 1, 'done')`.execute(db);
+            (${open}, ${workspaceId}, ${projectId}, 'To do', 0, 'open'),
+            (${done}, ${workspaceId}, ${projectId}, 'Done', 1, 'done')`.execute(db);
   const prefix = projectId.slice(0, 24);
   await sql`
     with rows as (
@@ -712,7 +710,7 @@ const aProjectAtTheCap = async (scene: Scene): Promise<string> => {
     )
     insert into work_items (id, workspace_id, title, state, created_by, project_id, type_id, status_id, parent_id,
                             depth, parent_depth, due_on, completed_at, number, rank)
-    select (${prefix} || lpad(to_hex(n), 12, '0'))::uuid, ${scene.workspaceId}, 'Item ' || n,
+    select (${prefix} || lpad(to_hex(n), 12, '0'))::uuid, ${workspaceId}, 'Item ' || n,
            (case when depth = 3 and n % 5 = 0 then 'done' else 'open' end)::work_item_state, ${scene.sender.id},
            ${projectId}, case when depth = 1 then ${stageType}::uuid else ${taskType}::uuid end,
            case when depth = 3 and n % 5 = 0 then ${done}::uuid else ${open}::uuid end,
@@ -723,10 +721,57 @@ const aProjectAtTheCap = async (scene: Scene): Promise<string> => {
   return projectId;
 };
 
+/** Projects at the cap that make a workspace's 50 000 items, the layers of the wait graph below. */
+const GRAPH_LAYERS = 10;
+/** One short of the workspace's 100 000: the write timed is the hundred thousandth, and is taken away after. */
+const GRAPH_LINKS = 99_999;
+/** An item of a project at the cap, by its number: its id is the project's own prefix and the number (`aProjectAtTheCap`). */
+const itemAtTheCap = (projectId: string, number: number): string =>
+  `${projectId.slice(0, 24)}${number.toString(16).padStart(12, '0')}`;
+
+/**
+ * A workspace at its caps, apart from the scene's so its dashboard and snapshot stay what they were: ten projects at the cap and a
+ * layered, diamond-shaped wait graph of `GRAPH_LINKS` links between them (design §6.23's link-write line), each item of a layer
+ * blocking two or three of the next, only forward, so no cycle. The shape of the tests' graph (`aLinkGraph`), which this harness
+ * does not import (D-47). Answers the workspace and a link with no cycle whose walk reads the layers after the fifth.
+ */
+const aWaitGraphAtTheCaps = async (
+  scene: Scene,
+): Promise<{ readonly workspaceId: string; readonly from: string; readonly to: string }> => {
+  const workspaceId = crypto.randomUUID();
+  await sql`insert into workspaces (id, name, slug)
+            values (${workspaceId}, 'graph', ${`graph-${randomBytes(4).toString('hex')}`})`.execute(
+    scene.clone.db,
+  );
+  await sql`insert into workspace_members (workspace_id, user_id, role)
+            values (${workspaceId}, ${scene.sender.id}, 'owner')`.execute(scene.clone.db);
+  const layers: string[] = [];
+  for (let layer = 0; layer < GRAPH_LAYERS; layer += 1)
+    layers.push(await aProjectAtTheCap(scene, workspaceId));
+  // The k-th item of a layer blocks the next layer's (7k + 1237j) mod 5 000 for each j, taken j by j over every layer.
+  await sql`
+    with placed as (
+      select id, array_position(${layers}::uuid[], project_id) - 1 as layer, number - 1 as at
+      from work_items where project_id = any(${layers}::uuid[])
+    ), edges as (
+      select source.id as source_id, target.id as target_id, j, source.at, source.layer
+      from placed as source cross join generate_series(0, 2) as j
+      join placed as target on target.layer = source.layer + 1 and target.at = (source.at * 7 + j * 1237) % 5000
+    )
+    insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
+    select gen_random_uuid(), ${workspaceId}, 'blocks', source_id, target_id, ${scene.sender.id}
+    from edges order by j, at, layer limit ${sql.lit(GRAPH_LINKS)}`.execute(scene.clone.db);
+  await sql`analyze work_items`.execute(scene.clone.db);
+  await sql`analyze work_item_links`.execute(scene.clone.db);
+  const [first, fifth] = [layers[0], layers[4]];
+  if (first === undefined || fifth === undefined) throw new Error('the graph has no layers');
+  return { workspaceId, from: itemAtTheCap(first, 4_000), to: itemAtTheCap(fifth, 4_000) };
+};
+
 const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promise<TimedPath>> => {
   // A project at the cap, made by SQL, whose snapshot is read whole and then again with its validator (design §6.23: at
   // most 400 ms whole, 20 ms unchanged, D-366).
-  const projectId = await aProjectAtTheCap(scene);
+  const projectId = await aProjectAtTheCap(scene, scene.workspaceId);
   const snapshotPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/projects/${projectId}/items`;
   // The Overview's dashboard over the same workspace, the cap's project in it (design §6.36, G0b): read whole, and asked
   // again with its validator, as a dashboard left open asks on every return to the window.
@@ -745,6 +790,14 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
     if (response.status !== 201)
       throw new Error(`creating a work item answered ${String(response.status)}`);
   }
+  // A link's write with its cycle walk at the caps (design §6.23: at most 50 ms with no cycle), made by the graph's owner.
+  const graph = await aWaitGraphAtTheCaps(scene);
+  const linkPath = `${scene.origin}/api/workspaces/${graph.workspaceId}/work-items/${graph.from}/links`;
+  const writer = {
+    cookie: scene.sender.cookie,
+    origin: scene.origin,
+    'content-type': 'application/json',
+  };
   const headers = { cookie: scene.listener.cookie, origin: scene.origin };
   return async (count) => {
     const timed: number[] = [];
@@ -752,6 +805,7 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
     const unchanged: number[] = [];
     const dashboard: number[] = [];
     const dashboardUnchanged: number[] = [];
+    const linkWrite: number[] = [];
     const tally = { answered: 0, refused: 0 };
     let etag = '';
     let dashboardTag = '';
@@ -797,6 +851,18 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
       dashboardUnchanged.push(performance.now() - again);
       if (kept.status !== 304)
         throw new Error(`an unchanged dashboard answered ${String(kept.status)}`);
+      const writing = performance.now();
+      const linked = await fetch(linkPath, {
+        method: 'POST',
+        headers: writer,
+        body: JSON.stringify({ kind: 'blocks', otherId: graph.to }),
+      });
+      const link = (await linked.json()) as { id?: unknown };
+      linkWrite.push(performance.now() - writing);
+      if (linked.status !== 201 || typeof link.id !== 'string')
+        throw new Error(`a link's write answered ${String(linked.status)}`);
+      // Taken away out of the timing, so the next write is again the hundred thousandth.
+      await sql`delete from work_item_links where id = ${link.id}`.execute(scene.clone.db);
       await Bun.sleep(READ_PACE_MS);
     }
     return {
@@ -806,6 +872,7 @@ const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promi
         snapshotUnchanged: unchanged,
         dashboard,
         dashboardUnchanged,
+        linkWrite,
       },
     };
   };

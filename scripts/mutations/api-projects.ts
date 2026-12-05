@@ -1098,8 +1098,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-snapshot-validator-misses-far-items',
     why: 'a blocker finished, renamed or archived in another project answers 304 over a snapshot that would now say otherwise (plan G2, design §6.29)',
     file: 'apps/api/src/features/projects/snapshot.ts',
-    find: "  return `${links.rows}:${links.sum ?? '0'}:${far.sum ?? '0'}`;\n",
-    replace: "  return `${links.rows}:${links.sum ?? '0'}`;\n",
+    find: "  return `${hashed.rows ?? '0'}:${hashed.sum ?? '0'}:${hashed.far ?? '0'}`;\n",
+    replace: "  return `${hashed.rows ?? '0'}:${hashed.sum ?? '0'}`;\n",
     tests: ['apps/api/src/features/projects/http/blocked-reads.integration.test.ts'],
   },
   {

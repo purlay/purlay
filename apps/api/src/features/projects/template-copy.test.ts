@@ -53,6 +53,7 @@ describe('a template copied into a project', () => {
         { id: 'id-3', name: 'Bitti', position: 1, category: 'done', tone: 'green', glyph: 'check' },
       ],
       items: [],
+      links: [],
     });
   });
 
@@ -217,5 +218,33 @@ describe('a template copied into a project', () => {
       ['Brief', 2],
       ['Plan', 1],
     ]);
+  });
+
+  test('links are copied between the new ids: a blocking one as it reads, a related pair the smaller id first (design §6.2)', () => {
+    const linked: CopiedDefinition = {
+      ...STAGED,
+      links: [
+        { kind: 'blocks', fromKey: 'trial', toKey: 'plan' },
+        { kind: 'relates', fromKey: 'brief', toKey: 'trial' },
+      ],
+    };
+    // Two types, two statuses, then Plan, Trial and Brief (id-5 to id-7), then the links.
+    const rows = rowsFromTemplate(linked, null, 'en', counting());
+    expect(rows.links).toEqual([
+      { id: 'id-8', kind: 'blocks', sourceId: 'id-6', targetId: 'id-5' },
+      // Brief is id-7 and Trial id-6: the pair is stored Trial first.
+      { id: 'id-9', kind: 'relates', sourceId: 'id-6', targetId: 'id-7' },
+    ]);
+    expect(rowsFromTemplate(STAGED, null, 'en', counting()).links).toEqual([]);
+  });
+
+  test('a link naming a key it does not hold is a mistake in the definition, said as one', () => {
+    const lost: CopiedDefinition = {
+      ...STAGED,
+      links: [{ kind: 'blocks', fromKey: 'plan', toKey: 'nowhere' }],
+    };
+    expect(() => rowsFromTemplate(lost, null, 'en', counting())).toThrow(
+      'the template has no item nowhere',
+    );
   });
 });

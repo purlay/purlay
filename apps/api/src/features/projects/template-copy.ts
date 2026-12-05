@@ -1,7 +1,8 @@
 /**
  * A template copied into the rows of a new project (design §6.2): its types, statuses and ready-made items, each with a
  * new id, the words in the language of the one who makes it, each item's dates their offsets from the project's start, its
- * level under its parents and its estimate (version 2, D-366; a version-1 definition has neither starts nor estimates).
+ * level under its parents and its estimate, and the links between its items (version 2, D-366; a version-1 definition has
+ * neither starts, estimates nor links).
  * Pure: the ids come from `newId`, and nothing is read or written. A copy is the project's from then on; changing the
  * template later reaches no project made from it.
  */
@@ -11,6 +12,7 @@ import {
   type PushLocale,
   type StatusGlyph,
   type StatusTone,
+  type TemplateLink,
   type WorkItemGlyph,
   type WorkItemState,
 } from '@purlay/types';
@@ -43,6 +45,7 @@ export interface CopiedDefinition {
     readonly dueOffsetDays?: number;
     readonly estimateMinutes?: number;
   }[];
+  readonly links?: readonly TemplateLink[];
 }
 
 export interface CopiedRows {
@@ -75,6 +78,13 @@ export interface CopiedRows {
     readonly startsOn: string | null;
     readonly dueOn: string | null;
     readonly estimateMinutes: number | null;
+  }[];
+  /** A `blocks` link from its blocker to the item it blocks; a related pair the smaller id first, as the table holds it. */
+  readonly links: readonly {
+    readonly id: string;
+    readonly kind: TemplateLink['kind'];
+    readonly sourceId: string;
+    readonly targetId: string;
   }[];
 }
 
@@ -159,5 +169,11 @@ export const rowsFromTemplate = (
       estimateMinutes: item.estimateMinutes ?? null,
     };
   });
-  return { types, statuses, items };
+  const links = (definition.links ?? []).map((link) => {
+    const from = idOf(itemIds, 'item', link.fromKey);
+    const to = idOf(itemIds, 'item', link.toKey);
+    const [first, second] = link.kind === 'blocks' || from < to ? [from, to] : [to, from];
+    return { id: newId(), kind: link.kind, sourceId: first, targetId: second };
+  });
+  return { types, statuses, items, links };
 };

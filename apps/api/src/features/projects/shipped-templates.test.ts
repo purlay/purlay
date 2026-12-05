@@ -114,6 +114,16 @@ describe('the shipped templates (design §6.2, D-366)', () => {
       'tr',
       counting(),
     );
+    // Each stage waits on the one before it (plan G2): Plan blocks Prepare, Prepare blocks Trial, and so on to Handover.
+    const titleOf = new Map(rows.items.map((item) => [item.id, item.title]));
+    expect(
+      rows.links.map((link) => [link.kind, titleOf.get(link.sourceId), titleOf.get(link.targetId)]),
+    ).toEqual([
+      ['blocks', 'Plan', 'Prepare'],
+      ['blocks', 'Prepare', 'Trial'],
+      ['blocks', 'Trial', 'Approval'],
+      ['blocks', 'Approval', 'Handover'],
+    ]);
     expect(turkish.items.map((item) => item.title)).toEqual([
       'Planlama',
       'Hazırlık',

@@ -442,24 +442,37 @@ const addLateForStage = async (
 
 /**
  * Each project's open tasks with an open blocker (plan G2, design §6.12): counted, and the one due first named with its first open
- * blocker by due day. Two statements whatever the number of projects: the blocked tasks in order, then the blockers of the
- * first of each project.
+ * blocker by due day. Two statements whatever the number of projects or of blocked tasks: each project's count and its first
+ * blocked task in one row (counted by a window in the database, audit F7), then the blockers of those firsts.
  */
 const addBlocked = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
   drafts: ReadonlyMap<string, Draft>,
 ): Promise<void> => {
-  const blocked = await executor
+  const blocked = executor
     .selectFrom('work_items as item')
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .select([
+    .select((eb) => [
       'item.id',
       'item.project_id as projectId',
       'item.number',
       'item.title',
       'item.due_on as dueOn',
+      eb.fn
+        .countAll<string>()
+        .over((over) => over.partitionBy('item.project_id'))
+        .as('count'),
+      eb.fn
+        .agg<string>('row_number')
+        .over((over) =>
+          over
+            .partitionBy('item.project_id')
+            .orderBy('item.due_on', (order) => order.asc().nullsLast())
+            .orderBy('item.number'),
+        )
+        .as('place'),
     ])
     .where('item.workspace_id', '=', context.workspaceId)
     .where('projects.archived_at', 'is', null)
@@ -476,17 +489,26 @@ const addBlocked = async (
           .where('blocker.state', '=', 'open'),
       ),
     )
-    .orderBy('item.project_id')
-    .orderBy('item.due_on', (order) => order.asc().nullsLast())
-    .orderBy('item.number')
+    .as('blocked');
+  const firstOfEach = await executor
+    .selectFrom(blocked)
+    .select([
+      'blocked.id',
+      'blocked.projectId',
+      'blocked.number',
+      'blocked.title',
+      'blocked.dueOn',
+      'blocked.count',
+    ])
+    .where('blocked.place', '=', '1')
     .$narrowType<{ projectId: string }>()
     .execute();
-  const firsts = new Map<string, (typeof blocked)[number]>();
-  for (const row of blocked) {
+  const firsts = new Map<string, (typeof firstOfEach)[number]>();
+  for (const row of firstOfEach) {
     const draft = drafts.get(row.projectId);
     if (draft === undefined) continue;
-    draft.blocked = { count: draft.blocked.count + 1, first: null };
-    if (!firsts.has(row.projectId)) firsts.set(row.projectId, row);
+    draft.blocked = { count: Number(row.count), first: null };
+    firsts.set(row.projectId, row);
   }
   if (firsts.size === 0) return;
   const blockers = await executor

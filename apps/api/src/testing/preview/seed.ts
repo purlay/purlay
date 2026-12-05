@@ -18,6 +18,7 @@ import { issueSession } from '../../modules/auth/sessions';
 import { systemClock } from '../../platform/clock';
 import { DEVELOPMENT_ENCRYPTION_KEY, loadConfig } from '../../platform/config';
 import { previewContext, type PreviewSeeder } from './context';
+import { seedDependencies } from './dependencies';
 import { seedDepartures } from './departures';
 import { ERASED, seedPeople } from './people';
 import { previewRefusal } from './refusal';
@@ -33,6 +34,7 @@ const SEEDERS: readonly PreviewSeeder[] = [
   seedWorkItems,
   seedProjects,
   seedWork,
+  seedDependencies,
   seedDepartures,
 ];
 

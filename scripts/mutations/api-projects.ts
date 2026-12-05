@@ -561,9 +561,26 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-link-reaches-another-workspace',
     why: 'a link names an item of another workspace by id and is answered as a broken key rather than as not found (plan G2)',
     file: 'apps/api/src/features/projects/links.ts',
-    find: "    .select(['id', 'project_id', 'parent_id', 'depth'])\n    .where('workspace_id', '=', context.workspaceId)\n",
-    replace: "    .select(['id', 'project_id', 'parent_id', 'depth'])\n",
+    find: "    .select(['id', 'project_id', 'parent_id', 'depth', 'state'])\n    .where('workspace_id', '=', context.workspaceId)\n",
+    replace: "    .select(['id', 'project_id', 'parent_id', 'depth', 'state'])\n",
     tests: ['apps/api/src/features/projects/http/links.integration.test.ts'],
+  },
+  {
+    id: 'projects-link-removal-ignores-the-leads',
+    why: 'any member removes a link that holds open work back and finishes the dependant over its lead (D-378)',
+    file: 'apps/api/src/features/projects/links.ts',
+    find: '  if (holdsBack && !mayRemoveBlocking(context, permissions, ends.values(), leads))',
+    replace: '  if (false && !mayRemoveBlocking(context, permissions, ends.values(), leads))',
+    tests: ['apps/api/src/features/projects/http/link-removal.integration.test.ts'],
+  },
+  {
+    id: 'projects-link-removal-one-lead-suffices',
+    why: 'the lead of one project removes a link that holds back work of another project (D-378)',
+    file: 'apps/api/src/features/projects/links.ts',
+    find: '  [...ends].every((end) => end.project_id !== null && leads.get(end.project_id) === context.userId);',
+    replace:
+      '  [...ends].some((end) => end.project_id !== null && leads.get(end.project_id) === context.userId);',
+    tests: ['apps/api/src/features/projects/http/link-removal.integration.test.ts'],
   },
   {
     id: 'projects-link-removal-reaches-another-workspace',

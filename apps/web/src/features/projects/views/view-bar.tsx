@@ -312,7 +312,10 @@ export const ViewBar = memo(function ViewBar({
               : null;
     if (to === null) return;
     event.preventDefault();
-    items[to]?.focus();
+    // Scrolled by the strip's padding (`view-strip`), which a focus's own scroll ignores: clear of the phone strip's faded edge.
+    const next = items[to];
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
 
   const drag = useTabDrag({ bar, reorder, tabs });

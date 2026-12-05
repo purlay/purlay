@@ -1301,6 +1301,55 @@ test.describe('the views bar (G1.V)', () => {
     ).toBe(true);
   });
 
+  test('on a phone a tab the arrows bring in stands clear of the strip’s faded edge, its ring whole', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    const name = uniqueName('Şerit deposu');
+    const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+    const made = await makeProject(api('dogancan'), workspace, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 8);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const strip = page.locator('[data-view-tabs]');
+    await page.locator('[data-view-bar] a[aria-current="page"]').focus();
+    for (let step = 0; step < 24; step++) {
+      await page.keyboard.press('ArrowRight');
+      const where = await page.evaluate(async () => {
+        // The strip marks its faded sides on its scroll event, a frame after the scroll.
+        for (let frame = 0; frame < 2; frame++)
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        const row = document.querySelector<HTMLElement>('[data-view-tabs]');
+        const focused = document.activeElement;
+        if (row === null || !(focused instanceof HTMLElement) || !row.contains(focused))
+          return null;
+        // The fade is 20px (`view-strip`), drawn only on a side with more to scroll.
+        const fade = 20;
+        const box = row.getBoundingClientRect();
+        const tab = focused.getBoundingClientRect();
+        return {
+          tab: focused.getAttribute('aria-label') ?? '',
+          underStartFade: row.hasAttribute('data-more-start') && tab.left < box.left + fade - 1,
+          underEndFade: row.hasAttribute('data-more-end') && tab.right > box.right - fade + 1,
+        };
+      });
+      if (where === null) break;
+      expect(where, `step ${String(step)}`).toEqual({
+        tab: where.tab,
+        underStartFade: false,
+        underEndFade: false,
+      });
+    }
+    await expect(strip).toBeVisible();
+  });
+
   test('a view dragged along the bar lands where it is dropped, among its part, and Escape puts it back', async ({
     page,
     signIn,

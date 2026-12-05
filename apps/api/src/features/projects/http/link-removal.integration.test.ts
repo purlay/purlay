@@ -1,8 +1,8 @@
 /**
- * Who may remove a link that blocks (plan G2.3, D-378, owner 2026-12-05): a `blocks` link whose blocker and dependant are both
- * open is the say of the lead of each project it joins (one lead when both ends are in one project), or of whoever holds
- * `projects.override-block` (owner, admin); an end in no project, or in a project with no lead, leaves it to the latter. Every
- * other link (a related one, one whose blocker is done, one that blocks nothing open) stays any member's. A guest is `403`, a
+ * Who may remove a link that blocks (plan G2.3, D-378, owner 2026-12-05, amended P0.3c): any `blocks` link, whatever its ends'
+ * states, is the say of the lead of each project it joins (one lead when both ends are in one project), or of whoever holds
+ * `projects.override-block` (owner, admin); an end in no project, or in a project with no lead, leaves it to the latter. A
+ * related link stays any member's. A guest is `403`, a
  * stranger `404` and an archived project at either end `409` before the new rule is asked. A refusal removes nothing and records
  * nothing. Every request is the real application's, on the harness's rolled-back transaction.
  *
@@ -332,7 +332,7 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
     });
   });
 
-  test('a related link stays any member’s; a blocks link inside one project with a done end too', async () => {
+  test('a related link stays any member’s', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const one = await anItem(world, 'Bir', world.yalova);
@@ -343,26 +343,75 @@ describe('integration: who may remove a link that blocks (plan G2.3, D-378)', ()
       });
       expect(related.status).toBe(201);
       expect((await remove(world, related.body as WorkItemLink, world.member)).status).toBe(204);
+    });
+  });
+
+  test('inside one project a blocks link with a done end is its lead’s too: a member and the other lead not (D-378, 2026-12-05)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
       const doneBlocker = await anItem(world, 'Bitti', world.izmir);
-      const waiting = await anItem(world, 'Bekleyen', world.izmir);
-      const fromDone = await blocks(world, doneBlocker, waiting);
+      const fromDone = await blocks(
+        world,
+        doneBlocker,
+        await anItem(world, 'Bekleyen', world.izmir),
+      );
       expect((await finish(world, doneBlocker, world.member)).status).toBe(200);
-      expect((await remove(world, fromDone, world.member)).status).toBe(204);
-      const openBlocker = await anItem(world, 'Açık', world.izmir);
       const doneDependant = await anItem(world, 'Bitmiş bekleyen', world.izmir);
       expect((await finish(world, doneDependant, world.member)).status).toBe(200);
-      const toDone = await blocks(world, openBlocker, doneDependant);
-      expect((await remove(world, toDone, world.member)).status).toBe(204);
+      const toDone = await blocks(world, await anItem(world, 'Açık', world.izmir), doneDependant);
+      const bothDone = await blocks(
+        world,
+        await anItem(world, 'Önce', world.izmir),
+        await anItem(world, 'Sonra', world.izmir),
+      );
+      for (const end of [bothDone.sourceId, bothDone.targetId])
+        expect(
+          (await world.call('PATCH', itemPath(world, end), world.member, { state: 'done' })).status,
+        ).toBe(200);
+      for (const link of [fromDone, toDone, bothDone])
+        for (const who of [world.member, world.leadY]) await refusedFor(world, link, who, GATED);
+      expect(detailsOf(await remove(world, fromDone, world.member))).toEqual({
+        act: 'unlink',
+        leadless: false,
+      });
+      expect((await remove(world, fromDone, world.leadX)).status).toBe(204);
+      expect((await remove(world, toDone, world.owner)).status).toBe(204);
+      expect((await remove(world, bothDone, world.admin)).status).toBe(204);
+      expect(await left(world, bothDone)).toEqual({ there: false, removals: 3 });
+      // With no lead, only the owner or an admin.
+      const leaderless = await blocks(
+        world,
+        await anItem(world, 'Lidersiz bitti', world.nolead),
+        await anItem(world, 'Lidersiz bekleyen', world.nolead),
+      );
       expect(
         (
-          await world.db
-            .selectFrom('audit_log')
-            .select('id')
-            .where('workspace_id', '=', world.workspace)
-            .where('action', '=', 'work_item.link_removed')
-            .execute()
-        ).length,
-      ).toBe(3);
+          await world.call('PATCH', itemPath(world, leaderless.sourceId), world.member, {
+            state: 'done',
+          })
+        ).status,
+      ).toBe(200);
+      expect(detailsOf(await remove(world, leaderless, world.member))).toEqual({
+        act: 'unlink',
+        leadless: true,
+      });
+    });
+  });
+
+  test('the four-request undo inside one project is closed: finish, finish, remove the link, reopen', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const blocker = await anItem(world, 'Tedarik', world.izmir);
+      const blocked = await anItem(world, 'Kurulum', world.izmir);
+      const link = await blocks(world, blocker, blocked);
+      expect((await finish(world, blocker, world.member)).status).toBe(200);
+      expect((await finish(world, blocked, world.member)).status).toBe(200);
+      await refusedFor(world, link, world.member, GATED);
+      expect(
+        outcome(
+          await world.call('PATCH', itemPath(world, blocker.id), world.member, { state: 'open' }),
+        ),
+      ).toEqual(GATED);
     });
   });
 

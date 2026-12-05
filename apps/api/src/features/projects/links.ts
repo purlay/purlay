@@ -9,8 +9,8 @@
  * the limits; then the one or two projects of its items, by id, held for share, so neither is archived or deleted under it;
  * then its two items for key share, deepest first and then by id; the link's own row last, by the statement that writes it.
  *
- * **Who.** Any member who sees both items makes a link, and removes one; a `blocks` link across projects, whatever its ends'
- * states, or one inside a project whose two ends are open, is removed only by the lead of each project it joins or whoever holds
+ * **Who.** Any member who sees both items makes a link, and removes a related one; a `blocks` link, whatever its ends' states,
+ * is removed only by the lead of each project it joins (its one project's lead when both ends are in it) or whoever holds
  * `projects.override-block` (`deleteLink`, D-378).
  *
  * **The walk** is one recursive statement that carries only the node's id and de-duplicates with `UNION`, so each item is visited
@@ -424,7 +424,7 @@ export const linkEnds = async (
 };
 
 /**
- * Whether the caller may remove a link that holds open work back: whoever holds `projects.override-block`, or the lead of every
+ * Whether the caller may remove a `blocks` link: whoever holds `projects.override-block`, or the lead of every
  * project the link joins (one, when both ends are in it). An end in no project, or in a project with no lead, has nobody to
  * lead it, so only the permission passes, as an override of such an item does (D-378).
  */
@@ -440,12 +440,11 @@ const mayRemoveBlocking = (
   );
 
 /**
- * Removes a link, recorded on the link's source. A `blocks` link whose blocker and dependant are both open, and any `blocks` link
- * across projects whatever its ends, is the say of `mayRemoveBlocking` (D-378, amended twice 2026-12-05): else any member could
- * take it away and finish the dependant over the lead the override is for, or, with a done end, remove it, reopen the blocker
- * and finish the dependant. Any other link, related, or one inside a project with a done end, is any member's who sees both
- * items (design §6.12); a refusal is `403 BLOCKING_LEAD_REQUIRED`, `act: unlink`. The states are read under the items' key share, as the finish's check reads them: a blocker reopened at the
- * same moment is the same history in the other order (`blocking.ts`).
+ * Removes a link, recorded on the link's source. Any `blocks` link, whatever its ends' states and wherever they are, is the say
+ * of `mayRemoveBlocking` (D-378, amended 2026-12-05 and in P0.3c): else any member could take it away and finish the dependant
+ * over the lead the override is for, or, with a done end, remove it, reopen the blocker and finish the dependant. A related link
+ * is any member's who sees both items (design §6.12); a refusal is `403 BLOCKING_LEAD_REQUIRED`, `act: unlink`. The ends are
+ * read under the items' key share, as the finish's check reads them.
  */
 export const deleteLink = async (
   transaction: ProjectsTx,
@@ -462,13 +461,9 @@ export const deleteLink = async (
   const projects = await holdProjectsOf(transaction, context, seen.values());
   const ends = await endsOf(transaction, context, [link.source_id, link.target_id], true);
   const both = [...ends.values()];
-  // Across projects, whatever its ends' states: with a done end it could be removed and the blocker reopened free, and the
-  // dependant finished over its lead (D-378, 2026-12-05). Inside one project, while both ends are open.
-  const held =
-    link.kind === 'blocks' &&
-    (new Set(both.map((end) => end.project_id)).size > 1 ||
-      both.every((end) => end.state === 'open'));
-  if (held && !mayRemoveBlocking(context, permissions, both, projects))
+  // Whatever its ends' states and wherever they are: with a done end it could be removed and the blocker reopened free, and the
+  // dependant finished over its lead (D-378, 2026-12-05, inside one project too since P0.3c).
+  if (link.kind === 'blocks' && !mayRemoveBlocking(context, permissions, both, projects))
     throw leadRequired(
       'unlink',
       both.some((end) => end.project_id === null || projects.get(end.project_id)?.leadId == null),

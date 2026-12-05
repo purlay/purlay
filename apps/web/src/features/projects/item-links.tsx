@@ -60,7 +60,7 @@ const RECENT_SHOWN = 8;
 const ARRIVED_MS = 1_200;
 const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 
-export const itemLinksKey = (workspaceId: string, itemId: string) =>
+const itemLinksKey = (workspaceId: string, itemId: string) =>
   [...keys.workItems(workspaceId), 'links', itemId] as const;
 
 /** Words as the find compares them: no case, no marks, Turkish dotless and dotted i alike. */

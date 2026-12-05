@@ -34,7 +34,7 @@ export interface Blocking {
 }
 
 /** The blockers a tooltip names before "and n more". */
-export const BLOCKERS_NAMED = 3;
+const BLOCKERS_NAMED = 3;
 
 interface End {
   readonly name: BlockerName;

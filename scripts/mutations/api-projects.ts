@@ -917,6 +917,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {
+    id: 'projects-saved-view-duplicate-repeat-after-delete',
+    why: 'a duplicate repeated after its source was deleted answers 404, though the copy its id made is there (D-377)',
+    file: 'apps/api/src/features/projects/saved-views.ts',
+    find: '  await holdProject(transaction, context, projectId);\n  const before = await madeBefore(transaction, context, projectId, input.id);\n  if (before !== null) return before;\n',
+    replace: '  await holdProject(transaction, context, projectId);\n',
+    tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
+  },
+  {
+    id: 'projects-saved-view-guest-keeps-own',
+    why: 'a guest, a member made a guest too, is sent views of their own, which a guest keeps none of (D-377)',
+    file: 'apps/api/src/features/projects/saved-views.ts',
+    find: '  const guest = context.guest !== undefined;',
+    replace: '  const guest = false;',
+    tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
+  },
+  {
     id: 'projects-saved-view-guest-writes',
     why: 'a guest makes and changes views of a project they may only read (D-371, D-377)',
     file: 'apps/api/src/features/projects/http/saved-views.ts',
@@ -945,9 +961,9 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-saved-view-personal-listed-to-all',
     why: 'everybody who opens a project is sent everybody’s personal views, which nobody but their maker may read, admins included (D-377)',
     file: 'apps/api/src/features/projects/saved-views.ts',
-    find: "      where.or([where('visibility', '=', 'shared'), where('owner_id', '=', context.userId)]),\n    )\n    // The shared part first",
+    find: "        : where.or([where('visibility', '=', 'shared'), where('owner_id', '=', context.userId)]),\n    )\n    // The shared part first",
     replace:
-      "      where.or([where('visibility', '=', 'shared'), where('owner_id', 'is not', null)]),\n    )\n    // The shared part first",
+      "        : where.or([where('visibility', '=', 'shared'), where('owner_id', 'is not', null)]),\n    )\n    // The shared part first",
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {

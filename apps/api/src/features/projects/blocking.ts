@@ -189,7 +189,7 @@ export const projectsHeldBackFrom = async (
 const REFUSALS: Readonly<Record<BlockingLeadRequiredDetails['act'], string>> = {
   reopen:
     'Something done waits on this: only the lead of its project, or an owner or an admin, can reopen it.',
-  move: 'This holds open work back: only the lead of the project it is in, or an owner or an admin, can move it.',
+  move: 'Other work depends on this: only the lead of the project it is in, or an owner or an admin, can move it.',
   delete:
     'This holds open work back: only the lead of each project its links join, or an owner or an admin, can delete it.',
 };
@@ -263,8 +263,10 @@ export const passBlockers = async (
 /**
  * The other side of the blocker check (D-378, 2026-12-05): a change of an item that others wait on, after its own check. A reopen
  * of an item that a done item waits on is the say of the lead of each such item's project, since it would leave that item done
- * over an open blocker; a move of an open item holding an open item back out of its project is the say of its project's lead,
- * as a blocked item's move is. Both are the owner's and an admin's too. Any other change passes.
+ * over an open blocker; a move of an item at either end of a `blocks` link out of its project, done or open, is the say of its
+ * project's lead, as a blocked item's move is: else a done item moved into a project its mover leads carries the say over the
+ * blocker's reopen there, or a done blocker moved in is reopened and its link removed by the lead of both. Both are the owner's
+ * and an admin's too. Any other change passes.
  *
  * A reopen holds the links the item blocks through before it reads the items at their far end, in a statement of its own, so
  * it and the finish of one of those items (which holds the same links for share, `passBlockers`) take turns, and the second
@@ -288,7 +290,7 @@ export const passDependants = async (
       .orderBy('id')
       .forNoKeyUpdate()
       .execute();
-    const waiting = await dependantsOf(transaction, itemId, 'done');
+    const waiting = await doneDependantsOf(transaction, itemId);
     if (waiting.length === 0) return;
     const say = sayOver(
       context,
@@ -299,17 +301,16 @@ export const passDependants = async (
     if (!say.allowed) throw leadRequired('reopen', say.leadless);
     return;
   }
-  if (before.state !== 'open' || after.project_id === before.project_id) return;
-  if ((await dependantsOf(transaction, itemId, 'open')).length === 0) return;
+  if (after.project_id === before.project_id || !(await isLinkedByBlocks(transaction, itemId)))
+    return;
   const say = sayOver(context, permissions, held, [before.project_id]);
   if (!say.allowed) throw leadRequired('move', say.leadless);
 };
 
-/** The projects of the items `itemId` blocks that are in `state`. */
-const dependantsOf = async (
+/** The projects of the done items `itemId` blocks. */
+const doneDependantsOf = async (
   transaction: ProjectsTx,
   itemId: string,
-  state: 'open' | 'done',
 ): Promise<readonly { readonly project_id: string | null }[]> =>
   await transaction
     .selectFrom('work_item_links')
@@ -317,8 +318,21 @@ const dependantsOf = async (
     .select('blocked.project_id')
     .where('work_item_links.source_id', '=', itemId)
     .where('work_item_links.kind', '=', 'blocks')
-    .where('blocked.state', '=', state)
+    .where('blocked.state', '=', 'done')
     .execute();
+
+/**
+ * Whether the item is at either end of a `blocks` link, whatever the states: a move of it hands the say over what the link holds,
+ * or may hold once an end reopens, to the project it lands in.
+ */
+const isLinkedByBlocks = async (transaction: ProjectsTx, itemId: string): Promise<boolean> =>
+  (await transaction
+    .selectFrom('work_item_links')
+    .select('id')
+    .where((where) => where.or([where('source_id', '=', itemId), where('target_id', '=', itemId)]))
+    .where('kind', '=', 'blocks')
+    .limit(1)
+    .executeTakeFirst()) !== undefined;
 
 /**
  * A delete of `ids` (an item's branch, or a project's items), which takes their links with them: a link that holds open work

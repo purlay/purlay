@@ -3735,8 +3735,9 @@ export const en = {
   'failure.blockingReopenNoLead':
     'Something finished waits on this. Only an owner or an admin can reopen it.',
   'failure.blockingMove':
-    'This holds back open work. Only the project’s lead, an owner or an admin can move it.',
-  'failure.blockingMoveNoLead': 'This holds back open work. Only an owner or an admin can move it.',
+    'Other work depends on this. Only the project’s lead, an owner or an admin can move it.',
+  'failure.blockingMoveNoLead':
+    'Other work depends on this. Only an owner or an admin can move it.',
   'failure.blockingDelete':
     'This holds back open work. Only the lead of each project involved, an owner or an admin can delete it.',
   'failure.blockingDeleteNoLead':

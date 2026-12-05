@@ -62,8 +62,13 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
     project too, whether or not something else already holds it back. With no done item waiting on it, a reopen is any
     member's, as before. A container reopened by its own lead needs the dependant's lead as well; the dependant's lead does not
     pass the container's gate.
-  - **Move.** An open item that holds an open item back leaves its project, into another or into none, only by its own
-    project's lead or the permission (the same say as a blocked item's move); with no lead, or in no project, only the latter.
+  - **Move (widened past the brief's rule 1; owner to confirm).** An item at either end of a `blocks` link, done or open,
+    leaves its project, into another or into none, only by its own project's lead or the permission (the same say as a blocked
+    item's move); with no lead, or in no project, only the latter. Rule 1 as briefed (an open item holding an open item back)
+    left two bypasses, both proved with real requests: a member who leads a project of their own moved a done dependant there
+    and then reopened its blocker as that project's lead; the lead of the dependant's project moved a done blocker in,
+    reopened it (nothing done waited on it) and removed the link as lead of both. An item with only related links, or none,
+    moves as before.
   - **Delete.** An item whose branch (itself and the items under it) holds open work back outside the branch, an open item of
     the branch blocking an open item elsewhere, is deleted only by who may also remove those links: the lead of each project
     they join, or the permission. This comes on top of who may delete an item (its maker, owner, admin), so a maker alone no

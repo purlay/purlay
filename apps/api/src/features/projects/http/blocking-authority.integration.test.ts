@@ -501,22 +501,54 @@ describe('integration: moving an item that holds open work back (D-378, rule 1)'
     });
   });
 
-  test('a move that holds nothing open back stays any member’s: a done dependant, a done blocker', async () => {
+  test('a done item at either end of a blocking link moves only by its lead too: else a lead it chooses decides the reopen, or removes the link', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
-      const blocker = await anItem(world, 'Açık', world.yalova);
-      const doneDependant = await anItem(world, 'Bitmiş', world.izmir);
-      await finished(world, doneDependant);
-      await blocks(world, blocker, doneDependant);
-      expect(await change(world, blocker, world.member, { projectId: world.izmir.id })).toEqual({
-        status: 200,
-      });
+      // A member who leads a project of their own moves a done dependant there and would then reopen its blocker.
+      const made = await world.call(
+        'POST',
+        `/api/workspaces/${world.workspace}/projects`,
+        world.member,
+        {
+          templateId: 'simple-list',
+          name: 'Benim',
+          leadId: world.member.userId,
+        },
+      );
+      expect(made.status).toBe(201);
+      const mine = made.body as ProjectDetail;
+      const { blocker, blocked } = await aDoneDependant(world, world.yalova, world.izmir);
+      expect(await change(world, blocked, world.member, { projectId: mine.id })).toEqual(
+        gated('move'),
+      );
+      expect(await change(world, blocker, world.member, { state: 'open' })).toEqual(
+        gated('reopen'),
+      );
+      // The lead of the dependant's project moves the done blocker in, to reopen it and remove the link as lead of both.
       const doneBlocker = await anItem(world, 'Bitti', world.yalova);
       await blocks(world, doneBlocker, await anItem(world, 'Bekleyen', world.izmir));
       await finished(world, doneBlocker);
-      expect(await change(world, doneBlocker, world.member, { projectId: world.izmir.id })).toEqual(
-        { status: 200 },
+      expect(await change(world, doneBlocker, world.leadX, { projectId: world.izmir.id })).toEqual(
+        gated('move'),
       );
+      expect(await change(world, doneBlocker, world.leadY, { projectId: world.izmir.id })).toEqual({
+        status: 200,
+      });
+    });
+  });
+
+  test('an item with no blocking link moves as any member’s: one only related', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const one = await anItem(world, 'Bir', world.yalova);
+      const related = await world.call('POST', `${itemPath(world, one.id)}/links`, world.member, {
+        kind: 'relates',
+        otherId: (await anItem(world, 'İki', world.izmir)).id,
+      });
+      expect(related.status).toBe(201);
+      expect(await change(world, one, world.member, { projectId: world.izmir.id })).toEqual({
+        status: 200,
+      });
     });
   });
 

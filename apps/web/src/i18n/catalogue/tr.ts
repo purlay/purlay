@@ -3665,9 +3665,9 @@ export const tr = {
   'failure.blockingReopenNoLead':
     'Bitmiş bir iş buna bağlı. Bunu yalnızca bir sahip ya da yönetici yeniden açabilir.',
   'failure.blockingMove':
-    'Bu, açık bir işi bekletiyor. Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
+    'Başka işler buna bağlı. Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
   'failure.blockingMoveNoLead':
-    'Bu, açık bir işi bekletiyor. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
+    'Başka işler buna bağlı. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
   'failure.blockingDelete':
     'Bu, açık bir işi bekletiyor. Bunu yalnızca ilgili her projenin sorumlusu, bir sahip ya da yönetici silebilir.',
   'failure.blockingDeleteNoLead':

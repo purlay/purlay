@@ -2566,9 +2566,13 @@ export const tr = {
     'İşler en çok üç düzey iç içe olabilir; bu dal {height} düzey derinliğinde.',
   'projects.work.refused.blocked': '{key} henüz bitemez: beklediği bir iş hâlâ açık.',
   'projects.work.refused.blockedMore':
-    'Önce onu bitirin. Yine de bitirmeyi yalnızca projenin sorumlusu, bir sahip ya da bir yönetici seçebilir.',
+    'Önce onu bitirin. Onu beklemeden yalnızca projenin sorumlusu, bir sahip ya da yönetici bitirebilir.',
+  'projects.work.refused.blockedMoreNoLead':
+    'Önce onu bitirin. Onu beklemeden yalnızca bir sahip ya da yönetici bitirebilir.',
   'projects.work.refused.blockedMove':
-    'Engellenmiş bir işi yalnızca projenin sorumlusu, bir sahip ya da bir yönetici taşıyabilir.',
+    'Engellenmiş bir işi yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
+  'projects.work.refused.blockedMoveNoLead':
+    'Engellenmiş bir işi yalnızca bir sahip ya da yönetici taşıyabilir.',
   'projects.work.refused.gatekeeper':
     'Bir aşamayı yalnızca projenin sorumlusu ya da bir yönetici kapatıp yeniden açabilir.',
   'projects.work.refused.stageOpen': { other: '{type} kapanamaz: {count} iş açık.' },

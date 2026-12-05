@@ -247,6 +247,28 @@ describe('a refusal in words', () => {
         'described',
       );
   });
+
+  test('with no lead, in no project too, an owner or an admin alone is named, and an item with no key by its title', () => {
+    const leaderless = { ...project, leadId: null } as ProjectDetail;
+    const noProject = { ...project, key: '', leadId: null } as ProjectDetail;
+    expect(
+      moveRefusalWords(
+        t,
+        describe_,
+        new ApiError(403, 'FORBIDDEN', 'no'),
+        leaderless,
+        item('task-1', 'stage-a', 2),
+      ),
+    ).toBe('projects.work.refused.blockedMoveNoLead');
+    const blocked = new ApiError(409, 'BLOCKED_BY_OPEN_ITEM', 'waits');
+    expect(refusalLines(t, describe_, blocked, leaderless, items, item('loose', null, 1))).toEqual({
+      words: 'projects.work.refused.blocked {"key":"IZM-1"}',
+      more: 'projects.work.refused.blockedMoreNoLead',
+    });
+    expect(
+      refusalLines(t, describe_, blocked, noProject, items, item('loose', null, 1)).words,
+    ).toBe('projects.work.refused.blocked {"key":"loose"}');
+  });
 });
 
 describe('what the search and the filter leave', () => {

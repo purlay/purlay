@@ -428,11 +428,18 @@ export const refusalLines = (
       ),
     };
   }
-  // A finish over an open blocker (D-378): what holds it back, and who may finish it anyway.
+  // A finish over an open blocker (D-378): what holds it back, and who may finish it anyway: with no lead (in no project
+  // too), an owner or an admin alone. An item with no key is named by its title.
   if (failure.code === 'BLOCKED_BY_OPEN_ITEM')
     return {
-      words: t('projects.work.refused.blocked', { key: itemKeyOf(project.key, item.number) }),
-      more: t('projects.work.refused.blockedMore'),
+      words: t('projects.work.refused.blocked', {
+        key: itemKeyOf(project.key, item.number) || item.title,
+      }),
+      more: t(
+        project.leadId === null
+          ? 'projects.work.refused.blockedMoreNoLead'
+          : 'projects.work.refused.blockedMore',
+      ),
     };
   if (failure.code === 'CONTAINER_DONE') return only(t('projects.work.refused.parentDone'));
   if (failure.code === 'DEPTH_LIMIT')
@@ -456,8 +463,9 @@ export const refusalWords = (
 
 /**
  * Why a move of `item` to another project was refused. An item that holds nothing is refused a move by a member only when it is
- * open and something open blocks it (D-378: the say stays where it is), so a `403` on one says who may; a container's is its
- * gates', and every other refusal is described as any is.
+ * open and something open blocks it (D-378: the say stays where it is), so a `403` on one says who may there: its project's
+ * lead, an owner or an admin, and with no lead (in no project too) the latter alone; a container's is its gates', and every
+ * other refusal is described as any is.
  */
 export const moveRefusalWords = (
   t: Translate,
@@ -467,7 +475,11 @@ export const moveRefusalWords = (
   item: SnapshotItem,
 ): string =>
   isApiError(failure) && failure.code === 'FORBIDDEN' && !isContainer(project, item)
-    ? t('projects.work.refused.blockedMove')
+    ? t(
+        project.leadId === null
+          ? 'projects.work.refused.blockedMoveNoLead'
+          : 'projects.work.refused.blockedMove',
+      )
     : describe(failure);
 
 /** The code an archived project's every change is refused with, before it is read (`docs/API.md`). */

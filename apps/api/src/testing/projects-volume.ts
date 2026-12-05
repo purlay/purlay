@@ -257,24 +257,3 @@ export const aLinkGraph = async (
     select gen_random_uuid(), ${first.workspaceId}, 'blocks', source_id, target_id, ${first.ownerId}
     from edges order by j, at, layer limit ${sql.lit(links)}`.execute(executor);
 };
-
-/**
- * A chain of `links` `blocks` links through the leaves of one project (the sub-tasks, the third level), each leaf blocking the
- * next in the order they were numbered, so the rows carry Blocked and Blocks chips. One statement; no leaf passes two links,
- * and a leaf is never its neighbour's ancestor, so the chain has no cycle.
- */
-export const aLeafChain = async (
-  executor: Executor,
-  world: ProjectWorld,
-  links: number,
-): Promise<void> => {
-  await sql`
-    with leaves as (
-      select id, row_number() over (order by number) as at
-      from work_items where project_id = ${world.projectId} and depth = 3
-    )
-    insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
-    select gen_random_uuid(), ${world.workspaceId}, 'blocks', source.id, target.id, ${world.ownerId}
-    from leaves as source join leaves as target on target.at = source.at + 1
-    order by source.at limit ${sql.lit(links)}`.execute(executor);
-};

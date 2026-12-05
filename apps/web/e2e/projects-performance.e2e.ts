@@ -111,14 +111,24 @@ const seedLargeProject = (
   links: number,
 ): string => {
   const script = `
-    const { createDatabase } = await import('./packages/db/src/index.ts');
-    const { aLeafChain, aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
+    const { createDatabase, sql } = await import('./packages/db/src/index.ts');
+    const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
     const [workspaceId, ownerId, links, ...people] = process.argv.slice(1);
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
       const world = await database.transaction().execute(async (tx) => {
         const made = await aProjectWorld(tx, PROJECT_WORLDS.large, { workspaceId, ownerId, people });
-        if (Number(links) > 0) await aLeafChain(tx, made, Number(links));
+        // A chain through the leaves: each blocks the next in the order they were numbered, so the rows carry both chips.
+        if (Number(links) > 0)
+          await sql\`
+            with leaves as (
+              select id, row_number() over (order by number) as at
+              from work_items where project_id = \${made.projectId} and depth = 3
+            )
+            insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
+            select gen_random_uuid(), \${workspaceId}, 'blocks', source.id, target.id, \${ownerId}
+            from leaves as source join leaves as target on target.at = source.at + 1
+            order by source.at limit \${sql.lit(Number(links))}\`.execute(tx);
         return made;
       });
       console.log(JSON.stringify({ projectId: world.projectId, items: world.items }));

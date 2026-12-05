@@ -29,7 +29,8 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
   open is `409 BLOCKED_BY_OPEN_ITEM` with the first three blockers by due day, their count, and whether the caller may finish it
   anyway. The lead of the project it is in, or whoever holds `projects.override-block` (owner, admin), finishes it with
   `override: { reason }`: the reason is an `override_reason` comment, not counted and never edited or deleted alone, and the
-  trail records `work_item.block_overridden` with the blockers and the comment by id. The check takes no lock on the blockers.
+  trail records `work_item.block_overridden` with the blockers and the comment by id. The check takes no lock on the blockers
+  (amended below: it holds the links).
   `override` on a change that finishes nothing blocked is ignored.
 - **The say is where the item is (amended 2026-12-05 for audit F1, at the owner's word: least privilege, decided on the
   server).** The first text gave it to the lead of the project the item *ends in*, so the lead of project X could finish a
@@ -51,6 +52,41 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
   removal already holds for share and the states from the items it already holds for key share, so the order of locks
   (workspace, projects, items) and the number of statements are unchanged; a blocker reopened at the same moment is the
   same history in the other order, as for the finish. Making a link is unchanged: any member. No migration.
+- **A block is a hard control (amended 2026-12-05, the owner's delegated ruling; audit P0.6
+  finding A and items 1-2).** The two amendments above still let any member undo a block in three requests: finish the
+  blocker, finish the dependant, reopen the blocker. What a block holds is now undone only by who has its say, least privilege:
+  - **Reopen.** A change that takes an item from done to open (`state`, or any status of the open category, alone or with a
+    move) while a done item waits on it through a `blocks` link is for the lead of each such done item's project, or whoever
+    holds `projects.override-block` (owner, admin); a done item in no project, or in a project with no lead, leaves it to the
+    latter. Read as "a reopen that would leave a done item with an open blocker": any done dependant counts, in the item's own
+    project too, whether or not something else already holds it back. With no done item waiting on it, a reopen is any
+    member's, as before. A container reopened by its own lead needs the dependant's lead as well; the dependant's lead does not
+    pass the container's gate.
+  - **Move.** An open item that holds an open item back leaves its project, into another or into none, only by its own
+    project's lead or the permission (the same say as a blocked item's move); with no lead, or in no project, only the latter.
+  - **Delete.** An item whose branch (itself and the items under it) holds open work back outside the branch, an open item of
+    the branch blocking an open item elsewhere, is deleted only by who may also remove those links: the lead of each project
+    they join, or the permission. This comes on top of who may delete an item (its maker, owner, admin), so a maker alone no
+    longer frees another lead's blocked work. A project whose items hold open work back in another project is deleted the same
+    way (its maker or lead alone no longer may); links within the branch or the project go with it as before.
+  - "In another project", as the brief worded rules 1 and 2, was read as any open dependant for an item's move and delete,
+    since a link inside one project is already its lead's to remove (above) and a filter would leave the maker's delete open
+    there; for a project's delete it is literal, since a link inside the project goes with it.
+  - Every refusal is the new `403 BLOCKING_LEAD_REQUIRED` with `details.act` (`reopen`, `move`, `delete`) and
+    `details.leadless` (whether only an owner or an admin can), so a client names who may; nothing is changed or recorded. A
+    guest is `403 FORBIDDEN`, a stranger `404` and an archived project `409 PROJECT_ARCHIVED` first, as before.
+  - **Held (not changed):** the maker of a link still may not remove it (the owner has not approved it).
+  - **Locks.** The finish's "no lock on the blockers" stays for the blocker rows, but a finish now holds the links that block its
+    item for share, and a reopen the links its item blocks through for no key update, each before it reads the other end in a
+    statement of its own: a reopen and the finish of an item it blocks take turns, and no race leaves a done item over a blocker
+    reopened beside it (thirty raced rounds). Every lead a change or a delete asks, a gate's included, is read under the
+    project's row held for share from before the item (`holdProjects`), so a demoted lead's close or override waits for the
+    demotion and is refused (audit finding 5); a project the write did not hold because the item moved or a link appeared
+    between its look and its lock is `409 WORK_ITEM_CHANGED`. The order stays workspace, projects by id, items, links. No
+    migration.
+  - **Open, for a ruling:** a `blocks` link with a done end stays any member's to remove, so a member may still finish the
+    blocker, remove the link and reopen the blocker, then finish the dependant (four requests, the removal on the trail).
+    Closing it would gate the removal of a link with a done blocker and an open dependant too.
 - **Unblocked.** A finish, or the delete of an item that holds no others, that leaves an item blocked by nothing open tells its
   assignee and followers but the actor (`work_item_unblocked`), filtered by whether they still reach projects; a branch's or a
   project's delete tells nobody.

@@ -1160,7 +1160,7 @@ describe('what More does', () => {
     await settle();
     expect(
       view.getAllByText(
-        'The change was not saved. Other work depends on this. Only an owner or an admin can move it.',
+        'The change was not saved. This is linked to other work by a dependency. Only an owner or an admin can move it.',
       ),
     ).toHaveLength(1);
     await clearToasts();

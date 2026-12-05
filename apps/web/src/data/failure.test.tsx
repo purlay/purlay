@@ -122,6 +122,54 @@ describe('what a screen says', () => {
     },
   );
 
+  test.each([
+    [
+      'unlink',
+      false,
+      'Only the lead of each project this dependency joins, an owner or an admin can remove it.',
+      'Bu bağımlılığı yalnızca bağladığı her projenin sorumlusu, bir sahip ya da yönetici kaldırabilir.',
+    ],
+    [
+      'unlink',
+      true,
+      'Only an owner or an admin can remove this dependency.',
+      'Bu bağımlılığı yalnızca bir sahip ya da yönetici kaldırabilir.',
+    ],
+    [
+      'move',
+      false,
+      'This is linked to other work by a dependency. Only the project’s lead, an owner or an admin can move it.',
+      'Bu iş bir bağımlılıkla başka işlere bağlı. Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
+    ],
+    [
+      'move',
+      true,
+      'This is linked to other work by a dependency. Only an owner or an admin can move it.',
+      'Bu iş bir bağımlılıkla başka işlere bağlı. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
+    ],
+  ] as const)(
+    'a %s refusal (no lead: %p) is true whichever end and wherever: no "across projects", no "depends on this" (P0.3b audit F2, F3)',
+    async (act, leadless, english, turkish) => {
+      const refusal = new ApiError(
+        403,
+        'BLOCKING_LEAD_REQUIRED',
+        'no',
+        {},
+        undefined,
+        [],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { act, leadless },
+      );
+      expect((await said(refusal)).text).toBe(english);
+      expect((await said(refusal, 'tr')).text).toBe(turkish);
+    },
+  );
+
   test('a block’s refusal without its details says it was refused', async () => {
     expect((await said(new ApiError(403, 'BLOCKING_LEAD_REQUIRED', 'no'))).text).toBe(
       en['failure.refused'],

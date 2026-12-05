@@ -3665,15 +3665,14 @@ export const tr = {
   'failure.blockingReopenNoLead':
     'Bitmiş bir iş buna bağlı. Bunu yalnızca bir sahip ya da yönetici yeniden açabilir.',
   'failure.blockingMove':
-    'Başka işler buna bağlı. Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
+    'Bu iş bir bağımlılıkla başka işlere bağlı. Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
   'failure.blockingMoveNoLead':
-    'Başka işler buna bağlı. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
+    'Bu iş bir bağımlılıkla başka işlere bağlı. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
   'failure.blockingDelete':
     'Bu, açık bir işi bekletiyor. Bunu yalnızca ilgili her projenin sorumlusu, bir sahip ya da yönetici silebilir.',
   'failure.blockingUnlink':
-    'Bu bağımlılık işleri projeler arasında bağlıyor. Bunu yalnızca her projenin sorumlusu, bir sahip ya da yönetici kaldırabilir.',
-  'failure.blockingUnlinkNoLead':
-    'Bu bağımlılık işleri projeler arasında bağlıyor. Bunu yalnızca bir sahip ya da yönetici kaldırabilir.',
+    'Bu bağımlılığı yalnızca bağladığı her projenin sorumlusu, bir sahip ya da yönetici kaldırabilir.',
+  'failure.blockingUnlinkNoLead': 'Bu bağımlılığı yalnızca bir sahip ya da yönetici kaldırabilir.',
   'failure.blockingDeleteNoLead':
     'Bu, açık bir işi bekletiyor. Bunu yalnızca bir sahip ya da yönetici silebilir.',
   'failure.depthLimit':

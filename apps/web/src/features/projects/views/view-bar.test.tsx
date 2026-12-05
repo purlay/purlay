@@ -447,6 +447,32 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('an Undo of a delete into a part filled meanwhile says that part is full', async () => {
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        deleteSavedView: () => Promise.resolve(),
+        createSavedView: () => Promise.reject(new ApiError(409, 'SAVED_VIEWS_LIMIT', 'full')),
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Delete view' }));
+    await settle();
+    await person().click(await world.view.findByRole('button', { name: 'Undo' }));
+    await settle();
+    const said = within(world.main())
+      .getAllByRole('alert')
+      .map((each) => each.textContent)
+      .join(' ');
+    expect(said).toContain(
+      `You have as many views of your own on this project as you can keep (${String(PERSONAL_VIEWS_PER_PERSON_MAX)}).`,
+    );
+    await leave(world);
+  });
+
   test('its maker shares a view, sets it as their default and moves it; the bar shows what the server answered', async () => {
     const asked: string[] = [];
     const second = view(4, { name: 'Second' });

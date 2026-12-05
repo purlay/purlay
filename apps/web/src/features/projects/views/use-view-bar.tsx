@@ -520,7 +520,9 @@ export const useViewBar = ({
                     if (pointed(before?.defaults.project))
                       await writes.setDefault({ scope: 'project', viewId: view.id });
                   })
-                  .catch(failed);
+                  .catch((failure: unknown) => {
+                    failed(failure, view.visibility);
+                  });
               },
             }),
       });

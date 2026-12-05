@@ -402,6 +402,7 @@ describe("where each module's code is", () => {
       'features/projects/screen-keys.ts',
       'features/projects/status-moves.ts',
       'features/projects/testing/project-world.tsx',
+      'features/projects/testing/settle-hold.ts',
       'features/projects/today.ts',
       'features/projects/views/board-view.tsx',
       'features/projects/views/bulk-bar.tsx',

@@ -13,6 +13,7 @@ import {
   blockingLeadWords,
   branchOf,
   isWork,
+  type LinksContext,
   itemsShown,
   moveRefusalWords,
   overdueCountOf,
@@ -293,6 +294,79 @@ describe('a refusal in words', () => {
     expect(
       refusalLines(t, describe_, blocked, noProject, items, item('loose', null, 1)).words,
     ).toBe('projects.work.refused.blocked {"key":"loose"}');
+  });
+});
+
+describe('a refused finish says what else the person may do (D-378)', () => {
+  const t = (key: string, values?: Record<string, unknown>): string =>
+    values === undefined ? key : `${key} ${JSON.stringify(values)}`;
+  const describe_ = (): string => 'described';
+  const lead = { ...project, id: 'p-here', leadId: 'me' } as ProjectDetail;
+  const refusal = (mayOverride: boolean, projectIds: (string | null)[]): ApiError =>
+    new ApiError(
+      409,
+      'BLOCKED_BY_OPEN_ITEM',
+      'waits',
+      {},
+      undefined,
+      [],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        blockers: projectIds.map((projectId, at) => ({
+          id: `b${at}`,
+          key: `B-${at}`,
+          title: 'b',
+          state: 'open' as const,
+          projectId,
+          archived: false,
+        })),
+        count: projectIds.length,
+        mayOverride,
+      } as never,
+    );
+  const more = (failure: ApiError, rights?: LinksContext['unlink']): string | null =>
+    refusalLines(t, describe_, failure, lead, items, item('task-1', 'stage-a', 2), {
+      items,
+      links: [],
+      linkedItems: [],
+      ...(rights === undefined ? {} : { unlink: rights }),
+    }).more;
+  const leads = (admin: boolean, byProject: Record<string, string | null>) => ({
+    admin,
+    userId: 'me',
+    leadOf: (projectId: string) => byProject[projectId],
+  });
+
+  test('the lead of every project the blockers sit in may also remove the link, so the line says so', () => {
+    expect(more(refusal(true, ['p-here']), leads(false, {}))).toBe(
+      'projects.work.refused.panelFix',
+    );
+    expect(more(refusal(true, ['p-here', 'p-far']), leads(false, { 'p-far': 'me' }))).toBe(
+      'projects.work.refused.panelFix',
+    );
+    expect(more(refusal(true, ['p-far']), leads(true, {}))).toBe('projects.work.refused.panelFix');
+  });
+
+  test('a lead who does not lead a blocker’s project is never told to remove the link', () => {
+    for (const byProject of [{ 'p-far': 'somebody' }, { 'p-far': null }, {}]) {
+      expect(more(refusal(true, ['p-here', 'p-far']), leads(false, byProject))).toBe(
+        'projects.work.refused.panelFinish',
+      );
+    }
+    expect(more(refusal(true, [null]), leads(false, {}))).toBe('projects.work.refused.panelFinish');
+    expect(more(refusal(true, ['p-here']))).toBe('projects.work.refused.panelFinish');
+  });
+
+  test('somebody who may not finish it anyway is told who may, whoever leads what', () => {
+    expect(more(refusal(false, ['p-here']), leads(false, {}))).toBe(
+      'projects.work.refused.blockedMore',
+    );
   });
 });
 

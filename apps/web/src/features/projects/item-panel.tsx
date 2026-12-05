@@ -52,6 +52,7 @@ import {
   isContainer,
   deleteRefusalWords,
   linksOf,
+  useUnlinkRights,
   moveRefusalWords,
   noContainerWords,
   placesInPlanOrder,
@@ -243,6 +244,7 @@ const ItemPanel = ({
     queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),
   });
   const overview = useProjectOverview();
+  const unlink = useUnlinkRights();
   const changes = work.changes;
   // Everyone the panel may name: the members, and the people the project's answer tells, whom a guest's members list lacks.
   const people = useMemo(
@@ -339,7 +341,10 @@ const ItemPanel = ({
       if (outcome.kind === 'settled') accepted?.();
       if (outcome.kind === 'refused') {
         setRefusal(
-          refusalWords(t, describe, outcome.failure, work.project, work.items, item, linksOf(work)),
+          refusalWords(t, describe, outcome.failure, work.project, work.items, item, {
+            ...linksOf(work),
+            unlink,
+          }),
         );
         if (isApiError(outcome.failure) && outcome.failure.blocked !== null)
           setBlockedRefusal({ ...outcome.failure.blocked, shown, request });

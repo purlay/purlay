@@ -2501,6 +2501,7 @@ export const en = {
   'projects.chip.tipTitle': 'Waiting on',
   'projects.chip.tipMore': { one: 'and {count} more', other: 'and {count} more' },
   'projects.work.refused.panelFix': 'Finish it first, or remove the link.',
+  'projects.work.refused.panelFinish': 'Finish what holds it back first.',
   'projects.refusal.open': 'Open {key}',
   'projects.override.open': 'Finish anyway…',
   'projects.override.title': 'Finish {key} anyway?',

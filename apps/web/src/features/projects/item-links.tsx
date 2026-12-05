@@ -28,13 +28,12 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
-import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { useDescribeFailure } from '../../data/failure';
 import { useProjectOverview } from './overview-query';
 import { projectSnapshotKey } from './project-store';
 import { useProjectsApi } from './projects-api';
-import { branchOf } from './project-work';
+import { branchOf, mayUnlink, useUnlinkRights } from './project-work';
 import { StatusGlyph } from './parts/pill';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { workMenuContentClasses } from './parts/work-menu';
@@ -115,8 +114,7 @@ export const ItemLinks = ({
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const api = useProjectsApi();
-  const { workspace, role } = useWorkspace();
-  const { user } = useSession();
+  const { workspace } = useWorkspace();
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const { show } = useWorkToast();
@@ -151,19 +149,12 @@ export const ItemLinks = ({
     }),
     [overview, work.members],
   );
-  const admin = role === 'owner' || role === 'admin';
+  const unlink = useUnlinkRights();
   const sayOf = (group: Group, entry: WorkItemLinkEntry): Say => {
     if (!canEdit || entry.item.archived) return { kind: 'none' };
-    if (group === 'related' || admin) return { kind: 'yes' };
-    const farLead =
-      entry.item.projectId === null
-        ? null
-        : entry.item.projectId === work.project.id
-          ? work.project.leadId
-          : leads.leadOf(entry.item.projectId);
-    return work.project.leadId === user.id && farLead === user.id
-      ? { kind: 'yes' }
-      : { kind: 'locked', words: whoWords(t, work, entry.item, leads) };
+    if (group === 'related' || mayUnlink(unlink, work.project, entry.item.projectId))
+      return { kind: 'yes' };
+    return { kind: 'locked', words: whoWords(t, work, entry.item, leads) };
   };
 
   const reread = async (): Promise<void> => {

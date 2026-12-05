@@ -2459,6 +2459,7 @@ export const tr = {
   'projects.chip.tipTitle': 'Bekledikleri',
   'projects.chip.tipMore': { other: 've {count} iş daha' },
   'projects.work.refused.panelFix': 'Önce onu bitirin ya da bağlantıyı kaldırın.',
+  'projects.work.refused.panelFinish': 'Önce onu bekleten işi bitirin.',
   'projects.refusal.open': '{key} işini aç',
   'projects.override.open': 'Yine de bitir…',
   'projects.override.title': '{key} yine de bitirilsin mi?',

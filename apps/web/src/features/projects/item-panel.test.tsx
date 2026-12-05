@@ -1106,6 +1106,27 @@ describe('what More does', () => {
     expect(panel.getByRole('link', { name: 'Open Ofis taşıma' })).toBeDefined();
   });
 
+  test('a blocked item’s move refused to a member says who may move it, once; the item stays here and the panel open', async () => {
+    const other = { projectId: id(702), name: 'Depo' } as OverviewRow;
+    const { view } = await draw({
+      api: {
+        projectOverview: () =>
+          Promise.resolve({ rows: [other], noProjectCount: 0, myOpenCount: 0 }),
+        updateWorkItem: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'blocked')),
+      },
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Depo' }));
+    await settle();
+    const words =
+      'The change was not saved. Only the project’s lead, an owner or an admin can move an item that is blocked.';
+    expect(view.getAllByText(words)).toHaveLength(1);
+    expect(panelOf(view)).toBeDefined();
+    expect(within(panelOf(view)).queryByText(/^Moved to/)).toBeNull();
+    await clearToasts();
+  });
+
   test('a delete that fails is said, and the item stays open', async () => {
     const { view } = await draw({
       api: { deleteWorkItem: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },

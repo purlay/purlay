@@ -13,6 +13,7 @@ import {
   branchOf,
   isWork,
   itemsShown,
+  moveRefusalWords,
   overdueCountOf,
   overdueWork,
   refusalLines,
@@ -214,6 +215,37 @@ describe('a refusal in words', () => {
       'projects.work.refused.depth {"height":2}',
     );
     expect(say(new Error('offline'), item('task-1', 'stage-a', 2))).toBe('described');
+  });
+
+  test('a finish over an open blocker names the item, then says to finish what holds it back and who may finish it anyway', () => {
+    const blocked = new ApiError(409, 'BLOCKED_BY_OPEN_ITEM', 'waits');
+    expect(
+      refusalLines(t, describe_, blocked, project, items, item('task-1', 'stage-a', 2)),
+    ).toEqual({
+      words: 'projects.work.refused.blocked {"key":"IZM-1"}',
+      more: 'projects.work.refused.blockedMore',
+    });
+    expect(say(blocked, item('loose', null, 1))).toBe(
+      'projects.work.refused.blocked {"key":"IZM-1"} projects.work.refused.blockedMore',
+    );
+  });
+
+  test('a move to another project refused to a member says who may move a blocked item; a stage’s and any other refusal are described', () => {
+    const forbidden = new ApiError(403, 'FORBIDDEN', 'no');
+    expect(moveRefusalWords(t, describe_, forbidden, project, item('task-1', 'stage-a', 2))).toBe(
+      'projects.work.refused.blockedMove',
+    );
+    expect(moveRefusalWords(t, describe_, forbidden, project, item('stage-c', null, 1))).toBe(
+      'described',
+    );
+    for (const other of [
+      new ApiError(409, 'PROJECT_ITEMS_LIMIT', 'full'),
+      new ApiError(400, 'VALIDATION_FAILED', 'bad'),
+      new Error('offline'),
+    ])
+      expect(moveRefusalWords(t, describe_, other, project, item('loose', null, 1))).toBe(
+        'described',
+      );
   });
 });
 

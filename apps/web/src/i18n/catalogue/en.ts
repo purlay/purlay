@@ -2603,6 +2603,11 @@ export const en = {
   'projects.work.refused.parentDone': 'What it is under is done. Reopen that first.',
   'projects.work.refused.depth':
     'Items nest three levels at most, and this branch is {height} levels deep.',
+  'projects.work.refused.blocked': '{key} can’t be done yet: something it waits on is still open.',
+  'projects.work.refused.blockedMore':
+    'Finish that first. Only the project’s lead, an owner or an admin can finish it anyway.',
+  'projects.work.refused.blockedMove':
+    'Only the project’s lead, an owner or an admin can move an item that is blocked.',
   'projects.work.refused.gatekeeper':
     'Only the project’s lead or an admin closes or reopens a stage.',
   'projects.work.refused.stageOpen': {

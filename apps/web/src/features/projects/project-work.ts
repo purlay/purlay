@@ -428,6 +428,12 @@ export const refusalLines = (
       ),
     };
   }
+  // A finish over an open blocker (D-378): what holds it back, and who may finish it anyway.
+  if (failure.code === 'BLOCKED_BY_OPEN_ITEM')
+    return {
+      words: t('projects.work.refused.blocked', { key: itemKeyOf(project.key, item.number) }),
+      more: t('projects.work.refused.blockedMore'),
+    };
   if (failure.code === 'CONTAINER_DONE') return only(t('projects.work.refused.parentDone'));
   if (failure.code === 'DEPTH_LIMIT')
     return only(t('projects.work.refused.depth', { height: branchHeight(items, item.id) }));
@@ -447,6 +453,22 @@ export const refusalWords = (
   const { words, more } = refusalLines(t, describe, failure, project, items, item);
   return more === null ? words : `${words} ${more}`;
 };
+
+/**
+ * Why a move of `item` to another project was refused. An item that holds nothing is refused a move by a member only when it is
+ * open and something open blocks it (D-378: the say stays where it is), so a `403` on one says who may; a container's is its
+ * gates', and every other refusal is described as any is.
+ */
+export const moveRefusalWords = (
+  t: Translate,
+  describe: (failure: unknown) => string,
+  failure: unknown,
+  project: ProjectDetail,
+  item: SnapshotItem,
+): string =>
+  isApiError(failure) && failure.code === 'FORBIDDEN' && !isContainer(project, item)
+    ? t('projects.work.refused.blockedMove')
+    : describe(failure);
 
 /** The code an archived project's every change is refused with, before it is read (`docs/API.md`). */
 const PROJECT_ARCHIVED = 'PROJECT_ARCHIVED';

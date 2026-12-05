@@ -2564,6 +2564,11 @@ export const tr = {
   'projects.work.refused.parentDone': 'Bağlı olduğu iş bitmiş. Önce onu yeniden açın.',
   'projects.work.refused.depth':
     'İşler en çok üç düzey iç içe olabilir; bu dal {height} düzey derinliğinde.',
+  'projects.work.refused.blocked': '{key} henüz bitemez: beklediği bir iş hâlâ açık.',
+  'projects.work.refused.blockedMore':
+    'Önce onu bitirin. Yine de bitirmeyi yalnızca projenin sorumlusu, bir sahip ya da bir yönetici seçebilir.',
+  'projects.work.refused.blockedMove':
+    'Engellenmiş bir işi yalnızca projenin sorumlusu, bir sahip ya da bir yönetici taşıyabilir.',
   'projects.work.refused.gatekeeper':
     'Bir aşamayı yalnızca projenin sorumlusu ya da bir yönetici kapatıp yeniden açabilir.',
   'projects.work.refused.stageOpen': { other: '{type} kapanamaz: {count} iş açık.' },

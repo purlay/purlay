@@ -189,7 +189,7 @@ export const projectsHeldBackFrom = async (
 const REFUSALS: Readonly<Record<BlockingLeadRequiredDetails['act'], string>> = {
   reopen:
     'Something done waits on this: only the lead of its project, or an owner or an admin, can reopen it.',
-  move: 'Other work depends on this: only the lead of the project it is in, or an owner or an admin, can move it.',
+  move: 'This is linked to other work by a dependency: only the lead of the project it is in, or an owner or an admin, can move it.',
   unlink: 'Only the lead of each project this link joins, or an owner or an admin, can remove it.',
   delete:
     'This holds open work back: only the lead of each project its links join, or an owner or an admin, can delete it.',
@@ -269,8 +269,8 @@ export const passBlockers = async (
  * of an item that a done item waits on is the say of the lead of each such item's project, since it would leave that item done
  * over an open blocker; a move of an item at either end of a `blocks` link out of its project, done or open, is the say of its
  * project's lead, as a blocked item's move is: else a done item moved into a project its mover leads carries the say over the
- * blocker's reopen there, or a done blocker moved in is reopened and its link removed by the lead of both. Both are the owner's
- * and an admin's too. Any other change passes.
+ * blocker's reopen there, or a done blocker moved in is reopened and its link removed by the lead of both. A change that does
+ * both is asked both. Each is the owner's and an admin's too. Any other change passes.
  *
  * A reopen holds the links the item blocks through before it reads the items at their far end, in a statement of its own, so
  * it and the finish of one of those items (which holds the same links for share, `passBlockers`) take turns, and the second
@@ -295,16 +295,17 @@ export const passDependants = async (
       .forNoKeyUpdate()
       .execute();
     const waiting = await doneDependantsOf(transaction, itemId);
-    if (waiting.length === 0) return;
-    const say = sayOver(
-      context,
-      permissions,
-      held,
-      waiting.map((row) => row.project_id),
-    );
-    if (!say.allowed) throw leadRequired('reopen', say.leadless);
-    return;
+    if (waiting.length > 0) {
+      const say = sayOver(
+        context,
+        permissions,
+        held,
+        waiting.map((row) => row.project_id),
+      );
+      if (!say.allowed) throw leadRequired('reopen', say.leadless);
+    }
   }
+  // A reopen sent with a move is a move too (P0.3b audit F1): else the two in one change hand the say to the project it lands in.
   if (after.project_id === before.project_id || !(await isLinkedByBlocks(transaction, itemId)))
     return;
   const say = sayOver(context, permissions, held, [before.project_id]);

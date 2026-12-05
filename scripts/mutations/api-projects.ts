@@ -125,10 +125,19 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/blocking-authority.integration.test.ts'],
   },
   {
+    id: 'projects-block-reopen-and-move-skips-the-move',
+    why: 'a member reopens a done blocker and moves it out of its project in one change, and the lead of its project is never asked (P0.3b audit F1)',
+    file: 'apps/api/src/features/projects/blocking.ts',
+    find: "      if (!say.allowed) throw leadRequired('reopen', say.leadless);\n    }\n  }\n",
+    replace:
+      "      if (!say.allowed) throw leadRequired('reopen', say.leadless);\n    }\n    return;\n  }\n",
+    tests: ['apps/api/src/features/projects/http/blocking-authority.integration.test.ts'],
+  },
+  {
     id: 'projects-block-reopen-ignores-done-dependants',
     why: 'any member finishes the blocker, finishes the dependant and reopens the blocker, leaving a done item over an open blocker without its lead (D-378)',
     file: 'apps/api/src/features/projects/blocking.ts',
-    find: "    if (!say.allowed) throw leadRequired('reopen', say.leadless);\n",
+    find: "      if (!say.allowed) throw leadRequired('reopen', say.leadless);\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/blocking-authority.integration.test.ts'],
   },
@@ -618,7 +627,7 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-link-removal-ignores-the-leads',
     why: 'any member removes a link that holds open work back and finishes the dependant over its lead (D-378)',
     file: 'apps/api/src/features/projects/links.ts',
-    find: '  if (held && !mayRemoveBlocking(context, permissions, both, projects))',
+    find: "  if (link.kind === 'blocks' && !mayRemoveBlocking(context, permissions, both, projects))",
     replace: '  if (false && !mayRemoveBlocking(context, permissions, both, projects))',
     tests: ['apps/api/src/features/projects/http/link-removal.integration.test.ts'],
   },
@@ -638,6 +647,15 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "    .where('id', '=', linkId)\n    .where('workspace_id', '=', context.workspaceId)\n",
     replace: "    .where('id', '=', linkId)\n",
     tests: ['apps/api/src/features/projects/http/links.integration.test.ts'],
+  },
+  {
+    id: 'projects-link-removal-spares-done-ends-within-a-project',
+    why: 'any member finishes a blocker and its dependant in one project, removes the link and reopens the blocker, leaving done work over open work without its lead (D-378, P0.3c)',
+    file: 'apps/api/src/features/projects/links.ts',
+    find: "  if (link.kind === 'blocks' && !mayRemoveBlocking(context, permissions, both, projects))",
+    replace:
+      "  if (link.kind === 'blocks' && (new Set(both.map((end) => end.project_id)).size > 1 || both.every((end) => end.state === 'open')) && !mayRemoveBlocking(context, permissions, both, projects))",
+    tests: ['apps/api/src/features/projects/http/link-removal.integration.test.ts'],
   },
   {
     id: 'projects-link-to-an-ancestor',

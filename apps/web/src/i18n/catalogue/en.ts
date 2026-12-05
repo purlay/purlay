@@ -3735,15 +3735,14 @@ export const en = {
   'failure.blockingReopenNoLead':
     'Something finished waits on this. Only an owner or an admin can reopen it.',
   'failure.blockingMove':
-    'Other work depends on this. Only the project’s lead, an owner or an admin can move it.',
+    'This is linked to other work by a dependency. Only the project’s lead, an owner or an admin can move it.',
   'failure.blockingMoveNoLead':
-    'Other work depends on this. Only an owner or an admin can move it.',
+    'This is linked to other work by a dependency. Only an owner or an admin can move it.',
   'failure.blockingDelete':
     'This holds back open work. Only the lead of each project involved, an owner or an admin can delete it.',
   'failure.blockingUnlink':
-    'This dependency joins work across projects. Only the lead of each project, an owner or an admin can remove it.',
-  'failure.blockingUnlinkNoLead':
-    'This dependency joins work across projects. Only an owner or an admin can remove it.',
+    'Only the lead of each project this dependency joins, an owner or an admin can remove it.',
+  'failure.blockingUnlinkNoLead': 'Only an owner or an admin can remove this dependency.',
   'failure.blockingDeleteNoLead':
     'This holds back open work. Only an owner or an admin can delete it.',
   'failure.depthLimit': 'Items nest three levels at most: put it under an item higher up.',

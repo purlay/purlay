@@ -21,7 +21,7 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
 - **The lock order** (`lock-order.ts`): a link's write takes the workspace's row, then the one or two projects of its items by
   id for share, then its two items for key share, deepest first and then by id; the link's row last. The workspace's row is
   what makes two links that would close a cycle only together take turns (fifty rounds with real commits).
-- **Who.** Any member who sees both items makes or removes a link (removing one that holds open work back: amended below); a guest reads them and writes none (D-371). **Departure from
+- **Who.** Any member who sees both items makes or removes a link (removing a `blocks` link: amended below); a guest reads them and writes none (D-371). **Departure from
   the spec, by the owner's brief:** the spec let a link be made into an archived project; the brief freezes an archived project
   as D-371 does, so a link with an item of an archived project at either end is neither made nor removed (`409
   PROJECT_ARCHIVED`, before the body is read). A link it already holds stays, still blocks, and is named "archived".
@@ -95,7 +95,17 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
     removed only by the lead of each project it joins or the permission, whatever its ends' states; inside one project the rule
     above stands (gated while both ends are open, any member's with a done end). Its refusal is `403
     BLOCKING_LEAD_REQUIRED`, `act: unlink`, where it was `403 FORBIDDEN`. The widened move rule and the project's delete above
-    are confirmed. Still open inside one project: with a done end its link stays any member's, so the four requests work there.
+    are confirmed. Inside one project, with a done end, it stayed any member's (closed below).
+  - **Unlink inside one project (decided by the conductor, 2026-12-05, P0.3c).** The four requests still worked inside one
+    project, so every `blocks` link, whatever its ends' states and wherever they are, is now removed only by its gatekeeper:
+    the lead of each project it joins (that project's lead, for a link inside one), or the permission; with an end in no
+    project, or in a project with no lead, only the latter. A related link stays any member's. The maker of a link removing it
+    stays not built.
+  - **A reopen sent with a move (P0.3b audit F1, fixed in P0.3c).** The reopen check returned before the move check, so one
+    change that reopened an item and moved it out of its project skipped the move's say: with no done dependant nobody was
+    asked, and with one only its lead. A member who leads a project of their own reached a done item over an open blocker in
+    five requests. A change that reopens and moves is now asked both: the reopen's say over the done dependants' projects, then
+    the move's say over the project the item is in. Its projects were already held, so no lock is added. No migration.
 - **Unblocked.** A finish, or the delete of an item that holds no others, that leaves an item blocked by nothing open tells its
   assignee and followers but the actor (`work_item_unblocked`), filtered by whether they still reach projects; a branch's or a
   project's delete tells nobody.

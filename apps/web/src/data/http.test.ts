@@ -317,6 +317,21 @@ describe('an upload', () => {
     expect(await done).toMatchObject({ code: 'STAGE_HAS_OPEN_ITEMS', openItems: 4 });
   });
 
+  test('a block’s refusal carries which change it refused and whether only an owner or an admin may (D-378)', async () => {
+    const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
+    current().answer(403, {
+      error: {
+        code: 'BLOCKING_LEAD_REQUIRED',
+        message: 'no',
+        details: { act: 'reopen', leadless: true },
+      },
+    });
+    expect(await done).toMatchObject({
+      code: 'BLOCKING_LEAD_REQUIRED',
+      blockingLead: { act: 'reopen', leadless: true },
+    });
+  });
+
   test('an answer outside the contract is MALFORMED; a dropped connection is NETWORK', async () => {
     const odd = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
     current().answer(201, { nope: true });

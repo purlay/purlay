@@ -35,6 +35,7 @@ import ItemPanel from './item-panel';
 import { WorkToaster } from './parts/work-toast';
 import { useOptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
+import { blockingLeadRefusal } from './testing/project-world';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
 installDom();
@@ -1124,6 +1125,44 @@ describe('what More does', () => {
     expect(view.getAllByText(words)).toHaveLength(1);
     expect(panelOf(view)).toBeDefined();
     expect(within(panelOf(view)).queryByText(/^Moved to/)).toBeNull();
+    await clearToasts();
+  });
+
+  test('a delete refused because the item holds back open work says who may delete it (D-378)', async () => {
+    const { view } = await draw({
+      api: { deleteWorkItem: () => Promise.reject(blockingLeadRefusal('delete')) },
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Delete' }));
+    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(
+      view.getByText(
+        'The item was not deleted. This holds back open work. Only the lead of each project involved, an owner or an admin can delete it.',
+      ),
+    ).toBeDefined();
+    expect(panelOf(view)).toBeDefined();
+    await clearToasts();
+  });
+
+  test('a move refused because the item holds back open work, in a project with no lead, names an owner or an admin alone (D-378)', async () => {
+    const other = { projectId: id(702), name: 'Depo' } as OverviewRow;
+    const { view } = await draw({
+      api: {
+        projectOverview: () =>
+          Promise.resolve({ rows: [other], noProjectCount: 0, myOpenCount: 0 }),
+        updateWorkItem: () => Promise.reject(blockingLeadRefusal('move', true)),
+      },
+    });
+    await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
+    await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
+    await person().click(view.getByRole('menuitem', { name: 'Depo' }));
+    await settle();
+    expect(
+      view.getAllByText(
+        'The change was not saved. This holds back open work. Only an owner or an admin can move it.',
+      ),
+    ).toHaveLength(1);
     await clearToasts();
   });
 

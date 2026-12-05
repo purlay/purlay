@@ -70,6 +70,27 @@ export const clearToasts = async (): Promise<void> => {
   await settle();
 };
 
+/** A block's refusal (`403 BLOCKING_LEAD_REQUIRED`, D-378): which change it refused, and whether only an owner or an admin may. */
+export const blockingLeadRefusal = (
+  act: 'reopen' | 'move' | 'delete',
+  leadless = false,
+): ApiError =>
+  new ApiError(
+    403,
+    'BLOCKING_LEAD_REQUIRED',
+    'no',
+    {},
+    undefined,
+    [],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    { act, leadless },
+  );
+
 export const id = (n: number): string =>
   `0199155c-${(0xa000 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
 export const STAGE = id(901);

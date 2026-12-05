@@ -90,6 +90,42 @@ describe('what a screen says', () => {
     expect(text).toBe(en['failure.generic']);
   });
 
+  test.each([
+    ['reopen', false, 'failure.blockingReopen'],
+    ['reopen', true, 'failure.blockingReopenNoLead'],
+    ['move', false, 'failure.blockingMove'],
+    ['move', true, 'failure.blockingMoveNoLead'],
+    ['delete', false, 'failure.blockingDelete'],
+    ['delete', true, 'failure.blockingDeleteNoLead'],
+  ] as const)(
+    'a block’s refusal of a %s (no lead: %p) says who may make it, in both languages (D-378)',
+    async (act, leadless, key) => {
+      const refusal = new ApiError(
+        403,
+        'BLOCKING_LEAD_REQUIRED',
+        'no',
+        {},
+        undefined,
+        [],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { act, leadless },
+      );
+      expect((await said(refusal)).text).toBe(en[key]);
+      expect((await said(refusal, 'tr')).text).toBe(tr[key]);
+    },
+  );
+
+  test('a block’s refusal without its details says it was refused', async () => {
+    expect((await said(new ApiError(403, 'BLOCKING_LEAD_REQUIRED', 'no'))).text).toBe(
+      en['failure.refused'],
+    );
+  });
+
   test('a session that ended asks for the identity again, so the gate takes over; nothing else does', async () => {
     expect((await said(new ApiError(401, 'UNAUTHENTICATED', 'no'))).invalidated).toBe(true);
     expect((await said(new ApiError(404, 'CHANNEL_NOT_FOUND', 'no'))).invalidated).toBe(false);

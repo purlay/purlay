@@ -3660,6 +3660,18 @@ export const tr = {
   'failure.stageHasOpenItems':
     'Bu aşamada hâlâ açık işler var. Önce onları bitirin ya da gerekmiyor olarak işaretleyin.',
   'failure.containerDone': 'Bu aşama bitti. Önce aşamayı yeniden açın.',
+  'failure.blockingReopen':
+    'Bitmiş bir iş buna bağlı. Bunu yalnızca o işin projesinin sorumlusu, bir sahip ya da yönetici yeniden açabilir.',
+  'failure.blockingReopenNoLead':
+    'Bitmiş bir iş buna bağlı. Bunu yalnızca bir sahip ya da yönetici yeniden açabilir.',
+  'failure.blockingMove':
+    'Bu, açık bir işi bekletiyor. Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
+  'failure.blockingMoveNoLead':
+    'Bu, açık bir işi bekletiyor. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
+  'failure.blockingDelete':
+    'Bu, açık bir işi bekletiyor. Bunu yalnızca ilgili her projenin sorumlusu, bir sahip ya da yönetici silebilir.',
+  'failure.blockingDeleteNoLead':
+    'Bu, açık bir işi bekletiyor. Bunu yalnızca bir sahip ya da yönetici silebilir.',
   'failure.depthLimit':
     'İşler en çok üç düzey iç içe olabilir: daha üst düzeydeki bir işin altına koyun.',
   'failure.workItemChanged':

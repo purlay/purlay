@@ -21,7 +21,7 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
 - **The lock order** (`lock-order.ts`): a link's write takes the workspace's row, then the one or two projects of its items by
   id for share, then its two items for key share, deepest first and then by id; the link's row last. The workspace's row is
   what makes two links that would close a cycle only together take turns (fifty rounds with real commits).
-- **Who.** Any member who sees both items makes or removes a link; a guest reads them and writes none (D-371). **Departure from
+- **Who.** Any member who sees both items makes or removes a link (removing one that holds open work back: amended below); a guest reads them and writes none (D-371). **Departure from
   the spec, by the owner's brief:** the spec let a link be made into an archived project; the brief freezes an archived project
   as D-371 does, so a link with an item of an archived project at either end is neither made nor removed (`409
   PROJECT_ARCHIVED`, before the body is read). A link it already holds stays, still blocks, and is named "archived".
@@ -40,6 +40,17 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
   once moved by them, the say is the new project's. One change that moves and finishes is so never worth more than its two
   steps. Unblocked and done items move as before; a container's move still also needs the gates of both projects (§6.6). No
   migration; the order of locks is unchanged.
+- **Removing a link that holds work back (amended 2026-12-05, approved by the owner; audit F1's remainder).** "Any member
+  removes a link" above let a member take the `blocks` link away and finish the dependant, so the override was a soft
+  control. A `blocks` link whose blocker and dependant are both open is now removed only by the lead of each project it
+  joins (the blocker's and the dependant's; one lead when both are in one project) or whoever holds `projects.override-block`
+  (owner, admin); an end in no project, or in a project with no lead, leaves it to the latter, as an override there does.
+  Anybody else is `403 FORBIDDEN`, nothing removed and nothing recorded. A guest is `403` and a stranger `404` as before, and
+  an archived project at either end is still `409 PROJECT_ARCHIVED` before this rule is asked, whoever asks. A related link,
+  and a `blocks` link whose blocker or dependant is done, stay any member's. The leads are read from the projects' rows the
+  removal already holds for share and the states from the items it already holds for key share, so the order of locks
+  (workspace, projects, items) and the number of statements are unchanged; a blocker reopened at the same moment is the
+  same history in the other order, as for the finish. Making a link is unchanged: any member. No migration.
 - **Unblocked.** A finish, or the delete of an item that holds no others, that leaves an item blocked by nothing open tells its
   assignee and followers but the actor (`work_item_unblocked`), filtered by whether they still reach projects; a branch's or a
   project's delete tells nobody.

@@ -2501,7 +2501,8 @@ export const tr = {
   'projects.links.why.linked': 'Zaten bağlı',
   'projects.links.why.holds': 'Bu işi içeriyor',
   'projects.links.why.under': 'Bu işin altında',
-  'projects.links.noMatch': 'Hiçbir projede “{q}” ile eşleşen iş yok.',
+  'projects.links.noMatch':
+    '“{q}” bu projede ve diğer projelerin en yeni işleri arasında eşleşmedi. Başka projedeki eski bir iş için anahtarını yazın, örneğin IZM-12.',
   'projects.links.searchFailed': 'Arama yapılamadı.',
   'projects.links.cycle': 'Bu bağlantı bir döngü kurar.',
   'projects.links.cycleWhy': 'Döngüdeki hiçbir iş bitemez.',

@@ -2543,7 +2543,8 @@ export const en = {
   'projects.links.why.linked': 'Already linked',
   'projects.links.why.holds': 'Holds this item',
   'projects.links.why.under': 'Under this item',
-  'projects.links.noMatch': 'No item matches “{q}” in any project.',
+  'projects.links.noMatch':
+    'No item matches “{q}” in this project or among the newest of the others. For an older item of another project, type its key, like IZM-12.',
   'projects.links.searchFailed': 'Couldn’t search.',
   'projects.links.cycle': 'This link would make a loop.',
   'projects.links.cycleWhy': 'Nothing in a loop can ever finish.',

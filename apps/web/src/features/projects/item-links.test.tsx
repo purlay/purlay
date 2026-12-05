@@ -108,6 +108,30 @@ describe('Dependencies in the panel', () => {
     await leave(world);
   });
 
+  test('a find with no match says where it looked and how to reach an older item elsewhere, never that no project has one', async () => {
+    const world = await open({
+      path: `?item=${RAF}`,
+      over: {
+        itemLinks: () => Promise.resolve({ ...LINKS, blockedBy: [], related: [] }),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+      },
+    });
+    const deps = await section(world);
+    await person().click(within(deps).getByRole('button', { name: 'Add link' }));
+    const popover = await world.view.findByRole('dialog', { name: 'Add link' });
+    await person().type(
+      within(popover).getByRole('combobox', { name: /Find an item/ }),
+      'raf listesi',
+    );
+    const said = await within(popover).findByRole('status');
+    expect(said.textContent).not.toContain('in any project');
+    expect(said.textContent).toContain('this project');
+    expect(said.textContent).toContain('newest');
+    expect(said.textContent).toContain('key');
+    await leave(world);
+  });
+
   test('a link that would make a loop is said in the popover, the loop numbered', async () => {
     const world = await open({
       path: `?item=${RAF}`,

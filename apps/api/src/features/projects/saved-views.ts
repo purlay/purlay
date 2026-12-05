@@ -361,10 +361,30 @@ interface NewView {
 }
 
 /**
- * Makes a view last in its part, under the project's row held. An id already made answers that view when the caller sees it in
- * this project (a repeated request, an undone delete that raced its repeat); an id of anybody else's is refused on `id`, never
- * answered.
+ * The view a make's id made before, when the caller sees it in this project (a repeated request, an undone delete that raced
+ * its repeat), or null when the id is free; an id of anybody else's is refused on `id`, never answered.
  */
+const madeBefore = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  projectId: string,
+  id: string,
+): Promise<MadeView | null> => {
+  const existing = await transaction
+    .selectFrom('project_saved_views')
+    .select(VIEW_COLUMNS)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (existing === undefined) return null;
+  if (
+    existing.project_id !== projectId ||
+    (existing.visibility !== 'shared' && existing.owner_id !== context.userId)
+  )
+    throw invalid('id', 'This id names another view: make the view under a new id.');
+  return { view: written(existing), made: false };
+};
+
+/** Makes a view last in its part, under the project's row held; an id already made is answered by `madeBefore`. */
 const makeView = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -372,27 +392,8 @@ const makeView = async (
   projectId: string,
   wanted: NewView,
 ): Promise<MadeView> => {
-  const again = async (): Promise<MadeView> => {
-    const existing = await transaction
-      .selectFrom('project_saved_views')
-      .select(VIEW_COLUMNS)
-      .where('id', '=', wanted.id)
-      .executeTakeFirst();
-    if (
-      existing?.project_id !== projectId ||
-      (existing.visibility !== 'shared' && existing.owner_id !== context.userId)
-    )
-      throw invalid('id', 'This id names another view: make the view under a new id.');
-    return { view: written(existing), made: false };
-  };
-  if (
-    (await transaction
-      .selectFrom('project_saved_views')
-      .select('id')
-      .where('id', '=', wanted.id)
-      .executeTakeFirst()) !== undefined
-  )
-    return await again();
+  const before = await madeBefore(transaction, context, projectId, wanted.id);
+  if (before !== null) return before;
   requireDefinitionFits(wanted.definition);
   const name = wanted.name.trim();
   const part = partOf(wanted.visibility, context.userId);
@@ -420,7 +421,12 @@ const makeView = async (
     .onConflict((conflict) => conflict.column('id').doNothing())
     .returning(VIEW_COLUMNS)
     .executeTakeFirst();
-  if (row === undefined) return await again();
+  if (row === undefined) {
+    const raced = await madeBefore(transaction, context, projectId, wanted.id);
+    if (raced === null)
+      throw invalid('id', 'This id names another view: make the view under a new id.');
+    return raced;
+  }
   if (row.visibility === 'shared')
     await recordAudit(transaction, clock, audit(context, 'saved_view.created', row));
   return { view: written(row), made: true };
@@ -437,7 +443,10 @@ export const createSavedView = async (
   return await makeView(transaction, clock, context, projectId, input);
 };
 
-/** A personal copy of a view the caller sees, under the name they give it. */
+/**
+ * A personal copy of a view the caller sees, under the name they give it. A copy its id made before is answered first, so a
+ * repeat whose source was deleted since still answers the copy, not the source's 404.
+ */
 export const duplicateSavedView = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -447,6 +456,8 @@ export const duplicateSavedView = async (
   input: DuplicateSavedViewRequest,
 ): Promise<MadeView> => {
   await holdProject(transaction, context, projectId);
+  const before = await madeBefore(transaction, context, projectId, input.id);
+  if (before !== null) return before;
   const source = written(await visibleView(transaction, context, projectId, viewId));
   return await makeView(transaction, clock, context, projectId, {
     id: input.id,

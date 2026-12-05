@@ -1,0 +1,851 @@
+/**
+ * An item's Dependencies in the panel (plan G2.5, design §6.29, G2 design §3.2): Blocked by, Blocks and Related, each with its
+ * count and its empty sentence; another project's item named with its project, an archived one with "(archived project)".
+ *
+ * - **Add link**: the kind first (a radio group), then the find: this project's items from the snapshot at once, other
+ *   projects' by key or among the workspace's newest items, read as the person pauses and dropped on the next key. What
+ *   cannot be picked stays in the list, aria-disabled, with its reason. A refusal (a loop, a link there is, a limit) is said in
+ *   the popover with the field and the kind kept.
+ * - **Remove**: at once, said with Undo. A blocking link is the say of whoever leads every project it joins, an owner or an
+ *   admin (D-378): to anyone else its control is a lock that says who may, predicted from what the screen holds; a `403`
+ *   anyway puts the link back and says the same.
+ */
+import * as Popover from '@radix-ui/react-popover';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  itemKeyOf,
+  type LinkedItem,
+  type ProjectPage,
+  type SnapshotItem,
+  type WorkItem,
+  type WorkItemLinkEntry,
+  type WorkItemLinks,
+} from '@purlay/types';
+import { isApiError } from '../../data/errors';
+import { keys } from '../../data/keys';
+import { useI18n } from '../../i18n/i18n-provider';
+import type { Translate } from '../../i18n/types';
+import { cn } from '../../ui/cn';
+import { useSession } from '../session/session';
+import { useWorkspace } from '../shell/workspace';
+import { useDescribeFailure } from '../../data/failure';
+import { useProjectOverview } from './overview-query';
+import { projectSnapshotKey } from './project-store';
+import { useProjectsApi } from './projects-api';
+import { branchOf } from './project-work';
+import { StatusGlyph } from './parts/pill';
+import { WorkButton, WorkIconButton } from './parts/work-button';
+import { workMenuContentClasses } from './parts/work-menu';
+import { useWorkToast } from './parts/work-toast';
+import type { ProjectWork, WorkActions } from './views/project-views';
+
+type Group = 'blockedBy' | 'blocks' | 'related';
+const GROUPS: readonly Group[] = ['blockedBy', 'blocks', 'related'];
+
+/** How a link is made from this item, by the group it lands in. */
+const KIND_OF: Readonly<Record<Group, 'blocked_by' | 'blocks' | 'relates'>> = {
+  blockedBy: 'blocked_by',
+  blocks: 'blocks',
+  related: 'relates',
+};
+
+/** How long the find waits for the person to pause before it asks the server. */
+const FIND_PAUSE_MS = 250;
+/** The newest items of the workspace the find looks among for other projects' items. */
+const FIND_RECENT = 50;
+/** The recently changed shown before anything is typed. */
+const RECENT_SHOWN = 8;
+/** How long a row just linked keeps its arriving fill. */
+const ARRIVED_MS = 1_200;
+const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
+
+export const itemLinksKey = (workspaceId: string, itemId: string) =>
+  [...keys.workItems(workspaceId), 'links', itemId] as const;
+
+/** Words as the find compares them: no case, no marks, Turkish dotless and dotted i alike. */
+const fold = (words: string): string =>
+  words.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
+
+/** What a link's far item is called on its line: its key and title. */
+const nameOf = (item: Pick<LinkedItem, 'key' | 'title'>): string =>
+  item.key === null ? item.title : `${item.key} ${item.title}`;
+
+/** Who may remove a link, as the screen can tell: anyone who may edit, the leads alone (`locked`), or nobody here. */
+type Say =
+  | { readonly kind: 'yes' }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'locked'; readonly words: string };
+
+interface Leads {
+  readonly leadOf: (projectId: string) => string | null | undefined;
+  readonly nameOf: (userId: string) => string;
+  readonly projectName: (projectId: string) => string;
+}
+
+/** The sentence that says who may remove a blocking link: across projects, in one, or with a project that has no lead. */
+const whoWords = (t: Translate, work: ProjectWork, far: LinkedItem, leads: Leads): string => {
+  const here = work.project;
+  if (far.projectId === null)
+    return `${t('projects.links.who.none')} ${t('projects.links.who.noProject')}`;
+  if (far.projectId === here.id)
+    return here.leadId === null
+      ? `${t('projects.links.who.none')} ${t('projects.links.who.noLead', { project: here.name })}`
+      : t('projects.links.who.same', { name: leads.nameOf(here.leadId) });
+  const farLead = leads.leadOf(far.projectId);
+  const farName = far.projectName ?? leads.projectName(far.projectId);
+  if (here.leadId === null)
+    return `${t('projects.links.who.none')} ${t('projects.links.who.noLead', { project: here.name })}`;
+  if (farLead === null)
+    return `${t('projects.links.who.none')} ${t('projects.links.who.noLead', { project: farName })}`;
+  return t('projects.links.who.cross', { a: here.name, b: farName });
+};
+
+export const ItemLinks = ({
+  work,
+  item,
+  canEdit,
+  actions,
+}: {
+  readonly work: ProjectWork;
+  readonly item: SnapshotItem;
+  readonly canEdit: boolean;
+  readonly actions: Pick<WorkActions, 'openLinked'>;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const api = useProjectsApi();
+  const { workspace, role } = useWorkspace();
+  const { user } = useSession();
+  const client = useQueryClient();
+  const describe = useDescribeFailure();
+  const { show } = useWorkToast();
+  const headingId = useId();
+  const overview = useProjectOverview().data;
+  const links = useQuery({
+    queryKey: itemLinksKey(workspace.id, item.id),
+    queryFn: ({ signal }) => api.itemLinks(workspace.id, item.id, signal),
+  });
+  // Links taken away here and not yet read again: gone from the list at once.
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
+  const [arrived, setArrived] = useState<string | null>(null);
+  useEffect(() => {
+    if (arrived === null) return undefined;
+    const timer = setTimeout(() => {
+      setArrived(null);
+    }, ARRIVED_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [arrived]);
+
+  const leads: Leads = useMemo(
+    () => ({
+      leadOf: (projectId) => overview?.rows.find((row) => row.projectId === projectId)?.leadId,
+      nameOf: (userId) =>
+        work.members.find((member) => member.user.id === userId)?.user.displayName ??
+        overview?.people?.find((person) => person.id === userId)?.displayName ??
+        '',
+      projectName: (projectId) =>
+        overview?.rows.find((row) => row.projectId === projectId)?.name ?? '',
+    }),
+    [overview, work.members],
+  );
+  const admin = role === 'owner' || role === 'admin';
+  const sayOf = (group: Group, entry: WorkItemLinkEntry): Say => {
+    if (!canEdit || entry.item.archived) return { kind: 'none' };
+    if (group === 'related' || admin) return { kind: 'yes' };
+    const farLead =
+      entry.item.projectId === null
+        ? null
+        : entry.item.projectId === work.project.id
+          ? work.project.leadId
+          : leads.leadOf(entry.item.projectId);
+    return work.project.leadId === user.id && farLead === user.id
+      ? { kind: 'yes' }
+      : { kind: 'locked', words: whoWords(t, work, entry.item, leads) };
+  };
+
+  const reread = async (): Promise<void> => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: itemLinksKey(workspace.id, item.id) }),
+      client.invalidateQueries({ queryKey: projectSnapshotKey(workspace.id, work.project.id) }),
+    ]);
+  };
+
+  const remove = (group: Group, entry: WorkItemLinkEntry, words: string): void => {
+    setRemoving((was) => new Set(was).add(entry.linkId));
+    const back = (): void => {
+      setRemoving((was) => {
+        const next = new Set(was);
+        next.delete(entry.linkId);
+        return next;
+      });
+    };
+    api.removeLink(workspace.id, entry.linkId).then(
+      async () => {
+        await reread();
+        back();
+        show({
+          message: t('projects.links.removed'),
+          glyph: 'link',
+          actionLabel: t('projects.links.undo'),
+          onAction: () => {
+            void api
+              .createLink(workspace.id, item.id, { kind: KIND_OF[group], otherId: entry.item.id })
+              .then(reread, (failure: unknown) => {
+                show({ tone: 'error', message: describe(failure) });
+              });
+          },
+        });
+      },
+      (failure: unknown) => {
+        back();
+        show(
+          isApiError(failure) && failure.status === 403
+            ? { tone: 'error', message: t('projects.links.stays'), detail: words }
+            : { tone: 'error', message: describe(failure) },
+        );
+      },
+    );
+  };
+
+  const data = links.data;
+  const count =
+    data === undefined ? 0 : data.blockedBy.length + data.blocks.length + data.related.length;
+  return (
+    <section aria-labelledby={headingId} className="mt-8">
+      <div className="mb-2-5 flex items-center gap-2">
+        <h3 id={headingId} className="m-0 text-row font-semibold text-ink">
+          {t('projects.links.title')}
+        </h3>
+        {count > 0 ? (
+          <span className="text-fine-loose text-ink-tertiary tabular-nums">
+            {format.number(count)}
+          </span>
+        ) : null}
+        {canEdit && data !== undefined ? (
+          <AddLink
+            work={work}
+            item={item}
+            links={data}
+            onLinked={async (linkId) => {
+              await reread();
+              setArrived(linkId);
+            }}
+          />
+        ) : null}
+      </div>
+      {links.isError ? (
+        <p className="m-0 flex items-center gap-2 text-meta text-pill-red-ink">
+          {describe(links.error)}
+          <WorkButton
+            tier="ghost"
+            height="small"
+            onClick={() => {
+              void links.refetch();
+            }}
+          >
+            {t('projects.action.retry')}
+          </WorkButton>
+        </p>
+      ) : data === undefined ? (
+        <div aria-hidden="true" className="flex flex-col gap-2">
+          {[0, 1, 2].map((at) => (
+            <span key={at} className="h-row-compact animate-pulse rounded-md bg-skeleton" />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {GROUPS.map((group) => {
+            const entries = data[group].filter((entry) => !removing.has(entry.linkId));
+            return (
+              <div key={group}>
+                <h4 className="m-0 mb-1 flex items-center gap-1-5 text-fine-loose font-medium text-ink-secondary">
+                  {t(`projects.links.${group}`)}
+                  <span className="text-ink-tertiary tabular-nums">
+                    {format.number(entries.length)}
+                  </span>
+                </h4>
+                {entries.length === 0 ? (
+                  <p className="m-0 text-meta text-ink-tertiary">
+                    {t(`projects.links.none.${group}`)}
+                  </p>
+                ) : (
+                  <ul className="m-0 flex list-none flex-col p-0">
+                    {entries.map((entry) => (
+                      <LinkRow
+                        key={entry.linkId}
+                        group={group}
+                        entry={entry}
+                        say={sayOf(group, entry)}
+                        arrived={arrived === entry.linkId}
+                        onOpen={() => {
+                          actions.openLinked(entry.item.id, entry.item.projectId);
+                        }}
+                        onRemove={(words) => {
+                          remove(group, entry, words);
+                        }}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+};
+
+const LinkRow = ({
+  group,
+  entry,
+  say,
+  arrived,
+  onOpen,
+  onRemove,
+}: {
+  readonly group: Group;
+  readonly entry: WorkItemLinkEntry;
+  readonly say: Say;
+  readonly arrived: boolean;
+  readonly onOpen: () => void;
+  readonly onRemove: (words: string) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const far = entry.item;
+  const done = far.state === 'done';
+  const label = far.key ?? far.title;
+  return (
+    <li
+      className={cn(
+        'group/link flex min-h-control items-center gap-2 rounded-md px-1 max-phone:min-h-touch',
+        arrived && 'animate-arrive',
+      )}
+    >
+      <StatusGlyph shape={done ? 'check' : 'dashed'} />
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left text-control text-ink focus-visible:-outline-offset-focus"
+      >
+        {far.key === null ? null : (
+          <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+            {far.key}
+          </span>
+        )}
+        <span className={cn('min-w-0 truncate', done && 'text-ink-tertiary')}>{far.title}</span>
+        {far.archived ? (
+          <span className="shrink-0 text-fine-loose text-ink-tertiary">
+            {t('projects.links.archived')}
+          </span>
+        ) : null}
+      </button>
+      {far.projectName !== null && !far.archived ? (
+        <span
+          className="max-w-progress shrink-0 truncate text-fine-loose text-ink-tertiary"
+          title={far.projectName}
+        >
+          {far.projectName}
+        </span>
+      ) : null}
+      {say.kind === 'yes' ? (
+        <WorkIconButton
+          glyph="close"
+          size="sm"
+          label={t('projects.links.remove', { key: label })}
+          className="opacity-0 group-focus-within/link:opacity-100 group-hover/link:opacity-100 max-phone:opacity-100"
+          onClick={() => {
+            onRemove('');
+          }}
+        />
+      ) : say.kind === 'locked' ? (
+        <WhoCanRemove label={t('projects.links.whoFor', { key: label })} words={say.words} />
+      ) : null}
+      {far.archived && group !== 'related' ? (
+        <span className="sr-only">
+          {t('projects.links.archivedNote', { project: far.projectName ?? '' })}
+        </span>
+      ) : null}
+    </li>
+  );
+};
+
+/** The lock a person who may not remove a blocking link sees: it says who may, and sends nothing. */
+const WhoCanRemove = ({
+  label,
+  words,
+}: {
+  readonly label: string;
+  readonly words: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <WorkIconButton
+          glyph="lock"
+          size="sm"
+          label={label}
+          aria-disabled="true"
+          aria-haspopup="dialog"
+          className="text-ink-tertiary"
+        />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side="bottom"
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={t('projects.links.who.title')}
+          className={cn(workMenuContentClasses, 'max-w-tip p-3')}
+        >
+          <p className="m-0 text-control font-semibold text-ink">{t('projects.links.who.title')}</p>
+          <p className="m-0 mt-1 text-meta text-ink-secondary">{words}</p>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};
+
+/** A result of the find: an item of this project or another, with why it cannot be picked where it cannot. */
+interface Found {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly projectId: string | null;
+  readonly projectName: string;
+  readonly why: string | null;
+}
+
+type LinkKind = 'blocked_by' | 'blocks' | 'relates';
+const KINDS: readonly { readonly kind: LinkKind; readonly label: string }[] = [
+  { kind: 'blocked_by', label: 'projects.links.kind.blockedBy' },
+  { kind: 'blocks', label: 'projects.links.kind.blocks' },
+  { kind: 'relates', label: 'projects.links.kind.related' },
+];
+
+/** A refusal said in the popover. */
+type Refusal =
+  | {
+      readonly kind: 'cycle';
+      readonly path: readonly { readonly id: string; readonly name: string }[];
+    }
+  | { readonly kind: 'words'; readonly words: string };
+
+const AddLink = ({
+  work,
+  item,
+  links,
+  onLinked,
+}: {
+  readonly work: ProjectWork;
+  readonly item: SnapshotItem;
+  readonly links: WorkItemLinks;
+  readonly onLinked: (linkId: string) => Promise<void>;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const api = useProjectsApi();
+  const { workspace } = useWorkspace();
+  const describe = useDescribeFailure();
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<LinkKind>('blocked_by');
+  const [typed, setTyped] = useState('');
+  const [asked, setAsked] = useState('');
+  const [active, setActive] = useState(0);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+
+  // The server is asked once the person pauses; a newer word drops the older question.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAsked(typed.trim());
+    }, FIND_PAUSE_MS);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [typed]);
+  const projects = useQuery({
+    queryKey: [...keys.workItems(workspace.id), 'link-projects'],
+    queryFn: ({ signal }): Promise<ProjectPage> => api.projects(workspace.id, {}, signal),
+    enabled: open,
+  });
+  const remote = useQuery({
+    queryKey: [...keys.workItems(workspace.id), 'link-find', asked],
+    queryFn: ({ signal }) =>
+      api.workItems(
+        workspace.id,
+        KEY_PATTERN.test(asked) ? { key: asked.toUpperCase() } : { limit: FIND_RECENT },
+        signal,
+      ),
+    enabled: open,
+  });
+
+  const linked = useMemo(
+    () =>
+      new Set(
+        [...links.blockedBy, ...links.blocks, ...links.related].map((entry) => entry.item.id),
+      ),
+    [links],
+  );
+  const all = work.allItems ?? work.items;
+  const below = useMemo(() => branchOf(all, item.id), [all, item.id]);
+  const above = useMemo(() => {
+    const byId = new Map(all.map((each) => [each.id, each]));
+    const held = new Set<string>();
+    for (let at = item.parentId === null ? undefined : byId.get(item.parentId); at !== undefined;) {
+      held.add(at.id);
+      at = at.parentId === null ? undefined : byId.get(at.parentId);
+    }
+    return held;
+  }, [all, item.parentId]);
+  const whyOf = (id: string): string | null =>
+    id === item.id
+      ? t('projects.links.why.self')
+      : linked.has(id)
+        ? t('projects.links.why.linked')
+        : above.has(id)
+          ? t('projects.links.why.holds')
+          : below.has(id)
+            ? t('projects.links.why.under')
+            : null;
+
+  const keyOfProject = (projectId: string | null): string | undefined =>
+    projects.data?.data.find((project) => project.id === projectId)?.key;
+  const nameOfProject = (projectId: string | null): string =>
+    projects.data?.data.find((project) => project.id === projectId)?.name ?? '';
+
+  const results = useMemo((): readonly Found[] => {
+    const query = fold(typed.trim());
+    const here: Found[] = (
+      query === ''
+        ? []
+        : all.filter(
+            (each) =>
+              fold(each.title).includes(query) ||
+              fold(itemKeyOf(work.project.key, each.number)).startsWith(query),
+          )
+    ).map((each) => ({
+      id: each.id,
+      key: itemKeyOf(work.project.key, each.number),
+      title: each.title,
+      projectId: work.project.id,
+      projectName: work.project.name,
+      why: whyOf(each.id),
+    }));
+    const fromServer = (remote.data?.data ?? []).filter(
+      (each: WorkItem) =>
+        (query === '' || each.projectId !== work.project.id) &&
+        (query === '' || KEY_PATTERN.test(typed.trim()) || fold(each.title).includes(query)),
+    );
+    const there: Found[] = fromServer
+      .slice(0, query === '' ? RECENT_SHOWN : undefined)
+      .map((each) => {
+        const projectKey = keyOfProject(each.projectId);
+        return {
+          id: each.id,
+          key:
+            projectKey === undefined || each.number === null
+              ? ''
+              : itemKeyOf(projectKey, each.number),
+          title: each.title,
+          projectId: each.projectId,
+          projectName:
+            each.projectId === null ? t('projects.links.noProject') : nameOfProject(each.projectId),
+          why: whyOf(each.id),
+        };
+      });
+    const seen = new Set(here.map((each) => each.id));
+    return [...here, ...there.filter((each) => !seen.has(each.id))];
+  }, [typed, all, remote.data, projects.data, linked, above, below, work.project]);
+
+  const pickable = results.filter((each) => each.why === null);
+  const shown = Math.min(active, Math.max(pickable.length - 1, 0));
+  const activeId = pickable[shown]?.id;
+
+  const close = (): void => {
+    setOpen(false);
+    setTyped('');
+    setAsked('');
+    setActive(0);
+    setRefusal(null);
+  };
+  const refusalOf = (failure: unknown, other: Found): Refusal => {
+    if (!isApiError(failure)) return { kind: 'words', words: describe(failure) };
+    if (failure.code === 'LINK_CYCLE' && failure.cycle !== null)
+      return {
+        kind: 'cycle',
+        path: failure.cycle.map((step) => ({ id: step.id, name: nameOf(step) })),
+      };
+    if (failure.code === 'LINK_EXISTS') {
+      const link = failure.existingLink;
+      const named = (id: string): string =>
+        id === item.id
+          ? itemKeyOf(work.project.key, item.number) || item.title
+          : other.key || other.title;
+      return {
+        kind: 'words',
+        words:
+          link?.kind === 'blocks'
+            ? t('projects.links.exists', { a: named(link.sourceId), b: named(link.targetId) })
+            : t('projects.links.existsRelated'),
+      };
+    }
+    if (failure.code === 'VALIDATION_FAILED')
+      return { kind: 'words', words: t('projects.links.ancestor') };
+    if (failure.code === 'LINKS_LIMIT') return { kind: 'words', words: t('projects.links.limit') };
+    if (failure.code === 'WAIT_GRAPH_TOO_LARGE')
+      return { kind: 'words', words: t('projects.links.tooLarge') };
+    return { kind: 'words', words: describe(failure) };
+  };
+  const pick = (other: Found): void => {
+    if (busy || other.why !== null) return;
+    setBusy(true);
+    setRefusal(null);
+    api.createLink(workspace.id, item.id, { kind, otherId: other.id }).then(
+      async (link) => {
+        setBusy(false);
+        close();
+        await onLinked(link.id);
+      },
+      (failure: unknown) => {
+        setBusy(false);
+        setRefusal(refusalOf(failure, other));
+      },
+    );
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    const last = pickable.length - 1;
+    if (event.key === 'ArrowDown') setActive(shown >= last ? 0 : shown + 1);
+    else if (event.key === 'ArrowUp') setActive(shown <= 0 ? last : shown - 1);
+    else if (event.key === 'Enter') {
+      const chosen = pickable[shown];
+      if (chosen !== undefined) pick(chosen);
+    } else return;
+    event.preventDefault();
+  };
+  const onKindKey = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const at = KINDS.findIndex((each) => each.kind === kind);
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = KINDS[(at + step + KINDS.length) % KINDS.length];
+    if (next !== undefined) setKind(next.kind);
+  };
+
+  // Grouped by project, this project first, as the find reads them.
+  const groups = useMemo(() => {
+    const byProject = new Map<string, Found[]>();
+    for (const each of results) {
+      const name =
+        each.projectId === work.project.id ? t('projects.links.thisProject') : each.projectName;
+      byProject.set(name, [...(byProject.get(name) ?? []), each]);
+    }
+    return [...byProject];
+  }, [results, work.project.id, t]);
+  const loading = remote.isPending && typed.trim() !== '' && results.length === 0;
+
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setOpen(true);
+        else close();
+      }}
+    >
+      <Popover.Trigger asChild>
+        <WorkButton tier="ghost" height="small" glyph="plus" className="ml-auto max-phone:h-touch">
+          {t('projects.links.add')}
+        </WorkButton>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side="bottom"
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          aria-label={t('projects.links.add')}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            field.current?.focus();
+          }}
+          className={cn(
+            workMenuContentClasses,
+            'flex w-filter-panel max-w-full flex-col gap-2 p-2',
+          )}
+        >
+          <div
+            role="radiogroup"
+            aria-label={t('projects.links.kind.label')}
+            onKeyDown={onKindKey}
+            className="grid h-8 grid-cols-3 gap-0-5 rounded-lg bg-surface-well p-0-5"
+          >
+            {KINDS.map((each) => (
+              <button
+                key={each.kind}
+                type="button"
+                role="radio"
+                aria-checked={kind === each.kind}
+                tabIndex={kind === each.kind ? 0 : -1}
+                onClick={() => {
+                  setKind(each.kind);
+                  setRefusal(null);
+                }}
+                className={cn(
+                  'h-7 rounded-md text-control font-medium transition-colors duration-hover ease-standard max-phone:h-touch',
+                  kind === each.kind
+                    ? 'bg-table-surface text-ink shadow-raised-edge'
+                    : 'text-ink-secondary hover:text-ink',
+                )}
+              >
+                {t(each.label as 'projects.links.kind.blockedBy')}
+              </button>
+            ))}
+          </div>
+          <input
+            ref={field}
+            type="text"
+            role="combobox"
+            aria-label={t('projects.links.find')}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeId === undefined ? undefined : `${listId}-${activeId}`}
+            placeholder={t('projects.links.find')}
+            value={typed}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setActive(0);
+              setRefusal(null);
+            }}
+            onKeyDown={onKeyDown}
+            className="h-control w-full rounded-md border-hairline border-table-border bg-field px-2-5 text-control text-ink outline-none placeholder:text-ink-tertiary focus:border-accent focus:bg-table-surface max-phone:h-touch"
+          />
+          {refusal === null ? null : (
+            <div
+              role="alert"
+              className="rounded-lg bg-pill-red-bg px-3 py-2-5 text-meta text-pill-red-ink"
+            >
+              {refusal.kind === 'words' ? (
+                refusal.words
+              ) : (
+                <>
+                  <b className="font-semibold">{t('projects.links.cycle')}</b>
+                  <span className="text-ink-secondary"> {t('projects.links.cycleWhy')}</span>
+                  <ol
+                    aria-label={t('projects.links.cycleLabel')}
+                    className="m-0 mt-1-5 list-decimal pl-5 text-ink-secondary"
+                  >
+                    {refusal.path.map((step, at) => (
+                      <li key={step.id}>
+                        {step.name}
+                        <span className="text-ink-tertiary">
+                          {' '}
+                          {t(
+                            at === refusal.path.length - 1
+                              ? 'projects.links.wouldWaitOn'
+                              : 'projects.links.waitsOn',
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  <span className="mt-1-5 block text-ink-secondary">
+                    {t('projects.links.cycleFix')}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+          <div
+            id={listId}
+            role="listbox"
+            aria-label={t('projects.links.find')}
+            className="max-h-palette-list overflow-y-auto"
+          >
+            {typed.trim() === '' && groups.length > 0 ? (
+              <div className="px-2-5 py-1 text-fine-loose font-medium text-ink-tertiary">
+                {t('projects.links.recent')}
+              </div>
+            ) : null}
+            {groups.map(([name, found]) => (
+              <div key={name} role="group" aria-label={name}>
+                {typed.trim() === '' ? null : (
+                  <div className="px-2-5 py-1 text-fine-loose font-medium text-ink-tertiary">
+                    {name}
+                  </div>
+                )}
+                {found.map((each) => (
+                  <div
+                    key={each.id}
+                    id={`${listId}-${each.id}`}
+                    role="option"
+                    aria-selected={each.id === activeId}
+                    aria-disabled={each.why !== null || undefined}
+                    data-highlighted={each.id === activeId ? '' : undefined}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                    }}
+                    onClick={() => {
+                      pick(each);
+                    }}
+                    className={cn(
+                      'flex h-control cursor-pointer items-center gap-2 rounded-md px-2-5 text-control text-ink data-[highlighted]:bg-surface-well max-phone:h-touch',
+                      each.why !== null && 'cursor-not-allowed text-ink-faint',
+                    )}
+                  >
+                    {each.key === '' ? null : (
+                      <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                        {each.key}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{each.title}</span>
+                    {each.why === null ? null : (
+                      <span className="shrink-0 text-fine-loose text-ink-secondary">
+                        {each.why}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          {loading ? (
+            <div aria-hidden="true" className="flex flex-col gap-1">
+              {[0, 1, 2].map((at) => (
+                <span key={at} className="h-control animate-pulse rounded-md bg-skeleton" />
+              ))}
+            </div>
+          ) : remote.isError ? (
+            <p
+              role="status"
+              className="m-0 flex items-center gap-2 px-2-5 text-meta text-pill-red-ink"
+            >
+              {t('projects.links.searchFailed')}
+              <WorkButton
+                tier="ghost"
+                height="small"
+                onClick={() => {
+                  void remote.refetch();
+                }}
+              >
+                {t('projects.action.retry')}
+              </WorkButton>
+            </p>
+          ) : typed.trim() !== '' && results.length === 0 && !remote.isPending ? (
+            <p role="status" className="m-0 px-2-5 py-1-5 text-meta text-ink-tertiary">
+              {t('projects.links.noMatch', { q: typed.trim() })}
+            </p>
+          ) : null}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+};

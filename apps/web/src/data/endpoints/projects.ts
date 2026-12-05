@@ -41,7 +41,7 @@ export interface ProjectsApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
-    query?: Pick<WorkItemQuery, 'project' | 'state' | 'before' | 'limit'>,
+    query?: Pick<WorkItemQuery, 'project' | 'state' | 'before' | 'limit' | 'key'>,
     signal?: AbortSignal,
   ) => Promise<WorkItemPage>;
   /** One item of the workspace, by its id. */

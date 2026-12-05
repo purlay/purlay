@@ -66,6 +66,7 @@ import {
 import { PersonPicker } from './parts/person-picker';
 import type { BlockedRefusal, PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { RefusalActions } from './views/row-parts';
+import { ItemLinks } from './item-links';
 import { isApiError } from '../../data/errors';
 import { WorkConfirmDialog } from './parts/work-dialog';
 import { ItemMenu, ItemMenuOpener, useCopyItemLink } from './parts/item-menu';
@@ -727,6 +728,7 @@ const ItemPanel = ({
           onOpen={actions.open}
           {...(ask?.what === 'sub-item' ? { asked: ask.at } : {})}
         />
+        <ItemLinks work={work} item={row} canEdit={canEdit} actions={actions} />
         <section aria-labelledby={`activity-${row.id}`} className="mt-8">
           <div className="mb-2-5 flex items-center gap-2">
             <h3 id={`activity-${row.id}`} className="m-0 text-row font-semibold text-ink">

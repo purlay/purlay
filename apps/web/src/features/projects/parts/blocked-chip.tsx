@@ -38,7 +38,7 @@ export const BlockedChip = ({
       <WorkGlyph name="lock" size="xs" />
       {t('projects.chip.blocked')}
       {count > 1 ? (
-        <span className="pl-px font-semibold tabular-nums">{format.number(count)}</span>
+        <span className="pl-0-5 font-semibold tabular-nums">{format.number(count)}</span>
       ) : null}
     </span>
   );
@@ -61,7 +61,7 @@ export const BlocksChip = ({
     >
       <WorkGlyph name="blocks" size="xs" />
       {t('projects.chip.blocks')}
-      <span className="pl-px font-semibold tabular-nums">{format.number(count)}</span>
+      <span className="pl-0-5 font-semibold tabular-nums">{format.number(count)}</span>
     </span>
   );
 };

@@ -45,7 +45,7 @@ const BlockedDrill = ({ shown }: { readonly shown: ReadonlySet<string> }): React
     return (
       <div aria-hidden="true" className="flex flex-col gap-1">
         {[0, 1, 2].map((at) => (
-          <span key={at} className="h-control animate-pulse rounded-md bg-skeleton" />
+          <span key={at} className="h-control skeleton-shimmer rounded-md" />
         ))}
       </div>
     );
@@ -181,7 +181,7 @@ export const BlockedWidget = (): React.JSX.Element => {
                       >
                         <span
                           aria-hidden="true"
-                          className={cn('size-2 shrink-0 rounded-full', HEALTH_DOT[row.health])}
+                          className={cn('size-2 shrink-0 rounded-pill', HEALTH_DOT[row.health])}
                         />
                         <span className="min-w-0 flex-1 truncate">{row.name}</span>
                         <span

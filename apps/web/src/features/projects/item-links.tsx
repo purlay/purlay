@@ -27,6 +27,7 @@ import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { cn } from '../../ui/cn';
+import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { useDescribeFailure } from '../../data/failure';
@@ -255,7 +256,7 @@ export const ItemLinks = ({
       ) : data === undefined ? (
         <div aria-hidden="true" className="flex flex-col gap-2">
           {[0, 1, 2].map((at) => (
-            <span key={at} className="h-row-compact animate-pulse rounded-md bg-skeleton" />
+            <span key={at} className="h-row-compact skeleton-shimmer rounded-md" />
           ))}
         </div>
       ) : (
@@ -372,9 +373,9 @@ const LinkRow = ({
         <WhoCanRemove label={t('projects.links.whoFor', { key: label })} words={say.words} />
       ) : null}
       {far.archived && group !== 'related' ? (
-        <span className="sr-only">
+        <VisuallyHidden>
           {t('projects.links.archivedNote', { project: far.projectName ?? '' })}
-        </span>
+        </VisuallyHidden>
       ) : null}
     </li>
   );
@@ -833,7 +834,7 @@ const AddLink = ({
           {loading ? (
             <div aria-hidden="true" className="flex flex-col gap-1">
               {[0, 1, 2].map((at) => (
-                <span key={at} className="h-control animate-pulse rounded-md bg-skeleton" />
+                <span key={at} className="h-control skeleton-shimmer rounded-md" />
               ))}
             </div>
           ) : remote.isError ? (

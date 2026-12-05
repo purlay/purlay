@@ -10,7 +10,13 @@
  * - `MALFORMED` — a response that is not what the contract says. A server frame
  *   or body that fails the schema is never trusted partially (D-82).
  */
-import type { BlockingLeadRequiredDetails, ErrorCode } from '@purlay/types';
+import type {
+  BlockedByOpenItemDetails,
+  BlockingLeadRequiredDetails,
+  ErrorCode,
+  LinkCycleDetails,
+  LinkExistsDetails,
+} from '@purlay/types';
 
 export type ApiErrorCode = ErrorCode | 'NETWORK' | 'MALFORMED';
 
@@ -41,6 +47,12 @@ export class ApiError extends Error {
    * null.
    */
   readonly blockingLead: BlockingLeadRequiredDetails | null;
+  /** What holds a refused finish back and whether the caller may finish it anyway (`BLOCKED_BY_OPEN_ITEM`, D-378); else null. */
+  readonly blocked: BlockedByOpenItemDetails | null;
+  /** The loop a refused link would close, from its target round to its source (`LINK_CYCLE`); else null. */
+  readonly cycle: LinkCycleDetails['path'] | null;
+  /** The link two items already have (`LINK_EXISTS`); else null. */
+  readonly existingLink: LinkExistsDetails['link'] | null;
 
   constructor(
     status: number,
@@ -56,6 +68,9 @@ export class ApiError extends Error {
     openItems: number | null = null,
     requestId: string | null = null,
     blockingLead: BlockingLeadRequiredDetails | null = null,
+    blocked: BlockedByOpenItemDetails | null = null,
+    cycle: LinkCycleDetails['path'] | null = null,
+    existingLink: LinkExistsDetails['link'] | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -70,6 +85,9 @@ export class ApiError extends Error {
     this.requestId = requestId;
     this.openItems = openItems;
     this.blockingLead = blockingLead;
+    this.blocked = blocked;
+    this.cycle = cycle;
+    this.existingLink = existingLink;
   }
 }
 

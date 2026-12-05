@@ -14,9 +14,12 @@ import {
   WorkItemComment,
   WorkItemCommentPage,
   WorkItemFollow,
+  WorkItemLink,
+  WorkItemLinks,
   WorkItemPage,
   type CreateProjectRequest,
   type CreateSavedViewRequest,
+  type CreateWorkItemLinkRequest,
   type CreateWorkItemRequest,
   type DashboardItemsQuery,
   type DuplicateSavedViewRequest,
@@ -213,6 +216,18 @@ export interface ProjectsApi {
     itemId: string,
     following: boolean,
   ) => Promise<WorkItemFollow>;
+  /** An item's Dependencies (plan G2): what blocks it, what it blocks, what it is related to. */
+  readonly itemLinks: (
+    workspaceId: string,
+    itemId: string,
+    signal?: AbortSignal,
+  ) => Promise<WorkItemLinks>;
+  readonly createLink: (
+    workspaceId: string,
+    itemId: string,
+    input: CreateWorkItemLinkRequest,
+  ) => Promise<WorkItemLink>;
+  readonly removeLink: (workspaceId: string, linkId: string) => Promise<void>;
 }
 
 /** A change's answer as a server of any version gives it: an older one leaves `previousUpdatedBy` out (a rolling upgrade). */
@@ -448,6 +463,26 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       following ? 'PUT' : 'DELETE',
       `${itemPath(workspaceId, itemId)}/follow`,
       WorkItemFollow,
+      options(),
+    ),
+  itemLinks: (workspaceId, itemId, signal) =>
+    http.request(
+      'GET',
+      `${itemPath(workspaceId, itemId)}/links`,
+      WorkItemLinks,
+      options({}, signal),
+    ),
+  createLink: (workspaceId, itemId, input) =>
+    http.request(
+      'POST',
+      `${itemPath(workspaceId, itemId)}/links`,
+      WorkItemLink,
+      options({ body: input }),
+    ),
+  removeLink: (workspaceId, linkId) =>
+    http.send(
+      'DELETE',
+      `/api/workspaces/${at(workspaceId)}/work-item-links/${at(linkId)}`,
       options(),
     ),
 });

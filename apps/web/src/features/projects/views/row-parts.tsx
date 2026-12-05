@@ -220,7 +220,7 @@ export const RefusalActions = ({
   const { t } = useI18n();
   const first = refusal.blockers[0];
   return (
-    <span className="flex shrink-0 flex-wrap items-center gap-1">
+    <span className="flex shrink-0 flex-wrap items-center gap-1 max-phone:order-last max-phone:basis-full max-phone:pl-6">
       {first === undefined ? null : (
         <WorkButton
           tier="ghost"

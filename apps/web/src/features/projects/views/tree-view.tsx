@@ -229,6 +229,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       refusal: tokenPixels('--size-refusal'),
       // One more line of the refusal's 18: its second sentence wraps once at a phone's width.
       phoneRefusalMore: tokenPixels('--space-4-5'),
+      // A blocked finish's line on a phone: its words wrap three more times, and its actions take a 44 row of their own.
+      phoneBlockedMore:
+        3 * tokenPixels('--space-4-5') + tokenPixels('--size-touch') + tokenPixels('--space-2'),
     }),
     [],
   );
@@ -246,7 +249,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.group + airier;
       // A refusal is two lines; on a phone its second wraps once more.
       if (line.kind === 'refusal')
-        return phone ? sizes.refusal + sizes.phoneRefusalMore : sizes.refusal;
+        return phone
+          ? sizes.refusal +
+              (line.blocked === undefined ? sizes.phoneRefusalMore : sizes.phoneBlockedMore)
+          : sizes.refusal;
       if (line.kind === 'add' || line.kind === 'add-stage')
         return (
           (density === 'compact' ? sizes.compact : sizes.row) +
@@ -956,7 +962,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                       {...(line.blocked === undefined
                         ? { role: 'alert' }
                         : { 'data-refusal-line': line.stage.id })}
-                      className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink"
+                      className="flex items-start gap-2-5 rounded-lg bg-pill-red-bg px-3 py-2-5 text-note text-pill-red-ink max-phone:flex-wrap"
                     >
                       <WorkGlyph name="lock" className="mt-hair" />
                       <div className="min-w-0 flex-1">

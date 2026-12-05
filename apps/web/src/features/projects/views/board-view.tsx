@@ -901,7 +901,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         compact={density === 'compact'}
         chosen={view.openId === card.id}
         note={work.notes.get(card.id)}
-        {...(refusal === undefined
+        {...(refusal === undefined || fixed
           ? {}
           : {
               refusalActions: (

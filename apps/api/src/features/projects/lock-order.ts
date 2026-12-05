@@ -111,7 +111,7 @@ export const lockItems = async (
 };
 
 /** A project a write holds, as it read it under the hold: its lead, and whether it is archived. */
-export interface HeldProject {
+interface HeldProject {
   readonly leadId: string | null;
   readonly archived: boolean;
 }

@@ -330,7 +330,7 @@ const refreshSession = (client: QueryClient): void => {
  * What a block's refusal says (`BLOCKING_LEAD_REQUIRED`, D-378): which change only the lead whose work it holds may make, and
  * who that is; with no lead (or in no project), an owner or an admin alone.
  */
-export const blockingLeadKey = (details: BlockingLeadRequiredDetails): FailureKey => {
+const blockingLeadKey = (details: BlockingLeadRequiredDetails): FailureKey => {
   switch (details.act) {
     case 'reopen':
       return details.leadless ? 'failure.blockingReopenNoLead' : 'failure.blockingReopen';

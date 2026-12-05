@@ -678,8 +678,14 @@ describe('integration: who is told an item is no longer blocked (plan G2, design
         assignee: world.ali,
       });
       await blocks(world, blocker, blocked);
-      expect((await world.call('DELETE', itemPath(world, blocker.id), world.mel)).status).toBe(204);
-      expect(await unblockedNotices(db, blocked.id)).toEqual([{ recipient: world.ali.userId }]);
+      // It holds open work back in another project, so its delete is the owner's, not its maker's alone (D-378, rule 2).
+      expect((await world.call('DELETE', itemPath(world, blocker.id), world.mel)).status).toBe(403);
+      expect((await world.call('DELETE', itemPath(world, blocker.id), world.oz)).status).toBe(204);
+      expect(await unblockedNotices(db, blocked.id)).toEqual(
+        [{ recipient: world.ali.userId }, { recipient: world.mel.userId }].toSorted((a, b) =>
+          a.recipient < b.recipient ? -1 : 1,
+        ),
+      );
       const deleted = await db
         .selectFrom('audit_log')
         .select('metadata')

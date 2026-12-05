@@ -9,6 +9,9 @@
  * the limits; then the one or two projects of its items, by id, held for share, so neither is archived or deleted under it;
  * then its two items for key share, deepest first and then by id; the link's own row last, by the statement that writes it.
  *
+ * **Who.** Any member who sees both items makes a link, and removes one; a `blocks` link whose two ends are open is removed only by
+ * the lead of each project it joins or whoever holds `projects.override-block` (`deleteLink`, D-378).
+ *
  * **The walk** is one recursive statement that carries only the node's id and de-duplicates with `UNION`, so each item is visited
  * once whatever the number of paths to it, bounded by `WAIT_GRAPH_VISIT_MAX`: a graph that reaches the bound is refused
  * `WAIT_GRAPH_TOO_LARGE` rather than walked long under the workspace's row. The path a `LINK_CYCLE` names is rebuilt only when a
@@ -33,7 +36,9 @@ import {
 import { recordAudit } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
+import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { PROJECTS_OVERRIDE_BLOCK } from './blocking';
 import { dayOf } from './dates';
 import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
 import { lockWorkspace } from './lock-order';
@@ -43,12 +48,16 @@ import { projectArchived } from './write-rule';
 const linkNotFound = (): AppError =>
   new AppError({ code: 'LINK_NOT_FOUND', message: 'Link not found.' });
 
-/** An item as a link's write reads it: where it is, and how deep. */
+const BLOCKING_LINK_REFUSAL =
+  'Only the lead of each project this link joins, or an owner or an admin, can remove it while it holds open work back.';
+
+/** An item as a link's write reads it: where it is, how deep, and whether it is done. */
 interface LinkEnd {
   readonly id: string;
   readonly project_id: string | null;
   readonly parent_id: string | null;
   readonly depth: number;
+  readonly state: 'open' | 'done';
 }
 
 interface LinkRow {
@@ -76,7 +85,7 @@ const endsOf = async (
 ): Promise<ReadonlyMap<string, LinkEnd>> => {
   let statement = transaction
     .selectFrom('work_items')
-    .select(['id', 'project_id', 'parent_id', 'depth'])
+    .select(['id', 'project_id', 'parent_id', 'depth', 'state'])
     .where('workspace_id', '=', context.workspaceId)
     .where('id', 'in', ids)
     .orderBy('depth', 'desc')
@@ -90,25 +99,27 @@ const endsOf = async (
 /**
  * The projects of a link's items, held for share by id (`lock-order.ts`, level 2), so a link is never written into a project
  * archived or deleted at the same moment; an archived one refuses the link (D-371: nothing of an archived project changes).
+ * Each project's lead by id, read under the same hold, so no change of lead lands between the read and the write.
  */
 const holdProjects = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   ends: Iterable<LinkEnd>,
-): Promise<void> => {
+): Promise<ReadonlyMap<string, string | null>> => {
   const ids = [
     ...new Set([...ends].map((end) => end.project_id).filter((id): id is string => id !== null)),
   ].toSorted();
-  if (ids.length === 0) return;
+  if (ids.length === 0) return new Map();
   const projects = await transaction
     .selectFrom('projects')
-    .select(['id', 'archived_at'])
+    .select(['id', 'archived_at', 'lead_id'])
     .where('workspace_id', '=', context.workspaceId)
     .where('id', 'in', ids)
     .orderBy('id')
     .forShare()
     .execute();
   if (projects.some((project) => project.archived_at !== null)) throw projectArchived();
+  return new Map(projects.map((project) => [project.id, project.lead_id]));
 };
 
 /** The items above one: its parent and its parent's parent, at most `WORK_ITEM_DEPTH_MAX - 1`. */
@@ -421,11 +432,32 @@ export const linkEnds = async (
     .executeTakeFirst();
 };
 
-/** Removes a link, by any member who sees both items (design §6.12); recorded on the link's source. */
+/**
+ * Whether the caller may remove a link that holds open work back: whoever holds `projects.override-block`, or the lead of every
+ * project the link joins (one, when both ends are in it). An end in no project, or in a project with no lead, has nobody to
+ * lead it, so only the permission passes, as an override of such an item does (D-378).
+ */
+const mayRemoveBlocking = (
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  ends: Iterable<LinkEnd>,
+  leads: ReadonlyMap<string, string | null>,
+): boolean =>
+  permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK) ||
+  [...ends].every((end) => end.project_id !== null && leads.get(end.project_id) === context.userId);
+
+/**
+ * Removes a link, recorded on the link's source. A `blocks` link whose blocker and dependant are both open is the say of
+ * `mayRemoveBlocking` (D-378, amended 2026-12-05): else any member could take it away and finish the dependant over the lead
+ * the override is for. Any other link, related, or one whose blocker or dependant is done, is any member's who sees both items
+ * (design §6.12). The states are read under the items' key share, as the finish's check reads them: a blocker reopened at the
+ * same moment is the same history in the other order (`blocking.ts`).
+ */
 export const deleteLink = async (
   transaction: ProjectsTx,
   clock: Clock,
   context: WorkspaceContext,
+  permissions: PermissionTable,
   linkId: string,
 ): Promise<void> => {
   requireWriter(context);
@@ -433,8 +465,12 @@ export const deleteLink = async (
   const link = await linkEnds(transaction, context, linkId);
   if (link === undefined) throw linkNotFound();
   const seen = await endsOf(transaction, context, [link.source_id, link.target_id], false);
-  await holdProjects(transaction, context, seen.values());
-  await endsOf(transaction, context, [link.source_id, link.target_id], true);
+  const leads = await holdProjects(transaction, context, seen.values());
+  const ends = await endsOf(transaction, context, [link.source_id, link.target_id], true);
+  const holdsBack =
+    link.kind === 'blocks' && [...ends.values()].every((end) => end.state === 'open');
+  if (holdsBack && !mayRemoveBlocking(context, permissions, ends.values(), leads))
+    throw new AppError({ code: 'FORBIDDEN', message: BLOCKING_LINK_REFUSAL });
   const gone = await transaction
     .deleteFrom('work_item_links')
     .where('id', '=', link.id)

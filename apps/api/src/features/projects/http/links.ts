@@ -3,7 +3,7 @@
  * made from it) and `work-item-links/:linkId` (a link removed). Who may ask is settled by the core's read of the membership,
  * outside the module's share, as the items' routes do; a write then passes the one rule of `../write-rule.ts` (D-371) for both
  * of its items before its body is read: a guest, and an item of an archived project at either end, are refused whatever the
- * body says.
+ * body says. Only then is a removal weighed against who may take away a link that holds open work back (`../links.ts`, D-378).
  */
 import { CreateWorkItemLinkRequest, type WorkItemLink, type WorkItemLinks } from '@purlay/types';
 import { requireLiveSession } from '../../../modules/auth/sessions';
@@ -53,7 +53,7 @@ export const postWorkItemLink = async (
 };
 
 export const removeWorkItemLink = async (
-  { auth, database, clock }: Dependencies,
+  { auth, database, clock, permissions }: Dependencies,
   request: Request,
   workspaceId: string,
   linkId: string,
@@ -68,6 +68,6 @@ export const removeWorkItemLink = async (
       await requireItemInUse(transaction, context, link.source_id);
       await requireItemInUse(transaction, context, link.target_id);
     }
-    await deleteLink(transaction, clock, context, linkId);
+    await deleteLink(transaction, clock, context, permissions, linkId);
   });
 };

@@ -330,14 +330,25 @@ const doneDependantsOf = async (
  * Whether the item is at either end of a `blocks` link, whatever the states: a move of it hands the say over what the link holds,
  * or may hold once an end reopens, to the project it lands in.
  */
-const isLinkedByBlocks = async (transaction: ProjectsTx, itemId: string): Promise<boolean> =>
-  (await transaction
+const isLinkedByBlocks = async (transaction: ProjectsTx, itemId: string): Promise<boolean> => {
+  // One lookup per end, each by the column its index starts with: an `or` of the two reads the table.
+  const asBlocker = await transaction
     .selectFrom('work_item_links')
     .select('id')
-    .where((where) => where.or([where('source_id', '=', itemId), where('target_id', '=', itemId)]))
+    .where('source_id', '=', itemId)
     .where('kind', '=', 'blocks')
     .limit(1)
-    .executeTakeFirst()) !== undefined;
+    .executeTakeFirst();
+  if (asBlocker !== undefined) return true;
+  const asBlocked = await transaction
+    .selectFrom('work_item_links')
+    .select('id')
+    .where('target_id', '=', itemId)
+    .where('kind', '=', 'blocks')
+    .limit(1)
+    .executeTakeFirst();
+  return asBlocked !== undefined;
+};
 
 /**
  * A delete of `ids` (an item's branch, or a project's items), which takes their links with them: a link that holds open work

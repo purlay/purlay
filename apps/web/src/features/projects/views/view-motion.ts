@@ -8,12 +8,13 @@
  * reach of the keyboard and a screen reader, in a layer of its own that React never fills; the new view is drawn at once.
  */
 import { useCallback, useLayoutEffect, useRef } from 'react';
+import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { freeze, shiftX } from '../../shell/nav-motion';
 
 const css = (name: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const ms = (name: string): number => Number.parseFloat(css(name)) || 0;
+const ms = (name: string): number => parseDuration(css(name));
 
 /** How far the old view moves away and the new one travels, in pixels. */
 const LEAVE_PX = 6;

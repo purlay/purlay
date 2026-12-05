@@ -19,6 +19,7 @@ import * as Popover from '@radix-ui/react-popover';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { Tooltip } from '../../../ui/tooltip';
@@ -258,7 +259,7 @@ export const ViewBar = memo(function ViewBar({
     if (from === to || from === 'none') return;
     const css = getComputedStyle(document.documentElement);
     mark.animate([{ transform: from }, { transform: to }], {
-      duration: Number.parseFloat(css.getPropertyValue('--duration-view-line')) || 0,
+      duration: parseDuration(css.getPropertyValue('--duration-view-line')),
       easing: css.getPropertyValue('--easing-standard').trim() || 'ease',
     });
   }, [currentId, fit, tabs]);

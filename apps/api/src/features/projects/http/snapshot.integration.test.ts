@@ -20,7 +20,7 @@ import { composition } from '../../../composition';
 import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
-import { aProjectWorld, PROJECT_WORLDS } from '../../../testing/projects-volume';
+import { aLinkGraph, aProjectWorld, PROJECT_WORLDS } from '../../../testing/projects-volume';
 import { aUniqueSlug } from '../../../testing/users';
 import { createApp } from '../../../ingress/http/app';
 
@@ -29,6 +29,8 @@ afterAll(async () => {
 });
 
 const ORIGIN = 'https://purlay.test';
+/** Design §6.23 (plan G2.4): the large project's snapshot is held to its lines with this many links in it. */
+const VOLUME_LINKS = 2_000;
 let tick = 0;
 const nextClock = (): ReturnType<typeof fixedClock> =>
   fixedClock(new Date(NOW.getTime() + (tick += 5)));
@@ -353,9 +355,15 @@ describe('integration: a project’s snapshot', () => {
     });
   });
 
-  test(`a project of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items in one answer within the design’s bounds, and its 304`, async () => {
+  test(`a project of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items and ${String(VOLUME_LINKS)} links in one answer within the design’s bounds, and its 304`, async () => {
     await withRollback(async (db) => {
       const world = await aProjectWorld(db, PROJECT_WORLDS.large);
+      // Every link to another project's item, so each far end is named too: the heaviest snapshot those links make.
+      const before = await aProjectWorld(db, PROJECT_WORLDS.large, {
+        workspaceId: world.workspaceId,
+        ownerId: world.ownerId,
+      });
+      await aLinkGraph(db, [before, world], VOLUME_LINKS);
       const owner = await aSignedInUser(db, nextClock(), 'owner');
       await db
         .insertInto('workspace_members')
@@ -372,7 +380,10 @@ describe('integration: a project’s snapshot', () => {
       }
       if (answer === undefined) throw new Error('no answer');
       expect(answer.status).toBe(200);
-      expect((answer.body as ProjectSnapshot).items).toHaveLength(WORK_ITEMS_PER_PROJECT_MAX);
+      const snapshot = answer.body as ProjectSnapshot;
+      expect(snapshot.items).toHaveLength(WORK_ITEMS_PER_PROJECT_MAX);
+      expect(snapshot.links).toHaveLength(VOLUME_LINKS);
+      expect(snapshot.linkedItems?.length).toBeGreaterThan(0);
       const raw = Buffer.byteLength(answer.text);
       const gzipped = gzipSync(answer.text).length;
       expect(gzipped).toBeLessThan(600 * 1024);
@@ -386,9 +397,12 @@ describe('integration: a project’s snapshot', () => {
       const median = (values: readonly number[]): number =>
         values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
       process.stdout.write(
-        `snapshot of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items: ${(raw / 1024).toFixed(0)} KB raw, ${(gzipped / 1024).toFixed(0)} KB gzipped; ` +
+        `snapshot of ${String(WORK_ITEMS_PER_PROJECT_MAX)} items, ${String(VOLUME_LINKS)} links and ${String(snapshot.linkedItems?.length)} far items: ${(raw / 1024).toFixed(0)} KB raw, ${(gzipped / 1024).toFixed(0)} KB gzipped; ` +
           `200 median ${median(times).toFixed(0)} ms (max ${Math.max(...times).toFixed(0)}), 304 median ${median(unchanged).toFixed(1)} ms (max ${Math.max(...unchanged).toFixed(1)})\n`,
       );
+      // Design §6.23's lines at 5 000 items: the answer within 400 ms, the 304 on an unchanged project within 20 ms.
+      expect(median(times)).toBeLessThan(400);
+      expect(median(unchanged)).toBeLessThan(20);
     });
   }, 60_000);
 });

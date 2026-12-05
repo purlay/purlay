@@ -199,74 +199,83 @@ const linksOf = async (
 /**
  * The links' share of the validator: a sum of each link's own hash, and of each far item's as `LinkedItem` names it (its key's
  * project key and number, title, state, due day, project, the project's name and whether it is archived), summed as the items'
- * rows are, so nothing is sorted or sent for a `304`.
+ * rows are, so nothing is sorted or sent for a `304`. One statement, the links touching the project read once (audit F7).
  */
 const hashOfLinks = async (transaction: ProjectsTx, projectId: string): Promise<string> => {
-  // Every link with an end in the project: its items' links by each end's index, `(source_id, kind)` and `(target_id, kind)`,
-  // each once (`UNION`). One `IN` of either end would read the whole table.
-  const touching = transaction
-    .selectFrom('work_items as mine')
-    .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
-    .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
-    .where('mine.project_id', '=', projectId)
-    .union(
-      transaction
-        .selectFrom('work_items as mine')
-        .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
-        .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
-        .where('mine.project_id', '=', projectId),
-    );
-  const links = await transaction
-    .selectFrom(touching.as('touching'))
-    .select((builder) => [
-      builder.fn.countAll<string>().as('rows'),
-      builder.fn
-        .sum<string | null>(
-          builder.fn('hash_record_extended', [
-            builder.fn('row', [
-              builder.ref('touching.id'),
-              builder.ref('touching.kind'),
-              builder.ref('touching.source_id'),
-              builder.ref('touching.target_id'),
-            ]),
-            builder.lit(0),
-          ]),
+  const hashed = await transaction
+    // Every link with an end in the project: its items' links by each end's index, `(source_id, kind)` and `(target_id, kind)`,
+    // each once (`UNION`). One `IN` of either end would read the whole table. Read once, for the links and their far ends.
+    .with(
+      (cte) => cte('touching').materialized(),
+      (db) =>
+        db
+          .selectFrom('work_items as mine')
+          .innerJoin('work_item_links as link', 'link.source_id', 'mine.id')
+          .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
+          .where('mine.project_id', '=', projectId)
+          .union(
+            db
+              .selectFrom('work_items as mine')
+              .innerJoin('work_item_links as link', 'link.target_id', 'mine.id')
+              .select(['link.id', 'link.kind', 'link.source_id', 'link.target_id'])
+              .where('mine.project_id', '=', projectId),
+          ),
+    )
+    .selectNoFrom((eb) => [
+      eb.selectFrom('touching').select(eb.fn.countAll<string>().as('rows')).as('rows'),
+      eb
+        .selectFrom('touching')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              inner.fn('hash_record_extended', [
+                inner.fn('row', [
+                  inner.ref('touching.id'),
+                  inner.ref('touching.kind'),
+                  inner.ref('touching.source_id'),
+                  inner.ref('touching.target_id'),
+                ]),
+                inner.lit(0),
+              ]),
+            )
+            .as('sum'),
         )
         .as('sum'),
+      eb
+        .selectFrom('work_items as far')
+        .leftJoin('projects', 'projects.id', 'far.project_id')
+        .select((inner) =>
+          inner.fn
+            .sum<string | null>(
+              inner.fn('hash_record_extended', [
+                inner.fn('row', [
+                  inner.ref('far.id'),
+                  inner.ref('far.number'),
+                  inner.ref('far.title'),
+                  inner.ref('far.state'),
+                  inner.ref('far.due_on'),
+                  inner.ref('far.project_id'),
+                  inner.ref('projects.key'),
+                  inner.ref('projects.name'),
+                  inner.ref('projects.archived_at'),
+                ]),
+                inner.lit(0),
+              ]),
+            )
+            .as('far'),
+        )
+        .where('far.id', 'in', (ends) =>
+          ends
+            .selectFrom('touching')
+            .select('touching.source_id as id')
+            .union(ends.selectFrom('touching').select('touching.target_id as id')),
+        )
+        .where((where) =>
+          where.or([where('far.project_id', 'is', null), where('far.project_id', '<>', projectId)]),
+        )
+        .as('far'),
     ])
     .executeTakeFirstOrThrow();
-  if (Number(links.rows) === 0) return '0';
-  const ends = transaction.selectFrom(touching.as('touching'));
-  const farEnds = ends
-    .select('touching.source_id as id')
-    .union(ends.select('touching.target_id as id'));
-  const far = await transaction
-    .selectFrom('work_items as far')
-    .leftJoin('projects', 'projects.id', 'far.project_id')
-    .select((builder) =>
-      builder.fn
-        .sum<string | null>(
-          builder.fn('hash_record_extended', [
-            builder.fn('row', [
-              builder.ref('far.id'),
-              builder.ref('far.number'),
-              builder.ref('far.title'),
-              builder.ref('far.state'),
-              builder.ref('far.due_on'),
-              builder.ref('far.project_id'),
-              builder.ref('projects.key'),
-              builder.ref('projects.name'),
-              builder.ref('projects.archived_at'),
-            ]),
-            builder.lit(0),
-          ]),
-        )
-        .as('sum'),
-    )
-    .where('far.id', 'in', farEnds)
-    .where((where) =>
-      where.or([where('far.project_id', 'is', null), where('far.project_id', '<>', projectId)]),
-    )
-    .executeTakeFirstOrThrow();
-  return `${links.rows}:${links.sum ?? '0'}:${far.sum ?? '0'}`;
+  if (Number(hashed.rows ?? 0) === 0) return '0';
+  return `${hashed.rows ?? '0'}:${hashed.sum ?? '0'}:${hashed.far ?? '0'}`;
 };

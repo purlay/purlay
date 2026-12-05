@@ -222,6 +222,23 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a view the server fails to make is not said made: the form stays, its button offers Try again', async () => {
+    const world = await open({
+      over: { createSavedView: () => Promise.reject(new Error('down')) },
+    });
+    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    const form = await world.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Geciken işler');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await settle();
+    expect(world.view.queryAllByRole('dialog', { name: 'New view' }).length).toBe(1);
+    expect(
+      within(form).getByRole('button', { name: 'Create view' }).getAttribute('data-phase'),
+    ).toBe('failed');
+    expect(world.here()).not.toContain('view=');
+    await leave(world);
+  });
+
   test('a taken name is refused in the form, in words', async () => {
     const world = await open({ over: { projectViews: () => Promise.resolve(answer([MINE])) } });
     await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));

@@ -34,7 +34,7 @@ interface NewViewProps {
   readonly leads: boolean;
   /** Why a name is refused for that visibility, in words, or null. */
   readonly problem: (name: string, visibility: SavedViewVisibility) => string | null;
-  /** Makes the view; answers the refusal of its name to say in the form, or null once made. */
+  /** Makes the view; answers the refusal of its name to say in the form, or null once made; any other failure throws. */
   readonly onCreate: (ask: NewViewAsk) => Promise<string | null>;
   readonly onClose: () => void;
 }

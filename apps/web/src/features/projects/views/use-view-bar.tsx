@@ -338,9 +338,9 @@ export const useViewBar = ({
               ? 'projects.views.nameTakenShared'
               : 'projects.views.nameTaken',
           );
-        setAdding(null);
         failed(failure);
-        return null;
+        // Thrown, not answered: the form's button then shows Try again, and Created is never said for a view not made.
+        throw failure;
       }
       // Left open for Create view to show Created: its form closes itself after that.
       show({ glyph: 'check', message: t('projects.views.created', { name: ask.name }) });

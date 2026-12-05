@@ -18,9 +18,13 @@ and whose menu sets a new one per person.
    - The shadow is an inner edge and a 1 px drop (`shadow-primary`), with no gloss line.
    - A filled button (the primary, a destructive one) draws its keyboard ring in `focus-on-fill` (`work-on-fill`): ink in
      light, near-white in dark. It stays 2 px, on the control, offset 0. `pairs.ts` proves at least 3:1 against the primary at
-     rest, the success green, the destructive fill and the page. On the hover and press tones the light ring is lower
-     against the fill (about 2.5:1), but the ring is drawn outside the control, where it replaces the page and stands well
-     over 3:1 against it.
+     rest, the success green, the destructive fill and the page, and in dark and midnight against the hover and press tones
+     too. In light the ring is under 3:1 on the hover and press tones (2.52 and 2.04, 2.74 on the destructive hover), so
+     **a filled button showing the ring keeps its resting fill when hovered or held** (`not-focus-visible:` on its hover and
+     press tones), and both parts of a split keep it while either shows the ring, since the ring reaches over the line onto
+     the other part's edge. A press still sinks it. `projects-buttons.e2e.ts` measures the ring on the hovered, the held and
+     the neighbouring fill in both themes. (Audit F2, 2026-12-05.) Lighter hover and press tones would let the light ring
+     hold without this; that changes the approved colours, so it is the owner's to choose.
 2. **The disabled primary keeps its half tone.** The design proposed grey (its D10), which would reverse the G0a audit's
    B7a. The owner has not answered yet, so the look is the one line `DISABLED_LOOK` in `work-button.tsx`, which switches to
    `DISABLED_LOOKS.grey`.
@@ -33,12 +37,16 @@ and whose menu sets a new one per person.
      green shows for `closeHoldMs` (600 ms, 400 ms under reduced motion) before the dialog closes or the route changes
      (`press(work, afterDone)`, spec §8's "hold 600"). It holds on every success, a quick answer included, whether or not
      the waiting look showed, because a fast server is exactly when the green would otherwise never be seen. It counts from
-     Created, not from the press. A press during the hold is ignored, so nothing is made twice. Escape, Cancel and a click
+     Created, not from the press. The shorter hold under reduced motion is intended (audit F11, 2026-12-05): there the faces
+     cross in the 120 ms calm fade with nothing rising, so 400 ms is that fade and a moment to read Created, and a person who
+     asked for less motion waits less on a dialog that is done. A press during the hold is ignored, so nothing is made twice. Escape, Cancel and a click
      outside close at once; an item already made is then not kept as a draft. Nothing runs if the button has gone first, and
      a failure ends nothing. ⌘/Ctrl Enter's "keep open" has no close, so it shows Created for the usual 1.4 s.
    - A press while it works is ignored, so nothing is made twice. A press from done or failed starts afresh.
    - It is `aria-busy` and `aria-disabled` while it works, never `disabled`, so the focus and its ring stay.
-   - Its name is always its words at rest. What happened is said in its own polite line.
+   - Its name is always its words at rest. Its own polite line says the waiting words once they show, then Created or the
+     failure, each once. Where the screen's toast says the work was made (Create item, Create project, Create view), Created
+     is the toast's alone (`toastSaysDone`), so a screen reader hears it once. (Audit F6, 2026-12-05.)
    - Every face sits in one grid cell, so its width never changes.
    - The timings are named constants (`ACTION_TIMING`), not motion tokens: they time states and must hold under reduced
      motion.

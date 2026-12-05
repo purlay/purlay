@@ -3,7 +3,8 @@
  *
  * - **The ring on a fill**: a primary reached by the keyboard draws its 2px outline on itself (offset 0) in the ink that shows
  *   on the fill (at least 3:1 against the fill and against the page); each part of the split New item draws its own, the
- *   focused part raised above its neighbour so its ring is never under it.
+ *   focused part raised above its neighbour so its ring is never under it. Hovered or held, the ringed button keeps the fill the
+ *   ring is 3:1 against, and so does the split's other part beside it.
  * - **The split**: one Tab stop, the arrows between its parts, the chevron's menu with its digits, and the kind chosen kept for
  *   that person and project across a reload.
  * - **The cycle**: a slow Create project shows its waiting look after the grace and Try again on a refusal, its width the same
@@ -148,6 +149,59 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     }
   });
 
+  test('a ring on a fill keeps 3:1 against it when hovered or held, and on the split’s neighbour hovered beside it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const { main } = await aStagedProject(page, signIn, api, tenant, 'Halka üstte');
+    const newItem = main.getByRole('button', { name: 'New item' });
+    const more = main.getByRole('button', { name: 'Other kinds of item' });
+    const fillOf = (button: Locator): Promise<string> =>
+      button.evaluate((element) => getComputedStyle(element).backgroundColor);
+    for (const theme of THEMES) {
+      const say = (what: string): string => `${theme}: ${what}`;
+      await setTheme(page, theme);
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(250);
+      const resting = await fillOf(newItem);
+      // A pointer's hover, with no keyboard ring, still darkens it.
+      await newItem.hover();
+      await page.waitForTimeout(250);
+      expect(await fillOf(newItem), say('hovered by a pointer alone')).not.toBe(resting);
+      await page.mouse.move(0, 0);
+      await newItem.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      const ring = (await drawnByFocused(page))?.outlineColor ?? '';
+      expect(ring, say('the ring drawn')).not.toBe('');
+      await newItem.hover();
+      // The fill's colour settles after its short transition.
+      await page.waitForTimeout(250);
+      expect(
+        ratio(ring, await fillOf(newItem)),
+        say('hovered under its ring'),
+      ).toBeGreaterThanOrEqual(NON_TEXT);
+      // The ring spills over the line between the parts onto the chevron's edge: that fill keeps it readable too.
+      await more.hover();
+      await page.waitForTimeout(250);
+      await expect(newItem).toBeFocused();
+      expect(ratio(ring, await fillOf(more)), say('the neighbour hovered')).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+      await page.mouse.move(0, 0);
+      await page.keyboard.down('Space');
+      await page.waitForTimeout(250);
+      expect(ratio(ring, await fillOf(newItem)), say('held under its ring')).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+      await page.keyboard.up('Space');
+      await page.keyboard.press('Escape');
+    }
+  });
+
   test('the split is one Tab stop; the arrows move between its parts; its menu chooses by digit; the kind chosen is kept across a reload', async ({
     page,
     signIn,
@@ -219,6 +273,8 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     await expect(create).toHaveAttribute('data-phase', 'waiting');
     await expect(create).toHaveAttribute('data-phase', 'pending');
     await expect(create).toHaveAttribute('aria-busy', 'true');
+    // What a screen reader hears while it waits: the waiting words, once, in the button's polite line.
+    await expect(dialog.getByRole('status').filter({ hasText: 'Creating…' })).toHaveCount(1);
     await expect(create).toBeFocused();
     expect(await widthOf(), 'the width while it waits').toBe(width);
     await expect(create).toHaveAttribute('data-phase', 'failed');
@@ -241,6 +297,39 @@ test.describe('the Projects buttons (buttons v1, option A)', () => {
     });
     const ring = create.locator('[data-face] svg.action-spin');
     expect(await ring.evaluate((svg) => getComputedStyle(svg).animationName)).toBe('none');
+  });
+
+  test('a made project’s Created is heard once: the toast says it where a screen reader hears it, the button does not repeat it', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects/new`);
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    await expect(dialog).toBeVisible();
+    const name = uniqueName('Duyulan proje');
+    await dialog.getByLabel('Name').fill(name);
+    await dialog.getByRole('button', { name: 'Create project' }).click();
+    const toast = page.locator('[data-work-toasts]').getByText(`Created ${name}`);
+    await expect(toast).toBeVisible();
+    // While the dialog still holds Created, the toast is outside everything the dialog hides from a screen reader.
+    const seen = await toast.evaluate((element) => ({
+      dialogOpen: document.querySelector('[role="dialog"]') !== null,
+      hidden: element.closest('[aria-hidden="true"], [inert]') !== null,
+    }));
+    expect(
+      seen,
+      'the toast, with the dialog still open, is not hidden from a screen reader',
+    ).toEqual({
+      dialogOpen: true,
+      hidden: false,
+    });
+    const said = await page
+      .locator('[role="status"], [aria-live]')
+      .evaluateAll((regions) => regions.map((region) => region.textContent.trim()));
+    expect(said.filter((each) => each === 'Created')).toEqual([]);
   });
 
   test('axe finds nothing on the toolbar with its split, nor on the split’s open menu', async ({

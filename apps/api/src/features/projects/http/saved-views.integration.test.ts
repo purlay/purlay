@@ -365,6 +365,35 @@ describe('integration: saved views, made, read, changed and deleted (D-377)', ()
     });
   });
 
+  test('a duplicate repeated under its id answers the copy it made, its source deleted since or not; another’s id is refused', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const source = await made(world, world.mel, 'Kaynak', 'shared');
+      const path = `${world.views}/${source.id}/duplicate`;
+      const ask = { id: anId(), name: 'Kaynak kopya' };
+      const first = await world.call('POST', path, world.mel, ask);
+      expect(first.status).toBe(201);
+      expect((await world.call('POST', path, world.mel, ask)).status).toBe(200);
+      expect((await world.call('DELETE', `${world.views}/${source.id}`, world.mel)).status).toBe(
+        204,
+      );
+      // The answer lost on the way and the request sent again after the source went: the copy is there, and is answered.
+      const repeated = await world.call('POST', path, world.mel, ask);
+      expect({ status: repeated.status, body: repeated.body }).toEqual({
+        status: 200,
+        body: first.body,
+      });
+      // Somebody else naming that id is answered as a make under another's id is, and is sent nothing of the copy.
+      const other = await world.call('POST', path, world.oli, ask);
+      expect(outcome(other)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+      expect(JSON.stringify(other.body)).not.toContain('Kaynak kopya');
+      // A new id of a deleted source is the source not found, as before.
+      expect(
+        outcome(await world.call('POST', path, world.mel, { id: anId(), name: 'Yeni' })),
+      ).toEqual({ status: 404, code: 'SAVED_VIEW_NOT_FOUND' });
+    });
+  });
+
   test('shared views follow the lead’s order, a person’s own their own; an order that is not the part as it stands is 409', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
@@ -583,6 +612,50 @@ describe('integration: who may do what with a saved view (spec §4, D-371)', () 
           code: 'FORBIDDEN',
         });
       }
+    });
+  });
+
+  test('a guest keeps no saved view and no default: a member made a guest reads the shared views and the project’s default only', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const shared = await made(world, world.mel, 'Ekip', 'shared');
+      const own = await made(world, world.oli, 'Benim');
+      const lead = await world.call('PUT', `${world.views}/default`, world.lea, {
+        scope: 'project',
+        viewId: shared.id,
+      });
+      expect(lead.status).toBe(200);
+      const mine = await world.call('PUT', `${world.views}/default`, world.oli, {
+        scope: 'me',
+        viewId: own.id,
+      });
+      expect(mine.status).toBe(200);
+      const before = await world.call('GET', world.views, world.oli);
+      expect(namesOf(before.body as ProjectViews)).toEqual(['Ekip', 'Benim']);
+      await db
+        .updateTable('workspace_members')
+        .set({
+          access_kind: 'guest',
+          guest_since: new Date(0),
+          guest_expires_at: null,
+          guest_modules: ['projects'],
+        })
+        .where('workspace_id', '=', world.workspace)
+        .where('user_id', '=', world.oli.userId)
+        .execute();
+      const after = await world.call('GET', world.views, world.oli, undefined, {
+        'if-none-match': before.etag ?? '',
+      });
+      expect(after.status).toBe(200);
+      expect(after.body).toEqual({
+        views: [shared],
+        defaults: { project: { viewId: shared.id }, mine: null },
+      });
+      // A guest from the start reads the same: the project's shared part and its default, nothing of their own.
+      expect(await listOf(world, world.gul)).toEqual({
+        views: [shared],
+        defaults: { project: { viewId: shared.id }, mine: null },
+      });
     });
   });
 

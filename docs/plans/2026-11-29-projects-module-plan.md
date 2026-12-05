@@ -1468,7 +1468,7 @@ strings in the task (decision 7). Every milestone ends with a preview-world task
 | G0a Polish of the current build | 4 | 0 / 3 / 1 | — | fixes that are a matter of taste: designed and approved first |
 | G0b The Overview as a dashboard | 6 | 2 / 2 / 2 | — | a widget drawn before its data exists: not drawn until it does |
 | G1 Everything the data already allows | 17 | 5 / 10 / 2 | projects `0016`, `0017` | the rank's lock path; one menu touching three views |
-| G2 Dependencies | 11 | 2 / 7 / 2 | projects `0018` | a cycle under concurrency; the snapshot's second change |
+| G2 Dependencies | 11 | 2 / 7 / 2 | projects `0024` | a cycle under concurrency; the snapshot's second change |
 | G3 Time | 12 | 2 / 5 / 5 | projects `0019`, `0020`; main set, after `0138` | the adjustable permission is a core change with its own decision |
 | G4 My work and an item's history | 8 | 1 / 6 / 1 | projects `0021` | events written in every change's transaction |
 | G5 Health says why | 7 | 1 / 5 / 1 | — | the overview's volume timing |
@@ -1902,7 +1902,7 @@ dashboard's blocked items.
 
 **Order:** First of G2. Not parallel with another migration task.
 
-**Files:** Create `packages/db/migrations/projects/0019_projects_links.sql` (`work_item_link_kind`, `work_item_links`, its
+**Files:** Create `packages/db/migrations/projects/0024_projects_links.sql` (`work_item_link_kind`, `work_item_links`, its
 indexes, design §6.18). Modify `module.ts` (hooks: erasure, purge, export, personal export), `testing.ts` (`seedLifecycle`),
 `export.ts`, `personal-export.ts`, `packages/db/src/{table-owners,table-lifecycle,schema}.ts`, `schema.ts`, `docs/SCHEMA.md`,
 `docs/DATA.md`. Test: `projects-migration.integration.test.ts`, `module-lifecycle.integration.test.ts`, the export suites.
@@ -1939,7 +1939,8 @@ afterwards. Mutations `projects-link-walk-skips-the-parent-edge`, `projects-link
 
 **Commit:** `feat(projects): link items as blocking or related, across projects, never in a cycle`
 
-**Amended 2026-12-01:** the migration is G2.1's `0018`; no time table is touched here. **Size:** L.
+**Amended 2026-12-01:** the migration is G2.1's; no time table is touched here. **Size:** L. **Amended 2026-12-05:** G2.1's
+migration landed as `0024_projects_links.sql`, after the event log's `0019`–`0022` and the saved views' `0023`.
 
 ### Task G2.3 (was 4.3): A blocked item cannot finish
 

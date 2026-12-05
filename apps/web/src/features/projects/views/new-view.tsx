@@ -209,7 +209,13 @@ export const NewView = ({
             <WorkButton height="primary" onClick={onClose}>
               {t('common.cancel')}
             </WorkButton>
-            <ActionButton type="submit" cycle={cycle} labels={createLabels(t)} afterDone={onClose}>
+            <ActionButton
+              type="submit"
+              cycle={cycle}
+              labels={createLabels(t)}
+              afterDone={onClose}
+              toastSaysDone
+            >
               {t('projects.views.create')}
             </ActionButton>
           </div>

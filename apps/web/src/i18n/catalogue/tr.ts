@@ -2311,8 +2311,10 @@ export const tr = {
   'projects.views.loadError': 'Kayıtlı görünümleriniz yüklenemedi.',
   'projects.views.unavailable':
     'O görünüm size açık değil (silinmiş ya da birinin kişisel görünümü); proje {name} ile açıldı.',
-  'projects.views.limit':
-    'Bu proje alabileceği kadar görünüme sahip (50). Yer açmak için birini silin.',
+  'projects.views.limitShared':
+    'Bu proje paylaşabileceği kadar görünüm paylaşıyor ({max}). Yer açmak için birini silin.',
+  'projects.views.limitPersonal':
+    'Bu projede tutabileceğiniz kadar kişisel görünümünüz var ({max}). Yer açmak için birini silin.',
   'projects.views.changed':
     'Bu görünümü bu arada başka biri değiştirdi. Şimdi onun hâli görünüyor; sizinkini tutmak için yeniden kaydedin.',
   'projects.views.gone': 'O görünüm bu arada silindi.',

@@ -967,11 +967,13 @@
 
 /*
  * A project's views bar on a phone (views spec §2): a strip that scrolls sideways with no bar of its own, as an app's tabs do,
- * its edge fading where more tabs wait (`data-more-start`, `data-more-end`, set while there is more to scroll that way).
+ * its edge fading where more tabs wait (`data-more-start`, `data-more-end`, set while there is more to scroll that way). A tab
+ * the focus scrolls in stops the fade's width short of the edge, so the fade never dims its ring.
  */
 @utility view-strip {
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--space-5);
   &::-webkit-scrollbar {
     display: none;
   }

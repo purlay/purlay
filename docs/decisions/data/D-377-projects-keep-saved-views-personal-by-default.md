@@ -52,8 +52,10 @@ shared views in the lead's manual order. This records how the API holds that (G1
 
 **Where this departs from the spec, by the owner's brief for G1.V.1.** The spec let a guest make personal views and kept an
 archived project's views changing; the brief makes a guest read-only and freezes an archived project, as D-371 does for the rest
-of projects. The spec's `version` column became `expectedUpdatedAt`, the project API's own token. A guest's own default is
-refused with the rest of their writes; whether a guest may keep a default is open for the owner.
+of projects. The spec's `version` column became `expectedUpdatedAt`, the project API's own token. **A guest keeps no saved view
+and no default of their own (the owner, 2026-12-04):** their writes are refused, and the list a guest reads is the shared views
+and the project's default, with their own default as none. A member made a guest reads the same: what they kept as a member
+stays stored but unread, comes back if they are made a member again, and goes when they leave or are erased. No migration.
 
 **Rejected.** Views kept in the browser: a shared view needs the server, and a personal one would be lost per device. Every view
 shared (Asana's way): the owner chose personal by default. The shared views sorted by name (plan G7.9): the owner chose the lead's

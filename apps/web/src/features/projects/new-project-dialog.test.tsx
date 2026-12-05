@@ -378,6 +378,12 @@ describe('a project made', () => {
     await person().type(dialog.getByLabelText('Start'), '2026-12-01');
     await person().click(dialog.getByRole('button', { name: 'Create project' }));
     await settle();
+    // Heard once: the toast says Created Ofis, and the button's polite line does not say Created besides.
+    const heard = [...document.querySelectorAll('[role="status"], [aria-live]')].map((region) =>
+      region.textContent.trim(),
+    );
+    expect(heard.some((said) => said.includes('Created Ofis'))).toBe(true);
+    expect(heard.filter((said) => said === 'Created')).toEqual([]);
     await settleHold();
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
     // The Projects toasts outlive a screen: an earlier test's may still be there, and this one is the newest.

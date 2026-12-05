@@ -11,6 +11,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  PERSONAL_VIEWS_PER_PERSON_MAX,
+  SHARED_VIEWS_PER_PROJECT_MAX,
   isStandardViewName,
   messageId,
   savedViewNameKey,
@@ -274,17 +276,20 @@ export const useViewBar = ({
     [onLeave, currentId, navigate, hrefOf],
   );
 
+  /** Says a failed write; `into` is the part a write that adds a view adds it to, whose limit a full part names. */
   const failed = useCallback(
-    (failure: unknown): void => {
+    (failure: unknown, into?: SavedViewVisibility): void => {
       const code = codeOf(failure);
       const message =
-        code === 'SAVED_VIEWS_LIMIT'
-          ? t('projects.views.limit')
-          : code === 'SAVED_VIEW_CHANGED'
-            ? t('projects.views.changed')
-            : code === 'SAVED_VIEW_NOT_FOUND'
-              ? t('projects.views.gone')
-              : describe(failure);
+        code === 'SAVED_VIEWS_LIMIT' && into === 'shared'
+          ? t('projects.views.limitShared', { max: SHARED_VIEWS_PER_PROJECT_MAX })
+          : code === 'SAVED_VIEWS_LIMIT' && into === 'personal'
+            ? t('projects.views.limitPersonal', { max: PERSONAL_VIEWS_PER_PERSON_MAX })
+            : code === 'SAVED_VIEW_CHANGED'
+              ? t('projects.views.changed')
+              : code === 'SAVED_VIEW_NOT_FOUND'
+                ? t('projects.views.gone')
+                : describe(failure);
       show({ tone: 'error', message });
     },
     [t, describe, show],
@@ -338,7 +343,7 @@ export const useViewBar = ({
               ? 'projects.views.nameTakenShared'
               : 'projects.views.nameTaken',
           );
-        failed(failure);
+        failed(failure, ask.visibility);
         // Thrown, not answered: the form's button then shows Try again, and Created is never said for a view not made.
         throw failure;
       }
@@ -404,7 +409,7 @@ export const useViewBar = ({
             definition: { v: 1 },
           });
       } catch (failure) {
-        failed(failure);
+        failed(failure, 'personal');
         return;
       }
       goTo(made);
@@ -434,14 +439,19 @@ export const useViewBar = ({
   const share = useCallback(
     (view: BarView): void => {
       const sharing = view.visibility === 'personal';
-      writes.share(view.id, sharing).then(() => {
-        show({
-          glyph: sharing ? 'people' : 'eye',
-          message: t(sharing ? 'projects.views.sharedDone' : 'projects.views.unsharedDone', {
-            name: view.name,
-          }),
-        });
-      }, failed);
+      writes.share(view.id, sharing).then(
+        () => {
+          show({
+            glyph: sharing ? 'people' : 'eye',
+            message: t(sharing ? 'projects.views.sharedDone' : 'projects.views.unsharedDone', {
+              name: view.name,
+            }),
+          });
+        },
+        (failure: unknown) => {
+          failed(failure, sharing ? 'shared' : 'personal');
+        },
+      );
     },
     [writes, show, t, failed],
   );
@@ -510,7 +520,9 @@ export const useViewBar = ({
                     if (pointed(before?.defaults.project))
                       await writes.setDefault({ scope: 'project', viewId: view.id });
                   })
-                  .catch(failed);
+                  .catch((failure: unknown) => {
+                    failed(failure, view.visibility);
+                  });
               },
             }),
       });

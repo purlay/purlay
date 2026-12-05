@@ -4,13 +4,17 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
-import type {
-  CreateSavedViewRequest,
-  ProjectViewsReceived,
-  SavedViewReceived,
-  UpdateSavedViewRequest,
+import {
+  PERSONAL_VIEWS_PER_PERSON_MAX,
+  SHARED_VIEWS_PER_PROJECT_MAX,
+  type CreateSavedViewRequest,
+  type ProjectViewsReceived,
+  type SavedViewReceived,
+  type UpdateSavedViewRequest,
 } from '@purlay/types';
+import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 import {
@@ -93,6 +97,35 @@ describe('the views bar (G1.V)', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Add view');
     await person().keyboard('{Home}');
     expect(document.activeElement?.getAttribute('aria-label')).toBe('List');
+    await leave(world);
+  });
+
+  test('a key held with Alt, Ctrl, Meta or Shift is the browser’s: the bar neither moves nor keeps it', async () => {
+    const world = await open({ over: { projectViews: () => Promise.resolve(answer([DUE_SOON])) } });
+    const list = within(barOf(world)).getByRole('link', { name: 'List' });
+    act(() => {
+      list.focus();
+    });
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const) {
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End', ' ', 'F2']) {
+        const press = new KeyboardEvent('keydown', {
+          key,
+          [modifier]: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        act(() => {
+          list.dispatchEvent(press);
+        });
+        // Alt+Left is the browser's Back, Cmd+Arrow and Ctrl+Home/End move the page: the bar lets them through.
+        expect({ modifier, key, kept: press.defaultPrevented }).toEqual({
+          modifier,
+          key,
+          kept: false,
+        });
+        expectFocusOn(list);
+      }
+    }
     await leave(world);
   });
 
@@ -235,6 +268,11 @@ describe('the views bar (G1.V)', () => {
     expect(
       within(form).getByRole('button', { name: 'Create view' }).getAttribute('data-phase'),
     ).toBe('failed');
+    // What a person hears and can do: the failure said politely, the button still named Create view and pressable again.
+    expect(within(form).getByRole('status').textContent).toBe('Not created. Try again.');
+    expect(
+      within(form).getByRole('button', { name: 'Create view' }).getAttribute('aria-disabled'),
+    ).toBeNull();
     expect(world.here()).not.toContain('view=');
     await leave(world);
   });
@@ -377,6 +415,70 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a full part says whose it is and its limit: a person’s own views, or the project’s shared ones', async () => {
+    const full = (): Promise<never> =>
+      Promise.reject(new ApiError(409, 'SAVED_VIEWS_LIMIT', 'full'));
+    const world = await open({
+      path: `?view=${DUE_SOON.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([DUE_SOON, MINE])),
+        duplicateSavedView: full,
+        shareSavedView: full,
+      },
+    });
+    const said = (): string =>
+      within(world.main())
+        .getAllByRole('alert')
+        .map((each) => each.textContent)
+        .join(' ');
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Due soon: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Duplicate' }));
+    await settle();
+    expect(said()).toContain(
+      `You have as many views of your own on this project as you can keep (${String(PERSONAL_VIEWS_PER_PERSON_MAX)}).`,
+    );
+    expect(said()).not.toContain('This project has');
+    await person().click(within(barOf(world)).getByRole('link', { name: 'Benim işlerim' }));
+    await settle();
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Share with the project' }));
+    await settle();
+    expect(said()).toContain(
+      `This project shares as many views as it can hold (${String(SHARED_VIEWS_PER_PROJECT_MAX)}).`,
+    );
+    await leave(world);
+  });
+
+  test('an Undo of a delete into a part filled meanwhile says that part is full', async () => {
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        deleteSavedView: () => Promise.resolve(),
+        createSavedView: () => Promise.reject(new ApiError(409, 'SAVED_VIEWS_LIMIT', 'full')),
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Delete view' }));
+    await settle();
+    await person().click(await world.view.findByRole('button', { name: 'Undo' }));
+    await settle();
+    const said = within(world.main())
+      .getAllByRole('alert')
+      .map((each) => each.textContent)
+      .join(' ');
+    expect(said).toContain(
+      `You have as many views of your own on this project as you can keep (${String(PERSONAL_VIEWS_PER_PERSON_MAX)}).`,
+    );
+    await leave(world);
+  });
+
   test('its maker shares a view, sets it as their default and moves it; the bar shows what the server answered', async () => {
     const asked: string[] = [];
     const second = view(4, { name: 'Second' });
@@ -423,6 +525,35 @@ describe('the views bar (G1.V)', () => {
       `share ${MINE.id} true`,
     ]);
     expect(tabsOf(world).slice(2)).toEqual(['Benim işlerim, shared', 'Second']);
+    await leave(world);
+  });
+
+  test('a moved view takes its place before the server answers, and goes back if the server refuses', async () => {
+    const second = view(4, { name: 'Second' });
+    const answers: { refuse: (failure: Error) => void }[] = [];
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE, second])),
+        reorderSavedViews: () =>
+          new Promise((_resolve, reject) => {
+            answers.push({ refuse: reject });
+          }),
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
+    await settle();
+    // A dropped or moved tab stays where it was put for the whole round trip, not back at its old place.
+    expect(tabsOf(world).slice(2)).toEqual(['Second', 'Benim işlerim']);
+    act(() => {
+      answers[0]?.refuse(new Error('offline'));
+    });
+    await waitFor(() => {
+      expect(tabsOf(world).slice(2)).toEqual(['Benim işlerim', 'Second']);
+    });
     await leave(world);
   });
 

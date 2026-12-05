@@ -2341,8 +2341,10 @@ export const en = {
   'projects.views.loadError': 'Your saved views couldn’t load.',
   'projects.views.unavailable':
     'That view isn’t available to you (it was deleted, or it is someone’s personal view), so the project opened on {name}.',
-  'projects.views.limit':
-    'This project has as many views as it can hold (50). Delete one to make room.',
+  'projects.views.limitShared':
+    'This project shares as many views as it can hold ({max}). Delete one to make room.',
+  'projects.views.limitPersonal':
+    'You have as many views of your own on this project as you can keep ({max}). Delete one to make room.',
   'projects.views.changed':
     'Someone changed this view meanwhile. It now shows their version; save again to keep yours.',
   'projects.views.gone': 'That view was deleted meanwhile.',

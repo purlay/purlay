@@ -41,7 +41,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { PROJECTS_OVERRIDE_BLOCK } from './blocking';
 import { dayOf } from './dates';
 import { invalid, itemNotFound, requireItemId, requireWriter } from './item-row';
-import { lockWorkspace } from './lock-order';
+import { holdProjects, lockWorkspace, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 import { projectArchived } from './write-rule';
 
@@ -101,25 +101,18 @@ const endsOf = async (
  * archived or deleted at the same moment; an archived one refuses the link (D-371: nothing of an archived project changes).
  * Each project's lead by id, read under the same hold, so no change of lead lands between the read and the write.
  */
-const holdProjects = async (
+const holdProjectsOf = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   ends: Iterable<LinkEnd>,
-): Promise<ReadonlyMap<string, string | null>> => {
-  const ids = [
-    ...new Set([...ends].map((end) => end.project_id).filter((id): id is string => id !== null)),
-  ].toSorted();
-  if (ids.length === 0) return new Map();
-  const projects = await transaction
-    .selectFrom('projects')
-    .select(['id', 'archived_at', 'lead_id'])
-    .where('workspace_id', '=', context.workspaceId)
-    .where('id', 'in', ids)
-    .orderBy('id')
-    .forShare()
-    .execute();
-  if (projects.some((project) => project.archived_at !== null)) throw projectArchived();
-  return new Map(projects.map((project) => [project.id, project.lead_id]));
+): Promise<HeldProjects> => {
+  const held = await holdProjects(
+    transaction,
+    context,
+    [...ends].map((end) => end.project_id),
+  );
+  if ([...held.values()].some((project) => project.archived)) throw projectArchived();
+  return held;
 };
 
 /** The items above one: its parent and its parent's parent, at most `WORK_ITEM_DEPTH_MAX - 1`. */
@@ -364,7 +357,7 @@ export const createLink = async (
   await lockWorkspace(transaction, context);
   // Under the workspace's row no item moves between projects (a move takes it first), so the projects read here are theirs.
   const seen = await endsOf(transaction, context, [itemId, input.otherId], false);
-  await holdProjects(transaction, context, seen.values());
+  await holdProjectsOf(transaction, context, seen.values());
   const ends = await endsOf(transaction, context, [itemId, input.otherId], true);
   const existing = await transaction
     .selectFrom('work_item_links')
@@ -441,10 +434,12 @@ const mayRemoveBlocking = (
   context: WorkspaceContext,
   permissions: PermissionTable,
   ends: Iterable<LinkEnd>,
-  leads: ReadonlyMap<string, string | null>,
+  held: HeldProjects,
 ): boolean =>
   permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK) ||
-  [...ends].every((end) => end.project_id !== null && leads.get(end.project_id) === context.userId);
+  [...ends].every(
+    (end) => end.project_id !== null && held.get(end.project_id)?.leadId === context.userId,
+  );
 
 /**
  * Removes a link, recorded on the link's source. A `blocks` link whose blocker and dependant are both open is the say of
@@ -465,11 +460,11 @@ export const deleteLink = async (
   const link = await linkEnds(transaction, context, linkId);
   if (link === undefined) throw linkNotFound();
   const seen = await endsOf(transaction, context, [link.source_id, link.target_id], false);
-  const leads = await holdProjects(transaction, context, seen.values());
+  const held = await holdProjectsOf(transaction, context, seen.values());
   const ends = await endsOf(transaction, context, [link.source_id, link.target_id], true);
   const holdsBack =
     link.kind === 'blocks' && [...ends.values()].every((end) => end.state === 'open');
-  if (holdsBack && !mayRemoveBlocking(context, permissions, ends.values(), leads))
+  if (holdsBack && !mayRemoveBlocking(context, permissions, ends.values(), held))
     throw new AppError({ code: 'FORBIDDEN', message: BLOCKING_LINK_REFUSAL });
   const gone = await transaction
     .deleteFrom('work_item_links')

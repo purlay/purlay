@@ -41,7 +41,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitFor, passes } from '../../platform/quotas';
 import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
-import { isContainerType, passContainerGate } from './gate';
+import { PROJECTS_CLOSE_ANY_STAGE, isContainerType, passContainerGate } from './gate';
 import {
   ITEM_COLUMNS,
   invalid,
@@ -54,15 +54,24 @@ import {
   type Place,
 } from './item-row';
 import {
+  PROJECTS_OVERRIDE_BLOCK,
   openDependantsOf,
   passBlockers,
   passDependants,
   passHeldBack,
+  projectsHeldBackFrom,
+  projectsOfTheSay,
   recordOverride,
   tellUnblocked,
 } from './blocking';
 import { requireNoCycle } from './links';
-import { lockItems, lockProjectForNumbers, lockWorkspace, type LockedItem } from './lock-order';
+import {
+  holdProjects,
+  lockItems,
+  lockWorkspace,
+  type HeldProjects,
+  type LockedItem,
+} from './lock-order';
 import { nextItemNumber, placeAfter, placeOfNew } from './place';
 import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
 import { followAutomatically, followersToTell } from './followers';
@@ -383,6 +392,25 @@ const moveBranchBelow = async (
     .execute();
 };
 
+/**
+ * Whether a change may ask a project's lead: one that may change the item's state or project, by a caller who does not hold both
+ * permissions that pass without one (a gate's, a block's).
+ */
+const readsLeads = (
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  input: UpdateWorkItemRequest,
+): boolean =>
+  (input.state !== undefined || input.status !== undefined || input.projectId !== undefined) &&
+  !(
+    permissions.holds(context.role, PROJECTS_CLOSE_ANY_STAGE) &&
+    permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)
+  );
+
+/** Whether a change may reopen the item: it names a state of open, or a status, whose category is read only once it is locked. */
+const mayReopen = (input: UpdateWorkItemRequest): boolean =>
+  input.state === 'open' || input.status !== undefined;
+
 export const updateWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -414,9 +442,14 @@ export const updateWorkItem = async (
   }
   // A reorder holds the project's row while it reads its neighbours (design §6.28, as built), taken before any item as a make
   // takes it: so where the item is, and so the project it lands in, is read first without a lock, and checked again once the
-  // item is locked.
-  const found =
-    input.after === undefined ? undefined : await whereaboutsOf(transaction, context, itemId);
+  // item is locked. A change that may pass a gate or a block reads its projects' leads under their rows held from before the
+  // item too (`holdProjects`, audit finding 5), so it reads where the item is first as well.
+  const asksLeads = readsLeads(context, permissions, input);
+  const seen =
+    input.after === undefined && !asksLeads
+      ? undefined
+      : await whereaboutsOf(transaction, context, itemId);
+  const found = input.after === undefined ? undefined : seen;
   const landing: SiblingSet | null = found === undefined ? null : targetSet(found, input);
   // A move counts the destination under the workspace's row lock. Taken before the item's, as a make takes it before the parent's,
   // so a move and a make that both reach for the two rows take them in one order and never wait on each other in a circle. A new
@@ -424,11 +457,17 @@ export const updateWorkItem = async (
   // write of an item under it, which holds its own row and asks for its parent's, is before the move or after it.
   if (input.projectId !== undefined || input.parentId !== undefined)
     await lockWorkspace(transaction, context);
-  // A project named is locked before any item: a move into it numbers the item under its row (design §6.26).
-  if (input.projectId !== undefined && input.projectId !== null)
-    await lockProjectForNumbers(transaction, context, input.projectId);
-  // Two reorders in one project take turns; a renumber takes the same row first, so neither waits on the other in a circle.
-  else if (landing !== null) await lockProjectForNumbers(transaction, context, landing.projectId);
+  // A project named is held for no key update before any item: a move into it numbers the item under its row (design §6.26).
+  // Two reorders in one project take turns on it the same way; a renumber takes the same row first, so neither waits on the
+  // other in a circle. The projects whose leads the change may ask are held for share in the same pass, by id.
+  const held = await holdProjects(
+    transaction,
+    context,
+    asksLeads && seen !== undefined
+      ? await projectsOfTheSay(transaction, itemId, seen, mayReopen(input))
+      : [],
+    input.projectId ?? landing?.projectId ?? null,
+  );
   const branch =
     input.parentId === undefined
       ? []
@@ -460,18 +499,19 @@ export const updateWorkItem = async (
   // change already holds.
   if (place.parent_id !== null && place.parent_id !== before.parent_id)
     await requireNoCycle(transaction, before.id, place.parent_id);
-  await passContainerGate(transaction, context, permissions, before, place);
+  await passContainerGate(transaction, context, permissions, held, before, place);
   // After the gate, so a gate's refusal comes first (design §6.12).
   const override = await passBlockers(
     transaction,
     context,
     permissions,
+    held,
     before,
     place,
     input.override,
     before.id,
   );
-  await passDependants(transaction, context, permissions, before, place, before.id);
+  await passDependants(transaction, context, permissions, held, before, place, before.id);
   const rank = await rankFor(transaction, before, place, input.after);
   // A save of what is already there is answered with the item as it is: its time and author of change stay, and the trail has
   // nothing.
@@ -667,6 +707,15 @@ export const deleteWorkItem = async (
 ): Promise<readonly WrittenNotice[]> => {
   requireItemId(itemId);
   requireWriter(context);
+  // The projects at the ends of its branch's blocking links are held for share before any item, so the leads `passHeldBack`
+  // asks stay the leads until the delete commits (`holdProjects`); not read for whoever holds the permission that passes it.
+  const reached: HeldProjects = permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)
+    ? new Map()
+    : await holdProjects(
+        transaction,
+        context,
+        await projectsHeldBackFrom(transaction, context, { branchOf: itemId }),
+      );
   // An item's branch is deleted with it, and an item's write locks the item and then its parent (`requireOpenParent`): so the
   // whole branch is locked here first, deepest first (`lock-order.ts`), and no write two levels down, sweep or project's delete
   // waits for this in a circle (D-366, design §6.11).
@@ -689,7 +738,7 @@ export const deleteWorkItem = async (
   }
   const ids = branch.map((row) => row.id);
   // Its links go with it: one that holds open work back is the say of who may remove it (D-378), whoever made the item.
-  await passHeldBack(transaction, context, permissions, ids);
+  await passHeldBack(transaction, context, permissions, reached, ids);
   // Every item under it, at both levels, goes with it; a container's trail says how many even when none.
   const held = branch.filter((row) => row.id !== itemId).length;
   const container = await isContainerType(transaction, item.type_id);

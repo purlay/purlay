@@ -24,6 +24,13 @@ export const requireWriter = (context: Pick<WorkspaceContext, 'guest'>): void =>
   requireFullMembership(context, 'A guest sees projects and changes nothing in them.');
 };
 
+/** The item changed between a write's look at it and its lock of it: the caller reads it again (design §6.25). */
+export const changedMeanwhile = (): AppError =>
+  new AppError({
+    code: 'WORK_ITEM_CHANGED',
+    message: 'Somebody changed this item since you read it: read it again.',
+  });
+
 export const invalid = (field: string, says: string): AppError =>
   new AppError({
     code: 'VALIDATION_FAILED',

@@ -14,9 +14,8 @@
  */
 import { rankAfter, rankBetween, rankFits, rankSpread } from '@purlay/types';
 import type { Expression, ExpressionBuilder, SqlBool } from '@purlay/db';
-import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { invalid, type Place } from './item-row';
+import { changedMeanwhile, invalid, type Place } from './item-row';
 import type { ProjectsSchema, ProjectsTx } from './schema';
 
 /** A sibling set: the items of one project under one parent, or at its top. */
@@ -34,17 +33,14 @@ export class RankRoomNeeded extends Error {
   }
 }
 
-/** The item changed place between the read that found its set's head and the lock of the item: the caller reads it again. */
-const movedMeanwhile = (): AppError =>
-  new AppError({
-    code: 'WORK_ITEM_CHANGED',
-    message: 'Somebody changed this item since you read it: read it again.',
-  });
-
-/** Where an item is, read without a lock: what a reorder's head is found by before anything is locked. */
+/**
+ * Where an item is, and whether it is done, read without a lock: what a reorder's head is found by, and the projects a change
+ * holds (`holdProjects`), before anything is locked.
+ */
 export interface Whereabouts {
   readonly project_id: string | null;
   readonly parent_id: string | null;
+  readonly state: 'open' | 'done';
 }
 
 export const whereaboutsOf = async (
@@ -54,7 +50,7 @@ export const whereaboutsOf = async (
 ): Promise<Whereabouts | undefined> =>
   await transaction
     .selectFrom('work_items')
-    .select(['project_id', 'parent_id'])
+    .select(['project_id', 'parent_id', 'state'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
@@ -84,7 +80,7 @@ export const requireStill = (
     locked.project_id !== found.project_id ||
     (input.parentId === undefined && locked.parent_id !== found.parent_id)
   )
-    throw movedMeanwhile();
+    throw changedMeanwhile();
 };
 
 type ItemsWhere = ExpressionBuilder<ProjectsSchema, 'work_items'>;

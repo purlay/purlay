@@ -8,9 +8,15 @@
  * to, and a blocked item leaves its project only by who has that say there. Otherwise the lead of any project could take a
  * blocked item in, in one change or two, and finish it over the lead whose work it waits in.
  *
- * **No lock on the blockers.** A blocker reopened after its dependant was finished is allowed (the work was done when it was
- * done), so a blocker reopening at the same moment is the same history in another order; the gate of §6.11 needs its lock
- * because its invariant is permanent, this one is a check at the moment of finishing.
+ * **What a block holds is undone only by its say** (D-378, owner ruling 2026-12-05). A blocker that a done item waits on reopens
+ * only by the lead of each such item's project (that would leave it done over an open blocker); an open item that holds open
+ * work back leaves its project only by its own project's lead; an item whose branch holds open work back is deleted only by who
+ * may remove those links (`passDependants`, `passHeldBack`). The owner and an admin may each.
+ *
+ * **Locks.** No lock on the blocker rows: a finish and a reopen take turns on the links between them instead, the finish
+ * holding the links that block its item for share and the reopen holding the links its item blocks through for no key update,
+ * each before it reads the other end's state in a statement of its own (`lock-order.ts`, level 4). Every lead asked is read
+ * under the write's hold of its project, taken before the item (`holdProjects`), so a change of lead is before or after it.
  *
  * **Unblocked.** When a single item finishes, or an item holding no others is deleted, the open items it was the last open
  * blocker of are unblocked, and each one's assignee and followers but the actor are told (`work_item_unblocked`), filtered by
@@ -31,6 +37,7 @@ import type { NotificationSink, WrittenNotice } from '../../platform/ports/notif
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { whoReachTheItem } from './followers';
 import type { Place } from './item-row';
+import { leadIn, type HeldProjects } from './lock-order';
 import type { ProjectsTx } from './schema';
 
 /**
@@ -79,20 +86,6 @@ const openBlockersOf = async (
     .orderBy('blocker.id')
     .execute();
 
-/** The lead of a project, read where the write reads it; none for no project, or one with no lead. */
-const leadOf = async (
-  transaction: ProjectsTx,
-  projectId: string | null,
-): Promise<string | null> => {
-  if (projectId === null) return null;
-  const project = await transaction
-    .selectFrom('projects')
-    .select('lead_id')
-    .where('id', '=', projectId)
-    .executeTakeFirst();
-  return project?.lead_id ?? null;
-};
-
 /** The links that block the item, held for share by id: a statement of its own, so the read after it sees what a reopen wrote. */
 const holdBlockingLinks = async (transaction: ProjectsTx, itemId: string): Promise<void> => {
   await transaction
@@ -105,34 +98,92 @@ const holdBlockingLinks = async (transaction: ProjectsTx, itemId: string): Promi
     .execute();
 };
 
-/** Whether the caller may finish an item of this project over its blockers: its lead, or whoever holds the permission. */
-const mayOverride = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  permissions: PermissionTable,
-  projectId: string | null,
-): Promise<boolean> =>
-  permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK) ||
-  (await leadOf(transaction, projectId)) === context.userId;
-
 /**
- * The say of a block over several projects at once (D-378): the caller has it with the permission, or by leading every one of
- * them; `leadless` when one of them has no lead, or is no project, so that only the permission could pass.
+ * The say of a block over one or several projects (D-378): whoever holds the permission, or the lead of every one of them;
+ * `leadless` when one of them has no lead, or is no project, so that only the permission could pass. The leads are the write's,
+ * read under its hold of the projects before it locked the item (`holdProjects`), and not read at all for the permission.
  */
-const sayOver = async (
-  transaction: ProjectsTx,
+const sayOver = (
   context: WorkspaceContext,
   permissions: PermissionTable,
+  held: HeldProjects,
   projectIds: Iterable<string | null>,
-): Promise<{ readonly allowed: boolean; readonly leadless: boolean }> => {
-  const leads: (string | null)[] = [];
-  for (const projectId of new Set(projectIds)) leads.push(await leadOf(transaction, projectId));
+): { readonly allowed: boolean; readonly leadless: boolean } => {
+  if (permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK))
+    return { allowed: true, leadless: false };
+  const leads = [...new Set(projectIds)].map((projectId) =>
+    projectId === null ? null : leadIn(held, projectId),
+  );
   return {
-    allowed:
-      permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK) ||
-      leads.every((lead) => lead === context.userId),
+    allowed: leads.every((lead) => lead === context.userId),
     leadless: leads.includes(null),
   };
+};
+
+/** Whether the caller may finish an item of this project over its blockers: its lead, or whoever holds the permission. */
+const mayOverride = (
+  context: WorkspaceContext,
+  permissions: PermissionTable,
+  held: HeldProjects,
+  projectId: string | null,
+): boolean => sayOver(context, permissions, held, [projectId]).allowed;
+
+/**
+ * The projects whose leads a change of an item may ask, read before anything is locked (`holdProjects`): where it is, and when it
+ * is done and may reopen, where every item it blocks is, done or not (which of them is done is read once the links are held).
+ */
+export const projectsOfTheSay = async (
+  transaction: ProjectsTx,
+  itemId: string,
+  seen: { readonly project_id: string | null; readonly state: 'open' | 'done' },
+  reopens: boolean,
+): Promise<readonly (string | null)[]> => {
+  if (seen.state !== 'done' || !reopens) return [seen.project_id];
+  const waiting = await transaction
+    .selectFrom('work_item_links')
+    .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
+    .select('blocked.project_id')
+    .where('work_item_links.source_id', '=', itemId)
+    .where('work_item_links.kind', '=', 'blocks')
+    .execute();
+  return [seen.project_id, ...waiting.map((row) => row.project_id)];
+};
+
+/**
+ * The projects at either end of the `blocks` links from the items a delete takes (an item's branch, or a project's items, as
+ * `which` says), read before anything is locked (`holdProjects`), whatever the ends' states: which of them hold open work back
+ * is read once the items are locked (`passHeldBack`).
+ */
+export const projectsHeldBackFrom = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  which: { readonly branchOf: string } | { readonly projectId: string },
+): Promise<readonly (string | null)[]> => {
+  const ends = await transaction
+    .selectFrom('work_item_links')
+    .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
+    .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
+    .select(['blocker.project_id as from', 'blocked.project_id as to'])
+    .where('work_item_links.workspace_id', '=', context.workspaceId)
+    .where('work_item_links.kind', '=', 'blocks')
+    .where((where) =>
+      'projectId' in which
+        ? where('blocker.project_id', '=', which.projectId)
+        : where.or([
+            where('blocker.id', '=', which.branchOf),
+            where('blocker.parent_id', '=', which.branchOf),
+            where(
+              'blocker.parent_id',
+              'in',
+              where
+                .selectFrom('work_items as child')
+                .select('child.id')
+                .where('child.parent_id', '=', which.branchOf),
+            ),
+          ]),
+    )
+    .execute();
+  return ends.flatMap((end) => [end.from, end.to]);
 };
 
 const REFUSALS: Readonly<Record<BlockingLeadRequiredDetails['act'], string>> = {
@@ -167,6 +218,7 @@ export const passBlockers = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   permissions: PermissionTable,
+  held: HeldProjects,
   before: Place,
   after: Place,
   override: UpdateWorkItemRequest['override'],
@@ -180,7 +232,7 @@ export const passBlockers = async (
   if (finishes) await holdBlockingLinks(transaction, itemId);
   const blockers = await openBlockersOf(transaction, itemId);
   if (blockers.length === 0) return null;
-  const allowed = await mayOverride(transaction, context, permissions, before.project_id);
+  const allowed = mayOverride(context, permissions, held, before.project_id);
   if (!finishes) {
     if (!allowed) throw new AppError({ code: 'FORBIDDEN', message: MOVE_REFUSAL });
     return null;
@@ -222,6 +274,7 @@ export const passDependants = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   permissions: PermissionTable,
+  held: HeldProjects,
   before: Place,
   after: Place,
   itemId: string,
@@ -237,10 +290,10 @@ export const passDependants = async (
       .execute();
     const waiting = await dependantsOf(transaction, itemId, 'done');
     if (waiting.length === 0) return;
-    const say = await sayOver(
-      transaction,
+    const say = sayOver(
       context,
       permissions,
+      held,
       waiting.map((row) => row.project_id),
     );
     if (!say.allowed) throw leadRequired('reopen', say.leadless);
@@ -248,7 +301,7 @@ export const passDependants = async (
   }
   if (before.state !== 'open' || after.project_id === before.project_id) return;
   if ((await dependantsOf(transaction, itemId, 'open')).length === 0) return;
-  const say = await sayOver(transaction, context, permissions, [before.project_id]);
+  const say = sayOver(context, permissions, held, [before.project_id]);
   if (!say.allowed) throw leadRequired('move', say.leadless);
 };
 
@@ -277,10 +330,11 @@ export const passHeldBack = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   permissions: PermissionTable,
+  held: HeldProjects,
   ids: readonly string[],
 ): Promise<void> => {
   if (ids.length === 0 || permissions.holds(context.role, PROJECTS_OVERRIDE_BLOCK)) return;
-  const held = await transaction
+  const links = await transaction
     .selectFrom('work_item_links')
     .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
     .innerJoin('work_items as blocked', 'blocked.id', 'work_item_links.target_id')
@@ -291,12 +345,12 @@ export const passHeldBack = async (
     .where('blocker.state', '=', 'open')
     .where('blocked.state', '=', 'open')
     .execute();
-  if (held.length === 0) return;
-  const say = await sayOver(
-    transaction,
+  if (links.length === 0) return;
+  const say = sayOver(
     context,
     permissions,
-    held.flatMap((link) => [link.from, link.to]),
+    held,
+    links.flatMap((link) => [link.from, link.to]),
   );
   if (!say.allowed) throw leadRequired('delete', say.leadless);
 };

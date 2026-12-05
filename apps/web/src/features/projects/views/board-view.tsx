@@ -609,7 +609,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
 
   // A refusal is said in a toast once, as the List says it: from its note, whether or not a card slides back, since with less
   // motion the screen plays no move back at all (`useOptimisticChanges`).
-  const told = useRef(new Set<string>());
+  // Refusals standing when the view is drawn were said already: a switch of view does not say them again.
+  const told = useRef(
+    new Set([...work.notes].flatMap(([itemId, note]) => (note.refused ? [itemId] : []))),
+  );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
       if (!note.refused || told.current.has(itemId)) continue;
@@ -899,7 +902,14 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           ? {}
           : {
               refusalActions: (
-                <RefusalActions itemId={card.id} refusal={refusal} actions={actions} />
+                <RefusalActions
+                  itemId={card.id}
+                  refusal={refusal}
+                  actions={actions}
+                  onDismiss={() => {
+                    actions.dismissNote(card.id);
+                  }}
+                />
               ),
             })}
         {...blockedProps(work, card.id)}

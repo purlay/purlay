@@ -18,7 +18,7 @@ import {
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
 import { statusOfKey } from '../project-work';
-import { WorkButton } from '../parts/work-button';
+import { WorkButton, WorkIconButton } from '../parts/work-button';
 import type { Translate } from '../../../i18n/types';
 import type { BlockedRefusal, Note, ProjectWork, WorkActions } from './project-views';
 
@@ -209,10 +209,13 @@ export const RefusalActions = ({
   itemId,
   refusal,
   actions,
+  onDismiss,
 }: {
   readonly itemId: string;
   readonly refusal: BlockedRefusal;
   readonly actions: Pick<WorkActions, 'openLinked' | 'finishAnyway'>;
+  /** Where the line has no close of its own (the Board's card): closes it. */
+  readonly onDismiss?: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const first = refusal.blockers[0];
@@ -244,6 +247,18 @@ export const RefusalActions = ({
           {t('projects.override.open')}
         </WorkButton>
       ) : null}
+      {onDismiss === undefined ? null : (
+        <WorkIconButton
+          glyph="close"
+          size="sm"
+          label={t('common.close')}
+          className="ml-auto text-pill-red-ink hover:bg-refusal-hover hover:text-pill-red-ink max-phone:h-touch max-phone:w-touch"
+          onClick={(event) => {
+            event.stopPropagation();
+            onDismiss();
+          }}
+        />
+      )}
     </span>
   );
 };

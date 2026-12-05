@@ -181,6 +181,7 @@ export const linesOf = (
             stage: row.item,
             words: refused.words,
             more: refused.more,
+            blocked: refused.blocked,
           });
         }
         return;

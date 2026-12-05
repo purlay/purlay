@@ -320,7 +320,10 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   };
 
   // A refusal is said in a toast as well as beside its row (design §6.34), once: the row may be far down the List, or folded.
-  const toldRefusals = useRef(new Set<string>());
+  // Refusals standing when the view is drawn were said already: a switch of view does not say them again.
+  const toldRefusals = useRef(
+    new Set([...work.notes].flatMap(([itemId, note]) => (note.refused ? [itemId] : []))),
+  );
   useEffect(() => {
     for (const [itemId, note] of work.notes) {
       if (!note.refused || toldRefusals.current.has(itemId)) continue;

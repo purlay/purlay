@@ -202,7 +202,11 @@ export const ItemLinks = ({
         back();
         show(
           isApiError(failure) && failure.status === 403
-            ? { tone: 'error', message: t('projects.links.stays'), detail: words }
+            ? {
+                tone: 'error',
+                message: t('projects.links.stays'),
+                detail: words === '' ? describe(failure) : words,
+              }
             : { tone: 'error', message: describe(failure) },
         );
       },
@@ -479,7 +483,12 @@ const AddLink = ({
     enabled: open,
   });
   const remote = useQuery({
-    queryKey: [...keys.workItems(workspace.id), 'link-find', asked],
+    // Keyed on what is asked of the server: a key, or the newest page whatever words filter it here.
+    queryKey: [
+      ...keys.workItems(workspace.id),
+      'link-find',
+      KEY_PATTERN.test(asked) ? asked.toUpperCase() : 'newest',
+    ],
     queryFn: ({ signal }) =>
       api.workItems(
         workspace.id,

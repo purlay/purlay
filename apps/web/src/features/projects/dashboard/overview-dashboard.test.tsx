@@ -12,6 +12,7 @@ import type {
   ProjectEvent,
   ProjectEventPage,
   ProjectOverview,
+  WorkItem,
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import { dashboardEn } from '../../../i18n/catalogue/dashboard-en';
@@ -432,6 +433,85 @@ describe('the dashboard', () => {
     await person().click(within(widget).getByRole('link', { name: /Yeni şube açılışı/ }));
     await settle();
     expect(view.world.history.stack.at(-1)).toContain(`/projects/p/${id(1)}?blocked=1`);
+  });
+
+  test('Blocked work’s drill lists every blocked task of the projects shown, due first, each with what blocks it', async () => {
+    const one: ProjectDashboard = {
+      ...DASHBOARD,
+      projects: [
+        {
+          ...counts(id(1)),
+          blocked: {
+            count: 2,
+            first: {
+              id: id(50),
+              key: 'IZM-17',
+              title: 'Mağaza tabelası',
+              dueOn: daysAgo(4),
+              blocker: { id: id(51), key: 'IZM-16', title: 'Belediye izni' },
+            },
+          },
+        },
+        counts(id(2)),
+      ],
+    };
+    const task = (n: number, title: string, projectId: string | null): WorkItem => ({
+      id: id(n),
+      rank: null,
+      title,
+      body: '',
+      state: 'open',
+      assigneeId: null,
+      createdBy: IDS.me,
+      createdAt: `${TODAY}T08:00:00.000Z`,
+      updatedAt: `${TODAY}T08:00:00.000Z`,
+      updatedBy: null,
+      projectId,
+      typeId: null,
+      statusId: null,
+      parentId: null,
+      number: n,
+      priority: 'none',
+      commentCount: 0,
+      depth: 1,
+      startsOn: null,
+      dueOn: null,
+      estimateMinutes: null,
+      remainingMinutes: null,
+      completedAt: null,
+    });
+    const asked: unknown[] = [];
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () => Promise.resolve(one),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        workItems: (_workspace, query) => {
+          asked.push(query);
+          return Promise.resolve({
+            data: [
+              task(50, 'Mağaza tabelası', id(1)),
+              task(60, 'Vitrin camı', id(1)),
+              task(70, 'Projesiz iş', null),
+            ],
+            nextCursor: null,
+            blocked: {
+              [id(50)]: { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } },
+              [id(60)]: { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } },
+              [id(70)]: { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } },
+            },
+          });
+        },
+      }),
+    );
+    const widget = part(view, '#w-blocked');
+    await person().click(within(widget).getByRole('button', { name: /Show every blocked task/ }));
+    await settle();
+    expect(asked.at(-1)).toMatchObject({ blocked: true, order: 'due' });
+    const list = within(widget).getByRole('list', { name: 'Every blocked task' });
+    expect(list.textContent).toContain('Vitrin camı');
+    // Only the projects the dashboard shows: an item in no project is not one of them.
+    expect(list.textContent).not.toContain('Projesiz iş');
   });
 
   test('Blocked work with nothing blocked says so in one line', async () => {

@@ -41,7 +41,10 @@ export interface ProjectsApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
-    query?: Pick<WorkItemQuery, 'project' | 'state' | 'before' | 'limit' | 'key'>,
+    query?: Pick<
+      WorkItemQuery,
+      'project' | 'state' | 'before' | 'limit' | 'key' | 'blocked' | 'order'
+    >,
     signal?: AbortSignal,
   ) => Promise<WorkItemPage>;
   /** One item of the workspace, by its id. */
@@ -244,12 +247,16 @@ const itemPath = (workspaceId: string, itemId: string): string =>
   `/api/workspaces/${at(workspaceId)}/work-items/${at(itemId)}`;
 
 export const createProjectsApi = (http: Http): ProjectsApi => ({
-  workItems: (workspaceId, query = {}, signal) =>
+  workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
     http.request(
       'GET',
       `/api/workspaces/${at(workspaceId)}/work-items`,
       WorkItemPage,
-      options({ query: { ...query } }, signal),
+      // A flag is said in the address as its word (`blocked=true`).
+      options(
+        { query: { ...query, ...(blocked === undefined ? {} : { blocked: String(blocked) }) } },
+        signal,
+      ),
     ),
   workItem: (workspaceId, itemId, signal) =>
     http.request(

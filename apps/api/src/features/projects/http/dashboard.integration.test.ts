@@ -16,6 +16,7 @@ import {
   ProjectDashboard,
   ProjectOverview,
   messageId,
+  statusLooks,
   type DashboardProject,
   type UserRole,
 } from '@purlay/types';
@@ -123,6 +124,8 @@ const aProject = async (
     readonly archived?: true;
     readonly template?: string;
     readonly key?: string;
+    /** Make the first open status a backlog, as the Software template's, before the one that is to do. */
+    readonly backlog?: true;
   } = {},
 ): Promise<Shape> => {
   const now = nextClock().now();
@@ -151,6 +154,10 @@ const aProject = async (
     .execute();
   const open = Array.from({ length: more.opens ?? 1 }, () => messageId(nextClock().now()));
   const done = messageId(nextClock().now());
+  const looks = statusLooks([
+    ...open.map(() => ({ category: 'open' as const })),
+    { category: 'done' as const },
+  ]);
   await db
     .insertInto('project_statuses')
     .values([
@@ -160,8 +167,11 @@ const aProject = async (
         name: `Open ${String(position)}`,
         position,
         category: 'open' as const,
+        // A backlog looks as a to do does, as the Software template gives it.
+        glyph:
+          more.backlog === true && position === 1 ? 'dashed' : (looks[position]?.glyph ?? 'half'),
       })),
-      { ...owned, id: done, name: 'Done', position: open.length, category: 'done' },
+      { ...owned, id: done, name: 'Done', position: open.length, category: 'done', glyph: 'check' },
     ])
     .execute();
   return { projectId, key, stageType, taskType, open, done };
@@ -401,6 +411,26 @@ describe('integration: the dashboard', () => {
     });
   });
 
+  test('a backlog before the to do column counts as to do, as the Software template lays it out', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { cem: 'member' });
+      const software = await aProject(db, w, 'Software', { opens: 4, backlog: true });
+      await anItem(db, w, software, { status: 0 });
+      await anItem(db, w, software, { status: 1 });
+      await anItem(db, w, software, { status: 2 });
+      await anItem(db, w, software, { status: 3 });
+      const answer = await call(dashboardPath(w), person(w, 'cem'));
+      expect(projectOf(answer.body as ProjectDashboard, software).status).toEqual({
+        todo: 2,
+        doing: 1,
+        review: 1,
+      });
+      const drill = await call(itemsPath(w, 'kind=status&status=todo'), person(w, 'cem'));
+      expect((drill.body as DashboardItemPage).data).toHaveLength(2);
+    });
+  });
+
   test('the status and overdue counts add up to the overview’s open and overdue items', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
@@ -498,6 +528,14 @@ describe('integration: the dashboard', () => {
             .where('project_id', '=', world.main.projectId)
             .where('category', '=', 'open')
             .where('position', '=', 1)
+            .execute(),
+        (): Promise<unknown> =>
+          db
+            .updateTable('project_statuses')
+            .set({ glyph: 'dashed' })
+            .where('project_id', '=', world.main.projectId)
+            .where('category', '=', 'open')
+            .where('position', '=', 2)
             .execute(),
         (): Promise<unknown> =>
           db

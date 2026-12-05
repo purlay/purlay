@@ -88,6 +88,7 @@ export const dashboardItemsOf = async (
       'project_statuses.project_id as projectId',
       'project_statuses.position',
       'project_statuses.category',
+      'project_statuses.glyph',
     ])
     .where('projects.workspace_id', '=', context.workspaceId)
     .where('projects.archived_at', 'is', null)

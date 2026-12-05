@@ -38,6 +38,7 @@ export const kindsOf = (
     readonly projectId: string;
     readonly position: number;
     readonly category: 'open' | 'done';
+    readonly glyph: string;
   }[],
 ): ReadonlyMap<string, DashboardStatusKind> => {
   const byProject = new Map<string, (typeof statuses)[number][]>();
@@ -126,6 +127,7 @@ export const dashboardOf = async (
       'project_statuses.project_id as projectId',
       'project_statuses.position',
       'project_statuses.category',
+      'project_statuses.glyph',
     ])
     .where('projects.workspace_id', '=', context.workspaceId)
     .where('projects.archived_at', 'is', null)
@@ -601,6 +603,7 @@ export const dashboardVersion = async (
               inner.ref('project_id'),
               inner.ref('position'),
               inner.ref('category'),
+              inner.ref('glyph'),
             ]).as('hash'),
           )
           .where('workspace_id', '=', workspaceId)

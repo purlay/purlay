@@ -71,8 +71,9 @@ export const dayWithin = (day: string, from: string, to: string): boolean =>
   isIsoDate(day) && daysBetween(from, day) >= 0 && daysBetween(day, to) >= 0;
 
 /**
- * Where an open item stands, across projects whose statuses are their own: the first open status is **to do**, the last of
- * three or more is **in review**, any other is **in progress** — the places `statusLooks` gives their looks by, so a project's
+ * Where an open item stands, across projects whose statuses are their own: the first open status, and any other with the
+ * not-started look (a backlog before a to do column), is **to do**; of the rest the last of three or more open is **in review**,
+ * any other is **in progress** — the places `statusLooks` gives their looks by, so a project's
  * "Sürüyor" and another's "Doing" count together whatever they are called.
  */
 export const DashboardStatusKind = /* @__PURE__ */ Type.Union([
@@ -82,12 +83,16 @@ export const DashboardStatusKind = /* @__PURE__ */ Type.Union([
 ]);
 export type DashboardStatusKind = Static<typeof DashboardStatusKind>;
 
+/** The glyph a status that is waiting, not started, wears (`statusLooks`). */
+const NOT_STARTED_GLYPH = 'dashed';
+
 /** Each open status's kind, by its place among its project's open statuses; a done status has none. */
 export const statusKinds = (
   statuses: readonly {
     readonly id: string;
     readonly position: number;
     readonly category: 'open' | 'done';
+    readonly glyph: string;
   }[],
 ): ReadonlyMap<string, DashboardStatusKind> => {
   const open = statuses
@@ -96,7 +101,11 @@ export const statusKinds = (
   return new Map(
     open.map((status, index): [string, DashboardStatusKind] => [
       status.id,
-      index === 0 ? 'todo' : index === open.length - 1 && open.length >= 3 ? 'review' : 'doing',
+      index === 0 || status.glyph === NOT_STARTED_GLYPH
+        ? 'todo'
+        : index === open.length - 1 && open.length >= 3
+          ? 'review'
+          : 'doing',
     ]),
   );
 };

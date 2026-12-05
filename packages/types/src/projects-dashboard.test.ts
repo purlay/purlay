@@ -12,10 +12,12 @@ const status = (
   id: string,
   position: number,
   category: 'open' | 'done' = 'open',
-): { id: string; position: number; category: 'open' | 'done' } => ({
+  glyph: string = category === 'done' ? 'check' : 'half',
+): { id: string; position: number; category: 'open' | 'done'; glyph: string } => ({
   id,
   position,
   category,
+  glyph,
 });
 
 describe('statusKinds', () => {
@@ -42,6 +44,22 @@ describe('statusKinds', () => {
     expect([...['a', 'b', 'c', 'd'].map((id) => kinds.get(id))]).toEqual([
       'todo',
       'doing',
+      'doing',
+      'review',
+    ]);
+  });
+
+  test('every open status with the not-started look is to do, so a backlog before the to do column counts with it', () => {
+    const kinds = statusKinds([
+      status('backlog', 0, 'open', 'dashed'),
+      status('todo', 1, 'open', 'dashed'),
+      status('doing', 2),
+      status('review', 3),
+      status('done', 4, 'done'),
+    ]);
+    expect(['backlog', 'todo', 'doing', 'review'].map((id) => kinds.get(id))).toEqual([
+      'todo',
+      'todo',
       'doing',
       'review',
     ]);

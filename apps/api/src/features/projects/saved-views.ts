@@ -145,7 +145,8 @@ const requireProjectId = (projectId: string): void => {
 
 /**
  * The project's shared views in the lead's order, the caller's personal views in their own, and the two defaults: three reads,
- * whatever the number of views. A default that names a view the caller cannot draw is said as none.
+ * whatever the number of views; a guest's are the shared views and the project's default. A default that names a view the
+ * caller cannot draw is said as none.
  */
 export const projectViews = async (
   executor: ProjectsDb,
@@ -160,24 +161,31 @@ export const projectViews = async (
     .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
   if (project === undefined) throw projectNotFound();
+  // A guest keeps no view and no default of their own (D-377): a member made a guest reads the project's part alone, and what
+  // they kept as a member stays stored, unread, until they leave or are erased.
+  const guest = context.guest !== undefined;
   const rows = await executor
     .selectFrom('project_saved_views')
     .select(VIEW_COLUMNS)
     .where('project_id', '=', projectId)
     .where((where) =>
-      where.or([where('visibility', '=', 'shared'), where('owner_id', '=', context.userId)]),
+      guest
+        ? where('visibility', '=', 'shared')
+        : where.or([where('visibility', '=', 'shared'), where('owner_id', '=', context.userId)]),
     )
     // The shared part first ('shared' after 'personal' by bytes), then the caller's own; each by its place, ties by id.
     .orderBy('visibility', 'desc')
     .orderBy('position')
     .orderBy('id')
     .execute();
-  const mine = await executor
-    .selectFrom('project_view_prefs')
-    .select(['default_kind', 'default_view_id'])
-    .where('project_id', '=', projectId)
-    .where('user_id', '=', context.userId)
-    .executeTakeFirst();
+  const mine = guest
+    ? undefined
+    : await executor
+        .selectFrom('project_view_prefs')
+        .select(['default_kind', 'default_view_id'])
+        .where('project_id', '=', projectId)
+        .where('user_id', '=', context.userId)
+        .executeTakeFirst();
   const views = rows.map(toView).filter((view): view is SavedView => view !== null);
   const drawn = new Set(views.map((view) => view.id));
   const drawable = (choice: ViewChoice | null): ViewChoice | null =>

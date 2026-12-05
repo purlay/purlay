@@ -586,6 +586,50 @@ describe('integration: who may do what with a saved view (spec §4, D-371)', () 
     });
   });
 
+  test('a guest keeps no saved view and no default: a member made a guest reads the shared views and the project’s default only', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const shared = await made(world, world.mel, 'Ekip', 'shared');
+      const own = await made(world, world.oli, 'Benim');
+      const lead = await world.call('PUT', `${world.views}/default`, world.lea, {
+        scope: 'project',
+        viewId: shared.id,
+      });
+      expect(lead.status).toBe(200);
+      const mine = await world.call('PUT', `${world.views}/default`, world.oli, {
+        scope: 'me',
+        viewId: own.id,
+      });
+      expect(mine.status).toBe(200);
+      const before = await world.call('GET', world.views, world.oli);
+      expect(namesOf(before.body as ProjectViews)).toEqual(['Ekip', 'Benim']);
+      await db
+        .updateTable('workspace_members')
+        .set({
+          access_kind: 'guest',
+          guest_since: new Date(0),
+          guest_expires_at: null,
+          guest_modules: ['projects'],
+        })
+        .where('workspace_id', '=', world.workspace)
+        .where('user_id', '=', world.oli.userId)
+        .execute();
+      const after = await world.call('GET', world.views, world.oli, undefined, {
+        'if-none-match': before.etag ?? '',
+      });
+      expect(after.status).toBe(200);
+      expect(after.body).toEqual({
+        views: [shared],
+        defaults: { project: { viewId: shared.id }, mine: null },
+      });
+      // A guest from the start reads the same: the project's shared part and its default, nothing of their own.
+      expect(await listOf(world, world.gul)).toEqual({
+        views: [shared],
+        defaults: { project: { viewId: shared.id }, mine: null },
+      });
+    });
+  });
+
   test('an archived project’s views are read and never changed, whatever the body; restored, they change again', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

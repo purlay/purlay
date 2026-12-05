@@ -371,7 +371,7 @@ The web client: design system, layout, screens, interaction, accessibility, copy
 | [D-361](web-ui/D-361-release-confetti-only-two-tone-blue-light.md) | Release confetti only, a two-tone blue light navigation, and no row for yourself under People | 2026-11-28 |  |
 | [D-362](web-ui/D-362-premium-polish-layered-shadows-inter-features-quiet.md) | Premium polish: layered shadows, Inter features, calmer composer, front door | 2026-11-28 |  |
 | [D-368](web-ui/D-368-projects-colours-light-reference-raised-surface-stands.md) | Projects colours: light is the reference, the raised surface stands off the page by tone only in dark, the edge rule retired, midnight unverified | 2026-11-30 |  |
-| [D-380](web-ui/D-380-projects-buttons-take-option-s-calm-fill.md) | Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind | 2026-12-04 |  |
+| [D-380](web-ui/D-380-projects-buttons-take-option-a-calm-fill.md) | Projects buttons take option A's calm fill, an action button's cycle and a split New item with a remembered kind | 2026-12-04 |  |
 
 ### mobile (15)
 

@@ -37,7 +37,9 @@ and whose menu sets a new one per person.
      green shows for `closeHoldMs` (600 ms, 400 ms under reduced motion) before the dialog closes or the route changes
      (`press(work, afterDone)`, spec §8's "hold 600"). It holds on every success, a quick answer included, whether or not
      the waiting look showed, because a fast server is exactly when the green would otherwise never be seen. It counts from
-     Created, not from the press. A press during the hold is ignored, so nothing is made twice. Escape, Cancel and a click
+     Created, not from the press. The shorter hold under reduced motion is intended (audit F11, 2026-12-05): there the faces
+     cross in the 120 ms calm fade with nothing rising, so 400 ms is that fade and a moment to read Created, and a person who
+     asked for less motion waits less on a dialog that is done. A press during the hold is ignored, so nothing is made twice. Escape, Cancel and a click
      outside close at once; an item already made is then not kept as a draft. Nothing runs if the button has gone first, and
      a failure ends nothing. ⌘/Ctrl Enter's "keep open" has no close, so it shows Created for the usual 1.4 s.
    - A press while it works is ignored, so nothing is made twice. A press from done or failed starts afresh.

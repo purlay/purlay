@@ -1159,10 +1159,14 @@ nothing, **provides** nothing, as its row says.
 The work a workspace tracks (D-364): it absorbed issues, the second module (D-254), whose table is its `work_items`, and
 keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records`, as its row says.
 
-- **Migration set.** `migrations/projects/0001_projects.sql` and `0002_projects_search.sql`, one table, `work_items`, owned by
-  `projects` in the ownership list, with `SCHEMA.md` §7.12 and `DATA.md`. On a database that ran the retired issues set the
+- **Migration set.** `migrations/projects/0001_projects.sql` to `0024_projects_links.sql`, twelve tables owned by `projects`
+  in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
+  `work_item_comments`, `work_item_followers`, `project_events`, `project_events_since`, `project_saved_views`,
+  `project_view_prefs`, `work_item_links`), with `SCHEMA.md` §7.12 and `DATA.md`; the workspace's time zone is the core's
+  (`0139_workspace_time_zone`, a nullable column on `workspaces`). On a database that ran the retired issues set the
   first renames `issues` to `work_items` in place (its type, column, indexes and constraints with it), losing no row; on any
-  other it makes the table in the same shape. The set is applied wherever the issues set was, whatever `MODULES` names
+  other it makes the table in the same shape. Every later file adds, backfills, constrains or retires what the first made and is held
+  to the migration rules of `DATA.md`. The set is applied wherever the issues set was, whatever `MODULES` names
   (`RETIRED_SETS`, `packages/db/src/migrator.ts`), and the `issues/…` rows are reported dormant. Its keys go to `workspaces`
   and `users` only; a core migration never names it.
 - **`data` hooks.** `userErased` takes an erased account off the work items assigned to it (what it made stays, under the
@@ -1174,8 +1178,8 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   (D-254 §4). The exports skip the table through the contribution's `ownSet`.
 - **Audit and permissions.** Its actions (`work_item.created`, `work_item.status_changed`, `work_item.assigned`,
   `work_item.moved`, `work_item.priority_changed`, `work_item.deleted`, `comment.deleted` when somebody else's comment is
-  taken away, and the `project.*`
-  ones) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
+  taken away, the `project.*`
+  ones, `saved_view.*`, `work_item.link_added`, `work_item.link_removed` and `work_item.block_overridden`) are on the workspace's trail and in the manifest's `auditActions`, with issues' four (`issue.*`) as
   history, read under the same permission and never written; the role rule — any member makes and changes, only the
   creator or whoever holds `projects.delete-any` (an owner or an admin) deletes — is the manifest's `permissions`, tested
   through the route.
@@ -1204,8 +1208,10 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   found too (archiving takes it off the overview and the sidebar's list, not out of reach). A process without projects answers the
   source `off`.
 - **Records.** `projects.records` (`records.ts`) answers a `work_item` by its title and a `project` by its name, archived or not.
-- **Web.** The screen at `/w/:slug/projects/none` (the work items with no project), one `import()` from
-  `features/projects/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; `/w/:slug/issues` redirects to it, so a
+- **Web.** The Overview (`/w/:slug/projects`), No project (`projects/none`), New project (`projects/new`), a project
+  (`projects/p/:projectId`) and an item in its panel (`projects/i/:itemId`), with the module's own sidebar and views bar (D-376,
+  D-379; `UX.md` §13), one `import()` from
+  `features/projects/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; `/w/:slug/issues` redirects to No project, so a
   bookmark still lands. The rail link and the palette entry only where the session lists the module. `budget:web` holds the shell
   chunk to carrying none of the screen.
 - **Smoke test and matrix cell.** `module-lifecycle.integration.test.ts` for every lifecycle step in each state of the database (core alone, chat's set, projects' set, every set) against each process,

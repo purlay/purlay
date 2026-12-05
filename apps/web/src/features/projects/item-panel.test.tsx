@@ -163,6 +163,8 @@ const Harness = ({
     movingBack: new Set(),
     changes,
     blockedBy: new Map(),
+    links: [],
+    linkedItems: [],
     blocks: new Map(),
   };
   const actions: WorkActions = {
@@ -1162,9 +1164,10 @@ describe('what More does', () => {
     await person().click(view.getByRole('menuitem', { name: 'Move to project…' }));
     await person().click(view.getByRole('menuitem', { name: 'Depo' }));
     await settle();
+    // Said in G2's words: it stays in its project, and with no lead only an owner or an admin may move it out.
     expect(
       view.getAllByText(
-        'The change was not saved. This is linked to other work by a dependency. Only an owner or an admin can move it.',
+        /^The change was not saved\. IZM-\d+ holds open work back, so it stays in .+\. Only an owner or an admin can move it out\.$/,
       ),
     ).toHaveLength(1);
     await clearToasts();

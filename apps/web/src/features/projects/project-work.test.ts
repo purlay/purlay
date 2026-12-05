@@ -10,6 +10,7 @@ import { ApiError } from '../../data/errors';
 import {
   allowedParents,
   branchHeight,
+  blockingLeadWords,
   branchOf,
   isWork,
   itemsShown,
@@ -292,6 +293,88 @@ describe('a refusal in words', () => {
     expect(
       refusalLines(t, describe_, blocked, noProject, items, item('loose', null, 1)).words,
     ).toBe('projects.work.refused.blocked {"key":"loose"}');
+  });
+});
+
+describe('a block’s refusal in words (D-378, G2 design §3.5)', () => {
+  const t = (key: string, values?: Record<string, unknown>): string =>
+    values === undefined ? key : `${key} ${JSON.stringify(values)}`;
+  const named: ProjectDetail = { ...project, name: 'İzmir' };
+  const blocker = item('task-1', 'stage-a', 2, { number: 4, title: 'Tadilat' });
+  const doneHere = item('task-2', 'stage-a', 2, { number: 5, title: 'Kurulum', state: 'done' });
+  const openHere = item('sub-1', 'task-1', 3, { number: 6, title: 'Raf' });
+  const far = {
+    id: 'far-1',
+    key: 'TED-9',
+    title: 'Tedarik',
+    state: 'open' as const,
+    dueOn: null,
+    projectId: 'p-far',
+    projectName: 'Tedarik projesi',
+    archived: false,
+  };
+  const links = [
+    { id: 'l1', kind: 'blocks' as const, sourceId: 'task-1', targetId: 'task-2' },
+    { id: 'l2', kind: 'blocks' as const, sourceId: 'task-1', targetId: 'sub-1' },
+    { id: 'l3', kind: 'blocks' as const, sourceId: 'task-1', targetId: 'far-1' },
+  ];
+  const context = { items: [blocker, doneHere, openHere], links, linkedItems: [far] };
+  const refused = (act: 'reopen' | 'move' | 'delete' | 'unlink', leadless = false): ApiError =>
+    new ApiError(
+      403,
+      'BLOCKING_LEAD_REQUIRED',
+      'no',
+      {},
+      undefined,
+      [],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        act,
+        leadless,
+      },
+    );
+
+  test('a reopen names the done item that waits on it and its project', () => {
+    expect(blockingLeadWords(t, refused('reopen'), named, blocker, context)).toBe(
+      'projects.rule.reopen {"key":"IZM-4","dep":"IZM-5 Kurulum","project":"İzmir"}',
+    );
+    expect(blockingLeadWords(t, refused('reopen', true), named, blocker, context)).toBe(
+      'projects.rule.reopenNoLead {"key":"IZM-4","dep":"IZM-5 Kurulum"}',
+    );
+  });
+
+  test('a move says it stays in its project, and who may move it out', () => {
+    expect(blockingLeadWords(t, refused('move'), named, blocker, context)).toBe(
+      'projects.rule.move {"key":"IZM-4","project":"İzmir"}',
+    );
+    expect(blockingLeadWords(t, refused('move', true), named, blocker, context)).toBe(
+      'projects.rule.moveNoLead {"key":"IZM-4","project":"İzmir"}',
+    );
+  });
+
+  test('a delete names every project whose open work it holds back', () => {
+    expect(blockingLeadWords(t, refused('delete'), named, blocker, context)).toBe(
+      'projects.rule.delete {"key":"IZM-4","projects":"İzmir, Tedarik projesi"} projects.rule.deleteWhoMany',
+    );
+    const onlyHere = { ...context, links: links.slice(0, 2) };
+    expect(blockingLeadWords(t, refused('delete'), named, blocker, onlyHere)).toBe(
+      'projects.rule.delete {"key":"IZM-4","projects":"İzmir"} projects.rule.deleteWhoOne',
+    );
+    expect(blockingLeadWords(t, refused('delete', true), named, blocker, context)).toBe(
+      'projects.rule.delete {"key":"IZM-4","projects":"İzmir, Tedarik projesi"} projects.rule.deleteWhoNoLead',
+    );
+  });
+
+  test('anything else is said as any refusal is', () => {
+    expect(blockingLeadWords(t, refused('unlink'), named, blocker, context)).toBeNull();
+    expect(
+      blockingLeadWords(t, new ApiError(403, 'FORBIDDEN', 'no'), named, blocker, context),
+    ).toBeNull();
   });
 });
 

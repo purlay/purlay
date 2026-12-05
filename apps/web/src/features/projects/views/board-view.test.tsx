@@ -144,6 +144,8 @@ const draw = async (
     // The Board changes items through the screen's `actions.change`, never through these directly.
     changes: { change: () => new Promise(() => undefined) },
     blockedBy: new Map(),
+    links: [],
+    linkedItems: [],
     blocks: new Map(),
     ...over,
   };

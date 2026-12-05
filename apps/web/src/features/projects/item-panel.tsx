@@ -50,6 +50,8 @@ import {
   allowedParents,
   branchOf,
   isContainer,
+  deleteRefusalWords,
+  linksOf,
   moveRefusalWords,
   noContainerWords,
   placesInPlanOrder,
@@ -335,7 +337,9 @@ const ItemPanel = ({
     void changes.change(item.id, shown, request, true).then((outcome: ChangeOutcome) => {
       if (outcome.kind === 'settled') accepted?.();
       if (outcome.kind === 'refused') {
-        setRefusal(refusalWords(t, describe, outcome.failure, work.project, work.items, item));
+        setRefusal(
+          refusalWords(t, describe, outcome.failure, work.project, work.items, item, linksOf(work)),
+        );
         if (isApiError(outcome.failure) && outcome.failure.blocked !== null)
           setBlockedRefusal({ ...outcome.failure.blocked, shown, request });
         offline.current = failureKey(codeOf(outcome.failure)) === 'failure.network';
@@ -785,7 +789,7 @@ const ItemPanel = ({
               })
               .catch((failure: unknown) => {
                 show({
-                  message: `${t('projects.items.deleteFailed')} ${describe(failure)}`,
+                  message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, row, linksOf(work))}`,
                   ...requestDetail(t, failure),
                 });
               });
@@ -816,7 +820,7 @@ const ItemPanel = ({
         await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
       } catch (failure) {
         show({
-          message: `${t('projects.items.updateFailed')} ${moveRefusalWords(t, describe, failure, work.project, row)}`,
+          message: `${t('projects.items.updateFailed')} ${moveRefusalWords(t, describe, failure, work.project, row, linksOf(work))}`,
           ...requestDetail(t, failure),
         });
       }

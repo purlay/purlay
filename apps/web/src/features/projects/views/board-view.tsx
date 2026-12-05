@@ -31,7 +31,13 @@ import {
   WorkMenuLabel,
   WorkMenuSeparator,
 } from '../parts/work-menu';
-import { branchOf, currentStageOf, isContainer } from '../project-work';
+import {
+  branchOf,
+  currentStageOf,
+  deleteRefusalWords,
+  isContainer,
+  linksOf,
+} from '../project-work';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useStatusMove } from '../status-moves';
 import { itemKeyFrom, pressOf } from '../keys';
@@ -1054,7 +1060,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             })
             .catch((failure: unknown) => {
               show({
-                message: `${t('projects.items.deleteFailed')} ${describe(failure)}`,
+                message: `${t('projects.items.deleteFailed')} ${deleteRefusalWords(t, describe, failure, work.project, deleting, linksOf(work))}`,
                 ...requestDetail(t, failure),
               });
             });

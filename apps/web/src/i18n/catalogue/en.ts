@@ -2571,6 +2571,19 @@ export const en = {
   'projects.links.who.noLead': '{project} has no lead.',
   'projects.links.who.noProject': 'One end is in no project.',
   'projects.links.stays': 'The link stays.',
+  'projects.rule.reopen':
+    '{key} stays done: {dep}, which waits on it, is done. Only the lead of {project}, an owner or an admin can reopen it.',
+  'projects.rule.reopenNoLead':
+    '{key} stays done: {dep}, which waits on it, is done. Only an owner or an admin can reopen it.',
+  'projects.rule.move':
+    '{key} holds open work back, so it stays in {project}. Only the project’s lead, an owner or an admin can move it out.',
+  'projects.rule.moveNoLead':
+    '{key} holds open work back, so it stays in {project}. Only an owner or an admin can move it out.',
+  'projects.rule.delete': '{key} can’t be deleted: it holds open work back in {projects}.',
+  'projects.rule.deleteWhoOne': 'Only the project’s lead, an owner or an admin can delete it.',
+  'projects.rule.deleteWhoMany':
+    'Only someone who leads every one of those projects, an owner or an admin can delete it.',
+  'projects.rule.deleteWhoNoLead': 'Only an owner or an admin can delete it.',
   'projects.list.comments': { one: '{count} comment', other: '{count} comments' },
   'projects.list.saving': 'Saving…',
   'projects.list.stageDone': '{done}/{total} done',

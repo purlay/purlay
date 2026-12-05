@@ -2530,6 +2530,20 @@ export const tr = {
   'projects.links.who.noLead': '{project} projesinin sorumlusu yok.',
   'projects.links.who.noProject': 'Uçlardan biri hiçbir projede değil.',
   'projects.links.stays': 'Bağlantı yerinde kaldı.',
+  'projects.rule.reopen':
+    '{key} bitmiş olarak kalır: onu bekleyen {dep} bitti. Bunu yalnızca {project} projesinin sorumlusu, bir sahip ya da yönetici yeniden açabilir.',
+  'projects.rule.reopenNoLead':
+    '{key} bitmiş olarak kalır: onu bekleyen {dep} bitti. Bunu yalnızca bir sahip ya da yönetici yeniden açabilir.',
+  'projects.rule.move':
+    '{key} açık işleri bekletiyor, bu yüzden {project} projesinde kalır. Onu projeden yalnızca projenin sorumlusu, bir sahip ya da yönetici çıkarabilir.',
+  'projects.rule.moveNoLead':
+    '{key} açık işleri bekletiyor, bu yüzden {project} projesinde kalır. Onu projeden yalnızca bir sahip ya da yönetici çıkarabilir.',
+  'projects.rule.delete': '{key} silinemez: {projects} projelerinde açık işleri bekletiyor.',
+  'projects.rule.deleteWhoOne':
+    'Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici silebilir.',
+  'projects.rule.deleteWhoMany':
+    'Bunu yalnızca bu projelerin hepsinin sorumlusu olan biri, bir sahip ya da yönetici silebilir.',
+  'projects.rule.deleteWhoNoLead': 'Bunu yalnızca bir sahip ya da yönetici silebilir.',
   'projects.list.comments': { other: '{count} yorum' },
   'projects.list.saving': 'Kaydediliyor…',
   'projects.list.stageDone': '{done}/{total} bitti',

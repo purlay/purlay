@@ -11,6 +11,8 @@ import type { OptimisticChanges } from '../optimistic-change';
 import type { Only, WorkRights } from '../project-work';
 import type {
   BlockedByOpenItemDetails,
+  LinkedItem,
+  WorkItemLink,
   ProjectDetail,
   SnapshotItem,
   UpdateWorkItemRequest,
@@ -102,6 +104,9 @@ export interface ProjectWork {
    */
   readonly blockedBy: ReadonlyMap<string, BlockedEntry>;
   readonly blocks: ReadonlyMap<string, number>;
+  /** The snapshot's links and the items at their far ends, which a block's refusal names its items from (D-378). */
+  readonly links: readonly WorkItemLink[];
+  readonly linkedItems: readonly LinkedItem[];
 }
 
 /** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */

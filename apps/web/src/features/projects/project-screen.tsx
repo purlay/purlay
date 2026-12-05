@@ -760,6 +760,7 @@ const WorkScreen = ({
             shape,
             allItems ?? [],
             item,
+            { items: allItems ?? [], links, linkedItems },
           );
           const blocked =
             isApiError(outcome.failure) && outcome.failure.blocked !== null
@@ -859,6 +860,8 @@ const WorkScreen = ({
             ...(noProject ? { noProject: { changes } } : {}),
             blockedBy,
             blocks,
+            links,
+            linkedItems,
           },
     [
       shape,
@@ -874,6 +877,8 @@ const WorkScreen = ({
       changes,
       blockedBy,
       blocks,
+      links,
+      linkedItems,
     ],
   );
   const shown: WorkView = useMemo(() => ({ grouping, sort, openId }), [grouping, sort, openId]);

@@ -43,6 +43,8 @@ import {
   stageProgress,
   stageType,
   useExpanded,
+  deleteRefusalWords,
+  linksOf,
 } from '../project-work';
 import { rowChangesBetween } from '../project-store';
 import { blockedProps } from '../blocking';
@@ -1287,14 +1289,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           const next =
             lines.slice(at + 1).find(stays) ?? lines.slice(0, Math.max(at, 0)).findLast(stays);
           // At the server's pace, as every change of many is (`bulk-changes.ts`); the first failure is said.
-          let failure: { readonly reason: unknown } | null = null;
+          let failure: { readonly reason: unknown; readonly id: string } | null = null;
           void pacedRun(
             ids,
             (id) =>
               api.deleteWorkItem(workspace.id, id).then(
                 () => true,
                 (reason: unknown) => {
-                  failure ??= { reason };
+                  failure ??= { reason, id };
                   return false;
                 },
               ),
@@ -1302,7 +1304,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           ).then(async () => {
             if (failure !== null) {
               show({
-                message: `${t('projects.list.deleteFailed')} ${describe(failure.reason)}`,
+                message: `${t('projects.list.deleteFailed')} ${deleteRefusalWords(t, describe, failure.reason, work.project, tree.byId.get(failure.id), linksOf(work))}`,
                 ...requestDetail(t, failure.reason),
               });
             }

@@ -89,9 +89,13 @@ panel, the chips, the filter and the dashboard's widget are the web's (G2.5–G2
     demotion and is refused (audit finding 5); a project the write did not hold because the item moved or a link appeared
     between its look and its lock is `409 WORK_ITEM_CHANGED`. The order stays workspace, projects by id, items, links. No
     migration.
-  - **Open, for a ruling:** a `blocks` link with a done end stays any member's to remove, so a member may still finish the
-    blocker, remove the link and reopen the blocker, then finish the dependant (four requests, the removal on the trail).
-    Closing it would gate the removal of a link with a done blocker and an open dependant too.
+  - **Unlink across projects (decided by the conductor for the owner, 2026-12-05).** A `blocks` link with a done end was any
+    member's to remove, so a member could finish the blocker, remove the link, reopen the blocker and finish the dependant
+    (four requests). A `blocks` link whose ends are in different projects (an end in no project counts as another) is now
+    removed only by the lead of each project it joins or the permission, whatever its ends' states; inside one project the rule
+    above stands (gated while both ends are open, any member's with a done end). Its refusal is `403
+    BLOCKING_LEAD_REQUIRED`, `act: unlink`, where it was `403 FORBIDDEN`. The widened move rule and the project's delete above
+    are confirmed. Still open inside one project: with a done end its link stays any member's, so the four requests work there.
 - **Unblocked.** A finish, or the delete of an item that holds no others, that leaves an item blocked by nothing open tells its
   assignee and followers but the actor (`work_item_unblocked`), filtered by whether they still reach projects; a branch's or a
   project's delete tells nobody.

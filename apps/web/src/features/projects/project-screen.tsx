@@ -1280,6 +1280,9 @@ const WorkScreen = ({
               onClose={() => {
                 setOverriding(null);
               }}
+              returnFocus={() => {
+                focusItem.current?.(overriddenItem.id);
+              }}
             />
           ) : null}
           {editing && (

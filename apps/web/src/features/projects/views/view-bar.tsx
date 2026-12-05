@@ -96,6 +96,8 @@ const ROVE = 'data-rove';
 const EDGE_PX = 2;
 /** How far the pointer moves before a press on a tab becomes a drag. */
 const DRAG_FROM_PX = 4;
+/** The longest a dropped tab waits for its new order to be drawn before its styles go anyway. */
+const DROP_SETTLE_MS = 1000;
 /** How a dragged tab is drawn: lifted over the others, raised, its corners all round. */
 const DRAGGING = ['z-sticky', 'bg-table-surface', 'shadow-lift', 'rounded-md', 'cursor-grabbing'];
 
@@ -951,7 +953,8 @@ interface Drag {
 
 /**
  * A tab dragged within its part: 1:1 with the pointer, the others making way on `transform`, Escape putting it back. The drop
- * hands the part's ids in their new order up; nothing is written until it does.
+ * hands the part's ids in their new order up; nothing is written until it does. The tabs keep where the drop left them until
+ * the bar draws that order (before the frame is painted), so the dropped tab never shows at its old place in between.
  */
 const useTabDrag = ({
   bar,
@@ -965,6 +968,12 @@ const useTabDrag = ({
   const swallow = useRef(false);
   const latest = useRef({ reorder, tabs });
   latest.current = { reorder, tabs };
+  /** Puts the dragged tabs' styles away once a drop's order is drawn. */
+  const settle = useRef<(() => void) | null>(null);
+  const order = tabs.map((each) => each.id).join(' ');
+  useLayoutEffect(() => {
+    settle.current?.();
+  }, [order]);
   return useMemo((): Drag => {
     const press = (event: React.PointerEvent<HTMLAnchorElement>, tab: BarTab): void => {
       if (event.button !== 0 || tab.part === 'standard' || !latest.current.reorder.may(tab.part))
@@ -1023,20 +1032,31 @@ const useTabDrag = ({
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', cancel);
         window.removeEventListener('keydown', escape, true);
-        clear();
-        if (!dragging) return;
+        if (!dragging) {
+          clear();
+          return;
+        }
         swallow.current = true;
         window.setTimeout(() => {
           swallow.current = false;
         }, 0);
-        if (cancelled || to === from) return;
         // The place is the view dropped on, by its id: views of the part in N more keep their places around it.
         const target = siblings[to]?.dataset['tab'];
-        if (target === undefined) return;
+        if (cancelled || to === from || target === undefined) {
+          clear();
+          return;
+        }
         const next = latest.current.tabs
           .filter((each) => each.part === tab.part && each.id !== tab.id)
           .map((each) => each.id);
         next.splice(next.indexOf(target) + (to > from ? 1 : 0), 0, tab.id);
+        // Should the order never be drawn (the bar gone, the write refused before it shows), the tabs still settle.
+        const fallback = window.setTimeout(() => settle.current?.(), DROP_SETTLE_MS);
+        settle.current = (): void => {
+          settle.current = null;
+          window.clearTimeout(fallback);
+          clear();
+        };
         latest.current.reorder.onReorder(tab.part, next);
       };
       const up = (released: PointerEvent): void => {

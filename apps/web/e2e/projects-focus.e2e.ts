@@ -1337,8 +1337,43 @@ test.describe('the views bar (G1.V)', () => {
     };
     await drag(a.id, c.id, true);
     expect(await order(), 'Escape: nothing moved').toEqual(personal.map((each) => each.id));
+    // The server answers slowly: the dropped tab stays where it was dropped for the whole round trip, never back for a frame.
+    await page.route('**/views/order', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fallback();
+    });
+    const home = (await tab(a.id).boundingBox())?.x ?? 0;
+    await page.evaluate((id) => {
+      const seen: number[] = [];
+      (window as unknown as { dropSeen: number[] }).dropSeen = seen;
+      const watch = (): void => {
+        const box = document
+          .querySelector(`[data-view-bar] a[data-tab="${id}"]`)
+          ?.getBoundingClientRect();
+        if (box !== undefined) seen.push(box.x);
+        if (seen.length < 90) requestAnimationFrame(watch);
+      };
+      window.addEventListener('pointerup', () => requestAnimationFrame(watch), {
+        once: true,
+        capture: true,
+      });
+    }, a.id);
     await drag(a.id, c.id, false);
     const expected = [personal[1]?.id, c.id, a.id];
+    await expect
+      .poll(order, { message: 'in its new place before the server answers', timeout: 1000 })
+      .toEqual(expected);
+    await page.waitForFunction(
+      () => (window as unknown as { dropSeen: number[] }).dropSeen.length >= 90,
+    );
+    const frames = await page.evaluate(
+      () => (window as unknown as { dropSeen: number[] }).dropSeen,
+    );
+    expect(
+      frames.filter((x) => Math.abs(x - home) < 2),
+      'no frame after the drop draws it back at its old place',
+    ).toEqual([]);
+    await page.unroute('**/views/order');
     await expect.poll(order).toEqual(expected);
     // The server holds it: a reload draws the same order, and the drop opened no view.
     expect(page.url()).not.toContain('view=');

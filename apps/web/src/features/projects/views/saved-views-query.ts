@@ -158,6 +158,8 @@ export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
       reorder: async (input): Promise<void> => {
         const before = held();
         put((was) => withOrder(was, input));
+        // A read on its way would draw the old order over the new one; cancelled, it falls back to what was just put.
+        void client.cancelQueries({ queryKey: key });
         try {
           await answered(api.reorderSavedViews(workspace.id, projectId, input));
         } catch (failure) {

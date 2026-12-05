@@ -4,12 +4,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
-import type {
-  CreateSavedViewRequest,
-  ProjectViewsReceived,
-  SavedViewReceived,
-  UpdateSavedViewRequest,
+import {
+  PERSONAL_VIEWS_PER_PERSON_MAX,
+  SHARED_VIEWS_PER_PROJECT_MAX,
+  type CreateSavedViewRequest,
+  type ProjectViewsReceived,
+  type SavedViewReceived,
+  type UpdateSavedViewRequest,
 } from '@purlay/types';
+import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
@@ -104,12 +107,21 @@ describe('the views bar (G1.V)', () => {
     });
     for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const) {
       for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End', ' ', 'F2']) {
-        const press = new KeyboardEvent('keydown', { key, [modifier]: true, bubbles: true, cancelable: true });
+        const press = new KeyboardEvent('keydown', {
+          key,
+          [modifier]: true,
+          bubbles: true,
+          cancelable: true,
+        });
         act(() => {
           list.dispatchEvent(press);
         });
         // Alt+Left is the browser's Back, Cmd+Arrow and Ctrl+Home/End move the page: the bar lets them through.
-        expect({ modifier, key, kept: press.defaultPrevented }).toEqual({ modifier, key, kept: false });
+        expect({ modifier, key, kept: press.defaultPrevented }).toEqual({
+          modifier,
+          key,
+          kept: false,
+        });
         expect(document.activeElement).toBe(list);
       }
     }
@@ -394,6 +406,44 @@ describe('the views bar (G1.V)', () => {
     expect(copies).toMatchObject([{ from: DUE_SOON.id, name: 'Due soon copy' }]);
     expect(world.here()).toContain(`view=${copies[0]?.id ?? '?'}`);
     expect(within(barOf(world)).getByRole('textbox', { name: 'Rename' })).toBeDefined();
+    await leave(world);
+  });
+
+  test('a full part says whose it is and its limit: a person’s own views, or the project’s shared ones', async () => {
+    const full = (): Promise<never> =>
+      Promise.reject(new ApiError(409, 'SAVED_VIEWS_LIMIT', 'full'));
+    const world = await open({
+      path: `?view=${DUE_SOON.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([DUE_SOON, MINE])),
+        duplicateSavedView: full,
+        shareSavedView: full,
+      },
+    });
+    const said = (): string =>
+      within(world.main())
+        .getAllByRole('alert')
+        .map((each) => each.textContent)
+        .join(' ');
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Due soon: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Duplicate' }));
+    await settle();
+    expect(said()).toContain(
+      `You have as many views of your own on this project as you can keep (${String(PERSONAL_VIEWS_PER_PERSON_MAX)}).`,
+    );
+    expect(said()).not.toContain('This project has');
+    await person().click(within(barOf(world)).getByRole('link', { name: 'Benim işlerim' }));
+    await settle();
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Share with the project' }));
+    await settle();
+    expect(said()).toContain(
+      `This project shares as many views as it can hold (${String(SHARED_VIEWS_PER_PROJECT_MAX)}).`,
+    );
     await leave(world);
   });
 

@@ -15,6 +15,7 @@ import {
   PROJECT_SHAPE_NAME_MAX,
   ProjectDetail,
   ProjectPage,
+  WORK_ITEM_LINKS_PER_WORKSPACE_MAX,
   messageId,
   type Project,
   type UserRole,
@@ -404,6 +405,24 @@ describe('integration: making a project', () => {
           created_by: ada.userId,
         })),
       );
+      // Each stage waits on the one before it (plan G2): four blocking links, made by the one who made the project.
+      const { rows: links } = await sql<{ blocker: string; blocked: string; created_by: string }>`
+        select source.title as blocker, target.title as blocked, link.created_by
+        from work_item_links link
+        join work_items source on source.id = link.source_id
+        join work_items target on target.id = link.target_id
+        where link.workspace_id = ${w.id} and link.kind = 'blocks'
+        order by source.due_on`.execute(db);
+      expect(links).toEqual(
+        (
+          [
+            ['Planlama', 'Hazırlık'],
+            ['Hazırlık', 'Deneme'],
+            ['Deneme', 'Onay'],
+            ['Onay', 'Teslim'],
+          ] as const
+        ).map(([blocker, blocked]) => ({ blocker, blocked, created_by: ada.userId })),
+      );
       const software = (
         await call('POST', w.path, ada, { templateId: 'software-team', name: 'Uygulama' })
       ).body as ProjectDetail;
@@ -450,6 +469,40 @@ describe('integration: making a project', () => {
         .where('workspace_id', '=', w.id)
         .execute();
       expect(projects).toEqual([{ name: 'Fits' }]);
+    });
+  });
+
+  test('a template’s links count against the workspace’s links: without room for them no project is made', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const w = await aWorkspace(db, { ada: 'owner' });
+      const ada = person(w, 'ada');
+      // Room for three links, Staged delivery has four: 448 loose items and every pair of them up to the cap less three.
+      await sql`insert into work_items (id, workspace_id, title)
+                select gen_random_uuid(), ${w.id}, 'Bağ ' || n from generate_series(1, 448) as n`.execute(
+        db,
+      );
+      await sql`insert into work_item_links (id, workspace_id, kind, source_id, target_id)
+                select gen_random_uuid(), ${w.id}, 'relates', least(a.id, b.id), greatest(a.id, b.id)
+                from (select id, row_number() over (order by id) as n from work_items where workspace_id = ${w.id}) a
+                join (select id, row_number() over (order by id) as n from work_items where workspace_id = ${w.id}) b
+                  on a.n < b.n
+                limit ${WORK_ITEM_LINKS_PER_WORKSPACE_MAX - 3}`.execute(db);
+      const refused = await call('POST', w.path, ada, {
+        templateId: 'staged-delivery',
+        name: 'Too many links',
+      });
+      expect([refused.status, (refused.body as { error: { code: string } }).error.code]).toEqual([
+        409,
+        'LINKS_LIMIT',
+      ]);
+      expect(
+        await db.selectFrom('projects').select('id').where('workspace_id', '=', w.id).execute(),
+      ).toEqual([]);
+      // A template with no links still fits.
+      expect(
+        (await call('POST', w.path, ada, { templateId: 'simple-list', name: 'Fits' })).status,
+      ).toBe(201);
     });
   });
 

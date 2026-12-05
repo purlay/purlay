@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import type { UpdateWorkItemRequest } from '@purlay/types';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
 import {
   DONE,
@@ -111,6 +112,39 @@ describe('a finish refused over an open blocker', () => {
         override: { reason: 'Tedarikçi sözlü onay verdi.' },
       });
     });
+    await leave(world);
+  });
+
+  test('when the dialog closes the keyboard is on the row, whose line, and the button that opened it, are gone', async () => {
+    const world = await open({
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: {
+        updateWorkItem: (_workspace, _itemId, request) =>
+          request.override === undefined
+            ? Promise.reject(blockedRefusal([blocker], 1, true))
+            : Promise.resolve({
+                ...recordOf(item(6, { title: 'Raf montajı', statusId: DONE, state: 'done' })),
+                previousUpdatedBy: null,
+              }),
+      },
+    });
+    await finishRaf(world);
+    const line = must(world.main().querySelector<HTMLElement>('[data-refusal-line]'));
+    await person().click(within(line).getByRole('button', { name: 'Finish anyway…' }));
+    const dialog = await world.view.findByRole('dialog', { name: /anyway\?$/ });
+    await person().type(
+      within(dialog).getByRole('textbox', { name: /Why it can finish now/ }),
+      'Tedarikçi sözlü onay verdi.',
+    );
+    await person().click(within(dialog).getByRole('button', { name: 'Finish anyway' }));
+    await waitFor(
+      () => {
+        expect(world.view.queryByRole('dialog', { name: /anyway\?$/ }) === null).toBe(true);
+      },
+      { timeout: 4000 },
+    );
+    await settle();
+    expectFocusOn(rowOf(world, 'Raf montajı'));
     await leave(world);
   });
 });

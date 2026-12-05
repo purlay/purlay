@@ -40,6 +40,8 @@ import { chooseView, makeProject, populate, saveViews, snapshotOf } from './proj
 import { isNarrow, onEngine, type ApiClient } from './support';
 
 const ITEMS = 5_000;
+/** The blocks links the second run of the List and the Board is given, between leaf tasks: link chips on the rows and cards. */
+const LINKS = 2_000;
 
 /** The two speeds and the frame lines at each (D-369). */
 const PROFILES = [
@@ -47,6 +49,15 @@ const PROFILES = [
   { cpu: 4, frameP95: 33.4, longTask: 100 },
 ] as const;
 type Profile = (typeof PROFILES)[number];
+
+/** Each List and Board run at each speed, once without links and once with `LINKS` (G2: the chips are drawn on the rows). */
+const RUNS = PROFILES.flatMap((profile) => [0, LINKS].map((links) => ({ profile, links })));
+/** How a run says it has links, in its title. */
+const withLinks = (links: number): string =>
+  links === 0 ? '' : `, with ${links.toLocaleString('en-US')} blocks links`;
+/** The name a run's numbers are kept under, so the runs with links are judged against their own. */
+const runName = (view: string, links: number, profile: Profile): string =>
+  `projects-${view}${links === 0 ? '' : '-links'}-cpu${String(profile.cpu)}`;
 
 /** The scroll's speed and how long it runs each way: a quick fling, the same on every display. */
 const SCROLL_PX_PER_SECOND = 3_000;
@@ -93,26 +104,47 @@ const record = (name: string, project: string, numbers: unknown): void => {
 };
 
 /** The large project, in the workspace given, made and held by its one person. */
-const seedLargeProject = (database: string, workspaceId: string, personId: string): string => {
+const seedLargeProject = (
+  database: string,
+  workspaceId: string,
+  personId: string,
+  links: number,
+): string => {
   const script = `
-    const { createDatabase } = await import('./packages/db/src/index.ts');
+    const { createDatabase, sql } = await import('./packages/db/src/index.ts');
     const { aProjectWorld, PROJECT_WORLDS } = await import('./apps/api/src/testing/projects-volume.ts');
-    const [workspaceId, ownerId, ...people] = process.argv.slice(1);
+    const [workspaceId, ownerId, links, ...people] = process.argv.slice(1);
     const database = createDatabase({ connectionString: process.env.DATABASE_URL, poolSize: 1 });
     try {
-      const world = await database
-        .transaction()
-        .execute((tx) => aProjectWorld(tx, PROJECT_WORLDS.large, { workspaceId, ownerId, people }));
+      const world = await database.transaction().execute(async (tx) => {
+        const made = await aProjectWorld(tx, PROJECT_WORLDS.large, { workspaceId, ownerId, people });
+        // A chain through the leaves: each blocks the next in the order they were numbered, so the rows carry both chips.
+        if (Number(links) > 0)
+          await sql\`
+            with leaves as (
+              select id, row_number() over (order by number) as at
+              from work_items where project_id = \${made.projectId} and depth = 3
+            )
+            insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
+            select gen_random_uuid(), \${workspaceId}, 'blocks', source.id, target.id, \${ownerId}
+            from leaves as source join leaves as target on target.at = source.at + 1
+            order by source.at limit \${sql.lit(Number(links))}\`.execute(tx);
+        return made;
+      });
       console.log(JSON.stringify({ projectId: world.projectId, items: world.items }));
     } finally {
       await database.destroy();
     }
   `;
-  const ran = spawnSync('bun', ['--no-env-file', '-e', script, workspaceId, personId, personId], {
-    cwd: join(import.meta.dirname, '../../..'),
-    env: { ...process.env, DATABASE_URL: database },
-    encoding: 'utf8',
-  });
+  const ran = spawnSync(
+    'bun',
+    ['--no-env-file', '-e', script, workspaceId, personId, String(links), personId],
+    {
+      cwd: join(import.meta.dirname, '../../..'),
+      env: { ...process.env, DATABASE_URL: database },
+      encoding: 'utf8',
+    },
+  );
   if (ran.status !== 0) throw new Error(`seeding the large project failed: ${ran.stderr}`);
   const made = JSON.parse(ran.stdout.trim().split('\n').at(-1) ?? '{}') as {
     projectId: string;
@@ -294,6 +326,7 @@ const fling = (page: Page, selector: string): Promise<number> =>
 const aLargeWorld = async (
   newcomer: (label: string) => Promise<Newcomer>,
   database: string,
+  links: number,
 ): Promise<{
   page: Page;
   slug: string;
@@ -306,7 +339,7 @@ const aLargeWorld = async (
     name: 'Hacim',
     slug: `hacim-${crypto.randomUUID().slice(0, 8)}`,
   });
-  const projectId = seedLargeProject(database, workspace.id, person.userId);
+  const projectId = seedLargeProject(database, workspace.id, person.userId, links);
   return {
     page: await person.page(),
     slug: workspace.slug,
@@ -344,8 +377,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
     test.skip(isNarrow(page), 'the budgets do not depend on the width; measured at the wide one');
   });
 
-  for (const profile of PROFILES) {
-    test(`the List at ${String(profile.cpu)}× CPU: the first panel, scrolling every branch open, a branch opened and closed, a status change, the panel again, the layout`, async ({
+  for (const { profile, links } of RUNS) {
+    test(`the List at ${String(profile.cpu)}× CPU${withLinks(links)}: the first panel, scrolling every branch open, a branch opened and closed, a status change, the panel again, the layout`, async ({
       newcomer,
       world,
     }, info) => {
@@ -353,6 +386,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       const { page, slug, projectId, client, workspaceId } = await aLargeWorld(
         newcomer,
         world.database,
+        links,
       );
       const items = await snapshotOf(client, workspaceId, projectId);
       const parents = new Set(items.map((item) => item.parentId).filter((id) => id !== null));
@@ -486,7 +520,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           toFrame: summary(again.map((one) => one.toFrame)),
         },
       };
-      say(`projects-list-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      say(runName('list', links, profile), info.project.name, numbers);
 
       framesUnderTheLine(numbers.scroll, profile, 'List scroll');
       framesUnderTheLine(numbers.drag, profile, 'List row drag');
@@ -509,60 +543,63 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
       underTheLine(numbers.panel.toFrame.p95, PANEL_MS, 'the panel again: its first frame');
     });
 
-    test(`a view change at ${String(profile.cpu)}× CPU: thirteen saved views, the line sliding and the content moving (views spec §8)`, async ({
-      newcomer,
-    }, info) => {
-      test.setTimeout(180_000);
-      const person = await newcomer('views');
-      const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
-        name: 'Görünümler',
-        slug: `gorunum-${crypto.randomUUID().slice(0, 8)}`,
+    // The saved views are measured on their own project, once at each speed.
+    if (links === 0) {
+      test(`a view change at ${String(profile.cpu)}× CPU: thirteen saved views, the line sliding and the content moving (views spec §8)`, async ({
+        newcomer,
+      }, info) => {
+        test.setTimeout(180_000);
+        const person = await newcomer('views');
+        const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+          name: 'Görünümler',
+          slug: `gorunum-${crypto.randomUUID().slice(0, 8)}`,
+        });
+        const made = await makeProject(person.api, workspace, 'Depo açılışı — İzmir', {
+          leadId: person.userId,
+        });
+        await populate(person.api, workspace.id, made, person.userId);
+        const saved = await saveViews(person.api, workspace.id, made.detail.id, 13);
+        const page = await person.page();
+        const cdp = await page.context().newCDPSession(page);
+        await page.goto(made.path);
+        const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
+        await expect(bar.getByRole('link', { name: 'List', exact: true })).toBeVisible({
+          timeout: 30_000,
+        });
+        // Every chunk the changes need is fetched first: the gate is the change, not the network.
+        for (const name of ['Board', 'List'])
+          await bar.getByRole('link', { name, exact: true }).click();
+        await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
+        await slowed(cdp, profile.cpu);
+        // List, Board and the saved views the bar shows, in turn: sixteen changes, each given time to finish moving.
+        const shown = await bar
+          .locator('a[data-tab]:not([hidden])')
+          .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('data-tab') ?? ''));
+        const order = [...shown, ...shown, ...shown, ...shown].slice(0, 16);
+        const changed = await framesWhile(page, async () => {
+          for (const id of order) {
+            await bar.locator(`a[data-tab="${id}"]`).click();
+            await page.waitForTimeout(400);
+          }
+        });
+        await slowed(cdp, 1);
+        const numbers = {
+          cpuSlowdown: profile.cpu,
+          savedViews: saved.length,
+          changes: order.length,
+          viewChange: framesOf(changed.frames, changed.long),
+        };
+        say(`projects-view-change-cpu${String(profile.cpu)}`, info.project.name, numbers);
+        framesUnderTheLine(numbers.viewChange, profile, 'view change');
       });
-      const made = await makeProject(person.api, workspace, 'Depo açılışı — İzmir', {
-        leadId: person.userId,
-      });
-      await populate(person.api, workspace.id, made, person.userId);
-      const saved = await saveViews(person.api, workspace.id, made.detail.id, 13);
-      const page = await person.page();
-      const cdp = await page.context().newCDPSession(page);
-      await page.goto(made.path);
-      const bar = page.getByRole('main').getByRole('navigation', { name: 'Views' });
-      await expect(bar.getByRole('link', { name: 'List', exact: true })).toBeVisible({
-        timeout: 30_000,
-      });
-      // Every chunk the changes need is fetched first: the gate is the change, not the network.
-      for (const name of ['Board', 'List'])
-        await bar.getByRole('link', { name, exact: true }).click();
-      await page.waitForTimeout(LOOK_BEFORE_ACTING_MS);
-      await slowed(cdp, profile.cpu);
-      // List, Board and the saved views the bar shows, in turn: sixteen changes, each given time to finish moving.
-      const shown = await bar
-        .locator('a[data-tab]:not([hidden])')
-        .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('data-tab') ?? ''));
-      const order = [...shown, ...shown, ...shown, ...shown].slice(0, 16);
-      const changed = await framesWhile(page, async () => {
-        for (const id of order) {
-          await bar.locator(`a[data-tab="${id}"]`).click();
-          await page.waitForTimeout(400);
-        }
-      });
-      await slowed(cdp, 1);
-      const numbers = {
-        cpuSlowdown: profile.cpu,
-        savedViews: saved.length,
-        changes: order.length,
-        viewChange: framesOf(changed.frames, changed.long),
-      };
-      say(`projects-view-change-cpu${String(profile.cpu)}`, info.project.name, numbers);
-      framesUnderTheLine(numbers.viewChange, profile, 'view change');
-    });
+    }
 
-    test(`the Board at ${String(profile.cpu)}× CPU: the first switch, the views switched, a column of thousands scrolled, cards dragged`, async ({
+    test(`the Board at ${String(profile.cpu)}× CPU${withLinks(links)}: the first switch, the views switched, a column of thousands scrolled, cards dragged`, async ({
       newcomer,
       world,
     }, info) => {
       test.setTimeout(300_000);
-      const { page, slug, projectId } = await aLargeWorld(newcomer, world.database);
+      const { page, slug, projectId } = await aLargeWorld(newcomer, world.database, links);
       await watchInputs(page);
       await watchShifts(page);
       const cdp = await page.context().newCDPSession(page);
@@ -643,7 +680,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           cachedToFrame: summary(switches.cached.map((one) => one.toFrame)),
         },
       };
-      say(`projects-board-cpu${String(profile.cpu)}`, info.project.name, numbers);
+      say(runName('board', links, profile), info.project.name, numbers);
 
       framesUnderTheLine(numbers.columnScroll, profile, 'Board column scroll');
       framesUnderTheLine(numbers.drag, profile, 'card drag');
@@ -675,7 +712,7 @@ test.describe('the New item split on a project of 5 000 items (buttons v1 §9)',
       world,
     }, info) => {
       test.setTimeout(300_000);
-      const { page, slug, projectId } = await aLargeWorld(newcomer, world.database);
+      const { page, slug, projectId } = await aLargeWorld(newcomer, world.database, 0);
       const cdp = await page.context().newCDPSession(page);
       await slowed(cdp, profile.cpu);
       await page.goto(`/w/${slug}/projects/p/${projectId}`);

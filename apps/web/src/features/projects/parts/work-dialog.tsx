@@ -29,6 +29,8 @@ interface WorkDialogProps {
   readonly note?: React.ReactNode;
   /** A question before an action, a sentence and two buttons, is narrower than a form. */
   readonly narrow?: boolean;
+  /** Where focus goes when what opened the dialog has gone from the page, which is no longer there to go back to. */
+  readonly returnFocus?: () => void;
 }
 
 export const WorkDialog = ({
@@ -40,6 +42,7 @@ export const WorkDialog = ({
   footer,
   note,
   narrow = false,
+  returnFocus,
 }: WorkDialogProps): React.JSX.Element => {
   const returnTo = useRef<HTMLElement | null>(null);
   return (
@@ -89,7 +92,12 @@ export const WorkDialog = ({
               }}
               onCloseAutoFocus={(event) => {
                 const opener = returnTo.current;
-                if (opener?.isConnected !== true) return;
+                if (opener?.isConnected !== true) {
+                  if (returnFocus === undefined) return;
+                  event.preventDefault();
+                  returnFocus();
+                  return;
+                }
                 event.preventDefault();
                 opener.focus();
               }}

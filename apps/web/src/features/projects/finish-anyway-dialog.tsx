@@ -32,6 +32,7 @@ export const FinishAnywayDialog = ({
   changes,
   onDone,
   onClose,
+  returnFocus,
 }: {
   readonly item: SnapshotItem;
   readonly itemKey: string;
@@ -41,6 +42,8 @@ export const FinishAnywayDialog = ({
   /** The finish was taken: what the screen clears (the refusal's line). */
   readonly onDone: () => void;
   readonly onClose: () => void;
+  /** Where focus goes once it closes: the button that opened it left the page with the refusal's line. */
+  readonly returnFocus: () => void;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const cycle = useActionCycle();
@@ -74,6 +77,7 @@ export const FinishAnywayDialog = ({
     <WorkDialog
       narrow
       onClose={onClose}
+      returnFocus={returnFocus}
       title={t('projects.override.title', { key: itemKey || item.title })}
       description={t('projects.override.body')}
       closeLabel={t('common.close')}

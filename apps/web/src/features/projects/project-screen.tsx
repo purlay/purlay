@@ -88,6 +88,7 @@ import {
   overdueCountOf,
   type OverdueCount,
   refusalLines,
+  useUnlinkRights,
   stageType,
   typesToAdd,
   useCanGovernProject,
@@ -622,6 +623,7 @@ const WorkScreen = ({
   const allItems = snapshot.data?.items;
   const shape = project.data;
   const { user } = useSession();
+  const unlink = useUnlinkRights();
   const rights = useWorkRights(shape);
   const leads = useLeadsProject(shape);
   // What the project holds now, which a view's filter is read against (design §6.34).
@@ -759,7 +761,7 @@ const WorkScreen = ({
             shape,
             allItems ?? [],
             item,
-            { items: allItems ?? [], links, linkedItems },
+            { items: allItems ?? [], links, linkedItems, unlink },
           );
           const blocked =
             isApiError(outcome.failure) && outcome.failure.blocked !== null
@@ -805,7 +807,21 @@ const WorkScreen = ({
         });
       });
     },
-    [changes, client, describe, allItems, members, note, shape, t, workspace.id, projectId],
+    [
+      changes,
+      client,
+      describe,
+      allItems,
+      links,
+      linkedItems,
+      unlink,
+      members,
+      note,
+      shape,
+      t,
+      workspace.id,
+      projectId,
+    ],
   );
 
   // The people the project names, as members: a guest's members list holds only the people of their conversations, and
@@ -1263,6 +1279,9 @@ const WorkScreen = ({
               }}
               onClose={() => {
                 setOverriding(null);
+              }}
+              returnFocus={() => {
+                focusItem.current?.(overriddenItem.id);
               }}
             />
           ) : null}

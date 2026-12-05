@@ -22,6 +22,7 @@ import type { Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
+import { useProjectOverview } from './overview-query';
 import { useCanEditProjects, useProjectsApi } from './projects-api';
 
 const projectKey = (workspaceId: string, projectId: string) =>
@@ -442,10 +443,12 @@ export const refusalLines = (
       words: t('projects.work.refused.blocked', {
         key: itemKeyOf(project.key, item.number) || item.title,
       }),
-      // The one who may finish it anyway is told what to do instead; anyone else, who may.
+      // The one who may finish it anyway is told what to do instead, removing a link only where they may remove each; anyone else, who may.
       more: t(
         failure.blocked?.mayOverride === true
-          ? 'projects.work.refused.panelFix'
+          ? mayUnlinkAll(context?.unlink, project, failure.blocked.blockers)
+            ? 'projects.work.refused.panelFix'
+            : 'projects.work.refused.panelFinish'
           : project.leadId === null
             ? 'projects.work.refused.blockedMoreNoLead'
             : 'projects.work.refused.blockedMore',
@@ -507,12 +510,57 @@ export const deleteRefusalWords = (
   (item === undefined ? null : blockingLeadWords(t, failure, project, item, context)) ??
   describe(failure);
 
+/**
+ * Who may remove a blocking link, as the screen can tell (D-378): an owner or an admin, or the one who leads every project
+ * the link joins. Another's lead, a project with no lead and an unread one all say no.
+ */
+export interface UnlinkRights {
+  readonly admin: boolean;
+  readonly userId: string;
+  readonly leadOf: (projectId: string) => string | null | undefined;
+}
+
+/** Whether the person may remove a blocking link between `project` and an item in `otherProjectId`: it may be this project's own. */
+export const mayUnlink = (
+  rights: UnlinkRights | undefined,
+  project: Pick<ProjectDetail, 'id' | 'leadId'>,
+  otherProjectId: string | null,
+): boolean => {
+  if (rights === undefined) return false;
+  if (rights.admin) return true;
+  if (project.leadId !== rights.userId || otherProjectId === null) return false;
+  return otherProjectId === project.id || rights.leadOf(otherProjectId) === rights.userId;
+};
+
+const mayUnlinkAll = (
+  rights: UnlinkRights | undefined,
+  project: Pick<ProjectDetail, 'id' | 'leadId'>,
+  blockers: readonly { readonly projectId: string | null }[],
+): boolean => blockers.every((blocker) => mayUnlink(rights, project, blocker.projectId));
+
 /** What the snapshot holds of a project's links: what a block's refusal names its items and projects from. */
 export interface LinksContext {
   readonly items: readonly SnapshotItem[];
   readonly links: readonly WorkItemLink[];
   readonly linkedItems: readonly LinkedItem[];
+  /** Who may remove a blocking link; without it, nobody is told they may. */
+  readonly unlink?: UnlinkRights;
 }
+
+/** Who may remove a blocking link, read from the person's role and the projects' leads. */
+export const useUnlinkRights = (): UnlinkRights => {
+  const { role } = useWorkspace();
+  const { user } = useSession();
+  const overview = useProjectOverview().data;
+  return useMemo(
+    () => ({
+      admin: role === 'owner' || role === 'admin',
+      userId: user.id,
+      leadOf: (projectId) => overview?.rows.find((row) => row.projectId === projectId)?.leadId,
+    }),
+    [role, user.id, overview],
+  );
+};
 
 /** The links' context of a project's work, every item counted whatever the filter leaves. */
 export const linksOf = (work: {

@@ -480,6 +480,7 @@ export const dashboardTr: Words = {
   'projects.dashboard.blocked.byProject': 'Projeye göre',
   'projects.dashboard.blocked.every': 'Engellenen tüm işler',
   'projects.dashboard.blocked.showEvery': { other: 'Engellenen tüm işleri göster ({count})' },
+  'projects.dashboard.blocked.shown': '{total} işten {shown} tanesi gösteriliyor',
   'projects.dashboard.blocked.fewer': 'Daha azını göster',
   'projects.dashboard.blocked.dueFirst': 'Her projeden son tarihi en yakın olan',
   'projects.dashboard.blocked.late': { other: '{count} gün gecikti' },

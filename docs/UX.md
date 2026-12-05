@@ -1826,14 +1826,20 @@ author and is deleted for good; a follower is told of comments and of the item b
 **Discuss** thread is not in this release.
 
 **Dependencies** (D-378). Three lists, **Blocked by**, **Blocks** and **Related**, across projects and for items in no project;
-**Add link** finds an item by its key or title in any project the person can see, and says why a candidate cannot be linked
-(itself, already linked, holds or is under it). A link that would close a circle is refused with the circle named, item by
-item. An item whose blocker is open wears the **Blocked** chip (naming the blocker, and how many more), is filtered by
-**Blocked only**, and **cannot be finished**: the refusal says which item waits. Only the lead of the project it is in,
-an owner or an admin can **Finish anyway**, with a reason of up to 500 characters; whose say it is does not change when the
-item is moved, and moving a blocked open item to another project, like removing a blocking link, belongs to the leads of
-both projects, an owner or an admin (the dialog says who may, and when nobody does). A related link stays any member's. A
-guest reads dependencies and changes none.
+**Add link** finds an item by its key or title among this project's items and, in other projects, by an exact key or among the
+newest items of the workspace (it has no search across every title of another project: a no-match line says where it looked
+and asks for the key), and says why a candidate cannot be linked (itself, already linked, holds or is under it). A link that
+would close a circle is refused with the circle named, item by item, each holding up the next and the last the first. An item
+whose blocker is open wears the **Blocked** chip (naming the blocker, and how many more), is filtered by **Blocked only**
+(kept in the address as `?blocked=1` and in a saved view), and **cannot be finished**: the refusal says which item waits. Only
+the lead of the project it is in, an owner or an admin can **Finish anyway**, with a reason of up to 500 characters; the refusal
+offers "or remove the link" only to who may remove every blocking link involved, the lead of each project it joins, an owner
+or an admin. Whose say it is does not change when the item is moved, and moving a blocked open item to another project belongs
+to its own project's lead, an owner or an admin (the toast says who may, and when nobody does). Removing a blocking link
+belongs to the lead of each project it joins (one lead when both ends are in one project), an owner or an admin; a member who
+may not sees a lock on the link that says who may, and sends nothing. A related link stays any member's. A guest reads
+dependencies and changes none. On the Overview, **Blocked work** counts the open tasks that wait, by project, and its drill
+lists them due first, a hundred at a time, saying how many of the total it shows until **Load more** has reached them all.
 
 **New project** offers a template (**Staged delivery**, **Software team**, **Simple list** or **Blank**, each said in a line, as
 `new-project-dialog.tsx` draws them), a name, a lead and dates, in one dialog; the key is made from the name, and **Edit

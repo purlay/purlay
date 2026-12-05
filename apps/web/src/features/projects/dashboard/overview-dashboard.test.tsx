@@ -227,6 +227,32 @@ const figure = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElem
     name,
   });
 
+const blockedTask = (n: number, title: string, projectId: string | null): WorkItem => ({
+  id: id(n),
+  rank: null,
+  title,
+  body: '',
+  state: 'open',
+  assigneeId: null,
+  createdBy: IDS.me,
+  createdAt: `${TODAY}T08:00:00.000Z`,
+  updatedAt: `${TODAY}T08:00:00.000Z`,
+  updatedBy: null,
+  projectId,
+  typeId: null,
+  statusId: null,
+  parentId: null,
+  number: n,
+  priority: 'none',
+  commentCount: 0,
+  depth: 1,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+});
+
 describe('the dashboard', () => {
   test('opens first, its numbers drawn from the answers: active, each health, overdue, the people, the status', async () => {
     const view = await visit();
@@ -455,31 +481,6 @@ describe('the dashboard', () => {
         counts(id(2)),
       ],
     };
-    const task = (n: number, title: string, projectId: string | null): WorkItem => ({
-      id: id(n),
-      rank: null,
-      title,
-      body: '',
-      state: 'open',
-      assigneeId: null,
-      createdBy: IDS.me,
-      createdAt: `${TODAY}T08:00:00.000Z`,
-      updatedAt: `${TODAY}T08:00:00.000Z`,
-      updatedBy: null,
-      projectId,
-      typeId: null,
-      statusId: null,
-      parentId: null,
-      number: n,
-      priority: 'none',
-      commentCount: 0,
-      depth: 1,
-      startsOn: null,
-      dueOn: null,
-      estimateMinutes: null,
-      remainingMinutes: null,
-      completedAt: null,
-    });
     const asked: unknown[] = [];
     const view = await visit(
       '/w/acme/projects',
@@ -490,9 +491,9 @@ describe('the dashboard', () => {
           asked.push(query);
           return Promise.resolve({
             data: [
-              task(50, 'Mağaza tabelası', id(1)),
-              task(60, 'Vitrin camı', id(1)),
-              task(70, 'Projesiz iş', null),
+              blockedTask(50, 'Mağaza tabelası', id(1)),
+              blockedTask(60, 'Vitrin camı', id(1)),
+              blockedTask(70, 'Projesiz iş', null),
             ],
             nextCursor: null,
             blocked: {
@@ -512,6 +513,70 @@ describe('the dashboard', () => {
     expect(list.textContent).toContain('Vitrin camı');
     // Only the projects the dashboard shows: an item in no project is not one of them.
     expect(list.textContent).not.toContain('Projesiz iş');
+  });
+
+  test('Blocked work’s drill says how many of the blocked tasks it shows and loads the rest a page at a time', async () => {
+    const many: ProjectDashboard = {
+      ...DASHBOARD,
+      projects: [
+        {
+          ...counts(id(1)),
+          blocked: {
+            count: 3,
+            first: {
+              id: id(50),
+              key: 'IZM-17',
+              title: 'Mağaza tabelası',
+              dueOn: daysAgo(4),
+              blocker: { id: id(51), key: 'IZM-16', title: 'Belediye izni' },
+            },
+          },
+        },
+        counts(id(2)),
+      ],
+    };
+    const blockedBy = {
+      count: 1,
+      first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' },
+    };
+    const asked: unknown[] = [];
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectDashboard: () => Promise.resolve(many),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        workItems: (_workspace, query) => {
+          asked.push(query);
+          return Promise.resolve(
+            query?.after === undefined
+              ? {
+                  data: [
+                    blockedTask(50, 'Mağaza tabelası', id(1)),
+                    blockedTask(60, 'Vitrin camı', id(1)),
+                  ],
+                  nextCursor: 'none.60',
+                  blocked: { [id(50)]: blockedBy, [id(60)]: blockedBy },
+                }
+              : {
+                  data: [blockedTask(70, 'Raf montajı', id(1))],
+                  nextCursor: null,
+                  blocked: { [id(70)]: blockedBy },
+                },
+          );
+        },
+      }),
+    );
+    const widget = part(view, '#w-blocked');
+    await person().click(within(widget).getByRole('button', { name: /Show every blocked task/ }));
+    await settle();
+    expect(widget.textContent).toContain('Showing 2 of 3');
+    expect(within(widget).queryByText('Raf montajı')).toBeNull();
+    await person().click(within(widget).getByRole('button', { name: 'Load more' }));
+    await settle();
+    expect(asked.at(-1)).toMatchObject({ blocked: true, order: 'due', after: 'none.60' });
+    expect(within(widget).getByText('Raf montajı')).toBeTruthy();
+    expect(widget.textContent).not.toContain('Showing');
+    expect(within(widget).queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
   test('Blocked work with nothing blocked says so in one line', async () => {

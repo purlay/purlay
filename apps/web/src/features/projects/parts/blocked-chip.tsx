@@ -57,7 +57,7 @@ export const BlocksChip = ({
     <span
       aria-hidden="true"
       data-chip="blocks"
-      className={cn(CHIP, 'text-ink-secondary shadow-control-edge', className)}
+      className={cn(CHIP, 'text-ink-secondary shadow-pill-edge', className)}
     >
       <WorkGlyph name="blocks" size="xs" />
       {t('projects.chip.blocks')}

@@ -5,7 +5,8 @@
  * review in place of the grid when it is on. Every widget reads the overview's rows the screen holds and the dashboard's
  * counts, narrowed by one set of filters kept in the address, so the Table one switch away shows the same projects.
  *
- * What arrives later — blocked items (G2), workload (G3), the activity feed (G4) — is said once, in the Coming later line.
+ * Blocked work (G2) has its card above Stage progress; what arrives later — workload (G3), the activity feed (G4) — is said once,
+ * in the Coming later line.
  * When the counts fail, each widget that needs them says so and shows no number; health and the reasons stay.
  *
  * The Table is drawn in its place (spec v1.7 §3, §6): under the same head, filter bar and Export, which hold still while the
@@ -61,6 +62,7 @@ import { noMatchOf, type NoMatchFilter } from './no-match';
 import { NoMatchCard } from './no-match-card';
 import { healthWord, typeName as typeNameOf } from './export';
 import { NeedsAttention, StageProgress } from './portfolio';
+import { BlockedWidget } from './blocked-widget';
 import { useProjectDashboard, type Drill } from './queries';
 import { ThisWeek } from './summary';
 import { WeeklyReview } from './weekly-review';
@@ -825,6 +827,7 @@ const OverviewDashboard = ({
                   {shown('plan') ? <PlanChecks /> : null}
                 </div>
               ) : null}
+              {shown('blocked') ? <BlockedWidget /> : null}
               {shown('stage') ? <StageProgress /> : null}
               <ComingLater />
             </>

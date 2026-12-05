@@ -374,7 +374,8 @@ describe('the dashboard', () => {
     const what = within(later).getByRole('button', { name: 'What each needs' });
     fireEvent.click(what);
     expect(what.getAttribute('aria-expanded')).toBe('true');
-    expect(later.textContent).toContain('Blocked items need dependencies between items.');
+    // Blocked work is built (G2): the line no longer promises it.
+    expect(later.textContent).not.toContain('Blocked');
     // "No history yet" is said once per card: in the hero's title row (its whole in the tip), and This week's phone line.
     const note = view.getByText('No history yet, nothing compared with last week');
     expect(note.closest('[data-tip]')?.getAttribute('data-tip')).toBe(
@@ -383,6 +384,61 @@ describe('the dashboard', () => {
     expect(
       view.getAllByText(/No history yet, so nothing here is compared with last week/),
     ).toHaveLength(1);
+  });
+
+  test('Blocked work: how many wait on open work, by project, the one due first in each with its blocker (G2.7)', async () => {
+    const blocked: ProjectDashboard = {
+      ...DASHBOARD,
+      projects: [
+        {
+          ...counts(id(1)),
+          blocked: {
+            count: 3,
+            first: {
+              id: id(50),
+              key: 'IZM-17',
+              title: 'Mağaza tabelası',
+              dueOn: daysAgo(4),
+              blocker: { id: id(51), key: 'IZM-16', title: 'Belediye izni' },
+            },
+          },
+        },
+        {
+          ...counts(id(2)),
+          blocked: {
+            count: 1,
+            first: {
+              id: id(52),
+              key: 'TED-2',
+              title: 'Sözleşme',
+              dueOn: null,
+              blocker: { id: id(53), key: null, title: 'Avukat görüşü' },
+            },
+          },
+        },
+      ],
+    };
+    const view = await visit(
+      '/w/acme/projects',
+      serving({ projectDashboard: () => Promise.resolve(blocked) }),
+    );
+    const widget = part(view, '#w-blocked');
+    expect(within(widget).getByRole('heading', { name: 'Blocked work' })).toBeDefined();
+    expect(widget.textContent).toContain('4 open items wait on open work, in 2 projects');
+    expect(widget.textContent).toContain('Mağaza tabelası');
+    expect(widget.textContent).toContain('IZM-16 Belediye izni');
+    expect(widget.textContent).toContain('4 days late');
+    // A project's row opens its List with Blocked only chosen.
+    await person().click(within(widget).getByRole('link', { name: /Yeni şube açılışı/ }));
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain(`/projects/p/${id(1)}?blocked=1`);
+  });
+
+  test('Blocked work with nothing blocked says so in one line', async () => {
+    const view = await visit();
+    expect(part(view, '#w-blocked').textContent).toContain(
+      'Nothing is blocked. Work that waits on open work shows here.',
+    );
   });
 
   test('a legend row narrows the dashboard, is kept in the address and named in the head', async () => {

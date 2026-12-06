@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import {
   PROJECT_EVENTS_PAGE_MAX,
   addDays,
+  itemKeyOf,
   type ProjectEvent,
   type ProjectEventCause,
   type ProjectEventHealth,
@@ -40,6 +41,8 @@ interface WeekLine {
   readonly subjectId: string | null;
   readonly subjectNumber: number | null;
   readonly subjectTitle: string | null;
+  /** The key of the project the item is in now, which may not be the line's. */
+  readonly subjectProjectKey: string | null;
   /** The item the line names, by id, and its number as the line recorded it: what names a deleted one, with the project's key. */
   readonly causeRef: string | null;
   readonly recordedNumber: number | null;
@@ -91,6 +94,8 @@ export const weekOf = async (
         .onRef('subject.id', '=', 'line.cause_ref')
         .onRef('subject.workspace_id', '=', 'line.workspace_id'),
     )
+    // The project the item is in now, whose key names it while it exists: it may have moved since the line was written.
+    .leftJoin('projects as subject_project', 'subject_project.id', 'subject.project_id')
     .leftJoin('users as actor', 'actor.id', 'line.actor_id')
     .select([
       'line.id',
@@ -106,6 +111,7 @@ export const weekOf = async (
       'subject.id as subjectId',
       'subject.number as subjectNumber',
       'subject.title as subjectTitle',
+      'subject_project.key as subjectProjectKey',
       'line.cause_ref as causeRef',
       'line.subject_number as recordedNumber',
       'projects.name as projectName',
@@ -145,9 +151,13 @@ export const weekVersion = (week: Week, today: string, zone: string): string =>
     .digest('hex')
     .slice(0, 32);
 
+const keyOf = (projectKey: string | null, number: number | null): string | null =>
+  projectKey === null || number === null ? null : itemKeyOf(projectKey, number);
+
 /**
- * The item a line names: as it is called now while it exists, else a deleted one by its number alone, with no title (0022);
- * `null` for a line that names none (the project's own).
+ * The item a line names: as it is called now while it exists, by its key in the project it is in now; else a deleted one by the
+ * number the line recorded for it in the line's project, with no title (0022); `null` for a line that names none (the project's
+ * own).
  */
 const subjectOf = (line: WeekLine): ProjectEventSubject | null => {
   if (line.subjectId !== null)
@@ -155,6 +165,7 @@ const subjectOf = (line: WeekLine): ProjectEventSubject | null => {
       id: line.subjectId,
       deleted: false,
       number: line.subjectNumber,
+      key: keyOf(line.subjectProjectKey, line.subjectNumber),
       title: line.subjectTitle ?? '',
     };
   if (line.causeRef === null) return null;
@@ -162,6 +173,7 @@ const subjectOf = (line: WeekLine): ProjectEventSubject | null => {
     id: line.causeRef,
     deleted: true,
     number: line.recordedNumber,
+    key: keyOf(line.projectKey, line.recordedNumber),
     title: null,
   };
 };

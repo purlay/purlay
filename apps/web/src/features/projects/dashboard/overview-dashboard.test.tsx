@@ -1507,13 +1507,44 @@ describe('What changed, as recorded (D-375)', () => {
     expect(week.textContent).not.toContain('could not be read');
   });
 
+  test('an item moved to another project since is named by the key the server sends, never by this project’s key and its new number (G9.6 E1)', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                fromHealth: 'late',
+                toHealth: 'on_track',
+                cause: 'due_moved',
+                subject: {
+                  id: id(52),
+                  deleted: false,
+                  number: 12,
+                  key: 'XYZ-12',
+                  title: 'Taşınan',
+                },
+                fromDate: '2026-11-28',
+                toDate: '2026-12-20',
+                actorId: IDS.alice,
+              },
+            ]),
+          ),
+      }),
+    );
+    const week = part(view, '#w-week');
+    expect(week.textContent).toContain('Due date of XYZ-12 Taşınan moved');
+    expect(week.textContent).not.toContain('IZM-12');
+  });
+
   test('a health that a moved item date cleared names the item, from and to when the line keeps them, and who moved it', async () => {
     const moved = (given: Partial<ProjectEvent>): Partial<ProjectEvent> => ({
       projectId: id(1),
       fromHealth: 'late',
       toHealth: 'on_track',
       cause: 'due_moved',
-      subject: { id: id(50), deleted: false, number: 3, title: 'Tadilat' },
+      subject: { id: id(50), deleted: false, number: 3, key: 'IZM-3', title: 'Tadilat' },
       actorId: IDS.alice,
       ...given,
     });
@@ -1566,7 +1597,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: null,
         toHealth: null,
         cause: null,
-        subject: { id: id(50), deleted: false, number: 3, title: 'Tadilat' },
+        subject: { id: id(50), deleted: false, number: 3, key: 'IZM-3', title: 'Tadilat' },
         fromDate: '2026-11-28',
         toDate: '2026-12-20',
         actorId: IDS.alice,
@@ -1577,7 +1608,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: null,
         toHealth: null,
         cause: null,
-        subject: { id: id(51), deleted: true, number: 1, title: null },
+        subject: { id: id(51), deleted: true, number: 1, key: 'IZM-1', title: null },
         fromDate: '2026-12-01',
         toDate: null,
         actorId: IDS.alice,
@@ -1615,7 +1646,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: 'at_risk',
         toHealth: 'on_track',
         cause: 'due_moved',
-        subject: { id: id(50), deleted: true, number: 1, title: null },
+        subject: { id: id(50), deleted: true, number: 1, key: 'IZM-1', title: null },
         fromDate: '2026-12-01',
         toDate: '2026-12-20',
         actorId: IDS.alice,
@@ -1625,7 +1656,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: 'at_risk',
         toHealth: 'on_track',
         cause: 'due_moved',
-        subject: { id: id(51), deleted: true, number: null, title: null },
+        subject: { id: id(51), deleted: true, number: null, key: null, title: null },
         fromDate: '2026-12-02',
         toDate: '2026-12-21',
         actorId: IDS.alice,

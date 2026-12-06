@@ -36,6 +36,11 @@ export type ProjectTrigger =
   | {
       readonly kind: 'item';
       readonly itemId: string;
+      /**
+       * Its number in the project the line is written for: the one it had there for the project it left, which its row no longer
+       * holds once it has moved (`null` for an item in no project).
+       */
+      readonly number: number | null;
       readonly container: boolean;
       /** Its state before and after: `null` for an item made or deleted. */
       readonly from: 'open' | 'done' | null;
@@ -330,26 +335,34 @@ const firstOverdueItem = async (
 };
 
 /**
- * The number of each item the lines name: kept on the line (0020), so with its project's key the line still names the item once
- * it is deleted, and a deleted task's moved date is never read as the project's own. Its title is never kept (0022): a person
- * may rename an item to take what it said out of it, and a line must not bring that back.
+ * The number each item the lines name has in the line's project: kept on the line (0020), so with its project's key the line
+ * still names the item once it is deleted, and a deleted task's moved date is never read as the project's own. `known` gives the
+ * number of the item a write changed, which the writer read before it moved (G9.6 E1); any other is read from the items still in
+ * the project, never from one that has left it, whose number is another project's. Its title is never kept (0022): a person may
+ * rename an item to take what it said out of it, and a line must not bring that back.
  */
 const subjectsOf = async (
   transaction: ProjectsTx,
-  workspaceId: string,
+  project: Watched,
   lines: readonly EventLine[],
+  known: ReadonlyMap<string, number | null>,
 ): Promise<ReadonlyMap<string, number | null>> => {
   const refs = [
-    ...new Set(lines.flatMap((line) => (line.causeRef === null ? [] : [line.causeRef]))),
+    ...new Set(
+      lines.flatMap((line) =>
+        line.causeRef === null || known.has(line.causeRef) ? [] : [line.causeRef],
+      ),
+    ),
   ];
-  if (refs.length === 0) return new Map();
+  if (refs.length === 0) return known;
   const items = await transaction
     .selectFrom('work_items')
     .select(['id', 'number'])
-    .where('workspace_id', '=', workspaceId)
+    .where('workspace_id', '=', project.workspaceId)
+    .where('project_id', '=', project.id)
     .where('id', 'in', refs)
     .execute();
-  return new Map(items.map((item) => [item.id, item.number]));
+  return new Map([...known, ...items.map((item) => [item.id, item.number] as const)]);
 };
 
 const insertLines = async (
@@ -359,10 +372,11 @@ const insertLines = async (
   lines: readonly EventLine[],
   actorId: string | null,
   dedupe: (line: EventLine) => string | null,
+  known: ReadonlyMap<string, number | null> = new Map(),
 ): Promise<number> => {
   if (lines.length === 0) return 0;
   const now = clock.now();
-  const subjects = await subjectsOf(transaction, project.workspaceId, lines);
+  const subjects = await subjectsOf(transaction, project, lines, known);
   const inserted = await transaction
     .insertInto('project_events')
     .values(
@@ -434,6 +448,7 @@ export const recordProjectChange = async (
     [...dateLines(trigger), ...(health === null ? [] : [health])],
     actorId,
     () => null,
+    trigger.kind === 'item' ? new Map([[trigger.itemId, trigger.number]]) : new Map(),
   );
 };
 

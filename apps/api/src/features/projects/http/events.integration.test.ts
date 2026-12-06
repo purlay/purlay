@@ -392,8 +392,62 @@ describe('integration: a change writes its line in its own transaction', () => {
         id: item.id,
         deleted: false,
         number: item.number,
+        key: `${project.key}-${String(item.number)}`,
         title: 'Montaj 2',
       });
+    });
+  });
+
+  test('an item moved to another project keeps the number it had in the old one on the old one’s lines, and the week names it by its own key, never by the old project’s key and the new number (G9.6 E1)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const abc = await aProject(world, { name: 'Abc', key: 'ABC' });
+      const xyz = await aProject(world, { name: 'Xyz', key: 'XYZ' });
+      for (const title of ['Bir', 'İki', 'Üç']) await anItem(world, xyz, { title });
+      await anItem(world, abc, { title: 'Başka' });
+      const moved = await anItem(world, abc, { title: 'Taşınan', dueOn: '2026-09-01' });
+      expect(moved.number).toBe(2);
+      // A line written while it is ABC-2, then the move, which writes on both projects.
+      expect(
+        (await world.call('PATCH', `/work-items/${moved.id}`, { dueOn: '2026-09-05' })).status,
+      ).toBe(200);
+      const placed = await world.call('PATCH', `/work-items/${moved.id}`, {
+        projectId: xyz.id,
+        dueOn: '2026-09-07',
+      });
+      expect(placed.status).toBe(200);
+      expect((placed.body as WorkItem).number).toBe(4);
+
+      const numbersOn = async (projectId: string): Promise<readonly (number | null)[]> =>
+        (
+          await world.db
+            .selectFrom('project_events')
+            .select('subject_number')
+            .where('project_id', '=', projectId)
+            .where('cause_ref', '=', moved.id)
+            .execute()
+        ).map((row) => row.subject_number);
+      const onAbc = await numbersOn(abc.id);
+      expect(onAbc.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(onAbc)).toEqual(new Set([2]));
+      expect(new Set(await numbersOn(xyz.id))).toEqual(new Set([4]));
+
+      const keysOn = async (projectId: string): Promise<ReadonlySet<string | null>> => {
+        const read = await world.call('GET', '/project-events?today=2026-09-09&zone=UTC');
+        expect(Value.Check(ProjectEventPage, read.body)).toBe(true);
+        return new Set(
+          (read.body as ProjectEventPage).events
+            .filter((event) => event.projectId === projectId && event.subject?.id === moved.id)
+            .map((event) => event.subject?.key ?? null),
+        );
+      };
+      // While it exists it is named as it is called now, in its own project.
+      expect(await keysOn(abc.id)).toEqual(new Set(['XYZ-4']));
+      expect(await keysOn(xyz.id)).toEqual(new Set(['XYZ-4']));
+      // Deleted, each line names it as it was called in the line's own project.
+      expect((await world.call('DELETE', `/work-items/${moved.id}`)).status).toBe(204);
+      expect(await keysOn(abc.id)).toEqual(new Set(['ABC-2']));
+      expect(await keysOn(xyz.id)).toEqual(new Set(['XYZ-4']));
     });
   });
 
@@ -789,6 +843,7 @@ describe('integration: what the recorded week keeps of a person (r5 F4, D-375)',
         id: item.id,
         deleted: true,
         number: item.number,
+        key: `${project.key}-${String(item.number)}`,
         title: null,
       });
       for (const text of [

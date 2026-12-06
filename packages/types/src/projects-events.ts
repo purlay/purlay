@@ -95,15 +95,25 @@ export const ProjectEventsQuery = /* @__PURE__ */ FromClient({
 });
 export type ProjectEventsQuery = Static<typeof ProjectEventsQuery>;
 
-/** Its number in its project, which with the project's key is its key; `null` for an item in no project. */
+/** Its number in the project its `key` names; `null` for an item in no project. */
 const SubjectNumber = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ Type.Integer(),
   /* @__PURE__ */ Type.Null(),
 ]);
 
 /**
+ * Its key as the line names it, worked out by the server: one that exists by its key now, in whichever project it is in now (an
+ * item moved since is named by its new key, not by the line's project's key and its new number); a deleted one by the number it
+ * had in the line's project when the line was written, with that project's key. `null` when it has no number.
+ */
+const SubjectKey = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.String(),
+  /* @__PURE__ */ Type.Null(),
+]);
+
+/**
  * The item or stage a line names. One that exists is named as it is called now (a rename shows the new name); a deleted one
- * (`deleted: true`) by its number alone, with the project's key, since a line keeps no title (D-375, projects/0022): a server
+ * (`deleted: true`) by its number alone, with the line's project's key (`key`), since a line keeps no title (D-375, projects/0022): a server
  * sends its `title` as `null`, and its `number` too on a line older than that record. Either way it is never read as the
  * project itself, which a line naming no item is (`subject: null`). A `title` string on a deleted one is an older server's.
  */
@@ -112,12 +122,14 @@ export const ProjectEventSubject = /* @__PURE__ */ Type.Union([
     id: Uuid,
     deleted: /* @__PURE__ */ Type.Literal(false),
     number: SubjectNumber,
+    key: SubjectKey,
     title: /* @__PURE__ */ Type.String(),
   }),
   /* @__PURE__ */ Type.Object({
     id: Uuid,
     deleted: /* @__PURE__ */ Type.Literal(true),
     number: SubjectNumber,
+    key: SubjectKey,
     title: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
   }),
 ]);

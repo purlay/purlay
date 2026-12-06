@@ -1532,6 +1532,29 @@ describe('What changed, as recorded (D-375)', () => {
     expect(week.textContent).not.toContain('IZM-12');
   });
 
+  test('an older server’s line, with no key, still names its item from the line’s project (G9.6 E1)', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                fromHealth: 'late',
+                toHealth: 'on_track',
+                cause: 'due_moved',
+                subject: { id: id(53), deleted: false, number: 7, title: 'Eski sunucu' },
+                fromDate: '2026-11-28',
+                toDate: '2026-12-20',
+                actorId: IDS.alice,
+              },
+            ]),
+          ),
+      }),
+    );
+    expect(part(view, '#w-week').textContent).toContain('Due date of IZM-7 Eski sunucu moved');
+  });
+
   test('a health that a moved item date cleared names the item, from and to when the line keeps them, and who moved it', async () => {
     const moved = (given: Partial<ProjectEvent>): Partial<ProjectEvent> => ({
       projectId: id(1),

@@ -104,7 +104,8 @@ const SubjectNumber = /* @__PURE__ */ Type.Union([
 /**
  * Its key as the line names it, worked out by the server: one that exists by its key now, in whichever project it is in now (an
  * item moved since is named by its new key, not by the line's project's key and its new number); a deleted one by the number it
- * had in the line's project when the line was written, with that project's key. `null` when it has no number.
+ * had in the line's project when the line was written, with that project's key. `null` when it has no number. Always sent by
+ * the server; optional so an older server's line still reads, its key then put together from the line's project and `number`.
  */
 const SubjectKey = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ Type.String(),
@@ -122,14 +123,14 @@ export const ProjectEventSubject = /* @__PURE__ */ Type.Union([
     id: Uuid,
     deleted: /* @__PURE__ */ Type.Literal(false),
     number: SubjectNumber,
-    key: SubjectKey,
+    key: /* @__PURE__ */ Type.Optional(SubjectKey),
     title: /* @__PURE__ */ Type.String(),
   }),
   /* @__PURE__ */ Type.Object({
     id: Uuid,
     deleted: /* @__PURE__ */ Type.Literal(true),
     number: SubjectNumber,
-    key: SubjectKey,
+    key: /* @__PURE__ */ Type.Optional(SubjectKey),
     title: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
   }),
 ]);

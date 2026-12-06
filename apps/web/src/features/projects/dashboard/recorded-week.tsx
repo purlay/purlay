@@ -4,7 +4,7 @@
  * lists every line with chips by kind. The card, the sheet and the weekly review draw the same rows from one read.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, type ProjectEventSubject, type User } from '@purlay/types';
+import { addDays, itemKeyOf, type ProjectEventSubject, type User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { shortDay } from '../health-words';
@@ -108,18 +108,26 @@ const said = (words: string): Phrase => [{ said: words }];
 
 /**
  * The item or stage a line names: its key and title (`keyed`) or its title alone. The key is the server's, never put together
- * here from the line's project: an item moved since is in another project, under another number (G9.6 E1). A deleted one is
- * marked so and named by its key alone, as the line keeps no title (D-375, projects/0022); `null` for a deleted one whose number
- * the line does not keep either (written before it kept names), which is said as a deleted item.
+ * here from the line's project while the server sends one: an item moved since is in another project, under another number
+ * (G9.6 E1); an older server's line, with none, is named from the line's project as before. A deleted one is marked so and
+ * named by its key alone, as the line keeps no title (D-375, projects/0022); `null` for a deleted one whose number the line
+ * does not keep either (written before it kept names), which is said as a deleted item.
  */
 const subjectWords = (
   t: Translate,
+  projectKey: string,
   subject: ProjectEventSubject,
   keyed: boolean,
 ): Phrase | null => {
   const deleted = ` ${t('projects.dashboard.ev.deleted')}`;
-  if (subject.title === null) return subject.key === null ? null : [...said(subject.key), deleted];
-  const name = keyed && subject.key !== null ? `${subject.key} ${subject.title}` : subject.title;
+  const key =
+    subject.key !== undefined
+      ? subject.key
+      : subject.number === null
+        ? null
+        : itemKeyOf(projectKey, subject.number);
+  if (subject.title === null) return key === null ? null : [...said(key), deleted];
+  const name = keyed && key !== null ? `${key} ${subject.title}` : subject.title;
   return subject.deleted ? [...said(name), deleted] : said(name);
 };
 
@@ -129,10 +137,12 @@ const subjectWords = (
  * project's own date.
  */
 const subjectOfMove = (t: Translate, change: Change, unnamed: string): Phrase => {
-  const { event } = change;
+  const { event, project } = change;
   if (event.subject === null) return [];
-  if (event.kind === 'stage_due_moved') return subjectWords(t, event.subject, false) ?? [];
-  if (event.kind === 'item_due_moved') return subjectWords(t, event.subject, true) ?? [unnamed];
+  if (event.kind === 'stage_due_moved')
+    return subjectWords(t, project.key, event.subject, false) ?? [];
+  if (event.kind === 'item_due_moved')
+    return subjectWords(t, project.key, event.subject, true) ?? [unnamed];
   return [];
 };
 
@@ -147,10 +157,10 @@ const causeOf = (
   nameOf: (userId: string | null) => string,
   dateWord: (day: string) => string,
 ): Phrase => {
-  const { event } = change;
+  const { event, project } = change;
   const subject = event.subject;
-  const item = subject === null ? null : subjectWords(t, subject, true);
-  const stage = subject === null ? null : subjectWords(t, subject, false);
+  const item = subject === null ? null : subjectWords(t, project.key, subject, true);
+  const stage = subject === null ? null : subjectWords(t, project.key, subject, false);
   if (change.group === 'fin')
     return [
       change.lateDays === null || event.toDate === null

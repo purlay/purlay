@@ -146,7 +146,7 @@ export const useViewBar = ({
 }: ViewBarInputs): ViewBarModel => {
   const { t } = useI18n();
   const { user } = useSession();
-  const { show, whenGone } = useWorkToast();
+  const { show, dismiss, whenGone } = useWorkToast();
   const copy = useWorkCopier();
   const describe = useDescribeWorkFailure();
   const query = useProjectViews(projectId, !noProject);
@@ -276,9 +276,15 @@ export const useViewBar = ({
     [onLeave, currentId, navigate, hrefOf],
   );
 
+  // Failures already said: a delete's refusal reaches both its toast's end and the write it held up, and is said once.
+  const saidFailures = useRef(new WeakSet<object>());
   /** Says a failed write; `into` is the part a write that adds a view adds it to, whose limit a full part names. */
   const failed = useCallback(
     (failure: unknown, into?: SavedViewVisibility): void => {
+      if (typeof failure === 'object' && failure !== null) {
+        if (saidFailures.current.has(failure)) return;
+        saidFailures.current.add(failure);
+      }
       const code = codeOf(failure);
       const message =
         code === 'SAVED_VIEWS_LIMIT' && into === 'shared'
@@ -502,13 +508,6 @@ export const useViewBar = ({
   const remove = useCallback(
     (view: BarView): void => {
       if (view.id === currentId) navigate(addressWith(pathname, '', {}), { replace: true });
-      const held = writes.removeLater(view.id);
-      const leaving = (): void => {
-        window.removeEventListener('pagehide', leaving);
-        // The page is going: nothing is left to say a refusal on, and the view, still on the server, is there on the way back.
-        held.send(true).catch(() => undefined);
-      };
-      window.addEventListener('pagehide', leaving);
       const toast = show({
         glyph: 'trash',
         message: t('projects.views.deleted', { name: view.name }),
@@ -518,6 +517,16 @@ export const useViewBar = ({
           held.undo();
         },
       });
+      // Another write of the project sends the delete first: its Undo is then over, and so is its toast.
+      const held = writes.removeLater(view.id, () => {
+        dismiss(toast);
+      });
+      const leaving = (): void => {
+        window.removeEventListener('pagehide', leaving);
+        // The page is going: nothing is left to say a refusal on, and the view, still on the server, is there on the way back.
+        held.send(true).catch(() => undefined);
+      };
+      window.addEventListener('pagehide', leaving);
       whenGone(toast, () => {
         window.removeEventListener('pagehide', leaving);
         held.send().catch((failure: unknown) => {
@@ -525,7 +534,7 @@ export const useViewBar = ({
         });
       });
     },
-    [writes, failed, currentId, navigate, pathname, show, whenGone, t],
+    [writes, failed, currentId, navigate, pathname, show, dismiss, whenGone, t],
   );
 
   const tabs = useMemo(

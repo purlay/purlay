@@ -42,7 +42,12 @@ shared views in the lead's manual order. This records how the API holds that (G1
   `DELETE` while its Undo is offered, sending it when the toast goes or as the page is left (`keepalive`); an Undo then finds the
   view on the server as it was. A make under the same id could not: it named the undoer as the maker, put the view last, and
   could not bring back the defaults the delete had cleared by its keys, nor set the project's again for a member who does not
-  steer the project. Meanwhile others still see the view for the toast's few seconds. The list carries a weak `ETag` of its own content, per caller, as the snapshot's does.
+  steer the project. Any other write of the project's views sends the held `DELETE` first and waits on its answer, ending the
+  Undo, so the server never holds a view the bar has hidden: an order names every view of its part and a deleted view's name
+  and place in a limit are free; a refused `DELETE` fails that write unsent and brings the view back. Signing out, erasing the account or signing in by a
+  link on the page sends it first too, under the person who deleted it, waiting at most three seconds and saying a failure to
+  nobody; one still unanswered then is no longer waited on, and nothing is sent after, so none goes under the next person. Meanwhile others still
+  see the view for the toast's time, about twelve seconds. The list carries a weak `ETag` of its own content, per caller, as the snapshot's does.
 - **The write rule (D-371) holds**: a guest changes nothing of the views, their own default included, and nothing of an archived
   project's views changes (`409 PROJECT_ARCHIVED`); both are refused before the body is read. A guest and an archived
   project's readers still read the views.

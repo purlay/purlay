@@ -13,6 +13,7 @@ import {
   type UpdateSavedViewRequest,
 } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { settleHeldWrites } from '../../../data/held-writes';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
@@ -434,6 +435,37 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a delete waiting on its Undo is sent as the person signs out, before it, and never again (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting();
+    await act(async () => {
+      await settleHeldWrites(world.view.world.client);
+    });
+    expect(deleted).toEqual([{ id: MINE.id, keepalive: false }]);
+    // Its Undo is over: the toast is gone, and its end sends nothing more.
+    expect(world.view.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await clearToasts();
+    await leave(world);
+    expect(deleted).toHaveLength(1);
+  });
+
+  test('a delete refused as the person signs out is said to nobody; the view comes back for a sign-out refused too (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting(true);
+    await act(async () => {
+      await settleHeldWrites(world.view.world.client);
+    });
+    await settle();
+    expect(deleted).toHaveLength(1);
+    // Offline, the sign-out fails too and the person stays: the bar shows the view the server still holds.
+    expect(tabsOf(world)).toContain('Benim işlerim');
+    expect(
+      [...document.querySelectorAll('[aria-live="polite"] > div')]
+        .map((each) => each.textContent)
+        .join(' '),
+    ).not.toContain('went wrong');
+    await leave(world);
+    expect(deleted).toHaveLength(1);
+  });
+
   test('a delete the server refuses when it is sent brings the view back and says so (G9.6 V2)', async () => {
     const { world, deleted } = await deleting(true);
     await clearToasts();
@@ -444,6 +476,217 @@ describe('the views bar (G1.V)', () => {
         .map((each) => each.textContent)
         .join(' '),
     ).not.toBe('');
+    await leave(world);
+  });
+
+  /**
+   * A world whose server holds the views as the real one does: a delete takes one away, an order must name each view of its
+   * part, and a name is free only among the views it holds. Every request is recorded in the order it arrives.
+   */
+  const holding = async ({
+    deleteAnswer = (): Promise<void> => Promise.resolve(),
+  }: { readonly deleteAnswer?: () => Promise<void> } = {}): Promise<{
+    readonly world: World;
+    readonly asked: string[];
+  }> => {
+    const asked: string[] = [];
+    const second = view(4, { name: 'Second' });
+    const third = view(5, { name: 'Third' });
+    let views: SavedViewReceived[] = [DUE_SOON, MINE, second, third];
+    let mine: ProjectViewsReceived['defaults']['mine'] = null;
+    const held = (): ProjectViewsReceived => answer(views, { project: null, mine });
+    const world = await open({
+      path: `?view=${MINE.id}`,
+      over: {
+        projectViews: () => Promise.resolve(held()),
+        deleteSavedView: async (_w, _p, viewId) => {
+          asked.push(`delete ${viewId}`);
+          await deleteAnswer();
+          views = views.filter((each) => each.id !== viewId);
+          asked.push(`deleted ${viewId}`);
+        },
+        reorderSavedViews: (_w, _p, input) => {
+          asked.push(`order ${input.ids.join(',')}`);
+          const part = views.filter((each) => each.visibility === input.visibility);
+          const same =
+            part.length === input.ids.length && part.every((each) => input.ids.includes(each.id));
+          if (!same) return Promise.reject(new ApiError(409, 'SAVED_VIEW_CHANGED', 'no'));
+          const rank = (each: SavedViewReceived): number => input.ids.indexOf(each.id);
+          const ordered = [...part].sort((a, b) => rank(a) - rank(b));
+          views = [...views.filter((each) => each.visibility !== input.visibility), ...ordered];
+          return Promise.resolve(held());
+        },
+        putViewDefault: (_w, _p, input) => {
+          const chosen = 'viewId' in input ? input.viewId : null;
+          asked.push(`default ${chosen ?? ''}`);
+          mine = chosen === null ? null : { viewId: chosen };
+          return Promise.resolve(held());
+        },
+        shareSavedView: (_w, _p, viewId, shared) => {
+          asked.push(`share ${viewId}`);
+          views = views.map((each) =>
+            each.id === viewId ? { ...each, visibility: shared ? 'shared' : 'personal' } : each,
+          );
+          return Promise.resolve(held());
+        },
+        createSavedView: (_w, _p, input: CreateSavedViewRequest) => {
+          asked.push(`create ${input.name}`);
+          if (views.some((each) => each.name === input.name))
+            return Promise.reject(new ApiError(409, 'SAVED_VIEW_NAME_TAKEN', 'no'));
+          const made = view(9, { id: input.id, name: input.name });
+          views = [...views, made];
+          return Promise.resolve(made);
+        },
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitem', { name: 'Delete view' }));
+    await settle();
+    return { world, asked };
+  };
+  /** Opens a view's tab, whose options are on it while it is the current one, then its options. */
+  const optionsOf = async (world: World, name: string): Promise<void> => {
+    await person().click(within(barOf(world)).getByRole('link', { name }));
+    await settle();
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: `${name}: view options` }),
+    );
+  };
+  const undoOffered = (world: World): boolean =>
+    world.view.queryByRole('button', { name: 'Undo' }) !== null;
+  const said = (): string =>
+    [...document.querySelectorAll('[aria-live="polite"] > div')]
+      .map((each) => each.textContent)
+      .join(' | ');
+
+  test('a view moved while a delete waits sends the delete first, then the order the server can take (G9.6 V2)', async () => {
+    const { world, asked } = await holding();
+    await optionsOf(world, 'Second');
+    await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
+    await settle();
+    expect(asked).toEqual([
+      `delete ${MINE.id}`,
+      `deleted ${MINE.id}`,
+      `order ${id(505)},${id(504)}`,
+    ]);
+    expect(tabsOf(world).slice(2)).toEqual(['Due soon, shared', 'Third', 'Second']);
+    // The delete is sent: its Undo is no longer offered, and nothing went wrong to say.
+    expect(undoOffered(world)).toBe(false);
+    expect(said()).not.toContain('changed');
+    await leave(world);
+    expect(asked.filter((each) => each.startsWith('delete '))).toHaveLength(1);
+  });
+
+  test('a default or a share set while a delete waits never brings the deleted view back (G9.6 V2)', async () => {
+    const { world, asked } = await holding();
+    await optionsOf(world, 'Second');
+    await person().click(world.view.getByRole('menuitemcheckbox', { name: 'Set as my default' }));
+    await settle();
+    expect(tabsOf(world)).not.toContain('Benim işlerim');
+    await optionsOf(world, 'Third');
+    await person().click(world.view.getByRole('menuitem', { name: 'Share with the project' }));
+    await settle();
+    expect(tabsOf(world)).not.toContain('Benim işlerim');
+    expect(asked).toEqual([
+      `delete ${MINE.id}`,
+      `deleted ${MINE.id}`,
+      `default ${id(504)}`,
+      `share ${id(505)}`,
+    ]);
+    await leave(world);
+  });
+
+  test('a view made under the name of one whose delete waits is made: the delete goes first (G9.6 V2)', async () => {
+    const { world, asked } = await holding();
+    await person().click(within(barOf(world)).getByRole('button', { name: 'Add view' }));
+    const form = await world.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByRole('textbox', { name: /Name/ }), 'Benim işlerim');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await settle();
+    expect(asked).toEqual([`delete ${MINE.id}`, `deleted ${MINE.id}`, 'create Benim işlerim']);
+    expect(within(form).queryByText('You already have a view with this name')).toBeNull();
+    expect(tabsOf(world)).toContain('Benim işlerim');
+    await leave(world);
+  });
+
+  test('a write waits on a delete already on its way, so the server holds what the bar shows (G9.6 V2)', async () => {
+    const answers: (() => void)[] = [];
+    const { world, asked } = await holding({
+      deleteAnswer: () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    });
+    // The toast goes: the delete is sent, and its answer is not in yet.
+    await clearToasts();
+    expect(asked).toEqual([`delete ${MINE.id}`]);
+    await optionsOf(world, 'Second');
+    await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
+    await settle();
+    expect(asked).toEqual([`delete ${MINE.id}`]);
+    act(() => {
+      answers[0]?.();
+    });
+    await settle();
+    expect(asked).toEqual([
+      `delete ${MINE.id}`,
+      `deleted ${MINE.id}`,
+      `order ${id(505)},${id(504)}`,
+    ]);
+    expect(said()).not.toContain('changed');
+    await leave(world);
+  });
+
+  test('an answer that comes back after another view was deleted keeps that view out of the bar (G9.6 V2)', async () => {
+    const second = view(4, { name: 'Second' });
+    const answers: ((held: ProjectViewsReceived) => void)[] = [];
+    const world = await open({
+      path: `?view=${second.id}`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE, second])),
+        putViewDefault: () =>
+          new Promise((resolve) => {
+            answers.push(resolve);
+          }),
+        deleteSavedView: () => Promise.resolve(),
+      },
+    });
+    await person().click(
+      within(barOf(world)).getByRole('button', { name: 'Second: view options' }),
+    );
+    await person().click(world.view.getByRole('menuitemcheckbox', { name: 'Set as my default' }));
+    await settle();
+    // The default is on its way; meanwhile another view is deleted, its delete held for its Undo.
+    await optionsOf(world, 'Benim işlerim');
+    await person().click(world.view.getByRole('menuitem', { name: 'Delete view' }));
+    await settle();
+    // The server answers the default from before the delete: the deleted view is still in its list.
+    act(() => {
+      answers[0]?.(answer([MINE, second], { project: null, mine: { viewId: second.id } }));
+    });
+    await settle();
+    expect(tabsOf(world).slice(2)).toEqual(['Second']);
+    await leave(world);
+  });
+
+  test('a write held up by a delete the server refuses is not sent; the view comes back, said once (G9.6 V2)', async () => {
+    const { world, asked } = await holding({
+      deleteAnswer: () => Promise.reject(new ApiError(500, 'INTERNAL', 'no')),
+    });
+    await optionsOf(world, 'Second');
+    await person().click(world.view.getByRole('menuitem', { name: 'Move right' }));
+    await settle();
+    expect(asked).toEqual([`delete ${MINE.id}`]);
+    expect(tabsOf(world)).toContain('Benim işlerim');
+    // The refusal is said once, though it reached both the toast's end and the move it held up; the Undo toast sinks away.
+    expect(
+      said()
+        .split(' | ')
+        .filter((each) => each.includes('went wrong')),
+    ).toHaveLength(1);
+    expect(undoOffered(world)).toBe(false);
     await leave(world);
   });
 

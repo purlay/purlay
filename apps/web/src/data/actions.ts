@@ -40,6 +40,7 @@ import {
 import { forgetPersonalData, type ClientStorage } from './browser-storage';
 import { keys } from './keys';
 import { advanceAccessRevision } from './access-revision';
+import { settleHeldWrites } from './held-writes';
 import type { Clock } from '../lib/clock';
 import { systemClock } from '../system-clock';
 
@@ -287,6 +288,8 @@ export const createActions = (
       return membership;
     },
     signOut: async (scope = 'here'): Promise<void> => {
+      // A write held for an Undo goes now, under the person who made it, never under the next one.
+      await settleHeldWrites(client);
       await (scope === 'everywhere' ? api.signOutEverywhere() : api.signOut());
       // Nothing cached belongs to the next person to sign in on this page — nor does anything
       // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so
@@ -296,12 +299,14 @@ export const createActions = (
       forgetPersonalData(storage);
     },
     eraseAccount: async (confirm): Promise<void> => {
+      await settleHeldWrites(client);
       await api.eraseAccount(confirm);
       client.clear();
       advanceAccessRevision(client);
       forgetPersonalData(storage);
     },
     signInByLink: async (token, invitation): Promise<void> => {
+      await settleHeldWrites(client);
       await api.consumeEmailSignIn(token, invitation);
       // The person may not be who was signed in on this page a moment ago: what is cached and what
       // was kept are theirs, for the same reasons as on sign-out.

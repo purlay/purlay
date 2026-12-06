@@ -102,7 +102,7 @@ const ProjectsNavSource: NavSource = ({ open, onData }) => {
       client.query(projectQuery(api, workspace.id, id)).catch(() => undefined);
       client.query(projectSnapshotQuery(api, workspace.id, id)).catch(() => undefined);
       // Its views too: a project opened with no view asked for waits on them for its default.
-      client.query(projectViewsQuery(api, workspace.id, id)).catch(() => undefined);
+      client.query(projectViewsQuery(client, api, workspace.id, id)).catch(() => undefined);
     },
     [client, api, workspace.id],
   );

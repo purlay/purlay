@@ -52,6 +52,26 @@ export const useCopyItemLink = (projectId: string): ((itemId: string) => void) =
 
 const NO_PLACES: readonly Place[] = [];
 
+/** The attribute that marks the button of an item's menu on its row or card (`openItemMenu` finds it). */
+export const ITEM_MENU_TRIGGER = { 'data-item-menu': '' } as const;
+
+/** The key that opens a context menu from the keyboard: the menu key, or Shift+F10. */
+export const isMenuKey = (event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean =>
+  event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
+
+/**
+ * Opens the menu of the row or card the focus is on, as its button does on Enter: the button is out of the Tab order (the row
+ * or the card is the stop), so the keyboard asks the menu from the row. False where it has no menu (a reader's).
+ */
+export const openItemMenu = (holder: HTMLElement): boolean => {
+  const trigger = holder.querySelector<HTMLElement>('[data-item-menu]');
+  if (trigger === null) return false;
+  trigger.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+  );
+  return true;
+};
+
 /** Runs what an entry opens once the menu has gone (`ItemMenu`); outside an item menu, at once. */
 const AfterClose = createContext<(open: () => void) => void>((open) => {
   open();

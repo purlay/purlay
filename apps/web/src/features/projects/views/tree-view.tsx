@@ -27,7 +27,7 @@ import { useReducedMotion } from '../../../ui/reduced-motion';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { itemKeyFrom, pressOf } from '../keys';
 import { useStatusMove } from '../status-moves';
-import { useCopyItemLink } from '../parts/item-menu';
+import { isMenuKey, openItemMenu, useCopyItemLink } from '../parts/item-menu';
 import { useWorkToast, requestDetail } from '../parts/work-toast';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
@@ -1166,6 +1166,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
                   if (event.key === 'Enter') {
                     event.preventDefault();
                     actions.open(item.id);
+                  } else if (isMenuKey(event) && openItemMenu(event.currentTarget)) {
+                    event.preventDefault();
                   } else if (event.key === ' ' && work.rights.edit) {
                     event.preventDefault();
                     choose(item.id, event.shiftKey);

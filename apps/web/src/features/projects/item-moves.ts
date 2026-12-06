@@ -30,6 +30,20 @@ export const screenParentChange =
     });
   };
 
+/**
+ * A row or card moved by its menu is drawn anew where it went, and the focus the menu held went with the old one: once it is
+ * drawn there (two frames), the focus goes to it, so the keys carry on from it. A focus somewhere else is the person's own, and
+ * stays.
+ */
+const followWithFocus = (actions: WorkActions, itemId: string): void => {
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active === null || active === document.body) actions.focusItem.current?.(itemId);
+    });
+  });
+};
+
 export const useMoveUnder = (
   work: ProjectWork,
   actions: WorkActions,
@@ -49,6 +63,7 @@ export const useMoveUnder = (
     const before = siblingBefore(itemsNow(), item);
     change(item, { parentId: to }, { parentId: to }, () => {
       actions.revealItem?.current?.(item.id);
+      followWithFocus(actions, item.id);
       show({
         glyph: 'check',
         message:

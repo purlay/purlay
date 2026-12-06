@@ -240,4 +240,20 @@ describe('one item menu', () => {
     expect(world.deleted).toEqual([id(6)]);
     await leave(world);
   });
+
+  test('the menu key opens a focused row’s menu, and Shift+F10 a focused card’s: the button is out of the Tab order', async () => {
+    const world = await open();
+    rowOf(world, 'Kira sözleşmesi').focus();
+    await person().keyboard('{ContextMenu}');
+    expect(await entries(world)).toContain('Move to stage…');
+    await person().keyboard('{Escape}');
+    await leave(world);
+
+    const board = await open({ path: '?view=board' });
+    const card = board.view.getByRole('listitem', { name: /Kira sözleşmesi/ });
+    card.focus();
+    await person().keyboard('{Shift>}{F10}{/Shift}');
+    expect(await board.view.findByRole('menu', { name: /^More for / })).toBeTruthy();
+    await leave(board);
+  });
 });

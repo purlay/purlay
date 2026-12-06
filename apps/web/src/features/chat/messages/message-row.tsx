@@ -48,6 +48,7 @@ import { ReminderMark } from '../reminders/reminder-menu';
 import { useActiveRow } from './active-row';
 import { MessageActions } from './message-actions';
 import { useRowStops } from './row-stops';
+import { useFeedSettle } from '../channel/feed-motion';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 
 export interface MessageRowProps {
@@ -147,6 +148,8 @@ const MessageRowView = ({
   // is in it (`row-stops.ts`, D-168).
   const self = useRef<HTMLElement>(null);
   useRowStops(self);
+  // An edit that arrives while the feed is live settles the words in place.
+  useFeedSettle(self, message.editedAt ?? '', '[data-body]');
 
   const own = isMine(message, meId);
 

@@ -15,7 +15,7 @@
  * keyboard model of one (arrows, Escape back to the trigger) — each named in words, the name
  * of the one reached written under the row, and one already yours marked as chosen.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   REACTIONS_PER_PERSON_MAX,
@@ -35,6 +35,7 @@ import { useToast } from '../../../ui/toast';
 import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
 import { useWorkspaceIfAny } from '../../shell/workspace';
+import { useFeedSettle } from '../channel/feed-motion';
 
 /** The emoji offered, and the words that name each one. */
 export const QUICK_REACTIONS = [
@@ -126,9 +127,13 @@ const Chip = ({
   readonly arrival: ArrivalProps;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
+  const self = useRef<HTMLButtonElement>(null);
+  // A count that changes while the feed is live settles the chip (`feed-motion.ts`); a new emoji arrives instead.
+  useFeedSettle(self, String(reaction.userIds.length));
   return (
     <Tooltip content={who}>
       <button
+        ref={self}
         type="button"
         {...arrival}
         aria-pressed={mine}

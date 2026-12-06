@@ -14,6 +14,7 @@ import { ThreadedMessageRow } from '../threads/threaded-row';
 import { useEditing } from '../messages/editing';
 import { handleRowKeys } from '../messages/row-keys';
 import type { FeedItem } from './feed-model';
+import { FeedLiveProvider } from './feed-motion';
 
 /**
  * The channel's composer, wherever the screen put it: the text box in this region that is for
@@ -47,6 +48,8 @@ interface FeedListProps {
   readonly onRetry: (id: string) => void;
   readonly onDiscard: (id: string) => void;
   readonly onFocusRow: (id: string) => void;
+  /** Whether a change a row shows may move now (`feed-motion.ts`): a reaction's count, an edit. */
+  readonly live: () => boolean;
 }
 
 /**
@@ -68,6 +71,7 @@ export const FeedList = ({
   onRetry,
   onDiscard,
   onFocusRow,
+  live,
 }: FeedListProps): React.JSX.Element => {
   const { t } = useI18n();
   const threads = useThreads();
@@ -95,60 +99,64 @@ export const FeedList = ({
   };
 
   return (
-    /* A feed is an ordered stream of articles, and a screen reader needs to know it is one. */
-    <div
-      ref={content}
-      role="feed"
-      className="w-full px-6 max-narrow:px-4"
-      aria-label={ariaLabel}
-      aria-busy={busy}
-      onKeyDown={onKeyDown}
-      onFocusCapture={onFocus}
-    >
-      {items.map((item) => {
-        if (item.kind === 'day') {
+    <FeedLiveProvider value={live}>
+      {/* A feed is an ordered stream of articles, and a screen reader needs to know it is one. */}
+      <div
+        ref={content}
+        role="feed"
+        className="w-full px-6 max-narrow:px-4"
+        aria-label={ariaLabel}
+        aria-busy={busy}
+        onKeyDown={onKeyDown}
+        onFocusCapture={onFocus}
+      >
+        {items.map((item) => {
+          if (item.kind === 'day') {
+            return (
+              <div
+                key={item.key}
+                data-feed-key={item.key}
+                aria-hidden="true"
+                // pb-3: the row after it brings its own pt-3, so the rule sits midway between the two messages.
+                className="flex items-center pt-6 pb-3 text-caption font-medium text-ink-muted"
+              >
+                <span className="flex-1 border-t-hairline border-border-subtle" />
+                <span className="shrink-0 px-3">{item.label}</span>
+                <span className="flex-1 border-t-hairline border-border-subtle" />
+              </div>
+            );
+          }
+          if (item.kind === 'marker') {
+            return (
+              <div
+                key={item.key}
+                data-feed-key={item.key}
+                data-feed-marker=""
+                className="flex items-center gap-3 py-3 text-caption font-semibold text-danger-text"
+              >
+                <span className="flex-1 border-t-hairline border-danger" />
+                <span className="shrink-0">{t('message.newMarker')}</span>
+              </div>
+            );
+          }
           return (
-            <div
+            <ThreadedMessageRow
               key={item.key}
-              aria-hidden="true"
-              // pb-3: the row after it brings its own pt-3, so the rule sits midway between the two messages.
-              className="flex items-center pt-6 pb-3 text-caption font-medium text-ink-muted"
-            >
-              <span className="flex-1 border-t-hairline border-border-subtle" />
-              <span className="shrink-0 px-3">{item.label}</span>
-              <span className="flex-1 border-t-hairline border-border-subtle" />
-            </div>
+              message={item.message}
+              delivery={item.delivery}
+              failure={item.failure}
+              grouped={item.grouped}
+              meId={meId}
+              nowMinute={rowStamp(item.message.createdAt, nowMinute)}
+              members={members}
+              tabIndex={item.key === tabbable ? 0 : -1}
+              landed={item.key === landed}
+              onRetry={onRetry}
+              onDiscard={onDiscard}
+            />
           );
-        }
-        if (item.kind === 'marker') {
-          return (
-            <div
-              key={item.key}
-              data-feed-marker=""
-              className="flex items-center gap-3 py-3 text-caption font-semibold text-danger-text"
-            >
-              <span className="flex-1 border-t-hairline border-danger" />
-              <span className="shrink-0">{t('message.newMarker')}</span>
-            </div>
-          );
-        }
-        return (
-          <ThreadedMessageRow
-            key={item.key}
-            message={item.message}
-            delivery={item.delivery}
-            failure={item.failure}
-            grouped={item.grouped}
-            meId={meId}
-            nowMinute={rowStamp(item.message.createdAt, nowMinute)}
-            members={members}
-            tabIndex={item.key === tabbable ? 0 : -1}
-            landed={item.key === landed}
-            onRetry={onRetry}
-            onDiscard={onDiscard}
-          />
-        );
-      })}
-    </div>
+        })}
+      </div>
+    </FeedLiveProvider>
   );
 };

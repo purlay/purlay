@@ -1,6 +1,6 @@
 /**
  * The workspace menu: which workspace this is, a way to another or to a new one, marking every channel
- * in it read (`Shift+Esc`, D-238), and — for an owner or an admin — inviting people and the workspace's
+ * in it read where chat runs (`Shift+Esc`, D-238), and — for an owner or an admin — inviting people and the workspace's
  * settings (D-110, D-124, D-146). Everything else an owner or an admin does is a page of Settings,
  * where it has room; the menu keeps the one thing done from inside a conversation, inviting somebody,
  * as a quick dialog. One door opens it: the workspace's
@@ -17,7 +17,6 @@ import { useDeferred } from '../../../app/deferred-door';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
-import { Icon } from '../../../components/icon';
 import { Avatar, initialsOf } from '../../../ui/avatar';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
@@ -31,7 +30,7 @@ import {
 } from '../../../ui/menu';
 import { useMembers } from '../../../data/queries';
 import { useCopier } from '../../content/content-ports';
-import { useSession } from '../../session/session';
+import { useRuns, useSession } from '../../session/session';
 import { LazyCreateWorkspace } from '../../shell/create-workspace-load';
 import { useMarkAllRead } from '../../shell/read-all';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
@@ -44,7 +43,6 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
  */
 const MARK_SIZES = {
   sm: 'size-avatar-sm rounded-md text-caption',
-  band: 'size-6 rounded-md text-caption',
   lg: 'size-avatar-lg rounded-lg text-label',
 } as const;
 
@@ -67,6 +65,20 @@ const WorkspaceMark = ({
   </span>
 );
 
+/** The design's 14px chevron beside the workspace's name. */
+const RailChevron = (): React.JSX.Element => (
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    focusable="false"
+    className="size-icon-compact fill-none stroke-current icon-stroke"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
 export const WorkspaceMenu = (): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -78,6 +90,7 @@ export const WorkspaceMenu = (): React.JSX.Element => {
   const [creating, setCreating] = useState(false);
   const copyText = useCopier();
   const markAllRead = useMarkAllRead();
+  const chat = useRuns('chat');
   const readAllKeys = useMemo(() => {
     const mac = isMacPlatform(navigator);
     const labels = keyLabels(mac);
@@ -109,17 +122,14 @@ export const WorkspaceMenu = (): React.JSX.Element => {
           // heads the menu it opens. Hover tints the fill and nothing else (D-188); open takes the selected tone.
           <button
             type="button"
-            className="group flex h-row min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left transition-colors duration-hover ease-standard hover:bg-nav-hover data-[state=open]:bg-nav-selected max-narrow:h-touch"
+            className="-ml-1-5 flex min-w-0 items-center gap-1-5 rounded-md px-1-5 py-1 text-left text-workspace text-nav-ink transition-colors duration-hover ease-standard hover:bg-nav-hover data-[state=open]:bg-nav-selected max-narrow:h-touch"
           >
-            {/* A picture of the workspace, as an avatar's initials are, its edge on the rows' glyph column. */}
-            <WorkspaceMark name={workspace.name} size="band" />
-            <span className="min-w-0 flex-1 truncate text-body font-semibold text-nav-ink">
-              {workspace.name}
-            </span>
+            {/* The approved design (2026-11-30): the name and a chevron; the workspace's mark heads the rail beside it. */}
+            <span className="min-w-0 truncate">{workspace.name}</span>
             {/* The name is what is seen, so it is first in what is heard; then what it does. */}
             <VisuallyHidden> {t('sidebar.switch')}</VisuallyHidden>
-            <span className="text-nav-ink-muted transition-colors duration-hover ease-standard group-hover:text-accent-text">
-              <Icon name="switch" />
+            <span className="shrink-0 text-nav-ink-muted">
+              <RailChevron />
             </span>
           </button>
         }
@@ -185,9 +195,12 @@ export const WorkspaceMenu = (): React.JSX.Element => {
         <MenuItem glyph="invite" onSelect={copyLink}>
           {t('sidebar.workspace.copyLink')}
         </MenuItem>
-        <MenuItem glyph="confirm" shortcut={readAllKeys} onSelect={markAllRead}>
-          {t('readAll.label')}
-        </MenuItem>
+        {/* The workspace's channels: offered where chat runs, as `Shift+Esc` is. */}
+        {chat && (
+          <MenuItem glyph="confirm" shortcut={readAllKeys} onSelect={markAllRead}>
+            {t('readAll.label')}
+          </MenuItem>
+        )}
         {mayInvite && (
           <>
             <MenuSeparator />

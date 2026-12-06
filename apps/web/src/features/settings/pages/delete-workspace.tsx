@@ -21,6 +21,7 @@ import { Link, useRoute } from '../../../router/router-provider';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
+import { useRuns } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { SettingsCard, SettingsRow } from '../page';
 
@@ -30,6 +31,8 @@ type Problem =
 
 export const DeleteWorkspaceCard = (): React.JSX.Element => {
   const { t } = useI18n();
+  // What is erased is said in chat's words only where chat runs; elsewhere it is everything in the workspace.
+  const chat = useRuns('chat');
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
@@ -81,7 +84,9 @@ export const DeleteWorkspaceCard = (): React.JSX.Element => {
     <SettingsCard title={t('settings.account.danger')} tone="danger">
       <SettingsRow
         label={t('deleteWorkspace.title', { workspace: workspace.name })}
-        description={t('deleteWorkspace.hint', { days: WORKSPACE_DELETION_GRACE_DAYS })}
+        description={t(chat ? 'deleteWorkspace.hint' : 'deleteWorkspace.hint.noChat', {
+          days: WORKSPACE_DELETION_GRACE_DAYS,
+        })}
       >
         <Button
           variant="dangerQuiet"
@@ -99,7 +104,9 @@ export const DeleteWorkspaceCard = (): React.JSX.Element => {
         open={open}
         onOpenChange={change}
         title={t('deleteWorkspace.title', { workspace: workspace.name })}
-        description={t('deleteWorkspace.body', { days: WORKSPACE_DELETION_GRACE_DAYS })}
+        description={t(chat ? 'deleteWorkspace.body' : 'deleteWorkspace.body.noChat', {
+          days: WORKSPACE_DELETION_GRACE_DAYS,
+        })}
         closeLabel={t('common.close')}
         footer={
           <>

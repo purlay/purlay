@@ -427,7 +427,7 @@ describe('where the server does not remind', () => {
   );
 
   const inWorkspaceWith = async (
-    modules: readonly ('chat' | 'issues')[],
+    modules: readonly ('chat' | 'projects')[],
   ): Promise<string | null> => {
     const session = aSession();
     const [membership] = session.memberships;
@@ -456,7 +456,7 @@ describe('where the server does not remind', () => {
 
   test('a workspace that runs chat can remind; one that does not, cannot, and nothing is drawn', async () => {
     expect(await inWorkspaceWith(['chat'])).toBe('available actions');
-    expect(await inWorkspaceWith(['issues'])).toBe('unavailable no actions');
+    expect(await inWorkspaceWith(['projects'])).toBe('unavailable no actions');
   });
 
   test('a row with no session or workspace to ask has no reminders, and does not fail', async () => {

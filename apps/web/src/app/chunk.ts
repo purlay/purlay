@@ -1,6 +1,6 @@
 /**
  * The door to a module's chunk (D-250): one request shared by everybody who asks, so a chunk is fetched once however many
- * screens want it. Chat's screens and issues' use it, each with an `import()` of its own.
+ * screens want it. Chat's screens and projects' use it, each with an `import()` of its own.
  */
 /**
  * One request for a chunk, shared by everybody who asks and forgotten when it fails, so the next ask tries again.

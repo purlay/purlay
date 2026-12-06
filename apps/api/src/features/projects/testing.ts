@@ -1,0 +1,167 @@
+/**
+ * What the tests that walk every module need of projects (`MODULES.md` §9): `seedLifecycle` writes a row of each table it owns
+ * into a workspace — a project with its type and status, two items in it with a comment and a link between them, a line of its
+ * recorded week, a shared view, and a template — so that erasure, purge and export
+ * are proven on something (`module-lifecycle.integration.test.ts` finds this file by its folder). The rows name nobody: what
+ * projects keeps of a person is seeded by that test's own probe. Test code: nothing in the product imports it.
+ */
+import { messageId as newId } from '@purlay/types';
+import type { ProjectsTx } from './schema';
+
+/** A fixed moment: the id of a row, and nothing else here reads the clock. */
+const SEEDED_AT = new Date('2026-01-01T00:00:00Z');
+
+export const seedLifecycle = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+): Promise<void> => {
+  const projectId = newId(SEEDED_AT);
+  const typeId = newId(SEEDED_AT);
+  const statusId = newId(SEEDED_AT);
+  const inWorkspace = { workspace_id: workspaceId };
+  await transaction
+    .insertInto('projects')
+    .values({
+      id: projectId,
+      ...inWorkspace,
+      name: 'seeded for the lifecycle',
+      key: 'SEED',
+      last_item_number: 2,
+    })
+    .execute();
+  await transaction
+    .insertInto('project_types')
+    .values({
+      id: typeId,
+      ...inWorkspace,
+      project_id: projectId,
+      name: 'Task',
+      position: 0,
+      glyph: 'task',
+    })
+    .execute();
+  await transaction
+    .insertInto('project_statuses')
+    .values({
+      id: statusId,
+      ...inWorkspace,
+      project_id: projectId,
+      name: 'To do',
+      position: 0,
+      category: 'open',
+    })
+    .execute();
+  const itemId = newId(SEEDED_AT);
+  await transaction
+    .insertInto('work_items')
+    .values({
+      id: itemId,
+      ...inWorkspace,
+      title: 'seeded for the lifecycle',
+      project_id: projectId,
+      number: 1,
+      rank: 'V',
+      type_id: typeId,
+      status_id: statusId,
+    })
+    .execute();
+  // A second item that the first blocks (plan G2), linked by nobody known.
+  const blockedId = newId(SEEDED_AT);
+  await transaction
+    .insertInto('work_items')
+    .values({
+      id: blockedId,
+      ...inWorkspace,
+      title: 'seeded for the lifecycle, blocked',
+      project_id: projectId,
+      number: 2,
+      rank: 'W',
+      type_id: typeId,
+      status_id: statusId,
+    })
+    .execute();
+  await transaction
+    .insertInto('work_item_links')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      kind: 'blocks',
+      source_id: itemId,
+      target_id: blockedId,
+    })
+    .execute();
+  // A comment of nobody's on it (D-366), and the follow of a member of the workspace, whoever is there: a follow is always
+  // somebody's, so it is the one row here that names a person.
+  await transaction
+    .insertInto('work_item_comments')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      item_id: itemId,
+      body: 'seeded for the lifecycle',
+    })
+    .execute();
+  const member = await transaction
+    .selectFrom('workspace_members')
+    .select('user_id')
+    .where('workspace_id', '=', workspaceId)
+    .orderBy('user_id')
+    .limit(1)
+    .executeTakeFirst();
+  if (member !== undefined) {
+    await transaction
+      .insertInto('work_item_followers')
+      .values({ ...inWorkspace, item_id: itemId, user_id: member.user_id })
+      .execute();
+    // Their default view on the project (D-377), a person's as a follow is.
+    await transaction
+      .insertInto('project_view_prefs')
+      .values({
+        ...inWorkspace,
+        project_id: projectId,
+        user_id: member.user_id,
+        default_kind: 'board',
+      })
+      .execute();
+  }
+  // A line of the project's recorded week (D-375), written by the date check, so it names nobody.
+  await transaction
+    .insertInto('project_events')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      project_id: projectId,
+      occurred_at: SEEDED_AT,
+      kind: 'health_changed',
+      from_health: 'on_track',
+      to_health: 'at_risk',
+      cause: 'item_overdue',
+      cause_ref: itemId,
+    })
+    .execute();
+  // A view shared with the project (D-377), made by nobody known, so it names nobody; a person's own views and defaults are
+  // seeded by that test's probe, as a follow is.
+  await transaction
+    .insertInto('project_saved_views')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      project_id: projectId,
+      visibility: 'shared',
+      name: 'seeded for the lifecycle',
+      name_key: 'seeded for the lifecycle',
+      kind: 'list',
+      definition: JSON.stringify({ v: 1 }),
+      position: 0,
+    })
+    .execute();
+  await transaction
+    .insertInto('project_templates')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      name: 'seeded for the lifecycle',
+      definition: JSON.stringify({ version: 1, types: [], statuses: [], items: [] }),
+    })
+    .execute();
+};

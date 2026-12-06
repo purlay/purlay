@@ -10,6 +10,7 @@
  * used. `formats.test.ts` fails if this module stops being imported.
  */
 import { FormatRegistry } from '@sinclair/typebox';
+import { isIsoDate } from './projects-health';
 
 /**
  * Shape only — and **lower-case only**. Every id this system makes is lower-case hex
@@ -91,6 +92,8 @@ const EMOJI =
 
 FormatRegistry.Set('uuid', (value) => UUID.test(value));
 FormatRegistry.Set('date-time', (value) => DATE_TIME.test(value));
+/** A calendar day, `YYYY-MM-DD`, that exists: a project's start and due dates, which no time zone moves (D-364). */
+FormatRegistry.Set('date', isIsoDate);
 /** A server-issued UTC cursor keeps database microseconds and rejects impossible calendar dates. */
 const CURSOR_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}(?:\d{3})?Z$/;
 const isCursorTime = (value: string): boolean => {
@@ -125,6 +128,7 @@ FormatRegistry.Set('emoji', (value) => EMOJI.test(value));
 export const REGISTERED_FORMATS = [
   'uuid',
   'date-time',
+  'date',
   'cursor-time',
   'email',
   'uri',

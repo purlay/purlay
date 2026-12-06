@@ -147,8 +147,24 @@ export const TABLE_OWNERS = {
   channel_group_channels: 'chat',
   channel_level_timers: 'chat',
 
-  // Issues: a workspace's issues (its own set, `migrations/issues/`).
-  issues: 'issues',
+  // Projects: a workspace's work items, every issue among them, and the projects they sit in with their types, statuses
+  // and the workspace's templates (its own set, `migrations/projects/`, D-364).
+  work_items: 'projects',
+  projects: 'projects',
+  project_types: 'projects',
+  project_statuses: 'projects',
+  project_templates: 'projects',
+  // An item's comments and its followers (D-366, `projects/0009`).
+  work_item_comments: 'projects',
+  work_item_followers: 'projects',
+  // What happened to a project, as it happened, and when recording began (D-375, `projects/0019`).
+  project_events: 'projects',
+  project_events_since: 'projects',
+  // Saved views, and each person's default view on a project (D-377, `projects/0023`).
+  project_saved_views: 'projects',
+  project_view_prefs: 'projects',
+  // Links between items, blocking or related (plan G2, `projects/0024`).
+  work_item_links: 'projects',
 } as const satisfies Readonly<Record<keyof DB, TableOwner>>;
 
 /** The tables one owner has, as a union of their names: what a module's handle is made of (`module-db.ts`). */

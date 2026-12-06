@@ -1,0 +1,419 @@
+/**
+ * The Updates section of the inbox (D-286) as a person meets it: a list of its own beside the conversations', offered only where
+ * a running module writes notices, with the rail's dot, reading that paints at once, a kind the page does not know said plainly,
+ * and the states every list has.
+ */
+import { describe, expect, test } from 'bun:test';
+import { within } from '@testing-library/react';
+import type { InboxEntry, InboxPage, MarkInboxReadRequest, MeResponse } from '@purlay/types';
+import { Outlet } from '../../app/outlet';
+import type { Api } from '../../data/api';
+import { expectNoAxeViolations } from '../../testing/axe';
+import { installDom } from '../../testing/dom';
+import { ALICE, IDS, aSession, aSignedInApi } from '../../testing/fixtures';
+import { renderApp } from '../../testing/render';
+import { settle } from '../../testing/channel-harness';
+import { person } from '../../testing/user';
+import { Toaster } from '../../ui/toast';
+
+installDom();
+
+const id = (n: number): string =>
+  `00000000-0000-4000-8000-${(0xe00 + n).toString(16).padStart(12, '0')}`;
+
+const entry = (n: number, over: Partial<InboxEntry> = {}): InboxEntry => ({
+  id: id(n),
+  module: 'projects',
+  kind: 'work_item_assigned',
+  actorId: ALICE.id,
+  subject: { type: 'work_item', id: id(100 + n) },
+  params: { title: 'Renew the domain' },
+  readAt: null,
+  createdAt: '2026-09-09T08:00:00.000Z',
+  ...over,
+});
+
+const page = (data: readonly InboxEntry[], unreadCount?: number): InboxPage => ({
+  data: [...data],
+  nextCursor: null,
+  unreadCount: unreadCount ?? data.filter((one) => one.readAt === null).length,
+});
+
+/** A server that runs projects beside chat, or chat alone. */
+const session = (modules: MeResponse['modules'] = ['chat', 'projects']): MeResponse => ({
+  ...aSession(),
+  modules,
+});
+
+const visit = async (
+  api: Partial<Api>,
+  path = `/w/acme/c/${IDS.api}`,
+  modules?: MeResponse['modules'],
+): ReturnType<typeof renderApp> => {
+  const view = await renderApp(
+    <>
+      <Outlet />
+      <Toaster dismissLabel="Close" />
+    </>,
+    { path, api: aSignedInApi({ me: () => Promise.resolve(session(modules)), ...api }) },
+  );
+  await settle();
+  return view;
+};
+
+type View = Awaited<ReturnType<typeof visit>>;
+
+/** The rail's Inbox: the link to the inbox's page (D-208, amended). */
+const inboxButton = (view: View): HTMLElement =>
+  within(view.getByRole('navigation', { name: 'Places' })).getByRole('link', { name: /Inbox/ });
+
+/** The inbox's page, from the rail, on its Updates category. */
+const openUpdates = async (view: View): Promise<HTMLElement> => {
+  await person().click(inboxButton(view));
+  await settle();
+  const page = view.getByRole('main');
+  await person().click(
+    within(within(page).getByRole('group', { name: 'Category' })).getByRole('button', {
+      name: 'Updates',
+    }),
+  );
+  await settle();
+  return page;
+};
+
+describe('the Updates section', () => {
+  test('is offered where a running module writes notices, and asked for nothing where none does', async () => {
+    let asked = 0;
+    const inbox = (): Promise<InboxPage> => {
+      asked += 1;
+      return Promise.resolve(page([]));
+    };
+    const alone = await visit({ inbox }, `/w/acme/c/${IDS.api}`, ['chat']);
+    await person().click(inboxButton(alone));
+    await settle();
+    const categories = within(await alone.findByRole('group', { name: 'Category' }));
+    // A count, not the element: a failed assertion on a node would print the whole page.
+    expect(categories.queryAllByRole('button', { name: 'Updates' }).length).toBe(0);
+    expect(asked).toBe(0);
+    alone.unmount();
+
+    const both = await visit({ inbox });
+    await person().click(inboxButton(both));
+    await settle();
+    expect(
+      within(both.getByRole('group', { name: 'Category' })).getByRole('button', {
+        name: 'Updates',
+      }),
+    ).toBeDefined();
+    both.unmount();
+  });
+
+  test('counts on the rail’s Inbox an update that waits, and not in Deep Work, which holds the badges back', async () => {
+    const waiting = await visit({ inbox: () => Promise.resolve(page([entry(1)])) });
+    expect(inboxButton(waiting).textContent.trim()).toBe('Inbox1');
+    waiting.unmount();
+
+    const none = await visit({ inbox: () => Promise.resolve(page([])) });
+    expect(inboxButton(none).textContent.trim()).toBe('Inbox');
+    none.unmount();
+
+    const quiet = {
+      ...session(),
+      memberships: session().memberships.map((m) => ({
+        ...m,
+        deepWorkUntil: '2026-09-09T13:00:00.000Z',
+      })),
+    };
+    const held = await visit({
+      me: () => Promise.resolve(quiet),
+      inbox: () => Promise.resolve(page([entry(1)])),
+    });
+    expect(inboxButton(held).textContent.trim()).toBe('Inbox');
+    held.unmount();
+  });
+
+  test('says an assignment in the person’s words, naming the item, and opening it reads it, opens that item and takes the count away', async () => {
+    const reads: MarkInboxReadRequest[] = [];
+    let read = false;
+    const view = await visit({
+      inbox: () =>
+        Promise.resolve(
+          page(read ? [entry(1, { readAt: '2026-09-09T08:01:00.000Z' })] : [entry(1)]),
+        ),
+      readInbox: (_workspace, input) => {
+        reads.push(input);
+        read = true;
+        return Promise.resolve();
+      },
+    });
+    expect(inboxButton(view).textContent.trim()).toBe('Inbox1');
+    const panel = await openUpdates(view);
+    const row = await within(panel).findByRole('button', {
+      name: /Alice assigned you “Renew the domain”/,
+    });
+    await expectNoAxeViolations(panel);
+
+    await person().click(row);
+    await settle();
+    expect(reads).toEqual([{ ids: [id(1)] }]);
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${id(101)}`);
+    expect(inboxButton(view).textContent.trim()).toBe('Inbox');
+    view.unmount();
+  });
+
+  test('a notice that carries no title is still said, by who did it, and still opens its item', async () => {
+    const view = await visit({
+      inbox: () => Promise.resolve(page([entry(1, { params: {} })])),
+      readInbox: () => Promise.resolve(),
+    });
+    const panel = await openUpdates(view);
+    const row = await within(panel).findByRole('button', { name: /Alice assigned an item to you/ });
+    await person().click(row);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${id(101)}`);
+    view.unmount();
+  });
+
+  test('Mark all read reads every update of the workspace, and is drawn only while one waits', async () => {
+    const reads: MarkInboxReadRequest[] = [];
+    const view = await visit({
+      inbox: () => Promise.resolve(page([entry(1), entry(2)])),
+      readInbox: (_workspace, input) => {
+        reads.push(input);
+        return Promise.resolve();
+      },
+    });
+    const panel = await openUpdates(view);
+    await person().click(await within(panel).findByRole('button', { name: 'Mark all read' }));
+    await settle();
+    expect(reads).toEqual([{ all: true }]);
+    view.unmount();
+
+    const quiet = await visit({
+      inbox: () => Promise.resolve(page([entry(1, { readAt: '2026-09-09T08:01:00.000Z' })])),
+    });
+    const calm = await openUpdates(quiet);
+    expect(within(calm).queryAllByRole('button', { name: 'Mark all read' }).length).toBe(0);
+    quiet.unmount();
+  });
+
+  test('a kind this page does not know is said plainly by its module, opens nothing, and is still read', async () => {
+    const reads: MarkInboxReadRequest[] = [];
+    const view = await visit({
+      inbox: () => Promise.resolve(page([entry(7, { module: 'wiki', kind: 'page_edited' })])),
+      readInbox: (_workspace, input) => {
+        reads.push(input);
+        return Promise.resolve();
+      },
+    });
+    const panel = await openUpdates(view);
+    const row = await within(panel).findByRole('button', { name: /wiki has an update for you/ });
+    await person().click(row);
+    await settle();
+    expect(reads).toEqual([{ ids: [id(7)] }]);
+    // Nothing to open: the person stays where they were, on the inbox's Updates.
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/inbox?category=updates');
+    view.unmount();
+  });
+
+  test('a person whose account is gone is still a sentence, and the list is the page’s too, a page at a time', async () => {
+    let before: string | undefined;
+    const view = await visit(
+      {
+        inbox: (_workspace, at = {}) => {
+          before = at.before;
+          return Promise.resolve(
+            at.before === undefined
+              ? { ...page([entry(1, { actorId: null })]), nextCursor: id(1) }
+              : page([entry(2)]),
+          );
+        },
+      },
+      '/w/acme/inbox?category=updates',
+    );
+    const onPage = await view.findByRole('button', { name: /assigned you “/ });
+    expect(onPage.textContent).toContain('Deleted user');
+    await person().click(view.getByRole('button', { name: 'Load more' }));
+    await settle();
+    expect(before).toBe(id(1));
+    expect(view.getAllByRole('button', { name: /assigned you “/ })).toHaveLength(2);
+    view.unmount();
+  });
+
+  test('is loading, failed and empty in words of its own, and a failed one tries again', async () => {
+    let calls = 0;
+    const view = await visit({
+      inbox: (_workspace, at = {}) => {
+        // The rail's dot asks for a page of one; the list is the one asking without `unreadOnly`.
+        if (at.unreadOnly === true) return Promise.resolve(page([]));
+        calls += 1;
+        return calls === 1 ? Promise.reject(new Error('down')) : Promise.resolve(page([]));
+      },
+    });
+    const panel = await openUpdates(view);
+    expect(await within(panel).findByText('Couldn’t load your inbox')).toBeDefined();
+    await person().click(await within(panel).findByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(await within(panel).findByText('No updates')).toBeDefined();
+    view.unmount();
+  });
+
+  test('a read the server refuses is said, and the list is read again from the server', async () => {
+    let asked = 0;
+    const view = await visit({
+      inbox: () => {
+        asked += 1;
+        return Promise.resolve(page([entry(1)]));
+      },
+      readInbox: () => Promise.reject(new Error('refused')),
+    });
+    const panel = await openUpdates(view);
+    const before = asked;
+    await person().click(await within(panel).findByRole('button', { name: /Alice assigned you/ }));
+    await settle();
+    expect(asked).toBeGreaterThan(before);
+    expect(view.getByText(/Not marked read\./)).toBeDefined();
+    view.unmount();
+  });
+});
+
+describe('Updates in the core (design §8.1)', () => {
+  const projectsOnly = (api: Partial<Api>): Partial<Api> => ({
+    projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 1, myOpenCount: 1 }),
+    workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+    readInbox: () => Promise.resolve(),
+    ...api,
+  });
+  const updatesPlace = (view: View): HTMLElement | null =>
+    within(view.getByRole('navigation', { name: 'Places' })).queryByRole('link', {
+      name: /^Updates/,
+    });
+
+  test('without chat, the rail’s Updates opens them beside projects’ sidebar, in the person’s words, and opens the item’s place', async () => {
+    const view = await visit(
+      projectsOnly({ inbox: () => Promise.resolve(page([entry(1)])) }),
+      '/w/acme/projects',
+      ['projects'],
+    );
+    const place = updatesPlace(view);
+    expect(place?.textContent).toContain('unread');
+    if (place === null) throw new Error('no Updates on the rail');
+    await person().click(place);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe('/w/acme/updates');
+    expect(await view.findByRole('heading', { level: 1, name: 'Updates' })).toBeDefined();
+    await settle();
+    const main = view.getByRole('main');
+    expect(view.getByRole('navigation', { name: 'Projects' })).toBeDefined();
+    const row = within(main).getByRole('button', { name: /assigned you “Renew the domain”/ });
+    await expectNoAxeViolations(main);
+    await person().click(row);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${id(101)}`);
+  });
+
+  test('in Turkish, the place and the sentence are the person’s language', async () => {
+    const view = await renderApp(
+      <>
+        <Outlet />
+        <Toaster dismissLabel="Kapat" />
+      </>,
+      {
+        path: '/w/acme/updates',
+        locale: 'tr',
+        api: aSignedInApi({
+          me: () => Promise.resolve(session(['projects'])),
+          ...projectsOnly({ inbox: () => Promise.resolve(page([entry(1)])) }),
+        }),
+      },
+    );
+    expect(await view.findByRole('heading', { level: 1, name: 'Güncellemeler' })).toBeDefined();
+    await settle();
+    expect(
+      view.getByRole('button', { name: /size bir iş atadı: “Renew the domain”/ }),
+    ).toBeDefined();
+  });
+
+  test('with chat, the rail has no second place for them, and the address is the same view', async () => {
+    const view = await visit(
+      projectsOnly({ inbox: () => Promise.resolve(page([entry(1)])) }),
+      '/w/acme/updates',
+    );
+    expect(updatesPlace(view)).toBeNull();
+    expect(await view.findByRole('heading', { level: 1, name: 'Updates' })).toBeDefined();
+    await settle();
+    expect(
+      within(view.getByRole('main')).getByRole('button', { name: /assigned you “Renew/ }),
+    ).toBeDefined();
+  });
+
+  test('where no running module writes them, there is no place and the address is not found', async () => {
+    const view = await visit({}, '/w/acme/updates', ['chat']);
+    expect(updatesPlace(view)).toBeNull();
+    expect(await view.findByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
+  });
+});
+
+describe('the inbox’s Mentions (G0 M5)', () => {
+  test('lists a project comment’s mention beside the conversations’, asked of the server by its kind, and opens the item', async () => {
+    const asked: (string | undefined)[] = [];
+    const view = await visit(
+      {
+        notifications: () => Promise.resolve({ data: [], nextCursor: null }),
+        inbox: (_workspace, at = {}) => {
+          asked.push(at.kinds);
+          return Promise.resolve(
+            page(at.kinds === undefined ? [] : [entry(1, { kind: 'work_item_mentioned' })]),
+          );
+        },
+        readInbox: () => Promise.resolve(),
+      },
+      '/w/acme/inbox?category=mentions',
+    );
+    expect(asked).toContain('work_item_mentioned');
+    const main = view.getByRole('main');
+    const row = within(main).getByRole('button', {
+      name: /Alice mentioned you on “Renew the domain”/,
+    });
+    expect(within(main).queryByText('No mentions')).toBeNull();
+    await person().click(row);
+    await settle();
+    expect(view.world.history.stack.at(-1)).toContain(`item=${id(101)}`);
+  });
+
+  test('says No mentions when neither the conversations nor the modules hold one', async () => {
+    const view = await visit(
+      {
+        notifications: () => Promise.resolve({ data: [], nextCursor: null }),
+        inbox: () => Promise.resolve(page([])),
+      },
+      '/w/acme/inbox?category=mentions',
+    );
+    expect(within(view.getByRole('main')).getByText('No mentions')).toBeDefined();
+  });
+});
+
+describe('a notice that says one of two things', () => {
+  test('a finish and a reopen are each said as what happened; an older server’s, without the state, as either', async () => {
+    const view = await visit({
+      inbox: () =>
+        Promise.resolve(
+          page([
+            entry(1, {
+              kind: 'work_item_status_changed',
+              params: { title: 'Davetiye', state: 'done' },
+            }),
+            entry(2, {
+              kind: 'work_item_status_changed',
+              params: { title: 'Kira', state: 'open' },
+            }),
+            entry(3, { kind: 'work_item_status_changed', params: { title: 'Afiş' } }),
+          ]),
+        ),
+    });
+    const main = await openUpdates(view);
+    expect(within(main).getByText('Alice finished “Davetiye”')).toBeDefined();
+    expect(within(main).getByText('Alice reopened “Kira”')).toBeDefined();
+    expect(within(main).getByText('Alice finished or reopened “Afiş”')).toBeDefined();
+  });
+});

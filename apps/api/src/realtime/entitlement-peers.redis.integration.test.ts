@@ -179,7 +179,7 @@ describe('integration: a hostile peer cannot freeze the cluster’s restrictions
     expect(await peersBehind(link)).toBe(0);
     // Does not throw: a restriction is writable.
     await requirePeersReady(() => peersBehind(link), { carried: [], mode: 'managed' }, [
-      { workspaceId: 'w', module: 'issues', state: 'off' },
+      { workspaceId: 'w', module: 'projects', state: 'off' },
     ]);
 
     // The next announcement and the next advertisement take the fields out, so nothing needs deleting by hand, and say so.

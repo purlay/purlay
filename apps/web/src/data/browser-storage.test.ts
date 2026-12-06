@@ -52,6 +52,11 @@ describe('forgetting a person', () => {
       'purlay.draft.c': '3',
       'purlay.lastChannel.w': 'c',
       'purlay.pending.u': '[]',
+      // A comment begun on a work item and not sent (r2 F4).
+      'purlay.comment.u1.i1': '{"text":"words","picked":[]}',
+      // A Weekly review's meeting note and discussed marks (G9.6 W1).
+      'purlay.projects.review.u1.w1.2026-11-29.notes': '{"p1":"Ayşe is behind"}',
+      'purlay.projects.review.u1.w1.2026-11-29.discussed': '["p1"]',
       // The next person to sign in here finds push off, not the last person's notices (D-126).
       [PUSH_OWNER_KEY]: 'u1',
       'purlay.theme': 'dark',

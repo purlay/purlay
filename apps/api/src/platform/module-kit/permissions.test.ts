@@ -8,7 +8,7 @@ import { CORE_PERMISSIONS, permissionTable } from './permissions';
 describe('the permission table', () => {
   const table = permissionTable([
     ...CORE_PERMISSIONS,
-    { name: 'issues.delete-any', minimumRole: 'admin' },
+    { name: 'projects.delete-any', minimumRole: 'admin' },
     { name: 'notes.publish', minimumRole: 'owner' },
     { name: 'notes.read', minimumRole: 'member' },
   ]);
@@ -16,7 +16,7 @@ describe('the permission table', () => {
   test('a role holds what its own rank reaches and nothing above', () => {
     const held = (name: string): string[] => USER_ROLES.filter((role) => table.holds(role, name));
     expect(held('notes.read')).toEqual(['member', 'admin', 'owner']);
-    expect(held('issues.delete-any')).toEqual(['admin', 'owner']);
+    expect(held('projects.delete-any')).toEqual(['admin', 'owner']);
     expect(held('notes.publish')).toEqual(['owner']);
   });
 

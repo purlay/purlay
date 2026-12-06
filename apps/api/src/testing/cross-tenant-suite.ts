@@ -289,12 +289,89 @@ const aTenant = async (
   });
   expect(bookmark.status).toBe(201);
   const { id: bookmarkId } = (await bookmark.json()) as { id: string };
-  // An issue of the workspace (D-254).
-  const issue = await call(db, 'POST', `/api/workspaces/${workspaceId}/issues`, cookie, {
+  // A work item of the workspace (D-254, D-364).
+  const item = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
     title: 'Crossing',
   });
-  expect(issue.status).toBe(201);
-  const { id: issueId } = (await issue.json()) as { id: string };
+  expect(item.status).toBe(201);
+  const { id: itemId } = (await item.json()) as { id: string };
+  // A comment of it, to change and delete (D-366).
+  const comment = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/work-items/${itemId}/comments`,
+    cookie,
+    { body: 'Crossing' },
+  );
+  expect(comment.status).toBe(201);
+  const { id: commentId } = (await comment.json()) as { id: string };
+  // A project of the workspace (D-364).
+  const project = await call(db, 'POST', `/api/workspaces/${workspaceId}/projects`, cookie, {
+    templateId: 'simple-list',
+    name: 'Crossing',
+  });
+  expect(project.status).toBe(201);
+  const {
+    id: projectId,
+    types: [projectType],
+    statuses: [projectToDo, projectDone],
+  } = (await project.json()) as {
+    id: string;
+    types: readonly { id: string }[];
+    statuses: readonly { id: string }[];
+  };
+  if (projectType === undefined || projectToDo === undefined || projectDone === undefined)
+    throw new Error('Simple list made no type or no statuses');
+  // An item in it, so the project's snapshot holds a row (D-366).
+  const placed = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
+    title: 'Crossing in a project',
+    projectId,
+  });
+  expect(placed.status).toBe(201);
+  const { id: placedItemId } = (await placed.json()) as { id: string };
+  // A link from the first item to a third (plan G2), to read and remove; a link to the placed one is the make's to try.
+  const linkedTo = await call(db, 'POST', `/api/workspaces/${workspaceId}/work-items`, cookie, {
+    title: 'Crossing linked',
+  });
+  expect(linkedTo.status).toBe(201);
+  const { id: linkedToId } = (await linkedTo.json()) as { id: string };
+  const madeLink = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/work-items/${itemId}/links`,
+    cookie,
+    { kind: 'blocks', otherId: linkedToId },
+  );
+  expect(madeLink.status).toBe(201);
+  const { id: linkId } = (await madeLink.json()) as { id: string };
+  // A view of it shared with the project (D-377), so its views' list holds a row and a view's crossings name a real one.
+  const view = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/projects/${projectId}/views`,
+    cookie,
+    {
+      id: messageId(NOW),
+      name: 'Crossing',
+      kind: 'board',
+      visibility: 'shared',
+      definition: { v: 1 },
+    },
+  );
+  expect(view.status).toBe(201);
+  const { id: viewId } = (await view.json()) as { id: string };
+  // A due date for it, then moved, so the project's recorded week holds a line (D-375): a first date is set, not moved, and
+  // writes none.
+  for (const dueOn of ['2026-12-30', '2026-12-31']) {
+    const due = await call(
+      db,
+      'PATCH',
+      `/api/workspaces/${workspaceId}/projects/${projectId}`,
+      cookie,
+      { dueOn },
+    );
+    expect(due.status).toBe(200);
+  }
   // What a module made by `module:new` keeps of the workspace: a row, so that its list is proved not to show another workspace's.
   for (const seedModule of (await moduleSeeders()).values()) await seedModule(db, workspaceId);
   // An incoming webhook to revoke (D-245).
@@ -357,10 +434,10 @@ const aTenant = async (
       id: messageId(new Date(NOW.getTime() + 8)),
       workspace_id: workspaceId,
       user_id: ownerId,
-      module: 'issues',
-      kind: 'issue_assigned',
-      subject_type: 'issue',
-      subject_id: issueId,
+      module: 'projects',
+      kind: 'work_item_assigned',
+      subject_type: 'work_item',
+      subject_id: itemId,
       params: JSON.stringify({ title: 'Crossing' }),
       created_at: NOW,
     })
@@ -417,7 +494,15 @@ const aTenant = async (
     versionId: version.id,
     incidentId,
     bookmarkId,
-    issueId,
+    itemId,
+    projectId,
+    projectTypeId: projectType.id,
+    projectToDoId: projectToDo.id,
+    projectDoneId: projectDone.id,
+    commentId,
+    viewId,
+    placedItemId,
+    linkId,
     webhookId,
     outgoingWebhookId,
     deliveryId,
@@ -440,7 +525,8 @@ const NEVER_EXISTED: Ids = {
   versionId: '00000000-0000-4000-8000-000000000000',
   incidentId: '00000000-0000-4000-8000-000000000000',
   bookmarkId: '00000000-0000-4000-8000-000000000000',
-  issueId: '00000000-0000-4000-8000-000000000000',
+  itemId: '00000000-0000-4000-8000-000000000000',
+  projectId: '00000000-0000-4000-8000-000000000000',
   webhookId: '00000000-0000-4000-8000-000000000000',
   outgoingWebhookId: '00000000-0000-4000-8000-000000000000',
   deliveryId: '00000000-0000-4000-8000-000000000000',
@@ -462,7 +548,8 @@ const NOT_A_UUID: Ids = {
   versionId: 'not-a-uuid',
   incidentId: 'not-a-uuid',
   bookmarkId: 'not-a-uuid',
-  issueId: 'not-a-uuid',
+  itemId: 'not-a-uuid',
+  projectId: 'not-a-uuid',
   webhookId: 'not-a-uuid',
   outgoingWebhookId: 'not-a-uuid',
   deliveryId: 'not-a-uuid',

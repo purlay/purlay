@@ -15,7 +15,7 @@ import { changeRole, removeMember } from '../workspaces/members';
 import { composition } from '../../composition';
 import { auditAccess } from '../../platform/module-kit/audit-access';
 import { CORE_PERMISSIONS, permissionTable } from '../../platform/module-kit/permissions';
-import { auditTrail as trailAs, recordAudit } from './audit';
+import { auditTrail as trailAs, recordAudit, recordAudits } from './audit';
 import { aSession } from '../../testing/signed-in';
 import { withinRequest } from '../../platform/logging';
 import { chatWorkspaceChannels } from '../../features/chat/channels/workspace-channels';
@@ -201,6 +201,38 @@ describe('integration: the rows a role is not shown', () => {
       expect((await actions(alice, {})).sort()).toEqual(['channel.created', 'member.role_changed']);
       expect(await actions(bob, {})).toEqual(['member.role_changed']);
       expect(await actions(bob, { action: 'channel.created' })).toEqual([]);
+    });
+  });
+});
+
+describe('integration: entries of one moment, written together', () => {
+  test('past a statement’s thousand rows every one is written, each with its own id and target', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['solo']);
+      const targets = Array.from({ length: 1001 }, () => crypto.randomUUID());
+      await recordAudits(
+        db,
+        fixedClock(NOW),
+        targets.map((targetId) => ({
+          workspaceId: room.workspaceId,
+          actorUserId: null,
+          action: 'work_item.assigned',
+          targetType: 'work_item',
+          targetId,
+          metadata: { from: idOf(room, 'solo'), to: '' },
+        })),
+      );
+      const rows = await db
+        .selectFrom('audit_log')
+        .select(['id', 'target_id', 'created_at'])
+        .where('workspace_id', '=', room.workspaceId)
+        .where('action', '=', 'work_item.assigned')
+        .execute();
+      expect(new Set(rows.map((row) => row.id)).size).toBe(1001);
+      expect(rows.map((row) => row.target_id).toSorted()).toEqual(targets.toSorted());
+      expect(new Set(rows.map((row) => new Date(row.created_at).getTime()))).toEqual(
+        new Set([NOW.getTime()]),
+      );
     });
   });
 });

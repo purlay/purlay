@@ -16,6 +16,7 @@
  */
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import type { BlockingLeadRequiredDetails } from '@purlay/types';
 import { useI18n } from '../i18n/i18n-provider';
 import { isApiError, type ApiErrorCode } from './errors';
 import { keys } from './keys';
@@ -35,7 +36,27 @@ export type FailureKey =
   | 'failure.tooLarge'
   | 'failure.refused'
   | 'failure.deletionStarted'
-  | 'failure.issuesLimit'
+  | 'failure.workItemsLimit'
+  | 'failure.projectsLimit'
+  | 'failure.projectItemsLimit'
+  | 'failure.projectShapeLimit'
+  | 'failure.typeInUse'
+  | 'failure.statusInUse'
+  | 'failure.stageHasOpenItems'
+  | 'failure.containerDone'
+  | 'failure.projectArchived'
+  | 'failure.blockingReopen'
+  | 'failure.blockingReopenNoLead'
+  | 'failure.blockingMove'
+  | 'failure.blockingMoveNoLead'
+  | 'failure.blockingDelete'
+  | 'failure.blockingDeleteNoLead'
+  | 'failure.blockingUnlink'
+  | 'failure.blockingUnlinkNoLead'
+  | 'failure.depthLimit'
+  | 'failure.workItemChanged'
+  | 'failure.commentsLimit'
+  | 'failure.followersLimit'
   | 'failure.savedLimit'
   | 'failure.pinsLimit'
   | 'failure.bookmarksLimit'
@@ -132,7 +153,12 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'MESSAGE_NOT_FOUND':
     case 'BOOKMARK_NOT_FOUND':
     case 'MESSAGE_VERSION_NOT_FOUND':
-    case 'ISSUE_NOT_FOUND':
+    case 'WORK_ITEM_NOT_FOUND':
+    case 'COMMENT_NOT_FOUND':
+    case 'SAVED_VIEW_NOT_FOUND':
+    case 'LINK_NOT_FOUND':
+    case 'PROJECT_NOT_FOUND':
+    case 'TEMPLATE_NOT_FOUND':
     case 'USER_NOT_FOUND':
     case 'ATTACHMENT_NOT_FOUND':
     case 'SESSION_NOT_FOUND':
@@ -158,8 +184,33 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.refused';
     case 'SAVED_LIMIT':
       return 'failure.savedLimit';
-    case 'ISSUES_LIMIT':
-      return 'failure.issuesLimit';
+    case 'WORK_ITEMS_LIMIT':
+      return 'failure.workItemsLimit';
+    case 'PROJECTS_LIMIT':
+      return 'failure.projectsLimit';
+    case 'PROJECT_ITEMS_LIMIT':
+      return 'failure.projectItemsLimit';
+    case 'PROJECT_SHAPE_LIMIT':
+      return 'failure.projectShapeLimit';
+    case 'TYPE_IN_USE':
+      return 'failure.typeInUse';
+    case 'STATUS_IN_USE':
+      return 'failure.statusInUse';
+    case 'STAGE_HAS_OPEN_ITEMS':
+      return 'failure.stageHasOpenItems';
+    case 'CONTAINER_DONE':
+      return 'failure.containerDone';
+    case 'DEPTH_LIMIT':
+      return 'failure.depthLimit';
+    case 'WORK_ITEM_CHANGED':
+      return 'failure.workItemChanged';
+    // A write in an archived project, refused before its body is read (D-371): the way on is its restore.
+    case 'PROJECT_ARCHIVED':
+      return 'failure.projectArchived';
+    case 'COMMENTS_LIMIT':
+      return 'failure.commentsLimit';
+    case 'FOLLOWERS_LIMIT':
+      return 'failure.followersLimit';
     case 'PINS_LIMIT':
       return 'failure.pinsLimit';
     case 'BOOKMARKS_LIMIT':
@@ -198,6 +249,17 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LAST_CHANNEL_MEMBER':
     // Said in words of its own by the channel's retention form (D-225); anywhere else, refused.
     case 'RETENTION_TOO_SHORT':
+    // Saved views (D-377): the bar that says them in words of their own is built with the views' screens.
+    case 'SAVED_VIEWS_LIMIT':
+    case 'SAVED_VIEW_NAME_TAKEN':
+    case 'SAVED_VIEW_CHANGED':
+    // Links between items (plan G2): the panel that says them in words of their own is built with G2's screens.
+    case 'LINK_EXISTS':
+    case 'LINK_CYCLE':
+    case 'WAIT_GRAPH_TOO_LARGE':
+    case 'LINKS_LIMIT':
+    case 'BLOCKED_BY_OPEN_ITEM':
+    case 'BLOCKING_LEAD_REQUIRED':
       return 'failure.refused';
     case 'VALIDATION_FAILED':
     case 'INVALID_MESSAGE_ID':
@@ -266,6 +328,23 @@ const refreshSession = (client: QueryClient): void => {
   void client.invalidateQueries({ queryKey: keys.me });
 };
 
+/**
+ * What a block's refusal says (`BLOCKING_LEAD_REQUIRED`, D-378): which change only the lead whose work it holds may make, and
+ * who that is; with no lead (or in no project), an owner or an admin alone.
+ */
+const blockingLeadKey = (details: BlockingLeadRequiredDetails): FailureKey => {
+  switch (details.act) {
+    case 'reopen':
+      return details.leadless ? 'failure.blockingReopenNoLead' : 'failure.blockingReopen';
+    case 'move':
+      return details.leadless ? 'failure.blockingMoveNoLead' : 'failure.blockingMove';
+    case 'delete':
+      return details.leadless ? 'failure.blockingDeleteNoLead' : 'failure.blockingDelete';
+    case 'unlink':
+      return details.leadless ? 'failure.blockingUnlinkNoLead' : 'failure.blockingUnlink';
+  }
+};
+
 /** The sentence for a failure, in the language the person reads, with the 401 consequence applied. */
 export const useDescribeFailure = (): ((error: unknown) => string) => {
   const { t } = useI18n();
@@ -276,6 +355,8 @@ export const useDescribeFailure = (): ((error: unknown) => string) => {
       if (isApiError(error) && code === 'WORKSPACE_ACCESS_REQUIRED' && error.workspaceId !== null)
         workspaceAccessRequired(client, error.workspaceId);
       if (code === 'UNAUTHENTICATED' || code === 'TWO_FACTOR_REQUIRED') refreshSession(client);
+      if (isApiError(error) && error.blockingLead !== null)
+        return t(blockingLeadKey(error.blockingLead));
       return t(failureKey(code));
     },
     [t, client],

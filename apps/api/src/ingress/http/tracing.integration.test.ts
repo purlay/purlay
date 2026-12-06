@@ -101,7 +101,7 @@ describe('integration: the span of a request', () => {
   test('says the pattern of the route and never the path: no id of the request is in what is sent', async () => {
     tracingOn();
     const workspaceId = crypto.randomUUID();
-    await get(`/api/workspaces/${workspaceId}/issues?secret=hunter2`, {
+    await get(`/api/workspaces/${workspaceId}/work-items?secret=hunter2`, {
       traceparent: `00-${TRACE}-${PARENT}-01`,
     });
     await settled();

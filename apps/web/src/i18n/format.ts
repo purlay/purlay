@@ -29,6 +29,8 @@ export interface Formatters {
   /** The label of a day divider; `today` and `yesterday` are the catalogue's words. */
   readonly day: (value: Date | string, now: Date, words: DayWords) => string;
   readonly number: (value: number) => string;
+  /** A share out of 100, as the language writes a percentage: "43%", "%43". */
+  readonly percent: (share: number) => string;
   /** Names joined as the language joins them: "Alice, Bob and 3 others", "Alice, Bob ve 3 kişi daha". */
   readonly list: (items: readonly string[]) => string;
   /** A size: bytes, then kilobytes, megabytes and gigabytes of 1024, one decimal at most. */
@@ -48,6 +50,8 @@ export interface Formatters {
    * is the moment after the gap.
    */
   readonly instantOf: (input: string) => string | null;
+  /** The time zone every day here is read in, by its IANA name: what the server is told puts a moment on the person's day. */
+  readonly zone: string;
 }
 
 interface DayWords {
@@ -107,6 +111,7 @@ export const createFormatters = (locale: Locale, timeZone?: string): Formatters 
     ...zone,
   });
   const numbers = new Intl.NumberFormat(locale);
+  const percents = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   const names = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
   const inUnit = (
     unit: 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte',
@@ -182,6 +187,7 @@ export const createFormatters = (locale: Locale, timeZone?: string): Formatters 
   };
 
   return {
+    zone: timeZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone,
     time: (value, now): string => {
       const date = asDate(value);
       // A timestamp from a clock a few seconds ahead of ours is "now", not "in 3s".
@@ -201,6 +207,7 @@ export const createFormatters = (locale: Locale, timeZone?: string): Formatters 
       return (sameYear(date, now) ? weekdayDay : monthDayYear).format(date);
     },
     number: (value) => numbers.format(value),
+    percent: (share) => percents.format(share / 100),
     list: (items) => names.format(items),
     bytes: (value) =>
       value < 1024

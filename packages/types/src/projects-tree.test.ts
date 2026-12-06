@@ -1,0 +1,579 @@
+import { describe, expect, test } from 'bun:test';
+import type { SnapshotItem } from './projects';
+import {
+  blockedIds,
+  buildTree,
+  compareBy,
+  filterClauses,
+  flattenTree,
+  matchesFilter,
+  groupItems,
+  overdueBelow,
+  remainingOf,
+  updateTree,
+  type ItemFilter,
+  type TreeSort,
+} from './projects-tree';
+
+const turkish = new Intl.Collator('tr').compare;
+
+/** An item of the snapshot; ids sort in the order the test makes them. */
+const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
+  id: `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+  rank: 'V',
+  number: n,
+  priority: 'none',
+  commentCount: 0,
+  parentId: null,
+  depth: 1,
+  typeId: 'type-task',
+  title: `Item ${String(n)}`,
+  state: 'open',
+  statusId: 'status-to-do',
+  assigneeId: null,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: '2026-11-30T09:00:00.000Z',
+  updatedBy: null,
+  createdBy: null,
+  ...over,
+});
+
+const id = (n: number): string => item(n).id;
+
+/**
+ * Onay Aşaması (a stage) › İş 1 › ışık testi, and İş 2 under the stage; a second stage, empty; a task at the top with a
+ * sub-task; made in that order.
+ */
+const STAGE = item(1, { title: 'Onay Aşaması', typeId: 'type-stage', dueOn: '2026-12-20' });
+const TASK = item(2, { title: 'İş 1', parentId: id(1), depth: 2, dueOn: '2026-12-10' });
+const SUB = item(3, { title: 'ışık testi', parentId: id(2), depth: 3, dueOn: '2026-11-25' });
+const TASK_TWO = item(4, { title: 'İş 2', parentId: id(1), depth: 2, dueOn: '2026-12-05' });
+const EMPTY_STAGE = item(5, { title: 'Teslim', typeId: 'type-stage', dueOn: '2026-12-01' });
+const LOOSE = item(6, { title: 'Iğdır kurulumu' });
+const LOOSE_SUB = item(7, { title: 'Alt iş', parentId: id(6), depth: 2, state: 'done' });
+const ITEMS = [STAGE, TASK, SUB, TASK_TWO, EMPTY_STAGE, LOOSE, LOOSE_SUB];
+const TODAY = '2026-11-30';
+const isStage = (one: SnapshotItem): boolean => one.typeId === 'type-stage';
+
+describe('the tree of a project', () => {
+  test('three levels, each parent before its children, children only under an open parent', () => {
+    const tree = buildTree(ITEMS, 'created', turkish);
+    const all = new Set([id(1), id(2), id(6)]);
+    expect(
+      flattenTree(tree, all, TODAY).map((row) => [row.item.title, row.level, row.hasChildren]),
+    ).toEqual([
+      ['Onay Aşaması', 1, true],
+      ['İş 1', 2, true],
+      ['ışık testi', 3, false],
+      ['İş 2', 2, false],
+      ['Teslim', 1, false],
+      ['Iğdır kurulumu', 1, true],
+      ['Alt iş', 2, false],
+    ]);
+    // Collapsed, the stage hides both levels below it; a closed branch under an open stage hides its own.
+    expect(flattenTree(tree, new Set(), TODAY).map((row) => row.item.title)).toEqual([
+      'Onay Aşaması',
+      'Teslim',
+      'Iğdır kurulumu',
+    ]);
+    expect(flattenTree(tree, new Set([id(1)]), TODAY).map((row) => row.item.title)).toEqual([
+      'Onay Aşaması',
+      'İş 1',
+      'İş 2',
+      'Teslim',
+      'Iğdır kurulumu',
+    ]);
+  });
+
+  test('a collapsed parent says how many open items under it are overdue, two levels down included', () => {
+    const tree = buildTree(ITEMS, 'created', turkish);
+    const [stage] = flattenTree(tree, new Set(), TODAY);
+    expect(stage?.overdueBelow).toBe(1);
+    expect(overdueBelow(tree, id(2), TODAY)).toBe(1);
+    // On the day it is due, it is not yet overdue; a done one never is.
+    expect(overdueBelow(tree, id(2), '2026-11-25')).toBe(0);
+    expect(
+      overdueBelow(
+        buildTree([STAGE, { ...TASK }, { ...SUB, state: 'done' }], 'created', turkish),
+        id(1),
+        TODAY,
+      ),
+    ).toBe(0);
+  });
+
+  test('an item whose parent is not in the snapshot is shown at the top, not lost', () => {
+    const tree = buildTree([TASK, SUB], 'created', turkish);
+    expect(tree.roots.map((root) => root.title)).toEqual(['İş 1']);
+  });
+});
+
+describe('the sorts, each stable by when an item was made', () => {
+  const ordered = (sort: TreeSort, items: readonly SnapshotItem[]): string[] =>
+    items.toSorted(compareBy(sort, turkish)).map((one) => one.title);
+
+  test('by due and by start, the undated last; equal days in the order they were made', () => {
+    const a = item(10, { title: 'a', dueOn: '2026-12-02', startsOn: '2026-12-01' });
+    const b = item(11, { title: 'b', dueOn: '2026-12-01' });
+    const c = item(12, { title: 'c' });
+    const d = item(13, { title: 'd', dueOn: '2026-12-01', startsOn: '2026-11-01' });
+    expect(ordered('due', [c, a, d, b])).toEqual(['b', 'd', 'a', 'c']);
+    expect(ordered('start', [c, a, d, b])).toEqual(['d', 'a', 'b', 'c']);
+    expect(ordered('created', [d, c, b, a])).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  test('items made in one millisecond, as a template’s stages are, keep the order they were numbered in', () => {
+    // A UUIDv7 is random after its millisecond: these ids sort Trial, Plan, Handover, Approval, Prepare.
+    const made = (number: number, title: string, random: string): SnapshotItem =>
+      item(number, { title, id: `01a22e6e-9b81-7${random}` });
+    const stages = [
+      made(1, 'Plan', '22c-9616-4cba5747d672'),
+      made(2, 'Prepare', 'e4d-9721-bb51a56489c6'),
+      made(3, 'Trial', '08f-a756-3c734e4dfcc5'),
+      made(4, 'Approval', 'c32-8441-ffdd8e223ba4'),
+      made(5, 'Handover', '730-aea8-664da023c922'),
+    ];
+    const order = ['Plan', 'Prepare', 'Trial', 'Approval', 'Handover'];
+    expect(ordered('created', stages.toReversed())).toEqual(order);
+    expect(ordered('due', stages.toReversed())).toEqual(order);
+  });
+
+  test('by title in Turkish: dotted and dotless letters where a Turkish reader looks for them', () => {
+    const titles = ['ışık', 'İş', 'Iğdır', 'iş', 'Zaman', 'çay'].map((title, at) =>
+      item(20 + at, { title }),
+    );
+    expect(ordered('title', titles)).toEqual(['çay', 'Iğdır', 'ışık', 'iş', 'İş', 'Zaman']);
+  });
+
+  test('by remaining: a done item has none left, a set remaining before the estimate, the unknown last', () => {
+    const done = item(30, { title: 'done', state: 'done', estimateMinutes: 600 });
+    const set = item(31, { title: 'set', estimateMinutes: 600, remainingMinutes: 30 });
+    const estimated = item(32, { title: 'estimated', estimateMinutes: 120 });
+    const unknown = item(33, { title: 'unknown' });
+    expect(remainingOf(done)).toBe(0);
+    expect(remainingOf(set)).toBe(30);
+    expect(ordered('remaining', [unknown, estimated, set, done])).toEqual([
+      'done',
+      'set',
+      'estimated',
+      'unknown',
+    ]);
+  });
+
+  test('siblings in the tree are sorted, every level by itself', () => {
+    const tree = buildTree(ITEMS, 'due', turkish);
+    expect(tree.roots.map((root) => root.title)).toEqual([
+      'Teslim',
+      'Onay Aşaması',
+      'Iğdır kurulumu',
+    ]);
+    expect(tree.children.get(id(1))?.map((child) => child.title)).toEqual(['İş 2', 'İş 1']);
+  });
+});
+
+describe('manual order and priority (design §6.28, §6.34)', () => {
+  /** The same seven, given a hand order that is not the order they were made in. */
+  const HAND = [
+    { ...STAGE, rank: 'k' },
+    { ...TASK, rank: 'm' },
+    { ...SUB, rank: 'V' },
+    { ...TASK_TWO, rank: 'c' },
+    { ...EMPTY_STAGE, rank: 'C' },
+    { ...LOOSE, rank: 'V' },
+    { ...LOOSE_SUB, rank: 'V' },
+  ];
+
+  test('the tree reads each sibling set by its rank, compared byte by byte, ties by id', () => {
+    const tree = buildTree(HAND, 'manual', turkish);
+    expect(tree.roots.map((one) => one.id)).toEqual([id(5), id(6), id(1)]);
+    expect(tree.children.get(id(1))?.map((one) => one.id)).toEqual([id(4), id(2)]);
+    const tied = buildTree([item(9, { rank: 'V' }), item(8, { rank: 'V' })], 'manual', turkish);
+    expect(tied.roots.map((one) => one.id)).toEqual([id(8), id(9)]);
+  });
+
+  test('a flat or grouped list under manual order reads the tree’s order: a parent’s place, then its children’s', () => {
+    const [none] = groupItems(HAND, 'assignee', {
+      sort: 'manual',
+      compareTitles: turkish,
+      order: [],
+      isStage,
+    });
+    expect(none?.items.map((one) => one.id)).toEqual([
+      id(5),
+      id(6),
+      id(7),
+      id(1),
+      id(4),
+      id(2),
+      id(3),
+    ]);
+  });
+
+  test('by priority, urgent first and none last; ties in manual order', () => {
+    const items = [
+      item(1, { priority: 'none', rank: 'a' }),
+      item(2, { priority: 'urgent', rank: 'z' }),
+      item(3, { priority: 'low', rank: 'b' }),
+      item(4, { priority: 'urgent', rank: 'c' }),
+      item(5, { priority: 'high', rank: 'd' }),
+      item(6, { priority: 'medium', rank: 'e' }),
+    ];
+    expect(buildTree(items, 'priority', turkish).roots.map((one) => one.number)).toEqual([
+      4, 2, 5, 6, 3, 1,
+    ]);
+  });
+
+  test('by priority in groups, ties in the tree’s order, a Turkish title no matter', () => {
+    const items = [
+      item(1, { title: 'İş', priority: 'high', rank: 'z' }),
+      item(2, { title: 'ışık', priority: 'high', rank: 'a' }),
+      item(3, { title: 'Iğdır', priority: 'urgent', parentId: id(1), depth: 2, rank: 'V' }),
+    ];
+    const [group] = groupItems(items, 'status', {
+      sort: 'priority',
+      compareTitles: turkish,
+      order: [],
+      isStage,
+    });
+    expect(group?.items.map((one) => one.number)).toEqual([3, 2, 1]);
+  });
+
+  test('a change of status under manual order or priority keeps the tree; a change of rank or priority builds it anew', () => {
+    for (const sort of ['manual', 'priority'] as const) {
+      const tree = buildTree(HAND, sort, turkish);
+      const statusChanged = HAND.map((one) =>
+        one.id === id(2) ? { ...one, statusId: 'status-done' } : one,
+      );
+      const kept = updateTree({ items: HAND, tree }, statusChanged, sort, turkish);
+      expect(kept.roots).toBe(tree.roots);
+      const reordered = HAND.map((one) => (one.id === id(2) ? { ...one, rank: 'a' } : one));
+      const rebuilt = updateTree({ items: HAND, tree }, reordered, sort, turkish);
+      // Every priority here is none: under priority as under manual order, the rank decides.
+      expect(rebuilt.children.get(id(1))?.map((one) => one.id)).toEqual([id(2), id(4)]);
+      const raised = HAND.map((one) =>
+        one.id === id(2) ? { ...one, priority: 'urgent' as const } : one,
+      );
+      const again = updateTree({ items: HAND, tree }, raised, sort, turkish);
+      expect(again === tree).toBe(false);
+    }
+  });
+});
+
+describe('groups across the levels', () => {
+  const options = {
+    sort: 'created' as const,
+    compareTitles: turkish,
+    isStage,
+    order: [] as readonly string[],
+  };
+
+  test('by status, in the statuses’ order, every level in its group', () => {
+    const items = [
+      { ...STAGE, statusId: 'status-doing' },
+      TASK,
+      { ...SUB, statusId: 'status-done', state: 'done' as const },
+    ];
+    expect(
+      groupItems(items, 'status', {
+        ...options,
+        order: ['status-to-do', 'status-doing', 'status-done'],
+      }).map((group) => [group.key, group.items.map((one) => one.title)]),
+    ).toEqual([
+      ['status-to-do', ['İş 1']],
+      ['status-doing', ['Onay Aşaması']],
+      ['status-done', ['ışık testi']],
+    ]);
+  });
+
+  test('by assignee, the unassigned last', () => {
+    const items = [
+      { ...TASK, assigneeId: 'ayse' },
+      SUB,
+      { ...TASK_TWO, assigneeId: 'ayse' },
+      { ...LOOSE, assigneeId: 'ilker' },
+    ];
+    expect(
+      groupItems(items, 'assignee', { ...options, order: ['ilker', 'ayse'] }).map((group) => [
+        group.key,
+        group.items.map((one) => one.title),
+      ]),
+    ).toEqual([
+      ['ilker', ['Iğdır kurulumu']],
+      ['ayse', ['İş 1', 'İş 2']],
+      [null, ['ışık testi']],
+    ]);
+  });
+
+  test('by stage, two levels down in the stage’s group; outside any stage in the group of none', () => {
+    expect(
+      groupItems(ITEMS, 'stage', options).map((group) => [
+        group.key,
+        group.items.map((one) => one.title),
+      ]),
+    ).toEqual([
+      [id(1), ['İş 1', 'ışık testi', 'İş 2']],
+      [null, ['Iğdır kurulumu', 'Alt iş']],
+    ]);
+  });
+});
+
+/** A tree as plain data: its items by id in order, its roots and every list of children. */
+const plain = (tree: ReturnType<typeof buildTree>): unknown => ({
+  byId: [...tree.byId],
+  size: tree.byId.size,
+  roots: tree.roots,
+  children: [...tree.children],
+});
+
+describe('a tree drawn again after a change', () => {
+  // A stage › two tasks › a sub-task; a second stage › one task.
+  const before = [
+    item(1),
+    item(2, { parentId: id(1), depth: 2, dueOn: '2026-12-05' }),
+    item(3, { parentId: id(1), depth: 2, dueOn: '2026-12-01' }),
+    item(4, { parentId: id(2), depth: 3 }),
+    item(5),
+    item(6, { parentId: id(5), depth: 2 }),
+  ];
+  const changed = (n: number, over: Partial<SnapshotItem>): SnapshotItem[] =>
+    before.map((each) => (each.id === id(n) ? { ...each, ...over } : each));
+
+  test('a change that moves nothing keeps the order: only the changed item’s place is new, every other list is the one it was', () => {
+    const was = buildTree(before, 'due', turkish);
+    const next = changed(3, { statusId: 'status-done', state: 'done', assigneeId: 'someone' });
+    const tree = updateTree({ items: before, tree: was }, next, 'due', turkish);
+    expect(plain(tree)).toEqual(plain(buildTree(next, 'due', turkish)));
+    expect(tree.roots).toBe(was.roots);
+    expect(tree.children.get(id(5))).toBe(was.children.get(id(5)));
+    expect(tree.children.get(id(2))).toBe(was.children.get(id(2)));
+    expect(tree.children.get(id(1))).not.toBe(was.children.get(id(1)));
+    expect(tree.byId.get(id(3))?.state).toBe('done');
+  });
+
+  test('a change of what the sort reads, of the parent, or of which items there are is a tree built anew', () => {
+    const was = buildTree(before, 'due', turkish);
+    for (const next of [
+      changed(3, { dueOn: '2026-12-09' }),
+      changed(4, { parentId: id(3) }),
+      before.slice(0, -1),
+      [...before, item(7, { parentId: id(5), depth: 2 })],
+      before.toReversed(),
+    ]) {
+      expect(updateTree({ items: before, tree: was }, next, 'due', turkish)).toEqual(
+        buildTree(next, 'due', turkish),
+      );
+    }
+    // By title, a renamed item may move; by remaining, a finished one does.
+    const byTitle = buildTree(before, 'title', turkish);
+    const renamed = changed(2, { title: 'Aaa' });
+    expect(updateTree({ items: before, tree: byTitle }, renamed, 'title', turkish)).toEqual(
+      buildTree(renamed, 'title', turkish),
+    );
+    const byRemaining = buildTree(before, 'remaining', turkish);
+    const finished = changed(2, { state: 'done' });
+    expect(
+      updateTree({ items: before, tree: byRemaining }, finished, 'remaining', turkish),
+    ).toEqual(buildTree(finished, 'remaining', turkish));
+  });
+
+  test('change after change reads as the tree built anew, however many changes have been laid over it', () => {
+    // A hundred items, each changed in turn: past 64 changes the overlay is folded into a map of its own.
+    let items: readonly SnapshotItem[] = Array.from({ length: 100 }, (_, at) =>
+      at < 10 ? item(at + 1) : item(at + 1, { parentId: id((at % 10) + 1), depth: 2 }),
+    );
+    let tree = buildTree(items, 'created', turkish);
+    for (let turn = 0; turn < 150; turn += 1) {
+      const n = (turn % 100) + 1;
+      const next = items.map((each) =>
+        each.id === id(n) ? { ...each, statusId: `status-${String(turn)}` } : each,
+      );
+      tree = updateTree({ items, tree }, next, 'created', turkish);
+      items = next;
+    }
+    const built = buildTree(items, 'created', turkish);
+    expect(plain(tree)).toEqual(plain(built));
+    expect([...tree.byId.keys()]).toEqual([...built.byId.keys()]);
+    expect([...tree.byId.values()]).toEqual([...built.byId.values()]);
+    const seen: string[] = [];
+    tree.byId.forEach((value, key) => seen.push(`${key}:${value.statusId}`));
+    expect(seen).toEqual([...built.byId].map(([key, value]) => `${key}:${value.statusId}`));
+    expect(tree.byId.has(id(1))).toBe(true);
+    expect(tree.byId.has('nobody')).toBe(false);
+  });
+
+  const rowAt = (list: readonly SnapshotItem[], at: number): SnapshotItem => {
+    const found = list[at];
+    if (found === undefined) throw new Error(`no row at ${String(at)}`);
+    return found;
+  };
+
+  test('the rows a caller tells as changed are read without a walk, to the same tree', () => {
+    const was = buildTree(before, 'due', turkish);
+    const next = changed(4, { statusId: 'status-done', state: 'done' });
+    const told = [{ was: rowAt(before, 3), now: rowAt(next, 3) }];
+    const tree = updateTree({ items: before, tree: was }, next, 'due', turkish, told);
+    expect(plain(tree)).toEqual(plain(buildTree(next, 'due', turkish)));
+    expect(tree.byId.get(id(4))?.state).toBe('done');
+    expect(tree.children.get(id(1))).toBe(was.children.get(id(1)));
+    // A told change of what the sort reads is a tree built anew.
+    const moved = changed(3, { dueOn: '2026-12-09' });
+    expect(
+      updateTree({ items: before, tree: was }, moved, 'due', turkish, [
+        { was: rowAt(before, 2), now: rowAt(moved, 2) },
+      ]),
+    ).toEqual(buildTree(moved, 'due', turkish));
+  });
+
+  test('nothing changed is the same tree', () => {
+    const was = buildTree(before, 'created', turkish);
+    expect(updateTree({ items: before, tree: was }, before, 'created', turkish)).toBe(was);
+  });
+});
+
+describe('More filters: every field of an item, pure (design §6.34)', () => {
+  const ADA = 'user-ada';
+  const BOB = 'user-bob';
+  const ITEMS = [
+    item(1, {
+      statusId: 'status-to-do',
+      assigneeId: ADA,
+      priority: 'urgent',
+      typeId: 'type-task',
+      dueOn: '2026-12-01',
+    }),
+    item(2, {
+      statusId: 'status-doing',
+      assigneeId: BOB,
+      priority: 'high',
+      typeId: 'type-bug',
+      dueOn: '2026-12-10',
+    }),
+    item(3, {
+      statusId: 'status-done',
+      state: 'done',
+      assigneeId: null,
+      priority: 'none',
+      typeId: 'type-task',
+      dueOn: null,
+    }),
+    item(4, {
+      statusId: 'status-to-do',
+      assigneeId: ADA,
+      priority: 'low',
+      typeId: 'type-bug',
+      dueOn: '2026-12-20',
+    }),
+  ];
+  const kept = (filter: ItemFilter): number[] =>
+    ITEMS.filter((one) => matchesFilter(one, filter)).map((one) => one.number);
+
+  test('no clause keeps every item', () => {
+    expect(kept({})).toEqual([1, 2, 3, 4]);
+    expect(filterClauses({})).toBe(0);
+  });
+
+  test('each clause alone: any of its values', () => {
+    expect(kept({ statuses: ['status-to-do'] })).toEqual([1, 4]);
+    expect(kept({ statuses: ['status-to-do', 'status-done'] })).toEqual([1, 3, 4]);
+    expect(kept({ assignees: [BOB] })).toEqual([2]);
+    expect(kept({ assignees: [null] })).toEqual([3]);
+    expect(kept({ assignees: [ADA, null] })).toEqual([1, 3, 4]);
+    expect(kept({ priorities: ['urgent', 'high'] })).toEqual([1, 2]);
+    expect(kept({ types: ['type-bug'] })).toEqual([2, 4]);
+    expect(kept({ due: { kind: 'before', day: '2026-12-10' } })).toEqual([1]);
+    expect(kept({ due: { kind: 'between', from: '2026-12-10', to: '2026-12-20' } })).toEqual([
+      2, 4,
+    ]);
+    expect(kept({ due: { kind: 'none' } })).toEqual([3]);
+    expect(kept({ hideFinished: true })).toEqual([1, 2, 4]);
+  });
+
+  test('clauses together: every one of them', () => {
+    const filter: ItemFilter = {
+      statuses: ['status-to-do', 'status-doing'],
+      assignees: [ADA],
+      types: ['type-bug'],
+      hideFinished: true,
+    };
+    expect(kept(filter)).toEqual([4]);
+    expect(filterClauses(filter)).toBe(4);
+    expect(filterClauses({ due: { kind: 'none' }, priorities: [] })).toBe(1);
+    // Blocked is a clause of its own, read against the links (`itemsShown`), never by one item alone.
+    expect(filterClauses({ blocked: true, hideFinished: true })).toBe(2);
+    expect(kept({ blocked: true })).toEqual([1, 2, 3, 4]);
+  });
+
+  test('five thousand items filtered well within a frame', () => {
+    const many = Array.from({ length: 5_000 }, (_, at) =>
+      item(at + 1, {
+        statusId: at % 3 === 0 ? 'status-done' : 'status-to-do',
+        state: at % 3 === 0 ? 'done' : 'open',
+        assigneeId: at % 2 === 0 ? ADA : BOB,
+        priority: (['none', 'low', 'medium', 'high', 'urgent'] as const)[at % 5] ?? 'none',
+        dueOn: at % 7 === 0 ? null : `2026-12-${String((at % 28) + 1).padStart(2, '0')}`,
+      }),
+    );
+    const filter: ItemFilter = {
+      statuses: ['status-to-do'],
+      assignees: [ADA, null],
+      priorities: ['high', 'urgent'],
+      due: { kind: 'between', from: '2026-12-05', to: '2026-12-20' },
+      hideFinished: true,
+    };
+    const started = performance.now();
+    const shown = many.filter((one) => matchesFilter(one, filter));
+    const took = performance.now() - started;
+    expect(shown.length).toBeGreaterThan(0);
+    expect(took).toBeLessThan(8);
+  });
+});
+
+describe('blocked, derived from the snapshot (plan G2, design §6.29)', () => {
+  const link = (
+    source: SnapshotItem,
+    target: SnapshotItem,
+    kind: 'blocks' | 'relates' = 'blocks',
+  ): { kind: 'blocks' | 'relates'; sourceId: string; targetId: string } => ({
+    kind,
+    sourceId: source.id,
+    targetId: target.id,
+  });
+
+  test('an open item with an open blocker is blocked; a done blocker, a done dependant and a related pair block nothing', () => {
+    const [a, b, c, d, e, f] = [1, 2, 3, 4, 5, 6].map((n) => item(n));
+    const done = item(7, { state: 'done' });
+    const finished = item(8, { state: 'done' });
+    if (!a || !b || !c || !d || !e || !f) throw new Error('six items');
+    const blocked = blockedIds(
+      [a, b, c, d, e, f, done, finished],
+      [link(a, b), link(done, c), link(a, finished), link(d, e, 'relates'), link(b, f)],
+    );
+    // b waits on a; f waits on b, which is open though itself blocked.
+    expect([...blocked].toSorted()).toEqual([b.id, f.id]);
+  });
+
+  test('a blocker of another project counts by the state the snapshot names it with', () => {
+    const mine = item(1);
+    const other = item(2);
+    const farOpen = { id: item(90).id, state: 'open' as const };
+    const farDone = { id: item(91).id, state: 'done' as const };
+    const blocked = blockedIds(
+      [mine, other],
+      [
+        { kind: 'blocks', sourceId: farOpen.id, targetId: mine.id },
+        { kind: 'blocks', sourceId: farDone.id, targetId: other.id },
+        // A far item this project blocks is the far project's to call blocked, not this one's.
+        { kind: 'blocks', sourceId: mine.id, targetId: farOpen.id },
+      ],
+      [farOpen, farDone],
+    );
+    expect([...blocked]).toEqual([mine.id]);
+  });
+
+  test('no links, nothing blocked', () => {
+    expect(blockedIds([item(1)], []).size).toBe(0);
+  });
+});

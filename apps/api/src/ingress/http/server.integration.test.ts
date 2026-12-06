@@ -2309,7 +2309,7 @@ describe('integration — server administration inventory', () => {
     expect(entries.data[0]?.targetWorkspaceId).toBe(workspace.id);
   });
 
-  describeNeeding('issues')('the modules a workspace is granted (D-289)', () => {
+  describeNeeding('projects')('the modules a workspace is granted (D-289)', () => {
     const granting = async (): Promise<{
       server: Server;
       workspaceId: string;
@@ -2352,7 +2352,7 @@ describe('integration — server administration inventory', () => {
       for (const cookie of [server.owner.cookie, server.member.cookie, undefined]) {
         const response = await call(server, 'POST', path, {
           ...(cookie === undefined ? {} : { cookie }),
-          body: { module: 'issues', state: 'on' },
+          body: { module: 'projects', state: 'on' },
         });
         const { error } = (await response.json()) as { error: { code: string; message: string } };
         answers.push(`${String(response.status)} ${error.code} ${error.message}`);
@@ -2369,40 +2369,44 @@ describe('integration — server administration inventory', () => {
 
       for (let again = 0; again < 2; again++)
         expect(
-          (await call(server, 'POST', path, { cookie, body: { module: 'issues', state: 'off' } }))
+          (await call(server, 'POST', path, { cookie, body: { module: 'projects', state: 'off' } }))
             .status,
         ).toBe(204);
       expect(await rows()).toEqual([
-        { module: 'issues', state: 'off', source: 'operator', changed_by: server.admin.userId },
+        { module: 'projects', state: 'off', source: 'operator', changed_by: server.admin.userId },
       ]);
       // The trail has one entry for two identical requests, by module id and without a word of the value.
       expect(await moduleTrail(server)).toEqual([
-        { action: 'server.module_withdrawn', target_module: 'issues' },
+        { action: 'server.module_withdrawn', target_module: 'projects' },
       ]);
       const entries = (await (
         await call(server, 'GET', `/api/server/audit?targetWorkspaceId=${workspaceId}`, { cookie })
       ).json()) as ServerAuditPage;
       expect(entries.data[0]).toMatchObject({
-        targetModule: 'issues',
+        targetModule: 'projects',
         targetWorkspaceId: workspaceId,
       });
 
       // The member is refused the module's routes until the row is taken away.
       expect(
         (
-          await call(server, 'GET', `/api/workspaces/${workspaceId}/issues`, {
+          await call(server, 'GET', `/api/workspaces/${workspaceId}/work-items?project=none`, {
             cookie: server.owner.cookie,
           })
         ).status,
       ).toBe(404);
       expect(
-        (await call(server, 'POST', path, { cookie, body: { module: 'issues', state: 'inherit' } }))
-          .status,
+        (
+          await call(server, 'POST', path, {
+            cookie,
+            body: { module: 'projects', state: 'inherit' },
+          })
+        ).status,
       ).toBe(204);
       expect(await rows()).toEqual([]);
       expect(
         (
-          await call(server, 'GET', `/api/workspaces/${workspaceId}/issues`, {
+          await call(server, 'GET', `/api/workspaces/${workspaceId}/work-items?project=none`, {
             cookie: server.owner.cookie,
           })
         ).status,
@@ -2412,7 +2416,7 @@ describe('integration — server administration inventory', () => {
         'server.module_reset',
       ]);
       // Taking away what is not there records nothing.
-      await call(server, 'POST', path, { cookie, body: { module: 'issues', state: 'inherit' } });
+      await call(server, 'POST', path, { cookie, body: { module: 'projects', state: 'inherit' } });
       expect(await moduleTrail(server)).toHaveLength(2);
     });
 
@@ -2428,15 +2432,15 @@ describe('integration — server administration inventory', () => {
       };
       expect(await field({ module: 'tasks', state: 'on' })).toEqual([400, ['module']]);
       expect(await field({ module: 'chat', state: 'off' })).toEqual([400, ['module']]);
-      expect(await field({ module: 'Issues', state: 'on' })).toEqual([400, ['module']]);
-      expect(await field({ module: 'issues', state: 'maybe' })).toEqual([400, ['state']]);
+      expect(await field({ module: 'Projects', state: 'on' })).toEqual([400, ['module']]);
+      expect(await field({ module: 'projects', state: 'maybe' })).toEqual([400, ['state']]);
       expect(
-        await field({ module: 'issues', state: 'on', validUntil: '2000-01-01T00:00:00Z' }),
+        await field({ module: 'projects', state: 'on', validUntil: '2000-01-01T00:00:00Z' }),
       ).toEqual([400, ['validUntil']]);
       expect(
-        await field({ module: 'issues', state: 'inherit', validUntil: '2999-01-01T00:00:00Z' }),
+        await field({ module: 'projects', state: 'inherit', validUntil: '2999-01-01T00:00:00Z' }),
       ).toEqual([400, ['validUntil']]);
-      expect((await field({ module: 'issues', state: 'on', extra: true }))[0]).toBe(400);
+      expect((await field({ module: 'projects', state: 'on', extra: true }))[0]).toBe(400);
       expect((await field({}))[0]).toBe(400);
       const unknown = await call(
         server,
@@ -2444,7 +2448,7 @@ describe('integration — server administration inventory', () => {
         `/api/server/workspaces/${crypto.randomUUID()}/modules`,
         {
           cookie,
-          body: { module: 'issues', state: 'on' },
+          body: { module: 'projects', state: 'on' },
         },
       );
       expect(unknown.status).toBe(404);
@@ -2452,7 +2456,7 @@ describe('integration — server administration inventory', () => {
         (
           await call(server, 'POST', '/api/server/workspaces/not-a-uuid/modules', {
             cookie,
-            body: { module: 'issues', state: 'on' },
+            body: { module: 'projects', state: 'on' },
           })
         ).status,
       ).toBe(400);
@@ -2464,7 +2468,7 @@ describe('integration — server administration inventory', () => {
         (
           await call(server, 'POST', path, {
             cookie,
-            body: { module: 'issues', state: 'on', validUntil: until },
+            body: { module: 'projects', state: 'on', validUntil: until },
           })
         ).status,
       ).toBe(204);
@@ -2488,7 +2492,7 @@ describe('integration — server administration inventory', () => {
       // Nothing said: an open server gives it, and chat, which is not a grant, is not listed.
       expect(await modulesOf()).toEqual([
         {
-          module: 'issues',
+          module: 'projects',
           state: 'inherit',
           effective: true,
           validUntil: null,
@@ -2496,10 +2500,10 @@ describe('integration — server administration inventory', () => {
           running: true,
         },
       ]);
-      await call(server, 'POST', path, { cookie, body: { module: 'issues', state: 'off' } });
+      await call(server, 'POST', path, { cookie, body: { module: 'projects', state: 'off' } });
       expect(await modulesOf()).toEqual([
         {
-          module: 'issues',
+          module: 'projects',
           state: 'off',
           effective: false,
           validUntil: null,
@@ -2510,7 +2514,7 @@ describe('integration — server administration inventory', () => {
       const until = new Date(Date.now() + 3_600_000).toISOString();
       await call(server, 'POST', path, {
         cookie,
-        body: { module: 'issues', state: 'on', validUntil: until },
+        body: { module: 'projects', state: 'on', validUntil: until },
       });
       expect((await modulesOf())[0]).toMatchObject({
         state: 'on',
@@ -2541,7 +2545,7 @@ describe('integration — server administration inventory', () => {
       const cookie = server.admin.cookie;
       const refused = await call(server, 'POST', path, {
         cookie,
-        body: { module: 'issues', state: 'off' },
+        body: { module: 'projects', state: 'off' },
       });
       expect(refused.status).toBe(409);
       expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
@@ -2551,11 +2555,11 @@ describe('integration — server administration inventory', () => {
         await server.db
           .selectFrom('workspace_modules')
           .selectAll()
-          .where('module', '=', 'issues')
+          .where('module', '=', 'projects')
           .execute(),
       ).toEqual([]);
       expect(
-        (await call(server, 'POST', path, { cookie, body: { module: 'issues', state: 'on' } }))
+        (await call(server, 'POST', path, { cookie, body: { module: 'projects', state: 'on' } }))
           .status,
       ).toBe(204);
     });
@@ -2577,7 +2581,7 @@ describe('integration — server administration inventory', () => {
           async (cookie, at) =>
             await call(server, 'POST', path, {
               cookie,
-              body: { module: 'issues', state: states[at] },
+              body: { module: 'projects', state: states[at] },
             }),
         ),
       );

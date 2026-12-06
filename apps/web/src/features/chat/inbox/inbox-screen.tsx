@@ -16,7 +16,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Icon, type GlyphName } from '../../../components/icon';
-import { useChannels, useNotifications } from '../../../data/queries';
+import { useChannels, useNotifications, useUpdatesUnread } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
@@ -34,8 +34,8 @@ import {
 } from '../../../ui/list-column';
 import { useWorkspace } from '../../shell/workspace';
 import { useSession } from '../../session/session';
-import { noticesOf } from '../../../modules/registry';
-import { LazyUpdates, LazyUpdatesReadAll } from './updates-lazy';
+import { mentionKindsOf, noticesOf } from '../../../modules/registry';
+import { LazyUpdates, LazyUpdatesReadAll } from '../../updates/updates-lazy';
 import {
   categoriesOffered,
   categoryIn,
@@ -87,6 +87,8 @@ export const InboxScreen = (): React.JSX.Element => {
   const { user: me, modules } = useSession();
   // Updates are the modules' own notices, a list apart from the conversations' (D-286): offered where a module writes some.
   const updates = Object.keys(noticesOf(modules)).length > 0;
+  // The modules' notices that name the person (a project comment's @): Mentions lists them beside the conversations' (D-372).
+  const mentionKinds = mentionKindsOf(modules).join(',');
   const reads = useInboxReads();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   // The address is the category's source of truth (D-208): the panel's See all lands on it, a
@@ -105,6 +107,9 @@ export const InboxScreen = (): React.JSX.Element => {
     const path = href('inbox', { slug: workspace.slug });
     navigate(query === undefined ? path : `${path}?${query}`, { replace: true });
   };
+  // The updates are another list (D-286), so All does not hold them; while some wait unread, All says where they are rather
+  // than that nothing needs the person. The rail's dot reads the same count.
+  const updatesWaiting = useUpdatesUnread(workspace.id, updates && category !== 'updates');
   const channels = useChannels(workspace.id);
   const byId = useMemo(() => new Map((channels.data ?? []).map((c) => [c.id, c])), [channels.data]);
   const all = useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.data), [query.data]);
@@ -123,6 +128,7 @@ export const InboxScreen = (): React.JSX.Element => {
   const newest = all[0];
   const anyUnread = all.some((n) => n.readAt === null);
 
+  const moduleMentions = category === 'mentions' && filter === 'all' && mentionKinds !== '';
   let body: React.JSX.Element;
   if (category === 'updates') {
     body = <LazyUpdates />;
@@ -140,6 +146,17 @@ export const InboxScreen = (): React.JSX.Element => {
         }}
       />
     );
+  } else if (all.length === 0 && category === 'all' && updatesWaiting > 0) {
+    body = (
+      <GlyphEmptyState
+        glyph="notifications"
+        tone="accent"
+        title={t('inbox.conversationsEmpty.title')}
+        body={t('inbox.conversationsEmpty.body')}
+      />
+    );
+  } else if (all.length === 0 && moduleMentions) {
+    body = <LazyUpdates kinds={mentionKinds} empty="mentions" />;
   } else if (all.length === 0) {
     body =
       filter === 'unread' ? (
@@ -198,6 +215,7 @@ export const InboxScreen = (): React.JSX.Element => {
             </Button>
           </div>
         )}
+        {moduleMentions && <LazyUpdates kinds={mentionKinds} empty="nothing" />}
       </div>
     );
   }
@@ -263,6 +281,18 @@ export const InboxScreen = (): React.JSX.Element => {
             </div>
           )}
         </div>
+        {category === 'all' && updatesWaiting > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              showCategory('updates');
+            }}
+            className="inline-flex items-center gap-2 self-start rounded-lg border-hairline border-border-subtle bg-surface-100 px-3 py-2 text-label text-accent-text shadow-card hover:bg-surface-050 max-narrow:min-h-touch"
+          >
+            <Icon name={TAB_GLYPH.updates} size="sm" />
+            {t('inbox.updatesWaiting', { count: updatesWaiting })}
+          </button>
+        )}
         {body}
       </ListColumn>
     </>

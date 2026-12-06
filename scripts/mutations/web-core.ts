@@ -630,18 +630,18 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'guest-ticket-erasure-not-notified',
     why: 'A successful identity cache clear notifies mounted optimistic content after removing its old resources.',
     file: 'apps/web/src/data/actions.ts',
-    find: '    eraseAccount: async (confirm): Promise<void> => {\n      await api.eraseAccount(confirm);\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n    },\n',
+    find: '    eraseAccount: async (confirm): Promise<void> => {\n      await settleHeldWrites(client);\n      await api.eraseAccount(confirm);\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n    },\n',
     replace:
-      '    eraseAccount: async (confirm): Promise<void> => {\n      await api.eraseAccount(confirm);\n      client.clear();\n      forgetPersonalData(storage);\n    },\n',
+      '    eraseAccount: async (confirm): Promise<void> => {\n      await settleHeldWrites(client);\n      await api.eraseAccount(confirm);\n      client.clear();\n      forgetPersonalData(storage);\n    },\n',
     tests: ['apps/web/src/data/access-revision.test.ts'],
   },
   {
     id: 'guest-ticket-link-signin-not-notified',
     why: 'A successful identity cache clear notifies mounted optimistic content after removing its old resources.',
     file: 'apps/web/src/data/actions.ts',
-    find: '    signInByLink: async (token, invitation): Promise<void> => {\n      await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n    },\n',
+    find: '    signInByLink: async (token, invitation): Promise<void> => {\n      await settleHeldWrites(client);\n      await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n    },\n',
     replace:
-      '    signInByLink: async (token, invitation): Promise<void> => {\n      await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      forgetPersonalData(storage);\n    },\n',
+      '    signInByLink: async (token, invitation): Promise<void> => {\n      await settleHeldWrites(client);\n      await api.consumeEmailSignIn(token, invitation);\n      // The person may not be who was signed in on this page a moment ago: what is cached and what\n      // was kept are theirs, for the same reasons as on sign-out.\n      client.clear();\n      forgetPersonalData(storage);\n    },\n',
     tests: ['apps/web/src/data/access-revision.test.ts'],
   },
   {
@@ -697,9 +697,9 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'guest-ticket-signout-not-notified',
     why: 'A successful identity cache clear notifies mounted optimistic content after removing its old resources.',
     file: 'apps/web/src/data/actions.ts',
-    find: "    signOut: async (scope = 'here'): Promise<void> => {\n      await (scope === 'everywhere' ? api.signOutEverywhere() : api.signOut());\n      // Nothing cached belongs to the next person to sign in on this page — nor does anything\n      // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so\n      // the next person opening the same conversation would otherwise find it.\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n    },\n",
+    find: "    signOut: async (scope = 'here'): Promise<void> => {\n      // A write held for an Undo goes now, under the person who made it, never under the next one.\n      await settleHeldWrites(client);\n      await (scope === 'everywhere' ? api.signOutEverywhere() : api.signOut());\n      // Nothing cached belongs to the next person to sign in on this page — nor does anything\n      // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so\n      // the next person opening the same conversation would otherwise find it.\n      client.clear();\n      advanceAccessRevision(client);\n      forgetPersonalData(storage);\n    },\n",
     replace:
-      "    signOut: async (scope = 'here'): Promise<void> => {\n      await (scope === 'everywhere' ? api.signOutEverywhere() : api.signOut());\n      // Nothing cached belongs to the next person to sign in on this page — nor does anything\n      // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so\n      // the next person opening the same conversation would otherwise find it.\n      client.clear();\n      forgetPersonalData(storage);\n    },\n",
+      "    signOut: async (scope = 'here'): Promise<void> => {\n      // A write held for an Undo goes now, under the person who made it, never under the next one.\n      await settleHeldWrites(client);\n      await (scope === 'everywhere' ? api.signOutEverywhere() : api.signOut());\n      // Nothing cached belongs to the next person to sign in on this page — nor does anything\n      // they wrote that the browser kept: a draft is keyed by channel and thread ids alone, so\n      // the next person opening the same conversation would otherwise find it.\n      client.clear();\n      forgetPersonalData(storage);\n    },\n",
     tests: ['apps/web/src/data/access-revision.test.ts'],
   },
   {
@@ -716,18 +716,7 @@ export const WEB_CORE: readonly Mutation[] = [
     file: 'apps/web/src/data/queries.ts',
     find: '    enabled,\n  });\n  return data?.unreadCount',
     replace: '  });\n  return data?.unreadCount',
-    tests: ['apps/web/src/features/chat/inbox/updates.test.tsx'],
-  },
-  {
-    id: 'issues-route-is-the-cores',
-    why: 'the issues address is drawn on a server that does not run the module instead of being not found, and asks it for a list that answers 404 (D-250, D-254)',
-    file: 'apps/web/src/router/routes.ts',
-    find: 'ROUTE_MODULES.get(name) ?? null',
-    replace: "name === 'issues' ? null : (ROUTE_MODULES.get(name) ?? null)",
-    tests: [
-      'apps/web/src/router/route-modules.test.ts',
-      'apps/web/src/features/issues/issues-screen.test.tsx',
-    ],
+    tests: ['apps/web/src/features/updates/updates.test.tsx'],
   },
   {
     id: 'locale-remembered-before-it-arrives',
@@ -825,6 +814,17 @@ export const WEB_CORE: readonly Mutation[] = [
     find: '  retries: 0,\n',
     replace: '  retries: ci ? 1 : 0,\n',
     tests: ['scripts/no-retries.test.ts'],
+  },
+  {
+    id: 'projects-route-is-the-cores',
+    why: 'the projects address is drawn on a server that does not run the module instead of being not found, and asks it for a list that answers 404 (D-250, D-254)',
+    file: 'apps/web/src/router/routes.ts',
+    find: 'ROUTE_MODULES.get(name) ?? null',
+    replace: "name === 'projectsNone' ? null : (ROUTE_MODULES.get(name) ?? null)",
+    tests: [
+      'apps/web/src/router/route-modules.test.ts',
+      'apps/web/src/features/projects/no-project-screen.test.tsx',
+    ],
   },
   {
     id: 'push-worker-replacement-stays-silent',
@@ -1118,19 +1118,19 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/activity-provider.test.tsx'],
   },
   {
-    id: 'workspace-denial-keeps-issue-pages',
-    why: 'A governed workspace denial must discard its Issues content while preserving a different workspace issue page.',
-    file: 'apps/web/src/data/access-change.ts',
-    find: "  keys.issues('')[0],\n",
-    replace: '',
-    tests: ['apps/web/src/features/settings/security/security.test.tsx'],
-  },
-  {
     id: 'workspace-denial-keeps-private-content',
     why: 'A late policy denial must synchronously discard denied cached content before navigation.',
     file: 'apps/web/src/data/access-change.ts',
     find: '  resetContent(client, { workspaceId }, false);\n  client.setQueryData(key, true);',
     replace: '  client.setQueryData(key, true);',
+    tests: ['apps/web/src/features/settings/security/security.test.tsx'],
+  },
+  {
+    id: 'workspace-denial-keeps-work-item-pages',
+    why: 'A governed workspace denial must discard its projects content while preserving a different workspace work item page.',
+    file: 'apps/web/src/data/access-change.ts',
+    find: "  keys.workItems('')[0],\n",
+    replace: '',
     tests: ['apps/web/src/features/settings/security/security.test.tsx'],
   },
 ];

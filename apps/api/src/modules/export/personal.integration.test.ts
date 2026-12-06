@@ -9,7 +9,7 @@ import { requireWorkspaceMembership } from '../../platform/tenancy';
  * word, name or address of anybody else's, not the deleted message, and none of pat's secrets. The
  * classification is bound to the catalogue: a table or a column nobody decided on fails here.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
@@ -160,16 +160,31 @@ const footprint = async (
       then_level: 'all',
     })
     .execute();
-  // An issue they made, given to somebody else, and the issue somebody else made for them: only the first is theirs.
+  // A work item they made, given to nobody, with their comment on it and their follow of it (D-366).
+  const item = messageId(next());
   await db
-    .insertInto('issues')
+    .insertInto('work_items')
     .values({
-      id: messageId(next()),
+      id: item,
       workspace_id: room.workspaceId,
-      title: `${words} issue`,
+      title: `${words} item`,
       assignee_id: null,
       created_by: who.userId,
     })
+    .execute();
+  await db
+    .insertInto('work_item_comments')
+    .values({
+      id: messageId(next()),
+      workspace_id: room.workspaceId,
+      item_id: item,
+      author_id: who.userId,
+      body: `${words} comment`,
+    })
+    .execute();
+  await db
+    .insertInto('work_item_followers')
+    .values({ workspace_id: room.workspaceId, item_id: item, user_id: who.userId })
     .execute();
   // Stored as an upload is, so its key is the one production writes.
   const file = messageId(next());
@@ -308,13 +323,104 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
         id: messageId(next()),
         workspace_id: a.workspaceId,
         user_id: (told as Member).userId,
-        module: 'issues',
-        kind: 'issue_assigned',
+        module: 'projects',
+        kind: 'work_item_assigned',
         actor_id: qui.userId,
-        subject_type: 'issue',
+        subject_type: 'work_item',
         subject_id: crypto.randomUUID(),
         params: JSON.stringify({ title }),
         created_at: NOW,
+      })),
+    )
+    .execute();
+
+  // Work given across: ann's item for pat is pat's to be given, and so is pat's for ann, without who the other is. A project pat
+  // leads is pat's too; one ann leads is not.
+  const anItem = async (by: Member, to: Member, title: string): Promise<void> => {
+    await db
+      .insertInto('work_items')
+      .values({
+        id: messageId(next()),
+        workspace_id: a.workspaceId,
+        title,
+        created_by: by.userId,
+        assignee_id: to.userId,
+      })
+      .execute();
+  };
+  await anItem(ann, pat, 'handed to pat');
+  await anItem(pat, ann, 'pat handed on');
+  const led: string[] = [];
+  for (const [lead, name] of [
+    [pat, 'pat leads it'],
+    [ann, 'ann leads it'],
+  ] as const) {
+    const id = messageId(next());
+    led.push(id);
+    await db
+      .insertInto('projects')
+      .values({
+        id,
+        workspace_id: a.workspaceId,
+        name,
+        key: lead === pat ? 'PAT' : 'ANN',
+        lead_id: lead.userId,
+        created_by: ann.userId,
+      })
+      .execute();
+  }
+  // Views on ann's project (D-377): pat's own and pat's default view are pat's; ann's own and ann's default are not, and a
+  // view pat shared with the project is the team's, not pat's working state.
+  const annsProject = led[1] ?? '';
+  const aView = (
+    owner: Member | null,
+    by: Member,
+    name: string,
+  ): Readonly<
+    Record<
+      | 'id'
+      | 'workspace_id'
+      | 'project_id'
+      | 'visibility'
+      | 'created_by'
+      | 'name'
+      | 'name_key'
+      | 'kind'
+      | 'definition',
+      string
+    >
+  > & {
+    readonly owner_id: string | null;
+    readonly position: number;
+  } => ({
+    id: messageId(next()),
+    workspace_id: a.workspaceId,
+    project_id: annsProject,
+    visibility: owner === null ? 'shared' : 'personal',
+    owner_id: owner?.userId ?? null,
+    created_by: by.userId,
+    name,
+    name_key: name,
+    kind: 'list',
+    definition: JSON.stringify({ v: 1 }),
+    position: 0,
+  });
+  await db
+    .insertInto('project_saved_views')
+    .values([
+      aView(pat, pat, 'pat’s own'),
+      aView(ann, ann, 'ann’s own'),
+      aView(null, pat, 'pat shared'),
+    ])
+    .execute();
+  await db
+    .insertInto('project_view_prefs')
+    .values(
+      [pat, ann].map((who) => ({
+        workspace_id: a.workspaceId,
+        project_id: annsProject,
+        user_id: who.userId,
+        default_kind: 'board',
       })),
     )
     .execute();
@@ -479,7 +585,7 @@ describe('integration: exporting a person’s own data', () => {
           .sort();
         for (const row of rows) {
           expect({ table, columns: Object.keys(row).sort() }).toEqual({ table, columns: decided });
-          for (const column of ['user_id', 'sender_id', 'added_by', 'uploader_id']) {
+          for (const column of ['user_id', 'sender_id', 'added_by', 'uploader_id', 'lead_id']) {
             if (column in row)
               expect({ table, [column]: row[column] }).toEqual({ table, [column]: pat.userId });
           }
@@ -499,6 +605,29 @@ describe('integration: exporting a person’s own data', () => {
       );
       expect(written.map((row) => row.id)).toContain(before.message.id);
       expect(written).toHaveLength(3);
+
+      // The work items are exactly those pat made or was given, and the projects those pat leads.
+      const items = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where((where) =>
+          where.or([where('created_by', '=', pat.userId), where('assignee_id', '=', pat.userId)]),
+        )
+        .orderBy('id')
+        .execute();
+      expect((await lines(target, 'work_items')).map((row) => row['id'])).toEqual(
+        items.map((row) => row.id),
+      );
+      expect(items).toHaveLength(4);
+      const led = await db
+        .selectFrom('projects')
+        .select('id')
+        .where('lead_id', '=', pat.userId)
+        .execute();
+      expect((await lines(target, 'projects')).map((row) => row['id'])).toEqual(
+        led.map((row) => row.id),
+      );
+      expect(led).toHaveLength(1);
 
       // Every place a row names is there, and no other.
       const channels = new Set((await lines(target, 'channels')).map((row) => row['id']));
@@ -533,6 +662,7 @@ describe('integration: exporting a person’s own data', () => {
         'ann in acme',
         'ann is told',
         'qui in beta',
+        'ann leads it',
         'regretted words',
         regretted.message.id,
         ann.userId,
@@ -557,6 +687,9 @@ describe('integration: exporting a person’s own data', () => {
         'said before leaving',
         'mentions',
         'pat is told',
+        'handed to pat',
+        'pat handed on',
+        'pat leads it',
       ]) {
         expect(everything).toContain(present);
       }
@@ -700,9 +833,13 @@ describe('integration: a person’s export that fails', () => {
  * by changing this, in the same pull request, with the reason. (`google_made` is the Google sign-in change's: a column of
  * `users` it added to a person's own export after this was first frozen; `away_chosen` is away presence's, D-257;
  * `message_attachments` is chat's link of a file to its message and channel, which `attachments` carried as two
- * columns until chat/0005; `inbox_entries` is the core's inbox of what modules told a person, D-286.)
+ * columns until chat/0005; `inbox_entries` is the core's inbox of what modules told a person, D-286; `work_items` is issues' table as projects
+ * holds it, its `status` now `state`, D-364; with `projects` it holds what the person was given or leads as well as what
+ * they made, and so no longer who made an item, which may be somebody else.)
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
+// Design §6.28 adds `work_items.rank`, an item's place among its siblings in the manual order.
+// D-377 adds a person's own saved views and default views, and the default view of a project they lead.
 const FROZEN_SHAPE: Record<string, unknown> = {
   order: [
     'users',
@@ -726,7 +863,12 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_level_timers',
     'thread_follows',
     'channel_bookmarks',
-    'issues',
+    'projects',
+    'work_items',
+    'work_item_comments',
+    'work_item_followers',
+    'project_saved_views',
+    'project_view_prefs',
   ],
   files: [
     'attachments.ndjson',
@@ -739,16 +881,21 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'channel_read_scopes.ndjson',
     'channels.ndjson',
     'inbox_entries.ndjson',
-    'issues.ndjson',
     'manifest.json',
     'message_attachments.ndjson',
     'messages.ndjson',
+    'project_saved_views.ndjson',
+    'project_view_prefs.ndjson',
+    'projects.ndjson',
     'reactions.ndjson',
     'saved_messages.ndjson',
     'saved_searches.ndjson',
     'thread_follows.ndjson',
     'thread_reads.ndjson',
     'users.ndjson',
+    'work_item_comments.ndjson',
+    'work_item_followers.ndjson',
+    'work_items.ndjson',
     'workspace_invitation_mail_attempts.ndjson',
     'workspace_invitation_recipients.ndjson',
     'workspace_members.ndjson',
@@ -958,15 +1105,95 @@ const FROZEN_SHAPE: Record<string, unknown> = {
       rows: 2,
       columns: ['added_at', 'added_by', 'channel_id', 'id', 'title', 'url', 'workspace_id'],
     },
-    issues: {
+    projects: {
+      rows: 1,
+      columns: [
+        'archived_at',
+        'created_at',
+        'default_kind',
+        'default_view_id',
+        'description',
+        'due_on',
+        'id',
+        'key',
+        'last_item_number',
+        'lead_id',
+        'name',
+        'starts_on',
+        'template_name',
+        'updated_at',
+        'workspace_id',
+      ],
+    },
+    work_item_comments: {
       rows: 2,
       columns: [
+        'author_id',
         'body',
         'created_at',
-        'created_by',
+        'edited_at',
         'id',
-        'status',
+        'item_id',
+        'kind',
+        'workspace_id',
+      ],
+    },
+    work_item_followers: {
+      rows: 2,
+      columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
+    },
+    project_saved_views: {
+      rows: 1,
+      columns: [
+        'created_at',
+        'created_by',
+        'definition',
+        'id',
+        'kind',
+        'name',
+        'name_key',
+        'owner_id',
+        'position',
+        'project_id',
+        'updated_at',
+        'visibility',
+        'workspace_id',
+      ],
+    },
+    project_view_prefs: {
+      rows: 1,
+      columns: [
+        'default_kind',
+        'default_view_id',
+        'project_id',
+        'updated_at',
+        'user_id',
+        'workspace_id',
+      ],
+    },
+    work_items: {
+      rows: 4,
+      columns: [
+        'body',
+        'comment_count',
+        'completed_at',
+        'created_at',
+        'depth',
+        'due_on',
+        'estimate_minutes',
+        'id',
+        'number',
+        'parent_depth',
+        'parent_id',
+        'priority',
+        'project_id',
+        'rank',
+        'remaining_minutes',
+        'starts_on',
+        'state',
+        'status_id',
         'title',
+        'type_id',
         'updated_at',
         'workspace_id',
       ],

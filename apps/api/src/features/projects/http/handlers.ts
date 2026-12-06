@@ -1,0 +1,177 @@
+/**
+ * A workspace's work items through HTTP (D-364, D-254): the list, one item, make, change and delete. Nothing here tells a socket: an
+ * item has no frame, and a client reads again (`MODULES.md` §11).
+ */
+import {
+  CreateWorkItemRequest,
+  UpdateWorkItemRequest,
+  WorkItemQuery,
+  type ChangedWorkItem,
+  type WorkItem,
+  type WorkItemPage,
+} from '@purlay/types';
+import { requireLiveSession } from '../../../modules/auth/sessions';
+import { AppError } from '../../../platform/errors';
+import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import { atomicallyOn } from '../../../platform/transactions';
+import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
+import type { ProjectsDb } from '../schema';
+import { requireSession } from '../../../ingress/http/session';
+import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
+import {
+  createWorkItem,
+  deleteWorkItem,
+  updateWorkItem,
+  type WorkItemChange,
+  type WorkItemWrite,
+} from '../work-items';
+import { workItemOf, workItemPage } from '../list';
+import { requireWriter } from '../item-row';
+import { RankRoomNeeded, renumberSiblings } from '../rank';
+import { idIn, requireItemInUse, requireProjectInUse } from '../write-rule';
+
+// Every statement these routes run is held to the projects module's share of the database by the database they are
+// handed (`../budget.ts`, `platform/module-budget.ts`). Who may ask is settled first, by the core's read of
+// the membership, outside the share: a person who is not in the workspace must not be able to hold its slots. A write then
+// passes the one rule of `../write-rule.ts` (D-371) before its body is read: a guest, and an archived project, are refused
+// whatever the body says.
+
+/**
+ * `GET /api/workspaces/:workspaceId/work-items?project=&state=&status=&assignee=&parent=&due_from=&due_to=&order=&before=&after=&limit=`
+ * — newest first, or in due order.
+ */
+export const listWorkItems = async (
+  { auth, database }: ModuleRouteDependencies<ProjectsDb>,
+  request: Request,
+  workspaceId: string,
+): Promise<WorkItemPage> => {
+  const { userId } = await requireSession(auth, request);
+  const query = validated(
+    WorkItemQuery,
+    queryOf(new URL(request.url), { numbers: ['limit'], booleans: ['blocked'] }),
+  );
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  return await atomicallyOn(database)(
+    async (transaction) => await workItemPage(transaction, context, query),
+  );
+};
+
+/** `GET /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now. */
+export const getWorkItem = async (
+  { auth, database }: ModuleRouteDependencies<ProjectsDb>,
+  request: Request,
+  workspaceId: string,
+  itemId: string,
+): Promise<WorkItem> => {
+  const { userId } = await requireSession(auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  return await atomicallyOn(database)(
+    async (transaction) => await workItemOf(transaction, context, itemId),
+  );
+};
+
+/** `POST /api/workspaces/:workspaceId/work-items` — `201` with the item, open. */
+export const postWorkItem = async (
+  { auth, database, clock, inbox, permissions }: ModuleRouteDependencies<ProjectsDb>,
+  request: Request,
+  workspaceId: string,
+  body: unknown,
+): Promise<WorkItem> => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
+  const make = async (): Promise<WorkItemWrite> =>
+    await atomicallyOn(database)(async (transaction) => {
+      await requireLiveSession(transaction, clock, sessionId);
+      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+      const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
+      return await createWorkItem(transaction, clock, context, permissions, input, inbox);
+    });
+  const { item, told } = await withRoomToPlace(database, context, make);
+  await inbox.announce(told);
+  return item;
+};
+
+/** `PATCH /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now; a change of status tells the build. */
+export const patchWorkItem = async (
+  { auth, database, clock, inbox, publishFact, permissions }: ModuleRouteDependencies<ProjectsDb>,
+  request: Request,
+  workspaceId: string,
+  itemId: string,
+  body: unknown,
+): Promise<ChangedWorkItem> => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
+  const change = async (): Promise<WorkItemChange> =>
+    await atomicallyOn(database)(async (transaction) => {
+      await requireLiveSession(transaction, clock, sessionId);
+      // The project it is in, and the one it would move into.
+      await requireItemInUse(transaction, context, itemId);
+      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+      const input = validated(UpdateWorkItemRequest, body, IN_CHARACTERS);
+      return await updateWorkItem(
+        transaction,
+        clock,
+        context,
+        permissions,
+        itemId,
+        input,
+        inbox,
+        publishFact,
+      );
+    });
+  const { item, told, previousUpdatedBy } = await withRoomToPlace(database, context, change);
+  await inbox.announce(told);
+  return { ...item, previousUpdatedBy };
+};
+
+/** How many times a reorder that found no room is run again after its set is renumbered: once is the rule, twice a race. */
+const RENUMBER_ATTEMPTS = 2;
+
+/**
+ * Runs a write; when its reorder found no key between its neighbours, or a make or a move found none after the last within the
+ * bound (`RankRoomNeeded`, design §6.28), renumbers the sibling set in a transaction of its own shape and runs the write again. A
+ * set that is still full after that, as other writes keep filling the same gap, is answered as a change made meanwhile: the
+ * person reads the order again.
+ */
+const withRoomToPlace = async <Write>(
+  database: ModuleRouteDependencies<ProjectsDb>['database'],
+  context: WorkspaceContext,
+  change: () => Promise<Write>,
+): Promise<Write> => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await change();
+    } catch (error) {
+      if (!(error instanceof RankRoomNeeded)) throw error;
+      if (attempt >= RENUMBER_ATTEMPTS)
+        throw new AppError({
+          code: 'WORK_ITEM_CHANGED',
+          message: 'Somebody changed this order since you read it: read it again.',
+        });
+      const { siblings } = error;
+      await atomicallyOn(database)(async (transaction) => {
+        await renumberSiblings(transaction, context, siblings);
+      });
+    }
+  }
+};
+
+/** `DELETE /api/workspaces/:workspaceId/work-items/:itemId` — `204`; for its creator, or an owner or an admin. */
+export const removeWorkItem = async (
+  { auth, database, clock, permissions, inbox }: ModuleRouteDependencies<ProjectsDb>,
+  request: Request,
+  workspaceId: string,
+  itemId: string,
+): Promise<void> => {
+  const { userId, sessionId } = await requireSession(auth, request);
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireWriter(context);
+  const told = await atomicallyOn(database)(async (transaction) => {
+    await requireLiveSession(transaction, clock, sessionId);
+    await requireItemInUse(transaction, context, itemId);
+    return await deleteWorkItem(transaction, clock, context, permissions, itemId, inbox);
+  });
+  await inbox.announce(told);
+};

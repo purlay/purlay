@@ -21,7 +21,7 @@ import type { Transaction } from 'kysely';
 import type { Executor } from './client';
 import type { ModuleDb, ModuleSchema, ModuleTransaction } from './module-db';
 import type { DB } from './schema';
-type Own = ModuleSchema<'issues', 'users' | 'workspaces'>;
+type Own = ModuleSchema<'projects', 'users' | 'workspaces'>;
 type Handle = ModuleDb<Own>;
 type Tx = ModuleTransaction<Own>;
 declare const handle: Handle;
@@ -40,24 +40,27 @@ interface Case {
 
 const CASES: readonly Case[] = [
   // What a module may do.
-  { name: 'reads its own table', code: `handle.selectFrom('issues').selectAll();` },
+  { name: 'reads its own table', code: `handle.selectFrom('work_items').selectAll();` },
   { name: 'reads a core table it names', code: `handle.selectFrom('users').select('id');` },
   {
     name: 'joins a core table it names',
-    code: `handle.selectFrom('issues').innerJoin('users', 'users.id', 'issues.created_by').select('users.id');`,
+    code: `handle.selectFrom('work_items').innerJoin('users', 'users.id', 'work_items.created_by').select('users.id');`,
   },
   {
     name: 'reads a core table it names in a subquery',
-    code: `handle.selectFrom('issues').where('id', 'in', (eb) => eb.selectFrom('workspaces').select('id'));`,
+    code: `handle.selectFrom('work_items').where('id', 'in', (eb) => eb.selectFrom('workspaces').select('id'));`,
   },
   {
     name: 'writes its own table',
-    code: `handle.insertInto('issues').values({ id: '', title: '', workspace_id: '' });`,
+    code: `handle.insertInto('work_items').values({ id: '', title: '', workspace_id: '' });`,
   },
-  { name: 'reads its own table in a transaction', code: `tx.selectFrom('issues').selectAll();` },
+  {
+    name: 'reads its own table in a transaction',
+    code: `tx.selectFrom('work_items').selectAll();`,
+  },
   {
     name: 'opens a transaction on its own table',
-    code: `handle.transaction().execute((trx) => trx.selectFrom('issues').selectAll().execute());`,
+    code: `handle.transaction().execute((trx) => trx.selectFrom('work_items').selectAll().execute());`,
   },
   // What it may not.
   {
@@ -72,7 +75,7 @@ const CASES: readonly Case[] = [
   },
   {
     name: 'joins another module table',
-    code: `handle.selectFrom('issues').innerJoin('channels', 'channels.id', 'issues.id').select('issues.id');`,
+    code: `handle.selectFrom('work_items').innerJoin('channels', 'channels.id', 'work_items.id').select('work_items.id');`,
     refuses: 'channels',
   },
   {
@@ -92,7 +95,7 @@ const CASES: readonly Case[] = [
   },
   {
     name: 'reads another module table in a subquery',
-    code: `handle.selectFrom('issues').where('id', 'in', (eb) => eb.selectFrom('channels').select('id'));`,
+    code: `handle.selectFrom('work_items').where('id', 'in', (eb) => eb.selectFrom('channels').select('id'));`,
     refuses: 'channels',
   },
   {
@@ -146,7 +149,7 @@ const CASES: readonly Case[] = [
   },
   {
     name: 'reads as a core table what another module owns',
-    code: `type Bad = ModuleSchema<'issues', 'channels'>;`,
+    code: `type Bad = ModuleSchema<'projects', 'channels'>;`,
     refuses: 'channels',
   },
   {

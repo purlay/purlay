@@ -1,0 +1,144 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  PLAIN_STATE,
+  addressOf,
+  definitionOf,
+  isModified,
+  readDefinition,
+  stateIn,
+  stateOfDefinition,
+  type ViewState,
+} from './view-state';
+
+const STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b01';
+const OTHER_STATUS = '0199155c-8100-7b7f-8c11-2a4d3f9e1b02';
+const ADA = '0199155c-8100-7b7f-8c11-2a4d3f9e1b04';
+
+/** The address a change writes, as the screen's `go` applies it over what is there. */
+const applied = (search: string, changes: Readonly<Record<string, string | null>>): string => {
+  const params = new URLSearchParams(search);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === null) params.delete(name);
+    else params.set(name, value);
+  }
+  const written = params.toString();
+  return written === '' ? '' : `?${written}`;
+};
+
+const SAVED: ViewState = {
+  only: 'mine',
+  filter: { statuses: [STATUS], hideFinished: true },
+  grouping: 'status',
+  sort: 'due',
+};
+
+describe('a standard view in the address (plan G1.V, spec §2)', () => {
+  test('with nothing asked it is the plain view; what is asked is read as before', () => {
+    expect(stateIn('', PLAIN_STATE)).toEqual(PLAIN_STATE);
+    expect(stateIn(`?view=board&sort=due&only=overdue&status=${STATUS}`, PLAIN_STATE)).toEqual({
+      only: 'overdue',
+      filter: { statuses: [STATUS] },
+      grouping: null,
+      sort: 'due',
+    });
+  });
+
+  test('a change is written as today: a value, or nothing for the default', () => {
+    const next = { ...PLAIN_STATE, sort: 'priority' as const, grouping: 'assignee' as const };
+    expect(applied('?view=board', addressOf(PLAIN_STATE, next))).toBe(
+      '?view=board&group=assignee&sort=priority',
+    );
+    expect(applied('?sort=due', addressOf(PLAIN_STATE, PLAIN_STATE))).toBe('');
+  });
+
+  test('a filtered standard view is modified; the plain one is not', () => {
+    expect(isModified(PLAIN_STATE, PLAIN_STATE)).toBe(false);
+    expect(isModified(PLAIN_STATE, stateIn('?only=mine', PLAIN_STATE))).toBe(true);
+  });
+});
+
+describe('a saved view in the address', () => {
+  test('a parameter left out is the view’s own value', () => {
+    expect(stateIn('?view=x', SAVED)).toEqual(SAVED);
+  });
+
+  test('a parameter given wins over the view, and an empty one clears what the view holds', () => {
+    expect(stateIn('?sort=title&status=&only=', SAVED)).toEqual({
+      only: null,
+      filter: { hideFinished: true },
+      grouping: 'status',
+      sort: 'title',
+    });
+    // `sort=` back to Manual order, `group=` back to the stage tree: the defaults, cleared explicitly.
+    expect(stateIn('?sort=&group=', SAVED)).toMatchObject({ sort: 'manual', grouping: null });
+  });
+
+  test('a change writes only what differs from the view, and an explicit empty value for a cleared clause', () => {
+    const cleared: ViewState = { ...SAVED, only: null, sort: 'manual' };
+    expect(applied('', addressOf(SAVED, cleared))).toBe('?only=&sort=');
+    const back = applied('?only=&sort=', addressOf(SAVED, SAVED));
+    expect(back).toBe('');
+    expect(stateIn(back, SAVED)).toEqual(SAVED);
+  });
+
+  test('every change round-trips: what is written reads back as the state asked for', () => {
+    const states: ViewState[] = [
+      PLAIN_STATE,
+      SAVED,
+      { only: 'overdue', filter: { assignees: [ADA, null] }, grouping: null, sort: 'manual' },
+      { ...SAVED, filter: { statuses: [STATUS, OTHER_STATUS], due: { kind: 'none' } } },
+    ];
+    for (const base of states) {
+      for (const next of states) {
+        expect(stateIn(applied('', addressOf(base, next)), base)).toEqual(next);
+      }
+    }
+  });
+
+  test('modified compares the canonical form: the same statuses in another order are the same view', () => {
+    const base: ViewState = { ...PLAIN_STATE, filter: { statuses: [STATUS, OTHER_STATUS] } };
+    expect(isModified(base, stateIn(`?status=${OTHER_STATUS},${STATUS}`, base))).toBe(false);
+    expect(isModified(base, stateIn(`?status=${STATUS}`, base))).toBe(true);
+  });
+
+  test('the item open in the panel and the search are never part of a view', () => {
+    expect(isModified(SAVED, stateIn(`?item=${ADA}&new=item`, SAVED))).toBe(false);
+  });
+});
+
+describe('the saved definition (D-377, version 1)', () => {
+  test('a state is saved with its defaults left out, and opens as the same state', () => {
+    expect(definitionOf(PLAIN_STATE)).toEqual({ v: 1 });
+    const definition = definitionOf(SAVED);
+    expect(definition).toEqual({
+      v: 1,
+      only: 'mine',
+      filter: { statuses: [STATUS], hideFinished: true },
+      group: 'status',
+      sort: 'due',
+    });
+    expect(stateOfDefinition(definition)).toEqual(SAVED);
+  });
+
+  test('Blocked only is saved as filter.blocked, with Overdue, opens as the same state, and reads back from the address', () => {
+    const blocked = { ...PLAIN_STATE, only: 'overdue' as const, filter: { blocked: true } };
+    const definition = definitionOf(blocked);
+    expect(definition).toEqual({ v: 1, only: 'overdue', filter: { blocked: true } });
+    expect(readDefinition(definition)).toEqual(definition);
+    expect(stateOfDefinition(definition)).toEqual(blocked);
+    expect(isModified(PLAIN_STATE, blocked)).toBe(true);
+    expect(stateIn('?only=overdue&blocked=1', PLAIN_STATE)).toEqual(blocked);
+  });
+
+  test('the fields a view hides are kept as they were: no control changes them yet', () => {
+    expect(definitionOf(SAVED, { hidden: ['priority'] }).fields).toEqual({ hidden: ['priority'] });
+  });
+
+  test('a definition this build can read is read; a newer version or a broken one is not, and never throws', () => {
+    expect(readDefinition({ v: 1, sort: 'due' })).toEqual({ v: 1, sort: 'due' });
+    expect(readDefinition({ v: 2, sort: 'due', zoom: 'week' })).toBeNull();
+    expect(readDefinition({ v: 1, sort: 'sideways' })).toBeNull();
+    expect(readDefinition(null)).toBeNull();
+    expect(readDefinition('v1')).toBeNull();
+  });
+});

@@ -72,6 +72,8 @@ export const inboxPage = async (
     .orderBy('id', 'desc')
     .limit(limit + 1);
   if (query.unreadOnly === true) statement = statement.where('read_at', 'is', null);
+  if (query.kinds !== undefined)
+    statement = statement.where('kind', 'in', [...new Set(query.kinds.split(','))]);
   if (query.before !== undefined) statement = statement.where('id', '<', query.before);
   const rows = await statement.execute();
   const unread = await executor

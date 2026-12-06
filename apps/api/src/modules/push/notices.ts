@@ -59,7 +59,7 @@ export const noPushNotices: PushNotices = {
   canDeliver: () => Promise.resolve(false),
 };
 
-/** What a push says of a module's notice in the core's inbox, and where in the workspace it lands (`path`, without a slash). */
+/** What a push says of a module's notice in the core's inbox, and where in the workspace it lands (`path`, without a leading slash). */
 interface NoticeSaying {
   readonly body: string;
   readonly path: string;
@@ -68,12 +68,13 @@ interface NoticeSaying {
 /**
  * The words of a notice's kind, in the person's language, with the name of who acted: the module that declares the kind
  * supplies them, since the core knows no module's words (D-286 §9). It answers `undefined` for a kind it does not word. They
- * say who and why, never what the notice carries.
+ * say who and why, never what the notice carries; the place may name the subject by its id (`subjectId`), so the push opens it.
  */
 export type NoticeWords = (
   kind: string,
   locale: PushLocale,
   actor: string,
+  subjectId: string,
 ) => NoticeSaying | undefined;
 
 /** The words of a process that runs no module with a notice a device is told of. */

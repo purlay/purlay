@@ -4,6 +4,7 @@
  * page's own title back once the shell is gone.
  */
 import { describe, expect, test } from 'bun:test';
+import { useState } from 'react';
 import { act } from '@testing-library/react';
 import type { Channel, MeResponse } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
@@ -23,7 +24,7 @@ import {
   someChannels,
 } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
-import { tabTitle, waitingCount } from './tab-title';
+import { tabTitle, useTabPlace, waitingCount } from './tab-title';
 
 installDom();
 
@@ -119,6 +120,15 @@ describe('the title of the tab', () => {
     expect(document.title).toBe('Dogancan (you) · acme-eng · Purlay');
   });
 
+  test('a group conversation is named by its people', async () => {
+    const group = [
+      ...someChannels(),
+      aChannel(IDS.dm, null, { type: 'direct_message', peer: null, peers: [ALICE, ME] }),
+    ];
+    await visit(`/w/acme/c/${IDS.dm}`, group);
+    expect(document.title).toBe('Alice, Dogancan · acme-eng · Purlay');
+  });
+
   test('names the inbox, search and open questions, in the language of the page', async () => {
     await visit('/w/acme/inbox', someChannels());
     expect(document.title).toBe('Inbox · acme-eng · Purlay');
@@ -128,6 +138,47 @@ describe('the title of the tab', () => {
     expect(document.title).toBe('Open questions · acme-eng · Purlay');
   });
 
+  test('names the Overview, No project and Updates of projects, in the language of the page', async () => {
+    const titleOf = async (path: string, locale?: 'tr'): Promise<string> => {
+      const view = await renderApp(<Outlet />, {
+        path,
+        api: aSignedInApi({
+          me: () => Promise.resolve({ ...aSession(), modules: ['projects'] }),
+          projectOverview: () => Promise.resolve({ rows: [], noProjectCount: 0, myOpenCount: 0 }),
+          workItems: () => Promise.resolve({ data: [], nextCursor: null }),
+          inbox: () => Promise.resolve({ data: [], nextCursor: null, unreadCount: 0 }),
+        }),
+        ...(locale === undefined ? {} : { locale }),
+      });
+      await settle();
+      const title = document.title;
+      view.unmount();
+      return title;
+    };
+    const titles = [
+      await titleOf('/w/acme/projects'),
+      await titleOf('/w/acme/projects/none'),
+      await titleOf('/w/acme/updates'),
+      await titleOf('/w/acme/projects', 'tr'),
+    ];
+    expect(titles).toEqual([
+      'Overview · acme-eng · Purlay',
+      'No project · acme-eng · Purlay',
+      'Updates · acme-eng · Purlay',
+      'Genel bakış · acme-eng · Purlay',
+    ]);
+  });
+
+  test('Updates where no running module writes notices is the not-found page, and its tab says so', async () => {
+    const view = await renderApp(<Outlet />, {
+      path: '/w/acme/updates',
+      api: aSignedInApi({ me: () => Promise.resolve({ ...aSession(), modules: ['chat'] }) }),
+    });
+    await settle();
+    expect(document.title).toBe('Nothing here · acme-eng · Purlay');
+    view.unmount();
+  });
+
   test('names the page of Settings as the navigation does, and only Settings for one not offered', async () => {
     await visit('/w/acme/settings/members', someChannels());
     expect(document.title).toBe('Members · Settings · acme-eng · Purlay');
@@ -135,6 +186,39 @@ describe('the title of the tab', () => {
     expect(document.title).toBe('Profile · Settings · acme-eng · Purlay');
     await visit('/w/acme/settings/nowhere', someChannels());
     expect(document.title).toBe('Settings · acme-eng · Purlay');
+  });
+
+  test('a screen that knows its own name (a project’s) says it while it is open, and the address’s place comes back after', async () => {
+    let close: () => void = () => undefined;
+    const Named = (): null => {
+      useTabPlace('Yeni şube açılışı — İzmir');
+      return null;
+    };
+    const Screen = (): React.JSX.Element | null => {
+      const [open, setOpen] = useState(true);
+      close = (): void => {
+        setOpen(false);
+      };
+      return open ? <Named /> : null;
+    };
+    const view = await renderApp(
+      <>
+        <Outlet />
+        <Screen />
+      </>,
+      {
+        path: '/w/acme/inbox',
+        api: aSignedInApi({ channels: () => Promise.resolve(someChannels()) }),
+      },
+    );
+    await settle();
+    expect(document.title).toBe('Yeni şube açılışı — İzmir · acme-eng · Purlay');
+    act(() => {
+      close();
+    });
+    await settle();
+    expect(document.title).toBe('Inbox · acme-eng · Purlay');
+    view.unmount();
   });
 
   test('in Deep Work it counts nothing, as the badges draw nothing', async () => {

@@ -1,6 +1,7 @@
 /**
- * General (D-124, D-146), an owner's or an admin's: the workspace's name, its address, its archived
- * channels (D-232), the way to another workspace, and — an owner's alone — deleting it (D-242).
+ * General (D-124, D-146), an owner's or an admin's: the workspace's name, its address, its time zone
+ * (D-375), its archived channels (D-232), the way to another workspace, and — an owner's alone —
+ * deleting it (D-242).
  *
  * The address — the slug in every link already pasted — is shown, copied in one press, and does not
  * change with the name, so the page says so rather than leaving somebody to find out. Saved, the name
@@ -24,6 +25,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { SaveOutcome, SettingsCard, SettingsPage, SettingsRow, SettingsTextRow } from '../page';
 import { ArchivedChannelsCard } from './archived-channels';
 import { DeleteWorkspaceCard } from './delete-workspace';
+import { TimeZoneCard } from './time-zone-card';
 import { UrgentMessagesCard } from './urgent-messages-card';
 
 export const GeneralPage = (): React.JSX.Element => {
@@ -31,7 +33,9 @@ export const GeneralPage = (): React.JSX.Element => {
   const describe = useDescribeFailure();
   const copyText = useCopier();
   const { workspace, role, urgentMessagesEnabled } = useWorkspace();
-  const { mayCreateWorkspace } = useSession();
+  const { mayCreateWorkspace, memberships } = useSession();
+  // The membership's own copy: an older server says nothing of the zone, and the card is not offered.
+  const timeZone = memberships.find((each) => each.workspace.id === workspace.id)?.timeZone;
   const modules = useModules();
   const { renameWorkspace } = useActions();
   // What was typed; until something is, the field shows the name as it is now, so a rename in
@@ -140,6 +144,9 @@ export const GeneralPage = (): React.JSX.Element => {
           </SettingsRow>
         </SettingsCard>
       </form>
+      {timeZone !== undefined && (
+        <TimeZoneCard key={workspace.id} workspaceId={workspace.id} timeZone={timeZone} />
+      )}
       {modules.includes('chat') && (
         <>
           {urgentMessagesEnabled !== undefined && (
@@ -157,7 +164,11 @@ export const GeneralPage = (): React.JSX.Element => {
         <SettingsCard title={t('settings.general.another')}>
           <SettingsRow
             label={t('workspace.create.title')}
-            description={t('settings.general.anotherHint')}
+            description={t(
+              modules.includes('chat')
+                ? 'settings.general.anotherHint'
+                : 'settings.general.anotherHint.noChat',
+            )}
           >
             <Button
               glyph="add"

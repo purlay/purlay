@@ -101,6 +101,25 @@ const leaveAndReturn = async (view: View): Promise<void> => {
 };
 
 describe('an owner’s export of the workspace', () => {
+  test('where chat is not run, says what the archive holds without speaking of channels or messages', async () => {
+    const view = await open({
+      me: () =>
+        Promise.resolve({
+          ...aSession(),
+          modules: ['projects'],
+          memberships: aSession().memberships.map((m) => ({ ...m, role: 'owner' as const })),
+        }),
+      exports: () => Promise.resolve([]),
+    });
+    const card = cardOf(view);
+    expect(card.textContent).toContain('every project with its types and statuses, every item');
+    // The nightly sweep of messages and files is chat's: where chat is not run there is nothing it would delete.
+    expect(view.queryByRole('region', { name: 'History' })).toBeNull();
+    expect(view.getByRole('main').textContent).not.toMatch(/message/i);
+    expect(card.textContent).not.toMatch(/channel|message/i);
+    view.unmount();
+  });
+
   test('a pre-activation read cannot attest a download, and a second activation gets its own fresh read', async () => {
     const second = { ...READY, id: '0199155c-6200-7b7f-8c11-0000000000e2' };
     const held = [READY, second];

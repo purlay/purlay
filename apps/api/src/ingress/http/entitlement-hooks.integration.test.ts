@@ -46,10 +46,10 @@ const pushNotices: PushNotices = {
 };
 const workspaceOfNotice = { id: '' };
 
-/** A stand-in for `issues` (the one id a build may carry that a workspace is granted), which fills every hook the routes do not guard. */
+/** A stand-in for `projects` (the one id a build may carry that a workspace is granted), which fills every hook the routes do not guard. */
 const things: BundledModule = {
   manifest: {
-    id: 'issues',
+    id: 'projects',
     requires: [],
     optional: [],
     degrades: {},
@@ -102,7 +102,7 @@ const grant = async (db: Executor, workspaceId: string, state: 'on' | 'off'): Pr
     .insertInto('workspace_modules')
     .values({
       workspace_id: workspaceId,
-      module: 'issues',
+      module: 'projects',
       state,
       valid_until: null,
       source: 'operator',

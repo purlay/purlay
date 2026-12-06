@@ -1,5 +1,5 @@
 /**
- * What the composition holds of how modules tell one another things, with modules that are not chat or issues (D-283 §3): `notes`
+ * What the composition holds of how modules tell one another things, with modules that are not chat or projects (D-283 §3): `notes`
  * publishes a fact and provides a capability, `wiki` consumes the one and uses the other. What the manifests say and what the
  * slots supply must be the same names, and a port is there only where its provider is run, as `undefined` and not as a stub.
  * Nothing here publishes or delivers: the skeleton is the contract, and the behaviour built on it has its own tests

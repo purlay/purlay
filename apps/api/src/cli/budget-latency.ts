@@ -18,15 +18,15 @@
  * a trial, so the lowest is the run's own floor, and a real slowdown raises every trial and with it
  * the floor. Never retry until a pass (D-49).
  *
- * **With issues busy** (`MODULES.md` §7): after those, the same trials run again while people read issues' list as
- * fast as the API answers, in the same process and on the same pool. Chat is not budgeted and issues is, so chat's
+ * **With projects busy** (`MODULES.md` §7): after those, the same trials run again while people read projects' list of
+ * items as fast as the API answers, in the same process and on the same pool. Chat is not budgeted and projects is, so chat's
  * p95 must stay within the budget's own rule — past `REGRESSION_FACTOR` times the quiet trials of the same run and
  * past the noise floor is a regression — with the same second look. The comparison is with this run's quiet
- * numbers, the baseline mechanism above, because what is asked is what issues adds, not what this machine does today.
+ * numbers, the baseline mechanism above, because what is asked is what projects adds, not what this machine does today.
  *
  * **Every module's hot path, with the others busy** (D-250 rule 6): `HOT_PATHS` says, for each bundled module, how its hot
- * path is timed and how it is made busy, or why it has none. Chat's is the send above. Issues' is the list of a
- * workspace's issues through its route, timed while chat's senders hold chat's share of the pool, and is judged as the
+ * path is timed and how it is made busy, or why it has none. Chat's is the send above. Projects' is the list of a
+ * workspace's items in no project through its route, timed while chat's senders hold chat's share of the pool, and is judged as the
  * quiet trials are: the lowest of three trials against the number recorded for it in the baseline file, by `limitOf`.
  *
  * **A regression must happen twice** (D-227): a run that regressed is measured again, three more trials,
@@ -61,14 +61,14 @@ const NOISE_FLOOR_MS = 20;
 export const FLOOR_SPREAD_MS = 10;
 /**
  * The same allowance for a hot path timed with the others busy (D-333). Measured: the lowest of three trials of
- * issues' list with chat busy, in the 36 measurements CI's `api-latency` artifacts still kept (2026-11-20 to
+ * issues' list (projects' since D-364) with chat busy, in the 36 measurements CI's `api-latency` artifacts still kept (2026-11-20 to
  * 2026-11-24, main's and each candidate's), ran from 15.1 to 35.8 ms, a spread of 20.7 ms, against 7.2 ms for chat's ACK.
  * Judged with `FLOOR_SPREAD_MS`, identical code failed 15.2% of the ordered pairs of those 36; with this, 0.2%.
  */
 export const LOADED_FLOOR_SPREAD_MS = 20;
 
 /**
- * Starvation, not slowness: with issues busy chat's p95 may be this many times the quiet p95 of the same run before
+ * Starvation, not slowness: with projects busy chat's p95 may be this many times the quiet p95 of the same run before
  * the gate says the pool was taken. Evidence, in the order it was measured: on a two-core CI runner, with the budget
  * in place, a busy issues module cost chat 2.4 to 3.7 times (database backends and the shared host's CPU, not the
  * pool); on a laptop with the budget removed, the same scenario cost 727 to 774 ms against 36 ms quiet, about 20
@@ -111,11 +111,11 @@ const ANSWERED_WITHIN_MS = 60_000;
  */
 const LOCKED_MS = 800;
 const UNLOCKED_MS = 50;
-/** Trials with issues busy: the lower of two, since a slowdown the share causes is in both. */
+/** Trials with projects busy: the lower of two, since a slowdown the share causes is in both. */
 const BUSY_TRIALS = 2;
 
-/** The list of issues' hot path: a workspace of this many, read this many times a trial, this far apart. */
-const ISSUES_LISTED = 50;
+/** The list of projects' hot path: a workspace of this many items, read this many times a trial, this far apart. */
+const ITEMS_LISTED = 50;
 const READS_PER_TRIAL = 60;
 const READ_PACE_MS = 50;
 
@@ -127,8 +127,8 @@ export interface Latency {
   readonly ackP95Ms: number;
   readonly fanOutP95Ms: number;
   readonly messages: number;
-  /** What the people reading issues were answered while the messages were timed; only when they were there. */
-  readonly issues?: Tally;
+  /** What the people reading projects were answered while the messages were timed; only when they were there. */
+  readonly projects?: Tally;
   /** In a run's summary only: each other module's hot path with the others busy, by `<module>/<metric>` (`HOT_PATHS`). */
   readonly loaded?: Loaded;
   /** Diagnostic only. The floor and the regression verdict use the existing round trips. */
@@ -349,13 +349,13 @@ const answered = (socket: Socket, id: string): Promise<void> =>
   });
 
 /**
- * What a reader of issues was told: an answer, or the share's own refusal of a request it has no room for, which
+ * What a reader of projects was told: an answer, or the share's own refusal of a request it has no room for, which
  * is expected and counted. Anything else is a defect of the scenario, not a number.
  */
 export const countAnswer = (tally: { answered: number; refused: number }, status: number): void => {
   if (status === 200) tally.answered += 1;
   else if (status === 503) tally.refused += 1;
-  else throw new Error(`issues answered ${String(status)}`);
+  else throw new Error(`projects answered ${String(status)}`);
 };
 
 /** A busy sender succeeds or is refused database capacity; any other answer invalidates the scenario. */
@@ -519,11 +519,11 @@ export const busyWith = (
 /** Takes the table in turns, until `stopped`, so that the statements of the module that reads or writes it wait for it. */
 const lockInTurns = async (
   clone: ClonedDatabase,
-  table: 'issues' | 'messages',
+  table: 'work_items' | 'messages',
   stopped: () => boolean,
 ): Promise<void> => {
   const lock = {
-    issues: sql`lock table issues in access exclusive mode`,
+    work_items: sql`lock table work_items in access exclusive mode`,
     messages: sql`lock table messages in access exclusive mode`,
   }[table];
   while (!stopped()) {
@@ -535,17 +535,20 @@ const lockInTurns = async (
   }
 };
 
-/** Reads issues' list until `stopped`, one request at a time, thinking between them. */
-const readIssues = async (
+/** Reads projects' list of items in no project until `stopped`, one request at a time, thinking between them. */
+const readWorkItems = async (
   scene: Scene,
   who: Person,
   stopped: () => boolean,
   tally: Tally,
 ): Promise<void> => {
   while (!stopped()) {
-    const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/issues`, {
-      headers: { cookie: who.cookie, origin: scene.origin },
-    });
+    const response = await fetch(
+      `${scene.origin}/api/workspaces/${scene.workspaceId}/work-items?project=none`,
+      {
+        headers: { cookie: who.cookie, origin: scene.origin },
+      },
+    );
     await response.arrayBuffer();
     countAnswer(tally, response.status);
     await Bun.sleep(BUSY_THINK_MS);
@@ -554,7 +557,7 @@ const readIssues = async (
 
 /**
  * Sends messages until `stopped`, one at a time with a pause after each answer. Only ACK and the database-capacity
- * refusal are valid answers; another error fails the scenario, as `countAnswer` does for issues.
+ * refusal are valid answers; another error fails the scenario, as `countAnswer` does for projects.
  */
 const sendMessages = async (
   scene: Scene,
@@ -598,7 +601,7 @@ const sendMessages = async (
  * What a module declares for D-250 rule 6: how its hot path is timed (`prepare` readies the scene, `time` answers
  * every metric's samples, which are p95'd) and how it is made busy (`makeBusy`, lifting the other modules' hot paths
  * to their share), and which rule judges it: `quiet-and-starvation` is the send path's own (the quiet trials against the
- * baseline, then with issues busy against the quiet trials), `baseline` is the one a module added after chat has (its
+ * baseline, then with projects busy against the quiet trials), `baseline` is the one a module added after chat has (its
  * hot path with the others busy, against the number recorded for it). A module with no hot path says why.
  */
 type HotPath =
@@ -673,12 +676,109 @@ const timeSends = async (scene: Scene): Promise<(count: number) => Promise<Timed
 };
 
 /**
- * The list of a workspace's issues, through its route, one request at a time; a request the share refuses is timed
+ * The list of a workspace's items in no project, through its route, one request at a time; a request the share refuses is timed
  * at what it waited, since a module starved of its connections is what this measures, and counted by `countAnswer`.
  */
-const timeIssuesList = async (scene: Scene): Promise<(count: number) => Promise<TimedPath>> => {
-  for (let n = 0; n < ISSUES_LISTED; n += 1) {
-    const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/issues`, {
+/**
+ * A project of `WORK_ITEMS_PER_PROJECT_MAX` items over three levels, made by SQL in the scene's workspace: eight stages, 48
+ * tasks under each, twelve sub-tasks under each task, a fifth of them done. The shape of the tests' large world
+ * (`testing/projects-volume.ts`), which this harness, as production code, does not import (D-47).
+ */
+const aProjectAtTheCap = async (scene: Scene, workspaceId: string): Promise<string> => {
+  const db = scene.clone.db;
+  const projectId = crypto.randomUUID();
+  const [stageType, taskType, open, done] = [1, 2, 3, 4].map(() => crypto.randomUUID());
+  // Its items numbered 1 to 5 000 below, its key one no other project of the scene's holds.
+  await sql`insert into projects (id, workspace_id, name, key, last_item_number, created_by)
+            values (${projectId}, ${workspaceId}, 'At the cap', ${`C${projectId.slice(-9).toUpperCase()}`}, 5000,
+                    ${scene.sender.id})`.execute(db);
+  await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph, contains) values
+            (${stageType}, ${workspaceId}, ${projectId}, 'Stage', 0, 'stage', true),
+            (${taskType}, ${workspaceId}, ${projectId}, 'Task', 1, 'task', false)`.execute(db);
+  await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category) values
+            (${open}, ${workspaceId}, ${projectId}, 'To do', 0, 'open'),
+            (${done}, ${workspaceId}, ${projectId}, 'Done', 1, 'done')`.execute(db);
+  const prefix = projectId.slice(0, 24);
+  await sql`
+    with rows as (
+      select s as n, null::int as parent, 1 as depth from generate_series(1, 8) s
+      union all
+      select 8 + (s - 1) * 48 + t, s, 2 from generate_series(1, 8) s, generate_series(1, 48) t
+      union all
+      select 392 + ((s - 1) * 48 + t - 1) * 12 + u, 8 + (s - 1) * 48 + t, 3
+      from generate_series(1, 8) s, generate_series(1, 48) t, generate_series(1, 12) u
+    )
+    insert into work_items (id, workspace_id, title, state, created_by, project_id, type_id, status_id, parent_id,
+                            depth, parent_depth, due_on, completed_at, number, rank)
+    select (${prefix} || lpad(to_hex(n), 12, '0'))::uuid, ${workspaceId}, 'Item ' || n,
+           (case when depth = 3 and n % 5 = 0 then 'done' else 'open' end)::work_item_state, ${scene.sender.id},
+           ${projectId}, case when depth = 1 then ${stageType}::uuid else ${taskType}::uuid end,
+           case when depth = 3 and n % 5 = 0 then ${done}::uuid else ${open}::uuid end,
+           case when parent is null then null else (${prefix} || lpad(to_hex(parent), 12, '0'))::uuid end,
+           depth, case when depth = 1 then null else depth - 1 end, date '2026-12-01' + n % 120,
+           case when depth = 3 and n % 5 = 0 then now() end, n, lpad(to_hex(n), 4, '0') || 'V'
+    from rows`.execute(db);
+  return projectId;
+};
+
+/** Projects at the cap that make a workspace's 50 000 items, the layers of the wait graph below. */
+const GRAPH_LAYERS = 10;
+/** One short of the workspace's 100 000: the write timed is the hundred thousandth, and is taken away after. */
+const GRAPH_LINKS = 99_999;
+/** An item of a project at the cap, by its number: its id is the project's own prefix and the number (`aProjectAtTheCap`). */
+const itemAtTheCap = (projectId: string, number: number): string =>
+  `${projectId.slice(0, 24)}${number.toString(16).padStart(12, '0')}`;
+
+/**
+ * A workspace at its caps, apart from the scene's so its dashboard and snapshot stay what they were: ten projects at the cap and a
+ * layered, diamond-shaped wait graph of `GRAPH_LINKS` links between them (design §6.23's link-write line), each item of a layer
+ * blocking two or three of the next, only forward, so no cycle. The shape of the tests' graph (`aLinkGraph`), which this harness
+ * does not import (D-47). Answers the workspace and a link with no cycle whose walk reads the layers after the fifth.
+ */
+const aWaitGraphAtTheCaps = async (
+  scene: Scene,
+): Promise<{ readonly workspaceId: string; readonly from: string; readonly to: string }> => {
+  const workspaceId = crypto.randomUUID();
+  await sql`insert into workspaces (id, name, slug)
+            values (${workspaceId}, 'graph', ${`graph-${randomBytes(4).toString('hex')}`})`.execute(
+    scene.clone.db,
+  );
+  await sql`insert into workspace_members (workspace_id, user_id, role)
+            values (${workspaceId}, ${scene.sender.id}, 'owner')`.execute(scene.clone.db);
+  const layers: string[] = [];
+  for (let layer = 0; layer < GRAPH_LAYERS; layer += 1)
+    layers.push(await aProjectAtTheCap(scene, workspaceId));
+  // The k-th item of a layer blocks the next layer's (7k + 1237j) mod 5 000 for each j, taken j by j over every layer.
+  await sql`
+    with placed as (
+      select id, array_position(${layers}::uuid[], project_id) - 1 as layer, number - 1 as at
+      from work_items where project_id = any(${layers}::uuid[])
+    ), edges as (
+      select source.id as source_id, target.id as target_id, j, source.at, source.layer
+      from placed as source cross join generate_series(0, 2) as j
+      join placed as target on target.layer = source.layer + 1 and target.at = (source.at * 7 + j * 1237) % 5000
+    )
+    insert into work_item_links (id, workspace_id, kind, source_id, target_id, created_by)
+    select gen_random_uuid(), ${workspaceId}, 'blocks', source_id, target_id, ${scene.sender.id}
+    from edges order by j, at, layer limit ${sql.lit(GRAPH_LINKS)}`.execute(scene.clone.db);
+  await sql`analyze work_items`.execute(scene.clone.db);
+  await sql`analyze work_item_links`.execute(scene.clone.db);
+  const [first, fifth] = [layers[0], layers[4]];
+  if (first === undefined || fifth === undefined) throw new Error('the graph has no layers');
+  return { workspaceId, from: itemAtTheCap(first, 4_000), to: itemAtTheCap(fifth, 4_000) };
+};
+
+const timeWorkItemsList = async (scene: Scene): Promise<(count: number) => Promise<TimedPath>> => {
+  // A project at the cap, made by SQL, whose snapshot is read whole and then again with its validator (design §6.23: at
+  // most 400 ms whole, 20 ms unchanged, D-366).
+  const projectId = await aProjectAtTheCap(scene, scene.workspaceId);
+  const snapshotPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/projects/${projectId}/items`;
+  // The Overview's dashboard over the same workspace, the cap's project in it (design §6.36, G0b): read whole, and asked
+  // again with its validator, as a dashboard left open asks on every return to the window.
+  const today = systemClock.now().toISOString().slice(0, 10);
+  const dashboardPath = `${scene.origin}/api/workspaces/${scene.workspaceId}/project-dashboard?today=${today}&zone=UTC`;
+  for (let n = 0; n < ITEMS_LISTED; n += 1) {
+    const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/work-items`, {
       method: 'POST',
       headers: {
         cookie: scene.sender.cookie,
@@ -688,37 +788,108 @@ const timeIssuesList = async (scene: Scene): Promise<(count: number) => Promise<
       body: JSON.stringify({ title: `latency ${String(n)}` }),
     });
     if (response.status !== 201)
-      throw new Error(`creating an issue answered ${String(response.status)}`);
+      throw new Error(`creating a work item answered ${String(response.status)}`);
   }
+  // A link's write with its cycle walk at the caps (design §6.23: at most 50 ms with no cycle), made by the graph's owner.
+  const graph = await aWaitGraphAtTheCaps(scene);
+  const linkPath = `${scene.origin}/api/workspaces/${graph.workspaceId}/work-items/${graph.from}/links`;
+  const writer = {
+    cookie: scene.sender.cookie,
+    origin: scene.origin,
+    'content-type': 'application/json',
+  };
+  const headers = { cookie: scene.listener.cookie, origin: scene.origin };
   return async (count) => {
     const timed: number[] = [];
+    const whole: number[] = [];
+    const unchanged: number[] = [];
+    const dashboard: number[] = [];
+    const dashboardUnchanged: number[] = [];
+    const linkWrite: number[] = [];
     const tally = { answered: 0, refused: 0 };
+    let etag = '';
+    let dashboardTag = '';
     for (let n = 0; n < count; n += 1) {
       const started = performance.now();
-      const response = await fetch(`${scene.origin}/api/workspaces/${scene.workspaceId}/issues`, {
-        headers: { cookie: scene.listener.cookie, origin: scene.origin },
-      });
+      const response = await fetch(
+        `${scene.origin}/api/workspaces/${scene.workspaceId}/work-items?project=none`,
+        { headers },
+      );
       await response.arrayBuffer();
       timed.push(performance.now() - started);
       countAnswer(tally, response.status);
+      // The whole snapshot one read in four, since it is the heaviest answer; its 304 every read.
+      if (n % 4 === 0) {
+        const read = performance.now();
+        const snapshot = await fetch(snapshotPath, { headers });
+        await snapshot.arrayBuffer();
+        whole.push(performance.now() - read);
+        if (snapshot.status !== 200)
+          throw new Error(`the snapshot answered ${String(snapshot.status)}`);
+        etag = snapshot.headers.get('etag') ?? '';
+      }
+      const asked = performance.now();
+      const same = await fetch(snapshotPath, { headers: { ...headers, 'if-none-match': etag } });
+      await same.arrayBuffer();
+      unchanged.push(performance.now() - asked);
+      if (same.status !== 304)
+        throw new Error(`an unchanged snapshot answered ${String(same.status)}`);
+      if (n % 4 === 0) {
+        const read = performance.now();
+        const answer = await fetch(dashboardPath, { headers });
+        await answer.arrayBuffer();
+        dashboard.push(performance.now() - read);
+        if (answer.status !== 200)
+          throw new Error(`the dashboard answered ${String(answer.status)}`);
+        dashboardTag = answer.headers.get('etag') ?? '';
+      }
+      const again = performance.now();
+      const kept = await fetch(dashboardPath, {
+        headers: { ...headers, 'if-none-match': dashboardTag },
+      });
+      await kept.arrayBuffer();
+      dashboardUnchanged.push(performance.now() - again);
+      if (kept.status !== 304)
+        throw new Error(`an unchanged dashboard answered ${String(kept.status)}`);
+      const writing = performance.now();
+      const linked = await fetch(linkPath, {
+        method: 'POST',
+        headers: writer,
+        body: JSON.stringify({ kind: 'blocks', otherId: graph.to }),
+      });
+      const link = (await linked.json()) as { id?: unknown };
+      linkWrite.push(performance.now() - writing);
+      if (linked.status !== 201 || typeof link.id !== 'string')
+        throw new Error(`a link's write answered ${String(linked.status)}`);
+      // Taken away out of the timing, so the next write is again the hundred thousandth.
+      await sql`delete from work_item_links where id = ${link.id}`.execute(scene.clone.db);
       await Bun.sleep(READ_PACE_MS);
     }
-    return { samples: { list: timed } };
+    return {
+      samples: {
+        list: timed,
+        snapshot: whole,
+        snapshotUnchanged: unchanged,
+        dashboard,
+        dashboardUnchanged,
+        linkWrite,
+      },
+    };
   };
 };
 
 /**
- * Issues busy: people reading its list throughout, from the same process and the same pool, while its table is
+ * Projects busy: people reading its list throughout, from the same process and the same pool, while its table is
  * locked in turns, so that the readers that got a slot hold a connection each for the whole of the lock.
  */
-const issuesBusy = async (scene: Scene): Promise<Busy> => {
+const projectsBusy = async (scene: Scene): Promise<Busy> => {
   const readers = await Promise.all(
     Array.from({ length: BUSY_PEOPLE }, (_, n) => scene.member(`budget-reader-${String(n)}`)),
   );
   const tally = { answered: 0, refused: 0 };
   return busyWith(tally, (stopped) => [
-    lockInTurns(scene.clone, 'issues', stopped),
-    ...readers.map((reader) => readIssues(scene, reader, stopped, tally)),
+    lockInTurns(scene.clone, 'work_items', stopped),
+    ...readers.map((reader) => readWorkItems(scene, reader, stopped, tally)),
   ]);
 };
 
@@ -746,7 +917,7 @@ const chatBusy = async (scene: Scene): Promise<Busy> => {
 /** Every bundled module's hot path, or why it has none; `budget-latency.test.ts` holds the keys to the bundle. */
 export const HOT_PATHS: Readonly<Record<ModuleId, HotPath>> = {
   chat: { judged: 'quiet-and-starvation', prepare: timeSends, makeBusy: chatBusy },
-  issues: { judged: 'baseline', prepare: timeIssuesList, makeBusy: issuesBusy },
+  projects: { judged: 'baseline', prepare: timeWorkItemsList, makeBusy: projectsBusy },
 };
 
 /**
@@ -786,19 +957,19 @@ export const measureUnder = async (
     }
   });
 
-/** Chat's latency, `count` messages; with `issuesBusy`, while people read issues' list throughout. */
-export const measureLatency = async (count: number, issuesBusy = false): Promise<Latency> => {
+/** Chat's latency, `count` messages; with `projectsBusy`, while people read projects' list throughout. */
+export const measureLatency = async (count: number, projectsBusy = false): Promise<Latency> => {
   const { samples, busy, sendEvidence } = await measureUnder(
     'chat',
     count,
-    issuesBusy ? ['issues'] : [],
+    projectsBusy ? ['projects'] : [],
   );
   const fanOutP95Ms = p95(samples['fanOut'] ?? []);
   return {
     ackP95Ms: p95(samples['ack'] ?? []),
     fanOutP95Ms,
     messages: count,
-    ...(busy.issues === undefined ? {} : { issues: busy.issues }),
+    ...(busy.projects === undefined ? {} : { projects: busy.projects }),
     ...(sendEvidence === undefined
       ? {}
       : {
@@ -912,7 +1083,7 @@ export const main = async (
 ): Promise<{
   readonly lines: readonly string[];
   readonly code: number;
-  /** What the quiet trials came to, for the trials with issues busy to be judged against. */
+  /** What the quiet trials came to, for the trials with projects busy to be judged against. */
   readonly quiet: Latency;
 }> => {
   const keepFile = optionOf(args, '--keep');
@@ -985,14 +1156,14 @@ export const lowestOf = (trials: readonly Latency[]): Latency => ({
 });
 
 /**
- * Chat's latency with issues busy, against the quiet trials of the same run: the trials again, each with people
- * reading issues' list throughout, the lower of the two judged by `judge` at `STARVATION_FACTOR` — past it and the noise floor is
+ * Chat's latency with projects busy, against the quiet trials of the same run: the trials again, each with people
+ * reading projects' list throughout, the lower of the two judged by `judge` at `STARVATION_FACTOR` — past it and the noise floor is
  * starvation — and measured once more if it regressed, as D-227 has it. Trials in which nobody was answered are an error: a
  * measurement with nothing busy proves nothing.
  */
-export const withIssuesBusy = async (
+export const withProjectsBusy = async (
   quiet: Latency,
-  measure: (count: number, issuesBusy: boolean) => Promise<Latency> = measureLatency,
+  measure: (count: number, projectsBusy: boolean) => Promise<Latency> = measureLatency,
 ): Promise<{ readonly regressed: boolean; readonly lines: readonly string[] }> => {
   const once = async (): Promise<{
     readonly regressed: boolean;
@@ -1001,9 +1172,9 @@ export const withIssuesBusy = async (
     const trials: Latency[] = [];
     for (let trial = 0; trial < BUSY_TRIALS; trial += 1) {
       const latency = await measure(MESSAGES_PER_TRIAL, true);
-      if ((latency.issues?.answered ?? 0) === 0) {
+      if ((latency.projects?.answered ?? 0) === 0) {
         throw new Error(
-          'nobody was answered while issues were meant to be busy: nothing was measured',
+          'nobody was answered while projects was meant to be busy: nothing was measured',
         );
       }
       trials.push(latency);
@@ -1012,13 +1183,13 @@ export const withIssuesBusy = async (
     const verdict = judge(lowest, quiet, STARVATION_FACTOR);
     const detail = trials.map(
       (trial, index) =>
-        `trial ${String(index + 1)}/${String(BUSY_TRIALS)}: ACK p95 ${trial.ackP95Ms.toFixed(1)} ms, fan-out p95 ${trial.fanOutP95Ms.toFixed(1)} ms; issues answered ${String(trial.issues?.answered)}, refused ${String(trial.issues?.refused)}${sendTimingLine(trial)}`,
+        `trial ${String(index + 1)}/${String(BUSY_TRIALS)}: ACK p95 ${trial.ackP95Ms.toFixed(1)} ms, fan-out p95 ${trial.fanOutP95Ms.toFixed(1)} ms; projects answered ${String(trial.projects?.answered)}, refused ${String(trial.projects?.refused)}${sendTimingLine(trial)}`,
     );
     const ratios = `ratio to the quiet p95: ACK ${(lowest.ackP95Ms / quiet.ackP95Ms).toFixed(1)}x, fan-out ${(lowest.fanOutP95Ms / quiet.fanOutP95Ms).toFixed(1)}x; starved past ${String(STARVATION_FACTOR)}x`;
     return { regressed: verdict.regressed, lines: [...verdict.lines, ratios, ...detail] };
   };
   const first = await once();
-  const heading = 'with issues busy, against the quiet trials of this run:';
+  const heading = 'with projects busy, against the quiet trials of this run:';
   if (!first.regressed) return { regressed: false, lines: [heading, ...first.lines] };
   const again = await once();
   return {
@@ -1026,7 +1197,7 @@ export const withIssuesBusy = async (
     lines: [
       heading,
       ...first.lines,
-      'first measurement with issues busy regressed; measured again:',
+      'first measurement with projects busy regressed; measured again:',
       ...again.lines,
     ],
   };
@@ -1034,15 +1205,15 @@ export const withIssuesBusy = async (
 
 /**
  * The whole gate: the quiet trials and each other module's hot path with the others busy, against the baseline; then
- * chat with issues busy against the quiet trials.
+ * chat with projects busy against the quiet trials.
  */
 export const gate = async (
   args: readonly string[],
-  measure: (count: number, issuesBusy: boolean) => Promise<Latency> = measureLatency,
+  measure: (count: number, projectsBusy: boolean) => Promise<Latency> = measureLatency,
   measureLoadedPath: LoadedMeasure = measureLoaded,
 ): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
   const quiet = await main(args, (count) => measure(count, false), measureLoadedPath);
-  const busy = await withIssuesBusy(quiet.quiet, measure);
+  const busy = await withProjectsBusy(quiet.quiet, measure);
   return {
     lines: [...quiet.lines, ...busy.lines],
     code: quiet.code === 0 && !busy.regressed ? 0 : 1,

@@ -110,6 +110,23 @@ describe('a failure', () => {
     });
   });
 
+  test('keeps the request id the server answered with, which a person can quote; none where none was sent', async () => {
+    const { client } = http(
+      () =>
+        new Response(JSON.stringify({ error: { code: 'INTERNAL', message: 'Something broke.' } }), {
+          status: 500,
+          headers: { 'x-request-id': '7f3a21c9-0b4e-4d2a-9c11-5e6f7a8b9c0d' },
+        }),
+    );
+    const error = await client.request('GET', '/x', Thing).catch((e: unknown) => e);
+    expect(isApiError(error) && error.requestId).toBe('7f3a21c9-0b4e-4d2a-9c11-5e6f7a8b9c0d');
+    const { client: bare } = http(() =>
+      answer(404, { error: { code: 'CHANNEL_NOT_FOUND', message: 'Channel not found.' } }),
+    );
+    const without = await bare.request('GET', '/x', Thing).catch((e: unknown) => e);
+    expect(isApiError(without) && without.requestId).toBeNull();
+  });
+
   test('a validation failure names its fields', async () => {
     const { client } = http(() =>
       answer(400, {
@@ -286,6 +303,33 @@ describe('an upload', () => {
       },
     });
     expect(await done).toMatchObject({ code: 'STORAGE_QUOTA_EXCEEDED', remainingBytes: 1_048_576 });
+  });
+
+  test('a parent whose finish was refused says how many items under it are open (D-366)', async () => {
+    const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
+    current().answer(409, {
+      error: {
+        code: 'STAGE_HAS_OPEN_ITEMS',
+        message: 'open',
+        details: { open: 4, container: true },
+      },
+    });
+    expect(await done).toMatchObject({ code: 'STAGE_HAS_OPEN_ITEMS', openItems: 4 });
+  });
+
+  test('a block’s refusal carries which change it refused and whether only an owner or an admin may (D-378)', async () => {
+    const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
+    current().answer(403, {
+      error: {
+        code: 'BLOCKING_LEAD_REQUIRED',
+        message: 'no',
+        details: { act: 'reopen', leadless: true },
+      },
+    });
+    expect(await done).toMatchObject({
+      code: 'BLOCKING_LEAD_REQUIRED',
+      blockingLead: { act: 'reopen', leadless: true },
+    });
   });
 
   test('an answer outside the contract is MALFORMED; a dropped connection is NETWORK', async () => {

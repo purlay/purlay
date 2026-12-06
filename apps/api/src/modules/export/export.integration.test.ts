@@ -6,7 +6,7 @@
  * they set after they left, and no secret anywhere in its bytes. The classification is bound to the
  * catalogue: a table or a column the database has and the export has not decided on fails here.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { chmod, mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
@@ -96,16 +96,161 @@ const fill = async (
       added_by: member(room, other).userId,
     })
     .execute();
-  // Issues' own table: made by the author, given to the other, and never the other workspace's.
-  const issue = messageId(next());
+  // Projects' own tables: a project the other leads, its type and status, an item in it made by the author and given to
+  // the other, and a template the author saved; never the other workspace's.
+  const inWorkspace = { workspace_id: room.workspaceId };
+  const project = messageId(next());
   await db
-    .insertInto('issues')
+    .insertInto('projects')
     .values({
-      id: issue,
-      workspace_id: room.workspaceId,
+      id: project,
+      ...inWorkspace,
+      name: 'Runbooks',
+      key: 'RUN',
+      lead_id: member(room, other).userId,
+      created_by: author.userId,
+    })
+    .execute();
+  const type = messageId(next());
+  await db
+    .insertInto('project_types')
+    .values({
+      id: type,
+      ...inWorkspace,
+      project_id: project,
+      name: 'Task',
+      position: 0,
+      glyph: 'task',
+    })
+    .execute();
+  const status = messageId(next());
+  await db
+    .insertInto('project_statuses')
+    .values({
+      id: status,
+      ...inWorkspace,
+      project_id: project,
+      name: 'To do',
+      position: 0,
+      category: 'open',
+    })
+    .execute();
+  const item = messageId(next());
+  await db
+    .insertInto('work_items')
+    .values({
+      id: item,
+      ...inWorkspace,
       title: 'Fix the runbook',
       body: 'It says restart twice.',
       assignee_id: member(room, other).userId,
+      created_by: author.userId,
+      project_id: project,
+      number: 1,
+      rank: 'V',
+      type_id: type,
+      status_id: status,
+    })
+    .execute();
+  // A comment on it, and its author following it (D-366).
+  await db
+    .insertInto('work_item_comments')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      item_id: item,
+      author_id: author.userId,
+      body: 'Done twice.',
+    })
+    .execute();
+  await db
+    .insertInto('work_item_followers')
+    .values({ ...inWorkspace, item_id: item, user_id: author.userId })
+    .execute();
+  // An item in no project that the first blocks, linked by the author (plan G2).
+  const blocked = messageId(next());
+  await db
+    .insertInto('work_items')
+    .values({ id: blocked, ...inWorkspace, title: 'Restart once', created_by: null })
+    .execute();
+  await db
+    .insertInto('work_item_links')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      kind: 'blocks',
+      source_id: item,
+      target_id: blocked,
+      created_by: author.userId,
+    })
+    .execute();
+  // A recorded change of the project, by the author (D-375).
+  await db
+    .insertInto('project_events')
+    .values({
+      id: messageId(next()),
+      ...inWorkspace,
+      project_id: project,
+      occurred_at: NOW,
+      kind: 'archived',
+      actor_id: author.userId,
+    })
+    .execute();
+  // A view the author shared with the project, which the export holds; the other's own view and default view, which it does
+  // not: a person's working state is in their own export alone (D-377).
+  const sharedView = messageId(next());
+  await db
+    .insertInto('project_saved_views')
+    .values([
+      {
+        id: sharedView,
+        ...inWorkspace,
+        project_id: project,
+        visibility: 'shared',
+        created_by: author.userId,
+        name: 'Bu hafta',
+        name_key: 'bu hafta',
+        kind: 'board',
+        definition: JSON.stringify({ v: 1, only: 'mine' }),
+        position: 0,
+      },
+      {
+        id: messageId(next()),
+        ...inWorkspace,
+        project_id: project,
+        visibility: 'personal',
+        owner_id: member(room, other).userId,
+        created_by: member(room, other).userId,
+        name: 'Gizli',
+        name_key: 'gizli',
+        kind: 'list',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      },
+    ])
+    .execute();
+  await db
+    .updateTable('projects')
+    .set({ default_view_id: sharedView })
+    .where('id', '=', project)
+    .execute();
+  await db
+    .insertInto('project_view_prefs')
+    .values({
+      ...inWorkspace,
+      project_id: project,
+      user_id: member(room, other).userId,
+      default_kind: 'board',
+    })
+    .execute();
+  const template = messageId(next());
+  await db
+    .insertInto('project_templates')
+    .values({
+      id: template,
+      ...inWorkspace,
+      name: 'Runbook review',
+      definition: JSON.stringify({ version: 1, types: [], statuses: [], items: [] }),
       created_by: author.userId,
     })
     .execute();
@@ -229,7 +374,7 @@ const fill = async (
     .execute();
   return {
     secrets: [feedSecret, tokenHash, storageKey, outgoingSecret, outgoingUrl],
-    ids: [id, fileId, incident, issue, outgoingId],
+    ids: [id, fileId, incident, item, outgoingId, project, type, status, template],
   };
 };
 
@@ -363,7 +508,7 @@ describe('integration: exporting a workspace', () => {
           metadata: {
             scope: 'all',
             messages: String(manifest.tables['messages']),
-            issues: String(manifest.tables['issues']),
+            work_items: String(manifest.tables['work_items']),
           },
         },
       ]);
@@ -374,6 +519,17 @@ describe('integration: exporting a workspace', () => {
     await withRollback(async (db) => {
       const a = await aRoom(db, ['pat', 'ann']);
       await fill(db, a, 'pat', 'ann');
+      // Somebody named by nothing but having last changed an item: no longer a member, and still to be named (D-366).
+      const changer = await db
+        .insertInto('users')
+        .values({ email: 'gone@example.test', username: 'gone', display_name: 'Gönül' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .updateTable('work_items')
+        .set({ updated_by: changer.id })
+        .where('workspace_id', '=', a.workspaceId)
+        .execute();
       const target = join(await mkdtemp(join(tmpdir(), 'purlay-export-')), 'out');
       const workspace = { id: a.workspaceId, slug: 'acme', name: 'Acme' };
       await exportWorkspace(
@@ -767,6 +923,16 @@ describe('integration: the shape of an export', () => {
  */
 // D-300 adds membership/invitation access metadata so exports preserve the restricted authority.
 // D-312 adds public outgoing-hook configuration, with URL and signing credentials omitted.
+// D-366 adds `work_items.updated_by`, who last changed an item, named among the export's people as its maker is.
+// Design §6.26 adds a project's key and last number given, an item's number, priority and count of comments, and a status's tone
+// and glyph: the team's own words of its work, exported whole as the rest.
+// Design §6.28 adds an item's rank, its place among its siblings in the manual order the team set.
+// D-375 (projects/0020) adds a recorded line's item number and title, as the item was called, so a deleted item is still named.
+// D-375 (0139, amended) adds the workspace's time zone, its own setting as its retention is.
+// D-375 (projects/0022) removes the recorded line's item title: a line keeps the item's number alone, never its words.
+// D-377 (projects/0023) adds a project's shared views and the view it opens on; a person's own views and default views are
+// their own state and stay out, in their own export.
+// Plan G2 (projects/0024) adds the links between items, blocking or related: the work's, exported whole as the items are.
 const FROZEN_SHAPES: Record<string, unknown> = {
   all: {
     files: [
@@ -781,7 +947,6 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'incident_responders.ndjson',
       'incident_updates.ndjson',
       'incidents.ndjson',
-      'issues.ndjson',
       'manifest.json',
       'mentions.ndjson',
       'message_attachments.ndjson',
@@ -789,8 +954,18 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'messages.ndjson',
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
+      'project_events.ndjson',
+      'project_saved_views.ndjson',
+      'project_statuses.ndjson',
+      'project_templates.ndjson',
+      'project_types.ndjson',
+      'projects.ndjson',
       'reactions.ndjson',
       'users.ndjson',
+      'work_item_comments.ndjson',
+      'work_item_followers.ndjson',
+      'work_item_links.ndjson',
+      'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
       'workspaces.ndjson',
@@ -809,6 +984,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'slug',
           'storage_quota_bytes',
           'storage_used_bytes',
+          'time_zone',
           'updated_at',
         ],
       },
@@ -978,16 +1154,148 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],
       },
-      issues: {
+      work_item_comments: {
         rows: 1,
         columns: [
-          'assignee_id',
+          'author_id',
           'body',
+          'created_at',
+          'edited_at',
+          'id',
+          'item_id',
+          'kind',
+          'workspace_id',
+        ],
+      },
+      work_item_followers: {
+        rows: 1,
+        columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
+      },
+      work_item_links: {
+        rows: 1,
+        columns: [
           'created_at',
           'created_by',
           'id',
-          'status',
+          'kind',
+          'source_id',
+          'target_id',
+          'workspace_id',
+        ],
+      },
+      work_items: {
+        rows: 2,
+        columns: [
+          'assignee_id',
+          'body',
+          'comment_count',
+          'completed_at',
+          'created_at',
+          'created_by',
+          'depth',
+          'due_on',
+          'estimate_minutes',
+          'id',
+          'number',
+          'parent_depth',
+          'parent_id',
+          'priority',
+          'project_id',
+          'rank',
+          'remaining_minutes',
+          'starts_on',
+          'state',
+          'status_id',
           'title',
+          'type_id',
+          'updated_at',
+          'updated_by',
+          'workspace_id',
+        ],
+      },
+      projects: {
+        rows: 1,
+        columns: [
+          'archived_at',
+          'created_at',
+          'created_by',
+          'default_kind',
+          'default_view_id',
+          'description',
+          'due_on',
+          'id',
+          'key',
+          'last_item_number',
+          'lead_id',
+          'name',
+          'starts_on',
+          'template_name',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      project_types: {
+        rows: 1,
+        columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_saved_views: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'owner_id',
+          'position',
+          'project_id',
+          'updated_at',
+          'visibility',
+          'workspace_id',
+        ],
+      },
+      project_events: {
+        rows: 1,
+        columns: [
+          'actor_id',
+          'cause',
+          'cause_ref',
+          'dedupe_key',
+          'from_date',
+          'from_health',
+          'id',
+          'kind',
+          'occurred_at',
+          'project_id',
+          'subject_number',
+          'to_date',
+          'to_health',
+          'workspace_id',
+        ],
+      },
+      project_statuses: {
+        rows: 1,
+        columns: [
+          'category',
+          'glyph',
+          'id',
+          'name',
+          'position',
+          'project_id',
+          'tone',
+          'workspace_id',
+        ],
+      },
+      project_templates: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'name',
           'updated_at',
           'workspace_id',
         ],
@@ -1071,7 +1379,6 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'incident_responders.ndjson',
       'incident_updates.ndjson',
       'incidents.ndjson',
-      'issues.ndjson',
       'manifest.json',
       'mentions.ndjson',
       'message_attachments.ndjson',
@@ -1079,8 +1386,18 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'messages.ndjson',
       'outgoing_webhooks.ndjson',
       'pinned_messages.ndjson',
+      'project_events.ndjson',
+      'project_saved_views.ndjson',
+      'project_statuses.ndjson',
+      'project_templates.ndjson',
+      'project_types.ndjson',
+      'projects.ndjson',
       'reactions.ndjson',
       'users.ndjson',
+      'work_item_comments.ndjson',
+      'work_item_followers.ndjson',
+      'work_item_links.ndjson',
+      'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
       'workspaces.ndjson',
@@ -1099,6 +1416,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'slug',
           'storage_quota_bytes',
           'storage_used_bytes',
+          'time_zone',
           'updated_at',
         ],
       },
@@ -1268,16 +1586,148 @@ const FROZEN_SHAPES: Record<string, unknown> = {
         rows: 1,
         columns: ['added_at', 'added_by', 'channel_id', 'incident_id', 'user_id'],
       },
-      issues: {
+      work_item_comments: {
         rows: 1,
         columns: [
-          'assignee_id',
+          'author_id',
           'body',
+          'created_at',
+          'edited_at',
+          'id',
+          'item_id',
+          'kind',
+          'workspace_id',
+        ],
+      },
+      work_item_followers: {
+        rows: 1,
+        columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
+      },
+      work_item_links: {
+        rows: 1,
+        columns: [
           'created_at',
           'created_by',
           'id',
-          'status',
+          'kind',
+          'source_id',
+          'target_id',
+          'workspace_id',
+        ],
+      },
+      work_items: {
+        rows: 2,
+        columns: [
+          'assignee_id',
+          'body',
+          'comment_count',
+          'completed_at',
+          'created_at',
+          'created_by',
+          'depth',
+          'due_on',
+          'estimate_minutes',
+          'id',
+          'number',
+          'parent_depth',
+          'parent_id',
+          'priority',
+          'project_id',
+          'rank',
+          'remaining_minutes',
+          'starts_on',
+          'state',
+          'status_id',
           'title',
+          'type_id',
+          'updated_at',
+          'updated_by',
+          'workspace_id',
+        ],
+      },
+      projects: {
+        rows: 1,
+        columns: [
+          'archived_at',
+          'created_at',
+          'created_by',
+          'default_kind',
+          'default_view_id',
+          'description',
+          'due_on',
+          'id',
+          'key',
+          'last_item_number',
+          'lead_id',
+          'name',
+          'starts_on',
+          'template_name',
+          'updated_at',
+          'workspace_id',
+        ],
+      },
+      project_types: {
+        rows: 1,
+        columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_saved_views: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'owner_id',
+          'position',
+          'project_id',
+          'updated_at',
+          'visibility',
+          'workspace_id',
+        ],
+      },
+      project_events: {
+        rows: 1,
+        columns: [
+          'actor_id',
+          'cause',
+          'cause_ref',
+          'dedupe_key',
+          'from_date',
+          'from_health',
+          'id',
+          'kind',
+          'occurred_at',
+          'project_id',
+          'subject_number',
+          'to_date',
+          'to_health',
+          'workspace_id',
+        ],
+      },
+      project_statuses: {
+        rows: 1,
+        columns: [
+          'category',
+          'glyph',
+          'id',
+          'name',
+          'position',
+          'project_id',
+          'tone',
+          'workspace_id',
+        ],
+      },
+      project_templates: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'name',
           'updated_at',
           'workspace_id',
         ],

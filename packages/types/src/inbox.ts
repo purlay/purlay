@@ -40,8 +40,24 @@ export const InboxPage = Type.Object({
 });
 export type InboxPage = Static<typeof InboxPage>;
 
+/** A kind a module declared, as a filter names it: a word of lower-case letters, digits and underscores. */
+const INBOX_KIND = '[a-z][a-z0-9_]{0,63}';
+/** How many kinds one filter names. */
+const INBOX_KINDS_MAX = 16;
+
+/**
+ * `kinds`: one CSV value of the kinds to list, as the client's Mentions asks for each module's mention (D-372); the
+ * `unreadCount` stays the whole's. A kind no module declares lists nothing.
+ */
+const InboxKindsFilter = Type.String({
+  minLength: 1,
+  maxLength: 64 * INBOX_KINDS_MAX + INBOX_KINDS_MAX - 1,
+  pattern: `^${INBOX_KIND}(?:,${INBOX_KIND}){0,${String(INBOX_KINDS_MAX - 1)}}(?![\\s\\S])`,
+});
+
 export const InboxQuery = FromClient({
   unreadOnly: Type.Optional(Type.Boolean()),
+  kinds: Type.Optional(InboxKindsFilter),
   before: Type.Optional(Uuid),
   limit: Type.Optional(
     Type.Integer({ minimum: 1, maximum: PAGE_LIMIT.max, default: PAGE_LIMIT.default }),

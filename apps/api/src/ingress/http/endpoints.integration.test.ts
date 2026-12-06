@@ -10,7 +10,7 @@
  * Every entry has a step here, or is named in `HELD_ELSEWHERE` with the test that holds its answer to the
  * schema — never silently absent: the last test fails on an entry that is neither.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -118,7 +118,8 @@ interface Context {
   throwawayAttachmentId: string;
   nativeCode: string;
   bookmarkId: string;
-  issueId: string;
+  itemId: string;
+  projectId: string;
   groupId: string;
 }
 
@@ -179,6 +180,15 @@ const STEPS: readonly Step[] = [
     spec: (c) => ({ params: { workspaceId: c.workspaceId }, json: { enabled: false } }),
     status: 200,
   },
+  {
+    id: 'setWorkspaceTimeZone',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { timeZone: 'Europe/Istanbul' },
+    }),
+    status: 200,
+  },
+
   {
     id: 'listWorkspaceMembers',
     spec: (c) => ({ params: { workspaceId: c.workspaceId } }),
@@ -244,27 +254,110 @@ const STEPS: readonly Step[] = [
     status: 204,
   },
 
-  // ── Issues, a module of its own (D-254, D-273)
+  // ── Projects, a module of its own (D-364, D-273)
   {
-    id: 'createIssue',
-    spec: (c) => ({ params: { workspaceId: c.workspaceId }, json: { title: 'A first issue' } }),
+    id: 'createWorkItem',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, json: { title: 'A first item' } }),
     status: 201,
     then: (c, body): void => {
-      c.issueId = String(asRecord(body)['id']);
+      c.itemId = String(asRecord(body)['id']);
     },
   },
-  { id: 'listIssues', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
   {
-    id: 'updateIssue',
+    id: 'listWorkItems',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { project: 'none' } }),
+    status: 200,
+  },
+  {
+    id: 'getWorkItem',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 200,
+  },
+  {
+    id: 'updateWorkItem',
     spec: (c) => ({
-      params: { workspaceId: c.workspaceId, issueId: c.issueId },
-      json: { status: 'done' },
+      params: { workspaceId: c.workspaceId, itemId: c.itemId },
+      json: { state: 'done' },
     }),
     status: 200,
   },
   {
-    id: 'deleteIssue',
-    spec: (c) => ({ params: { workspaceId: c.workspaceId, issueId: c.issueId } }),
+    id: 'deleteWorkItem',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 204,
+  },
+  {
+    id: 'createProject',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { templateId: 'simple-list', name: 'A first project', startsOn: '2026-12-01' },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.projectId = String(asRecord(body)['id']);
+    },
+  },
+  { id: 'listProjects', spec: (c) => ({ params: { workspaceId: c.workspaceId } }), status: 200 },
+  {
+    id: 'getProject',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, projectId: c.projectId } }),
+    status: 200,
+  },
+  // Before the project is archived, so the answer holds a row for the contract to describe.
+  {
+    id: 'getProjectOverview',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { today: '2026-10-26' } }),
+    status: 200,
+  },
+  {
+    id: 'getProjectDashboard',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      query: { today: '2026-10-26', zone: 'Europe/Istanbul' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'getProjectDashboardItems',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      query: { today: '2026-10-26', kind: 'no_due' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'putProjectTypes',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: { types: [{ name: 'Stage', glyph: 'stage', contains: true }] },
+    }),
+    status: 200,
+  },
+  {
+    id: 'putProjectStatuses',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: {
+        statuses: [
+          { name: 'Open', category: 'open' },
+          { name: 'Closed', category: 'done' },
+        ],
+      },
+    }),
+    status: 200,
+  },
+  // After its types and statuses: an archived project's are refused as archived (D-371).
+  {
+    id: 'updateProject',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, projectId: c.projectId },
+      json: { dueOn: '2026-12-31', archived: true },
+    }),
+    status: 200,
+  },
+  {
+    id: 'deleteProject',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, projectId: c.projectId } }),
     status: 204,
   },
 
@@ -777,7 +870,8 @@ const world = async (): Promise<Context> => {
     throwawayAttachmentId: '',
     nativeCode: '',
     bookmarkId: '',
-    issueId: '',
+    itemId: '',
+    projectId: '',
     groupId: crypto.randomUUID(),
   };
 };

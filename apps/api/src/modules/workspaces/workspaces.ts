@@ -24,12 +24,14 @@ import { Value } from '@sinclair/typebox/value';
 import {
   MODULE_IDS,
   WorkspaceAccessAction,
+  canonicalTimeZone,
   type MeResponse,
   type Membership,
   type ChannelAccessAction,
   type ModuleId,
   type Workspace,
   type WorkspaceMember,
+  zoneOfDays,
 } from '@purlay/types';
 import { asGrants, grantColumns } from '../../platform/grants';
 import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
@@ -44,6 +46,7 @@ import { mayCreateWorkspace, type WorkspaceCreators } from './creators';
 import { scheduledDeletionsOf } from './deletion';
 import { activeWorkspaceMembership } from '../../platform/membership-access';
 import { noWorkspaceChannels, type WorkspaceChannels } from './channels-port';
+import { knownTimeZone } from './time-zone';
 
 /** The database speaks snake_case; the wire speaks camelCase. Mapped here, once. */
 interface WorkspaceRow {
@@ -63,10 +66,32 @@ const asWorkspace = (row: WorkspaceRow): Workspace => ({
 export interface NewWorkspace {
   readonly name: string;
   readonly slug: string;
+  /** The creator's zone where they are now, as their client says it; kept when their profile names none. */
+  readonly timeZone?: string | undefined;
 }
 
 /** What runs inside the transaction of a new workspace, once its owner is a member (D-250). */
 export type WorkspaceCreated = Hooks<[Transaction, Clock, WorkspaceContext]>;
+
+/**
+ * The zone a new workspace keeps as its own setting (D-375, amended 2026-12-04): its creator's profile zone, else the zone their
+ * client says they are in, else none (UTC). Kept as a value, not read from the profile later, so an edited profile or an erased
+ * creator never moves a recorded day. A zone the client sends that is not one is refused, as the setting's own route refuses it.
+ */
+const creatorZone = async (
+  executor: Transaction,
+  creatorId: string,
+  sent: string | undefined,
+): Promise<string | null> => {
+  const client = sent === undefined ? null : knownTimeZone(sent);
+  const profile = await executor
+    .selectFrom('users')
+    .select('time_zone')
+    .where('id', '=', creatorId)
+    .executeTakeFirst();
+  const own = profile?.time_zone == null ? null : canonicalTimeZone(profile.time_zone);
+  return own ?? client;
+};
 
 /**
  * Creates a workspace, makes its creator the owner and runs what the modules start it with — chat's first
@@ -101,7 +126,12 @@ export const createWorkspace = async (
 
   const row = await executor
     .insertInto('workspaces')
-    .values({ name: input.name, slug: input.slug, created_by: creatorId })
+    .values({
+      name: input.name,
+      slug: input.slug,
+      created_by: creatorId,
+      time_zone: await creatorZone(executor, creatorId, input.timeZone),
+    })
     .returning(['id', 'name', 'slug', 'avatar_url'])
     .executeTakeFirstOrThrow();
 
@@ -154,6 +184,7 @@ export const membershipsOf = async (
       'workspaces.slug',
       'workspaces.avatar_url',
       'workspaces.urgent_messages_enabled',
+      'workspaces.time_zone',
       'workspace_members.role',
       'workspace_members.joined_at',
       'workspace_members.is_deep_work_active',
@@ -220,6 +251,9 @@ export const membershipsOf = async (
       workspace: asWorkspace(row),
       role: row.role,
       urgentMessagesEnabled: row.urgent_messages_enabled,
+      timeZone: row.time_zone,
+      // Resolved here, once, for every reader: two viewers in two zones read the workspace's days in one (D-375, r5 O1).
+      effectiveTimeZone: zoneOfDays(row.time_zone),
       workspaceCapabilities: capabilities.get(row.id) ?? [],
       channelCapabilities: [...(channelCapabilities.get(row.id) ?? [])],
       joinedAt: new Date(row.joined_at).toISOString(),

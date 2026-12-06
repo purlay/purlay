@@ -168,7 +168,7 @@ export const REPO: readonly Mutation[] = [
     why: 'the suites-per-cell matrix is a list in the workflow again, so a module added to the bundle is left out of CI until somebody remembers to add its cells',
     file: '.github/workflows/ci.yml',
     find: 'cell: ${{ fromJSON(needs.changes.outputs.cells) }}',
-    replace: "cell: ['none', 'chat', 'issues']",
+    replace: "cell: ['none', 'chat', 'projects']",
     tests: ['apps/api/src/testing/module-suites.test.ts'],
   },
   {

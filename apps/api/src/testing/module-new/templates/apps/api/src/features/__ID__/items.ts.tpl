@@ -8,7 +8,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import type { __PASCAL__Db, __PASCAL__Tx } from './schema';
 
 /** One page of a list: a page is the longest a response should be. */
-export const __UPPER___PAGE = 100;
+const __UPPER___PAGE = 100;
 
 export const list__PASCAL__Items = async (
   database: __PASCAL__Db,

@@ -1,5 +1,6 @@
 // Finding a message again: search, saved searches and saved messages.
 import {
+  FindResponse,
   SavedIds,
   SavedPage,
   SavedSearch,
@@ -15,6 +16,11 @@ import type { Http } from '../http';
 import { at, options } from './request';
 
 export interface SearchApi {
+  /**
+   * The workspace-wide find (D-285): the words asked of every search source of every module the server runs, a group for each
+   * source that answered. The core's route, so it answers where chat is not run.
+   */
+  readonly find: (workspaceId: string, q: string, signal?: AbortSignal) => Promise<FindResponse>;
   readonly shared: (
     workspaceId: string,
     query: SharedFilters & { readonly before?: string | undefined },
@@ -52,6 +58,13 @@ export interface SearchApi {
 }
 
 export const createSearchApi = (http: Http): SearchApi => ({
+  find: (workspaceId, q, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/find`,
+      FindResponse,
+      options({ query: { q } }, signal),
+    ),
   shared: (workspaceId, query, signal, foreground = false) =>
     http.request(
       'GET',

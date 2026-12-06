@@ -3,7 +3,7 @@
  * password — and where sign-up is by invitation it says so and points to sign-in.
  */
 import { describe, expect, test } from 'bun:test';
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import type { AuthMethods, EmailSignInRequest } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import { ApiError } from '../../data/errors';
@@ -44,6 +44,11 @@ const visit = async (
     }),
   });
   await settle();
+  // The screen is a chunk of its own: the first test to open it waits for its import, which a busy run can make take
+  // longer than a few turns of the event loop. Until then the route shows its busy placeholder.
+  await waitFor(() => {
+    expect(view.container.querySelector('[aria-busy="true"]')).toBeNull();
+  });
   return view;
 };
 

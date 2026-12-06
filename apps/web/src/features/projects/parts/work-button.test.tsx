@@ -1,0 +1,94 @@
+/**
+ * The Projects buttons' tiers and heights (polish v5.2): a button is one height, never two height classes for the stylesheet's
+ * order to settle (nothing merges classes here), a primary is a page head's 36 unless it sits in a toolbar, where it is the
+ * toolbar's 32, and a disabled primary greys out like every other tier (owner, 2026-12-05, which reverses B7a), and a button that is merely busy or done does not.
+ */
+import { describe, expect, test } from 'bun:test';
+import { render } from '@testing-library/react';
+import { installDom } from '../../../testing/dom';
+import { WorkButton, workButtonClasses, type ButtonHeight, type Tier } from './work-button';
+
+installDom();
+
+const TIERS: readonly Tier[] = ['primary', 'secondary', 'ghost', 'danger', 'quiet'];
+const HEIGHTS: readonly (ButtonHeight | undefined)[] = [undefined, 'small', 'control', 'primary'];
+
+const named = (classes: string, pattern: RegExp): readonly string[] =>
+  classes.split(' ').filter((name) => pattern.test(name));
+
+describe('a Projects button', () => {
+  test('is one height, one corner and one padding, whatever its tier and height', () => {
+    for (const tier of TIERS) {
+      for (const height of HEIGHTS) {
+        const classes = workButtonClasses(tier, height);
+        const say = `${tier} at ${height ?? 'its own height'}`;
+        expect(named(classes, /^h-/), say).toHaveLength(1);
+        expect(named(classes, /^rounded-/), say).toHaveLength(1);
+        expect(named(classes, /^px-/), say).toHaveLength(1);
+      }
+    }
+  });
+
+  test('a primary is 36 in a page’s head and 32 in a toolbar, with a little more room either side than a secondary', () => {
+    expect(named(workButtonClasses('primary'), /^h-/)).toEqual(['h-primary']);
+    expect(named(workButtonClasses('primary', 'control'), /^(h|px)-/)).toEqual([
+      'h-control',
+      'px-3-5',
+    ]);
+    expect(named(workButtonClasses('secondary'), /^(h|px)-/)).toEqual(['h-control', 'px-3']);
+    // A dialog's Cancel beside its primary: the primary's height, a control's corners.
+    expect(named(workButtonClasses('secondary', 'primary'), /^(h|rounded)-/)).toEqual([
+      'h-primary',
+      'rounded-md',
+    ]);
+  });
+
+  test('a primary is option A’s calm fill: the words at 500 like every tier, the corners a control’s at every height (buttons v1)', () => {
+    for (const height of HEIGHTS) {
+      const classes = workButtonClasses('primary', height);
+      const say = `primary at ${height ?? 'its own height'}`;
+      expect(classes, say).toContain('font-medium');
+      expect(classes, say).not.toContain('font-semibold');
+      expect(named(classes, /^rounded-/), say).toEqual(['rounded-md']);
+    }
+  });
+
+  test('a filled button’s keyboard ring is the ink that shows on its fill, not the blue that vanished on it (buttons v1)', () => {
+    expect(workButtonClasses('primary')).toContain('work-on-fill');
+    expect(workButtonClasses('danger')).toContain('work-on-fill');
+    expect(workButtonClasses('secondary')).not.toContain('work-on-fill');
+  });
+
+  test('every tier lets the keyboard’s outline sit on it, a filled one too: no gap (owner, 2026-12-03)', () => {
+    for (const tier of TIERS) {
+      // No tier sets an offset of its own: each takes the screens' one rule, the outline on it (`index.css`).
+      expect(workButtonClasses(tier).includes('outline-offset'), tier).toBe(false);
+    }
+  });
+
+  test('a disabled primary is grey like every other tier, and its glyph takes the grey ink', () => {
+    const { getByRole } = render(
+      <WorkButton tier="primary" glyph="plus" disabled>
+        New item
+      </WorkButton>,
+    );
+    const button = getByRole('button', { name: 'New item' });
+    expect(button.className).toContain('disabled:bg-disabled-bg');
+    expect(button.className).toContain('disabled:text-disabled-ink');
+    expect(button.className).not.toContain('primary-disabled');
+    expect(button.querySelector('svg')?.getAttribute('class')).toContain(
+      'group-disabled:text-disabled-ink',
+    );
+    for (const tier of TIERS) {
+      expect(workButtonClasses(tier), tier).toContain('disabled:bg-disabled-bg');
+    }
+  });
+
+  test('a busy or finished primary is not the grey one: only the disabled attribute greys it', () => {
+    for (const outcome of ['done', 'failed'] as const) {
+      const classes = workButtonClasses('primary', undefined, outcome);
+      expect(classes, outcome).not.toContain('disabled:bg-disabled-bg');
+      expect(classes, outcome).not.toContain('disabled:text-disabled-ink');
+    }
+  });
+});

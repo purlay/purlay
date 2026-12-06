@@ -154,7 +154,7 @@ describe('the columns of core tables that exist for a module', () => {
       ],
       [
         'c.sql',
-        '-- ALTER TABLE users ADD COLUMN ignored text;\nALTER TABLE issues ADD COLUMN own text;',
+        '-- ALTER TABLE users ADD COLUMN ignored text;\nALTER TABLE work_items ADD COLUMN own text;',
       ],
       ['d.sql', 'ALTER TABLE users DROP COLUMN old;'],
     ]);

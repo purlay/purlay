@@ -421,8 +421,9 @@ describe('the assembled bundle', () => {
       pairs: { foreground: string; minimum: number }[];
     };
     expect(pairs.pairs.length).toBeGreaterThan(20);
-    // 3 and 4.5 are WCAG's; 1.6 is the one named softer edge of a control (D-247).
-    expect(pairs.pairs.every((pair) => [1.6, 3, 4.5].includes(pair.minimum))).toBe(true);
+    // 3 and 4.5 are WCAG's; 1.6 is the one named softer edge of a control (D-247); 1.09 is a raised projects surface's tone
+    // apart from its page, not a text's ratio (D-368).
+    expect(pairs.pairs.every((pair) => [1.09, 1.6, 3, 4.5].includes(pair.minimum))).toBe(true);
   });
 
   test('is never assembled from a contract the generator is not taught: it throws, naming the keyword', () => {
@@ -456,7 +457,7 @@ describe('the modules in the contract (D-273)', () => {
     expect(chat?.frames).toContain('MESSAGE_SEND');
     expect(chat?.events).toContain('MESSAGE_CREATED');
     expect(chat?.notificationTypes).toContain('mention');
-    expect(byId.get('issues')?.routes).toContain('/api/workspaces/:workspaceId/issues/**');
+    expect(byId.get('projects')?.routes).toContain('/api/workspaces/:workspaceId/work-items/**');
     for (const manifest of manifests) {
       expect(byId.get(manifest.id)?.requires).toEqual([...manifest.requires].sort());
       expect(byId.get(manifest.id)?.optional).toEqual([...manifest.optional].sort());
@@ -494,8 +495,8 @@ describe('the modules in the contract (D-273)', () => {
       contract.endpoints.find((endpoint) => endpoint.id === id)?.module;
     expect(owner('getMe')).toBe('core');
     expect(owner('listNotifications')).toBe('chat');
-    expect(owner('listIssues')).toBe('issues');
-    expect(owner('deleteIssue')).toBe('issues');
+    expect(owner('listWorkItems')).toBe('projects');
+    expect(owner('deleteWorkItem')).toBe('projects');
     expect(contract.endpoints.some((endpoint) => endpoint.module === 'chat')).toBe(true);
   });
 

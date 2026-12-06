@@ -11,7 +11,7 @@
  * whose every column on a table is one no index starts with: that one reads the table.
  */
 // The source scan includes the queries of every module, so its catalogue must include their tables.
-// @needs-modules chat, issues
+// @needs-modules chat, projects
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';

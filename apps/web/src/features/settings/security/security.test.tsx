@@ -441,11 +441,11 @@ test('exact workspace denial clears its content and routes only that workspace w
   });
   view.world.client.setQueryData(keys.channels(IDS.browse), otherChannels);
   view.world.client.setQueryData(keys.messages(IDS.dm), otherMessages);
-  const otherIssues = [{ privateText: 'Workspace B issue' }];
-  view.world.client.setQueryData(keys.issues(IDS.workspace), [
-    { privateText: 'Denied workspace A issue' },
+  const otherItems = [{ privateText: 'Workspace B item' }];
+  view.world.client.setQueryData(keys.workItems(IDS.workspace), [
+    { privateText: 'Denied workspace A item' },
   ]);
-  view.world.client.setQueryData(keys.issues(IDS.browse), otherIssues);
+  view.world.client.setQueryData(keys.workItems(IDS.browse), otherItems);
   act(() => {
     workspaceAccessRequired(view.world.client, IDS.workspace);
   });
@@ -453,8 +453,8 @@ test('exact workspace denial clears its content and routes only that workspace w
   expect(view.world.history.read().pathname).toBe('/workspace-access');
   expect(view.world.client.getQueryData(keys.me)).toBeDefined();
   expect(view.world.client.getQueryData(keys.channels(IDS.workspace))).toBeUndefined();
-  expect(view.world.client.getQueryData(keys.issues(IDS.workspace))).toBeUndefined();
-  expect(view.world.client.getQueryData(keys.issues(IDS.browse))).toEqual(otherIssues);
+  expect(view.world.client.getQueryData(keys.workItems(IDS.workspace))).toBeUndefined();
+  expect(view.world.client.getQueryData(keys.workItems(IDS.browse))).toEqual(otherItems);
   expect(view.world.client.getQueryData(keys.messages(IDS.api))).toBeUndefined();
   expect(view.world.client.getQueryData(keys.channels(IDS.browse))).toEqual(otherChannels);
   expect(view.world.client.getQueryData(keys.messages(IDS.dm))).toEqual(otherMessages);

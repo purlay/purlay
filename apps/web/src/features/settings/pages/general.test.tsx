@@ -183,6 +183,122 @@ describe('general', () => {
     view.unmount();
   });
 
+  describe('the workspace time zone', () => {
+    const withZone = (
+      timeZone: string | null | undefined,
+      role: UserRole = 'owner',
+    ): Partial<Api> => {
+      const session = aSession();
+      return {
+        me: () =>
+          Promise.resolve({
+            ...session,
+            memberships: session.memberships.map((membership) => ({
+              ...membership,
+              role,
+              ...(timeZone === undefined ? {} : { timeZone }),
+            })),
+          }),
+      };
+    };
+    const field = (view: View): HTMLInputElement =>
+      main(view).getByRole('combobox', { name: 'Workspace time zone' });
+
+    test('an older server leaves it hidden', async () => {
+      const view = await openPage(withZone(undefined));
+      expect(main(view).queryByRole('combobox', { name: 'Workspace time zone' })).toBeNull();
+      view.unmount();
+    });
+
+    test('an admin sets it, sees the zone as the server spelled it, and clears it again', async () => {
+      const asked: [string, string | null][] = [];
+      let zone: string | null = null;
+      const session = aSession();
+      const view = await openPage(
+        {
+          me: () =>
+            Promise.resolve({
+              ...session,
+              memberships: session.memberships.map((membership) => ({
+                ...membership,
+                role: 'admin' as const,
+                timeZone: zone,
+              })),
+            }),
+          setWorkspaceTimeZone: (workspaceId, timeZone) => {
+            asked.push([workspaceId, timeZone]);
+            zone = timeZone === null ? null : 'Europe/Istanbul';
+            return Promise.resolve({ timeZone: zone });
+          },
+        },
+        'admin',
+      );
+      const save = main(view).getByRole('button', { name: 'Save time zone' });
+      expect(field(view).value).toBe('');
+      expect(save).toHaveProperty('disabled', true);
+      await expectNoAxeViolations(view.getByRole('main'));
+
+      await person().type(field(view), 'europe/istanbul');
+      await person().click(save);
+      await settle();
+      expect(asked).toEqual([[WORKSPACE.id, 'europe/istanbul']]);
+      expect(field(view).value).toBe('Europe/Istanbul');
+      expect(main(view).getByText('Saved.')).toBeDefined();
+
+      await person().tripleClick(field(view));
+      await person().keyboard('{Backspace}');
+      await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
+      await settle();
+      expect(asked.at(-1)).toEqual([WORKSPACE.id, null]);
+      expect(field(view).value).toBe('');
+      view.unmount();
+    });
+
+    test('a zone this browser knows and the server does not is said under the field, and what was typed stays', async () => {
+      const view = await openPage({
+        ...withZone(null),
+        setWorkspaceTimeZone: () =>
+          Promise.reject(
+            new ApiError(400, 'VALIDATION_FAILED', 'That time zone is not one we know.', {
+              timeZone: 'is not a known time zone',
+            }),
+          ),
+      });
+      await person().type(field(view), 'America/Nuuk');
+      await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
+      await settle();
+      expect(field(view).value).toBe('America/Nuuk');
+      expect(field(view).getAttribute('aria-invalid')).toBe('true');
+      expect(main(view).getByText('That is not a time zone we know.')).toBeDefined();
+      view.unmount();
+    });
+
+    test('a part of a name this browser cannot read as a zone is refused before it is sent, and what was typed stays (r5 Coord 9)', async () => {
+      const asked: (string | null)[] = [];
+      const view = await openPage({
+        ...withZone(null),
+        setWorkspaceTimeZone: (_workspaceId, timeZone) => {
+          asked.push(timeZone);
+          return Promise.resolve({ timeZone });
+        },
+      });
+      await person().type(field(view), 'Pago');
+      await person().click(main(view).getByRole('button', { name: 'Save time zone' }));
+      await settle();
+      expect(asked).toEqual([]);
+      expect(field(view).value).toBe('Pago');
+      expect(field(view).getAttribute('aria-invalid')).toBe('true');
+      expect(main(view).getByText('That is not a time zone we know.')).toBeDefined();
+      view.unmount();
+    });
+
+    test('a member does not see it', async () => {
+      const view = await render('/w/acme/settings/general', withZone('UTC', 'member'), 'member');
+      expect(view.queryByRole('combobox', { name: 'Workspace time zone' })).toBeNull();
+      view.unmount();
+    });
+  });
+
   test('a new name is saved, and shows in the sidebar at once; the address is said and kept', async () => {
     const asked: [string, string][] = [];
     const view = await openPage({

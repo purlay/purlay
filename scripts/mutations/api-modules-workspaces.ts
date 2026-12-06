@@ -1522,7 +1522,7 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
   },
   {
     id: 'workspace-members-leave-tells-no-module',
-    why: 'a person leaves or is removed and no module is told, so their open issues stay assigned to somebody who cannot open them (D-355)',
+    why: 'a person leaves or is removed and no module is told, so their open work items stay assigned to somebody who cannot open them (D-355)',
     file: 'apps/api/src/modules/workspaces/members.ts',
     find: '    gone.map((row) => row.user_id),\n',
     replace: '    [],\n',

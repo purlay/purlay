@@ -159,7 +159,7 @@ export const tablesNamed = (source: string, tables: readonly string[]): readonly
 
 /**
  * `source` with each quoted fact type blanked. A fact is named `<module>.<what>` and a column `<table>.<column>`: the scan reads
- * both as a table's column when a module's id is also its table's name (`consumes: ['issues.assigned']`), which a module's
+ * both as a table's column when a module's id is also its table's name (`consumes: ['tickets.assigned']`), which a module's
  * default is. The two namespaces are told apart by the declarations, so a string that is a declared fact type is not a table's.
  */
 export const withoutFactTypes = (source: string, types: readonly string[]): string =>

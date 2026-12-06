@@ -1,6 +1,7 @@
 // A workspace and the people in it: membership, roles, the audit trail, presence.
 import {
   AuditPage,
+  canonicalTimeZone,
   DeepWorkResponse,
   Membership,
   PresenceSnapshot,
@@ -11,6 +12,7 @@ import {
   WorkspaceGuestPage,
   UpdatedGuestAccess,
   UrgentMessagesSetting,
+  WorkspaceTimeZoneSetting,
   type WorkspaceGuestQuery,
   type UpdateGuestAccessRequest,
   type ConvertGuestRequest,
@@ -25,6 +27,13 @@ import { at, options } from './request';
 
 const Memberships = Type.Array(Membership);
 
+/**
+ * This device's zone by its IANA name, or nothing where the browser says none a server keeps (`Etc/Unknown`, `GMT`, `CET`): the
+ * server then keeps no zone, rather than refusing a workspace over a field the person never typed.
+ */
+const deviceTimeZone = (): string | undefined =>
+  canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? undefined;
+
 export interface WorkspacesApi {
   readonly workspaces: (signal?: AbortSignal) => Promise<Membership[]>;
   readonly createWorkspace: (input: CreateWorkspaceRequest) => Promise<Workspace>;
@@ -34,6 +43,11 @@ export interface WorkspacesApi {
     workspaceId: string,
     enabled: boolean,
   ) => Promise<UrgentMessagesSetting>;
+  /** The zone the workspace's days are read in (D-375), an owner's or an admin's; `null` clears it. */
+  readonly setWorkspaceTimeZone: (
+    workspaceId: string,
+    timeZone: string | null,
+  ) => Promise<WorkspaceTimeZoneSetting>;
   readonly members: (workspaceId: string, signal?: AbortSignal) => Promise<WorkspaceMemberList>;
   readonly guests: (
     workspaceId: string,
@@ -80,8 +94,15 @@ export interface WorkspacesApi {
 
 export const createWorkspacesApi = (http: Http): WorkspacesApi => ({
   workspaces: (signal) => http.request('GET', '/api/workspaces', Memberships, options({}, signal)),
+  // The creator's zone where they are now goes with it, so the workspace keeps it as its own when their profile names none
+  // (D-375): its days are then never read in another person's zone, nor moved by a later profile change.
   createWorkspace: (input) =>
-    http.request('POST', '/api/workspaces', Workspace, options({ body: input })),
+    http.request(
+      'POST',
+      '/api/workspaces',
+      Workspace,
+      options({ body: { timeZone: deviceTimeZone(), ...input } }),
+    ),
   renameWorkspace: (workspaceId, name) =>
     http.request(
       'PATCH',
@@ -95,6 +116,13 @@ export const createWorkspacesApi = (http: Http): WorkspacesApi => ({
       `/api/workspaces/${at(workspaceId)}/urgent-messages`,
       UrgentMessagesSetting,
       options({ body: { enabled } }),
+    ),
+  setWorkspaceTimeZone: (workspaceId, timeZone) =>
+    http.request(
+      'PUT',
+      `/api/workspaces/${at(workspaceId)}/time-zone`,
+      WorkspaceTimeZoneSetting,
+      options({ body: { timeZone } }),
     ),
   members: (workspaceId, signal) =>
     http.request(

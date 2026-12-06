@@ -37,7 +37,7 @@ let shared: Kysely<DB> | undefined;
 /**
  * The migration sets the run's databases carry: the ones `MODULES` names, read as `bun run db:migrate` and the API read it
  * (`setsNamedBy`), so a run started with `MODULES=chat` tests against the database a deployment of that setting has —
- * the core's tables and chat's, not issues'. Unset is every module the build carries, which is what every run did before
+ * the core's tables and chat's, not projects'. Unset is every module the build carries, which is what every run did before
  * the setting was read here. A setting that cannot be run stops the run with its reasons (`ModulesSettingError`).
  */
 const setsOfTheRun = (): readonly MigrationSet[] => setsNamedBy(process.env['MODULES']);

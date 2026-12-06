@@ -44,6 +44,7 @@ describe('which sentence says a failure', () => {
     ['GITHUB_FEED_EXISTS', 'failure.githubFeedExists'],
     ['GITHUB_FEEDS_LIMIT', 'failure.githubFeedsLimit'],
     ['GITHUB_FEED_NOT_FOUND', 'failure.gone'],
+    ['PROJECT_ARCHIVED', 'failure.projectArchived'],
     ['INTERNAL', 'failure.generic'],
     ['DATABASE_UNAVAILABLE', 'failure.generic'],
     ['MALFORMED', 'failure.generic'],
@@ -87,6 +88,92 @@ describe('what a screen says', () => {
     const { text } = await said(new ApiError(500, 'INTERNAL', 'select * from secrets failed'));
     expect(text).not.toContain('secrets');
     expect(text).toBe(en['failure.generic']);
+  });
+
+  test.each([
+    ['reopen', false, 'failure.blockingReopen'],
+    ['reopen', true, 'failure.blockingReopenNoLead'],
+    ['move', false, 'failure.blockingMove'],
+    ['move', true, 'failure.blockingMoveNoLead'],
+    ['delete', false, 'failure.blockingDelete'],
+    ['delete', true, 'failure.blockingDeleteNoLead'],
+    ['unlink', false, 'failure.blockingUnlink'],
+    ['unlink', true, 'failure.blockingUnlinkNoLead'],
+  ] as const)(
+    'a block’s refusal of a %s (no lead: %p) says who may make it, in both languages (D-378)',
+    async (act, leadless, key) => {
+      const refusal = new ApiError(
+        403,
+        'BLOCKING_LEAD_REQUIRED',
+        'no',
+        {},
+        undefined,
+        [],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { act, leadless },
+      );
+      expect((await said(refusal)).text).toBe(en[key]);
+      expect((await said(refusal, 'tr')).text).toBe(tr[key]);
+    },
+  );
+
+  test.each([
+    [
+      'unlink',
+      false,
+      'Only the lead of each project this dependency joins, an owner or an admin can remove it.',
+      'Bu bağımlılığı yalnızca bağladığı her projenin sorumlusu, bir sahip ya da yönetici kaldırabilir.',
+    ],
+    [
+      'unlink',
+      true,
+      'Only an owner or an admin can remove this dependency.',
+      'Bu bağımlılığı yalnızca bir sahip ya da yönetici kaldırabilir.',
+    ],
+    [
+      'move',
+      false,
+      'This is linked to other work by a dependency. Only the project’s lead, an owner or an admin can move it.',
+      'Bu iş bir bağımlılıkla başka işlere bağlı. Bunu yalnızca projenin sorumlusu, bir sahip ya da yönetici taşıyabilir.',
+    ],
+    [
+      'move',
+      true,
+      'This is linked to other work by a dependency. Only an owner or an admin can move it.',
+      'Bu iş bir bağımlılıkla başka işlere bağlı. Bunu yalnızca bir sahip ya da yönetici taşıyabilir.',
+    ],
+  ] as const)(
+    'a %s refusal (no lead: %p) is true whichever end and wherever: no "across projects", no "depends on this" (P0.3b audit F2, F3)',
+    async (act, leadless, english, turkish) => {
+      const refusal = new ApiError(
+        403,
+        'BLOCKING_LEAD_REQUIRED',
+        'no',
+        {},
+        undefined,
+        [],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        { act, leadless },
+      );
+      expect((await said(refusal)).text).toBe(english);
+      expect((await said(refusal, 'tr')).text).toBe(turkish);
+    },
+  );
+
+  test('a block’s refusal without its details says it was refused', async () => {
+    expect((await said(new ApiError(403, 'BLOCKING_LEAD_REQUIRED', 'no'))).text).toBe(
+      en['failure.refused'],
+    );
   });
 
   test('a session that ended asks for the identity again, so the gate takes over; nothing else does', async () => {

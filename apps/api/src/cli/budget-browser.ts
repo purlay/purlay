@@ -1,7 +1,8 @@
 /**
  * The browser budgets on a shared runner (`PRD.md` §5, D-49): cold load, keystroke to paint and the
  * channel switch, each as the middle of its run, as the browser tests measured them (`apps/web/e2e/performance.e2e.ts` writes each
- * to `test-results/performance/<measure>-<project>.json`).
+ * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
+ * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
  *   bun run budget:browser -- --project <name> [--from <folder>] [--keep <file>] [--remeasure]
  *
@@ -44,6 +45,53 @@ const MEASURES = [
     name: 'channel switch back after 2000 messages were read, median',
     file: 'feed-scale',
     at: ['loaded-2000', 'switchBack', 'p50'],
+  },
+  // The projects' 5 000-item project (`projects-performance.e2e.ts`, D-369): the middle of each run at 4× CPU, and the
+  // first openings at 1×, which happen once a page and have no middle.
+  {
+    name: 'projects List scroll at 4× CPU, frame median',
+    file: 'projects-list-cpu4',
+    at: ['scroll', 'frames', 'p50'],
+  },
+  {
+    name: 'projects branch at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['branch', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects status change at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['status', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects panel at 4× CPU, to the frame, median',
+    file: 'projects-list-cpu4',
+    at: ['panel', 'toFrame', 'p50'],
+  },
+  {
+    name: 'projects first panel at 1× CPU',
+    file: 'projects-list-cpu1',
+    at: ['panel', 'firstToFrame'],
+  },
+  {
+    name: 'projects Board column scroll at 4× CPU, frame median',
+    file: 'projects-board-cpu4',
+    at: ['columnScroll', 'frames', 'p50'],
+  },
+  {
+    name: 'projects card drag at 4× CPU, frame median',
+    file: 'projects-board-cpu4',
+    at: ['drag', 'frames', 'p50'],
+  },
+  {
+    name: 'projects cached view switch at 4× CPU, median',
+    file: 'projects-board-cpu4',
+    at: ['viewSwitch', 'cachedToFrame', 'p50'],
+  },
+  {
+    name: 'projects first Board at 1× CPU',
+    file: 'projects-board-cpu1',
+    at: ['viewSwitch', 'firstToFrame'],
   },
 ] as const;
 

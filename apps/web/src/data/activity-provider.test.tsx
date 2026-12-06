@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { ApiProvider, BrowserApiProvider, useApi } from './api-provider';
-import type { Api } from './api';
+import type { ShellApi } from './api';
 import { keys } from './keys';
 import { installDom } from '../testing/dom';
 import { aChannel, aMessage, aSession, IDS } from '../testing/fixtures';
@@ -38,7 +38,7 @@ test('foreground activity follows content navigation without recreating the API;
   const client = new QueryClient();
   client.setQueryData(keys.me, aSession());
   const history = fakeHistory(href('channel', { slug: 'acme', channelId: IDS.api }));
-  const identities: Api[] = [];
+  const identities: ShellApi[] = [];
   const Probe = (): React.JSX.Element => {
     const api = useApi();
     const { navigate } = useRoute();
@@ -167,7 +167,7 @@ test('the default HTTP provider clears only a canonical denied workspace before 
     { preconnect: globalThis.fetch.preconnect },
   );
   const transport = spyOn(globalThis, 'fetch').mockImplementation(respond);
-  let api: Api | undefined;
+  let api: ShellApi | undefined;
   const Probe = (): null => {
     api = useApi();
     return null;

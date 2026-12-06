@@ -31,7 +31,8 @@ export const FindTarget = /* @__PURE__ */ Type.Union([
     channelId: Uuid,
     messageId: Uuid,
   }),
-  /* @__PURE__ */ Type.Object({ type: /* @__PURE__ */ Type.Literal('issue'), issueId: Uuid }),
+  /* @__PURE__ */ Type.Object({ type: /* @__PURE__ */ Type.Literal('work_item'), itemId: Uuid }),
+  /* @__PURE__ */ Type.Object({ type: /* @__PURE__ */ Type.Literal('project'), projectId: Uuid }),
 ]);
 export type FindTarget = Static<typeof FindTarget>;
 
@@ -45,6 +46,10 @@ export const FindHit = /* @__PURE__ */ Type.Object({
   ]),
   at: Timestamp,
   target: FindTarget,
+  /** What holds the hit, where it is not the source itself: an item's project, so a stage is not read as a project. */
+  within: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 200 })),
+  /** What a person calls it beside its title, where it has such a name: a work item's key (`IZM-14`). */
+  key: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 21 })),
 });
 export type FindHit = Static<typeof FindHit>;
 

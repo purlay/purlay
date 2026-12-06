@@ -24,7 +24,7 @@ const CORE_DIRECTORIES = ['modules', 'platform', 'cli', 'ingress', 'realtime'] a
  */
 const ALLOWED: Readonly<Record<string, string>> = {
   'cli/budget-latency.ts':
-    'the latency gate locks `issues` and `messages` in turns and measures chat’s send path and issues’ list, through the demo world it seeds',
+    'the latency gate locks `work_items` and `messages` in turns and measures chat’s send path and projects’ list, through the demo world it seeds',
   'cli/demo-seed.ts': 'the demo world is made of chat’s channels and issues’ rows',
 };
 
@@ -154,7 +154,7 @@ describe('no module names the core’s inbox', () => {
       .sort();
 
   test('the files looked at are the modules’', () => {
-    expect(featureSources()).toContain(join('features', 'issues', 'issues.ts'));
+    expect(featureSources()).toContain(join('features', 'projects', 'work-items.ts'));
   });
 
   for (const file of featureSources()) {
@@ -169,7 +169,7 @@ describe('no module names the core’s inbox', () => {
 /**
  * The outbox is the core's, and only the files that write and read it name it (D-288): a module that wrote a fact's row
  * itself would skip the owner, the schema and the transaction check of `publishFact`, and one that read it would see another
- * module's facts. The tables a module may name are typed (`IssuesSchema`), which keeps a module out; this keeps the rest of the core.
+ * module's facts. The tables a module may name are typed (`ProjectsSchema`), which keeps a module out; this keeps the rest of the core.
  */
 describe('only the outbox’s own files name the outbox', () => {
   const OUTBOX_FILES = [

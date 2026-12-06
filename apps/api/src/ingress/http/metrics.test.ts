@@ -289,7 +289,7 @@ describe('what the page counts', () => {
     const id = crypto.randomUUID();
     await get(app, '/health');
     await get(app, `/api/channels/${id}`);
-    await get(app, `/api/workspaces/${id}/issues`);
+    await get(app, `/api/workspaces/${id}/work-items`);
     await get(app, `/api/no-such/${id}`);
     await app.handle(
       new Request(`${ORIGIN}/api/workspaces`, {
@@ -300,7 +300,7 @@ describe('what the page counts', () => {
     );
     await untilCounted(metrics, { route: '/health' }, 1);
     await untilCounted(metrics, { route: '/api/channels/:channelId' }, 1);
-    await untilCounted(metrics, { route: '/api/workspaces/:workspaceId/issues' }, 1);
+    await untilCounted(metrics, { route: '/api/workspaces/:workspaceId/work-items' }, 1);
     await untilCounted(metrics, { route: '/*' }, 1);
     await untilCounted(metrics, { route: EDGE_ROUTE }, 1);
     await pageOf(app);
@@ -321,7 +321,7 @@ describe('what the page counts', () => {
       [
         'GET /* 4xx none',
         'GET /api/channels/:channelId 4xx chat',
-        'GET /api/workspaces/:workspaceId/issues 4xx issues',
+        'GET /api/workspaces/:workspaceId/work-items 4xx projects',
         'GET /health 2xx core',
         'GET /metrics 2xx core',
         `POST ${EDGE_ROUTE} 4xx none`,
@@ -341,7 +341,7 @@ describe('what the page counts', () => {
   });
 
   test('a route of a module this process does not run keeps its owner as the label', async () => {
-    const { app, metrics } = anApp({ token: TOKEN, modules: compositionFor('issues') });
+    const { app, metrics } = anApp({ token: TOKEN, modules: compositionFor('projects') });
     expect((await get(app, `/api/channels/${crypto.randomUUID()}`)).status).toBe(404);
     await untilCounted(metrics, { route: '/api/channels/:channelId', module: 'chat' }, 1);
   });

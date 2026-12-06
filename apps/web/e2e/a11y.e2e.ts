@@ -4,10 +4,20 @@
  * threads open, collapsed and resolved, a failed send, a refusal, the open questions with entries,
  * the overlays. The empty, loading and error states, the frame, the palette, the create dialog
  * and menus are audited where they are specified (`states`, `frame`, `polish`). Each project is a
- * theme and a width, so every state here is audited in both themes.
+ * theme and a width, so every state here is audited in both themes. The projects' screens, with a
+ * project that holds every state an item can be in, are audited as the approved design draws them.
  */
 import { expect, test } from './fixtures';
-import { shellReady } from './support';
+import {
+  addItem,
+  itemRow,
+  makeProject,
+  populate,
+  projectReady,
+  saveViews,
+  type MadeProject,
+} from './projects-world';
+import { shellReady, uniqueName, type ApiClient, type Tenant } from './support';
 
 const RICH = [
   'Plain words with a **bold** claim and a link to https://example.com/a/very/long/path?with=query.',
@@ -154,5 +164,192 @@ test.describe('the other screens', () => {
     const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(dialog).toBeVisible();
     await expectNoAxe();
+  });
+});
+
+test.describe('the projects screens', () => {
+  /** A project of the test's own, led by the viewer, holding every state an item can be in; the viewer signed in. */
+  const aProject = async ({
+    signIn,
+    api,
+    tenant,
+  }: {
+    signIn: () => Promise<void>;
+    api: (persona: 'dogancan') => ApiClient;
+    tenant: Tenant;
+  }): Promise<{ made: MadeProject; name: string; busy: string }> => {
+    const owner = api('dogancan');
+    const name = uniqueName('Erişilebilir depo');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const { busy } = await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    return { made, name, busy: busy.id };
+  };
+
+  test('the Overview', async ({ page, signIn, api, tenant, expectNoAxe }) => {
+    const { name } = await aProject({ signIn, api, tenant });
+    // The table, one switch from the dashboard the Overview opens as (the dashboard's own sweep is in the AA tests).
+    await page.goto(`/w/${tenant.slug}/projects?view=table`);
+    await shellReady(page);
+    await expect(
+      page.getByRole('main').locator('[data-project-row]', { hasText: name }),
+    ).toBeVisible();
+    await expectNoAxe();
+  });
+
+  test('a project’s List, and a row chosen with the bar the chosen share', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await expect(itemRow(page, 'Yangın tüpü denetimi')).toBeVisible();
+    await expectNoAxe();
+    const row = itemRow(page, 'Kira sözleşmesi');
+    await row.hover();
+    await row.getByRole('checkbox', { name: 'Select Kira sözleşmesi' }).click();
+    await expect(
+      page.getByRole('main').getByRole('toolbar', { name: 'Selected items' }),
+    ).toBeVisible();
+    await expectNoAxe();
+  });
+
+  test('an item’s panel, with its sub-items and a comment', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    const { made, busy } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?item=${busy}`);
+    await expect(
+      page.locator('[data-item-panel]').getByRole('list', { name: 'Comments' }),
+    ).toContainText('Çarşamba ışıklandırma ekibi geliyor.');
+    await expectNoAxe();
+  });
+
+  test('a project’s Board', async ({ page, signIn, api, tenant, expectNoAxe }) => {
+    const { made } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?view=board`);
+    await expect(
+      page.getByRole('main').getByRole('listitem', { name: /Raf sistemi kurulumu/ }),
+    ).toBeVisible();
+    await expectNoAxe();
+  });
+
+  test('the New project dialog', async ({ page, signIn, tenant, expectNoAxe }) => {
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects/new`);
+    await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
+    await expectNoAxe();
+  });
+
+  test('the Overview’s dashboard, and the list behind one of its figures', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    await aProject({ signIn, api, tenant });
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await shellReady(page);
+    await expect(page.locator('#w-att')).toBeVisible();
+    await expect(page.locator('#w-burn')).toBeVisible();
+    await expectNoAxe();
+    await page
+      .locator('#w-health')
+      .getByRole('button', { name: /^Due in (the next )?7 days/ })
+      .click();
+    const sheet = page.locator('[data-d~="drill"][data-d~="on"]');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('[data-d~="drill-list"][aria-busy="true"]')).toHaveCount(0);
+    // A modal sheet hides the page behind it, which axe would read as the page's fault: the sheet itself is held.
+    await expectNoAxe(sheet);
+  });
+
+  test('the view bar with thirteen saved views, the sidebar with its project, and the palette’s find', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await saveViews(api('dogancan'), tenant.workspaceId, made.detail.id, 13);
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await expect(
+      page.getByRole('main').getByRole('navigation', { name: 'Views' }).getByRole('link').nth(3),
+    ).toBeVisible();
+    await expectNoAxe();
+    await expectNoAxe(page.getByRole('complementary'));
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(palette).toBeVisible();
+    await page.keyboard.type(name.slice(0, 12));
+    await expect(palette.getByRole('option', { name: new RegExp(name) })).toBeVisible();
+    await expectNoAxe(palette);
+  });
+
+  test('the panel’s Dependencies with a link, its Add link popover, and the Finish anyway dialog', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(90_000);
+    const { made, name } = await aProject({ signIn, api, tenant });
+    const owner = api('dogancan');
+    const under = { parentId: made.stages[0]?.id };
+    const blocker = await addItem(
+      owner,
+      tenant.workspaceId,
+      made.detail.id,
+      'Belediye izni',
+      under,
+    );
+    const blocked = await addItem(owner, tenant.workspaceId, made.detail.id, 'Tabela', under);
+    await owner.post(`/api/workspaces/${tenant.workspaceId}/work-items/${blocker.id}/links`, {
+      kind: 'blocks',
+      otherId: blocked.id,
+    });
+    await page.goto(`${made.path}?item=${blocked.id}`);
+    await projectReady(page, name);
+    const deps = page.locator('[data-item-panel]').getByRole('region', { name: /^Dependencies/ });
+    await expect(deps).toContainText('Belediye izni');
+    await expectNoAxe();
+    await deps.getByRole('button', { name: 'Add link' }).click();
+    const popover = page.getByRole('dialog', { name: 'Add link' });
+    await expect(popover).toBeVisible();
+    await popover.getByRole('combobox', { name: /Find an item/ }).fill('Bel');
+    await expect(popover.getByRole('option').first()).toBeVisible();
+    await expectNoAxe(popover);
+    await page.keyboard.press('Escape');
+
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await itemRow(page, 'Tabela')
+      .getByRole('button', { name: /^Status of Tabela/ })
+      .click();
+    await page
+      .getByRole('menu', { name: /^Status of Tabela/ })
+      .getByRole('menuitemradio', { name: /^Done/ })
+      .click();
+    await page
+      .locator(`[data-refusal-line="${blocked.id}"]`)
+      .getByRole('button', { name: 'Finish anyway…' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: /anyway\?$/ });
+    await expect(dialog).toBeVisible();
+    await expectNoAxe(dialog);
   });
 });

@@ -78,6 +78,26 @@ export const namedInWorkspace = <T extends keyof Database>(
 ): RawBuilder<unknown> =>
   sql`select ${sql.ref(column)} from ${sql.table(table)} where workspace_id = ${scope.workspaceId}`;
 
+/**
+ * `inWorkspace`, narrowed to the rows whose `column` holds `value`: for a module's table of which only some rows are the
+ * workspace's to export (a project's shared views, and not a person's own).
+ */
+export const inWorkspaceWhere =
+  (column: string, value: string) =>
+  (scope: Scope): Bounds => ({
+    where: sql`workspace_id = ${scope.workspaceId} and ${sql.ref(column)} = ${value}`,
+    order: 'id',
+  });
+
+/** `namedInWorkspace` over the rows `inWorkspaceWhere` bounds the same table to. */
+export const namedInWorkspaceWhere = <T extends keyof Database>(
+  table: T,
+  column: keyof Database[T] & string,
+  scope: Scope,
+  where: { readonly column: keyof Database[T] & string; readonly value: string },
+): RawBuilder<unknown> =>
+  sql`select ${sql.ref(column)} from ${sql.table(table)} where workspace_id = ${scope.workspaceId} and ${sql.ref(where.column)} = ${where.value}`;
+
 /** Describes one table, its columns held to the schema's, and how it is bounded. */
 export const tableExport = <T extends keyof Database>(
   name: T,

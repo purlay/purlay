@@ -6,8 +6,8 @@
 import { describe, expect, test } from 'bun:test';
 import { Elysia } from 'elysia';
 import { compose, type BundledModule } from '../../composition';
-import { issuesModule } from '../../features/issues/module';
-import type { IssuesDb } from '../../features/issues/schema';
+import { projectsModule } from '../../features/projects/module';
+import type { ProjectsDb } from '../../features/projects/schema';
 import type { Auth } from '../../modules/auth/better-auth';
 import { sessionAuthOf } from '../../modules/auth/sessions';
 import { testDependencies } from '../../testing/doubles';
@@ -16,7 +16,7 @@ import type { ModuleRouteDependencies } from './module-routes';
 import { requireSession } from './session';
 
 /** Never called: the compiler is what runs it. Each line is what the red-team review did with the full context. */
-export const compileTimeAssertions = (context: ModuleRouteDependencies<IssuesDb>): void => {
+export const compileTimeAssertions = (context: ModuleRouteDependencies<ProjectsDb>): void => {
   // @ts-expect-error the encryption key is not a setting a module is handed (session forgery needs it)
   String(context.config.ENCRYPTION_KEY);
   // @ts-expect-error nor the database address
@@ -47,7 +47,7 @@ describe('the context createApp builds for a module', () => {
   test('holds the fields the type names and nothing the application also has', () => {
     let seen: ModuleRouteDependencies<unknown> | undefined;
     const spy: BundledModule = {
-      ...issuesModule,
+      ...projectsModule,
       routes: (context) => {
         seen = context;
         return new Elysia();

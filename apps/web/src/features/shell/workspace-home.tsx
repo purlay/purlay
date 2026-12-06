@@ -1,14 +1,17 @@
 /**
- * `/w/:slug` — the workspace's front door: the channel the person was last in or the
- * first they belong to, or an invitation to make one.
+ * `/w/:slug` — the workspace's front door (design §6.10): where the workspace has chat, the channel the person was last in
+ * or the first they belong to, or an invitation to make one; else the first product door of the registry (Projects'
+ * Overview), in place of the bare address; else the core's notice.
  */
 import { useEffect, useMemo } from 'react';
 import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
-import { href } from '../../router/routes';
+import { href, spell } from '../../router/routes';
+import type { RailEntry } from '../../modules/registry';
 import { Link, useRoute } from '../../router/router-provider';
 import { buttonStyle } from '../../ui/button';
-import { useRuns } from '../session/session';
+import { running } from '../../modules/registry';
+import { useModules, useRuns } from '../session/session';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { lastChannel } from '../../data/last-channel';
 import { Notice } from '../../ui/notice';
@@ -84,5 +87,33 @@ const CoreWorkspaceHome = (): React.JSX.Element => {
   );
 };
 
-export const WorkspaceHome = (): React.JSX.Element =>
-  useRuns('chat') ? <ChatWorkspaceHome /> : <CoreWorkspaceHome />;
+/** The first product door of the modules the workspace has, but one that opens this very address. */
+const useFirstDoor = (): RailEntry | undefined =>
+  running(useModules())
+    .flatMap((module): readonly RailEntry[] => module.rail)
+    .find((entry) => 'door' in entry && entry.route !== 'workspace');
+
+/** Goes through the first product's door, replacing the bare address so Back does not return to it. */
+const DoorWorkspaceHome = ({ door }: { readonly door: RailEntry }): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const { navigate } = useRoute();
+  useEffect(() => {
+    navigate(spell(door.route, { slug: workspace.slug }), { replace: true });
+  }, [door.route, navigate, workspace.slug]);
+  return (
+    <>
+      <ScreenBar />
+      <LoadingStatus label={t('common.loading')} className="flex flex-col gap-3 p-4">
+        <Skeleton />
+      </LoadingStatus>
+    </>
+  );
+};
+
+export const WorkspaceHome = (): React.JSX.Element => {
+  const chat = useRuns('chat');
+  const door = useFirstDoor();
+  if (chat) return <ChatWorkspaceHome />;
+  return door === undefined ? <CoreWorkspaceHome /> : <DoorWorkspaceHome door={door} />;
+};

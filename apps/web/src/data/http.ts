@@ -30,6 +30,8 @@ export interface RequestOptions {
   readonly bytes?: Blob;
   /** Aborts the request — what TanStack Query hands a query function. */
   readonly signal?: AbortSignal;
+  /** Sent to outlive the page: a write made as the page goes (`pagehide`), which the browser would otherwise cancel. */
+  readonly keepalive?: boolean;
 }
 
 export interface Http {
@@ -144,7 +146,12 @@ const libraryFailureOf = (
 };
 
 /** An error answer, read the same whichever transport carried it. */
-const failureOf = (status: number, text: string, retryAfter: string | null = null): ApiError => {
+const failureOf = (
+  status: number,
+  text: string,
+  retryAfter: string | null = null,
+  requestId: string | null = null,
+): ApiError => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -165,6 +172,12 @@ const failureOf = (status: number, text: string, retryAfter: string | null = nul
     body.code === 'WORKSPACE_ACCESS_REQUIRED' ? (body.details?.workspaceId ?? null) : null,
     body.code === 'PASSWORD_REJECTED' ? body.details.reason : null,
     waitOf(retryAfter),
+    body.code === 'STAGE_HAS_OPEN_ITEMS' ? body.details.open : null,
+    requestId === '' ? null : requestId,
+    body.code === 'BLOCKING_LEAD_REQUIRED' ? body.details : null,
+    body.code === 'BLOCKED_BY_OPEN_ITEM' ? body.details : null,
+    body.code === 'LINK_CYCLE' ? body.details.path : null,
+    body.code === 'LINK_EXISTS' ? body.details.link : null,
   );
 };
 
@@ -208,8 +221,13 @@ export const createHttp = (
       ? {}
       : { 'x-purlay-active-workspace': workspace };
   };
-  const failure = (status: number, text: string, retryAfter: string | null = null): ApiError => {
-    const error = failureOf(status, text, retryAfter);
+  const failure = (
+    status: number,
+    text: string,
+    retryAfter: string | null = null,
+    requestId: string | null = null,
+  ): ApiError => {
+    const error = failureOf(status, text, retryAfter, requestId);
     onFailure?.(error);
     return error;
   };
@@ -243,7 +261,13 @@ export const createHttp = (
       status,
       text,
       response,
-    ) => failure(status, text, response.headers.get('retry-after')),
+    ) =>
+      failure(
+        status,
+        text,
+        response.headers.get('retry-after'),
+        response.headers.get('x-request-id'),
+      ),
   ): Promise<{ readonly status: number; readonly text: string }> => {
     const hasBody = options.body !== undefined;
     const sent: { type: string; body: BodyInit } | null =
@@ -264,6 +288,7 @@ export const createHttp = (
         },
         ...(sent === null ? {} : { body: sent.body }),
         ...(signal === undefined ? {} : { signal }),
+        ...(options.keepalive === true ? { keepalive: true } : {}),
       });
     } catch (cause) {
       throw new ApiError(0, 'NETWORK', 'The request did not reach the server.', {}, cause);

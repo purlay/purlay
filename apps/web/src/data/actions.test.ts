@@ -9,6 +9,7 @@ import type { Channel, Message, MessagePage } from '@purlay/types';
 import { anApi } from '../testing/fake-api';
 import { createActions } from './actions';
 import { ApiError } from './errors';
+import { holdWrite } from './held-writes';
 import { keys } from './keys';
 
 type Pages = InfiniteData<MessagePage, string | undefined>;
@@ -320,6 +321,62 @@ describe('signing out', () => {
     ).signOut('everywhere');
     expect(asked).toEqual(['everywhere']);
     expect(client.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  test('a write held for an Undo goes first, under the person who made it, never after (G9.6 V2)', async () => {
+    const { client } = world();
+    const asked: string[] = [];
+    const release = holdWrite(client, {
+      send: () => {
+        asked.push('held write');
+        release();
+        return Promise.resolve();
+      },
+      drop: () => asked.push('dropped'),
+    });
+    await createActions(
+      anApi({
+        signOut: () => {
+          asked.push('sign out');
+          return Promise.resolve();
+        },
+      }),
+      client,
+    ).signOut();
+    expect(asked).toEqual(['held write', 'sign out']);
+  });
+
+  test('so does erasing the account, and signing in by a link on this page (G9.6 V2)', async () => {
+    const { client } = world();
+    const asked: string[] = [];
+    const holding = (): void => {
+      const release = holdWrite(client, {
+        send: () => {
+          asked.push('held write');
+          release();
+          return Promise.resolve();
+        },
+        drop: () => asked.push('dropped'),
+      });
+    };
+    const actions = createActions(
+      anApi({
+        eraseAccount: () => {
+          asked.push('erase');
+          return Promise.resolve();
+        },
+        consumeEmailSignIn: () => {
+          asked.push('sign in');
+          return Promise.resolve();
+        },
+      }),
+      client,
+    );
+    holding();
+    await actions.eraseAccount('alice');
+    holding();
+    await actions.signInByLink('a'.repeat(64));
+    expect(asked).toEqual(['held write', 'erase', 'held write', 'sign in']);
   });
 });
 

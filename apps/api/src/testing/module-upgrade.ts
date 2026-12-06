@@ -102,13 +102,16 @@ const tail = (said: string): string =>
     .map((line) => `    ${line}`)
     .join('\n');
 
-/** `packages/db` as the release has it, in a directory of its own, run on the dependencies of this tree. */
+/**
+ * `packages/db` as the release has it, with the root manifest whose version its migrator reads a setting at (D-364), in a
+ * directory of its own, run on the dependencies of this tree.
+ */
 const extractRelease = (release: string): string => {
   const directory = mkdtempSync(join(tmpdir(), 'purlay-release-'));
   const archive = join(directory, 'db.tar');
   const made = spawnSync(
     'git',
-    ['archive', '--format=tar', '-o', archive, release, 'packages/db'],
+    ['archive', '--format=tar', '-o', archive, release, 'package.json', 'packages/db'],
     {
       cwd: ROOT,
       encoding: 'utf8',

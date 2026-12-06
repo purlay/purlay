@@ -53,16 +53,26 @@ test.describe('the tokens, as computed', () => {
         return node === null ? null : getComputedStyle(node);
       };
       const icon = style('aside svg');
+      const root = getComputedStyle(document.documentElement);
       return {
         body: style('body')?.fontFamily ?? '',
         iconWidth: icon?.width ?? '',
         iconHeight: icon?.height ?? '',
         iconStroke: icon?.strokeWidth ?? '',
+        iconClass: document.querySelector('aside svg')?.getAttribute('class') ?? '',
+        iconSizes: ['sm', 'compact', 'md', 'lg'].map((size) =>
+          root.getPropertyValue(`--size-icon-${size}`).trim(),
+        ),
       };
     });
     // The browser's default serif is what a broken font stack looks like.
     expect(drawn.body).toContain('Inter');
-    expect(['12px', '16px', '20px']).toContain(drawn.iconWidth);
+    // The icon scale is the tokens' four sizes, read as the page has them: 12 beside a caption, 14 the approved design's
+    // small icon (`.i-sm`, the workspace's chevron heading the sidebar), 16 a row's default, 20 beside a title (UX.md §9).
+    expect(drawn.iconSizes).toEqual(['12px', '14px', '16px', '20px']);
+    expect(drawn.iconSizes).toContain(drawn.iconWidth);
+    // Sized by an icon token, not by a spacing step that happens to measure the same.
+    expect(drawn.iconClass).toMatch(/(^|\s)size-icon-(sm|compact|md|lg)(\s|$)/);
     expect(drawn.iconHeight).toBe(drawn.iconWidth);
     expect(drawn.iconStroke).toBe('1.5px');
   });

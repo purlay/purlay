@@ -18,11 +18,11 @@ interface Warmable {
   warm: () => void;
 }
 
-/** Counts the asks for chat's and issues' chunks, the way the doors make them, until the test is over. */
+/** Counts the asks for chat's and projects' chunks, the way the doors make them, until the test is over. */
 const watching = (): { readonly asked: (id: string) => number; readonly stop: () => void } => {
   const originals = new Map<string, () => void>();
   const counts = new Map<string, number>();
-  for (const id of ['chat', 'issues']) {
+  for (const id of ['chat', 'projects']) {
     const chunk = moduleChunk(id) as Warmable;
     originals.set(id, chunk.warm);
     chunk.warm = (): void => {
@@ -48,15 +48,15 @@ describe('asking for a module’s chunk before anything waits on it', () => {
     watch = watching();
     await renderApp(<Outlet />, { path: `/w/acme/c/${IDS.api}`, api: aSignedInApi() });
     expect(watch.asked('chat')).toBeGreaterThan(0);
-    expect(watch.asked('issues')).toBe(0);
+    expect(watch.asked('projects')).toBe(0);
   });
 
   test('a core address asks for none, and an address of a module that does not say so asks for none', async () => {
     watch = watching();
     await renderApp(<Outlet />, { path: '/w/acme/settings', api: aSignedInApi() });
-    await renderApp(<Outlet />, { path: '/w/acme/issues', api: aSignedInApi() });
+    await renderApp(<Outlet />, { path: '/w/acme/projects/none', api: aSignedInApi() });
     expect(watch.asked('chat')).toBe(0);
-    expect(watch.asked('issues')).toBe(0);
+    expect(watch.asked('projects')).toBe(0);
   });
 
   test('nobody’s route, a module that is not there and the core’s own ask for nothing and do not fail', () => {
@@ -69,7 +69,7 @@ describe('asking for a module’s chunk before anything waits on it', () => {
 
   test('a chunk is one request: every ask for it is the same promise', () => {
     expect(moduleChunk('chat').get()).toBe(moduleChunk('chat').get());
-    expect(moduleChunk('issues').get()).toBe(moduleChunk('issues').get());
+    expect(moduleChunk('projects').get()).toBe(moduleChunk('projects').get());
   });
 });
 
@@ -109,8 +109,8 @@ describe('the shell across a change between the core’s routes and a module’s
       api: aSignedInApi(),
     });
     const sidebar = await findByRole('complementary', { name: 'Workspace' });
-    await person().click(await findByRole('link', { name: 'Open questions' }));
-    expect(await findByRole('heading', { level: 1, name: /Open questions/ })).toBeDefined();
+    await person().click(await findByRole('link', { name: 'Saved' }));
+    expect(await findByRole('heading', { level: 1, name: /Saved/ })).toBeDefined();
     // The same element, not an equal one: a shell built again would have closed a menu opened on it.
     expect(getByRole('complementary', { name: 'Workspace' }) === sidebar).toBe(true);
   });

@@ -6,7 +6,7 @@
  * The nodes are announced as the process does it (`watchModuleSet`, `advertiseEntitlements`), so what the guard asks is the
  * real `peersBehind` over the real record, not a number a test hands in.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -34,7 +34,7 @@ const ORIGIN = 'https://purlay.test';
 const clock = fixedClock(NOW);
 const log = createLogger({ level: 'silent' });
 const OPEN = compositionFor(undefined, 'open');
-const MODULE_SET = moduleSetOf(['chat', 'issues']);
+const MODULE_SET = moduleSetOf(['chat', 'projects']);
 const NAMESPACE = `nodes-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
 
 let cloned: ClonedDatabase;
@@ -165,8 +165,9 @@ describe('integration: two nodes on one database and one Redis', () => {
     const [restricted, untouched] = [await made(), await made()];
     const modulePath = (workspaceId: string): string =>
       `/api/server/workspaces/${workspaceId}/modules`;
-    const issuesOn = async (node: Node, workspaceId: string): Promise<number> =>
-      (await node.call('GET', `/api/workspaces/${workspaceId}/issues`, operator)).status;
+    const projectsOn = async (node: Node, workspaceId: string): Promise<number> =>
+      (await node.call('GET', `/api/workspaces/${workspaceId}/work-items?project=none`, operator))
+        .status;
     const rowsOf = async (workspaceId: string): Promise<unknown[]> =>
       await cloned.db
         .selectFrom('workspace_modules')
@@ -178,7 +179,7 @@ describe('integration: two nodes on one database and one Redis', () => {
     newer.startReadingGrants();
     await untilBehind(1);
     const refused = await newer.call('POST', modulePath(restricted), operator, {
-      module: 'issues',
+      module: 'projects',
       state: 'off',
     });
     expect(refused.status).toBe(409);
@@ -186,19 +187,23 @@ describe('integration: two nodes on one database and one Redis', () => {
     expect(await rowsOf(restricted)).toEqual([]);
     // The refusal is the cluster's and not the node's: the older node, asked to restrict, is refused the same.
     const refusedFromTheOlder = await older.call('POST', modulePath(restricted), operator, {
-      module: 'issues',
+      module: 'projects',
       state: 'off',
     });
     expect(refusedFromTheOlder.status).toBe(409);
     expect(errorCodeOf(refusedFromTheOlder)).toBe('PEERS_BEHIND');
-    expect(await issuesOn(older, restricted)).toBe(200);
+    expect(await projectsOn(older, restricted)).toBe(200);
 
     // A grant is never refused for a node that is behind, and the other node serves what it wrote at its next request.
     expect(
-      (await newer.call('POST', modulePath(untouched), operator, { module: 'issues', state: 'on' }))
-        .status,
+      (
+        await newer.call('POST', modulePath(untouched), operator, {
+          module: 'projects',
+          state: 'on',
+        })
+      ).status,
     ).toBe(204);
-    expect(await rowsOf(untouched)).toEqual([{ module: 'issues', state: 'on' }]);
+    expect(await rowsOf(untouched)).toEqual([{ module: 'projects', state: 'on' }]);
 
     // The older node is replaced by one that reads grants: the cluster is ready, and the restriction goes through.
     older.startReadingGrants();
@@ -206,7 +211,7 @@ describe('integration: two nodes on one database and one Redis', () => {
     expect(
       (
         await newer.call('POST', modulePath(restricted), operator, {
-          module: 'issues',
+          module: 'projects',
           state: 'off',
         })
       ).status,
@@ -214,39 +219,39 @@ describe('integration: two nodes on one database and one Redis', () => {
 
     // Both nodes turn the workspace away at once, with no wait and nothing to invalidate; the other workspace keeps its module.
     for (const node of [newer, older]) {
-      expect(await issuesOn(node, restricted)).toBe(404);
-      expect(await issuesOn(node, untouched)).toBe(200);
+      expect(await projectsOn(node, restricted)).toBe(404);
+      expect(await projectsOn(node, untouched)).toBe(200);
       const me = await node.call('GET', '/api/me', operator);
       expect(modulesOf(me, restricted)).toEqual(['chat']);
-      expect(modulesOf(me, untouched)).toEqual(['chat', 'issues']);
+      expect(modulesOf(me, untouched)).toEqual(['chat', 'projects']);
     }
 
     // A change made through the other node is just as visible to the first.
     expect(
       (
         await older.call('POST', modulePath(restricted), operator, {
-          module: 'issues',
+          module: 'projects',
           state: 'inherit',
         })
       ).status,
     ).toBe(204);
-    expect(await issuesOn(newer, restricted)).toBe(200);
+    expect(await projectsOn(newer, restricted)).toBe(200);
 
     // A node that stops reading grants (or dies) is a node the next restriction waits for again; one that has left is not.
     await older.stopReadingGrants();
     await untilBehind(1);
     const again = await newer.call('POST', modulePath(restricted), operator, {
-      module: 'issues',
+      module: 'projects',
       state: 'off',
     });
     expect(again.status).toBe(409);
-    expect(await issuesOn(older, restricted)).toBe(200);
+    expect(await projectsOn(older, restricted)).toBe(200);
     await older.leave();
     await untilBehind(0);
     expect(
       (
         await newer.call('POST', modulePath(restricted), operator, {
-          module: 'issues',
+          module: 'projects',
           state: 'off',
         })
       ).status,

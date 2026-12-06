@@ -1,0 +1,196 @@
+/**
+ * The one order in which every writer of projects' tables that holds several rows takes them, so that no two writers wait for
+ * each other in a circle (PostgreSQL would end one as a deadlock's victim, and nothing on a request retries it: a 500). Restated
+ * for three levels (D-366, design §6.11):
+ *
+ * 0. a person's assignment lock (`isAssignable`), for whoever a write gives an item or a project to;
+ * 1. the workspace's row (a make, a move, a project's delete, a parent change, a project's new key: `lockWorkspace`);
+ * 2. projects, by id (a project's delete and change take their own; a make and a move into a project take it to number the
+ *    item, design §6.26; the departure sweep and the erasure hook take those the person led);
+ * 3. work items, deepest first: those at level 3, then 2, then 1, each level by id (the items of a project's delete, a branch on
+ *    its delete or its move, everything assigned to a person who left or was erased, every item of a deleted workspace's purge).
+ *    "Those that hold no others before the stages" was this rule for two levels;
+ * 4. rows that hang off an item — comments, followers, links, and later time entries and timers — after the items they hang
+ *    off, by id. They are never locked on their own but by the statement that writes them, after the item rows above.
+ * 5. a project's recorded week (`events.ts`, D-375): a transaction-level advisory lock on the project, taken last of all, after
+ *    every row the write holds, by a write that records what it did to the project's health or dates, and by the daily date
+ *    check, which holds no row. After it a writer asks only for the key share its line's keys take of the project, the
+ *    workspace and the person (an insert's foreign keys), which only a delete of one of them conflicts with; a project's delete
+ *    takes its row first and records nothing, so it never waits on a log it would then hold up. Two projects' logs are taken by
+ *    id, as the date check takes them.
+ *
+ * A project's saved views and the defaults that name them (`saved-views.ts`, D-377) are written under the project's row held for
+ * no key update, at level 2, and touch no item: the view's row, then the rows its keys reach (a deleted view clears the defaults
+ * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
+ * projects and the items those take, by the statement that deletes them; no other writer holds a person's own rows.
+ *
+ * A link between two items (`links.ts`, plan G2, design §6.12, §6.29) is written, or removed, under the workspace's row (level 1),
+ * which serialises every walk of the wait graph and every count of the links' limits; then the one or two projects of its items
+ * by id, held for share (level 2), so neither is archived or deleted under it; then its two items for key share, deepest first and
+ * then by id (level 3); the link's row last, by the statement that writes it (level 4). A parent change runs the same walk under
+ * the workspace's row it already holds. The blocker check of a finish takes no lock on the blockers (design §6.12), but on the
+ * links that block its item, for share, at level 4 after its item; a reopen of a blocker that a done item may wait on takes the
+ * links its item blocks through for no key update, the same way, so the two take turns (D-378, 2026-12-05).
+ *
+ * An item's change or delete that asks a project's lead (a gate, a block's say) holds that project for share at level 2, before
+ * its item, in the same pass by id as the project a move numbers its item under (`holdProjects`, audit finding 5); a project's
+ * delete holds the projects its items' blocking links reach the same way, its own for no key update.
+ *
+ * A reorder (design §6.28, `rank.ts`) holds the project's row for no key update while it reads its neighbours, taken at level 2
+ * before any item, as a make takes it to number. A renumber at the length bound is a transaction of its own: the project's row,
+ * then every sibling by id.
+ *
+ * A writer may skip a level, never go back up one. A single item's write (`updateWorkItem`) takes its item and then asks for its
+ * project and its parent only under a key-share lock, which none of these locks conflicts with but a delete's own `FOR UPDATE`;
+ * a delete and a move take the whole branch, deepest first, before they change anything, so a write of an item two levels down
+ * is either before them or after them: a delete that took only two levels and let the cascade reach the third would wait on a
+ * grandchild's write while it waited on the delete's hold of its parent.
+ */
+import type { WorkspaceContext } from '../../platform/tenancy';
+import { changedMeanwhile } from './item-row';
+import type { ProjectsTx } from './schema';
+
+/** Which items a writer is about to change: every condition given narrows the last. */
+export interface ItemsToLock {
+  readonly workspaceId?: string;
+  readonly projectId?: string;
+  readonly assigneeId?: string;
+  readonly openOnly?: boolean;
+  /** An item and its branch: the items under it, and the items under those. */
+  readonly withItemsOf?: string;
+}
+
+/** An item a writer holds, as it was when locked. */
+export interface LockedItem {
+  readonly id: string;
+  readonly depth: number;
+}
+
+/**
+ * Locks the items `which` names, in the order above, deepest first and then by id, and answers them: `update` for a writer that
+ * deletes them or rewrites their depth, `no key update` for one that changes a column no key reads (an assignee), which leaves
+ * an item made under one free to name it meanwhile. PostgreSQL sorts before it locks, so the rows are locked in the order asked.
+ */
+export const lockItems = async (
+  transaction: ProjectsTx,
+  strength: 'update' | 'no key update',
+  which: ItemsToLock,
+): Promise<readonly LockedItem[]> => {
+  let items = transaction
+    .selectFrom('work_items')
+    .select(['work_items.id', 'work_items.depth'])
+    .orderBy('work_items.depth', 'desc')
+    .orderBy('work_items.id');
+  if (which.workspaceId !== undefined)
+    items = items.where('work_items.workspace_id', '=', which.workspaceId);
+  if (which.projectId !== undefined)
+    items = items.where('work_items.project_id', '=', which.projectId);
+  if (which.assigneeId !== undefined)
+    items = items.where('work_items.assignee_id', '=', which.assigneeId);
+  if (which.openOnly === true) items = items.where('work_items.state', '=', 'open');
+  const holder = which.withItemsOf;
+  if (holder !== undefined) {
+    items = items.where((where) =>
+      where.or([
+        where('work_items.id', '=', holder),
+        where('work_items.parent_id', '=', holder),
+        where(
+          'work_items.parent_id',
+          'in',
+          where
+            .selectFrom('work_items as child')
+            .select('child.id')
+            .where('child.parent_id', '=', holder),
+        ),
+      ]),
+    );
+  }
+  return await (
+    strength === 'update' ? items.forUpdate('work_items') : items.forNoKeyUpdate('work_items')
+  ).execute();
+};
+
+/** A project a write holds, as it read it under the hold: its lead, and whether it is archived. */
+interface HeldProject {
+  readonly leadId: string | null;
+  readonly archived: boolean;
+}
+
+/** The projects a write holds, by id (`holdProjects`). */
+export type HeldProjects = ReadonlyMap<string, HeldProject>;
+
+/**
+ * Holds the projects a write reads the lead of, or numbers an item under, at level 2 before any item, one statement each by id:
+ * `changing`, the one it numbers an item under (`nextItemNumber`) or deletes, for no key update; every other for share. A change
+ * of a project's lead locks its row for no key update (`projects.ts`), so a lead read here stays the lead until the write
+ * commits, and a demoted lead's say never lands after the demotion (audit finding 5). Which projects a write needs is known
+ * only once its item is locked, so the caller reads them before without a lock and treats one it did not hold as a change it
+ * missed (`leadIn`). A project not of this workspace holds nothing and is not answered; the write's own read refuses it.
+ */
+export const holdProjects = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  ids: Iterable<string | null>,
+  changing: string | null = null,
+): Promise<HeldProjects> => {
+  const sorted = [...new Set([...ids, changing])]
+    .filter((id): id is string => id !== null)
+    .toSorted();
+  const held = new Map<string, HeldProject>();
+  for (const id of sorted) {
+    const found = transaction
+      .selectFrom('projects')
+      .select(['lead_id', 'archived_at'])
+      .where('id', '=', id)
+      .where('workspace_id', '=', context.workspaceId);
+    const project = await (
+      id === changing ? found.forNoKeyUpdate() : found.forShare()
+    ).executeTakeFirst();
+    if (project !== undefined)
+      held.set(id, { leadId: project.lead_id, archived: project.archived_at !== null });
+  }
+  return held;
+};
+
+/**
+ * The lead of a project the write holds: none for one with no lead. A project it does not hold is one the item moved into, or a
+ * link reached, after the write looked and before it locked the item: the write is refused as a change it missed, and read
+ * again.
+ */
+export const leadIn = (held: HeldProjects, projectId: string): string | null => {
+  const project = held.get(projectId);
+  if (project === undefined) throw changedMeanwhile();
+  return project.leadId;
+};
+
+/** Locks, for no key update and by id, the projects a person leads: in this workspace, or in every one. */
+export const lockProjectsLedBy = async (
+  transaction: ProjectsTx,
+  userId: string,
+  workspaceId?: string,
+): Promise<void> => {
+  let led = transaction
+    .selectFrom('projects')
+    .select('id')
+    .where('lead_id', '=', userId)
+    .orderBy('id');
+  if (workspaceId !== undefined) led = led.where('workspace_id', '=', workspaceId);
+  await led.forNoKeyUpdate().execute();
+};
+
+/**
+ * The workspace's row, locked for no key update: the first level of the order above. A make, a move and a project's delete take
+ * it first, so two makes at a cap count one after the other, and a count and not bytes is what they compare
+ * (`WORK_ITEMS_PER_WORKSPACE_MAX`).
+ */
+export const lockWorkspace = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+): Promise<void> => {
+  await transaction
+    .selectFrom('workspaces')
+    .select('id')
+    .where('id', '=', context.workspaceId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+};

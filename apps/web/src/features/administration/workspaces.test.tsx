@@ -87,7 +87,7 @@ describe('global workspace inventory', () => {
       ...ADMIN_WORKSPACE,
       modules: [
         {
-          module: 'issues',
+          module: 'projects',
           state: 'inherit',
           effective: true,
           validUntil: null,
@@ -110,7 +110,7 @@ describe('global workspace inventory', () => {
         return adminJson({ data: [withModules], nextCursor: null });
       if (call.path.endsWith('/modules') && refuse)
         return adminJson(
-          { error: { code: 'MODULE_REQUIRES', message: 'The module requires issues.' } },
+          { error: { code: 'MODULE_REQUIRES', message: 'The module requires projects.' } },
           409,
         );
       return undefined;
@@ -125,14 +125,14 @@ describe('global workspace inventory', () => {
 
     await person().click(view.getByRole('button', { name: 'Modules' }));
     dialog = within(view.getByRole('dialog'));
-    await person().selectOptions(dialog.getByLabelText('issues'), 'off');
+    await person().selectOptions(dialog.getByLabelText('projects'), 'off');
     await person().click(dialog.getByRole('button', { name: 'Save modules' }));
     expect(await dialog.findByRole('alert')).toBeDefined();
     const sent = view.calls.filter((call) => call.path.endsWith('/modules'));
     expect(sent.map((call) => call.path)).toEqual([
       `/api/server/workspaces/${ADMIN_WORKSPACE.id}/modules`,
     ]);
-    expect(sent[0]?.body).toEqual({ module: 'issues', state: 'off' });
+    expect(sent[0]?.body).toEqual({ module: 'projects', state: 'off' });
 
     // Escape leaves it as Cancel does; the form submitted by its own means says what the button says.
     await person().keyboard('{Escape}');
@@ -149,7 +149,7 @@ describe('global workspace inventory', () => {
     expect(
       view.calls.filter((call) => call.path.endsWith('/modules')).map((call) => call.body),
     ).toEqual([
-      { module: 'issues', state: 'off' },
+      { module: 'projects', state: 'off' },
       { module: 'tasks', state: 'inherit' },
     ]);
     view.unmount();

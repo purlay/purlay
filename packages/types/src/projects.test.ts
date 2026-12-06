@@ -1,0 +1,730 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { Value } from '@sinclair/typebox/value';
+import './formats';
+import {
+  CreateProjectRequest,
+  CreateWorkItemRequest,
+  OverviewQuery,
+  OverviewRow,
+  PROJECTS_PER_WORKSPACE_MAX,
+  PutProjectStatusesRequest,
+  TemplateDefinition,
+  templateDefinitionProblems,
+  type TemplateProblem,
+  type TemplateShape,
+  UpdateProjectRequest,
+  WORK_ITEM_GLYPHS,
+  STATUSES_PER_PROJECT_MAX,
+  TEMPLATE_DEFINITION_MAX_BYTES,
+  TEMPLATE_ITEMS_MAX,
+  TEMPLATES_PER_WORKSPACE_MAX,
+  TYPES_PER_PROJECT_MAX,
+  UpdateWorkItemRequest,
+  WORK_ITEM_BODY_MAX,
+  WORK_ITEM_TITLE_MAX,
+  WORK_ITEMS_PER_PROJECT_MAX,
+  WORK_ITEM_DEPTH_MAX,
+  ESTIMATE_MAX_MINUTES,
+  WORK_ITEMS_PER_WORKSPACE_MAX,
+  WORK_ITEM_LINKS_PER_ITEM_MAX,
+  PROJECT_SHAPE_NAME_MAX,
+  PROJECTS_FACTS,
+  PROJECTS_ITEM_STATUS_CHANGED,
+  WorkItem,
+  WorkItemPage,
+  WorkItemQuery,
+  STATUS_GLYPHS,
+  STATUS_TONES,
+  WORK_ITEM_PRIORITIES,
+  statusLooks,
+} from './projects';
+import { projectHealth, type ProjectFacts } from './projects-health';
+
+const ID = '0199155c-6200-7b7f-8c11-2a4d3f9e1b70';
+
+describe('the limits of projects', () => {
+  test('each has the one value the design sets', () => {
+    expect(PROJECTS_PER_WORKSPACE_MAX).toBe(500);
+    expect(WORK_ITEMS_PER_WORKSPACE_MAX).toBe(50_000);
+    expect(WORK_ITEMS_PER_PROJECT_MAX).toBe(5_000);
+    expect(WORK_ITEM_DEPTH_MAX).toBe(3);
+    expect(ESTIMATE_MAX_MINUTES).toBe(59_940);
+    expect(TEMPLATES_PER_WORKSPACE_MAX).toBe(50);
+    expect(TYPES_PER_PROJECT_MAX).toBe(12);
+    expect(STATUSES_PER_PROJECT_MAX).toBe(12);
+    expect(TEMPLATE_ITEMS_MAX).toBe(300);
+    expect(TEMPLATE_DEFINITION_MAX_BYTES).toBe(65_536);
+    expect(WORK_ITEM_TITLE_MAX).toBe(200);
+    expect(WORK_ITEM_BODY_MAX).toBe(10_000);
+  });
+});
+
+describe('a work item on the wire', () => {
+  test('a new item takes a Turkish title with an emoji, and refuses what is not one line', () => {
+    expect(Value.Check(CreateWorkItemRequest, { title: 'İş planı 🚀' })).toBe(true);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x'.repeat(WORK_ITEM_TITLE_MAX) })).toBe(
+      true,
+    );
+    expect(Value.Check(CreateWorkItemRequest, { title: '' })).toBe(false);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x'.repeat(WORK_ITEM_TITLE_MAX + 1) })).toBe(
+      false,
+    );
+    expect(Value.Check(CreateWorkItemRequest, { title: 'gpj\u202Eexe' })).toBe(false);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'two\nlines' })).toBe(false);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x', status: 'open' })).toBe(false);
+  });
+
+  test('a body is plain text of at most ten thousand characters', () => {
+    const at = (body: string): boolean => Value.Check(CreateWorkItemRequest, { title: 'x', body });
+    expect(at('')).toBe(true);
+    expect(at('a\nb'.padEnd(WORK_ITEM_BODY_MAX, 'ş'))).toBe(true);
+    expect(at('x'.repeat(WORK_ITEM_BODY_MAX + 1))).toBe(false);
+  });
+
+  test('a change changes something', () => {
+    expect(Value.Check(UpdateWorkItemRequest, {})).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { state: 'done' })).toBe(true);
+    expect(Value.Check(UpdateWorkItemRequest, { state: 'closed' })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { assigneeId: null })).toBe(true);
+  });
+
+  test('the list is asked for the items with no project', () => {
+    expect(Value.Check(WorkItemQuery, { project: 'none' })).toBe(true);
+    expect(Value.Check(WorkItemQuery, { project: 'none', state: 'open', limit: 50 })).toBe(true);
+    expect(Value.Check(WorkItemQuery, { project: 'some' })).toBe(false);
+    expect(Value.Check(WorkItemQuery, { status: 'open' })).toBe(false);
+  });
+
+  test('an item carries its state, not a status', () => {
+    const item = {
+      id: '0199155c-6200-7b7f-8c11-2a4d3f9e1b70',
+      title: 'İş',
+      body: '',
+      state: 'open',
+      assigneeId: null,
+      createdBy: null,
+      createdAt: '2026-11-29T10:00:00.000Z',
+      updatedAt: '2026-11-29T10:00:00.000Z',
+      updatedBy: null,
+      projectId: null,
+      typeId: null,
+      statusId: null,
+      parentId: null,
+      number: null,
+      priority: 'none',
+      depth: 1,
+      rank: null,
+      startsOn: null,
+      dueOn: null,
+      estimateMinutes: null,
+      remainingMinutes: null,
+      completedAt: null,
+      commentCount: 0,
+    };
+    expect(Value.Check(WorkItem, item)).toBe(true);
+    const withStatus: Record<string, unknown> = { ...item, status: 'open' };
+    delete withStatus['state'];
+    expect(Value.Check(WorkItem, withStatus)).toBe(false);
+  });
+
+  test('an item in a project carries its place and its due day, a day that exists', () => {
+    const placed = {
+      id: '0199155c-6200-7b7f-8c11-2a4d3f9e1b70',
+      title: 'İş',
+      body: '',
+      state: 'open',
+      assigneeId: null,
+      createdBy: null,
+      createdAt: '2026-11-29T10:00:00.000Z',
+      updatedAt: '2026-11-29T10:00:00.000Z',
+      updatedBy: ID,
+      projectId: ID,
+      typeId: ID,
+      statusId: ID,
+      parentId: ID,
+      number: 14,
+      priority: 'urgent',
+      depth: 3,
+      rank: 'V0k',
+      startsOn: '2028-02-01',
+      dueOn: '2028-02-29',
+      estimateMinutes: 90,
+      remainingMinutes: 30,
+      completedAt: null,
+      commentCount: 4,
+    };
+    expect(Value.Check(WorkItem, placed)).toBe(true);
+    expect(Value.Check(WorkItem, { ...placed, number: 0 })).toBe(false);
+    // A rank is base-62 digits, one to forty-eight of them (design §6.28).
+    expect(Value.Check(WorkItem, { ...placed, rank: 'a-b' })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, rank: '' })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, rank: 'V'.repeat(49) })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, commentCount: -1 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, dueOn: '2026-02-30' })).toBe(false);
+    // Three levels at most, and no fraction of a minute.
+    expect(Value.Check(WorkItem, { ...placed, depth: 4 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, depth: 0 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, estimateMinutes: 1.5 })).toBe(false);
+    expect(Value.Check(WorkItem, { ...placed, completedAt: '2028-02-29T10:00:00.000Z' })).toBe(
+      true,
+    );
+  });
+
+  test('a new item may be made in a project, with its type, status, parent and due day', () => {
+    expect(
+      Value.Check(CreateWorkItemRequest, {
+        title: 'x',
+        projectId: ID,
+        typeId: ID,
+        statusId: ID,
+        parentId: ID,
+        dueOn: '2026-12-01',
+      }),
+    ).toBe(true);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x', dueOn: null })).toBe(true);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x', projectId: 'none' })).toBe(false);
+    expect(Value.Check(CreateWorkItemRequest, { title: 'x', dueOn: '2026-13-01' })).toBe(false);
+  });
+
+  test('a change may give a status (`status`, as the list filters by it), a parent, a project and a due day, each cleared with null but the status', () => {
+    for (const change of [
+      { status: ID },
+      { parentId: null },
+      { parentId: ID },
+      { projectId: null },
+      { projectId: ID },
+      { dueOn: '2026-12-01' },
+      { dueOn: null },
+    ]) {
+      expect({ change, valid: Value.Check(UpdateWorkItemRequest, change) }).toEqual({
+        change,
+        valid: true,
+      });
+    }
+    expect(Value.Check(UpdateWorkItemRequest, { status: null })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { statusId: ID })).toBe(false);
+    expect(Value.Check(UpdateWorkItemRequest, { dueOn: '2026-02-30' })).toBe(false);
+  });
+
+  test('the list is narrowed by project, status, assignee, parent and due days, and ordered by due day if asked', () => {
+    for (const query of [
+      { project: ID },
+      { status: ID },
+      { assignee: 'me' },
+      { assignee: ID },
+      { parent: ID },
+      { due_from: '2026-12-01', due_to: '2026-12-31' },
+      { order: 'due' },
+      { order: 'due', after: `2026-12-01.${ID}` },
+      { order: 'due', after: `none.${ID}` },
+    ]) {
+      expect({ query, valid: Value.Check(WorkItemQuery, query) }).toEqual({ query, valid: true });
+    }
+    for (const query of [
+      { assignee: 'you' },
+      { due_from: '2026-02-30' },
+      { due_to: '2026-12' },
+      { order: 'title' },
+      { after: ID },
+      { after: `someday.${ID}` },
+    ]) {
+      expect({ query, valid: Value.Check(WorkItemQuery, query) }).toEqual({ query, valid: false });
+    }
+  });
+
+  test('a page in due order ends at a cursor that carries the day and the id', () => {
+    for (const nextCursor of [ID, `2026-12-01.${ID}`, `none.${ID}`, null]) {
+      expect(Value.Check(WorkItemPage, { data: [], nextCursor })).toBe(true);
+    }
+    expect(Value.Check(WorkItemPage, { data: [], nextCursor: 'later' })).toBe(false);
+  });
+});
+
+describe('what projects tells the build', () => {
+  test('a status change is a fact of projects, dropped where its consumer is not run, with the names as a board shows them', () => {
+    expect(PROJECTS_FACTS).toEqual([PROJECTS_ITEM_STATUS_CHANGED]);
+    expect(PROJECTS_ITEM_STATUS_CHANGED).toMatchObject({
+      type: 'projects.item-status-changed',
+      owner: 'projects',
+      absent: 'drop',
+    });
+    const change = {
+      itemId: ID,
+      projectId: ID,
+      actorId: ID,
+      fromStatus: 'Yapılacak',
+      toStatus: 'Bitti',
+      fromState: 'open',
+      toState: 'done',
+    };
+    expect(Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, change)).toBe(true);
+    expect(
+      Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, {
+        ...change,
+        projectId: null,
+        fromStatus: null,
+        toStatus: null,
+      }),
+    ).toBe(true);
+    // The name is held to its characters where it is written; the fact takes any name that fits there, 40 emoji too.
+    expect(
+      Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, {
+        ...change,
+        toStatus: '\u{1F680}'.repeat(PROJECT_SHAPE_NAME_MAX),
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(PROJECTS_ITEM_STATUS_CHANGED.schema, {
+        ...change,
+        toStatus: 'x'.repeat(PROJECT_SHAPE_NAME_MAX * 2 + 1),
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('a project on the wire', () => {
+  test('a new one names its template and takes a Turkish name with an emoji; its dates are days that exist', () => {
+    const made = { templateId: 'simple-list', name: 'Proje İşleri 🚀' };
+    expect(Value.Check(CreateProjectRequest, made)).toBe(true);
+    expect(
+      Value.Check(CreateProjectRequest, { ...made, startsOn: '2028-02-29', dueOn: null }),
+    ).toBe(true);
+    expect(Value.Check(CreateProjectRequest, { ...made, startsOn: '2026-02-30' })).toBe(false);
+    expect(Value.Check(CreateProjectRequest, { ...made, name: 'gpj\u202Eexe' })).toBe(false);
+    expect(Value.Check(CreateProjectRequest, { ...made, name: 'x'.repeat(121) })).toBe(false);
+    expect(Value.Check(CreateProjectRequest, { name: 'No template' })).toBe(false);
+  });
+
+  test('a change changes something, and a list of statuses is not empty', () => {
+    expect(Value.Check(UpdateProjectRequest, {})).toBe(false);
+    expect(Value.Check(UpdateProjectRequest, { archived: true })).toBe(true);
+    expect(Value.Check(PutProjectStatusesRequest, { statuses: [] })).toBe(false);
+    expect(
+      Value.Check(PutProjectStatusesRequest, {
+        statuses: [{ name: 'Yapılacak', category: 'open' }],
+      }),
+    ).toBe(true);
+  });
+
+  test('a template definition names its types, statuses and items by keys, and an item’s date by an offset', () => {
+    const definition = {
+      version: 1,
+      types: [{ key: 'stage', name: 'Aşama', glyph: 'stage', contains: true }],
+      statuses: [{ key: 'done', name: 'Bitti', category: 'done' }],
+      items: [{ key: 'plan', typeKey: 'stage', title: 'Plan', dueOffsetDays: 14 }],
+    };
+    expect(Value.Check(TemplateDefinition, definition)).toBe(true);
+    expect(
+      Value.Check(TemplateDefinition, {
+        ...definition,
+        items: [{ key: 'plan', typeKey: 'stage', title: 'Plan', dueOffsetDays: -1 }],
+      }),
+    ).toBe(false);
+    expect(Value.Check(TemplateDefinition, { ...definition, version: 3 })).toBe(false);
+  });
+
+  test('version 2 may link two of its items, blocking or related, by their keys (design §6.2)', () => {
+    const linked = {
+      version: 2,
+      types: [{ key: 'stage', name: 'Aşama', glyph: 'stage', contains: true }],
+      statuses: [{ key: 'done', name: 'Bitti', category: 'done' }],
+      items: [
+        { key: 'plan', typeKey: 'stage', title: 'Plan' },
+        { key: 'trial', typeKey: 'stage', title: 'Deneme' },
+      ],
+      links: [{ kind: 'blocks', fromKey: 'plan', toKey: 'trial' }],
+    };
+    expect(Value.Check(TemplateDefinition, linked)).toBe(true);
+    expect(
+      Value.Check(TemplateDefinition, {
+        ...linked,
+        links: [{ kind: 'relates', fromKey: 'plan', toKey: 'trial' }],
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(TemplateDefinition, {
+        ...linked,
+        links: [{ kind: 'blocked_by', fromKey: 'plan', toKey: 'trial' }],
+      }),
+    ).toBe(false);
+  });
+
+  test('version 2 adds a start offset and an estimate, and is read beside version 1 (D-366)', () => {
+    const second = {
+      version: 2,
+      types: [{ key: 'task', name: 'İş', glyph: 'task', contains: false }],
+      statuses: [{ key: 'done', name: 'Bitti', category: 'done' }],
+      items: [
+        {
+          key: 'plan',
+          typeKey: 'task',
+          title: 'Plan',
+          startOffsetDays: 0,
+          dueOffsetDays: 14,
+          estimateMinutes: 90,
+        },
+      ],
+    };
+    expect(Value.Check(TemplateDefinition, second)).toBe(true);
+    const item = second.items[0];
+    for (const wrong of [
+      { ...item, startOffsetDays: 1.5 },
+      { ...item, estimateMinutes: ESTIMATE_MAX_MINUTES + 1 },
+      { ...item, estimateMinutes: -1 },
+    ]) {
+      expect(Value.Check(TemplateDefinition, { ...second, items: [wrong] })).toBe(false);
+    }
+  });
+});
+
+describe('what the approved screens add to an item and a project (design §6.26)', () => {
+  test('a priority is one of five, none the lowest, and only those are taken, made, changed or asked for', () => {
+    expect(WORK_ITEM_PRIORITIES).toEqual(['none', 'low', 'medium', 'high', 'urgent']);
+    for (const priority of WORK_ITEM_PRIORITIES) {
+      expect(Value.Check(CreateWorkItemRequest, { title: 'İş', priority })).toBe(true);
+      expect(Value.Check(UpdateWorkItemRequest, { priority })).toBe(true);
+      expect(Value.Check(WorkItemQuery, { priority })).toBe(true);
+    }
+    for (const wrong of ['critical', 'Urgent', '', 3]) {
+      expect(Value.Check(UpdateWorkItemRequest, { priority: wrong })).toBe(false);
+      expect(Value.Check(WorkItemQuery, { priority: wrong })).toBe(false);
+    }
+  });
+
+  test('the priorities are the ones the database lets an item hold, in its order', () => {
+    const migration = readFileSync(
+      'packages/db/migrations/projects/0012_projects_priority.sql',
+      'utf8',
+    );
+    const known = /ENUM \(([^)]*)\)/.exec(migration)?.[1] ?? '';
+    expect([...known.matchAll(/'([a-z]+)'/g)].map((match) => match[1])).toEqual([
+      ...WORK_ITEM_PRIORITIES,
+    ]);
+  });
+
+  test('a key given on a make or a change is capitals and digits, a letter first, two to ten; an item is asked for by its key', () => {
+    const made = { templateId: 'simple-list', name: 'İzmir şube' };
+    for (const key of ['IZM', 'A1', 'ABCDEFGHIJ'])
+      expect(Value.Check(CreateProjectRequest, { ...made, key })).toBe(true);
+    for (const key of ['izm', 'İZM', 'A', 'ABCDEFGHIJK', '1AB', 'IZ M', 'IZM-1'])
+      expect(Value.Check(UpdateProjectRequest, { key })).toBe(false);
+    expect(Value.Check(WorkItemQuery, { key: 'IZM-14' })).toBe(true);
+    for (const key of ['IZM-0', 'IZM-014', 'izm-14', 'IZM', 'IZM-1234567890'])
+      expect(Value.Check(WorkItemQuery, { key })).toBe(false);
+  });
+
+  test('a status looks by its place among its category’s: the first open not started, the last of three nearly there, done finished', () => {
+    const open = { category: 'open' } as const;
+    const done = { category: 'done' } as const;
+    expect(statusLooks([open, done])).toEqual([
+      { tone: 'neutral', glyph: 'dashed' },
+      { tone: 'green', glyph: 'check' },
+    ]);
+    expect(statusLooks([open, open, done])).toEqual([
+      { tone: 'neutral', glyph: 'dashed' },
+      { tone: 'blue', glyph: 'half' },
+      { tone: 'green', glyph: 'check' },
+    ]);
+    expect(statusLooks([open, open, open, done, open, done])).toEqual([
+      { tone: 'neutral', glyph: 'dashed' },
+      { tone: 'blue', glyph: 'half' },
+      { tone: 'blue', glyph: 'half' },
+      { tone: 'green', glyph: 'check' },
+      { tone: 'violet', glyph: 'three_quarters' },
+      { tone: 'green', glyph: 'check' },
+    ]);
+    expect(statusLooks([])).toEqual([]);
+  });
+
+  test('the tones and glyphs a status may have are the ones the database lets it hold', () => {
+    const migration = readFileSync(
+      'packages/db/migrations/projects/0014_projects_status_looks.sql',
+      'utf8',
+    );
+    const listed = (column: string): (string | undefined)[] => {
+      const known = new RegExp(`CHECK \\(${column} IN \\(([^)]*)\\)\\)`).exec(migration)?.[1] ?? '';
+      return [...known.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+    };
+    expect(listed('tone')).toEqual([...STATUS_TONES]);
+    expect(listed('glyph')).toEqual([...STATUS_GLYPHS]);
+    expect(
+      Value.Check(PutProjectStatusesRequest, {
+        statuses: [{ name: 'Bekliyor', category: 'open', tone: 'amber', glyph: 'half' }],
+      }),
+    ).toBe(true);
+    expect(
+      Value.Check(PutProjectStatusesRequest, {
+        statuses: [{ name: 'Bekliyor', category: 'open', tone: 'pink' }],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('what is wrong with a template, each problem by its name (D-366)', () => {
+  const shape = (
+    items: TemplateShape['items'],
+    extra: Partial<TemplateShape> = {},
+  ): TemplateShape => ({
+    types: [
+      { key: 'stage', contains: true },
+      { key: 'task', contains: false },
+    ],
+    statuses: [
+      { key: 'todo', category: 'open' },
+      { key: 'done', category: 'done' },
+    ],
+    items,
+    ...extra,
+  });
+  const fine: TemplateShape['items'] = [
+    { key: 'plan', typeKey: 'stage', startOffsetDays: 0, dueOffsetDays: 14 },
+    { key: 'brief', typeKey: 'task', parentKey: 'plan' },
+    { key: 'page', typeKey: 'task', parentKey: 'brief', estimateMinutes: 60 },
+  ];
+
+  test('three levels with a container on top, dated in order, is nothing wrong', () => {
+    expect(templateDefinitionProblems(shape(fine))).toEqual([]);
+  });
+
+  test('each problem is named once, whatever else is wrong', () => {
+    const many = (count: number, prefix: string): { readonly key: string }[] =>
+      Array.from({ length: count }, (_, at) => ({ key: `${prefix}${String(at)}` }));
+    const cases: readonly [TemplateProblem, TemplateShape][] = [
+      [
+        'types',
+        shape(fine, {
+          types: [
+            { key: 'stage', contains: true },
+            { key: 'task', contains: false },
+            ...many(11, 't').map((type) => ({ ...type, contains: false })),
+          ],
+        }),
+      ],
+      [
+        'statuses',
+        shape(fine, {
+          statuses: [
+            ...many(12, 's').map((s) => ({ ...s, category: 'open' as const })),
+            { key: 'done', category: 'done' as const },
+          ],
+        }),
+      ],
+      ['items', shape(many(301, 'i').map((i) => ({ ...i, typeKey: 'task' })))],
+      ['no-done-status', shape(fine, { statuses: [{ key: 'todo', category: 'open' }] })],
+      ['no-open-status', shape(fine, { statuses: [{ key: 'done', category: 'done' }] })],
+      [
+        'container-below-top',
+        shape([
+          { key: 'plan', typeKey: 'stage' },
+          { key: 'inner', typeKey: 'stage', parentKey: 'plan' },
+        ]),
+      ],
+      ['too-deep', shape([...fine, { key: 'fourth', typeKey: 'task', parentKey: 'page' }])],
+      ['repeated-key', shape([...fine, { key: 'plan', typeKey: 'task' }])],
+      [
+        'repeated-key',
+        shape(fine, {
+          types: [
+            { key: 'stage', contains: true },
+            { key: 'task', contains: false },
+            { key: 'task', contains: false },
+          ],
+        }),
+      ],
+      ['unknown-key', shape([{ key: 'x', typeKey: 'epic' }])],
+      ['unknown-key', shape([{ key: 'x', typeKey: 'task', parentKey: 'nowhere' }])],
+      ['offset', shape([{ key: 'x', typeKey: 'task', dueOffsetDays: -1 }])],
+      ['offset', shape([{ key: 'x', typeKey: 'task', startOffsetDays: 2.5 }])],
+      [
+        'estimate',
+        shape([{ key: 'x', typeKey: 'task', estimateMinutes: ESTIMATE_MAX_MINUTES + 1 }]),
+      ],
+      [
+        'start-after-due',
+        shape([{ key: 'x', typeKey: 'task', startOffsetDays: 15, dueOffsetDays: 14 }]),
+      ],
+      ['unknown-key', shape(fine, { links: [{ kind: 'blocks', fromKey: 'plan', toKey: 'x' }] })],
+      ['link', shape(fine, { links: [{ kind: 'relates', fromKey: 'brief', toKey: 'brief' }] })],
+      [
+        'link',
+        shape([...fine, { key: 'trial', typeKey: 'stage' }], {
+          links: [
+            { kind: 'blocks', fromKey: 'plan', toKey: 'trial' },
+            { kind: 'relates', fromKey: 'trial', toKey: 'plan' },
+          ],
+        }),
+      ],
+      // A blocking link between an item and an item under it waits on itself: a parent waits for its children.
+      ['link', shape(fine, { links: [{ kind: 'blocks', fromKey: 'page', toKey: 'plan' }] })],
+      ['link', shape(fine, { links: [{ kind: 'blocks', fromKey: 'plan', toKey: 'page' }] })],
+      // Trial blocks Brief, which Plan waits for, and Plan blocks Test, which Trial waits for: a circle through two parents.
+      [
+        'link',
+        shape(
+          [
+            ...fine,
+            { key: 'trial', typeKey: 'stage' },
+            { key: 'test', typeKey: 'task', parentKey: 'trial' },
+          ],
+          {
+            links: [
+              { kind: 'blocks', fromKey: 'trial', toKey: 'brief' },
+              { kind: 'blocks', fromKey: 'plan', toKey: 'test' },
+            ],
+          },
+        ),
+      ],
+      [
+        'link',
+        shape(
+          [
+            { key: 'hub', typeKey: 'task' },
+            ...many(WORK_ITEM_LINKS_PER_ITEM_MAX + 1, 'n').map((n) => ({ ...n, typeKey: 'task' })),
+          ],
+          {
+            links: many(WORK_ITEM_LINKS_PER_ITEM_MAX + 1, 'n').map((n) => ({
+              kind: 'relates' as const,
+              fromKey: 'hub',
+              toKey: n.key,
+            })),
+          },
+        ),
+      ],
+      // A loop of parents is never a tree: it is deeper than any level.
+      [
+        'too-deep',
+        shape([
+          { key: 'a', typeKey: 'task', parentKey: 'b' },
+          { key: 'b', typeKey: 'task', parentKey: 'a' },
+        ]),
+      ],
+    ];
+    for (const [problem, definition] of cases) {
+      expect({ problem, found: templateDefinitionProblems(definition) }).toEqual({
+        problem,
+        found: [problem],
+      });
+    }
+  });
+
+  test('a chain of blocking links and a related pair under one stage is nothing wrong', () => {
+    expect(
+      templateDefinitionProblems(
+        shape(
+          [
+            ...fine,
+            { key: 'trial', typeKey: 'stage' },
+            { key: 'test', typeKey: 'task', parentKey: 'trial' },
+          ],
+          {
+            links: [
+              { kind: 'blocks', fromKey: 'plan', toKey: 'trial' },
+              { kind: 'blocks', fromKey: 'page', toKey: 'test' },
+              { kind: 'relates', fromKey: 'brief', toKey: 'page' },
+            ],
+          },
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  test('a definition past its octets is named, counted as UTF-8', () => {
+    const title = 'ş'.repeat(200);
+    const items = Array.from({ length: 200 }, (_, at) => ({
+      key: `item-${String(at)}`,
+      typeKey: 'task',
+      title,
+    }));
+    expect(templateDefinitionProblems(shape(items))).toEqual(['size']);
+  });
+
+  test('the glyphs a type may have are the ones the database lets a type hold, the epic among them', () => {
+    // The last migration that wrote the check: `0006` widened `0003`'s with the epic.
+    const migration = readFileSync(
+      'packages/db/migrations/projects/0006_projects_depth.sql',
+      'utf8',
+    );
+    const known = /CHECK \(glyph IN \(([^)]*)\)\)/.exec(migration)?.[1] ?? '';
+    expect([...known.matchAll(/'([a-z]+)'/g)].map((match) => match[1])).toEqual([
+      ...WORK_ITEM_GLYPHS,
+    ]);
+  });
+});
+
+describe('the overview on the wire', () => {
+  test('its query is the viewer’s day, a day that exists, and nothing else', () => {
+    expect(Value.Check(OverviewQuery, { today: '2026-11-29' })).toBe(true);
+    expect(Value.Check(OverviewQuery, { today: '2026-02-30' })).toBe(false);
+    expect(Value.Check(OverviewQuery, {})).toBe(false);
+    expect(Value.Check(OverviewQuery, { today: '2026-11-29', limit: 5 })).toBe(false);
+  });
+
+  test('a row carries every health and reason the rule gives', () => {
+    const none: ProjectFacts = {
+      dueOn: null,
+      items: 0,
+      openItems: 0,
+      tasks: 0,
+      openTasks: 0,
+      openTaskDueDates: [],
+      openStages: [],
+      firstOpenTask: null,
+      lastCompletedAt: null,
+    };
+    const stage = {
+      id: 's',
+      number: 1,
+      title: 'Trial',
+      createdAt: '2026-11-01T00:00:00.000Z',
+      openChildren: 2,
+    };
+    const facts: readonly ProjectFacts[] = [
+      none,
+      { ...none, items: 2, tasks: 2 },
+      { ...none, dueOn: '2026-11-20' },
+      { ...none, items: 1, openItems: 1, openStages: [{ ...stage, dueOn: '2026-11-21' }] },
+      {
+        ...none,
+        items: 3,
+        openItems: 3,
+        tasks: 3,
+        openTasks: 3,
+        openTaskDueDates: [{ dueOn: '2026-11-25', count: 3 }],
+      },
+      { ...none, items: 1, openItems: 1, openStages: [{ ...stage, dueOn: '2026-12-02' }] },
+      { ...none, items: 1, openItems: 1, tasks: 1, openTasks: 1, dueOn: '2026-12-03' },
+    ];
+    const healths = facts.map((fact) => projectHealth(fact, '2026-11-29'));
+    expect(healths.map((health) => health.reason?.code ?? null)).toEqual([
+      null,
+      'all_done',
+      'project_overdue',
+      'stage_overdue',
+      'items_overdue',
+      'stage_due_soon',
+      'project_due_soon',
+    ]);
+    for (const health of healths) {
+      const row = {
+        projectId: '0199155c-6200-7b7f-8c11-000000000001',
+        name: 'Proje İşleri 🚀',
+        leadId: null,
+        health: health.health,
+        reason: health.reason,
+        stage: health.currentStage?.title ?? null,
+        stageDueOn: health.currentStage?.dueOn ?? null,
+        dueOn: '2026-12-01',
+        date: health.date,
+        daysOver: health.daysOver,
+        openItems: health.openItems,
+        overdueItems: health.overdueItems,
+        totalItems: 3,
+        doneItems: 0,
+        containerItems: 0,
+        finishedAt: health.finishedAt,
+      };
+      expect(Value.Check(OverviewRow, row)).toBe(true);
+    }
+  });
+});

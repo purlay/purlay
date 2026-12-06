@@ -12,7 +12,7 @@
  * `anonymised` is held the same way (`KEPT_PROBES`, `UNSEEDED_KEPT`, and the cap on the latter): the erasure leaves
  * the row, which still names the tombstone. A deletion that goes further than the decision is what these catch.
  *
- * @needs-modules chat, issues
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
@@ -26,7 +26,7 @@ import {
 } from '@purlay/db';
 import { messageId } from '@purlay/types';
 import { sweepWebhookDeliveries } from './features/chat/integrations/webhook-dispatcher';
-import { chatUserErased } from './features/chat/channels/user-hooks';
+import { composition } from './composition';
 import { mailMissedMessages } from './features/chat/notifications/missed-mail';
 import { sendMessage } from './features/chat/messages/messages';
 import { purgeRetention } from './features/chat/messages/retention-purge';
@@ -194,10 +194,10 @@ const anInboxEntry = async (
       id: anId(entry.at),
       workspace_id: world.workspaceId,
       user_id: world.adaId,
-      module: 'issues',
-      kind: 'issue_assigned',
+      module: 'projects',
+      kind: 'work_item_assigned',
       actor_id: world.bobId,
-      subject_type: 'issue',
+      subject_type: 'work_item',
       subject_id: entry.subjectId ?? anId(),
       read_at: entry.read ? entry.at : null,
       created_at: entry.at,
@@ -1297,6 +1297,29 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A person's default view on a project is theirs, and goes with them (D-377).
+  project_view_prefs: ofAda('project_view_prefs', async (db, world) => {
+    await db
+      .insertInto('project_view_prefs')
+      .values({
+        workspace_id: world.workspaceId,
+        project_id: await aProject(db, world),
+        user_id: world.adaId,
+        default_kind: 'board',
+      })
+      .execute();
+  }),
+  work_item_followers: ofAda('work_item_followers', async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({ id: item, workspace_id: world.workspaceId, title: 'followed', created_by: null })
+      .execute();
+    await db
+      .insertInto('work_item_followers')
+      .values({ workspace_id: world.workspaceId, item_id: item, user_id: world.adaId })
+      .execute();
+  }),
   thread_follows: ofAda('thread_follows', async (db, world) => {
     await db
       .insertInto('thread_follows')
@@ -1320,6 +1343,58 @@ const UNSEEDED_ERASURE: Readonly<Record<Table, string>> = {};
  * Tables decided `anonymised` whose row the erasure must leave: a row that names the person, counted by the column
  * that names them, which the soft deletion keeps pointing at the same (anonymised) account.
  */
+/** A project of the world's, with a key of its own. */
+const aProject = async (db: Transaction, world: World): Promise<string> => {
+  const id = anId();
+  await db
+    .insertInto('projects')
+    .values({
+      id,
+      workspace_id: world.workspaceId,
+      name: 'viewed',
+      key: `V${id
+        .slice(-4)
+        .toUpperCase()
+        .replaceAll(/[^A-Z0-9]/g, 'X')}`,
+    })
+    .execute();
+  return id;
+};
+
+/** A project of the world's and one recorded line of it, at `at`. */
+const anEvent = async (
+  db: Transaction,
+  world: World,
+  id: string,
+  at: Date,
+  actorId: string | null,
+): Promise<void> => {
+  const project = anId();
+  await db
+    .insertInto('projects')
+    .values({
+      id: project,
+      workspace_id: world.workspaceId,
+      name: 'recorded',
+      key: `R${id
+        .slice(-4)
+        .toUpperCase()
+        .replaceAll(/[^A-Z0-9]/g, 'X')}`,
+    })
+    .execute();
+  await db
+    .insertInto('project_events')
+    .values({
+      id,
+      workspace_id: world.workspaceId,
+      project_id: project,
+      occurred_at: at,
+      kind: 'archived',
+      actor_id: actorId,
+    })
+    .execute();
+};
+
 const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
   workspace_admission_controls: provisioningProbe('workspace_admission_controls', 'user_id'),
   workspace_access_policies: by(
@@ -1424,7 +1499,7 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       .insertInto('workspace_modules')
       .values({
         workspace_id: world.workspaceId,
-        module: 'issues',
+        module: 'projects',
         state: 'off',
         source: 'operator',
         changed_by: world.adaId,
@@ -1436,7 +1511,7 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
     await db
       .insertInto('suspended_modules')
       .values({
-        module: 'issues',
+        module: 'projects',
         reason: 'misbehaving',
         source: 'operator',
         suspended_by: world.adaId,
@@ -1456,13 +1531,101 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
-  issues: by('issues', 'created_by', adas, async (db, world) => {
+  work_items: by('work_items', 'created_by', adas, async (db, world) => {
     await db
-      .insertInto('issues')
+      .insertInto('work_items')
       .values({
         id: anId(),
         workspace_id: world.workspaceId,
-        title: 'an issue',
+        title: 'a work item',
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
+  work_item_comments: by('work_item_comments', 'author_id', adas, async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({ id: item, workspace_id: world.workspaceId, title: 'commented', created_by: null })
+      .execute();
+    await db
+      .insertInto('work_item_comments')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        item_id: item,
+        author_id: world.adaId,
+        body: 'a comment',
+      })
+      .execute();
+  }),
+  projects: by('projects', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('projects')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        name: 'a project',
+        key: 'PRJ',
+        lead_id: world.adaId,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
+  // A project's recorded change names who made it, and stays under the anonymised account (D-375).
+  project_events: by('project_events', 'actor_id', adas, async (db, world) => {
+    await anEvent(db, world, anId(), NOW, world.adaId);
+  }),
+  // A view ada shared with a project stays the project's, under the anonymised account (D-377); her own views go, as her
+  // default does (`ERASURE_PROBES`, and the hook's own test).
+  project_saved_views: by('project_saved_views', 'created_by', adas, async (db, world) => {
+    const project = await aProject(db, world);
+    await db
+      .insertInto('project_saved_views')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        project_id: project,
+        visibility: 'shared',
+        created_by: world.adaId,
+        name: 'Ada’s shared view',
+        name_key: 'ada’s shared view',
+        kind: 'board',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      })
+      .execute();
+  }),
+  // A link ada made between two items stays the work's, under the anonymised account (plan G2, `projects/0024`).
+  work_item_links: by('work_item_links', 'created_by', adas, async (db, world) => {
+    const [blocker, blocked] = [anId(), anId()];
+    await db
+      .insertInto('work_items')
+      .values([
+        { id: blocker, workspace_id: world.workspaceId, title: 'blocker', created_by: null },
+        { id: blocked, workspace_id: world.workspaceId, title: 'blocked', created_by: null },
+      ])
+      .execute();
+    await db
+      .insertInto('work_item_links')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        kind: 'blocks',
+        source_id: blocker,
+        target_id: blocked,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
+  project_templates: by('project_templates', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('project_templates')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        name: 'a template',
+        definition: JSON.stringify({ version: 1, types: [], statuses: [], items: [] }),
         created_by: world.adaId,
       })
       .execute();
@@ -2253,7 +2416,8 @@ describe('integration: what TABLE_LIFECYCLE decides is what the code does', () =
         clock,
         { userId: world.adaId, sessionId: world.sessionId },
         world.adaUsername,
-        chatUserErased(),
+        // Every bundled module's hook, as the product erases: chat's and projects' (its follows are `deleted`, D-366).
+        composition.userErased,
       );
 
       const left: Record<Table, number> = {};

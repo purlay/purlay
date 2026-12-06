@@ -1,0 +1,155 @@
+/**
+ * The single keys on a project's screen (design §6.34, G1.3): I, D and C on the focused row or card or in the open panel, a
+ * number on a List row as on a card, J and K walking the items in the panel; none while typing or for a guest.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, within } from '@testing-library/react';
+import { IDS } from '../../testing/fixtures';
+import { installDom } from '../../testing/dom';
+import { person } from '../../testing/user';
+import {
+  DOING,
+  ITEMS,
+  clearToasts,
+  id,
+  leave,
+  open,
+  rowOf,
+  settle,
+  tallViewports,
+  type World,
+} from './testing/project-world';
+
+installDom();
+tallViewports();
+
+afterEach(async () => {
+  await clearToasts();
+});
+
+const focusRow = (world: World, title: string): void => {
+  act(() => {
+    rowOf(world, title).focus();
+  });
+};
+
+describe('a single key on a project’s screen', () => {
+  test('I assigns the focused row’s item to me; D opens it with its date field open', async () => {
+    const world = await open();
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('i');
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: IDS.me } });
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('d');
+    await settle();
+    expect(world.here()).toContain(`item=${id(6)}`);
+    expect(document.activeElement?.getAttribute('type')).toBe('date');
+    await leave(world);
+  });
+
+  test('I says it took the item, with Undo, which gives it back to whom it was (r3 S4)', async () => {
+    const world = await open({
+      items: ITEMS.map((each) => (each.id === id(6) ? { ...each, assigneeId: IDS.alice } : each)),
+    });
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('i');
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { assigneeId: IDS.me } });
+    const undo = await world.view.findByRole('button', { name: 'Undo' });
+    expect(undo.parentElement?.textContent).toContain('Assigned IZM-6 to you');
+    await person().click(undo);
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({
+      itemId: id(6),
+      request: { assigneeId: IDS.alice },
+    });
+    await leave(world);
+  });
+
+  test('C opens the add line, in the current stage', async () => {
+    const world = await open();
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('c');
+    await settle();
+    expect(document.activeElement?.getAttribute('placeholder')).toBe('Add an item and press Enter');
+    expect(world.main().textContent).toContain('In “Hazırlık”');
+    await leave(world);
+  });
+
+  test('a number on a List row sets its status, as on a card, and says so with Undo', async () => {
+    const world = await open();
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('2');
+    await settle();
+    expect(world.updated.at(-1)).toMatchObject({ itemId: id(6), request: { status: DOING } });
+    const undo = await world.view.findByRole('button', { name: 'Undo' });
+    expect(undo.parentElement?.textContent).toContain('Moved IZM-6 to In progress');
+    await person().click(undo);
+    await settle();
+    expect(world.updated.at(-1)?.itemId).toBe(id(6));
+    expect(world.updated.at(-1)?.request.status).not.toBe(DOING);
+    await leave(world);
+  });
+
+  test('J and K open the next and the previous item while the panel is open', async () => {
+    const world = await open({ path: `?item=${id(3)}` });
+    await person().keyboard('j');
+    await settle();
+    expect(world.here()).toContain(`item=${id(4)}`);
+    await person().keyboard('k');
+    await settle();
+    expect(world.here()).toContain(`item=${id(3)}`);
+    await leave(world);
+  });
+
+  test('the panel’s ↑ and ↓ before Close open the previous and the next item, as K and J do, and stop at the ends (addendum Q7)', async () => {
+    const world = await open({ path: `?item=${id(3)}` });
+    const panel = (): HTMLElement => {
+      const found = document.querySelector<HTMLElement>('[data-item-panel]');
+      if (found === null) throw new Error('no panel');
+      return found;
+    };
+    await person().click(within(panel()).getByRole('button', { name: /^Next item/ }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(4)}`);
+    await person().click(within(panel()).getByRole('button', { name: /^Previous item/ }));
+    await settle();
+    expect(world.here()).toContain(`item=${id(3)}`);
+    // Up to the first line: Previous is disabled there.
+    for (let step = 0; step < 10; step++) {
+      const previous = within(panel()).getByRole<HTMLButtonElement>('button', {
+        name: /^Previous item/,
+      });
+      if (previous.disabled) break;
+      await person().click(previous);
+      await settle();
+    }
+    expect(
+      within(panel()).getByRole<HTMLButtonElement>('button', { name: /^Previous item/ }).disabled,
+    ).toBe(true);
+    await leave(world);
+  });
+
+  test('no key fires while typing in a field: the search keeps its c, i and d', async () => {
+    const world = await open();
+    const search = within(world.main()).getByRole('searchbox');
+    await person().click(search);
+    await person().keyboard('cid');
+    await settle();
+    expect((search as HTMLInputElement).value).toBe('cid');
+    expect(world.updated).toEqual([]);
+    expect(world.here()).not.toContain('item=');
+    await leave(world);
+  });
+
+  test('a guest’s keys change nothing and make nothing', async () => {
+    const world = await open({ guest: true });
+    focusRow(world, 'Raf montajı');
+    await person().keyboard('i2c');
+    await settle();
+    expect(world.updated).toEqual([]);
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+    await leave(world);
+  });
+});

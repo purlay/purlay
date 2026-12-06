@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import {
   MIGRATIONS_DIRECTORY,
@@ -7,7 +8,13 @@ import {
   PRODUCT_MODULE_REQUIRES,
   setsNamedBy,
 } from './migrator';
-import { ModulesSettingError, parseModulesSetting, unmetRequirements } from './modules-setting';
+import {
+  ModulesSettingError,
+  RETIRED_MODULE_IDS,
+  parseModulesSetting,
+  readRetiredId,
+  unmetRequirements,
+} from './modules-setting';
 import { TABLE_OWNERS } from './table-owners';
 
 const idsOfSets = (setting: string | undefined): string[] =>
@@ -37,15 +44,15 @@ describe('the migration sets a MODULES setting names', () => {
 
   test('a list is the sets it names, whatever its spacing and order', () => {
     expect(idsOfSets(' chat ')).toEqual(['chat']);
-    expect(idsOfSets('issues, chat')).toEqual(['chat', 'issues']);
-    expect(idsOfSets('issues')).toEqual(['issues']);
+    expect(idsOfSets('projects, chat')).toEqual(['chat', 'projects']);
+    expect(idsOfSets('projects')).toEqual(['projects']);
   });
 
   test('a setting the API would refuse is refused, never read as the core alone', () => {
     const refused = [
       'CHAT',
       'None',
-      'chat;issues',
+      'chat;projects',
       'chat,calendar',
       'chat,chat',
       ',',
@@ -81,18 +88,21 @@ describe('the migration sets a MODULES setting names', () => {
 });
 
 describe('what a module requires of another', () => {
-  const requires = { chat: [], issues: ['chat'] };
+  const requires = { chat: [], projects: ['chat'] };
 
   test('a selection that leaves a requirement out is refused in the words the API uses, and one that names it is not', () => {
-    expect(() => setsNamedBy('issues', requires)).toThrow(ModulesSettingError);
-    expect(() => setsNamedBy('issues', requires)).toThrow(
-      '"issues" requires "chat", which MODULES does not enable',
+    expect(() => setsNamedBy('projects', { requires })).toThrow(ModulesSettingError);
+    expect(() => setsNamedBy('projects', { requires })).toThrow(
+      '"projects" requires "chat", which MODULES does not enable',
     );
-    expect(idsOfSets('chat,issues')).toEqual(['chat', 'issues']);
-    expect(setsNamedBy('issues, chat', requires).map((set) => set.id)).toEqual(['chat', 'issues']);
-    expect(setsNamedBy('chat', requires).map((set) => set.id)).toEqual(['chat']);
-    expect(setsNamedBy(undefined, requires)).toEqual(PRODUCT_MIGRATION_SETS);
-    expect(setsNamedBy('none', requires)).toEqual([]);
+    expect(idsOfSets('chat,projects')).toEqual(['chat', 'projects']);
+    expect(setsNamedBy('projects, chat', { requires }).map((set) => set.id)).toEqual([
+      'chat',
+      'projects',
+    ]);
+    expect(setsNamedBy('chat', { requires }).map((set) => set.id)).toEqual(['chat']);
+    expect(setsNamedBy(undefined, { requires })).toEqual(PRODUCT_MIGRATION_SETS);
+    expect(setsNamedBy('none', { requires })).toEqual([]);
   });
 
   test('every unmet requirement is named at once', () => {
@@ -125,21 +135,143 @@ describe('the reading of a MODULES setting', () => {
   });
 
   test('names the setting and every problem in its message', () => {
-    expect(() => parseModulesSetting('none,chat', known)).toThrow(
+    expect(() => parseModulesSetting('none,chat', known, '0.9.1')).toThrow(
       /^MODULES cannot start this process:\n {2}- MODULES has "none" with other items/,
     );
   });
 
   test('a build with no module says so', () => {
-    expect(() => parseModulesSetting('chat', [])).toThrow('(it has: none)');
+    expect(() => parseModulesSetting('chat', [], '0.9.1')).toThrow('(it has: none)');
   });
 
   test('returns the trimmed ids in the order given', () => {
-    expect(parseModulesSetting(' issues , chat ', known)).toEqual({
+    expect(parseModulesSetting(' projects , chat ', known, '0.9.1')).toEqual({
       kind: 'named',
-      ids: ['issues', 'chat'],
+      ids: ['projects', 'chat'],
+      warnings: [],
     });
-    expect(parseModulesSetting(undefined, known)).toEqual({ kind: 'all' });
-    expect(parseModulesSetting('none', known)).toEqual({ kind: 'none' });
+    expect(parseModulesSetting(undefined, known, '0.9.1')).toEqual({ kind: 'all' });
+    expect(parseModulesSetting('none', known, '0.9.1')).toEqual({ kind: 'none' });
+  });
+});
+
+describe('a retired module id (D-364)', () => {
+  const known = PRODUCT_MODULE_IDS;
+  const { successor, refusedFrom } = RETIRED_MODULE_IDS['issues']!;
+  const warning = `MODULES: "issues" is a retired module id (D-364), read as "projects" until ${refusedFrom} and refused from then: write "projects"`;
+  const refusal = 'MODULES: "issues" is a retired module id (D-364): write "projects"';
+  const refusalOf = (run: () => unknown): readonly string[] => {
+    try {
+      run();
+    } catch (error) {
+      if (error instanceof ModulesSettingError) return error.problems;
+      throw error;
+    }
+    return [];
+  };
+
+  test('issues is read as projects, the module that absorbed it, until the minor release after the one that ships projects', () => {
+    expect(successor).toBe('projects');
+    // Which release ships projects is read where a release writes it, so the version is never a guess that nothing holds: the
+    // deprecation's bullet is in Unreleased until a release moves it into its notes, and `bun run release` writes the manifests
+    // that release ships and the version it has (`scripts/release-prepare.ts`).
+    const root = join(import.meta.dir, '../../..');
+    const version = (
+      JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }
+    ).version;
+    const released = (
+      JSON.parse(readFileSync(join(root, 'apps/api/src/released-manifests.json'), 'utf8')) as {
+        manifests: readonly { id: string }[];
+      }
+    ).manifests.map((manifest) => manifest.id);
+    const changelog = join(root, 'docs/changelog');
+    const [notes, ...more] = readdirSync(changelog).filter(
+      (name) =>
+        /^(?:changes|v\d+\.\d+\.\d+)\.md$/.test(name) &&
+        readFileSync(join(changelog, name), 'utf8').includes(
+          'the module id `issues` is read as `projects`',
+        ),
+    );
+    expect(more).toEqual([]);
+    expect(readFileSync(join(changelog, notes ?? ''), 'utf8')).toContain(
+      `is refused from ${refusedFrom}`,
+    );
+    const minorAfter = (of: string): string => {
+      const [major = 0, minor = 0] = of.split('.').map(Number);
+      return `${String(major)}.${String(minor + 1)}.0`;
+    };
+    if (notes === 'changes.md') {
+      // Not released yet: the release that ships it is the next minor (D-364), and the one after it refuses the old id. A
+      // patch or a major release that ships it moves the bullet into its notes, and the branch below then names the fix.
+      expect(released).toContain('issues');
+      expect(released).not.toContain('projects');
+      expect(refusedFrom).toBe(minorAfter(minorAfter(version)));
+    } else {
+      expect(released).toContain('projects');
+      expect(refusedFrom).toBe(minorAfter(notes?.slice(1, -'.md'.length) ?? ''));
+    }
+  });
+
+  test.each(['0.9.1', '0.10.0', '0.10.9'])(
+    'before it is refused (%s) the id reads as its successor, with one warning naming the decision',
+    (version) => {
+      expect(parseModulesSetting('chat,issues', known, version)).toEqual({
+        kind: 'named',
+        ids: ['chat', 'projects'],
+        warnings: [warning],
+      });
+    },
+  );
+
+  test('a setting that names the retired id and its successor names the successor twice', () => {
+    expect(refusalOf(() => parseModulesSetting('issues,projects', known, '0.9.1'))).toEqual([
+      'MODULES names "projects" twice',
+    ]);
+  });
+
+  test.each(['0.11.0', '0.11.1', '0.12.0', '1.0.0', '10.0.0'])(
+    'from the version that refuses it (%s) it is refused in the decision’s words',
+    (version) => {
+      expect(refusalOf(() => parseModulesSetting('chat,issues', known, version))).toEqual([
+        refusal,
+      ]);
+    },
+  );
+
+  test('a version is compared by its numbers, not as text', () => {
+    // As text "0.9.1" sorts after "0.11.0", and "0.100.0" before it.
+    expect(parseModulesSetting('issues', known, '0.9.1')).toMatchObject({ ids: ['projects'] });
+    expect(refusalOf(() => parseModulesSetting('issues', known, '0.100.0'))).toEqual([refusal]);
+  });
+
+  test('a version that is not one is a fault of the build, not of the setting', () => {
+    expect(() => parseModulesSetting('chat', known, 'dev')).toThrow(
+      'the build version "dev" is not a version',
+    );
+  });
+
+  test('a setting that names no retired id has no warning', () => {
+    expect(parseModulesSetting('chat', known, '0.9.1')).toEqual({
+      kind: 'named',
+      ids: ['chat'],
+      warnings: [],
+    });
+  });
+
+  test('a name every object has is not a retired id', () => {
+    expect(readRetiredId('constructor', '0.9.1')).toBeUndefined();
+    expect(readRetiredId('toString', '0.9.1')).toBeUndefined();
+  });
+
+  test('db:migrate reads it as the API does, at the build’s version, and says the warning', () => {
+    const warnings: string[] = [];
+    const onWarning = (said: string): void => {
+      warnings.push(said);
+    };
+    expect(
+      setsNamedBy('chat,issues', { version: '0.10.0', onWarning }).map((set) => set.id),
+    ).toEqual(['chat', 'projects']);
+    expect(warnings).toEqual([warning]);
+    expect(refusalOf(() => setsNamedBy('chat,issues', { version: '0.11.0' }))).toEqual([refusal]);
   });
 });

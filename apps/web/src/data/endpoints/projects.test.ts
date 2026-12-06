@@ -1,0 +1,452 @@
+/**
+ * The projects module's client against the paths `API.md` gives its work-item endpoints, and the method and body the contract says. The
+ * answers are real shapes, so the schema check of `http.ts` is exercised too: an endpoint wired to the wrong schema fails here.
+ */
+import { describe, expect, test } from 'bun:test';
+import type { Project, ProjectOverview, ProjectSnapshot, WorkItem } from '@purlay/types';
+import { ApiError } from '../errors';
+import { createHttp } from '../http';
+import { createProjectsApi } from './projects';
+
+const ID = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
+const ITEM = '0199155c-8100-7b7f-8c11-2a4d3f9e1b71';
+const item: WorkItem = {
+  id: ITEM,
+  rank: null,
+  title: 'İş planı',
+  body: '',
+  state: 'open',
+  assigneeId: null,
+  createdBy: ID,
+  createdAt: '2026-09-09T08:00:00.000Z',
+  updatedAt: '2026-09-09T08:00:00.000Z',
+  updatedBy: ID,
+  projectId: null,
+  typeId: null,
+  statusId: null,
+  parentId: null,
+  number: null,
+  priority: 'none',
+  commentCount: 0,
+  depth: 1,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+};
+
+interface Call {
+  readonly method: string;
+  readonly url: string;
+  readonly body: unknown;
+}
+
+const harness = (
+  answer: unknown,
+  status = 200,
+): { api: ReturnType<typeof createProjectsApi>; calls: Call[] } => {
+  const calls: Call[] = [];
+  const fetchFn = ((url: string, init: RequestInit) => {
+    calls.push({
+      method: String(init.method),
+      url,
+      body: typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
+    });
+    return Promise.resolve(new Response(JSON.stringify(answer), { status }));
+  }) as unknown as typeof fetch;
+  return { api: createProjectsApi(createHttp(fetchFn)), calls };
+};
+
+describe('the projects endpoints', () => {
+  test('the items with no project are read from the workspace’s path with GET and decoded', async () => {
+    const list = harness({ data: [item], nextCursor: null });
+    expect(await list.api.workItems(ID, { project: 'none', state: 'open' })).toEqual({
+      data: [item],
+      nextCursor: null,
+    });
+    expect(list.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${ID}/work-items?project=none&state=open`,
+        body: undefined,
+      },
+    ]);
+  });
+
+  test('one item is read at its own path with GET', async () => {
+    const one = harness(item);
+    expect(await one.api.workItem(ID, ITEM)).toEqual(item);
+    expect(one.calls).toEqual([
+      { method: 'GET', url: `/api/workspaces/${ID}/work-items/${ITEM}`, body: undefined },
+    ]);
+  });
+
+  test('an item is made with POST, changed with PATCH and deleted with DELETE at its own path', async () => {
+    const make = harness(item, 201);
+    expect(await make.api.createWorkItem(ID, { title: 'İş planı' })).toEqual(item);
+    expect(make.calls).toEqual([
+      { method: 'POST', url: `/api/workspaces/${ID}/work-items`, body: { title: 'İş planı' } },
+    ]);
+    // A change answers who changed the item before it, too (design §6.25).
+    const change = harness({ ...item, state: 'done', previousUpdatedBy: ID });
+    expect(await change.api.updateWorkItem(ID, ITEM, { state: 'done' })).toMatchObject({
+      state: 'done',
+      previousUpdatedBy: ID,
+    });
+    expect(change.calls).toEqual([
+      {
+        method: 'PATCH',
+        url: `/api/workspaces/${ID}/work-items/${ITEM}`,
+        body: { state: 'done' },
+      },
+    ]);
+    // A server older than the field answers the item alone: taken as nobody known.
+    const older = harness({ ...item, state: 'done' });
+    expect((await older.api.updateWorkItem(ID, ITEM, { state: 'done' })).previousUpdatedBy).toBe(
+      null,
+    );
+    const remove = harness(null, 204);
+    await remove.api.deleteWorkItem(ID, ITEM);
+    expect(remove.calls).toEqual([
+      { method: 'DELETE', url: `/api/workspaces/${ID}/work-items/${ITEM}`, body: undefined },
+    ]);
+  });
+
+  test('the overview is read with the viewer’s own day, and the archived projects a page at a time', async () => {
+    const overview: ProjectOverview = {
+      rows: [
+        {
+          projectId: ITEM,
+          name: 'Ofis taşıma',
+          leadId: null,
+          health: 'late',
+          reason: { code: 'project_overdue', date: '2026-11-25' },
+          stage: null,
+          stageDueOn: null,
+          dueOn: null,
+          date: '2026-11-25',
+          daysOver: 5,
+          openItems: 3,
+          overdueItems: 0,
+          totalItems: 4,
+          doneItems: 1,
+          containerItems: 0,
+          finishedAt: null,
+        },
+      ],
+      noProjectCount: 7,
+      myOpenCount: 4,
+    };
+    const read = harness(overview);
+    expect(await read.api.projectOverview(ID, '2026-11-30')).toEqual(overview);
+    expect(read.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${ID}/project-overview?today=2026-11-30`,
+        body: undefined,
+      },
+    ]);
+    const project: Project = {
+      id: ITEM,
+      name: 'Eski iş',
+      key: 'EI',
+      description: '',
+      leadId: null,
+      startsOn: null,
+      dueOn: null,
+      archivedAt: '2026-11-01T08:00:00.000Z',
+      templateName: 'Simple list',
+      createdBy: ID,
+      createdAt: '2026-09-09T08:00:00.000Z',
+      updatedAt: '2026-11-01T08:00:00.000Z',
+    };
+    const archived = harness({ data: [project], nextCursor: null });
+    expect(await archived.api.projects(ID, { archived: true, before: ITEM })).toEqual({
+      data: [project],
+      nextCursor: null,
+    });
+    expect(archived.calls[0]?.url).toBe(
+      `/api/workspaces/${ID}/projects?archived=true&before=${ITEM}`,
+    );
+  });
+
+  test('a project’s snapshot is read whole from its own path, the compact rows decoded', async () => {
+    const snapshot: ProjectSnapshot = {
+      projectId: ITEM,
+      items: [
+        {
+          id: ID,
+          number: 1,
+          rank: 'V',
+          priority: 'high',
+          commentCount: 3,
+          parentId: null,
+          depth: 1,
+          typeId: ID,
+          title: 'Onay Aşaması',
+          state: 'open',
+          statusId: ID,
+          assigneeId: null,
+          startsOn: '2026-11-29',
+          dueOn: '2026-12-13',
+          estimateMinutes: null,
+          remainingMinutes: null,
+          completedAt: null,
+          updatedAt: '2026-11-30T09:00:00.000Z',
+          updatedBy: ID,
+          createdBy: null,
+        },
+      ],
+    };
+    const read = harness(snapshot);
+    expect(await read.api.projectSnapshot(ID, ITEM)).toEqual(snapshot);
+    expect(read.calls).toEqual([
+      { method: 'GET', url: `/api/workspaces/${ID}/projects/${ITEM}/items`, body: undefined },
+    ]);
+    const odd = await harness({ projectId: ITEM, items: [{ id: ID }] })
+      .api.projectSnapshot(ID, ITEM)
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(odd).toBe('refused');
+  });
+
+  test('a 409 keeps its status and its code, so a screen can say which limit or which gate', async () => {
+    const full = harness(
+      {
+        error: {
+          code: 'STAGE_HAS_OPEN_ITEMS',
+          message: 'open',
+          details: { open: 2, container: true },
+        },
+      },
+      409,
+    );
+    const failure = await full.api.updateWorkItem(ID, ITEM, { state: 'done' }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).code).toBe('STAGE_HAS_OPEN_ITEMS');
+    expect((failure as ApiError).status).toBe(409);
+  });
+
+  test('a blocked finish carries its blockers and whether the caller may finish it anyway (D-378)', async () => {
+    const blocker = {
+      id: ID,
+      key: 'TED-9',
+      title: 'Tedarikçi onayı',
+      projectId: null,
+      archived: false,
+    };
+    const refused = harness(
+      {
+        error: {
+          code: 'BLOCKED_BY_OPEN_ITEM',
+          message: 'blocked',
+          details: { blockers: [blocker], count: 3, mayOverride: true },
+        },
+      },
+      409,
+    );
+    const failure = await refused.api.updateWorkItem(ID, ITEM, { state: 'done' }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({
+      code: 'BLOCKED_BY_OPEN_ITEM',
+      blocked: { blockers: [blocker], count: 3, mayOverride: true },
+    });
+  });
+
+  test('a link refused for a loop names the loop, and one refused as a duplicate names the link there is', async () => {
+    const step = { id: ITEM, key: 'IZM-3', title: 'Keşif' };
+    const loop = await harness(
+      { error: { code: 'LINK_CYCLE', message: 'loop', details: { path: [step] } } },
+      409,
+    )
+      .api.createLink(ID, ITEM, { kind: 'blocks', otherId: ID })
+      .catch((error: unknown) => error);
+    expect(loop).toMatchObject({ code: 'LINK_CYCLE', cycle: [step] });
+    const link = { id: ID, kind: 'blocks', sourceId: ID, targetId: ITEM };
+    const twice = await harness(
+      { error: { code: 'LINK_EXISTS', message: 'twice', details: { link } } },
+      409,
+    )
+      .api.createLink(ID, ITEM, { kind: 'relates', otherId: ID })
+      .catch((error: unknown) => error);
+    expect(twice).toMatchObject({ code: 'LINK_EXISTS', existingLink: link });
+  });
+
+  test('an item’s links are read, made and removed at their paths', async () => {
+    const links = { itemId: ITEM, blocks: [], blockedBy: [], related: [] };
+    const read = harness(links);
+    expect(await read.api.itemLinks(ID, ITEM)).toEqual(links);
+    expect(read.calls[0]).toMatchObject({
+      method: 'GET',
+      url: `/api/workspaces/${ID}/work-items/${ITEM}/links`,
+    });
+    const link = { id: ID, kind: 'blocks' as const, sourceId: ITEM, targetId: ID };
+    const made = harness(link, 201);
+    expect(await made.api.createLink(ID, ITEM, { kind: 'blocks', otherId: ID })).toEqual(link);
+    expect(made.calls[0]).toMatchObject({
+      method: 'POST',
+      url: `/api/workspaces/${ID}/work-items/${ITEM}/links`,
+      body: { kind: 'blocks', otherId: ID },
+    });
+    const gone = harness(null, 204);
+    await gone.api.removeLink(ID, ITEM);
+    expect(gone.calls[0]).toMatchObject({
+      method: 'DELETE',
+      url: `/api/workspaces/${ID}/work-item-links/${ITEM}`,
+    });
+  });
+
+  test('an answer that is not the contract’s is refused, and a refusal of the server is an ApiError with its code', async () => {
+    const odd = await harness({ data: [{ id: 'not-an-id' }], nextCursor: null })
+      .api.workItems(ID)
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(odd).toBe('refused');
+    const refused = harness(
+      { error: { code: 'WORK_ITEM_NOT_FOUND', message: 'no', details: {} } },
+      404,
+    );
+    const failure = await refused.api.deleteWorkItem(ID, ITEM).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(ApiError);
+    expect((failure as ApiError).code).toBe('WORK_ITEM_NOT_FOUND');
+  });
+
+  test('a project, its shape, its comments and following are asked at their paths and decoded', async () => {
+    const detail = {
+      id: ID,
+      name: 'Kurulum',
+      key: 'KUR',
+      description: '',
+      leadId: null,
+      startsOn: null,
+      dueOn: null,
+      archivedAt: null,
+      templateName: 'Staged delivery',
+      createdBy: ID,
+      createdAt: '2026-09-09T08:00:00.000Z',
+      updatedAt: '2026-09-09T08:00:00.000Z',
+      types: [],
+      statuses: [],
+      itemCounts: { total: 0, open: 0, done: 0, finishedAt: null },
+    };
+    const comment = {
+      id: ITEM,
+      itemId: ITEM,
+      kind: 'comment',
+      authorId: ID,
+      body: `<@${ID}> bakar mısınız? 📐`,
+      createdAt: '2026-09-09T08:00:00.000Z',
+      editedAt: null,
+    };
+    const asked: Call[] = [];
+    const run = async (
+      answer: unknown,
+      call: (api: ReturnType<typeof createProjectsApi>) => Promise<unknown>,
+    ): Promise<unknown> => {
+      const one = harness(answer);
+      const got = await call(one.api);
+      asked.push(...one.calls);
+      return got;
+    };
+    expect(await run(detail, (api) => api.project(ID, ID))).toEqual(detail);
+    await run(detail, (api) =>
+      api.createProject(ID, { templateId: 'staged-delivery', name: 'Kurulum' }),
+    );
+    await run(detail, (api) => api.updateProject(ID, ID, { archived: true }));
+    await run(null, (api) => api.deleteProject(ID, ID));
+    await run(detail, (api) =>
+      api.putProjectTypes(ID, ID, { types: [{ name: 'Task', glyph: 'task', contains: false }] }),
+    );
+    await run(detail, (api) =>
+      api.putProjectStatuses(ID, ID, { statuses: [{ name: 'Bitti', category: 'done' }] }),
+    );
+    expect(
+      await run({ data: [comment], nextCursor: null }, (api) => api.itemComments(ID, ITEM, ITEM)),
+    ).toEqual({ data: [comment], nextCursor: null });
+    await run(comment, (api) => api.createComment(ID, ITEM, 'Merhaba'));
+    await run(comment, (api) => api.updateComment(ID, ITEM, 'Merhaba!'));
+    await run(null, (api) => api.deleteComment(ID, ITEM));
+    expect(await run({ following: true }, (api) => api.itemFollow(ID, ITEM))).toEqual({
+      following: true,
+    });
+    await run({ following: true }, (api) => api.setItemFollow(ID, ITEM, true));
+    await run({ following: false }, (api) => api.setItemFollow(ID, ITEM, false));
+    const w = `/api/workspaces/${ID}`;
+    expect(asked.map((call) => `${call.method} ${call.url} ${JSON.stringify(call.body)}`)).toEqual([
+      `GET ${w}/projects/${ID} undefined`,
+      `POST ${w}/projects {"templateId":"staged-delivery","name":"Kurulum"}`,
+      `PATCH ${w}/projects/${ID} {"archived":true}`,
+      `DELETE ${w}/projects/${ID} undefined`,
+      `PUT ${w}/projects/${ID}/types {"types":[{"name":"Task","glyph":"task","contains":false}]}`,
+      `PUT ${w}/projects/${ID}/statuses {"statuses":[{"name":"Bitti","category":"done"}]}`,
+      `GET ${w}/work-items/${ITEM}/comments?after=${ITEM} undefined`,
+      `POST ${w}/work-items/${ITEM}/comments {"body":"Merhaba"}`,
+      `PATCH ${w}/work-item-comments/${ITEM} {"body":"Merhaba!"}`,
+      `DELETE ${w}/work-item-comments/${ITEM} undefined`,
+      `GET ${w}/work-items/${ITEM}/follow undefined`,
+      `PUT ${w}/work-items/${ITEM}/follow undefined`,
+      `DELETE ${w}/work-items/${ITEM}/follow undefined`,
+    ]);
+  });
+});
+
+describe('the recorded week’s page (D-375, review round 5 F1)', () => {
+  const week = (
+    events: readonly unknown[],
+    recordedSince: unknown = '2026-11-01T00:00:00.000Z',
+  ): Record<string, unknown> => ({
+    recordedSince,
+    events,
+    projects: [
+      { id: ITEM, name: 'Kurulum', key: 'KUR', leadId: null, templateName: null, archived: false },
+    ],
+    people: [],
+    nextCursor: null,
+  });
+
+  test('a line of a kind this build does not know does not refuse the page: the reader reads each line on its own', async () => {
+    const future = {
+      id: ID,
+      projectId: ITEM,
+      occurredAt: '2026-12-01T09:00:00.000Z',
+      kind: 'future_kind',
+      fromHealth: null,
+      toHealth: null,
+      cause: null,
+      subject: null,
+      fromDate: null,
+      toDate: null,
+      actorId: null,
+    };
+    const read = harness(week([future]));
+    expect((await read.api.projectEvents(ID, '2026-12-01', 'UTC', undefined)).events).toEqual([
+      future,
+    ]);
+    expect(read.calls[0]?.url).toBe(
+      `/api/workspaces/${ID}/project-events?today=2026-12-01&zone=UTC`,
+    );
+  });
+
+  test('an envelope that breaks the contract is still refused', async () => {
+    const broken = await harness(week([], 3))
+      .api.projectEvents(ID, '2026-12-01', 'UTC', undefined)
+      .then(
+        () => 'taken',
+        () => 'refused',
+      );
+    expect(broken).toBe('refused');
+  });
+});

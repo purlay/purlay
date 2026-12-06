@@ -47,7 +47,7 @@ import {
   ACK_DEADLINE_MS,
   REPLAY_RETRY_DELAYS_MS,
 } from '@purlay/types';
-import type { Api } from '../data/api';
+import type { ShellApi } from '../data/api';
 import {
   channelAdded,
   channelUpdated,
@@ -166,7 +166,7 @@ interface Outgoing {
 }
 
 export interface EngineOptions {
-  readonly api: Api;
+  readonly api: ShellApi;
   readonly client: QueryClient;
   readonly url: string;
   readonly openSocket: OpenSocket;

@@ -17,7 +17,7 @@ a growth-stage SaaS. (`DECISIONS.md` D-1, D-24, D-43)
 | 1 | **`PRD.md`** | Who it is for, what problem it solves, what ships in which phase | Scope |
 | 2 | **[`decisions/`](decisions/README.md)** | Why every non-obvious choice was made, and what was rejected: one file per decision, indexed by category | **Everything — it wins any conflict** |
 | 3 | **`ARCHITECTURE.md`** | How the parts fit: layers, transport, protocol, isolation | Structure |
-| — | **`MODULES.md`** | How a module is declared, loaded, kept apart and removed, and the checklist for adding one (D-250, D-254, D-255; built for chat and issues, not complete: §10 ends with what is not built) | Modularity |
+| — | **`MODULES.md`** | How a module is declared, loaded, kept apart and removed, and the checklist for adding one (D-250, D-254, D-255; built for chat and projects, not complete: §10 ends with what is not built) | Modularity |
 | — | **`MODULES-HISTORY.md`** | How the modules were built, step by step, and what was measured on the way; a record, never a rule (the rule is in `MODULES.md`) | Modularity, history |
 | — | **`MODULE-GUIDE.md`** | What to run and write to add a module, publish a fact, use a port, add a worker, make a module sellable (D-294) | Practice of building a module |
 | 4 | **`SCHEMA.md`** | What is stored: tables, indexes, invariants, migration order | Data |
@@ -125,7 +125,7 @@ an admission that drift is expected.
   GitHub PR/Issue links that render as live cards.
 - **Nothing is thrown away.** Full history, tombstoned deletes, resolved threads still
   searchable.
-- **A small core and modules.** Chat and issues are modules over a core that knows neither; `MODULES` says which a
+- **A small core and modules.** Chat and projects are modules over a core that knows neither; `MODULES` says which a
   process runs, and the rows of one that is off stay. How a module is built and added: `MODULES.md` (D-250, D-255).
 
 ---

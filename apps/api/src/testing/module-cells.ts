@@ -10,6 +10,7 @@
 import { composeFor, type BundledModule, type Composition } from '../composition';
 import { CORE_CLAIMS } from '../platform/module-kit/core-claims';
 import { ModuleConfigError, moduleRegistry } from '../platform/module-kit/registry';
+import { SERVER_VERSION } from '../platform/server-version';
 
 /**
  * `carried` in the order a process starts them: partners first, then by id (the registry's). A module is added to a list where its
@@ -20,7 +21,7 @@ export const inStartOrder = (carried: readonly BundledModule[]): readonly Bundle
     carried.map((module) => module.manifest),
     CORE_CLAIMS,
   )
-    .resolve(undefined)
+    .resolve(undefined, SERVER_VERSION)
     .flatMap((manifest) => carried.filter((module) => module.manifest === manifest));
 
 /**

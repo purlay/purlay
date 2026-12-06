@@ -29,7 +29,7 @@ export interface NotificationsApi {
   /** What the workspace's modules told the caller, newest first: the Updates section (D-286). */
   readonly inbox: (
     workspaceId: string,
-    page?: Pick<InboxQuery, 'before' | 'limit' | 'unreadOnly'>,
+    page?: Pick<InboxQuery, 'before' | 'limit' | 'unreadOnly' | 'kinds'>,
     signal?: AbortSignal,
   ) => Promise<InboxPage>;
   /** Reads these updates, or every one the caller has in the workspace (D-286). */
@@ -83,6 +83,8 @@ export const createNotificationsApi = (http: Http): NotificationsApi => ({
             before: page.before,
             limit: page.limit,
             ...(page.unreadOnly === true ? { unreadOnly: 'true' } : {}),
+            // One module's kinds, as the inbox's Mentions asks for the notices that name the person (D-372).
+            ...(page.kinds === undefined ? {} : { kinds: page.kinds }),
           },
         },
         signal,

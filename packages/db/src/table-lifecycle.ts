@@ -272,6 +272,40 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   channel_group_channels: decided('deleted', 'with-parent'),
   channel_level_timers: decided('deleted', 'with-parent'),
 
-  // Issues.
-  issues: decided('anonymised', 'until-removed'),
+  // Projects: a work item stays under an erased author, anonymised; the assignment goes (D-364, was issues').
+  work_items: decided('anonymised', 'until-removed'),
+  // A project and a template stay under an erased maker, who keeps naming the anonymised account (D-256); an erased lead is
+  // taken off the project.
+  projects: decided('anonymised', 'until-removed'),
+  project_templates: decided('anonymised', 'until-removed'),
+  // A project's own types and statuses go with it, by the key that cascades.
+  project_types: decided(
+    { nobody: 'a project’s names, glyphs and order of its types' },
+    'with-parent',
+  ),
+  project_statuses: decided(
+    { nobody: 'a project’s names, categories and order of its statuses' },
+    'with-parent',
+  ),
+  // An item's comments stay under an erased author, anonymised, as a message does; they go with their item (D-366).
+  work_item_comments: decided('anonymised', 'with-parent'),
+  // A follow is a person's live wish to be told: it goes with them, and with the item.
+  work_item_followers: decided('deleted', 'with-parent'),
+  // A project's recorded week names who made a change; it stays under the anonymised account, as the trail does, and goes with
+  // its project. It holds no free text: a deleted item is named by its number alone, never a title (projects/0022, D-375).
+  project_events: decided('anonymised', 'with-parent'),
+  project_events_since: decided(
+    { nobody: 'one row: when recording began' },
+    {
+      kept: 'one row, the start of every workspace’s recorded week',
+    },
+  ),
+  // A shared view is the project's: it stays under an erased person who shared it, as a project does, and goes with its project.
+  // A personal view is a person's working state: the erasure hook and a departure delete it (D-377).
+  project_saved_views: decided('anonymised', 'until-removed'),
+  // A person's default view on a project: theirs, so it goes with them, and with the project.
+  project_view_prefs: decided('deleted', 'with-parent'),
+  // A link between two items is the work's, not its maker's: it stays under an erased maker, naming the anonymised account, and
+  // goes with either of its items (plan G2, `projects/0024`).
+  work_item_links: decided('anonymised', 'with-parent'),
 };

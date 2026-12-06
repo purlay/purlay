@@ -1,0 +1,430 @@
+/**
+ * A project's screen through the real frame over an API the test writes: the project of the screen's tests (Yeni şube açılışı —
+ * İzmir, two stages and four items), its people, and `open`, which draws it at an address and keeps what the screen sent. Shared
+ * by every test of a project's screen, so one world is written once.
+ */
+import { afterAll, beforeAll } from 'bun:test';
+import { act, fireEvent } from '@testing-library/react';
+import type {
+  BlockedByOpenItemDetails,
+  LinkedItem,
+  WorkItemLink,
+  ChangedWorkItem,
+  CreateWorkItemRequest,
+  MeResponse,
+  ProjectDetail,
+  ProjectOverview,
+  SnapshotItem,
+  UpdateProjectRequest,
+  UpdateWorkItemRequest,
+  WorkItem,
+  WorkspaceMember,
+} from '@purlay/types';
+import { compareBy, rankBetween } from '@purlay/types';
+import { Outlet } from '../../../app/outlet';
+import type { Api } from '../../../data/api';
+import { ApiError } from '../../../data/errors';
+import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../../testing/fixtures';
+import { renderApp } from '../../../testing/render';
+
+/**
+ * The List and the Board draw their rows in windows: jsdom lays nothing out, so every viewport is given a tall height while the
+ * file's tests run. The prototype is held, not looked up again at the end: the DOM's globals may be gone by then.
+ */
+export const tallViewports = (): void => {
+  let height: PropertyDescriptor | undefined;
+  let element: object | undefined;
+  beforeAll(() => {
+    element = Element.prototype;
+    height = Object.getOwnPropertyDescriptor(element, 'clientHeight');
+    Object.defineProperty(element, 'clientHeight', { configurable: true, get: () => 2000 });
+  });
+  afterAll(() => {
+    if (element !== undefined && height !== undefined)
+      Object.defineProperty(element, 'clientHeight', height);
+  });
+};
+
+export const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 10; turn += 1)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+};
+
+/** What a test needs to be there: thrown when it is not, so a missing element fails the test where it is looked for. */
+export const must = <T,>(value: T | null | undefined): T => {
+  if (value === null || value === undefined) throw new Error('expected a value');
+  return value;
+};
+
+/** Leaves the screen: its toasts taken away while they are drawn (the store outlives the screen), then the screen. */
+export const leave = async (world: {
+  readonly view: { readonly unmount: () => void };
+}): Promise<void> => {
+  await clearToasts();
+  world.view.unmount();
+};
+
+/** The Projects toasts live in one store for the whole run: each said here is taken away, so the next test starts with none. */
+export const clearToasts = async (): Promise<void> => {
+  for (const toast of document.querySelectorAll('[aria-live="polite"] > div'))
+    fireEvent.keyDown(toast, { key: 'Escape' });
+  await settle();
+};
+
+/** A block's refusal (`403 BLOCKING_LEAD_REQUIRED`, D-378): which change it refused, and whether only an owner or an admin may. */
+export const blockingLeadRefusal = (
+  act: 'reopen' | 'move' | 'delete',
+  leadless = false,
+): ApiError =>
+  new ApiError(
+    403,
+    'BLOCKING_LEAD_REQUIRED',
+    'no',
+    {},
+    undefined,
+    [],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    { act, leadless },
+  );
+
+export const id = (n: number): string =>
+  `0199155c-${(0xa000 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
+export const STAGE = id(901);
+export const TASK = id(902);
+export const TODO = id(800);
+export const DOING = id(801);
+export const DONE = id(802);
+export const PROJECT_ID = id(700);
+const AYSE = { ...aUser('ayse', IDS.alice), displayName: 'Ayşe Yılmaz' };
+
+export const PROJECT: ProjectDetail = {
+  id: PROJECT_ID,
+  name: 'Yeni şube açılışı — İzmir',
+  key: 'IZM',
+  description: '',
+  leadId: IDS.alice,
+  startsOn: '2026-11-01',
+  dueOn: '2026-12-26',
+  archivedAt: null,
+  templateName: 'Staged delivery',
+  createdBy: IDS.me,
+  createdAt: '2026-11-01T09:00:00.000Z',
+  updatedAt: '2026-11-01T09:00:00.000Z',
+  types: [
+    { id: STAGE, name: 'Stage', position: 0, glyph: 'stage', contains: true },
+    { id: TASK, name: 'Task', position: 1, glyph: 'task', contains: false },
+  ],
+  statuses: [
+    { id: TODO, name: 'To do', position: 0, category: 'open', tone: 'neutral', glyph: 'dashed' },
+    { id: DOING, name: 'In progress', position: 1, category: 'open', tone: 'blue', glyph: 'half' },
+    { id: DONE, name: 'Done', position: 2, category: 'done', tone: 'green', glyph: 'check' },
+  ],
+  itemCounts: { total: 5, open: 4, done: 1, finishedAt: null },
+};
+
+export const item = (n: number, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
+  id: id(n),
+  rank: 'V',
+  number: n,
+  priority: 'none',
+  commentCount: 0,
+  parentId: null,
+  depth: 1,
+  typeId: TASK,
+  title: `Item ${String(n)}`,
+  state: 'open',
+  statusId: TODO,
+  assigneeId: null,
+  startsOn: null,
+  dueOn: null,
+  estimateMinutes: null,
+  remainingMinutes: null,
+  completedAt: null,
+  updatedAt: WHEN,
+  updatedBy: null,
+  createdBy: IDS.me,
+  ...over,
+});
+
+// Plan › Kira sözleşmesi (done), Tadilat firması seçimi › Açılış daveti; Hazırlık › Raf montajı (late).
+/** A finish refused over open blockers (`409 BLOCKED_BY_OPEN_ITEM`, D-378): which, how many, and whether the caller may override. */
+export const blockedRefusal = (
+  blockers: BlockedByOpenItemDetails['blockers'],
+  count: number,
+  mayOverride: boolean,
+): ApiError =>
+  new ApiError(
+    409,
+    'BLOCKED_BY_OPEN_ITEM',
+    'waits',
+    {},
+    undefined,
+    [],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    { blockers, count, mayOverride },
+  );
+
+/** A link that `source` blocks `target`, numbered as items are. */
+export const blocksLink = (n: number, source: string, target: string): WorkItemLink => ({
+  id: id(600 + n),
+  kind: 'blocks',
+  sourceId: source,
+  targetId: target,
+});
+
+export const ITEMS: readonly SnapshotItem[] = [
+  item(1, { typeId: STAGE, title: 'Plan', dueOn: '2026-12-10' }),
+  item(2, { typeId: STAGE, title: 'Hazırlık', dueOn: '2026-11-20' }),
+  item(3, {
+    parentId: id(1),
+    depth: 2,
+    title: 'Kira sözleşmesi',
+    state: 'done',
+    statusId: DONE,
+    assigneeId: IDS.alice,
+    priority: 'high',
+  }),
+  item(4, {
+    parentId: id(1),
+    depth: 2,
+    title: 'Tadilat firması seçimi',
+    statusId: DOING,
+    assigneeId: IDS.me,
+    dueOn: '2026-11-25',
+    commentCount: 2,
+  }),
+  item(5, { parentId: id(4), depth: 3, title: 'Açılış daveti' }),
+  item(6, { parentId: id(2), depth: 2, title: 'Raf montajı', dueOn: '2026-11-20' }),
+];
+
+const MEMBERS: readonly WorkspaceMember[] = [
+  { user: AYSE, role: 'member', joinedAt: WHEN, profile: NO_PROFILE },
+  {
+    user: { ...aUser('dogancan', IDS.me), displayName: 'Dogancan' },
+    role: 'owner',
+    joinedAt: WHEN,
+    profile: NO_PROFILE,
+  },
+];
+
+const ROW: ProjectOverview['rows'][number] = {
+  projectId: PROJECT_ID,
+  name: PROJECT.name,
+  leadId: IDS.alice,
+  health: 'late',
+  reason: { code: 'stage_overdue', stage: 'Hazırlık', date: '2026-11-20', open: 1 },
+  stage: 'Hazırlık',
+  stageDueOn: '2026-11-20',
+  dueOn: '2026-12-26',
+  date: '2026-11-20',
+  daysOver: 10,
+  openItems: 3,
+  overdueItems: 1,
+  totalItems: 4,
+  doneItems: 1,
+  containerItems: 2,
+  finishedAt: null,
+};
+
+export interface World {
+  readonly view: Awaited<ReturnType<typeof renderApp>>;
+  readonly main: () => HTMLElement;
+  readonly here: () => string;
+  readonly created: CreateWorkItemRequest[];
+  readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
+  readonly projectChanges: UpdateProjectRequest[];
+  readonly deleted: string[];
+}
+
+export const recordOf = (row: SnapshotItem): WorkItem => ({
+  ...row,
+  body: '',
+  createdBy: IDS.me,
+  createdAt: WHEN,
+  projectId: PROJECT_ID,
+});
+
+/** The key the server gives an item placed right after `after` (`null`: first) among its siblings, as `rank.ts` makes it. */
+const rankAfterSibling = (
+  items: readonly SnapshotItem[],
+  moved: SnapshotItem,
+  after: string | null,
+): string => {
+  const siblings = items
+    .filter((each) => each.parentId === moved.parentId && each.id !== moved.id)
+    .toSorted(compareBy('manual', () => 0));
+  const at = after === null ? -1 : siblings.findIndex((each) => each.id === after);
+  return rankBetween(siblings[at]?.rank ?? null, siblings[at + 1]?.rank ?? null);
+};
+
+export const open = async ({
+  path = '',
+  project = PROJECT,
+  items = ITEMS,
+  guest = false,
+  role = 'owner',
+  over = {},
+  refuse = (): boolean => false,
+  links = [],
+  linkedItems = [],
+}: {
+  readonly path?: string;
+  readonly project?: ProjectDetail;
+  readonly items?: readonly SnapshotItem[];
+  readonly guest?: boolean;
+  readonly role?: 'owner' | 'member';
+  readonly over?: Partial<Api>;
+  /** A change the server refuses, after it is recorded in `updated`. */
+  readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean;
+  /** The snapshot's links and the items of other projects at their far ends (plan G2.4). */
+  readonly links?: readonly WorkItemLink[];
+  readonly linkedItems?: readonly LinkedItem[];
+} = {}): Promise<World> => {
+  await clearToasts();
+  const created: CreateWorkItemRequest[] = [];
+  const updated: World['updated'] = [];
+  const projectChanges: UpdateProjectRequest[] = [];
+  const deleted: string[] = [];
+  const session = aSession();
+  const me: MeResponse = {
+    ...session,
+    modules: ['chat', 'projects'],
+    memberships: session.memberships.map((membership) => ({
+      ...membership,
+      role: guest ? 'member' : role,
+      ...(guest ? { access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null } } : {}),
+    })),
+  };
+  let snapshot = items;
+  const view = await renderApp(<Outlet />, {
+    path: `/w/acme/projects/p/${PROJECT_ID}${path}`,
+    api: aSignedInApi({
+      me: () => Promise.resolve(me),
+      members: () => Promise.resolve([...MEMBERS]),
+      project: () => Promise.resolve(project),
+      projectSnapshot: () =>
+        Promise.resolve({
+          projectId: PROJECT_ID,
+          items: [...snapshot],
+          links: [...links],
+          linkedItems: [...linkedItems],
+        }),
+      // No saved view and no default unless a test says: the project opens on List.
+      projectViews: () => Promise.resolve({ views: [], defaults: { project: null, mine: null } }),
+      projectOverview: () =>
+        Promise.resolve({
+          rows: [{ ...ROW, name: project.name }],
+          noProjectCount: 0,
+          myOpenCount: 1,
+        }),
+      projects: () => Promise.resolve({ data: [], nextCursor: null }),
+      createWorkItem: (_workspace, input) => {
+        created.push(input);
+        const made = item(40 + created.length, {
+          title: input.title,
+          typeId: input.typeId ?? TASK,
+          parentId: input.parentId ?? null,
+          depth: input.parentId === undefined ? 1 : 2,
+        });
+        snapshot = [...snapshot, made];
+        return Promise.resolve(recordOf(made));
+      },
+      updateWorkItem: (_workspace, itemId, request) => {
+        updated.push({ itemId, request });
+        if (refuse(itemId, request))
+          return Promise.reject(new ApiError(400, 'VALIDATION_FAILED', 'Refused.'));
+        const was = snapshot.find((each) => each.id === itemId) ?? item(99);
+        // As the server does (`rank.ts`): a place after an item that is not under the parent it lands in is refused.
+        const lands = request.parentId === undefined ? was.parentId : request.parentId;
+        if (
+          request.after !== undefined &&
+          request.after !== null &&
+          snapshot.find((each) => each.id === request.after)?.parentId !== lands
+        )
+          return Promise.reject(
+            new ApiError(400, 'VALIDATION_FAILED', 'Choose an item under the same parent.'),
+          );
+        const status = project.statuses.find((each) => each.id === request.status);
+        const now: SnapshotItem = {
+          ...was,
+          ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
+          ...(request.assigneeId === undefined ? {} : { assigneeId: request.assigneeId }),
+          ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
+          ...(request.after === undefined
+            ? {}
+            : {
+                // Among the siblings where it lands: a move with a place names its new parent too.
+                rank: rankAfterSibling(
+                  snapshot,
+                  request.parentId === undefined ? was : { ...was, parentId: request.parentId },
+                  request.after,
+                ),
+              }),
+          // A reorder alone is no change of the item's content: its time stays, as the server keeps it (design §6.28).
+          updatedAt:
+            request.after !== undefined && Object.keys(request).length === 1
+              ? was.updatedAt
+              : '2026-12-01T09:00:00.000Z',
+        };
+        snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
+        return Promise.resolve({ ...recordOf(now), previousUpdatedBy: null } as ChangedWorkItem);
+      },
+      deleteWorkItem: (_workspace, itemId) => {
+        deleted.push(itemId);
+        snapshot = snapshot.filter((each) => each.id !== itemId);
+        return Promise.resolve();
+      },
+      updateProject: (_workspace, _project, request) => {
+        projectChanges.push(request);
+        return Promise.resolve(project);
+      },
+      deleteProject: () => Promise.resolve(),
+      workItem: (_workspace, itemId) =>
+        Promise.resolve(recordOf(snapshot.find((each) => each.id === itemId) ?? item(99))),
+      itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+      itemFollow: () => Promise.resolve({ following: false }),
+      ...over,
+    }),
+  });
+  await settle();
+  const main = (): HTMLElement => view.getByRole('main');
+  return {
+    view,
+    main,
+    here: () => view.world.history.stack.at(-1) ?? '',
+    created,
+    updated,
+    projectChanges,
+    deleted,
+  };
+};
+
+/** The List's row of an item, by its title. */
+export const rowOf = (world: World, title: string): HTMLElement => {
+  const found = [...world.main().querySelectorAll<HTMLElement>('[data-item-row]')].find((row) =>
+    row.textContent.includes(title),
+  );
+  if (found === undefined) throw new Error(`no row ${title}`);
+  return found;
+};
+
+export const stageOf = (world: World, title: string): HTMLElement => {
+  const found = [...world.main().querySelectorAll<HTMLElement>('[data-stage-row]')].find((row) =>
+    row.textContent.includes(title),
+  );
+  if (found === undefined) throw new Error(`no stage ${title}`);
+  return found;
+};

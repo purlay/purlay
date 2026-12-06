@@ -345,20 +345,20 @@ describe('the audit log', () => {
               action: 'quota.changed',
               actor: null,
               targetType: 'workspace',
-              metadata: { kind: 'issues:rows', from: '50' },
+              metadata: { kind: 'projects:items', from: '50' },
             }),
             anEntry(1, {
               action: 'quota.changed',
               actor: null,
               targetType: 'workspace',
-              metadata: { kind: 'issues:rows', to: '50' },
+              metadata: { kind: 'projects:items', to: '50' },
             }),
           ]),
         ),
     });
     expect(lines(view)).toEqual([
-      'The limit issues:rows was changed from 50 to the default',
-      'The limit issues:rows was changed from the default to 50',
+      'The limit projects:items was changed from 50 to the default',
+      'The limit projects:items was changed from the default to 50',
     ]);
   });
 
@@ -733,7 +733,113 @@ describe('the audit log', () => {
     ]);
   });
 
-  test('the issues module’s actions are said by who did them and to what, never by words, in English and in Turkish (D-254)', async () => {
+  test('the projects module’s actions are said by who did them and to what, never by words (D-364)', async () => {
+    const entries = page([
+      anEntry(5, { action: 'work_item.created', targetType: 'work_item', targetId: entryId(60) }),
+      anEntry(4, {
+        action: 'work_item.moved',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        metadata: { fromProject: '', toProject: entryId(61), fromParent: '', toParent: '' },
+      }),
+      anEntry(3, {
+        action: 'work_item.status_changed',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        metadata: { from: 'open', to: 'done' },
+      }),
+      anEntry(2, {
+        action: 'work_item.assigned',
+        targetType: 'work_item',
+        targetId: entryId(60),
+        metadata: { from: '', to: IDS.alice },
+      }),
+      anEntry(1, { action: 'work_item.deleted', targetType: 'work_item', targetId: entryId(60) }),
+    ]);
+    const view = await openPage({ audit: () => Promise.resolve(entries) });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} made an item`,
+      `${ME.displayName} moved an item`,
+      `${ME.displayName} marked an item done`,
+      `${ME.displayName} changed who an item is given to`,
+      `${ME.displayName} deleted an item`,
+    ]);
+    view.unmount();
+  });
+
+  test('a project made, archived, brought back, given a lead and deleted is said by who and what, never by its name (D-364)', async () => {
+    const project = { targetType: 'project', targetId: entryId(61) } as const;
+    const entries = page([
+      anEntry(5, { action: 'project.created', ...project }),
+      anEntry(4, {
+        action: 'project.archived',
+        ...project,
+        metadata: { from: 'false', to: 'true' },
+      }),
+      anEntry(3, {
+        action: 'project.archived',
+        ...project,
+        metadata: { from: 'true', to: 'false' },
+      }),
+      anEntry(2, {
+        action: 'project.lead_changed',
+        ...project,
+        metadata: { from: '', to: IDS.alice },
+      }),
+      anEntry(1, { action: 'project.deleted', ...project }),
+    ]);
+    const view = await openPage({ audit: () => Promise.resolve(entries) });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} made a project`,
+      `${ME.displayName} archived a project`,
+      `${ME.displayName} brought a project back from the archive`,
+      `${ME.displayName} changed a project’s lead`,
+      `${ME.displayName} deleted a project`,
+    ]);
+    view.unmount();
+  });
+
+  test('a deleted project is named with its key and what went with it; a rename, a new key and new statuses or types say from what to what (D-373)', async () => {
+    const project = { targetType: 'project', targetId: entryId(62) } as const;
+    const entries = page([
+      anEntry(5, {
+        action: 'project.renamed',
+        ...project,
+        metadata: { from: 'Launch', to: 'Lansman' },
+      }),
+      anEntry(4, {
+        action: 'project.key_changed',
+        ...project,
+        metadata: { from: 'LA', to: 'LNS' },
+      }),
+      anEntry(3, {
+        action: 'project.statuses_changed',
+        ...project,
+        metadata: { from: 'To do, Done', to: 'To do, Done, Not needed' },
+      }),
+      anEntry(2, {
+        action: 'project.types_changed',
+        ...project,
+        metadata: { from: 'Task', to: 'Task, Bug' },
+      }),
+      anEntry(1, {
+        action: 'project.deleted',
+        ...project,
+        metadata: { name: 'Lansman', key: 'LNS', items: '12', open: '3' },
+      }),
+    ]);
+    const view = await openPage({ audit: () => Promise.resolve(entries) });
+    expect(lines(view)).toEqual([
+      `${ME.displayName} renamed the project Launch to Lansman`,
+      `${ME.displayName} changed a project’s key from LA to LNS`,
+      `${ME.displayName} changed a project’s statuses from To do, Done to To do, Done, Not needed`,
+      `${ME.displayName} changed a project’s types from Task to Task, Bug`,
+      `${ME.displayName} deleted the project Lansman (LNS); items it held: 12, open: 3`,
+    ]);
+    view.unmount();
+  });
+
+  test('the issues module’s actions, history since projects absorbed it, are still said by who did them and to what, never by words, in English and in Turkish (D-254, D-364)', async () => {
     const entries = page([
       anEntry(6, { action: 'issue.created', targetType: 'issue', targetId: entryId(60) }),
       anEntry(5, {
@@ -1015,10 +1121,12 @@ describe('the audit log, narrowed and downloaded', () => {
       view.unmount();
       return names;
     };
-    const withIssues = await optionsOf(['chat', 'issues']);
-    expect(withIssues).toContain('Issue made');
-    expect(withIssues).toContain('Channel created');
+    const withProjects = await optionsOf(['chat', 'projects']);
+    expect(withProjects).toContain('Item made');
+    expect(withProjects).toContain('Issue made');
+    expect(withProjects).toContain('Channel created');
     const chatOnly = await optionsOf(['chat']);
+    expect(chatOnly).not.toContain('Item made');
     expect(chatOnly).not.toContain('Issue made');
     expect(chatOnly).toContain('Channel created');
     const none = await optionsOf([]);

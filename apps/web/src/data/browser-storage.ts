@@ -31,6 +31,10 @@ export interface ClientStorage {
 const PERSONAL_PREFIXES = [
   'purlay.person',
   'purlay.draft.',
+  // A comment begun on a work item and not sent (`features/projects/comment-drafts.ts`).
+  'purlay.comment.',
+  // A Weekly review's meeting notes and discussed marks (`features/projects/dashboard/overview-dashboard.tsx`).
+  'purlay.projects.review.',
   'purlay.lastChannel.',
   'purlay.pending.',
   'purlay.push.',

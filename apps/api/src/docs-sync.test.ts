@@ -17,7 +17,7 @@ describe('generated blocks', () => {
     const edited = (file: string): string => {
       const text = readFileSync(file, 'utf8');
       return file === 'docs/MODULES.md'
-        ? text.replace('| `issues` | 8 s |', '| `issues` | 9 s |')
+        ? text.replace('| `projects` | 8 s |', '| `projects` | 9 s |')
         : text;
     };
     expect(edited('docs/MODULES.md')).not.toBe(readFileSync('docs/MODULES.md', 'utf8'));

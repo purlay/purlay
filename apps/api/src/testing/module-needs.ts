@@ -9,7 +9,7 @@
  * - **what it imports**: any file of `features/<id>/` in its closure of relative imports (the test's own helpers
  *   included, so a fixture that builds a channel makes every suite that uses it need chat), stopping at the files that
  *   name every module by design because they are where the modules are put together (`COMPOSITION_ROOTS`);
- * - **what it declares**: a line `// @needs-modules chat, issues` in the file or in a helper it imports, for a need an import
+ * - **what it declares**: a line `// @needs-modules chat, projects` in the file or in a helper it imports, for a need an import
  *   does not show — a suite that asks a module's routes through the application, or reads its tables, imports nothing of the
  *   module. A fixture that writes a module's rows says so once and every suite that uses it needs the module.
  *
@@ -35,7 +35,7 @@ const COMPOSITION_ROOTS: readonly string[] = [
 
 const DECLARATION = /^[ \t]*(?:\/\/|\*)[ \t]*@needs-modules[ \t]+(.+?)[ \t]*$/gm;
 
-/** The modules a source declares it needs: `// @needs-modules chat, issues`. */
+/** The modules a source declares it needs: `// @needs-modules chat, projects`. */
 export const declaredNeeds = (source: string): readonly string[] =>
   [...source.matchAll(DECLARATION)].flatMap((found) =>
     (found[1] ?? '')

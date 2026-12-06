@@ -54,13 +54,24 @@ const SUBJECT_TYPE_MAX = 32;
  */
 export const UNREAD_PER_MODULE_MAX = 200;
 
+/**
+ * A text value's limit in characters, counted as code points as the modules' contracts and the tables' `char_length` count a
+ * title: TypeBox's `maxLength` counts UTF-16 units, where an emoji is two, and refused a title of 101 emoji that the module
+ * had stored.
+ */
+const PARAM_TEXT_MAX = 200;
 /** A key is a name of at most 24 characters, checked apart: TypeBox reads no pattern or length off a record's key. */
 const PARAM_KEY = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
 const Params = Type.Record(
   Type.String(),
-  Type.Union([Type.String({ maxLength: 200 }), Type.Number(), Type.Boolean(), Type.Null()]),
+  Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]),
   { maxProperties: PARAMS_MAX_ENTRIES },
 );
+
+/** At most `PARAM_TEXT_MAX` code points; a string of more than twice as many UTF-16 units is refused before it is walked. */
+const isShortText = (value: unknown): boolean =>
+  typeof value !== 'string' ||
+  (value.length <= PARAM_TEXT_MAX * 2 && Array.from(value).length <= PARAM_TEXT_MAX);
 
 /** Who declares each kind of notice a process may write: the kind, and the module whose manifest names it. */
 export type KindOwners = ReadonlyMap<string, string>;
@@ -74,7 +85,8 @@ const problemWith = (notice: ModuleNotice): string | undefined => {
   }
   if (
     !Value.Check(Params, notice.params) ||
-    !Object.keys(notice.params).every((key) => PARAM_KEY.test(key))
+    !Object.keys(notice.params).every((key) => PARAM_KEY.test(key)) ||
+    !Object.values(notice.params).every(isShortText)
   ) {
     return 'the params are not short plain values under names';
   }

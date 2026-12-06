@@ -1,0 +1,573 @@
+/**
+ * An item's comment composer: a person picked after `@` goes in where the caret was, and what is typed right after the pick
+ * follows it in order, however fast; the people offered for what was typed put a name that starts with it first, Turkish
+ * letters read as Turkish.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent, within } from '@testing-library/react';
+import {
+  WORK_ITEM_COMMENT_MAX,
+  type WorkItemComment,
+  type WorkItemCommentPage,
+  type WorkspaceMember,
+} from '@purlay/types';
+import type { Api } from '../../data/api';
+import { createActions } from '../../data/actions';
+import type { ClientStorage } from '../../data/browser-storage';
+import { ApiError } from '../../data/errors';
+import { installDom } from '../../testing/dom';
+import { anApi } from '../../testing/fake-api';
+import { memoryStorage } from '../../testing/fakes';
+import { IDS, NO_PROFILE, WHEN, aSignedInApi, aUser } from '../../testing/fixtures';
+import { renderApp } from '../../testing/render';
+import { person } from '../../testing/user';
+import { SessionGate } from '../session/session';
+import { WorkspaceScopeProvider } from '../shell/workspace';
+import { forgetUnsavedCommentDrafts } from './comment-drafts';
+import ItemComments, { rankedMembers } from './item-comments';
+import { WorkToaster } from './parts/work-toast';
+
+installDom();
+
+/**
+ * The browser's storage, one for each test and the same across its draws: a draw after an unmount is the page drawn again,
+ * as after a reload. A comment being written is kept there, so one test's words are not the next one's.
+ */
+let storage: ReturnType<typeof memoryStorage> = memoryStorage();
+afterEach(() => {
+  storage = memoryStorage();
+  forgetUnsavedCommentDrafts();
+});
+
+/** The Projects toasts live in one store for the whole run: each said here is taken away, so the next file starts with none. */
+const clearToasts = async (): Promise<void> => {
+  for (const toast of document.querySelectorAll('[aria-live="polite"] > div'))
+    fireEvent.keyDown(toast, { key: 'Escape' });
+  await settle();
+};
+
+const ITEM = '0199155c-9001-7b7f-8c11-2a4d3f9e1b70';
+const CAGLA = aUser('cagla', '00000000-0000-4000-8000-0000000000f1');
+const DOGANCAN = aUser('dogancan', IDS.me);
+const member = (user: typeof CAGLA, displayName: string): WorkspaceMember => ({
+  user: { ...user, displayName },
+  role: 'member',
+  joinedAt: WHEN,
+  profile: NO_PROFILE,
+});
+const MEMBERS: readonly WorkspaceMember[] = [
+  member(DOGANCAN, 'Doğancan Yılmaz'),
+  member(CAGLA, 'Çağla Demir'),
+];
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 5; turn += 1)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+};
+
+/** Lets every frame the page asked for run, as a pause after typing would. */
+const frames = async (): Promise<void> => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+};
+
+describe('the comment composer', () => {
+  test('what is typed right after picking a person lands after the name, in order, its first space not doubled', async () => {
+    const sent: string[] = [];
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+          <ItemComments
+            itemId={ITEM}
+            members={MEMBERS}
+            people={MEMBERS.map((each) => each.user)}
+            created={null}
+            archived={false}
+          />
+          <WorkToaster />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          itemComments: () => Promise.resolve({ data: [], nextCursor: null }),
+          createComment: (_workspace, _item, body) => {
+            sent.push(body);
+            return Promise.reject(new Error('stop here'));
+          },
+        }),
+      },
+    );
+    await settle();
+    // Typed without a pause: no frame runs between the keys.
+    const fast = person();
+    const field = view.getByRole('combobox', { name: 'Comment' });
+    await fast.type(field, 'Merhaba @ça');
+    await fast.keyboard('{Enter} ş');
+    // The frame the pick asked for comes only now, after the first keys typed past it.
+    await frames();
+    await fast.keyboard('una bakar mısınız?');
+    expect((field as HTMLTextAreaElement).value).toBe('Merhaba @Çağla Demir şuna bakar mısınız?');
+    await fast.keyboard('{Enter}');
+    await settle();
+    expect(sent).toEqual([`Merhaba <@${CAGLA.id}> şuna bakar mısınız?`]);
+    await clearToasts();
+  });
+});
+
+describe('the people offered after @', () => {
+  test('a name that starts with what was typed comes first, Turkish letters as Turkish', () => {
+    expect(rankedMembers(MEMBERS, 'ça').map((each) => each.user.displayName)).toEqual([
+      'Çağla Demir',
+      'Doğancan Yılmaz',
+    ]);
+  });
+
+  test('a surname or a username that starts with it comes before a name that only holds it', () => {
+    const many = [
+      member(aUser('zeynep', IDS.alice), 'Zeynep Kaçar'),
+      member(aUser('dem', IDS.bob), 'Ali Veli'),
+      ...MEMBERS,
+    ];
+    expect(rankedMembers(many, 'dem').map((each) => each.user.displayName)).toEqual([
+      'Ali Veli',
+      'Çağla Demir',
+    ]);
+    expect(rankedMembers(many, 'ka').map((each) => each.user.displayName)).toEqual([
+      'Zeynep Kaçar',
+    ]);
+  });
+
+  test('folded letters still match: "cag" finds Çağla, "I" finds a dotted ı', () => {
+    expect(rankedMembers(MEMBERS, 'cag').map((each) => each.user.displayName)).toEqual([
+      'Çağla Demir',
+    ]);
+    expect(rankedMembers(MEMBERS, 'yil').map((each) => each.user.displayName)).toEqual([
+      'Doğancan Yılmaz',
+    ]);
+  });
+
+  test('nothing typed yet offers everyone in their order, no more than six', () => {
+    const seven = Array.from({ length: 7 }, (_, at) =>
+      member(
+        aUser(`p${String(at)}`, `00000000-0000-4000-8000-00000000010${String(at)}`),
+        `P ${String(at)}`,
+      ),
+    );
+    expect(rankedMembers(seven, '')).toHaveLength(6);
+    expect(rankedMembers(seven, '')[0]?.user.displayName).toBe('P 0');
+  });
+});
+
+const commentId = (n: number): string =>
+  `0199155c-${(0x9500 + n).toString(16)}-7b7f-8c11-2a4d3f9e1b70`;
+const aComment = (n: number, over: Partial<WorkItemComment> = {}): WorkItemComment => ({
+  id: commentId(n),
+  itemId: ITEM,
+  kind: 'comment',
+  authorId: CAGLA.id,
+  body: `Yorum ${String(n)}`,
+  createdAt: '2026-11-30T10:00:00.000Z',
+  editedAt: null,
+  ...over,
+});
+
+/** The comments of an item, with the endpoints a test answers; any it does not refuses by name. */
+const drawComments = async (
+  over: Partial<Api> = {},
+  created: { readonly by: string | null; readonly at: string } | null = null,
+  archived = false,
+  kept: ClientStorage | null = storage,
+): Promise<Awaited<ReturnType<typeof renderApp>>> => {
+  const view = await renderApp(
+    <SessionGate>
+      <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+        <ItemComments
+          itemId={ITEM}
+          members={MEMBERS}
+          people={MEMBERS.map((each) => each.user)}
+          created={created}
+          archived={archived}
+        />
+        <WorkToaster />
+      </WorkspaceScopeProvider>
+    </SessionGate>,
+    { api: aSignedInApi(over), storage: kept },
+  );
+  await settle();
+  return view;
+};
+
+const page = (data: WorkItemComment[], nextCursor: string | null = null): WorkItemCommentPage => ({
+  data,
+  nextCursor,
+});
+
+describe('the comments', () => {
+  test('are listed oldest first after the making, mentions as names, links as links, a former member said as one', async () => {
+    const view = await drawComments(
+      {
+        itemComments: () =>
+          Promise.resolve(
+            page([
+              aComment(1, {
+                body: `<@${DOGANCAN.id}> bak: https://example.test/teklif.pdf.`,
+                editedAt: '2026-11-30T11:00:00.000Z',
+              }),
+              aComment(2, {
+                authorId: '00000000-0000-4000-8000-0000000000f9',
+                body: 'Eski <@00000000-0000-4000-8000-0000000000f9>',
+              }),
+              aComment(3, { authorId: null, body: 'Silinmiş hesap' }),
+            ]),
+          ),
+      },
+      { by: DOGANCAN.id, at: '2026-11-19T09:00:00.000Z' },
+    );
+    const list = within(view.getByRole('list', { name: 'Comments' }));
+    const rows = list.getAllByRole('listitem');
+    expect(rows[0]?.textContent).toBe('Doğancan Yılmaz created this item · Nov 19');
+    expect(list.getByText('@Doğancan Yılmaz')).toBeDefined();
+    expect(
+      list.getByRole('link', { name: 'https://example.test/teklif.pdf' }).getAttribute('href'),
+    ).toBe('https://example.test/teklif.pdf');
+    expect(list.getByText('edited')).toBeDefined();
+    expect(list.getAllByText('a former member')).toHaveLength(1);
+    expect(list.getByText('@a former member')).toBeDefined();
+    expect(list.getByText('A deleted account')).toBeDefined();
+  });
+
+  test('a page at a time: Show more reads the next', async () => {
+    const view = await drawComments({
+      itemComments: (_workspace, _item, after) =>
+        Promise.resolve(
+          after === undefined
+            ? page([aComment(1)], commentId(1))
+            : page([aComment(2, { body: 'İkinci sayfa' })]),
+        ),
+    });
+    await person().click(view.getByRole('button', { name: 'Show more comments' }));
+    await settle();
+    expect(view.getByText('İkinci sayfa')).toBeDefined();
+    expect(view.queryByRole('button', { name: 'Show more comments' })).toBeNull();
+  });
+
+  test('that could not be read are said so, and Retry reads them again', async () => {
+    let calls = 0;
+    const view = await drawComments({
+      itemComments: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+          : Promise.resolve(page([aComment(1, { body: 'Geldi' })]));
+      },
+    });
+    expect(view.getByRole('alert').textContent).toMatch(/^The comments could not be loaded\./);
+    await person().click(view.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(view.getByText('Geldi')).toBeDefined();
+  });
+
+  test('the person’s own comment is edited in place, its mentions kept; Escape leaves it as it was', async () => {
+    const saved: string[] = [];
+    const view = await drawComments({
+      itemComments: () =>
+        Promise.resolve(page([aComment(1, { authorId: DOGANCAN.id, body: `<@${CAGLA.id}> bak` })])),
+      updateComment: (_workspace, _comment, body) => {
+        saved.push(body);
+        return Promise.resolve(aComment(1, { authorId: DOGANCAN.id, body }));
+      },
+    });
+    await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+      name: 'Edit your comment',
+    });
+    expect(field.value).toBe('@Çağla Demir bak');
+    await person().click(field);
+    await person().keyboard('{Escape}');
+    expect(view.queryByRole('combobox', { name: 'Edit your comment' })).toBeNull();
+    await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
+    await person().type(view.getByRole('combobox', { name: 'Edit your comment' }), ' lütfen');
+    await person().click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(saved).toEqual([`<@${CAGLA.id}> bak lütfen`]);
+  });
+
+  test('a comment is deleted after asking; a failed delete or edit is said', async () => {
+    const deleted: string[] = [];
+    const view = await drawComments({
+      itemComments: () => Promise.resolve(page([aComment(1, { authorId: DOGANCAN.id })])),
+      deleteComment: (_workspace, comment) => {
+        deleted.push(comment);
+        return Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
+      },
+      updateComment: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    });
+    await person().click(view.getByRole('button', { name: /^Delete the comment of/ }));
+    const ask = within(view.getByRole('dialog', { name: 'Delete this comment?' }));
+    await person().click(ask.getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(deleted).toEqual([commentId(1)]);
+    expect(view.getByText(/^The comment was not deleted\./)).toBeDefined();
+    await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
+    await person().type(view.getByRole('combobox', { name: 'Edit your comment' }), '!');
+    await person().click(view.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(view.getByText(/^The comment was not saved\./)).toBeDefined();
+    await clearToasts();
+  });
+
+  test('a refusal of the person’s right says so, never that the comment is gone', async () => {
+    const view = await drawComments({
+      itemComments: () => Promise.resolve(page([aComment(1, { authorId: DOGANCAN.id })])),
+      deleteComment: () => Promise.reject(new ApiError(403, 'FORBIDDEN', 'no')),
+    });
+    await person().click(view.getByRole('button', { name: /^Delete the comment of/ }));
+    const ask = within(view.getByRole('dialog', { name: 'Delete this comment?' }));
+    await person().click(ask.getByRole('button', { name: 'Delete' }));
+    await settle();
+    expect(view.getByText(/You don’t have permission to do this here\./)).toBeDefined();
+    expect(view.queryByText(/no longer available/)).toBeNull();
+    await clearToasts();
+  });
+
+  test('in an archived project they are read, and none is written, changed or deleted', async () => {
+    const view = await drawComments(
+      { itemComments: () => Promise.resolve(page([aComment(1, { authorId: DOGANCAN.id })])) },
+      null,
+      true,
+    );
+    expect(view.getAllByRole('listitem').length).toBeGreaterThan(0);
+    expect(view.queryByRole('button', { name: /^Delete the comment of/ })).toBeNull();
+    expect(view.queryByRole('button', { name: /^Edit the comment of/ })).toBeNull();
+    expect(view.queryByRole('combobox', { name: /comment/i })).toBeNull();
+  });
+});
+
+describe('writing a comment', () => {
+  const draw = (): Promise<Awaited<ReturnType<typeof renderApp>>> =>
+    drawComments({ itemComments: () => Promise.resolve(page([])) });
+
+  test('the arrows walk the people offered, Tab picks one, and they are kept as chips while named', async () => {
+    const view = await draw();
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+      name: 'Comment',
+    });
+    await person().type(field, '@');
+    const options = (): string[] =>
+      view.getAllByRole('option').map((each) => each.getAttribute('aria-selected') ?? '');
+    expect(options()).toEqual(['true', 'false']);
+    await person().keyboard('{ArrowDown}');
+    expect(options()).toEqual(['false', 'true']);
+    await person().keyboard('{ArrowUp}{ArrowUp}');
+    expect(options()).toEqual(['false', 'true']);
+    await person().keyboard('{Tab}');
+    expect(field.value).toBe('@Çağla Demir ');
+    expect(
+      within(view.getByRole('list', { name: 'People to mention' })).getByText('@Çağla Demir'),
+    ).toBeDefined();
+  });
+
+  test('Escape closes the people offered and keeps the words; a click picks one', async () => {
+    const view = await draw();
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+      name: 'Comment',
+    });
+    await person().type(field, 'Selam @do');
+    await person().keyboard('{Escape}');
+    expect(view.queryByRole('listbox')).toBeNull();
+    expect(field.value).toBe('Selam @do');
+    await person().type(field, 'ğ');
+    fireEvent.mouseDown(view.getByRole('option', { name: /Doğancan Yılmaz/ }));
+    await settle();
+    expect(field.value).toBe('Selam @Doğancan Yılmaz ');
+  });
+
+  test('Mention writes an @ where the caret is, a space before it after a word', async () => {
+    const view = await draw();
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+      name: 'Comment',
+    });
+    await person().type(field, 'Selam');
+    await person().click(view.getByRole('button', { name: 'Mention' }));
+    await settle();
+    expect(field.value).toBe('Selam @');
+    expect(view.getByRole('listbox', { name: 'People to mention' })).toBeDefined();
+  });
+
+  test('a comment of only spaces, or too long, is said as it is typed and cannot be sent', async () => {
+    const sent: string[] = [];
+    // A comment already at the longest, edited: the way a long text reaches the field in a DOM where a paste does not
+    // reach React's onChange.
+    const view = await drawComments({
+      itemComments: () =>
+        Promise.resolve(
+          page([aComment(1, { authorId: DOGANCAN.id, body: 'a'.repeat(WORK_ITEM_COMMENT_MAX) })]),
+        ),
+      createComment: (_workspace, _item, body) => {
+        sent.push(body);
+        return Promise.reject(new Error('not sent'));
+      },
+      updateComment: (_workspace, _comment, body) => {
+        sent.push(body);
+        return Promise.reject(new Error('not sent'));
+      },
+    });
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+      name: 'Comment',
+    });
+    await person().type(field, '   ');
+    expect(view.getByRole('alert').textContent).toBe(
+      'This comment is only spaces. Write something people can see.',
+    );
+    await person().keyboard('{Enter}');
+    await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
+    const editing = view.getByRole('combobox', { name: 'Edit your comment' });
+    await person().type(editing, 'b');
+    const said = editing.getAttribute('aria-describedby')?.split(' ').at(-1) ?? '';
+    expect(document.getElementById(said)?.textContent).toBe(
+      `A comment is at most ${WORK_ITEM_COMMENT_MAX.toLocaleString('en')} characters; this one has ${(WORK_ITEM_COMMENT_MAX + 1).toLocaleString('en')}.`,
+    );
+    await person().keyboard('{Enter}');
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('a comment being written (r2 M2)', () => {
+  test('is kept, its mentions too, when the comments go and come back, and is sent as written; once sent it is gone', async () => {
+    const sent: string[] = [];
+    const api: Partial<Api> = {
+      itemComments: () => Promise.resolve(page([])),
+      createComment: (_workspace, _item, body) => {
+        sent.push(body);
+        return Promise.resolve(aComment(1, { body }));
+      },
+    };
+    const first = await drawComments(api);
+    await person().type(
+      first.getByRole('combobox', { name: 'Comment' }),
+      'Işıl, listeyi cuma öğlene kadar paylaşır mısın? @ça',
+    );
+    await person().keyboard('{Tab}');
+    first.unmount();
+
+    const again = await drawComments(api);
+    const field = again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement;
+    expect(field.value).toBe('Işıl, listeyi cuma öğlene kadar paylaşır mısın? @Çağla Demir ');
+    expect(
+      within(again.getByRole('list', { name: 'People to mention' })).getByText('@Çağla Demir'),
+    ).toBeDefined();
+    await person().type(field, '{Enter}');
+    await settle();
+    expect(sent).toEqual([`Işıl, listeyi cuma öğlene kadar paylaşır mısın? <@${CAGLA.id}>`]);
+    again.unmount();
+
+    const after = await drawComments(api);
+    expect((after.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+      '',
+    );
+    after.unmount();
+  });
+
+  test('a reload keeps it, mentions and Turkish letters too; signing out forgets it', async () => {
+    const api: Partial<Api> = { itemComments: () => Promise.resolve(page([])) };
+    const first = await drawComments(api);
+    await person().type(
+      first.getByRole('combobox', { name: 'Comment' }),
+      'Çarşamba ğüşıöç notu @ça',
+    );
+    await person().keyboard('{Tab}');
+    first.unmount();
+    // A reload: the page's memory is gone, the browser's storage is not.
+    forgetUnsavedCommentDrafts();
+
+    const reloaded = await drawComments(api);
+    expect((reloaded.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+      'Çarşamba ğüşıöç notu @Çağla Demir ',
+    );
+    expect(
+      within(reloaded.getByRole('list', { name: 'People to mention' })).getByText('@Çağla Demir'),
+    ).toBeDefined();
+    await createActions(
+      anApi({ signOut: () => Promise.resolve() }),
+      reloaded.world.client,
+      storage,
+    ).signOut();
+    reloaded.unmount();
+    expect(Object.keys(storage.data).filter((key) => key.startsWith('purlay.comment.'))).toEqual(
+      [],
+    );
+
+    const next = await drawComments(api);
+    expect((next.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
+    next.unmount();
+  });
+
+  test('once sent, it is gone from the browser too', async () => {
+    const api: Partial<Api> = {
+      itemComments: () => Promise.resolve(page([])),
+      createComment: (_workspace, _item, body) => Promise.resolve(aComment(1, { body })),
+    };
+    const view = await drawComments(api);
+    await person().type(view.getByRole('combobox', { name: 'Comment' }), 'Tamam');
+    expect(Object.keys(storage.data).some((key) => key.startsWith('purlay.comment.'))).toBe(true);
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(Object.keys(storage.data).some((key) => key.startsWith('purlay.comment.'))).toBe(false);
+    view.unmount();
+  });
+
+  test('with no storage, or storage that refuses, it is still kept for the page’s life', async () => {
+    const api: Partial<Api> = { itemComments: () => Promise.resolve(page([])) };
+    const refusing: ClientStorage = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+      key: () => null,
+      length: 0,
+    };
+    for (const kept of [null, refusing]) {
+      const first = await drawComments(api, null, false, kept);
+      await person().type(first.getByRole('combobox', { name: 'Comment' }), 'Yarın ara');
+      first.unmount();
+      const again = await drawComments(api, null, false, kept);
+      expect((again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+        'Yarın ara',
+      );
+      again.unmount();
+      forgetUnsavedCommentDrafts();
+    }
+  });
+
+  test('what the browser holds that is not a draft is no draft', async () => {
+    storage.setItem(`purlay.comment.${IDS.me}.${ITEM}`, '{"text":3}');
+    const view = await drawComments({ itemComments: () => Promise.resolve(page([])) });
+    expect((view.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
+    view.unmount();
+  });
+
+  test('a send that fails keeps it for the next time', async () => {
+    const api: Partial<Api> = {
+      itemComments: () => Promise.resolve(page([])),
+      createComment: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
+    };
+    const first = await drawComments(api);
+    await person().type(first.getByRole('combobox', { name: 'Comment' }), 'Çok önemli{Enter}');
+    await settle();
+    await clearToasts();
+    first.unmount();
+    const again = await drawComments(api);
+    expect((again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+      'Çok önemli',
+    );
+    again.unmount();
+  });
+});

@@ -1,0 +1,481 @@
+/** An item's row of the List (`tree-view.tsx`): its cells, its quick actions, drawn again only when its own state changes. */
+import { memo } from 'react';
+import type { ProjectStatus, SnapshotItem } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
+import { movementClass } from '../../../ui/motion';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { daysFrom, shortDay } from '../health-words';
+import { useSnapshotRow } from '../project-store';
+import { PriorityMark, StatusGlyph, hueOfTone, pillLook } from '../parts/pill';
+import { WorkIconButton } from '../parts/work-button';
+import { WorkGlyph } from '../parts/work-glyph';
+import { ITEM_MENU_TRIGGER, ItemMenu } from '../parts/item-menu';
+import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../parts/blocked-chip';
+import type { ListDrag } from './manual-order';
+import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
+import { Assignee, StatusMenu } from './row-parts';
+import type { Line } from './tree-lines';
+
+/** The columns' widths, as the design narrows them at 1360 and drops Priority at 1180. */
+export const COL = {
+  check: 'w-9 shrink-0',
+  status: 'w-list-status shrink-0 max-desk:w-list-status-narrow',
+  who: 'w-list-who shrink-0 max-desk:w-list-who-narrow',
+  due: 'w-list-due shrink-0 max-desk:w-list-due-narrow max-laptop:w-list-due-laptop',
+  prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow max-laptop:hidden',
+} as const;
+const cellClasses = 'flex h-full min-w-0 items-center px-2';
+const phoneOff = 'max-phone:hidden';
+
+/** What every row of the List shares, stable across scrolls so a row redraws only when its own item or state changes. */
+export interface RowContext {
+  /** The work as every row reads it alike: its shape, people, day and rights. */
+  readonly work: ProjectWork;
+  readonly actions: WorkActions;
+  readonly grouping: WorkView['grouping'];
+  /**
+   * The workspace the rows' snapshot is held under. Given here, not read from the workspace's context, whose value is made anew
+   * on every navigation and would draw every row again with it.
+   */
+  readonly workspaceId: string;
+  readonly reduced: boolean;
+  readonly me: string;
+  readonly inner: { readonly current: Map<string, HTMLElement> };
+  /** Chooses a row; with `range` (Shift held), every row from the last one chosen to it. */
+  readonly choose: (id: string, range?: boolean) => void;
+  readonly open: (line: Line & { kind: 'item' | 'stage' }, to: boolean) => void;
+  readonly measure: () => void;
+  readonly copyLink: (item: SnapshotItem) => void;
+  readonly keyOf: (item: SnapshotItem) => string;
+  readonly askDelete: (id: string) => void;
+  /** Moves an item under a place, said as every move is (`item-moves.ts`). */
+  readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
+  /** Sets an item's status, said with its Undo (`status-moves.ts`). */
+  readonly moveStatus: (item: SnapshotItem, to: ProjectStatus) => void;
+  /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
+  readonly itemsNow: () => readonly SnapshotItem[];
+  /** Whether the List shows the manual order a step changes (`listDrag`). */
+  readonly order: ListDrag;
+}
+
+export const NO_ITEMS: readonly SnapshotItem[] = [];
+
+interface RowBodyProps {
+  readonly line: Line & { kind: 'item' };
+  /** The items directly under it, as the tree holds them: the same list until one of them changes. */
+  readonly under: readonly SnapshotItem[];
+  readonly noted: Note | undefined;
+  readonly movingBack: boolean;
+  readonly opened: boolean;
+  readonly isChosen: boolean;
+  readonly anySelected: boolean;
+  readonly stop: 0 | -1;
+  /** How many open items block it (0: not blocked), and the first of them as a line names it (plan G2.6). */
+  readonly blockedCount: number;
+  readonly firstBlocker: string;
+  /** How many open items it holds back. */
+  readonly blocksCount: number;
+  readonly ctx: RowContext;
+}
+
+/** The same row, whatever new line object a change of another item made for it. */
+const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
+  a.line.item === b.line.item &&
+  a.line.level === b.line.level &&
+  a.line.depth === b.line.depth &&
+  a.line.last === b.line.last &&
+  a.line.hasChildren === b.line.hasChildren &&
+  a.line.expanded === b.line.expanded &&
+  a.line.overdueBelow === b.line.overdueBelow &&
+  a.under === b.under &&
+  a.noted === b.noted &&
+  a.movingBack === b.movingBack &&
+  a.opened === b.opened &&
+  a.isChosen === b.isChosen &&
+  a.anySelected === b.anySelected &&
+  a.stop === b.stop &&
+  a.blockedCount === b.blockedCount &&
+  a.firstBlocker === b.firstBlocker &&
+  a.blocksCount === b.blocksCount &&
+  a.ctx === b.ctx;
+
+/**
+ * A box that chooses rows — a row's, and the List head's that chooses every row shown — one look: 16 square, its press 26 over
+ * the row's own padding (polish v5.2: no target under 24), the accent filled once anything it stands for is chosen.
+ */
+export const chooseBoxClasses = (filled: boolean): string =>
+  cn(
+    'relative inline-grid size-check place-items-center rounded-check border-check text-on-accent transition duration-feedback ease-standard after:absolute after:-inset-1-25 focus-visible:opacity-100',
+    filled ? 'border-accent bg-accent' : 'border-check-edge bg-table-surface',
+  );
+
+/**
+ * A row's cells (memoised): drawn again when its own item, line, note, choice or opening changes, or what every row shares,
+ * never because the list scrolled or another item changed (D-366 performance gate: a status change at 5 000 items).
+ */
+export const RowBody = memo(function RowBody({
+  line,
+  under: children,
+  noted,
+  movingBack,
+  opened,
+  isChosen,
+  anySelected,
+  stop,
+  blockedCount,
+  firstBlocker,
+  blocksCount,
+  ctx,
+}: RowBodyProps): React.JSX.Element {
+  const { t, locale, format } = useI18n();
+  const { work, actions, reduced, inner, choose, open, measure, keyOf } = ctx;
+  // The row's own item as the held snapshot has it now: a change of it is drawn here in the change's own task (D-369).
+  const item = useSnapshotRow(ctx.workspaceId, work.project.id, line.item);
+  const due = item.dueOn;
+  const overdue = item.state === 'open' && due !== null && due < work.today;
+  const done = item.state === 'done';
+  const key = keyOf(item);
+  const childrenDone = children.filter((child) => child.state === 'done').length;
+  return (
+    <div
+      ref={(element) => {
+        if (element === null) inner.current.delete(item.id);
+        else inner.current.set(item.id, element);
+      }}
+      onAnimationEnd={() => {
+        if (movingBack) actions.movedBack(item.id);
+      }}
+      className={cn(
+        // Its tint layer, under its words: a new row's highlight plays on it (`tree-view.tsx`, addendum Q8).
+        'relative isolate flex h-full items-center border-b-hairline border-table-divider text-row transition-colors duration-hover ease-standard after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-table-selected after:opacity-0 max-phone:items-start max-phone:py-2-5',
+        opened
+          ? 'bg-table-selected shadow-open-row hover:bg-table-selected-hover'
+          : isChosen
+            ? 'bg-table-selected hover:bg-table-selected-hover'
+            : 'hover:bg-table-hover',
+        movingBack && movementClass('move-back', reduced),
+      )}
+    >
+      <div role="gridcell" className={cn(COL.check, 'flex h-full items-center px-2', phoneOff)}>
+        {/* The open row is its fill and accent bar alone (design): no checkbox, no quick actions over it. */}
+        {!work.rights.edit || (opened && !isChosen && !anySelected) ? null : (
+          <button
+            type="button"
+            role="checkbox"
+            tabIndex={-1}
+            aria-checked={isChosen}
+            aria-label={t('projects.list.select', { title: item.title })}
+            onClick={(event) => {
+              event.stopPropagation();
+              choose(item.id, event.shiftKey);
+            }}
+            className={cn(
+              chooseBoxClasses(isChosen),
+              isChosen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+              anySelected && 'opacity-100',
+            )}
+          >
+            {isChosen && <WorkGlyph name="check" size="xs" />}
+          </button>
+        )}
+      </div>
+      <div
+        role="gridcell"
+        className="relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2"
+        style={{
+          paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
+        }}
+      >
+        {Array.from({ length: line.depth - 1 }, (_, at) => (
+          <span
+            key={at}
+            aria-hidden="true"
+            className={cn(
+              'absolute top-0 w-hair bg-table-divider',
+              line.last && at === line.depth - 2 ? 'bottom-1/2' : 'bottom-0',
+            )}
+            style={{ left: `calc(var(--space-6) * ${String(at)} + var(--space-3-25))` }}
+          />
+        ))}
+        {line.depth > 1 && (
+          <span
+            aria-hidden="true"
+            className="absolute top-1/2 h-hair w-2-5 bg-table-divider"
+            style={{
+              left: `calc(var(--space-6) * ${String(line.depth - 2)} + var(--space-3-5))`,
+            }}
+          />
+        )}
+        {line.hasChildren ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-expanded={line.expanded}
+            aria-label={t(line.expanded ? 'projects.work.collapse' : 'projects.work.expand', {
+              title: item.title,
+            })}
+            onClick={(event) => {
+              event.stopPropagation();
+              open(line, !line.expanded);
+            }}
+            className="relative inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard after:absolute after:-inset-1 hover:bg-tint-hover hover:text-ink max-phone:after:-inset-y-3 max-phone:after:-right-5 max-phone:after:-left-1"
+          >
+            <WorkGlyph
+              name="chevron"
+              size="sm"
+              turned={!line.expanded}
+              className="transition-transform duration-opening ease-standard"
+            />
+          </button>
+        ) : (
+          <span aria-hidden="true" className="w-5 shrink-0" />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0-5">
+          <span className="flex min-w-0 items-center gap-2 max-phone:flex-wrap">
+            <WorkGlyph
+              name="task"
+              size={line.depth === 1 ? 'md' : 'sm'}
+              className="text-ink-tertiary"
+            />
+            {key === '' ? null : (
+              <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                {key}
+              </span>
+            )}
+            <span
+              className={cn(
+                // On a phone a title wraps; in a windowed List, whose rows are one height, at two lines at most (G0c UX-H2).
+                'min-w-0 truncate max-phone:flex-1 max-phone:basis-0 max-phone:whitespace-normal max-phone:[[data-windowed]_&]:line-clamp-2',
+                done ? 'text-ink-tertiary' : 'text-ink',
+              )}
+              title={item.title}
+            >
+              {item.title}
+            </span>
+            {blockedCount > 0 ? (
+              <BlockedChip itemId={item.id} count={blockedCount} className={phoneOff} />
+            ) : null}
+            {/* With the panel open the title keeps its room: Blocks is the quieter fact, and goes first. */}
+            {blocksCount > 0 && !opened ? (
+              <BlocksChip count={blocksCount} className={phoneOff} />
+            ) : null}
+            {blockedCount > 0 ? (
+              <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+            ) : null}
+            {blocksCount > 0 ? (
+              <VisuallyHidden>{blocksSentence(t, blocksCount)}</VisuallyHidden>
+            ) : null}
+            {children.length > 0 && (
+              <span
+                title={t('projects.list.subDone')}
+                className="inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums"
+              >
+                <WorkGlyph name="sub" size="xs" />
+                {`${format.number(childrenDone)}/${format.number(children.length)}`}
+              </span>
+            )}
+            {item.commentCount > 0 && (
+              <span
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1 text-fine-loose text-ink-tertiary tabular-nums',
+                  phoneOff,
+                )}
+              >
+                <WorkGlyph name="comment" size="xs" />
+                <span aria-hidden="true">{format.number(item.commentCount)}</span>
+                <VisuallyHidden>
+                  {t('projects.list.comments', { count: item.commentCount })}
+                </VisuallyHidden>
+              </span>
+            )}
+            {noted !== undefined && !noted.refused ? (
+              <span
+                className="min-w-0 truncate text-fine-loose text-pill-amber-ink"
+                title={noted.words}
+              >
+                {noted.words}
+              </span>
+            ) : noted?.refused === true && noted.blocked === undefined ? (
+              <span
+                className="min-w-0 truncate text-fine-loose text-pill-red-ink"
+                title={noted.words}
+              >
+                {noted.words}
+              </span>
+            ) : (
+              !line.expanded &&
+              line.overdueBelow > 0 && (
+                // On a phone it is said on the line under the title, beside the date (G0c UX-H2): beside the title it took a
+                // line of its own, and a windowed row has room for two.
+                <span className={cn(pillLook('red', 'sm'), 'shrink-0', phoneOff)}>
+                  {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+                </span>
+              )
+            )}
+          </span>
+          <span className="hidden items-center gap-2-5 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+            {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
+            {blocksCount > 0 ? <BlocksChip count={blocksCount} /> : null}
+            {noted === undefined && !line.expanded && line.overdueBelow > 0 ? (
+              <span className={cn(pillLook('red', 'sm'), 'shrink-0')}>
+                {t('projects.work.overdueBelow', { count: line.overdueBelow })}
+              </span>
+            ) : null}
+            {due === null ? null : (
+              <span className={overdue ? 'font-medium text-pill-red-ink' : ''}>
+                {overdue
+                  ? t('projects.work.dueLate', { date: shortDay(locale, due) })
+                  : shortDay(locale, due)}
+              </span>
+            )}
+            <Assignee work={work} item={item} named={false} />
+          </span>
+        </span>
+        {/* A refusal beside the title has the room the quick actions would cover (G0 minor 11). */}
+        {opened || noted?.refused === true ? null : (
+          <div
+            role="group"
+            aria-label={t('projects.list.quick')}
+            // Only the buttons take a click (G0 minor 8): the space around them is the row's, which opens the item.
+            className="pointer-events-none absolute top-1/2 right-2 z-sticky flex -translate-y-1/2 gap-0-5 rounded-lg bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-within:opacity-100 group-focus-within:*:pointer-events-auto max-phone:hidden"
+          >
+            <WorkIconButton
+              glyph="arrow-right"
+              size="sm"
+              tabIndex={-1}
+              label={t('projects.list.open')}
+              shortcut="Enter"
+              onClick={(event) => {
+                event.stopPropagation();
+                actions.open(item.id);
+              }}
+            />
+            <WorkIconButton
+              glyph="link"
+              size="sm"
+              tabIndex={-1}
+              label={t('projects.list.copyLink')}
+              onClick={(event) => {
+                event.stopPropagation();
+                ctx.copyLink(item);
+              }}
+            />
+            <ItemMenu
+              work={work}
+              actions={actions}
+              item={item}
+              place="row"
+              me={ctx.me}
+              label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
+              itemsNow={ctx.itemsNow}
+              order={ctx.order}
+              trigger={
+                <WorkIconButton
+                  glyph="more"
+                  size="sm"
+                  tabIndex={-1}
+                  {...ITEM_MENU_TRIGGER}
+                  label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                  }}
+                />
+              }
+              onCopyLink={() => {
+                ctx.copyLink(item);
+              }}
+              onMove={(parent) => {
+                ctx.moveUnder(item, parent);
+              }}
+              onDelete={() => {
+                ctx.askDelete(item.id);
+              }}
+            />
+          </div>
+        )}
+      </div>
+      <div
+        role="gridcell"
+        className={cn(COL.status, cellClasses, 'max-phone:w-auto max-phone:pr-0')}
+      >
+        <StatusMenu
+          work={work}
+          move={ctx.moveStatus}
+          item={item}
+          tabIndex={stop}
+          // A status moves a row only where the List is grouped by status: measuring every row for a move that cannot
+          // happen forces the page's layout in the change's own task (D-366's budget).
+          {...(ctx.grouping === 'status' ? { onBeforeChange: measure } : {})}
+        />
+      </div>
+      <div role="gridcell" className={cn(COL.who, cellClasses, phoneOff)}>
+        <Assignee work={work} item={item} named />
+      </div>
+      <div
+        role="gridcell"
+        className={cn(
+          COL.due,
+          cellClasses,
+          'text-control font-normal tabular-nums whitespace-nowrap',
+          phoneOff,
+        )}
+      >
+        {due === null ? (
+          <span className="text-ink-tertiary">—</span>
+        ) : overdue ? (
+          <span
+            className="font-medium text-pill-red-ink"
+            title={t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}
+          >
+            {shortDay(locale, due)}
+            <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(due, work.today) })}`}</VisuallyHidden>
+          </span>
+        ) : (
+          <span className="text-ink-secondary">{shortDay(locale, due)}</span>
+        )}
+      </div>
+      <div role="gridcell" className={cn(COL.prio, cellClasses, phoneOff)}>
+        <PriorityMark priority={item.priority} label={t(`projects.priority.${item.priority}`)} />
+      </div>
+    </div>
+  );
+}, sameRow);
+
+/**
+ * The copy of a row carried under the pointer while it is dragged (addendum A4): the grip in its select column, its glyph, key and
+ * title, its status; drawn on the raised surface with the card's lifted shadow.
+ */
+export const LiftedRow = ({
+  item,
+  itemKey,
+  work,
+}: {
+  readonly item: SnapshotItem;
+  readonly itemKey: string;
+  readonly work: ProjectWork;
+}): React.JSX.Element => {
+  const status = work.project.statuses.find((each) => each.id === item.statusId);
+  return (
+    <div className="flex h-row-comfortable items-center rounded-lg bg-table-surface text-row shadow-lift">
+      <span className={cn(COL.check, 'grid place-items-center text-ink-tertiary')}>
+        <WorkGlyph name="grip" size="sm" />
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-2 pr-2 pl-6">
+        <WorkGlyph name="task" className="text-ink-tertiary" />
+        <span className="min-w-key shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+          {itemKey}
+        </span>
+        <span className="min-w-0 truncate text-ink">{item.title}</span>
+      </span>
+      {status === undefined ? null : (
+        <span className={cn(COL.status, 'flex items-center px-2')}>
+          <span className={pillLook(hueOfTone(status.tone), 'md')}>
+            <StatusGlyph shape={status.glyph} />
+            {status.name}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+};

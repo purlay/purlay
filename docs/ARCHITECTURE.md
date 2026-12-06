@@ -138,8 +138,9 @@ purlay/
 │   │       │   ├── chat/        channels, messages, reactions, pins, saved, search, presence, bookmarks,
 │   │       │   │              incidents, the GitHub integration and the inbox: what the product was before
 │   │       │   │              it was a set of modules. It still writes raw SQL; the others may not
-│   │       │   └── issues/      a workspace's issues (D-254): its manifest and data hooks, with a migration
-│   │       │                  set of its own (`packages/db/migrations/issues/`). Its routes are a plugin
+│   │       │   └── projects/    a workspace's work items (D-364, which absorbed issues, D-254): its manifest
+│   │       │                  and data hooks, with a migration set of its own
+│   │       │                  (`packages/db/migrations/projects/`). Its routes are a plugin
 │   │       │                  in `http/routes.ts` (D-280); every module is listed in `composition.ts`
 │   │       │                  (`bundledModules`) and in `MODULES.md` §11, which also says how to add one
 │   │       ├── modules/         the core's business rules; no HTTP or WS types cross this line, and none of
@@ -167,7 +168,7 @@ purlay/
 │           │                    and deferred.ts: the deferred chunk — settings, image viewer, the
 │           │                    overlays opened on purpose — fetched once the browser is idle (D-159, D-163)
 │           ├── features/        vertical slices: chat, threads, palette, notifications, auth, and the modules'
-│           │                  screens (`chat/chat.ts`, `issues/issues-screen.tsx`): each a lazy chunk behind
+│           │                  screens (`chat/chat.ts`, `projects/no-project-screen.tsx`): each a lazy chunk behind
 │           │                  `ModuleGate`, shown only where `GET /api/me` lists the module (`MODULES.md` §6)
 │           ├── ui/              primitives on Radix where focus and ARIA fail silently; token classes only
 │           ├── components/      shared pieces: Icon (the one door to the icon set), CodeBlock, Markdown
@@ -1039,7 +1040,8 @@ was run, and the failure in the last-but-one paragraph was reproduced, not reaso
 2. **Upgrade by changing `PURLAY_IMAGE`** in `production.env` to the new digest (or commit tag) and running
    `docker compose -f docker-compose.production.yml --env-file production.env up -d --wait`. With
    `MIGRATE_ON_START=true` the new API container migrates when it starts; the old one drains (D-72), so
-   clients reconnect rather than see an outage.
+   clients reconnect rather than see an outage. The exception is an upgrade whose release notes say to stop the old
+   nodes first: the one from a release that ran issues (D-364, `DEPLOY.md`).
 3. **Expect `/health/ready` to answer 503 for as long as the migration takes** — measured, about 18 s for a
    15 s migration with two replicas starting together. The proxy sends no traffic to a node that is not
    ready, and `--wait` returns when the API reports healthy, which is when to look at the site. A migration

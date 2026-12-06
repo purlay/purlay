@@ -47,7 +47,7 @@ const told = async (
   db: Transaction,
   workspaceId: string,
   who: string,
-  options: { module?: string; read?: boolean; title?: string } = {},
+  options: { module?: string; read?: boolean; title?: string; kind?: string } = {},
 ): Promise<string> => {
   const at = new Date(NOW.getTime() + (tick += 10));
   const id = messageId(at);
@@ -58,7 +58,7 @@ const told = async (
       workspace_id: workspaceId,
       user_id: who,
       module: options.module ?? 'things',
-      kind: 'thing_assigned',
+      kind: options.kind ?? 'thing_assigned',
       subject_type: 'thing',
       subject_id: crypto.randomUUID(),
       params: JSON.stringify({ title: options.title ?? 'A thing' }),
@@ -185,6 +185,26 @@ describe('integration: the inbox’s list', () => {
       const page = await inboxPage(db, ada.context, RUNNING, { unreadOnly: true });
       expect(page.data.map((entry) => entry.id)).toEqual([unread]);
       expect(page.unreadCount).toBe(1);
+    });
+  });
+
+  test('kinds keeps to the kinds named, as Mentions asks for a module’s mentions; the count stays the whole’s', async () => {
+    await withRollback(async (db) => {
+      const workspaceId = await aWorkspace(db);
+      const ada = await aMember(db, workspaceId, 'ada');
+      await told(db, workspaceId, ada.userId, { kind: 'thing_assigned' });
+      const mentioned = await told(db, workspaceId, ada.userId, { kind: 'thing_mentioned' });
+      await told(db, workspaceId, ada.userId, { kind: 'thing_commented' });
+      const page = await inboxPage(db, ada.context, RUNNING, { kinds: 'thing_mentioned' });
+      expect(page.data.map((entry) => entry.id)).toEqual([mentioned]);
+      expect(page.unreadCount).toBe(3);
+      const two = await inboxPage(db, ada.context, RUNNING, {
+        kinds: 'thing_mentioned,thing_commented',
+      });
+      expect(two.data.map((entry) => entry.kind)).toEqual(['thing_commented', 'thing_mentioned']);
+      expect(
+        (await inboxPage(db, ada.context, RUNNING, { kinds: 'nothing_like_it' })).data,
+      ).toEqual([]);
     });
   });
 

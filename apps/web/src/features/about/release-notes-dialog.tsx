@@ -15,7 +15,7 @@ import type { ReleaseNotes, ReleaseNotesGroup } from '@purlay/types';
 import { useEffect } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
-import { celebrate } from '../../ui/celebrate';
+import { celebrate, endCelebration } from '../../ui/celebrate';
 import { cn } from '../../ui/cn';
 import { Dialog } from '../../ui/dialog';
 import { renderContent } from '../content/render-content';
@@ -54,9 +54,11 @@ export const ReleaseNotesDialog = ({
   readonly onOpenChange: (open: boolean) => void;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
-  // A release is a moment: confetti, a few seconds, over the window as it opens (reduced motion: none).
+  // A release is a moment: confetti, a few seconds, over the window as it opens (reduced motion: none), and gone with it.
   useEffect(() => {
-    if (open) celebrate();
+    if (!open) return;
+    celebrate();
+    return endCelebration;
   }, [open]);
   const featured = notes.groups.find((group) => group.category === 'Featured');
   const rest = notes.groups.filter((group) => group.category !== 'Featured');

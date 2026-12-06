@@ -271,6 +271,7 @@ export const createWorkItem = async (
   await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
     kind: 'item',
     itemId: row.id,
+    number: row.number,
     container: await isContainerType(transaction, row.type_id),
     from: null,
     to: row.state,
@@ -663,9 +664,16 @@ const recordItemChange = async (
   clock: Clock,
   context: WorkspaceContext,
   watches: readonly ProjectWatch[],
-  before: { readonly state: 'open' | 'done'; readonly due_on: Date | null },
+  before: {
+    readonly project_id: string | null;
+    readonly number: number | null;
+    readonly state: 'open' | 'done';
+    readonly due_on: Date | null;
+  },
   row: {
     readonly id: string;
+    readonly project_id: string | null;
+    readonly number: number | null;
     readonly type_id: string | null;
     readonly state: 'open' | 'done';
     readonly due_on: Date | null;
@@ -679,6 +687,8 @@ const recordItemChange = async (
     await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
       kind: 'item',
       itemId: row.id,
+      // The project it left names it by the number it had there; the row now holds the next project's (G9.6 E1).
+      number: watch.projectId === row.project_id ? row.number : before.number,
       container,
       from: before.state,
       to: row.state,
@@ -725,7 +735,7 @@ export const deleteWorkItem = async (
   });
   const item = await transaction
     .selectFrom('work_items')
-    .select(['created_by', 'type_id', 'project_id', 'state'])
+    .select(['created_by', 'type_id', 'project_id', 'number', 'state'])
     .where('id', '=', itemId)
     .where('workspace_id', '=', context.workspaceId)
     .executeTakeFirst();
@@ -767,6 +777,7 @@ export const deleteWorkItem = async (
   await recordProjectChange(transaction, clock, context.userId, context.workspaceId, watch, {
     kind: 'item',
     itemId,
+    number: item.number,
     container,
     from: item.state,
     to: null,

@@ -1422,6 +1422,66 @@ describe('manual order (design §6.28)', () => {
     await leave(world);
   });
 
+  test('in a sorted List, Alt+↓ changes no manual order the List does not show, and says why (G9.6 W2)', async () => {
+    const world = await open({ items: RANKED, path: '?sort=due' });
+    const row = rowOf(world, 'Kira sözleşmesi');
+    act(() => {
+      row.focus();
+    });
+    const pressed = fireEvent.keyDown(row, { key: 'ArrowDown', altKey: true });
+    await settle();
+    expect(world.updated).toEqual([]);
+    // Still taken from chat's Alt+↓, and said where a screen reader hears it.
+    expect(pressed).toBe(false);
+    const said = await world.view.findByText('Sort by Manual order to move up or down');
+    expect(said.closest('[aria-live="polite"]')).not.toBeNull();
+    // Held, the chord repeats: still one toast, and still nothing sent.
+    for (let repeat = 0; repeat < 3; repeat++)
+      fireEvent.keyDown(rowOf(world, 'Kira sözleşmesi'), {
+        key: 'ArrowDown',
+        altKey: true,
+        repeat: true,
+      });
+    await settle();
+    expect(world.view.getAllByText('Sort by Manual order to move up or down')).toHaveLength(1);
+    expect(world.updated).toEqual([]);
+    expectFocusOn(rowOf(world, 'Kira sözleşmesi'));
+    await leave(world);
+  });
+
+  test('with a filter on, Alt+↓ moves nothing past a hidden sibling, and says why (G9.6 W2)', async () => {
+    // Kira is done and hidden: Alt+↑ on Tadilat would go above a row nobody sees.
+    const world = await open({ items: RANKED, path: '?done=hide' });
+    fireEvent.keyDown(rowOf(world, 'Tadilat firması seçimi'), { key: 'ArrowUp', altKey: true });
+    await settle();
+    expect(world.updated).toEqual([]);
+    expect(
+      await world.view.findByText('To move up or down, remove grouping and filters'),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('in a sorted List, the menu’s Move up and Move down are off, with the reason beside them (G9.6 W2)', async () => {
+    const world = await open({ items: RANKED, path: '?sort=due' });
+    await person().click(
+      within(
+        within(rowOf(world, 'Kira sözleşmesi')).getByRole('group', { name: 'Quick actions' }),
+      ).getByRole('button', { name: /^More for / }),
+    );
+    const down = await world.view.findByRole('menuitem', { name: /Move down/ });
+    expect(down.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      (await world.view.findByRole('menuitem', { name: /Move up/ })).getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(
+      within(world.view.getByRole('menu')).getByText('Sort by Manual order to move up or down'),
+    ).toBeDefined();
+    await person().click(down);
+    await settle();
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+
   test('a reorder the server refuses moves back', async () => {
     const asked: unknown[] = [];
     const world = await open({

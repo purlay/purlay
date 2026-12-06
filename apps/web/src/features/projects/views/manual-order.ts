@@ -128,6 +128,19 @@ export const listDrag = (asked: {
   return asked.grouping !== null || asked.narrowed ? 'narrowed' : 'ready';
 };
 
+/**
+ * Why Move up, Move down and Alt+↑/↓ send nothing, by the same answer as a drag (`listDrag`): sorted, a step would change a
+ * manual order the List does not show; grouped or narrowed, the sibling it passes may be one nobody sees (G9.6 W2). `null` while
+ * they may step.
+ */
+export const stepRefusal = (
+  order: ListDrag,
+): 'projects.menu.moveSort' | 'projects.menu.moveNarrowed' | null => {
+  if (order === 'sort') return 'projects.menu.moveSort';
+  if (order === 'narrowed') return 'projects.menu.moveNarrowed';
+  return null;
+};
+
 /** A place a carried row can land: after a sibling (`null`: first), at an index of the lines without the carried block. */
 export interface Gap {
   readonly after: string | null;

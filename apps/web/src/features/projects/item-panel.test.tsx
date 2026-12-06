@@ -196,6 +196,7 @@ const Harness = ({
           itemId={openId}
           work={{ ...work, ...rights }}
           actions={actions}
+          order="ready"
           onClose={() => {
             setOpen(false);
             onClose();

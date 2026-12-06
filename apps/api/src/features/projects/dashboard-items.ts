@@ -1,7 +1,7 @@
 /**
  * What a number on the dashboard counts (G0b, design v1.5 §3 "Drill list"; v1.7 §2): the open tasks of projects in use behind a
- * heat cell, the overdue and no-date tiles, a status, a person's overdue items, the hero's "Due in the next 7 days", and the
- * tasks its "Finished, last 7 days" counts, a page at a time. The same tasks the dashboard counted (`dashboard.ts`), with the
+ * heat cell, the overdue and no-date tiles, a status, a person's overdue items, the hero's "Due in the next 7 days", Blocked
+ * work (with each task's blockers), and the tasks its "Finished, last 7 days" counts, a page at a time. The same tasks the dashboard counted (`dashboard.ts`), with the
  * same predicates, so a list is as long as the number clicked.
  *
  * Open tasks come in one order whatever the kind: by due day, the undated last, then by id; so the longest late come first in an
@@ -21,6 +21,7 @@ import {
 } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { blockedOf, hasOpenBlocker } from './blocked';
 import { kindsOf, membersAmong } from './dashboard';
 import { dayOf } from './dates';
 import type { ProjectsDb } from './schema';
@@ -49,6 +50,7 @@ const NEEDS: Readonly<Record<DashboardItemsQuery['kind'], ItemField | null>> = {
   person: 'person',
   due7: null,
   finished: 'zone',
+  blocked: null,
 };
 
 /** The kind each field is given with, as a refusal names it. */
@@ -134,6 +136,9 @@ export const dashboardItemsOf = async (
       ),
     );
   if (query.kind === 'no_due') select = select.where('work_items.due_on', 'is', null);
+  // What Blocked work counts (`dashboard.ts`), by the same definition (`blocked.ts`).
+  if (query.kind === 'blocked')
+    select = select.where((eb) => hasOpenBlocker(eb.ref('work_items.id')));
   if (query.kind === 'due')
     select = select.where((eb) =>
       eb('work_items.due_on', '=', eb.cast<Date>(eb.val(query.due ?? today), 'date')),
@@ -179,6 +184,14 @@ export const dashboardItemsOf = async (
     nextCursor:
       rows.length > limit && last !== undefined ? `${dayOf(last.dueOn) ?? '-'}_${last.id}` : null,
     people: await peopleOf(executor, context, data),
+    ...(query.kind === 'blocked'
+      ? {
+          blocked: await blockedOf(
+            executor,
+            data.map((item) => item.id),
+          ),
+        }
+      : {}),
   };
 };
 

@@ -1093,6 +1093,8 @@ const WorkScreen = ({
   }, [changeView, viewState]);
   // A search or a filter keeps rows out: a dragged row would have hidden siblings (addendum A4).
   const narrowed = items !== allItems;
+  // Whether the view shows its manual order: what a drag, the Sort menu's word and Move up/down all ask (G9.6 W2).
+  const order = listDrag({ sort, grouping, narrowed, edit: rights.edit && !noProject });
   const toolbar = useMemo(
     (): Toolbar => ({
       view: view.id,
@@ -1130,12 +1132,7 @@ const WorkScreen = ({
         changeView({ ...viewState, grouping: next });
       },
       sort,
-      drag: listDrag({
-        sort,
-        grouping,
-        narrowed,
-        edit: rights.edit && !noProject,
-      }),
+      drag: order,
       onSort: (next): void => {
         changeView({ ...viewState, sort: next });
       },
@@ -1269,6 +1266,7 @@ const WorkScreen = ({
                 work={work}
                 actions={actions}
                 onClose={closePanel}
+                order={order}
                 ask={ask}
               />
             </Suspense>

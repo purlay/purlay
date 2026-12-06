@@ -2638,6 +2638,8 @@ export const tr = {
   'projects.menu.moveToStage': 'Aşamaya taşı…',
   'projects.menu.moveUp': 'Yukarı taşı',
   'projects.menu.moveDown': 'Aşağı taşı',
+  'projects.menu.moveSort': 'Yukarı veya aşağı taşımak için Elle sıralamayı seçin',
+  'projects.menu.moveNarrowed': 'Yukarı veya aşağı taşımak için gruplamayı ve filtreleri kaldırın',
   'projects.menu.moveToContainer': 'Bir {type} altına taşı…',
   'projects.list.selected': { other: '{count} seçili' },
   'projects.list.bulk': 'Seçili işler',

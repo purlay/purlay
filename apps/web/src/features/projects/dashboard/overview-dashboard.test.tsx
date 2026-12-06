@@ -12,7 +12,6 @@ import type {
   ProjectEvent,
   ProjectEventPage,
   ProjectOverview,
-  WorkItem,
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import { dashboardEn } from '../../../i18n/catalogue/dashboard-en';
@@ -20,6 +19,7 @@ import { dashboardExportEn } from '../../../i18n/catalogue/dashboard-export-en';
 import { dashboardExportTr } from '../../../i18n/catalogue/dashboard-export-tr';
 import { dashboardTr } from '../../../i18n/catalogue/dashboard-tr';
 import type { Api } from '../../../data/api';
+import { forgetPersonalData } from '../../../data/browser-storage';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
@@ -227,30 +227,21 @@ const figure = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElem
     name,
   });
 
-const blockedTask = (n: number, title: string, projectId: string | null): WorkItem => ({
+/** A row of Blocked work's drill (`project-dashboard/items?kind=blocked`): an open task of a project in use that waits. */
+const blockedTask = (
+  n: number,
+  title: string,
+  projectId: string,
+): DashboardItemPage['data'][number] => ({
   id: id(n),
-  rank: null,
-  title,
-  body: '',
-  state: 'open',
-  assigneeId: null,
-  createdBy: IDS.me,
-  createdAt: `${TODAY}T08:00:00.000Z`,
-  updatedAt: `${TODAY}T08:00:00.000Z`,
-  updatedBy: null,
   projectId,
-  typeId: null,
-  statusId: null,
-  parentId: null,
-  number: n,
-  priority: 'none',
-  commentCount: 0,
-  depth: 1,
-  startsOn: null,
+  key: `IZM-${String(n)}`,
+  title,
+  assigneeId: null,
+  status: 'To do',
+  kind: 'todo',
   dueOn: null,
-  estimateMinutes: null,
-  remainingMinutes: null,
-  completedAt: null,
+  completedOn: null,
 });
 
 describe('the dashboard', () => {
@@ -486,16 +477,16 @@ describe('the dashboard', () => {
       '/w/acme/projects',
       serving({
         projectDashboard: () => Promise.resolve(one),
-        projects: () => Promise.resolve({ data: [], nextCursor: null }),
-        workItems: (_workspace, query) => {
+        projectDashboardItems: (_workspace, query) => {
           asked.push(query);
           return Promise.resolve({
             data: [
               blockedTask(50, 'Mağaza tabelası', id(1)),
               blockedTask(60, 'Vitrin camı', id(1)),
-              blockedTask(70, 'Projesiz iş', null),
+              blockedTask(70, 'Başka projede', id(9)),
             ],
             nextCursor: null,
+            people: [],
             blocked: {
               [id(50)]: { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } },
               [id(60)]: { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } },
@@ -508,11 +499,14 @@ describe('the dashboard', () => {
     const widget = part(view, '#w-blocked');
     await person().click(within(widget).getByRole('button', { name: /Show every blocked task/ }));
     await settle();
-    expect(asked.at(-1)).toMatchObject({ blocked: true, order: 'due' });
+    // The tasks the card counts, by its own definition: the dashboard's list of them, never the plain list (G9.6 D1).
+    expect(asked.at(-1)).toMatchObject({ kind: 'blocked', today: TODAY });
     const list = within(widget).getByRole('list', { name: 'Every blocked task' });
+    expect(list.textContent).toContain('IZM-60');
     expect(list.textContent).toContain('Vitrin camı');
-    // Only the projects the dashboard shows: an item in no project is not one of them.
-    expect(list.textContent).not.toContain('Projesiz iş');
+    expect(list.textContent).toContain('IZM-16 Belediye izni');
+    // Only the projects the dashboard shows.
+    expect(list.textContent).not.toContain('Başka projede');
   });
 
   test('Blocked work’s drill says how many of the blocked tasks it shows and loads the rest a page at a time', async () => {
@@ -544,22 +538,23 @@ describe('the dashboard', () => {
       '/w/acme/projects',
       serving({
         projectDashboard: () => Promise.resolve(many),
-        projects: () => Promise.resolve({ data: [], nextCursor: null }),
-        workItems: (_workspace, query) => {
+        projectDashboardItems: (_workspace, query) => {
           asked.push(query);
           return Promise.resolve(
-            query?.after === undefined
+            query.after === undefined
               ? {
                   data: [
                     blockedTask(50, 'Mağaza tabelası', id(1)),
                     blockedTask(60, 'Vitrin camı', id(1)),
                   ],
-                  nextCursor: 'none.60',
+                  nextCursor: `-_${id(60)}`,
+                  people: [],
                   blocked: { [id(50)]: blockedBy, [id(60)]: blockedBy },
                 }
               : {
                   data: [blockedTask(70, 'Raf montajı', id(1))],
                   nextCursor: null,
+                  people: [],
                   blocked: { [id(70)]: blockedBy },
                 },
           );
@@ -573,7 +568,7 @@ describe('the dashboard', () => {
     expect(within(widget).queryByText('Raf montajı')).toBeNull();
     await person().click(within(widget).getByRole('button', { name: 'Load more' }));
     await settle();
-    expect(asked.at(-1)).toMatchObject({ blocked: true, order: 'due', after: 'none.60' });
+    expect(asked.at(-1)).toMatchObject({ kind: 'blocked', after: `-_${id(60)}` });
     expect(within(widget).getByText('Raf montajı')).toBeTruthy();
     expect(widget.textContent).not.toContain('Showing');
     expect(within(widget).queryByRole('button', { name: 'Load more' })).toBeNull();
@@ -1351,6 +1346,42 @@ describe('the words stay true under a filter and through the screen', () => {
       if (key.endsWith('.notes')) localStorage.removeItem(key);
   });
 
+  test('a meeting note and its discussed marks are the writer’s: the next person signed in on this browser finds neither (D-126)', async () => {
+    const notesOf = (view: Awaited<ReturnType<typeof visit>>): HTMLTextAreaElement[] => [
+      ...view.container.querySelectorAll<HTMLTextAreaElement>('[data-d~="wr-side"] textarea'),
+    ];
+    const mine = await visit('/w/acme/projects?review=1');
+    const first = notesOf(mine)[0];
+    if (first === undefined) throw new Error('no note');
+    await person().type(first, 'Ayşe is behind');
+    expect(notesOf(mine)[0]?.value).toBe('Ayşe is behind');
+    mine.unmount();
+    // The same person back keeps what they wrote.
+    const again = await visit('/w/acme/projects?review=1');
+    expect(notesOf(again)[0]?.value).toBe('Ayşe is behind');
+    again.unmount();
+
+    const another = await visit(
+      '/w/acme/projects?review=1',
+      serving({
+        me: (): Promise<MeResponse> => {
+          const session = aSession();
+          return Promise.resolve({
+            ...session,
+            user: { ...session.user, id: IDS.alice },
+            modules: ['chat', 'projects'],
+          });
+        },
+      }),
+    );
+    expect(notesOf(another)[0]?.value).toBe('');
+    another.unmount();
+    // Signing out forgets it: back again, the writer finds the note empty too.
+    forgetPersonalData(localStorage);
+    const afterSignOut = await visit('/w/acme/projects?review=1');
+    expect(notesOf(afterSignOut)[0]?.value).toBe('');
+  });
+
   test('the Weekly review’s Export starts with the meeting’s columns and is titled the review; the Overview’s is not', async () => {
     const review = await visit('/w/acme/projects?review=1');
     fireEvent.click(enabledButton(review, 'Export'));
@@ -1470,13 +1501,67 @@ describe('What changed, as recorded (D-375)', () => {
     expect(week.textContent).not.toContain('could not be read');
   });
 
+  test('an item moved to another project since is named by the key the server sends, never by this project’s key and its new number (G9.6 E1)', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                fromHealth: 'late',
+                toHealth: 'on_track',
+                cause: 'due_moved',
+                subject: {
+                  id: id(52),
+                  deleted: false,
+                  number: 12,
+                  key: 'XYZ-12',
+                  title: 'Taşınan',
+                },
+                fromDate: '2026-11-28',
+                toDate: '2026-12-20',
+                actorId: IDS.alice,
+              },
+            ]),
+          ),
+      }),
+    );
+    const week = part(view, '#w-week');
+    expect(week.textContent).toContain('Due date of XYZ-12 Taşınan moved');
+    expect(week.textContent).not.toContain('IZM-12');
+  });
+
+  test('an older server’s line, with no key, still names its item from the line’s project (G9.6 E1)', async () => {
+    const view = await visit(
+      '/w/acme/projects',
+      serving({
+        projectEvents: () =>
+          Promise.resolve(
+            recordedWeek([
+              {
+                fromHealth: 'late',
+                toHealth: 'on_track',
+                cause: 'due_moved',
+                subject: { id: id(53), deleted: false, number: 7, title: 'Eski sunucu' },
+                fromDate: '2026-11-28',
+                toDate: '2026-12-20',
+                actorId: IDS.alice,
+              },
+            ]),
+          ),
+      }),
+    );
+    expect(part(view, '#w-week').textContent).toContain('Due date of IZM-7 Eski sunucu moved');
+  });
+
   test('a health that a moved item date cleared names the item, from and to when the line keeps them, and who moved it', async () => {
     const moved = (given: Partial<ProjectEvent>): Partial<ProjectEvent> => ({
       projectId: id(1),
       fromHealth: 'late',
       toHealth: 'on_track',
       cause: 'due_moved',
-      subject: { id: id(50), deleted: false, number: 3, title: 'Tadilat' },
+      subject: { id: id(50), deleted: false, number: 3, key: 'IZM-3', title: 'Tadilat' },
       actorId: IDS.alice,
       ...given,
     });
@@ -1529,7 +1614,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: null,
         toHealth: null,
         cause: null,
-        subject: { id: id(50), deleted: false, number: 3, title: 'Tadilat' },
+        subject: { id: id(50), deleted: false, number: 3, key: 'IZM-3', title: 'Tadilat' },
         fromDate: '2026-11-28',
         toDate: '2026-12-20',
         actorId: IDS.alice,
@@ -1540,7 +1625,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: null,
         toHealth: null,
         cause: null,
-        subject: { id: id(51), deleted: true, number: 1, title: null },
+        subject: { id: id(51), deleted: true, number: 1, key: 'IZM-1', title: null },
         fromDate: '2026-12-01',
         toDate: null,
         actorId: IDS.alice,
@@ -1578,7 +1663,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: 'at_risk',
         toHealth: 'on_track',
         cause: 'due_moved',
-        subject: { id: id(50), deleted: true, number: 1, title: null },
+        subject: { id: id(50), deleted: true, number: 1, key: 'IZM-1', title: null },
         fromDate: '2026-12-01',
         toDate: '2026-12-20',
         actorId: IDS.alice,
@@ -1588,7 +1673,7 @@ describe('What changed, as recorded (D-375)', () => {
         fromHealth: 'at_risk',
         toHealth: 'on_track',
         cause: 'due_moved',
-        subject: { id: id(51), deleted: true, number: null, title: null },
+        subject: { id: id(51), deleted: true, number: null, key: null, title: null },
         fromDate: '2026-12-02',
         toDate: '2026-12-21',
         actorId: IDS.alice,

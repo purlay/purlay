@@ -12,6 +12,7 @@ import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { ITEM_MENU_TRIGGER, ItemMenu } from '../parts/item-menu';
 import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../parts/blocked-chip';
+import type { ListDrag } from './manual-order';
 import type { Note, ProjectWork, WorkActions, WorkView } from './project-views';
 import { Assignee, StatusMenu } from './row-parts';
 import type { Line } from './tree-lines';
@@ -54,6 +55,8 @@ export interface RowContext {
   readonly moveStatus: (item: SnapshotItem, to: ProjectStatus) => void;
   /** The project's items as they are now: the row's `work` changes only with what every row draws alike. */
   readonly itemsNow: () => readonly SnapshotItem[];
+  /** Whether the List shows the manual order a step changes (`listDrag`). */
+  readonly order: ListDrag;
 }
 
 export const NO_ITEMS: readonly SnapshotItem[] = [];
@@ -366,6 +369,7 @@ export const RowBody = memo(function RowBody({
               me={ctx.me}
               label={t('projects.list.moreFor', { key: ctx.keyOf(item) })}
               itemsNow={ctx.itemsNow}
+              order={ctx.order}
               trigger={
                 <WorkIconButton
                   glyph="more"

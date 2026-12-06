@@ -20,6 +20,7 @@ const judged = (given: Partial<Judged>): Judged => ({
 const itemDone = {
   kind: 'item',
   itemId: ITEM,
+  number: 1,
   container: false,
   from: 'open',
   to: 'done',

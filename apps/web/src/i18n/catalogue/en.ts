@@ -2679,6 +2679,8 @@ export const en = {
   'projects.menu.moveToStage': 'Move to stage…',
   'projects.menu.moveUp': 'Move up',
   'projects.menu.moveDown': 'Move down',
+  'projects.menu.moveSort': 'Sort by Manual order to move up or down',
+  'projects.menu.moveNarrowed': 'To move up or down, remove grouping and filters',
   'projects.menu.moveToContainer': 'Move to {type}…',
   'projects.list.selected': { one: '{count} selected', other: '{count} selected' },
   'projects.list.bulk': 'Selected items',

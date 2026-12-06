@@ -57,6 +57,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
+import { listDrag, type ListDrag } from './manual-order';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-parts';
 import { blockedProps } from '../blocking';
@@ -152,12 +153,15 @@ const CardMenu = ({
   onMove,
   onMoveUnder,
   onDelete,
+  order,
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly item: SnapshotItem;
   readonly facts: CardFacts;
   readonly me: string;
+  /** Whether the cards stand in their manual order, which Move up and Move down change (`listDrag`). */
+  readonly order: ListDrag;
   readonly onMove: (to: ProjectStatus) => void;
   readonly onMoveUnder: (parent: SnapshotItem | null) => void;
   readonly onDelete: () => void;
@@ -171,6 +175,7 @@ const CardMenu = ({
       item={item}
       place="card"
       me={me}
+      order={order}
       label={t('projects.board.cardMenu', { key: facts.key })}
       trigger={
         <WorkIconButton
@@ -537,6 +542,13 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const describe = useDescribeFailure();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
   const moveStatus = useStatusMove(work, actions);
+  // Cards sorted or narrowed do not show the manual order a card's Move up or Move down changes (G9.6 W2).
+  const order = listDrag({
+    sort: view.sort,
+    grouping: null,
+    narrowed: work.allItems !== undefined && work.items !== work.allItems,
+    edit: work.rights.edit && work.noProject === undefined,
+  });
   // The items as the last drawing has them, for a handle called later than the drawing that set it.
   const latestWork = useRef(work);
   latestWork.current = work;
@@ -974,6 +986,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             item={card}
             facts={cardFacts}
             me={user.id}
+            order={order}
             onMove={(to) => {
               // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
               if (to.id !== card.statusId) {

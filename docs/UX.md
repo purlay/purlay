@@ -1811,7 +1811,9 @@ progress (by items done), the people, Share (copy the project's link), and Edit.
 **List**, the **Board** or a saved view, and above the tasks sits **Project in numbers**. The List is a tree: stages and
 items to the depth the project's types allow, each row with its status, assignee, priority and due day, folded or opened,
 in **Manual order** by default (dragging, **Alt+↑** and **Alt+↓**, Move up and Move down), or sorted, filtered and grouped
-as §7 lists. The Board has a column for each status in the project's order, cards drag between columns and collapse to a
+as §7 lists. Sorted, filtered or grouped, none of those changes the manual order the List no longer shows: Move up and Move
+down are off with the reason under them, and Alt+↑ or Alt+↓ moves nothing and says the same reason aloud (the Board's cards
+likewise). The Board has a column for each status in the project's order, cards drag between columns and collapse to a
 strip. Choosing rows opens the **bulk bar** (status, assignee, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its

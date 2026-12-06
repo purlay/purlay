@@ -22,6 +22,7 @@ import {
 import type { AliasableExpression, Expression } from '@purlay/db';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import manifest from '../../../../../package.json' with { type: 'json' };
+import { hasOpenBlocker } from './blocked';
 import { dayOf } from './dates';
 import { shippedTemplateNamed } from './shipped-templates';
 import type { ProjectsDb } from './schema';
@@ -478,17 +479,7 @@ const addBlocked = async (
     .where('projects.archived_at', 'is', null)
     .where('project_types.contains', '=', false)
     .where('item.state', '=', 'open')
-    .where((where) =>
-      where.exists(
-        where
-          .selectFrom('work_item_links')
-          .innerJoin('work_items as blocker', 'blocker.id', 'work_item_links.source_id')
-          .select('work_item_links.id')
-          .whereRef('work_item_links.target_id', '=', 'item.id')
-          .where('work_item_links.kind', '=', 'blocks')
-          .where('blocker.state', '=', 'open'),
-      ),
-    )
+    .where((where) => hasOpenBlocker(where.ref('item.id')))
     .as('blocked');
   const firstOfEach = await executor
     .selectFrom(blocked)

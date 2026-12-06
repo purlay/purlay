@@ -26,6 +26,7 @@ import {
   SavedViewDefinition,
   Uuid,
   isStandardViewName,
+  savedViewName,
   savedViewDefinitionBytes,
   savedViewNameKey,
   type CreateSavedViewRequest,
@@ -361,8 +362,8 @@ interface NewView {
 }
 
 /**
- * The view a make's id made before, when the caller sees it in this project (a repeated request, an undone delete that raced
- * its repeat), or null when the id is free; an id of anybody else's is refused on `id`, never answered.
+ * The view a make's id made before, when the caller sees it in this project (a repeated request), or null when the id is
+ * free; an id of anybody else's is refused on `id`, never answered.
  */
 const madeBefore = async (
   transaction: ProjectsTx,
@@ -395,7 +396,7 @@ const makeView = async (
   const before = await madeBefore(transaction, context, projectId, wanted.id);
   if (before !== null) return before;
   requireDefinitionFits(wanted.definition);
-  const name = wanted.name.trim();
+  const name = savedViewName(wanted.name);
   const part = partOf(wanted.visibility, context.userId);
   await requireNameFree(transaction, projectId, part, name);
   const position = await requireRoomIn(transaction, projectId, part);
@@ -492,7 +493,7 @@ export const updateSavedView = async (
   )
     throw changedSince();
   if (input.definition !== undefined) requireDefinitionFits(input.definition);
-  const name = input.name?.trim();
+  const name = input.name === undefined ? undefined : savedViewName(input.name);
   const renamed = name !== undefined && name !== before.name;
   const definition = input.definition === undefined ? undefined : JSON.stringify(input.definition);
   const changes = {

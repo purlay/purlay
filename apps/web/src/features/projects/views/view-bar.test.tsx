@@ -19,6 +19,7 @@ import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 import {
   PROJECT_ID,
+  clearToasts,
   id,
   leave,
   must,
@@ -352,21 +353,30 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
-  test('a view deleted from its menu comes back with Undo, under the same id', async () => {
-    const made: CreateSavedViewRequest[] = [];
-    const deleted: string[] = [];
+  /** A world whose server records every view delete, with whether it was sent to outlive the page. */
+  const deleting = async (
+    refuse = false,
+  ): Promise<{
+    readonly world: World;
+    readonly deleted: { readonly id: string; readonly keepalive: boolean }[];
+    readonly reads: () => number;
+  }> => {
+    const deleted: { readonly id: string; readonly keepalive: boolean }[] = [];
+    let read = 0;
     const world = await open({
       path: `?view=${MINE.id}`,
       over: {
-        projectViews: () => Promise.resolve(answer([MINE])),
-        deleteSavedView: (_w, _p, viewId) => {
-          deleted.push(viewId);
-          return Promise.resolve();
+        projectViews: () => {
+          read += 1;
+          return Promise.resolve(
+            answer([DUE_SOON, MINE], { project: null, mine: { viewId: MINE.id } }),
+          );
         },
-        createSavedView: (_w, _p, input) => {
-          made.push(input);
-          return Promise.resolve(MINE);
+        deleteSavedView: (_w, _p, viewId, sent) => {
+          deleted.push({ id: viewId, keepalive: sent?.keepalive === true });
+          return refuse ? Promise.reject(new ApiError(500, 'INTERNAL', 'no')) : Promise.resolve();
         },
+        createSavedView: () => Promise.reject(new Error('Undo makes nothing')),
       },
     });
     await person().click(
@@ -374,13 +384,66 @@ describe('the views bar (G1.V)', () => {
     );
     await person().click(world.view.getByRole('menuitem', { name: 'Delete view' }));
     await settle();
-    expect(deleted).toEqual([MINE.id]);
+    return { world, deleted, reads: () => read };
+  };
+
+  test('a deleted view leaves the bar at once, and Undo brings it back as it was: nothing was deleted or made again (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting();
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared']);
     expect(world.here()).not.toContain('view=');
+    expect(deleted).toEqual([]);
     await person().click(await world.view.findByRole('button', { name: 'Undo' }));
     await settle();
-    expect(made).toMatchObject([
-      { id: MINE.id, name: MINE.name, kind: 'list', visibility: 'personal' },
-    ]);
+    // Read again from the server, which still holds it: its maker, its place and every default that named it.
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared', 'Benim işlerim']);
+    expect(deleted).toEqual([]);
+    await leave(world);
+    expect(deleted).toEqual([]);
+  });
+
+  test('a delete not undone is sent when its toast goes, once (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting();
+    expect(deleted).toEqual([]);
+    await clearToasts();
+    expect(deleted).toEqual([{ id: MINE.id, keepalive: false }]);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared']);
+    await leave(world);
+    expect(deleted).toHaveLength(1);
+  });
+
+  test('a delete waiting on its Undo is sent as the page is left, to outlive it (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting();
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    await settle();
+    expect(deleted).toEqual([{ id: MINE.id, keepalive: true }]);
+    await leave(world);
+    expect(deleted).toHaveLength(1);
+  });
+
+  test('a view read again while its delete waits stays out of the bar (G9.6 V2)', async () => {
+    const { world, reads } = await deleting();
+    const before = reads();
+    await act(async () => {
+      await world.view.world.client.invalidateQueries();
+    });
+    await settle();
+    expect(reads()).toBeGreaterThan(before);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared']);
+    await leave(world);
+  });
+
+  test('a delete the server refuses when it is sent brings the view back and says so (G9.6 V2)', async () => {
+    const { world, deleted } = await deleting(true);
+    await clearToasts();
+    expect(deleted).toHaveLength(1);
+    expect(tabsOf(world)).toEqual(['List', 'Board', 'Due soon, shared', 'Benim işlerim']);
+    expect(
+      [...document.querySelectorAll('[aria-live="polite"]')]
+        .map((each) => each.textContent)
+        .join(' '),
+    ).not.toBe('');
     await leave(world);
   });
 
@@ -510,32 +573,6 @@ describe('the views bar (G1.V)', () => {
     await settle();
     expect(said()).toContain(
       `This project shares as many views as it can hold (${String(SHARED_VIEWS_PER_PROJECT_MAX)}).`,
-    );
-    await leave(world);
-  });
-
-  test('an Undo of a delete into a part filled meanwhile says that part is full', async () => {
-    const world = await open({
-      path: `?view=${MINE.id}`,
-      over: {
-        projectViews: () => Promise.resolve(answer([MINE])),
-        deleteSavedView: () => Promise.resolve(),
-        createSavedView: () => Promise.reject(new ApiError(409, 'SAVED_VIEWS_LIMIT', 'full')),
-      },
-    });
-    await person().click(
-      within(barOf(world)).getByRole('button', { name: 'Benim işlerim: view options' }),
-    );
-    await person().click(world.view.getByRole('menuitem', { name: 'Delete view' }));
-    await settle();
-    await person().click(await world.view.findByRole('button', { name: 'Undo' }));
-    await settle();
-    const said = within(world.main())
-      .getAllByRole('alert')
-      .map((each) => each.textContent)
-      .join(' ');
-    expect(said).toContain(
-      `You have as many views of your own on this project as you can keep (${String(PERSONAL_VIEWS_PER_PERSON_MAX)}).`,
     );
     await leave(world);
   });

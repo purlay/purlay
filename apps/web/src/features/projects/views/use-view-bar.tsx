@@ -146,7 +146,7 @@ export const useViewBar = ({
 }: ViewBarInputs): ViewBarModel => {
   const { t } = useI18n();
   const { user } = useSession();
-  const { show } = useWorkToast();
+  const { show, whenGone } = useWorkToast();
   const copy = useWorkCopier();
   const describe = useDescribeWorkFailure();
   const query = useProjectViews(projectId, !noProject);
@@ -494,51 +494,38 @@ export const useViewBar = ({
     [partIds, reorder],
   );
 
+  /**
+   * A view deleted from its menu (G9.6 V2): out of the bar at once, its delete held while its Undo is offered, so an Undo finds
+   * the view on the server as it was, with its maker, its place and every default that named it. The delete is sent when the
+   * toast goes without an Undo, or as the page is left; refused then, the view comes back and the refusal is said.
+   */
   const remove = useCallback(
-    async (view: BarView): Promise<void> => {
-      const before = writes.held();
-      try {
-        await writes.remove(view.id);
-      } catch (failure) {
-        failed(failure);
-        return;
-      }
+    (view: BarView): void => {
       if (view.id === currentId) navigate(addressWith(pathname, '', {}), { replace: true });
-      const definition = view.definition;
-      const pointed = (
-        choice: { readonly kind: string } | { readonly viewId: string } | null | undefined,
-      ): boolean => choice != null && 'viewId' in choice && choice.viewId === view.id;
-      show({
+      const held = writes.removeLater(view.id);
+      const leaving = (): void => {
+        window.removeEventListener('pagehide', leaving);
+        // The page is going: nothing is left to say a refusal on, and the view, still on the server, is there on the way back.
+        held.send(true).catch(() => undefined);
+      };
+      window.addEventListener('pagehide', leaving);
+      const toast = show({
         glyph: 'trash',
         message: t('projects.views.deleted', { name: view.name }),
-        ...(definition === null
-          ? {}
-          : {
-              actionLabel: t('common.undo'),
-              onAction: (): void => {
-                // The same id again: the view comes back as it was, and the defaults that named it name it again.
-                writes
-                  .create({
-                    id: view.id,
-                    name: view.name,
-                    kind: view.kind,
-                    visibility: view.visibility,
-                    definition,
-                  })
-                  .then(async () => {
-                    if (pointed(before?.defaults.mine))
-                      await writes.setDefault({ scope: 'me', viewId: view.id });
-                    if (pointed(before?.defaults.project))
-                      await writes.setDefault({ scope: 'project', viewId: view.id });
-                  })
-                  .catch((failure: unknown) => {
-                    failed(failure, view.visibility);
-                  });
-              },
-            }),
+        actionLabel: t('common.undo'),
+        onAction: (): void => {
+          window.removeEventListener('pagehide', leaving);
+          held.undo();
+        },
+      });
+      whenGone(toast, () => {
+        window.removeEventListener('pagehide', leaving);
+        held.send().catch((failure: unknown) => {
+          failed(failure);
+        });
       });
     },
-    [writes, failed, currentId, navigate, pathname, show, t],
+    [writes, failed, currentId, navigate, pathname, show, whenGone, t],
   );
 
   const tabs = useMemo(
@@ -690,7 +677,13 @@ export const useViewBar = ({
           {changeable ? (
             <>
               <WorkMenuSeparator />
-              <WorkMenuItem glyph="trash" danger onSelect={() => void remove(view)}>
+              <WorkMenuItem
+                glyph="trash"
+                danger
+                onSelect={() => {
+                  remove(view);
+                }}
+              >
                 {t('projects.views.delete')}
               </WorkMenuItem>
             </>

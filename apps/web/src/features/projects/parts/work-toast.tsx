@@ -37,7 +37,25 @@ interface WorkToastInput {
 export interface WorkToast {
   readonly show: (input: WorkToastInput) => number;
   readonly dismiss: (id: number) => void;
+  /**
+   * Calls `then` once when the toast `id` has gone, however it went (its time up, dismissed, pushed out by a fourth): what a
+   * change held for its Undo waits on. Its action runs before it goes, so an Undo is known by then.
+   */
+  readonly whenGone: (id: number, then: () => void) => void;
 }
+
+const whenGone = (id: number, then: () => void): void => {
+  const there = (): boolean => workStore.getState().toasts.some((toast) => toast.id === id);
+  if (!there()) {
+    then();
+    return;
+  }
+  const stop = workStore.subscribe(() => {
+    if (there()) return;
+    stop();
+    then();
+  });
+};
 
 /** The request id a failure carries (`ApiError.requestId`), or none. */
 export const requestIdOf = (failure: unknown): string | null =>
@@ -74,6 +92,7 @@ export const useWorkToast = (): WorkToast => {
   const { show, dismiss } = workStore.getState();
   return {
     dismiss,
+    whenGone,
     show: ({ face, glyph, tone, ...input }): number => {
       const lead =
         face !== undefined ? (

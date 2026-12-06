@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { SnapshotItem } from '@purlay/types';
 import type { KeyPress } from '../keys';
-import { listDrag, placeAfter, reorderKeyFrom, stepTarget } from './manual-order';
+import { listDrag, placeAfter, reorderKeyFrom, stepRefusal, stepTarget } from './manual-order';
 
 const item = (id: string, rank: string, parentId: string | null = 'stage'): SnapshotItem => ({
   id,
@@ -109,5 +109,14 @@ describe('dragging a List row (addendum A4)', () => {
     const between = placeAfter(ITEMS, C.id, 'stage', 'a');
     expect(between.after).toBe('a');
     expect(between.rank !== null && between.rank > 'G' && between.rank < 'V').toBe(true);
+  });
+});
+
+describe('a step’s refusal (G9.6 W2)', () => {
+  test('a step is refused, with its reason, wherever a drag is: sorted, or grouped or narrowed; never in the manual order', () => {
+    expect(stepRefusal('ready')).toBeNull();
+    expect(stepRefusal('none')).toBeNull();
+    expect(stepRefusal('sort')).toBe('projects.menu.moveSort');
+    expect(stepRefusal('narrowed')).toBe('projects.menu.moveNarrowed');
   });
 });

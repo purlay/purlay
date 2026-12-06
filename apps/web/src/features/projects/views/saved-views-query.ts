@@ -21,6 +21,20 @@ import { useProjectsApi } from '../projects-api';
 import { useWorkspace } from '../../shell/workspace';
 import { readViews, type ViewsRead } from './saved-views';
 
+/**
+ * The views whose delete waits on its Undo, by project, per client (G9.6 V2): taken out of every read meanwhile, so a read
+ * started by a focus or another change never brings one back before its delete is sent or undone.
+ */
+const waitingByApi = new WeakMap<ProjectsApi, Map<string, Set<string>>>();
+const waitingIn = (api: ProjectsApi, workspaceId: string, projectId: string): Set<string> => {
+  const byProject = waitingByApi.get(api) ?? new Map<string, Set<string>>();
+  waitingByApi.set(api, byProject);
+  const project = `${workspaceId}/${projectId}`;
+  const waiting = byProject.get(project) ?? new Set<string>();
+  byProject.set(project, waiting);
+  return waiting;
+};
+
 /** The read of a project's views: what the screen asks for, and what the sidebar asks ahead for a project reached for. */
 export const projectViewsQuery = (
   api: ProjectsApi,
@@ -31,7 +45,11 @@ export const projectViewsQuery = (
   readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectViewsReceived>;
 } => ({
   queryKey: keys.projectViews(workspaceId, projectId),
-  queryFn: ({ signal }) => api.projectViews(workspaceId, projectId, signal),
+  queryFn: async ({ signal }): Promise<ProjectViewsReceived> => {
+    const read = await api.projectViews(workspaceId, projectId, signal);
+    // Read once the answer is in: a delete sent or undone meanwhile has left the set by then.
+    return [...waitingIn(api, workspaceId, projectId)].reduce(withoutView, read);
+  },
 });
 
 export const useProjectViews = (projectId: string, enabled: boolean): UseQueryResult<ViewsRead> => {
@@ -94,7 +112,12 @@ const withOrder = (
 export interface SavedViewWrites {
   readonly create: (input: CreateSavedViewRequest) => Promise<SavedViewReceived>;
   readonly update: (viewId: string, input: UpdateSavedViewRequest) => Promise<SavedViewReceived>;
-  readonly remove: (viewId: string) => Promise<void>;
+  /**
+   * Takes a view out of the bar at once and holds its delete for its Undo (G9.6 V2): `undo` reads the views again from the
+   * server, which still holds the view as it was, its maker, place and defaults included; `send` deletes it (`keepalive` as the
+   * page goes). Whichever comes first is the one that counts.
+   */
+  readonly removeLater: (viewId: string) => HeldDelete;
   readonly duplicate: (
     viewId: string,
     input: DuplicateSavedViewRequest,
@@ -102,8 +125,11 @@ export interface SavedViewWrites {
   readonly share: (viewId: string, shared: boolean) => Promise<void>;
   readonly reorder: (input: ReorderSavedViewsRequest) => Promise<void>;
   readonly setDefault: (input: PutViewDefaultRequest) => Promise<void>;
-  /** The list as the server answered it last, raw: what an Undo of a delete puts back. */
-  readonly held: () => ProjectViewsReceived | undefined;
+}
+
+interface HeldDelete {
+  readonly undo: () => void;
+  readonly send: (keepalive?: boolean) => Promise<void>;
 }
 
 export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
@@ -132,7 +158,6 @@ export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
       client.setQueryData(key, answer);
     };
     return {
-      held,
       create: async (input): Promise<SavedViewReceived> => {
         const view = await written(api.createSavedView(workspace.id, projectId, input));
         put((was) => withView(was, view));
@@ -143,9 +168,39 @@ export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
         put((was) => withView(was, view));
         return view;
       },
-      remove: async (viewId): Promise<void> => {
-        await written(api.deleteSavedView(workspace.id, projectId, viewId));
+      removeLater: (viewId): HeldDelete => {
+        const waiting = waitingIn(api, workspace.id, projectId);
+        waiting.add(viewId);
+        // A read on its way would draw the view again; cancelled, it falls back to what is put here.
+        void client.cancelQueries({ queryKey: key });
         put((was) => withoutView(was, viewId));
+        let settled = false;
+        return {
+          undo: (): void => {
+            if (settled) return;
+            settled = true;
+            waiting.delete(viewId);
+            void client.invalidateQueries({ queryKey: key });
+          },
+          send: async (keepalive = false): Promise<void> => {
+            if (settled) return;
+            settled = true;
+            try {
+              await api.deleteSavedView(
+                workspace.id,
+                projectId,
+                viewId,
+                keepalive ? { keepalive: true } : undefined,
+              );
+            } catch (failure) {
+              // Out of the set first, then read again: the view comes back as the server still holds it.
+              waiting.delete(viewId);
+              void client.invalidateQueries({ queryKey: key });
+              throw failure;
+            }
+            waiting.delete(viewId);
+          },
+        };
       },
       duplicate: async (viewId, input): Promise<SavedViewReceived> => {
         const view = await written(api.duplicateSavedView(workspace.id, projectId, viewId, input));

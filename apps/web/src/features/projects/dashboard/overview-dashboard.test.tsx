@@ -12,7 +12,6 @@ import type {
   ProjectEvent,
   ProjectEventPage,
   ProjectOverview,
-  WorkItem,
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import { dashboardEn } from '../../../i18n/catalogue/dashboard-en';
@@ -228,30 +227,21 @@ const figure = (view: Awaited<ReturnType<typeof visit>>, name: RegExp): HTMLElem
     name,
   });
 
-const blockedTask = (n: number, title: string, projectId: string | null): WorkItem => ({
+/** A row of Blocked work's drill (`project-dashboard/items?kind=blocked`): an open task of a project in use that waits. */
+const blockedTask = (
+  n: number,
+  title: string,
+  projectId: string,
+): DashboardItemPage['data'][number] => ({
   id: id(n),
-  rank: null,
-  title,
-  body: '',
-  state: 'open',
-  assigneeId: null,
-  createdBy: IDS.me,
-  createdAt: `${TODAY}T08:00:00.000Z`,
-  updatedAt: `${TODAY}T08:00:00.000Z`,
-  updatedBy: null,
   projectId,
-  typeId: null,
-  statusId: null,
-  parentId: null,
-  number: n,
-  priority: 'none',
-  commentCount: 0,
-  depth: 1,
-  startsOn: null,
+  key: `IZM-${String(n)}`,
+  title,
+  assigneeId: null,
+  status: 'To do',
+  kind: 'todo',
   dueOn: null,
-  estimateMinutes: null,
-  remainingMinutes: null,
-  completedAt: null,
+  completedOn: null,
 });
 
 describe('the dashboard', () => {
@@ -487,16 +477,16 @@ describe('the dashboard', () => {
       '/w/acme/projects',
       serving({
         projectDashboard: () => Promise.resolve(one),
-        projects: () => Promise.resolve({ data: [], nextCursor: null }),
-        workItems: (_workspace, query) => {
+        projectDashboardItems: (_workspace, query) => {
           asked.push(query);
           return Promise.resolve({
             data: [
               blockedTask(50, 'Mağaza tabelası', id(1)),
               blockedTask(60, 'Vitrin camı', id(1)),
-              blockedTask(70, 'Projesiz iş', null),
+              blockedTask(70, 'Başka projede', id(9)),
             ],
             nextCursor: null,
+            people: [],
             blocked: {
               [id(50)]: { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } },
               [id(60)]: { count: 1, first: { id: id(51), key: 'IZM-16', title: 'Belediye izni' } },
@@ -509,11 +499,14 @@ describe('the dashboard', () => {
     const widget = part(view, '#w-blocked');
     await person().click(within(widget).getByRole('button', { name: /Show every blocked task/ }));
     await settle();
-    expect(asked.at(-1)).toMatchObject({ blocked: true, order: 'due' });
+    // The tasks the card counts, by its own definition: the dashboard's list of them, never the plain list (G9.6 D1).
+    expect(asked.at(-1)).toMatchObject({ kind: 'blocked', today: TODAY });
     const list = within(widget).getByRole('list', { name: 'Every blocked task' });
+    expect(list.textContent).toContain('IZM-60');
     expect(list.textContent).toContain('Vitrin camı');
-    // Only the projects the dashboard shows: an item in no project is not one of them.
-    expect(list.textContent).not.toContain('Projesiz iş');
+    expect(list.textContent).toContain('IZM-16 Belediye izni');
+    // Only the projects the dashboard shows.
+    expect(list.textContent).not.toContain('Başka projede');
   });
 
   test('Blocked work’s drill says how many of the blocked tasks it shows and loads the rest a page at a time', async () => {
@@ -545,22 +538,23 @@ describe('the dashboard', () => {
       '/w/acme/projects',
       serving({
         projectDashboard: () => Promise.resolve(many),
-        projects: () => Promise.resolve({ data: [], nextCursor: null }),
-        workItems: (_workspace, query) => {
+        projectDashboardItems: (_workspace, query) => {
           asked.push(query);
           return Promise.resolve(
-            query?.after === undefined
+            query.after === undefined
               ? {
                   data: [
                     blockedTask(50, 'Mağaza tabelası', id(1)),
                     blockedTask(60, 'Vitrin camı', id(1)),
                   ],
-                  nextCursor: 'none.60',
+                  nextCursor: `-_${id(60)}`,
+                  people: [],
                   blocked: { [id(50)]: blockedBy, [id(60)]: blockedBy },
                 }
               : {
                   data: [blockedTask(70, 'Raf montajı', id(1))],
                   nextCursor: null,
+                  people: [],
                   blocked: { [id(70)]: blockedBy },
                 },
           );
@@ -574,7 +568,7 @@ describe('the dashboard', () => {
     expect(within(widget).queryByText('Raf montajı')).toBeNull();
     await person().click(within(widget).getByRole('button', { name: 'Load more' }));
     await settle();
-    expect(asked.at(-1)).toMatchObject({ blocked: true, order: 'due', after: 'none.60' });
+    expect(asked.at(-1)).toMatchObject({ kind: 'blocked', after: `-_${id(60)}` });
     expect(within(widget).getByText('Raf montajı')).toBeTruthy();
     expect(widget.textContent).not.toContain('Showing');
     expect(within(widget).queryByRole('button', { name: 'Load more' })).toBeNull();

@@ -12,6 +12,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { FromClient, User, Uuid } from './models';
+import { BlockedBy } from './projects';
 import { daysBetween, isIsoDate } from './projects-health';
 
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
@@ -260,6 +261,7 @@ export const DashboardDrillKind = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ Type.Literal('person'),
   /* @__PURE__ */ Type.Literal('finished'),
   /* @__PURE__ */ Type.Literal('due7'),
+  /* @__PURE__ */ Type.Literal('blocked'),
 ]);
 export type DashboardDrillKind = Static<typeof DashboardDrillKind>;
 
@@ -271,6 +273,9 @@ export const DASHBOARD_ITEMS_PAGE_MAX = 200;
  * (due before `today`), `person` (those of them given to `person`, or to nobody with `none`), `no_due`, `status` (of `status`'s
  * kind), `due` (due on `due`) and `due7` (due from `today` through the six days after it). Longest late first, then by due day,
  * the undated last, then by id; `after` goes on from a page.
+ *
+ * `blocked` lists the open tasks Blocked work counts (`DashboardProject.blocked`): an open task that waits on open work, a
+ * blocked stage never, in the open tasks' order, with each one's blockers in `blocked`.
  *
  * `finished` (dashboard v1.7 §2) lists the tasks done since the start of the viewer's day six days before `today` in `zone`, the
  * week the hero's "Finished, last 7 days" counts: newest day first, then by id.
@@ -321,5 +326,9 @@ export const DashboardItemPage = /* @__PURE__ */ Type.Object({
   ]),
   /** The people the page names, who are current members. */
   people: /* @__PURE__ */ Type.Array(User),
+  /** In a `blocked` list, each task's open blockers: their count and the first by due day. Absent in every other. */
+  blocked: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Record(/* @__PURE__ */ Type.String(), BlockedBy),
+  ),
 });
 export type DashboardItemPage = Static<typeof DashboardItemPage>;

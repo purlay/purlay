@@ -10,6 +10,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import {
   blockedIds,
+  type DashboardItemPage,
   type ProjectDashboard,
   type ProjectDetail,
   type ProjectSnapshot,
@@ -299,6 +300,72 @@ describe('integration: what is blocked, as the reads say it (plan G2)', () => {
         count: 0,
         first: null,
       });
+    });
+  });
+
+  test('the Blocked work drill lists exactly the tasks its card counts: a blocked stage is in neither, though the plain list keeps it (G9.6 D1)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const staged = (
+        await world.call('POST', `/api/workspaces/${world.workspace}/projects`, world.oz, {
+          templateId: 'staged-delivery',
+          name: 'Ankara',
+        })
+      ).body as ProjectDetail;
+      const stageType = staged.types.find((type) => type.contains);
+      if (stageType === undefined) throw new Error('no stage type');
+      const stage = (
+        await world.call('POST', `/api/workspaces/${world.workspace}/work-items`, world.oz, {
+          title: 'Kurulum aşaması',
+          projectId: staged.id,
+          typeId: stageType.id,
+        })
+      ).body as WorkItem;
+      const blocker = await anItem(world, 'Tedarikçi', staged);
+      const waiting = await anItem(world, 'Bekleyen', staged);
+      await blocks(world, blocker, stage);
+      await blocks(world, blocker, waiting);
+
+      const card = (
+        (
+          await world.call(
+            'GET',
+            `/api/workspaces/${world.workspace}/project-dashboard?today=2026-09-09&zone=UTC`,
+            world.oz,
+          )
+        ).body as ProjectDashboard
+      ).projects.find((one) => one.projectId === staged.id)?.blocked?.count;
+      expect(card).toBe(1);
+      const drill = await world.call(
+        'GET',
+        `/api/workspaces/${world.workspace}/project-dashboard/items?today=2026-09-09&kind=blocked`,
+        world.oz,
+      );
+      expect(drill.status).toBe(200);
+      const page = drill.body as DashboardItemPage;
+      expect(page.data.map((row) => row.id)).toEqual([waiting.id]);
+      expect(page.data.length).toBe(card ?? -1);
+      expect(page.blocked?.[waiting.id]).toEqual({
+        count: 1,
+        first: {
+          id: blocker.id,
+          key: `${staged.key}-${String(blocker.number)}`,
+          title: 'Tedarikçi',
+        },
+      });
+      // The plain list's `blocked=true` is any item that waits, a stage too (D-378), the template's own stages that follow one
+      // another among them: not what the card counts, so not the drill's source.
+      const plain = (
+        await world.call(
+          'GET',
+          `/api/workspaces/${world.workspace}/work-items?project=${staged.id}&blocked=true`,
+          world.oz,
+        )
+      ).body as WorkItemPage;
+      const plainIds = plain.data.map((row) => row.id);
+      expect(plainIds).toContain(stage.id);
+      expect(plainIds).toContain(waiting.id);
+      expect(plainIds.length).toBeGreaterThan(card ?? 0);
     });
   });
 

@@ -41,6 +41,8 @@ export {
  * Re-exported so the query builder still has one home (`CONTRIBUTING.md` §1.5).
  */
 export { sql } from 'kysely';
+/** A builder of conditions on no query, for one reused by queries that name their tables differently (an alias, a join). */
+export { expressionBuilder } from 'kysely';
 export type {
   AliasableExpression,
   Expression,

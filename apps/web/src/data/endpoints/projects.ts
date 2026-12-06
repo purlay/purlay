@@ -91,7 +91,7 @@ export interface ProjectsApi {
   /** The open tasks a number on the dashboard counts, a page at a time. */
   readonly projectDashboardItems: (
     workspaceId: string,
-    query: Omit<DashboardItemsQuery, 'limit'>,
+    query: DashboardItemsQuery,
     signal?: AbortSignal,
   ) => Promise<DashboardItemPage>;
   /**
@@ -321,6 +321,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
             person: query.person,
             zone: query.zone,
             after: query.after,
+            limit: query.limit,
           },
         },
         signal,

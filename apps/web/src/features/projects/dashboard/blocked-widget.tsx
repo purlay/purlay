@@ -1,12 +1,12 @@
 /**
  * Blocked work (plan G2.7, G2 design §3.6): how many open tasks wait on open work and in how many projects; by project, a bar
  * against the largest, each row opening that project's List with Blocked only; and due first, one per project (what the
- * answer carries: `DashboardProject.blocked.first`), each with its day, its lateness and what blocks it. No workspace-wide
- * list: no endpoint lists every blocked item across projects, so the foot says how a project's own list is reached.
+ * answer carries: `DashboardProject.blocked.first`), each with its day, its lateness and what blocks it. Every blocked task is
+ * listed on asking, from the dashboard's own list of what the card counts (`project-dashboard/items?kind=blocked`).
  */
 import { useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { itemKeyOf, type OverviewRow } from '@purlay/types';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { OverviewRow } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useProjectsApi } from '../projects-api';
 import { WorkButton } from '../parts/work-button';
@@ -19,12 +19,13 @@ import { WorkGlyph } from '../parts/work-glyph';
 import { narrowed, type DashRow } from './model';
 import { LocalError, Widget, WidgetHead, useDashboard } from './parts';
 
-/** The drill's page: the workspace's blocked tasks due first (`GET /work-items?blocked=true&order=due`), one more on each ask. */
+/** The drill's page: the blocked tasks the card counts, due first, one more on each ask. */
 const DRILL_PAGE = 100;
 
 /**
  * Every blocked task of the projects the dashboard shows, due first, each with what blocks it first: read when asked, from the
- * keyset list's `blocked=true` (one read, its `blocked` map naming the blockers), never per row.
+ * dashboard's list of exactly what Blocked work counts, a blocked stage never (`kind=blocked`, its `blocked` map naming the
+ * blockers), never per row.
  */
 const BlockedDrill = ({
   shown,
@@ -39,13 +40,13 @@ const BlockedDrill = ({
   const { workspace } = useWorkspace();
   const { rows, openItem, today } = useDashboard();
   const page = useInfiniteQuery({
-    queryKey: [...keys.workItems(workspace.id), 'blocked-drill'],
+    queryKey: keys.projectDashboardItems(workspace.id, today, 'blocked'),
     queryFn: ({ pageParam, signal }) =>
-      api.workItems(
+      api.projectDashboardItems(
         workspace.id,
         {
-          blocked: true,
-          order: 'due',
+          today,
+          kind: 'blocked',
           limit: DRILL_PAGE,
           ...(pageParam === undefined ? {} : { after: pageParam }),
         },
@@ -53,10 +54,6 @@ const BlockedDrill = ({
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
-  const projects = useQuery({
-    queryKey: [...keys.workItems(workspace.id), 'link-projects'],
-    queryFn: ({ signal }) => api.projects(workspace.id, {}, signal),
   });
   if (page.isError) return <LocalError text={t('projects.dashboard.blocked.failed')} />;
   if (page.data === undefined)
@@ -69,9 +66,7 @@ const BlockedDrill = ({
     );
   const loaded = page.data.pages;
   const blockers = Object.fromEntries(loaded.flatMap((each) => Object.entries(each.blocked ?? {})));
-  const items = loaded
-    .flatMap((each) => each.data)
-    .filter((item) => item.projectId !== null && shown.has(item.projectId));
+  const items = loaded.flatMap((each) => each.data).filter((item) => shown.has(item.projectId));
   return (
     <>
       <ul
@@ -79,7 +74,6 @@ const BlockedDrill = ({
         className="m-0 flex list-none flex-col p-0"
       >
         {items.map((item) => {
-          const projectKey = projects.data?.data.find((each) => each.id === item.projectId)?.key;
           const blocker = blockers[item.id]?.first;
           const late = item.dueOn !== null && item.dueOn < today;
           return (
@@ -87,15 +81,13 @@ const BlockedDrill = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (item.projectId !== null) openItem(item.projectId, item.id);
+                  openItem(item.projectId, item.id);
                 }}
                 className="flex min-h-control w-full items-center gap-2-5 rounded-md px-1-5 text-left text-control hover:bg-table-hover focus-visible:-outline-offset-focus max-phone:min-h-touch"
               >
-                {projectKey === undefined || item.number === null ? null : (
-                  <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
-                    {itemKeyOf(projectKey, item.number)}
-                  </span>
-                )}
+                <span className="shrink-0 text-fine-loose text-ink-tertiary tabular-nums">
+                  {item.key}
+                </span>
                 <span className="min-w-0 flex-1 truncate text-ink">{item.title}</span>
                 {blocker === undefined ? null : (
                   <span className="hidden min-w-0 max-w-tip items-center gap-1 truncate text-fine-loose text-pill-red-ink laptop:inline-flex">

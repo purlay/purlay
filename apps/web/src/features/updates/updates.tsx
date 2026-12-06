@@ -197,7 +197,7 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   );
 };
 
-interface UpdatesProps {
+export interface UpdatesProps {
   /**
    * Only these kinds (a CSV), as the inbox's Mentions lists the notices that name the person beside the conversations'
    * mentions (D-372); every kind when absent.

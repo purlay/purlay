@@ -5,11 +5,12 @@
 import { lazy, Suspense } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { ListSkeleton } from '../../ui/list-column';
+import type { UpdatesProps } from './updates';
 
 const Updates = lazy(async () => ({ default: (await import('./updates')).Updates }));
 const ReadAll = lazy(async () => ({ default: (await import('./updates')).UpdatesReadAll }));
 
-export const LazyUpdates = (props: React.ComponentProps<typeof Updates>): React.JSX.Element => {
+export const LazyUpdates = (props: UpdatesProps): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <Suspense fallback={<ListSkeleton label={t('state.inbox.loading')} />}>

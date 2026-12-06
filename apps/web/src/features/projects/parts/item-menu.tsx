@@ -31,10 +31,10 @@ import {
   stageType,
   type Place,
 } from '../project-work';
-import { stepItem, stepTarget, type Step } from '../views/manual-order';
+import { stepItem, stepRefusal, stepTarget, type ListDrag, type Step } from '../views/manual-order';
 import type { ProjectWork, WorkActions } from '../views/project-views';
 import { PlacePicker } from './place-picker';
-import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from './work-menu';
+import { WorkMenu, WorkMenuItem, WorkMenuLabel, WorkMenuSeparator } from './work-menu';
 import { useWorkCopier } from './work-toast';
 
 /** Copies an item's address, as Projects opens it, and says so in the Projects toast. */
@@ -101,18 +101,22 @@ export const ItemMenuOpener = ({
 
 /**
  * Move up and Move down (design §6.28: no action is drag-only), worked out only while the menu is open, from the whole project:
- * off at the first and the last place among the item's siblings.
+ * off at the first and the last place among the item's siblings, and off with the reason beside them while the view is sorted,
+ * grouped or narrowed, where a step would change an order nobody sees (`stepRefusal`, G9.6 W2).
  */
 const StepEntries = ({
   item,
   items,
   actions,
+  order,
 }: {
   readonly item: SnapshotItem;
   readonly items: () => readonly SnapshotItem[];
   readonly actions: WorkActions;
+  readonly order: ListDrag;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const refusal = stepRefusal(order);
   const all = items();
   const entry = (step: Step): React.JSX.Element => (
     <WorkMenuItem
@@ -121,7 +125,7 @@ const StepEntries = ({
         step === 'up' ? 'Alt+ArrowUp' : 'Alt+ArrowDown',
         currentPlatformIsMac(),
       ).join(currentPlatformIsMac() ? '' : '+')}
-      disabled={stepTarget(all, item, step) === null}
+      disabled={refusal !== null || stepTarget(all, item, step) === null}
       onSelect={() => {
         stepItem(actions.change, items(), item, step);
       }}
@@ -133,6 +137,7 @@ const StepEntries = ({
     <>
       {entry('up')}
       {entry('down')}
+      {refusal === null ? null : <WorkMenuLabel>{t(refusal)}</WorkMenuLabel>}
     </>
   );
 };
@@ -163,6 +168,8 @@ interface ItemMenuProps {
    * draws alike): what the places are worked out from.
    */
   readonly itemsNow?: () => readonly SnapshotItem[];
+  /** Whether the view shows the manual order Move up and Move down change (`listDrag`): only `ready` lets them step. */
+  readonly order: ListDrag;
   /** What only this place adds, after the shared entries. */
   readonly children?: React.ReactNode;
 }
@@ -180,6 +187,7 @@ export const ItemMenu = ({
   onMove,
   onDelete,
   itemsNow,
+  order,
   children,
 }: ItemMenuProps): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -320,6 +328,7 @@ export const ItemMenu = ({
                 item={item}
                 items={() => itemsNow?.() ?? work.allItems ?? work.items}
                 actions={actions}
+                order={order}
               />
             )}
             {children}

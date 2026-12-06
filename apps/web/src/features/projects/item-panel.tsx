@@ -67,6 +67,7 @@ import {
   useProjectsApi,
 } from './projects-api';
 import { PersonPicker } from './parts/person-picker';
+import type { ListDrag } from './views/manual-order';
 import type { BlockedRefusal, PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 import { RefusalActions } from './views/row-parts';
 import { ItemLinks } from './item-links';
@@ -182,12 +183,15 @@ const ItemPanel = ({
   work,
   actions,
   onClose,
+  order,
   ask = null,
 }: {
   readonly itemId: string;
   readonly work: ProjectWork;
   readonly actions: WorkActions;
   readonly onClose: () => void;
+  /** Whether the view shows the manual order the menu's Move up and Move down change (`listDrag`, G9.6 W2). */
+  readonly order: ListDrag;
   /** What the panel was asked to open on (the item menu's Change due date, Add sub-item), and when: each ask opens it once. */
   readonly ask?: { readonly what: PanelAsk; readonly at: number } | null;
 }): React.JSX.Element => {
@@ -968,6 +972,7 @@ const ItemPanel = ({
                 item={row}
                 place="panel"
                 me={user.id}
+                order={order}
                 label={t('projects.panel.more')}
                 trigger={<WorkIconButton glyph="more" label={t('projects.panel.more')} />}
                 onCopyLink={link}

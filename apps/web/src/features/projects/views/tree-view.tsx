@@ -68,7 +68,14 @@ import {
   type Drawn,
   type Line,
 } from './tree-lines';
-import { listDrag, placeAfter, reorderKeyFrom, siblingBefore, stepItem } from './manual-order';
+import {
+  listDrag,
+  placeAfter,
+  reorderKeyFrom,
+  siblingBefore,
+  stepItem,
+  stepRefusal,
+} from './manual-order';
 import { useListDrag, type ListDragState } from './list-drag';
 import { useRevealed } from './revealed';
 import { COL, LiftedRow, NO_ITEMS, RowBody, chooseBoxClasses, type RowContext } from './tree-row';
@@ -102,6 +109,13 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const reduced = useReducedMotion();
   const density = useDensity();
   const phone = usePhone();
+  // Whether the List shows its manual order: what a drag, Move up and Move down, and Alt+↑/↓ all ask (addendum A4, G9.6 W2).
+  const order = listDrag({
+    sort: view.sort,
+    grouping: view.grouping,
+    narrowed: work.allItems !== undefined && work.items !== work.allItems,
+    edit: work.rights.edit && work.noProject === undefined,
+  });
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   // The tree after a change is the last one with the changed items swapped in, where nothing moved (`updateTree`): a status
   // change at 5 000 items sorts nothing again. Kept beside the items it was built from, for the next change to compare with.
@@ -286,6 +300,12 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     event.preventDefault();
     event.stopPropagation();
     if (work.rights.edit && governs && work.noProject === undefined) {
+      // Sorted, grouped or narrowed, the step would change an order nobody sees: nothing is sent, and the reason is said.
+      const refusal = stepRefusal(order);
+      if (refusal !== null) {
+        show({ message: t(refusal) });
+        return true;
+      }
       // The two rows trade places by the List's FLIP, as a drag's do; at the edge nothing moves, and nothing is kept measured.
       measure();
       if (!stepItem(actions.change, work.allItems ?? work.items, item, step))
@@ -684,8 +704,9 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
         latest.current.moveStatus(item, to);
       },
       itemsNow: () => latest.current.work.allItems ?? latest.current.work.items,
+      order,
     }),
-    [rowWork, actions, view.grouping, workspace.id, reduced, user.id],
+    [rowWork, actions, view.grouping, workspace.id, reduced, user.id, order],
   );
 
   const [deleting, setDeleting] = useState(false);
@@ -697,13 +718,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const listBox = useRef<HTMLDivElement>(null);
   const blockedEntryOf = (itemId: string): ReturnType<typeof work.blockedBy.get> =>
     work.blockedBy.get(itemId);
-  const draggable =
-    listDrag({
-      sort: view.sort,
-      grouping: view.grouping,
-      narrowed: work.allItems !== undefined && work.items !== work.allItems,
-      edit: work.rights.edit && work.noProject === undefined,
-    }) === 'ready' && !phone;
+  const draggable = order === 'ready' && !phone;
   const drag = useListDrag({
     enabled: draggable,
     box: listBox,

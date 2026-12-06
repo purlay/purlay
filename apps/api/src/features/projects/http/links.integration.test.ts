@@ -427,12 +427,19 @@ describe('integration: links between items, made, read and removed (plan G2)', (
         insert into work_items (id, workspace_id, title)
         select ('00000000-0000-7000-9000-' || lpad(n::text, 12, '0'))::uuid, ${world.workspace}, 'Zincir'
           from generate_series(0, ${WAIT_GRAPH_VISIT_MAX + 1}) as n`.execute(db);
+      // Each table analysed once it holds the chain: the statistics a workspace's committed chain would have. These rows are
+      // never committed, so autovacuum, running while this or another file's rows are in flight, can record the tables as pages
+      // with no rows; planned on that, the walk scans both tables once a step (45 s and more, past the request's deadline) where
+      // by the indexes it takes some 70 ms, and the links' insert checks its keys the same way. The lock is held until the
+      // rollback.
+      await sql`analyze work_items`.execute(db);
       await sql`
         insert into work_item_links (id, workspace_id, kind, source_id, target_id)
         select gen_random_uuid(), ${world.workspace}, 'blocks',
                ('00000000-0000-7000-9000-' || lpad(n::text, 12, '0'))::uuid,
                ('00000000-0000-7000-9000-' || lpad((n + 1)::text, 12, '0'))::uuid
           from generate_series(0, ${WAIT_GRAPH_VISIT_MAX}) as n`.execute(db);
+      await sql`analyze work_item_links`.execute(db);
       const head = await anItem(world, 'Baş');
       // The head blocking the chain's first: the walk from the first runs down the whole chain looking for the head.
       const refused = await world.call('POST', linkPath(world, head), world.mel, {
@@ -451,7 +458,8 @@ describe('integration: links between items, made, read and removed (plan G2)', (
         ),
       ).toEqual({ status: 201, code: undefined });
     });
-  }, 60_000);
+    // Some 3 s alone, most of it the chain's two inserts; room for a loaded run, not for a walk that scans.
+  }, 15_000);
 
   test('a diamond-shaped graph is walked once an item, not once a path: a link over twenty layers of two is made', async () => {
     await withRollback(async (db) => {

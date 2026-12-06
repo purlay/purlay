@@ -493,37 +493,33 @@ test.describe('a long change from the bar (M9)', () => {
   });
 
   test('shows how far it is, asks before the page is left, and goes on to the end when another screen is opened', async ({
-    page,
-    signIn,
-    api,
-    tenant,
+    newcomer,
   }) => {
     test.setTimeout(120_000);
-    const owner = api('dogancan');
+    // A person of this test alone, in a workspace of their own: the run below is held to the real write budget, which is
+    // per person (`WRITE_BUDGET`, sixty at once, then ten a second), and the seeded people are every parallel test's at once.
+    const person = await newcomer('long-bar');
+    const owner = person.api;
+    const workspace = await owner.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Toplu Değişim',
+      slug: `toplu-${crypto.randomUUID().slice(0, 8)}`,
+    });
     const name = uniqueName('Uzun toplu');
-    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const made = await makeProject(owner, workspace, name);
     const elsewhere = uniqueName('Başka proje');
-    await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, elsewhere);
+    await makeProject(owner, workspace, elsewhere);
     const [plan] = made.stages;
     if (plan === undefined) throw new Error('no stages');
     const count = 25;
+    // With the workspace and the two projects, 28 writes of the burst's 60: the page's run, ten a second, has the rest.
     for (let at = 1; at <= count; at += 1) {
-      await addItem(
-        owner,
-        tenant.workspaceId,
-        made.detail.id,
-        `Toplu ${String(at).padStart(2, '0')}`,
-        {
-          parentId: plan.id,
-        },
-      );
-      // The person's write budget is ten a second: the page's run below needs it whole.
-      await page.waitForTimeout(110);
+      await addItem(owner, workspace.id, made.detail.id, `Toplu ${String(at).padStart(2, '0')}`, {
+        parentId: plan.id,
+      });
     }
-    await page.waitForTimeout(1_100);
     const waiting = made.detail.statuses.find((status) => status.name === 'Waiting');
     if (waiting === undefined) throw new Error('no Waiting status');
-    await signIn();
+    const page = await person.page();
     await page.goto(made.path);
     await projectReady(page, name);
     await itemRow(page, 'Toplu 01').focus();
@@ -547,7 +543,7 @@ test.describe('a long change from the bar (M9)', () => {
     await expect
       .poll(
         async () =>
-          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).filter(
+          (await snapshotOf(owner, workspace.id, made.detail.id)).filter(
             (item) => item.statusId === waiting.id,
           ).length,
         { timeout: 15_000 },

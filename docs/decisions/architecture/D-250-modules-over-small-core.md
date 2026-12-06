@@ -1,6 +1,10 @@
 # D-250. Purlay is a set of modules over a small core, and chat is one of them — builds on D-1, D-2, D-7, D-24, D-43, D-86; amends D-1, D-2 and `PRD.md` §6
 
+*Amended by D-376: a module's sidebar is declared in its manifest (levels, a data source) and drawn by the shell; the manifest's `sidebar.load` component is gone.*
+
 *Amended by D-352: the in-process domain bus is removed unused; a hint goes over the socket `EventBus`, a fact through the outbox or a port.*
+
+*Amended by D-364: rule 5 has one exception, a retired module's tables, which are renamed into its successor's set wherever the retired set was applied, even where the successor is off, and lie inert there as a disabled module's do.*
 
 **Context.** Purlay was team chat. The owner now means it to be an all-in-one workspace — chat, issues and projects,
 notes, mail — with more large features to follow, and four things have to stay true while it grows. An instance

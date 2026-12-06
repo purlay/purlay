@@ -6,6 +6,7 @@
  * anything off, so a feed full of them never turns the screen into a show.
  */
 const listeners = new Set<() => void>();
+const enders = new Set<() => void>();
 
 /** Asks for confetti. */
 export const celebrate = (): void => {
@@ -17,5 +18,18 @@ export const onCelebrate = (listener: () => void): (() => void) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
+  };
+};
+
+/** Ends a celebration at once: the dialog it was thrown over has closed (G0c UX-M5). */
+export const endCelebration = (): void => {
+  for (const ender of enders) ender();
+};
+
+/** Calls `ender` each time a celebration is ended early, until the returned function is called. */
+export const onCelebrationEnd = (ender: () => void): (() => void) => {
+  enders.add(ender);
+  return () => {
+    enders.delete(ender);
   };
 };

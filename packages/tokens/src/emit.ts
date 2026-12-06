@@ -15,7 +15,7 @@
  * in the order the file is written, so `tokens:check` can compare bytes.
  */
 import type { Model, PlainToken } from './model';
-import { WEIGHTS, schemeOf } from './model';
+import { CALM_TOKEN, WEIGHTS, schemeOf } from './model';
 
 /**
  * Where each size token goes in Tailwind's theme. Written out rather than guessed
@@ -29,6 +29,7 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-sidebar': '--container-sidebar',
   'size-members': '--container-members',
   'size-thread': '--container-thread',
+  'size-board-column': '--container-board-column',
   'size-feed-max': '--container-feed',
   // A picture's box is bounded on its longest side: a width, and a height for one taller than wide.
   'size-attachment': ['--container-attachment', '--height-attachment'],
@@ -48,6 +49,10 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-settings': '--container-settings',
   'size-field': '--container-field',
   'size-palette-list': '--height-palette-list',
+  'size-switcher': '--container-switcher',
+  'size-switcher-option': '--height-switcher-option',
+  'size-filter-panel': '--container-filter-panel',
+  'size-dialog-small': '--container-dialog-small',
   'size-inbox-panel-list': '--height-inbox-panel-list',
   'size-attachment-preview': '--height-attachment-preview',
   'size-toast': '--container-toast',
@@ -58,23 +63,106 @@ const SIZE_BINDING: Readonly<Record<string, string | readonly string[]>> = {
   'size-qr': '--size-qr',
   'size-dot': '--size-dot',
   'size-icon-sm': '--size-icon-sm',
+  'size-icon-compact': '--size-icon-compact',
   'size-icon-md': '--size-icon-md',
   'size-icon-lg': '--size-icon-lg',
   'size-focus-offset': '--outline-offset-focus',
   'size-rail-item': '--size-rail-item',
   'size-row': '--height-row',
+  'size-card-row': '--height-card-row',
+  'size-card-row-compact': '--height-card-row-compact',
+  // The approved Projects design (2026-11-30): its panel, dialog, toast, menu and columns are widths; its rows, buttons,
+  // fields and pills are heights; its faces, glyphs and checkbox are squares.
+  'size-item-panel': '--container-item-panel',
+  'size-dialog-wide': '--container-dialog-wide',
+  'size-toast-wide': '--container-toast-wide',
+  'size-menu': '--container-menu',
+  'size-search': '--container-search',
+  'size-board-column-max': '--container-board-column-max',
+  'size-board-column-narrow': '--container-board-column-narrow',
+  'size-door': '--container-door',
+  'size-key': '--container-key',
+  'size-props-label': '--container-props-label',
+  'size-props-label-narrow': '--container-props-label-narrow',
+  'size-progress': '--container-progress',
+  'size-progress-sm': '--container-progress-sm',
+  'size-col-health': '--container-col-health',
+  'size-col-due': '--container-col-due',
+  'size-col-lead': '--container-col-lead',
+  'size-col-lead-narrow': '--container-col-lead-narrow',
+  'size-col-open': '--container-col-open',
+  'size-col-progress': '--container-col-progress',
+  'size-group-bar': '--container-group-bar',
+  'size-summary-bar': '--container-summary-bar',
+  'size-summary-bar-min': '--container-summary-bar-min',
+  'size-row-comfortable': '--height-row-comfortable',
+  'size-row-compact': '--height-row-compact',
+  'size-row-overview': '--height-row-overview',
+  'size-row-overview-compact': '--height-row-overview-compact',
+  'size-row-phone': '--height-row-phone',
+  'size-primary': '--height-primary',
+  'size-input': '--height-input',
+  'size-small': ['--height-small', '--size-small'],
+  'size-pill': '--height-pill',
+  'size-pill-sm': ['--height-pill-sm', '--size-pill-sm'],
+  'size-template': '--height-template',
+  'size-board-min': '--height-board-min',
+  'size-face-xs': '--size-face-xs',
+  'size-face-sm': '--size-face-sm',
+  'size-face': '--size-face',
+  'size-face-md': '--size-face-md',
+  'size-face-lg': '--size-face-lg',
+  'size-glyph': '--size-glyph',
+  'size-glyph-sm': '--size-glyph-sm',
+  'size-bullet': '--size-bullet',
+  'size-check': '--size-check',
+  'size-composer-field': '--height-composer-field',
+  'size-refusal': '--height-refusal',
+  'size-stage-head-first': '--height-stage-head-first',
+  'size-stage-head': '--height-stage-head',
+  'size-stage-head-comfortable': '--height-stage-head-comfortable',
+  'size-stage-head-phone': '--height-stage-head-phone',
+  'size-list-prio-narrow': '--container-list-prio-narrow',
+  'size-list-prio': '--container-list-prio',
+  'size-list-due-laptop': '--container-list-due-laptop',
+  'size-list-due-narrow': '--container-list-due-narrow',
+  'size-list-due': '--container-list-due',
+  'size-list-who-narrow': '--container-list-who-narrow',
+  'size-list-who': '--container-list-who',
+  'size-list-status-narrow': '--container-list-status-narrow',
+  'size-list-status': '--container-list-status',
+  'size-board-window': '--height-board-window',
+  'size-group-pill': '--height-group-pill',
+  'size-sub-row': '--height-sub-row',
+  'size-composer': '--height-composer',
+  'size-tip': '--container-tip',
+  'size-view-tab': '--height-view-tab',
+  'size-view-label': '--container-view-label',
+  'size-view-hint': '--container-view-hint',
+  'size-view-rename': '--container-view-rename',
+  'size-view-form': '--container-view-form',
 };
 
 /** The one size that is not a size: a viewport width, written as a literal because a media query cannot read a variable. */
 const BREAKPOINT = { token: 'size-narrow', variable: '--breakpoint-narrow' } as const;
+/** The approved Projects design's other widths (2026-11-30): `max-phone:`, `max-laptop:`, `max-desk:`. */
+const MORE_BREAKPOINTS = [
+  { token: 'size-phone', variable: '--breakpoint-phone' },
+  { token: 'size-laptop', variable: '--breakpoint-laptop' },
+  { token: 'size-desk', variable: '--breakpoint-desk' },
+] as const;
 
 /** The icon's line is an SVG presentation property with no theme namespace, so it is a utility rather than a theme key. */
 const ICON_STROKE = 'stroke-icon';
+/** The Projects glyphs' line (14–20px), a step firmer than chat's, and their smallest (12px) a step firmer again (polish v5.2). */
+const WORK_ICON_STROKE = 'stroke-work-icon';
+const WORK_ICON_STROKE_SM = 'stroke-work-icon-sm';
 
 const STROKE_BINDING: Readonly<Record<string, string>> = {
   'stroke-hairline': '--border-width-hairline',
   'stroke-focus': '--outline-width-focus',
   'stroke-marker': '--border-width-marker',
+  'stroke-check': '--border-width-check',
 };
 
 const HEADER = `Generated from tokens.json by \`bun run tokens:generate\`. Do not edit: the build
@@ -156,6 +244,7 @@ const emitTokensCss = (model: Model): string => {
   fixed.push(
     declaration('--font-sans', model.fonts.sans),
     declaration('--font-mono', model.fonts.mono),
+    declaration('--font-work', model.fonts.work),
   );
   for (const [weight, name] of Object.entries(WEIGHTS))
     fixed.push(declaration(`--weight-${name}`, weight));
@@ -173,7 +262,9 @@ const emitTokensCss = (model: Model): string => {
   const reduced = [
     '@media (prefers-reduced-motion: reduce) {',
     '  :root {',
-    ...model.duration.map((token) => `  ${declaration(`--${token.name}`, '0ms')}`),
+    ...model.duration
+      .filter((token) => token.name !== CALM_TOKEN)
+      .map((token) => `  ${declaration(`--${token.name}`, '0ms')}`),
     '  }',
     '}',
   ];
@@ -237,17 +328,34 @@ const emitThemeCss = (model: Model): string => {
   for (const shadow of model.shadows)
     map(`--shadow-${suffix(shadow.name, 'shadow-')}`, shadow.name);
   section('Sizes');
-  for (const [token, target] of bound(model.size, SIZE_BINDING, [BREAKPOINT.token], 'size')) {
+  for (const [token, target] of bound(
+    model.size,
+    SIZE_BINDING,
+    [BREAKPOINT.token, ...MORE_BREAKPOINTS.map((each) => each.token)],
+    'size',
+  )) {
     map(target, token.name);
   }
   const breakpoint = model.size.find((token) => token.name === BREAKPOINT.token);
   if (breakpoint === undefined) throw new Error(`tokens.json has no ${BREAKPOINT.token}`);
   lines.push(declaration(BREAKPOINT.variable, breakpoint.value));
+  for (const each of MORE_BREAKPOINTS) {
+    const token = model.size.find((size) => size.name === each.token);
+    if (token === undefined) throw new Error(`tokens.json has no ${each.token}`);
+    lines.push(declaration(each.variable, token.value));
+  }
   section('Stroke widths');
   for (const [token, target] of bound(
     model.borderWidth,
     STROKE_BINDING,
-    [ICON_STROKE],
+    [
+      ICON_STROKE,
+      WORK_ICON_STROKE,
+      WORK_ICON_STROKE_SM,
+      'stroke-tick',
+      'stroke-check-mark',
+      'stroke-icon-light',
+    ],
     'borderWidth',
   )) {
     map(target, token.name);
@@ -262,6 +370,7 @@ const emitThemeCss = (model: Model): string => {
   section('Type: families, weights; the sizes are the text- utilities below');
   map('--font-sans', 'font-sans');
   map('--font-mono', 'font-mono');
+  map('--font-work', 'font-work');
   for (const name of Object.values(WEIGHTS)) map(`--font-weight-${name}`, `weight-${name}`);
   section('What the base layer reads');
   lines.push(
@@ -311,6 +420,8 @@ const emitThemeCss = (model: Model): string => {
   }
   utilities.push(
     `@utility icon-stroke {\n${declaration('stroke-width', `var(--${ICON_STROKE})`)}\n}`,
+    `@utility work-icon-stroke {\n${declaration('stroke-width', `var(--${WORK_ICON_STROKE})`)}\n}`,
+    `@utility work-icon-stroke-sm {\n${declaration('stroke-width', `var(--${WORK_ICON_STROKE_SM})`)}\n}`,
   );
   return `/*\n * ${HEADER.split('\n').join('\n * ')}\n *\n * Tailwind's default theme is never imported, so nothing exists here that is not\n * a token. \`inline\` keeps utilities pointing at the custom properties, which\n * is what lets \`[data-theme]\` change them at runtime.\n */\n@theme inline {\n${lines.join('\n')}\n}\n\n/* One class per text style sets all five properties: the style is the unit.\n * icon-stroke is the one weight an icon has. */\n${utilities.join('\n\n')}\n`;
 };

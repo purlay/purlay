@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { audit } from './audit';
 import { contrastRatio } from './contrast';
 import { emit } from './emit';
-import { parseTokens, type Model } from './model';
+import { CALM_TOKEN, parseTokens, type Model } from './model';
 import { EXEMPT, PAIRS } from './pairs';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -71,6 +71,15 @@ describe('the real token file', () => {
     expect(audit(sound())).toEqual([]);
   });
 
+  test('a disabled control’s words stay legible on its grey fill in every theme, and no half-tone primary is left (owner, 2026-12-05)', () => {
+    const model = sound();
+    const pair = PAIRS.find(
+      (each) => each.foreground === 'disabled-ink' && each.background === 'disabled-bg',
+    );
+    expect(pair?.minimum).toBe(3);
+    expect(model.colors.some((color) => color.name.startsWith('primary-disabled'))).toBe(false);
+  });
+
   test('has every theme complete, and dark first: black, the light one, and Midnight (D-184)', () => {
     const model = sound();
     expect(model.themes.map((theme) => theme.id)).toEqual(['dark', 'light', 'midnight']);
@@ -107,9 +116,18 @@ describe('the committed generated files', () => {
 });
 
 describe('the validator refuses', () => {
+  test('a whole-pixel nudge below 24px, the approved design’s, and nothing finer', () => {
+    const fine = copy();
+    damage(fine, 'spacing', 'space-1', { value: '5px' });
+    expect(problemsOf(fine)).toEqual([]);
+    const half = copy();
+    damage(half, 'spacing', 'space-1', { value: '5.5px' });
+    expect(problemsOf(half).join('\n')).toContain('5.5px');
+  });
+
   test('a spacing step off the 4px grid', () => {
     const file = copy();
-    damage(file, 'spacing', 'space-1', { value: '5px' });
+    damage(file, 'spacing', 'space-1', { value: '26px' });
     expect(problemsOf(file).join('\n')).toContain('off the 4px grid');
   });
 
@@ -137,14 +155,51 @@ describe('the validator refuses', () => {
     expect(problemsOf(file).join('\n')).toContain('is not 400, 500 or 600');
   });
 
-  test('a motion longer than the system allows', () => {
+  test('a motion longer than the system allows: 300ms for a layout move, the longest (UX §9, D-366)', () => {
     const file = copy();
-    damage(file, 'duration', 'duration-collapse', { value: '300ms' });
-    expect(problemsOf(file).join('\n')).toContain('longer than the 200ms');
+    damage(file, 'duration', 'duration-collapse', { value: '301ms' });
+    expect(problemsOf(file).join('\n')).toContain('longer than the 300ms');
+    const layout = copy();
+    damage(layout, 'duration', 'duration-layout', { value: '280ms' });
+    expect(problemsOf(layout)).toEqual([]);
+  });
+
+  test('the two loops (a shimmer, an action button’s waiting ring) may turn for up to two seconds, and no other motion may', () => {
+    const ring = copy();
+    damage(ring, 'duration', 'duration-spin', { value: '2000ms' });
+    expect(problemsOf(ring)).toEqual([]);
+    const slower = copy();
+    damage(slower, 'duration', 'duration-spin', { value: '2100ms' });
+    expect(problemsOf(slower).join('\n')).toContain('longer than the 2000ms');
+    const morph = copy();
+    damage(morph, 'duration', 'duration-morph-in', { value: '720ms' });
+    expect(problemsOf(morph).join('\n')).toContain('longer than the 300ms');
+  });
+
+  test('a spring is a CSS linear() curve: its points numbers, its stops in order within the curve', () => {
+    const spring = copy();
+    damage(spring, 'easing', 'easing-spring', {
+      value: 'linear(0, 0.4 20%, 1.08 55%, 0.98 80%, 1)',
+    });
+    expect(problemsOf(spring)).toEqual([]);
+    for (const value of [
+      'linear(0, 1.1 80%, 1 40%)',
+      'linear(0, big, 1)',
+      'linear(0, 1 120%)',
+      'linear()',
+      'steps(4)',
+    ]) {
+      const wrong = copy();
+      damage(wrong, 'easing', 'easing-spring', { value });
+      expect({ value, said: problemsOf(wrong).join('\n') }).toEqual({
+        value,
+        said: expect.stringContaining('linear(') as string,
+      });
+    }
   });
 
   test('a celebration may run for seconds, the whole family under one cap of five seconds, and nothing else may (D-261)', () => {
-    // The one that exists is over the interface's 200ms and are fine.
+    // The one that exists is over the interface's 300ms and is fine.
     expect(problemsOf(copy()).join('\n')).not.toContain('longer than');
     // The family is its name and what is named under it, up to five seconds.
     const long = copy();
@@ -156,7 +211,7 @@ describe('the validator refuses', () => {
       name: 'duration-celebratex',
       value: '3000ms',
     });
-    expect(problemsOf(other).join('\n')).toContain('longer than the 200ms');
+    expect(problemsOf(other).join('\n')).toContain('longer than the 300ms');
   });
 
   test('a colour that is missing from one theme', () => {
@@ -236,6 +291,14 @@ describe('the validator refuses', () => {
     expect(problemsOf(file).join('\n')).toContain('is not "x y blur spread colour"');
   });
 
+  test('a share of the words’ colour mixed with anything but transparent', () => {
+    const file = copy();
+    damage(file, 'shadow', 'shadow-pill-edge', {
+      value: 'inset 0 0 0 1px color-mix(in srgb, currentcolor 16%, #ff0000)',
+    });
+    expect(problemsOf(file).join('\n')).toContain('is not "x y blur spread colour"');
+  });
+
   test('an easing curve outside [0, 1] on the time axis', () => {
     const file = copy();
     damage(file, 'easing', 'easing-standard', { value: 'cubic-bezier(2, 0, 0, 1)' });
@@ -304,8 +367,8 @@ describe('the validator refuses', () => {
 
   test('and reports every problem at once, not the first', () => {
     const file = copy();
-    damage(file, 'spacing', 'space-1', { value: '5px' });
-    damage(file, 'duration', 'duration-collapse', { value: '300ms' });
+    damage(file, 'spacing', 'space-1', { value: '26px' });
+    damage(file, 'duration', 'duration-collapse', { value: '301ms' });
     expect(problemsOf(file).length).toBeGreaterThanOrEqual(2);
   });
 });
@@ -448,10 +511,13 @@ describe('the generated CSS', () => {
     expect(files['tokens.css']).toContain('--danger-text: var(--danger);');
   });
 
-  test('turns every motion off under prefers-reduced-motion', () => {
+  test('turns every motion off under prefers-reduced-motion, but the calm fade that stands in for the left menu’s moves', () => {
     const css = files['tokens.css'];
     const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    for (const token of sound().duration) expect(block).toContain(`--${token.name}: 0ms;`);
+    for (const token of sound().duration.filter(({ name }) => name !== CALM_TOKEN))
+      expect(block).toContain(`--${token.name}: 0ms;`);
+    expect(block).not.toContain(`--${CALM_TOKEN}:`);
+    expect(css).toContain(`--${CALM_TOKEN}: 120ms;`);
   });
 
   test('defines every themed property in every theme, so no theme inherits another’s value', () => {

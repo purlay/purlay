@@ -30,6 +30,13 @@ import { IconButton } from './icon-button';
 export const TOAST_DURATION_MS = 6_000;
 
 interface ToastInput {
+  /**
+   * A product's own toaster's fields (the Projects screens', `features/projects/parts/work-toast`, which keeps a store of
+   * its own made here): its glyph or face, a quieter line, an error's tone.
+   */
+  readonly lead?: React.ReactNode;
+  readonly detail?: string;
+  readonly tone?: 'info' | 'error';
   readonly title?: string;
   readonly tag?: string;
   readonly message: string;
@@ -38,7 +45,10 @@ interface ToastInput {
   readonly durationMs?: number;
 }
 
-interface Toast {
+export interface Toast {
+  readonly lead?: React.ReactNode;
+  readonly detail?: string;
+  readonly tone?: 'info' | 'error';
   readonly title?: string;
   readonly tag?: string;
   readonly id: number;
@@ -88,11 +98,10 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
           input.actionLabel === undefined || input.onAction === undefined
             ? null
             : { label: input.actionLabel, run: input.onAction };
+        // What was asked, whole (its words, title, tag and a product's own fields), with the action and duration settled.
         const toast: Toast = {
+          ...input,
           id,
-          ...(input.title === undefined ? {} : { title: input.title }),
-          ...(input.tag === undefined ? {} : { tag: input.tag }),
-          message: input.message,
           action,
           durationMs: input.durationMs ?? TOAST_DURATION_MS,
         };

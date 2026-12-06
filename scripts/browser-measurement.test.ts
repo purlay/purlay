@@ -26,7 +26,12 @@ const listed = (mode: string): { readonly files: readonly string[]; readonly out
   return { files: [...new Set(files)].sort(), output };
 };
 
-const MEASURING = ['feed-scale.e2e.ts', 'performance.e2e.ts'];
+const MEASURING = [
+  'chat-feed-motion.e2e.ts',
+  'feed-scale.e2e.ts',
+  'performance.e2e.ts',
+  'projects-performance.e2e.ts',
+];
 // Listing starts Playwright and reads every spec; a second and a half here, more on a busy runner.
 const LISTING_MS = 30_000;
 

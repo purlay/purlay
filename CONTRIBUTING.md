@@ -309,17 +309,22 @@ What belongs here is the discipline around them:
   startup banner prints `/__demo/login?as=dogancan`, which hands the browser the genuine session
   cookie GitHub would have (use Chromium or Firefox: the cookie is `Secure`, which they accept on
   `localhost`). That login is a route of the demo's front server only — the API has none and never
-  will. `bun run test:e2e:install` fetches Chromium once (CI runs it too); `bun run test:e2e` runs Playwright against the same harness in a database named
+  will. `bun run preview` is the same harness with a richer world in a scratch database of its own (port 4300,
+  `apps/api/src/testing/preview/`): every role, a member who left, an erased account, ~300 work items of every shape, a
+  workspace at its limit, one without projects; it prints where to sign in and what each workspace shows.
+  `bun run test:e2e:install` fetches Chromium once (CI runs it too); `bun run test:e2e` runs Playwright against the same harness in a database named
   `purlay_e2e`, in both themes and at two widths; `bun run test:e2e:update` rewrites the
   screenshots, which you then look at before committing (they depend on the machine's fonts).
   `bun run test:modules-none` serves the same seeded world with `MODULES=none` and drives one spec in a real browser (no chat
   route asked for, no chat screen drawn, no console error); CI runs it beside the suite in each project (D-250).
+  `bun run test:modules-projects` does the same with `MODULES=projects`: one product door, the Overview as the front door,
+  Updates and the find from the core, and no route of chat asked for; CI runs it beside the other.
   `PURLAY_E2E_ENGINES=webkit` (or `firefox`, or both) adds Safari's or Firefox's engine to a run, and
   `PURLAY_E2E_PROJECT=webkit` runs WebKit alone, as CI's `webkit` job does after `bun run test:e2e:install:webkit`
   (Firefox is opt in only); screenshots are ignored and each engine's known limits are skipped in the test,
   by engine, with why (`docs/spikes/cross-browser.md`). `PURLAY_E2E_PERFORMANCE=skip` runs every file but the two that write
   a measurement (`performance.e2e.ts`, `feed-scale.e2e.ts`), and `only` runs those alone, as CI does (D-227).
-  `bun run budget:web` fails above 400 KB of initial gzipped JavaScript and names what grew (D-196): a backstop against an accident, never a reason to cut or defer a feature. It also fails when chat's screens are in the shell's chunk and needs the build's source map to say so: `bun run build:web:mapped` first (D-250).
+  `bun run budget:web` reports the build's sizes — the first page's JavaScript chunk by chunk, and every module's chunks — and never fails on a size (D-370): what is held is speed, by the runtime budgets. It fails when the first page's shape breaks: a module's code in the shell's chunk, a grammar or a second locale catalogue in it; it needs the build's source map to say so: `bun run build:web:mapped` first (D-250).
 
 ---
 

@@ -132,9 +132,9 @@
   }
 
   /*
-   * In the navigation columns (the rail, the sidebar, the settings' and the console's lists) and in the composer's
-   * card, controls are packed edge to edge and beside each other: a ring drawn outside one lands on its neighbour.
-   * Inside them the ring is drawn inward, over the control's own edge, so it never spills.
+   * In the navigation columns (the sidebar's lists, the settings' and the console's) and in the composer's card, rows are
+   * packed edge to edge: a ring drawn outside one lands on its neighbour. Inside them the ring is drawn inward, over the
+   * row's own edge, so it never spills.
    */
   :where(nav, aside, [data-composer-card]) :focus-visible {
     outline-offset: calc(var(--stroke-focus) * -1);
@@ -148,6 +148,15 @@
    */
   .border-hairline:focus-visible {
     outline-offset: calc(var(--size-focus-offset) * -1);
+  }
+
+  /*
+   * The shell's lone controls are not rows (owner, 2026-12-04; UX §7): every place on the rail, everything in the sidebar's
+   * head band, and an icon or a lone button among the column's rows draw the ring on themselves, 2px, no gap, as every
+   * standalone control does, in Chat and in Projects. `data-ring-on` marks them: on a box, its controls; on a control, itself.
+   */
+  :is([data-ring-on], [data-ring-on] *):focus-visible {
+    outline-offset: 0;
   }
 
   /*
@@ -166,6 +175,66 @@
     ) {
     /* The style alone: the `outline: none` shorthand would reset the colour to `currentcolor` as well. */
     outline-style: none;
+  }
+
+  /*
+   * Projects' focus, once for every control (owner, 2026-12-01; UX §7). Something pressed — a button, a
+   * link, a tab, a switch, a box, a chip — shows a crisp 2px outline sitting on it (no gap), following its own corners, only for the
+   * keyboard (the rule above keeps it off after a click), never a blur or a glow. What is one of many in a list — a row, a
+   * menu item, a cell, an option, and the navigation columns' rows — draws it 2px inward instead
+   * (`focus-visible:-outline-offset-focus` on the scrollers' rows), where outside it would land on a neighbour or be cut; the
+   * shell's lone controls among them take it on themselves (`data-ring-on`, above). A
+   * place to type draws no ring at all: its own border turns the accent and a pixel thicker (below and the
+   * `shadow-*-focus` tokens), so the field never grows and nothing floats around it. The item panel is an `aside` but not a
+   * packed column: its buttons and chips take the outline on them like the page's.
+   */
+  .work-type :focus-visible:not(:where(nav, aside:not([data-item-panel]), [data-composer-card]) *) {
+    outline-offset: 0;
+  }
+  /*
+   * The ring lies 2px outside the control, so a box that clips its overflow and is flush with the control would cut it. A
+   * control the keyboard scrolls into view stops 8px short of its scroller's top or bottom (the page's, a dialog's body); a box
+   * that clips while it is not scrolled gives its controls 2px of room of its own (owner, 2026-12-03).
+   */
+  .work-type :focus-visible {
+    scroll-margin-block: var(--space-2);
+  }
+  .work-type
+    :is(
+      [role='row'],
+      [role='gridcell'],
+      [role='treeitem'],
+      [role='menuitem'],
+      [role='menuitemradio'],
+      [role='menuitemcheckbox'],
+      [role='option']
+    ):focus-visible {
+    outline-offset: calc(var(--stroke-focus) * -1);
+  }
+  .work-type
+    :is(
+      input:not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='range'],
+        [type='button'],
+        [type='submit']
+      ),
+      textarea,
+      select,
+      [contenteditable]:not([contenteditable='false']),
+      [role='textbox'],
+      [role='searchbox']
+    ):focus-visible {
+    outline-style: none;
+  }
+  /* A field's own edge, never a check box's or a radio's: those take the ring above, and only from the keyboard. */
+  .work-type
+    .border-hairline:is(input:not([type='checkbox'], [type='radio']), textarea, select):is(
+      :focus,
+      :focus-within
+    ) {
+    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--focus-ring);
   }
 
   /*
@@ -198,6 +267,159 @@
   from {
     opacity: 0;
     transform: scale(0.98);
+  }
+}
+
+/*
+ * The Projects product's type (approved design, 2026-11-30): Inter's variable cut, its optical size following the size,
+ * and its single-storey a (cv11). Set on the projects screens and the left menu; chat keeps the static cut.
+ */
+@utility work-type {
+  font-family: var(--font-work);
+  font-feature-settings: 'cv11';
+  font-optical-sizing: auto;
+  --focus-ring: var(--work-focus);
+}
+
+/*
+ * The Projects screens' own surfaces (the page, the left menu's rows, the item panel, their dialogs, menus and toasts), never
+ * the shell they share with chat. In the light theme macOS's `antialiased` thins dark words on white; `auto` keeps their
+ * weight (polish v5.2). Light on dark stays thin, as the root sets it.
+ */
+@utility work-surface {
+  :root[data-theme='light'] & {
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+  }
+}
+
+/* Inside the dark toast the keyboard's line is the light blue that reads on it, in both themes (polish v5.2). */
+@utility work-inverse {
+  --focus-ring: var(--focus-on-inverse);
+}
+
+/*
+ * A filled button's keyboard ring (buttons v1): the ink that shows on its fill and on the page around it, where the blue ring
+ * on the blue fill was 1:1. It follows the button through its green "Added" too.
+ */
+@utility work-on-fill {
+  --focus-ring: var(--focus-on-fill);
+}
+
+/*
+ * Faces stacked in one cell (buttons v1 §5): an action button's at rest, waiting, done and failed, each its glyph and its words;
+ * a split's glyph per option. The cell is as wide as its widest face, so the button never changes width as they change. The one
+ * marked `data-on` shows; the leaving one fades and rises quickly, the coming one rises into place a moment later. Only opacity
+ * and transform move. Under reduced motion they cross in the calm fade and nothing rises.
+ */
+@utility stacked-faces {
+  display: inline-grid;
+  & > [data-face] {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1-5);
+    opacity: 0;
+    transform: translateY(var(--space-1));
+    transition:
+      opacity var(--duration-morph-out) var(--easing-exit),
+      transform var(--duration-morph-out) var(--easing-exit);
+  }
+  & > [data-face][data-on] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--duration-morph-in) var(--easing-enter) var(--duration-morph-delay),
+      transform var(--duration-morph-in) var(--easing-enter) var(--duration-morph-delay);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* As specific as the shown face's rule above, and after it. */
+    & > [data-face][data-face] {
+      transform: none;
+      transition: opacity var(--duration-calm) var(--easing-standard);
+    }
+  }
+}
+
+/* The waiting ring: a turning arc, transform only. Under reduced motion it stands still and its words say it is working. */
+@keyframes action-spin {
+  to {
+    transform: rotate(var(--whole-turn));
+  }
+}
+@utility action-spin {
+  /* One whole turn is geometry, not a design decision; named so the stylesheet holds no raw angle. */
+  --whole-turn: 1turn;
+  animation: action-spin var(--duration-spin) linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* "Added"'s tick draws itself as its face comes in (its path is one unit long, `pathLength`). */
+@utility action-tick {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--duration-draw) var(--easing-enter) var(--duration-morph-delay);
+  [data-on] & {
+    stroke-dashoffset: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The approved design's glyph lines: a ring's 2px (on track), a check's 1.6px inside a filled disc. */
+@utility glyph-ring {
+  stroke-width: var(--stroke-marker);
+}
+@utility glyph-check {
+  stroke-width: var(--stroke-check-mark);
+}
+@utility glyph-light {
+  stroke-width: var(--stroke-icon-light);
+}
+@utility glyph-tick {
+  stroke-width: var(--stroke-tick);
+}
+
+/* A popover as tall as the window lets it be (Radix's measure), scrolling inside past that: More filters (addendum A2). */
+@utility max-h-popover-room {
+  max-height: var(--radix-popover-content-available-height);
+}
+
+/* Words turned on their side, read bottom to top: a collapsed Board column's status pill (addendum Q5). */
+@utility text-sideways {
+  writing-mode: vertical-rl;
+  /* Turned half round (both axes flipped), so the words read bottom to top. */
+  transform: scale(-1);
+}
+
+/* A mark that is not there yet: shrunk and clear, so it springs in when its choice is made (a template's tick). */
+@utility mark-hidden {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+/* A press, in the approved design: the control sinks a little while held (spec §4, 100ms). */
+@utility press {
+  transition-property: background-color, border-color, color, box-shadow, transform;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--easing-standard);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: scale(0.98);
+    }
+  }
+}
+@utility press-icon {
+  transition-property: background-color, color, transform;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--easing-standard);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: scale(0.96);
+    }
   }
 }
 
@@ -248,6 +470,51 @@
   animation: pop-out var(--duration-exit) var(--easing-standard) forwards;
 }
 
+/*
+ * The narrow window's drawer (left menu v1 §6): the rail and the sidebar slide in together from the left edge and leave the same
+ * way, a little faster; the scrim fades in with them and out as they leave, on opacity alone. Under reduced motion nothing
+ * slides: the drawer and its scrim fade in and out over the calm fade (`duration-calm`, D-376).
+ */
+@keyframes nav-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes nav-drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@utility animate-nav-drawer-in {
+  animation: nav-drawer-in var(--duration-drawer) var(--easing-standard);
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-in var(--duration-calm) var(--easing-standard);
+  }
+}
+
+@utility animate-nav-drawer-out {
+  animation: nav-drawer-out var(--duration-drawer-out) var(--easing-exit) forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-out var(--duration-calm) var(--easing-standard) forwards;
+  }
+}
+
+@utility animate-nav-scrim-in {
+  animation: fade-in var(--duration-drawer) var(--easing-standard);
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-in var(--duration-calm) var(--easing-standard);
+  }
+}
+
+@utility animate-nav-scrim-out {
+  animation: fade-out var(--duration-drawer-out) var(--easing-exit) forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-out var(--duration-calm) var(--easing-standard) forwards;
+  }
+}
+
 /* A dialog's backdrop fades in and out; the dialog itself opens as the palette does (overlay-in). */
 @keyframes fade-in {
   from {
@@ -267,6 +534,68 @@
 
 @utility animate-fade-out {
   animation: fade-out var(--duration-exit) var(--easing-standard) forwards;
+}
+
+/*
+ * The Projects product's dialog (approved design, 2026-11-30): it settles from a hair smaller and a step lower, 150ms; its
+ * toast rises 12px in 220ms and sinks 8px as it fades in 150ms; a skeleton's shimmer runs left across it every 1.4s. All
+ * of them are tokens' lengths, so none moves under reduced motion (the shimmer stops: its duration is the motion token's).
+ */
+@keyframes work-dialog-in {
+  from {
+    transform: scale(0.98) translateY(var(--space-1));
+  }
+}
+
+@utility animate-work-dialog-in {
+  animation: work-dialog-in var(--duration-opening) var(--easing-enter);
+}
+
+@keyframes work-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3)) scale(0.98);
+  }
+}
+
+@keyframes work-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@utility animate-work-toast-in {
+  animation: work-toast-in var(--duration-panel) var(--easing-enter);
+}
+
+@utility animate-work-toast-out {
+  animation: work-toast-out var(--duration-opening) var(--easing-exit) forwards;
+}
+
+@keyframes work-shimmer {
+  from {
+    background-position: var(--shimmer-from);
+  }
+  to {
+    background-position: var(--shimmer-to);
+  }
+}
+
+/* The sweep is the design's own band (its stops and its 300% span), named once here as the skeleton's custom properties. */
+@utility skeleton-shimmer {
+  --shimmer-band: linear-gradient(
+    90deg,
+    var(--skeleton) 0 40%,
+    var(--skeleton-hi) 50%,
+    var(--skeleton) 60% 100%
+  );
+  --shimmer-span: 300% 100%;
+  --shimmer-from: 100% 0;
+  --shimmer-to: 0 0;
+  background-image: var(--shimmer-band);
+  background-size: var(--shimmer-span);
+  animation: work-shimmer var(--duration-shimmer) linear infinite;
 }
 
 /* A toast rises into its corner: it arrives where the eye is not, so it moves, a little, to be seen. */
@@ -358,6 +687,139 @@
 
 @utility animate-nudge {
   animation: nudge var(--duration-nudge) var(--easing-standard);
+}
+
+/*
+ * The work views' movements (UX §9, D-366): a panel slides in from its edge beside the list and out again, a card or a bar
+ * settles where it was let go with a slight overshoot, and a change the server refused moves back to where it was, on the
+ * same curve, with the reason beside it. `transform` and `opacity` only; lengths are tokens (0ms under reduced motion).
+ */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--space-6));
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: scale(1.02);
+  }
+}
+
+@keyframes move-back {
+  25% {
+    transform: translateX(calc(var(--space-2) * -1));
+  }
+}
+
+/*
+ * The Projects item panel (approved design, 2026-11-30): it slides in from the window's right edge, wholly off it at first,
+ * and leaves the same way; no fade. 0ms under reduced motion.
+ */
+@keyframes work-panel-in {
+  from {
+    transform: translateX(calc(100% + var(--space-6)));
+  }
+}
+
+@keyframes work-panel-out {
+  to {
+    transform: translateX(calc(100% + var(--space-6)));
+  }
+}
+
+@utility animate-work-panel-in {
+  animation: work-panel-in var(--duration-panel) var(--easing-enter);
+}
+
+@utility animate-work-panel-out {
+  animation: work-panel-out var(--duration-panel) var(--easing-exit) forwards;
+}
+
+@utility animate-panel-in {
+  animation: panel-in var(--duration-panel) var(--easing-enter);
+}
+
+@utility animate-panel-out {
+  animation: panel-out var(--duration-panel) var(--easing-exit) forwards;
+}
+
+/*
+ * The board's card (approved design, 2026-11-30): it settles where it was let go from a little larger, lifted, on the spring;
+ * a move the server refused slides it back from 16px where it was dropped. Both 0ms under reduced motion.
+ */
+@keyframes card-settle {
+  from {
+    transform: scale(1.03);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+@keyframes card-reject {
+  from {
+    transform: translateX(var(--space-4));
+  }
+}
+
+@utility animate-card-settle {
+  animation: card-settle var(--duration-layout) var(--easing-spring);
+}
+
+@utility animate-card-reject {
+  animation: card-reject var(--duration-layout) var(--easing-standard);
+}
+
+@utility animate-settle {
+  animation: settle var(--duration-layout) var(--easing-spring);
+}
+
+@utility animate-move-back {
+  animation: move-back var(--duration-layout) var(--easing-standard);
+}
+
+/*
+ * The chat feed's movements (UX §9, "The chat feed moves too"; `features/chat/channel/feed-motion.ts`): a message that arrives
+ * or is sent while the reader follows the bottom rises a short way into place, a day's separator or an unread line that comes
+ * with it fades in, and a reaction's count or an edit settles. Each plays over a row already in the page, so reading and
+ * sending wait for nothing; `transform` and `opacity` only; lengths are tokens (0ms under reduced motion).
+ */
+@keyframes feed-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@keyframes feed-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes feed-settle {
+  from {
+    transform: scale(0.98);
+  }
+}
+
+@utility animate-feed-rise {
+  animation: feed-rise var(--duration-opening) var(--easing-enter);
+}
+
+@utility animate-feed-fade {
+  animation: feed-fade var(--duration-opening) var(--easing-enter);
+}
+
+@utility animate-feed-settle {
+  animation: feed-settle var(--duration-feedback) var(--easing-spring);
 }
 
 /*
@@ -503,6 +965,52 @@
   }
 }
 
+/*
+ * A project's views bar on a phone (views spec §2): a strip that scrolls sideways with no bar of its own, as an app's tabs do,
+ * its edge fading where more tabs wait (`data-more-start`, `data-more-end`, set while there is more to scroll that way). A tab
+ * the focus scrolls in stops the fade's width short of the edge, so the fade never dims its ring.
+ */
+@utility view-strip {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--space-5);
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  &[data-more-end] {
+    mask-image: linear-gradient(to left, transparent 0, var(--ink) var(--space-5));
+  }
+  &[data-more-start] {
+    mask-image: linear-gradient(to right, transparent 0, var(--ink) var(--space-5));
+  }
+  &[data-more-start][data-more-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      var(--ink) var(--space-5),
+      var(--ink) calc(100% - var(--space-5)),
+      transparent
+    );
+  }
+}
+
+/* A view tab: its top corners round, its foot square on the bar's line (views spec §2). */
+@utility rounded-view-tab {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+/* The New view form: its own width, and on a phone the window's less 16px a side (views spec §4). */
+@utility w-view-form-fit {
+  width: min(var(--size-view-form), calc(100vw - 2 * var(--space-4)));
+}
+
+/* The views bar's selection line, which forced colours would otherwise leave as the page's own. */
+@utility view-line {
+  @media (forced-colors: active) {
+    background-color: Highlight;
+  }
+}
+
 /**
  * The same bar, drawn only while the pointer is over what scrolls (or a keyboard has focus in it): a long list
  * that sits quietly until it is touched, and still says it scrolls — and its track keeps the room, so nothing
@@ -572,5 +1080,558 @@
   }
   [data-pdf-text-layer] .markedContent {
     display: contents;
+  }
+}
+
+/*
+ * Outside the layers on purpose: a focused field's border is the focus colour whatever border utility the field names
+ * (`focus:border-accent` is the accent's darker blue, which in the dark theme sits beside the lighter focus inset as two
+ * blues). The box that draws the border for the field inside it (the comment box) follows its field. An invalid field keeps
+ * the error colour, thickened the same way. Under forced colours a shadow is not drawn, so the field takes a real outline.
+ */
+.work-type
+  :is(
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false'])
+  ).border-hairline:is(:focus, :focus-within),
+.work-type .border-hairline:has(> :is(textarea, input, [contenteditable]):focus) {
+  border-color: var(--focus-ring);
+}
+/*
+ * A date field's calendar button takes the keyboard inside the field (`:focus-within` above): the field's own edge says so,
+ * and the browser's square ring on the button is not drawn (G0a audit B7b).
+ */
+.work-type input::-webkit-calendar-picker-indicator {
+  outline: none;
+}
+.work-type :is(input, textarea, select).border-hairline[aria-invalid='true'],
+.work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {
+  border-color: var(--pill-red-dot);
+}
+.work-type :is(input, textarea, select).border-hairline[aria-invalid='true']:focus {
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--pill-red-dot);
+}
+@media (forced-colors: active) {
+  .work-type
+    :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])):is(
+      :focus,
+      :focus-within
+    ) {
+    outline: var(--stroke-focus) solid Highlight;
+    outline-offset: calc(var(--stroke-focus) * -1);
+  }
+}
+
+/*
+ * Printing the Overview's dashboard or Weekly review (G0b fix: the printout stopped after one page). The page that prints marks
+ * the document (`data-print="dashboard"`, while the dashboard is on screen), so no other screen, chat's included, is
+ * touched. Every box between the document and the dashboard lets its content run on (no scroll box, no fixed height), and
+ * what is around the page's own content (the rail, the sidebars, the toasts) is not printed.
+ */
+@media print {
+  html[data-print='dashboard'] :is(html, body, *:has(.work-dash)) {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+  }
+  html[data-print='dashboard'] body *:not(:has(main), main, main *) {
+    display: none !important;
+  }
+}
+
+/* The Overview head's Weekly review switch (approved design v1.5): a small track whose knob slides when it is on. */
+@utility work-dash-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-control);
+  padding: 0 var(--space-2-5) 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--ink-secondary);
+  font-size: var(--text-control-size);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  transition-property: background-color, color;
+  transition-duration: var(--duration-hover);
+  transition-timing-function: var(--easing-standard);
+  &:hover {
+    background: var(--button-hover);
+    color: var(--ink);
+  }
+  & [data-d~='track'] {
+    position: relative;
+    flex: none;
+    width: var(--space-7);
+    height: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--control-edge-hover);
+    transition: background-color var(--duration-opening) var(--easing-standard);
+    &::after {
+      content: '';
+      position: absolute;
+      top: var(--space-0-5);
+      left: var(--space-0-5);
+      width: var(--space-3);
+      height: var(--space-3);
+      border-radius: var(--radius-pill);
+      background: var(--on-accent);
+      box-shadow: var(--shadow-control);
+      transition: transform var(--duration-opening) var(--easing-standard);
+    }
+  }
+  &[aria-checked='true'] {
+    color: var(--ink);
+    & [data-d~='track'] {
+      background: var(--accent);
+      &::after {
+        transform: translateX(var(--space-3));
+      }
+    }
+  }
+  @media (max-width: 720px) {
+    height: var(--space-10);
+  }
+}
+
+/*
+ * The Overview's head (approved design v1.6 §2, a grid in v1.7 §6): the title at 28 on 32 with one row of actions beside it —
+ * Weekly review, Dashboard | Table, Export, New project — and under both the line that names the filters and the week. The
+ * actions keep the title's row at every desk width, so nothing in the head moves between the views, and it holds still while
+ * they morph. Below 860 the switch says "Review". On a phone the mobile bar already says the title, so it is kept for the
+ * keyboard and the reader only; the actions take the first row, Export and New project as icons, and the line the second.
+ */
+@utility work-dash-head {
+  --dash-head-title: 28px;
+  --dash-head-icon: 40px;
+  --dash-head-track: -0.02em;
+  container: dash-head / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title actions'
+    'sentence sentence';
+  align-items: center;
+  column-gap: var(--space-4);
+  view-transition-name: vt-head;
+  /* The title and the line are the grid's own cells; their wrapper only groups them for the reader. */
+  & [data-d~='head-text'] {
+    display: contents;
+  }
+  & h1 {
+    grid-area: title;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--dash-head-title);
+    line-height: var(--space-8);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--dash-head-track);
+  }
+  & [data-d~='sub'] {
+    grid-area: sentence;
+    min-height: var(--space-4-5);
+    margin-top: var(--space-1);
+    font-size: var(--text-control-size);
+    line-height: var(--space-4-5);
+    color: var(--ink-tertiary);
+    text-wrap: pretty;
+  }
+  & [data-d~='sub'] b {
+    font-weight: var(--weight-medium);
+    color: var(--ink-secondary);
+  }
+  & [data-d~='short'] {
+    display: none;
+  }
+  & [data-d~='head-actions'] {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  @container dash-head (max-width: 860px) {
+    & [data-d~='switch'] [data-d~='long'] {
+      display: none;
+    }
+    & [data-d~='switch'] [data-d~='short'] {
+      display: inline;
+    }
+  }
+  & [data-d~='slot'],
+  & [data-d~='icon-phone'] {
+    display: contents;
+  }
+  /* Export's place before the dashboard draws its own into the slot: then the slot holds it, and this one goes. */
+  & [data-d~='slot']:not(:empty) + [data-d~='x-wait'] {
+    display: none;
+  }
+  @media print {
+    & [data-d~='head-actions'] {
+      display: none;
+    }
+  }
+  @media (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'actions'
+      'sentence';
+    row-gap: var(--space-2-5);
+    & h1 {
+      position: absolute;
+      width: var(--space-hair);
+      height: var(--space-hair);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    & [data-d~='sub'] {
+      margin-top: 0;
+    }
+    & [data-d~='long'] {
+      display: none;
+    }
+    & [data-d~='short'] {
+      display: inline;
+    }
+    /* At the row's right end, as the approved prototype stands them (v1.7, 390). */
+    & [data-d~='head-actions'] {
+      gap: var(--space-1-5);
+      justify-content: flex-end;
+    }
+    /* One row on a phone (spec v1.7 decision 2): the tabs are their glyphs, 40 wide, their names read to a screen reader. */
+    & [role='tablist'] [role='tab'] {
+      width: var(--dash-head-icon);
+      padding: 0;
+      justify-content: center;
+    }
+    & [role='tablist'] [data-d~='vl'] {
+      position: absolute;
+      width: var(--space-hair);
+      height: var(--space-hair);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    & [data-d~='icon-phone'] > * {
+      width: var(--dash-head-icon);
+      padding: 0;
+      justify-content: center;
+    }
+    & [data-d~='icon-phone'] > * > span {
+      display: none;
+    }
+  }
+}
+
+/*
+ * Dashboard ⇄ Table (spec v1.6 §1.7, motion C of v1.7 §6): the head and the filter line are the same in both views, so they
+ * hold still at full ink, out of the crossfade; names fly at their own size; only the content below fades.
+ */
+::view-transition-group(vt-head),
+::view-transition-new(vt-head),
+::view-transition-group(vt-fbar),
+::view-transition-new(vt-fbar) {
+  animation: none;
+}
+::view-transition-old(vt-head),
+::view-transition-old(vt-fbar) {
+  display: none;
+}
+::view-transition-old(.pn),
+::view-transition-new(.pn) {
+  width: auto;
+  height: auto;
+  object-fit: none;
+  object-position: left top;
+}
+/* The old view out in 0–90ms, the new one in over 50–230ms: a short dip, and 40ms where both show. */
+::view-transition-old(root) {
+  animation: dash-morph-out var(--duration-dash-swap-out) var(--easing-standard) both;
+}
+::view-transition-new(root) {
+  animation: dash-morph-in var(--duration-dash-swap-in) var(--duration-dash-swap-delay)
+    var(--easing-enter) both;
+}
+@keyframes dash-morph-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dash-morph-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* The dashboard's one load moment (approved v1.5): each chart draws in once, with the reveal durations, 0ms when motion is reduced. */
+@keyframes dash-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes dash-sweep {
+  from {
+    stroke-dasharray: 0 400;
+  }
+}
+@keyframes dash-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes dash-fade-up {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dash-cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+/*
+ * Dashboard ⇄ Table: each project's name moves to its new place in the morph's length; the rest crossfades in the root's own
+ * lengths above (out in 90ms, in from 50ms), so the two layouts overlap for 40ms, never 190 (U2-H1).
+ */
+::view-transition-group(*) {
+  animation-duration: var(--duration-dash-morph);
+  animation-timing-function: var(--easing-standard);
+}
+/* The Table's names fly at their own size too, both ways (U2-H2): never stretched to the other view's box. */
+[data-project-name] {
+  view-transition-class: pn;
+}
+/* The rail and the sidebar do not change between the two views: held still for the morph, never crossfaded with the page. */
+:root[data-morph] [data-shell='rail'] {
+  view-transition-name: vt-rail;
+}
+:root[data-morph] [data-shell='sidebar'] {
+  view-transition-name: vt-side;
+}
+::view-transition-group(vt-rail),
+::view-transition-new(vt-rail),
+::view-transition-group(vt-side),
+::view-transition-new(vt-side) {
+  animation: none;
+}
+::view-transition-old(vt-rail),
+::view-transition-old(vt-side) {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
+/*
+ * The Overview's export dialog (approved design v1.6, spec §3): its body inside the product dialog, which portals out of
+ * `.work-dash`, so the parts are named by `data-d` under this one class. Tiles are radios with a 1px edge, the chosen one
+ * accent-edged on the selected fill (`TileRadio`, D-182); a keyboard's focus is the tile's own 2px ring, never a glow. Motion lengths are tokens,
+ * 0ms when motion is reduced.
+ */
+@utility work-dash-export {
+  /* The dialog's head and its buttons around the body: the body scrolls, the buttons stay in view (spec v1.6 §3). */
+  --dash-xd-chrome: 248px;
+  --dash-xd-chrome-phone: 200px;
+  &[data-d~='body'] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4-5);
+    margin-top: var(--space-4);
+    font-size: var(--text-row-size);
+    max-height: calc(100dvh - var(--dash-xd-chrome));
+    overflow-y: auto;
+    /* Room inside the scroll box for a ring drawn on its control, 2px outside it; the margins keep everything where it was. */
+    margin-inline: calc(var(--stroke-focus) * -1);
+    padding: var(--stroke-focus);
+  }
+  @media (max-width: 720px) {
+    &[data-d~='body'] {
+      max-height: calc(92dvh - var(--dash-xd-chrome-phone));
+    }
+  }
+  & fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  & legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-meta-size);
+    line-height: var(--text-meta-leading);
+    font-weight: var(--weight-semibold);
+    color: var(--ink);
+  }
+  & [data-d~='formats'] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  & [data-d~='row'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  & [data-d~='row'] [data-d~='opt'] {
+    flex: 1 1 calc(var(--space-20) * 2);
+  }
+  & [data-d~='row'][data-d~='inc'] {
+    gap: var(--space-1) var(--space-6);
+  }
+  & [data-d~='opt'] {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+    padding: var(--space-2-5) var(--space-3);
+    border: var(--stroke-hairline) solid var(--control-edge);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition:
+      border-color var(--duration-hover) var(--easing-standard),
+      background-color var(--duration-hover) var(--easing-standard);
+  }
+  & [data-d~='opt']:hover {
+    border-color: var(--control-edge-hover);
+    background: var(--button-hover);
+  }
+  & [data-d~='opt']:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--table-selected);
+    box-shadow: inset 0 0 0 var(--stroke-hairline) var(--accent);
+  }
+  & [data-d~='opt']:has(input:focus-visible) {
+    outline: var(--stroke-focus) solid var(--focus-ring);
+    outline-offset: 0;
+  }
+  & [data-d~='opt-t'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-1-5);
+    font-size: var(--text-meta-size);
+    line-height: var(--text-meta-leading);
+    font-weight: var(--weight-semibold);
+    color: var(--ink);
+  }
+  & [data-d~='opt-ext'] {
+    font-weight: var(--weight-normal);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='opt-d'] {
+    font-size: var(--text-fine-size);
+    line-height: var(--text-fine-leading);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='hint'] {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);
+    margin: var(--space-1-5) 0 0;
+    font-size: var(--text-fine-size);
+    line-height: var(--text-fine-leading);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='hint'] svg {
+    flex: none;
+    margin-top: var(--space-0-5);
+  }
+  & [data-d~='cols'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-0-5) var(--space-4);
+  }
+  & [data-d~='chk'] {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-control);
+    font-size: var(--text-meta-size);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  /* The product's check box (D-182), centred on its words: its own top margin is for a box set against a first line. */
+  & [data-d~='chk'] > span:has(> input) {
+    margin-top: 0;
+  }
+  /* A checked box is filled, and its ring still sits on it, no gap (owner, 2026-12-03). */
+  & [data-d~='chk'] input:focus-visible {
+    outline-offset: 0;
+  }
+  & [data-d~='prev'] {
+    overflow: auto;
+    border: var(--stroke-hairline) solid var(--table-border);
+    border-radius: var(--radius-lg);
+  }
+  & [data-d~='prev'] table {
+    min-width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-fine-size);
+  }
+  & [data-d~='prev'] :is(th, td) {
+    padding: var(--space-1-5) var(--space-2-5);
+    border-bottom: var(--stroke-hairline) solid var(--table-divider);
+    text-align: start;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  & [data-d~='prev'] th {
+    background: var(--surface-well);
+    color: var(--ink-secondary);
+    font-weight: var(--weight-semibold);
+  }
+  & [data-d~='prev'] tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  & [data-d~='prev'] [data-d~='meta'] td {
+    background: var(--surface-well);
+    color: var(--ink-tertiary);
+  }
+  & [data-d~='prev'] :is(pre, p) {
+    margin: 0;
+    padding: var(--space-2-5) var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-fine-size);
+    line-height: var(--text-fine-leading);
+    color: var(--ink-secondary);
+    white-space: pre-wrap;
+  }
+  /* The footer's note about the formula guard, a step quieter than the dialog's own note. */
+  &[data-d~='guard'] {
+    font-size: var(--text-fine-size);
+  }
+  @media (max-width: 600px) {
+    & [data-d~='formats'],
+    & [data-d~='cols'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    &[data-d~='guard'] {
+      display: none;
+    }
+  }
+  /* Windows contrast themes draw no fill and no inset edge: the chosen tile keeps a system ring. */
+  @media (forced-colors: active) {
+    & [data-d~='opt']:has(input:checked) {
+      outline: var(--stroke-focus) solid Highlight;
+    }
   }
 }

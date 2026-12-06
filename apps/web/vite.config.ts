@@ -88,6 +88,11 @@ export default defineConfig({
     // inside the largest chunk, and a map served to everyone is not something to ship.
     sourcemap: process.env['PURLAY_SOURCEMAP'] === '1' ? 'hidden' : false,
     rolldownOptions: {
+      // A contract's schema is built by a call (`Type.Object`, `FromClient`, `Page`) the bundler cannot see is pure, so one
+      // the client never reads — most requests are the server's to check — stayed in the entry unless its call was annotated
+      // where it is written. Named here once instead: they build an object and do nothing else. Measured 2026-11-30: the
+      // initial JavaScript 263.97 → 261.64 KB gzipped, every byte of it from `packages/types`.
+      treeshake: { manualPureFunctions: ['Type', 'FromClient', 'Page'] },
       // The push worker is an entry of its own, at the root and under a name that never changes:
       // a worker's scope is where it is served from, and a browser finds it again by its address
       // (D-126). It imports nothing the page does, so it is one file — a worker that is a classic

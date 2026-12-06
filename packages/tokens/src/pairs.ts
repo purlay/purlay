@@ -55,9 +55,43 @@ const SURFACES = ['surface-000', 'surface-050', 'surface-100', 'surface-200'] as
  * inks of the theme it is in, so each pair is computed in both themes like any other.
  */
 const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
+/** The projects product's left menu: its ground, a row under the pointer and its own current row (polish v5.2). */
+const WORK_NAV = ['nav-surface', 'nav-hover', 'work-nav-selected'] as const;
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
+/** A data table's grounds under its rows (the Overview, No project): its panel, its group rows, a row under the pointer, the chosen row. */
+const TABLE_ROWS = ['table-surface', 'table-group', 'table-hover', 'table-selected'] as const;
+/**
+ * The projects product's grounds (approved design, 2026-11-30): its page, its raised surfaces, a row under the pointer, a
+ * chosen row, a field, the well under a segmented control and the soft accent of a drop zone.
+ */
+const WORK = [
+  'table-page',
+  'table-surface',
+  'table-hover',
+  'table-selected',
+  'table-selected-hover',
+  'field',
+  'surface-well',
+  'surface-raised-2',
+  'accent-soft',
+  'button-hover',
+] as const;
+/**
+ * How far a raised surface of the projects product (a panel, a dialog, a menu, a card) stands from its page by tone alone
+ * (D-368, approved design §1.2). In dark it is a step lighter: the design draws 1.10:1, held here as a floor so the surface
+ * cannot sink into the page unseen. It was 1.6:1, for the grey slab the owner then rejected. In light both are white and a
+ * soft shadow and the edge tell them apart, so nothing is asked of light. Midnight takes dark's values for these tokens
+ * (D-368: the Projects screens are designed in light and dark only, and midnight is unverified for them).
+ *
+ * The rule that a panel's edge (`table-border`) stand 1.5:1 from its page is retired (D-368, design §1.2, the owner's call):
+ * the edge is translucent ink now, which has no ratio of its own, and a boundary is never a control's only cue there — a
+ * checkbox's edge and the focus ring, which are, keep their 3:1 below.
+ */
+const PANEL_FROM_PAGE = { dark: 1.09, midnight: 1.09 } as const;
+const FACES = ['face-1', 'face-2', 'face-3', 'face-4', 'face-5', 'face-6'] as const;
+const HUES = ['red', 'amber', 'green', 'blue', 'violet', 'neutral'] as const;
 const SYNTAX = [
   'syntax-keyword',
   'syntax-string',
@@ -95,6 +129,14 @@ export const PAIRS: readonly Pair[] = [
     TEXT,
     'text on a primary button, at rest and hovered',
   ),
+  // WCAG asks nothing of an inactive control, but the words must stay legible on the grey (owner, 2026-12-05, a disabled
+  // primary is grey like every other tier).
+  ...cross(
+    ['disabled-ink'],
+    ['disabled-bg'],
+    BOUNDARY,
+    'a disabled button’s words on its grey fill, the primary’s too',
+  ),
   ...cross(['on-status'], ['danger', 'warning', 'success'], TEXT, 'text on a status fill'),
   ...cross(
     ['danger-text', 'warning-text', 'success-text'],
@@ -119,6 +161,138 @@ export const PAIRS: readonly Pair[] = [
   ...cross(['danger-text'], ['danger-subtle'], TEXT, 'a status pill: failed'),
   ...cross(['warning-text'], ['warning-subtle'], TEXT, 'a status pill: open, Deep Work'),
   ...cross(['success-text'], ['success-subtle'], TEXT, 'a status pill: resolved'),
+  ...cross(
+    [
+      'ink',
+      'ink-muted',
+      'accent-text',
+      'table-danger-text',
+      'table-warning-text',
+      'table-success-text',
+    ],
+    TABLE_ROWS,
+    TEXT,
+    'a data table: a project, its health in words, its dates and its reason, on every ground a row can have (a table speaks no `ink-subtle`: its lighter grounds would not carry it)',
+  ),
+  ...cross(
+    [
+      'ink',
+      'ink-muted',
+      'ink-subtle',
+      'accent-text',
+      'danger-text',
+      'warning-text',
+      'success-text',
+    ],
+    ['table-page'],
+    TEXT,
+    'a project screen’s header, its health and its reason, written on the page around the panels',
+  ),
+  ...cross(
+    ['ink', 'ink-secondary', 'ink-tertiary', 'accent-text', 'pill-red-ink', 'pill-amber-ink'],
+    WORK,
+    TEXT,
+    'the projects product: a name, its secondary and tertiary words, a link, an overdue date, a warning, on every ground they sit on',
+  ),
+  ...HUES.map((hue): Pair => ({
+    foreground: `pill-${hue}-ink`,
+    background: `pill-${hue}-bg`,
+    minimum: TEXT,
+    why: 'a pill: a health, a status, a priority, said in words on its own tint',
+  })),
+  ...cross(['pill-blue-ink'], ['pill-blue-bg'], TEXT, 'a mention in a comment'),
+  ...cross(['face-ink'], FACES, TEXT, 'the initials in a person’s face'),
+  ...cross(
+    ['on-accent'],
+    ['primary', 'primary-hover', 'primary-press', 'danger-fill', 'danger-fill-hover'],
+    TEXT,
+    'white words on a primary or a destructive button, at rest, hovered and pressed, and on the rail’s count',
+  ),
+  ...cross(
+    ['on-accent'],
+    ['button-success-bg'],
+    TEXT,
+    'white words on an action button that has just done its work (“Added”), in every theme',
+  ),
+  ...cross(
+    ['focus-on-fill'],
+    ['primary', 'button-success-bg', 'danger-fill'],
+    BOUNDARY,
+    'the keyboard focus ring on a filled button, against its own fill at rest, when it turns green, and on a destructive one',
+  ),
+  ...cross(
+    ['focus-on-fill'],
+    WORK,
+    BOUNDARY,
+    'the keyboard focus ring on a filled button, against the page around it',
+  ),
+  // In light the ring is under 3:1 on these darker tones, so a ringed button keeps its resting fill (`work-button.tsx`, D-380);
+  // the browser proves that (`projects-buttons.e2e.ts`). In dark and midnight the fill does change under the ring.
+  ...['dark', 'midnight'].flatMap((theme) =>
+    cross(
+      ['focus-on-fill'],
+      ['primary-hover', 'primary-press', 'danger-fill-hover'],
+      BOUNDARY,
+      'the keyboard focus ring on a filled button hovered or held, where its fill turns to the hover or press tone',
+    ).map((pair): Pair => ({ ...pair, theme })),
+  ),
+  ...cross(
+    ['toast-ink', 'toast-ink-muted', 'toast-action'],
+    ['toast-bg'],
+    TEXT,
+    'a toast and a tooltip',
+  ),
+  ...cross(
+    ['toast-danger'],
+    ['toast-bg'],
+    BOUNDARY,
+    'the icon of a failure in a toast, a graphic that carries meaning (WCAG 1.4.11)',
+  ),
+  ...cross(
+    ['ink', 'ink-secondary'],
+    ['button-press'],
+    TEXT,
+    'a secondary button’s words while it is pressed',
+  ),
+  ...(Object.entries(PANEL_FROM_PAGE) as [string, number][]).map(([theme, minimum]): Pair => ({
+    foreground: 'table-surface',
+    background: 'table-page',
+    minimum,
+    why: 'a raised surface of the projects product, a tone apart from its page (D-368); not a text’s ratio, a surface’s',
+    theme,
+  })),
+  ...cross(
+    ['check-edge'],
+    ['table-page', 'table-surface', 'table-hover', 'table-selected', 'table-selected-hover'],
+    BOUNDARY,
+    'a checkbox, whose edge is its only cue, on every ground a row can have, a chosen row hovered too',
+  ),
+  ...cross(['work-focus'], WORK, BOUNDARY, 'the keyboard focus ring in the projects product'),
+  ...cross(
+    ['work-focus'],
+    WORK_NAV,
+    BOUNDARY,
+    'the keyboard focus ring in the projects product’s left menu, the current row too',
+  ),
+  ...cross(
+    ['focus-on-inverse'],
+    ['toast-bg'],
+    BOUNDARY,
+    'the keyboard focus line on a toast’s action, on the dark toast in both themes',
+  ),
+  ...cross(
+    ['nav-ink', 'nav-ink-muted', 'accent-text'],
+    ['work-nav-selected'],
+    TEXT,
+    'the current place in the projects product’s left menu: its name, its count and its glyph',
+  ),
+  ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
+  ...cross(
+    ['ink', 'ink-muted', 'table-danger-text', 'table-warning-text', 'table-success-text'],
+    ['table-head'],
+    TEXT,
+    'a table’s column names, and a quiet status pill, on the band above its rows',
+  ),
   ...cross(['ink'], ['match'], TEXT, 'the words a search matched, marked in the text'),
   ...cross(SYNTAX, ['code-bg'], TEXT, 'code, the usual casualty (UX §9)'),
   ...inNav([
@@ -150,6 +324,31 @@ export const PAIRS: readonly Pair[] = [
     CONTROL_EDGE,
     'the focused composer’s edge, a neutral grey a step firmer than its resting one; the caret is the other cue',
   ),
+  // The Overview's dashboard (approved v1.5): every cell of the due calendar prints its count on its own level.
+  ...cross(
+    ['dash-heat-ink-lo'],
+    ['dash-heat-0', 'dash-heat-1', 'dash-heat-2', 'dash-heat-3'],
+    TEXT,
+    'a day’s count and date on the four lighter levels of the due calendar',
+  ),
+  ...cross(
+    ['dash-heat-ink-4'],
+    ['dash-heat-4'],
+    TEXT,
+    'a day’s count and date on the fourth level of the due calendar, light ink in every theme (v1.6)',
+  ),
+  ...cross(
+    ['dash-heat-ink-hi'],
+    ['dash-heat-5'],
+    TEXT,
+    'a day’s count and date on the darkest level of the due calendar',
+  ),
+  ...cross(
+    ['dash-burn-done', 'dash-burn-scope', 'dash-burn-proj', 'dash-st-prog', 'dash-st-review'],
+    ['table-surface'],
+    BOUNDARY,
+    'a chart’s line or a status segment on the widget: a graphical object that carries the reading (1.4.11)',
+  ),
 ];
 
 /**
@@ -157,11 +356,19 @@ export const PAIRS: readonly Pair[] = [
  * no ratio of their own — each with the reason, so an exemption is a decision
  * somebody can read and disagree with.
  */
+const DASH_VIZ =
+  'a chart’s fill of a health on the dashboard, never its only cue: every mark carries its name and count beside it or in a legend row, and At risk is hatched in print';
+
 export const EXEMPT: Readonly<Record<string, string>> = {
   'surface-000': 'a background; it is the `background` of the pairs above',
   'surface-050': 'a background; it is the `background` of the pairs above',
   'surface-100': 'a background; it is the `background` of the pairs above',
   'surface-200': 'a background; it is the `background` of the pairs above',
+  'table-surface': 'a background; it is the `background` of the pairs above',
+  'table-head': 'a background; it is the `background` of the pairs above',
+  'table-group': 'a background; it is the `background` of the pairs above',
+  'table-hover': 'a background; it is the `background` of the pairs above',
+  'table-selected': 'a background; it is the `background` of the pairs above',
   'avatar-1': 'a background; it is the `background` of the pairs above',
   'avatar-2': 'a background; it is the `background` of the pairs above',
   'avatar-3': 'a background; it is the `background` of the pairs above',
@@ -178,6 +385,37 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   accent: 'a fill; its legibility is `on-accent` on it, and its words are `accent-text`',
   'accent-hover': 'a fill; its legibility is `on-accent` on it',
   'border-subtle': 'decorative: a divider that carries no meaning, so it is allowed to be faint',
+  'table-divider':
+    'decorative: the line between a table’s rows, softer than its edge (`table-border`), which carries the panel’s boundary',
+  // The projects product's edges, rings and tints (D-368): translucent ink, so each has the contrast of what it lands on and
+  // none of its own; the ≥1.5:1 edge rule is retired by the approved design (§1.2), and a boundary is never a control's only
+  // cue there (a checkbox's edge and the focus ring, which are, are pairs above).
+  'table-border':
+    'translucent: the edge of a header, a card, a panel, a dialog (D-368: the ≥1.5:1 edge rule retired, design §1.2); the surfaces are told apart by tone and a soft shadow',
+  'edge-strong':
+    'translucent: a card’s edge under the pointer, a step firmer than its rest; the card also has its fill and shadow',
+  'control-edge':
+    'translucent: a secondary button’s edge; the button also has its soft shadow and its words, so the edge is never the only cue',
+  'control-edge-hover': 'translucent: the same edge under the pointer',
+  'ink-faint':
+    'never for words that must be read: the dash of an empty value and a tab that is not here yet, whose name is also in its tooltip',
+  'work-scrim':
+    'translucent, so it has the contrast of what it covers; it dims the page behind a dialog',
+  'tint-hover': 'translucent: the fill under a row’s chevron when the pointer is on it',
+  'field-ring':
+    'translucent: the glow outside a focused search; the field’s accent edge carries the focus',
+  'input-ring':
+    'translucent: the glow outside a focused field; the field’s accent edge carries the focus',
+  'comment-ring':
+    'translucent: the glow outside the focused comment box; its accent edge carries the focus',
+  'drop-edge':
+    'translucent: the dashed edge of the place a dragged card will land, beside its accent fill',
+  'template-art-on':
+    'translucent: the drawing on a chosen template card, whose edge and tick say it is chosen',
+  'refusal-hover': 'translucent: the fill under the close button of a refusal',
+  'disabled-bg': 'a background; it is the `background` of the `disabled-ink` pair',
+  skeleton: 'decorative: the shape of what is loading, with a status said to a screen reader',
+  'skeleton-hi': 'decorative: the shimmer across a skeleton',
   'composer-rest':
     'decorative: the composer’s resting edge, one fine line; the box also has its fill, its words and its caret',
   'composer-hover': 'decorative: the composer’s edge under the pointer, a hair firmer than at rest',
@@ -188,6 +426,13 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'nav-hover': 'a background; it is the `background` of the pairs above',
   'nav-selected': 'a background; it is the `background` of the pairs above',
   'nav-border': 'decorative: a divider inside navigation that carries no meaning',
+  'work-nav-border':
+    'decorative: the projects product’s divider inside navigation, a step firmer than chat’s, carrying no meaning',
+  'work-nav-selected': 'a background; it is the `background` of the pairs above',
+  'progress-track':
+    'decorative: a bar’s empty part; the percentage or the count is said in words beside it',
+  'split-divider':
+    'decorative: the line between a split button’s two parts; each part is a button with its own name and its own focus ring',
   danger:
     'a fill; its legibility is `on-status` on it, and it never carries meaning without a label',
   warning:
@@ -202,5 +447,38 @@ export const EXEMPT: Readonly<Record<string, string>> = {
     "a brand mark's slice of Google's \"G\", the same in every theme as Google's sign-in branding asks; it is drawn beside a label and carries no meaning or text",
   'brand-google-red':
     "a brand mark's slice of Google's \"G\", the same in every theme as Google's sign-in branding asks; it is drawn beside a label and carries no meaning or text",
+  'pill-red-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-amber-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-green-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-blue-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-violet-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
+  'pill-neutral-dot':
+    'a health or status glyph’s colour, never its only cue: its shape says it (filled, half, ring, dashed, check) and its words are beside it or in its name',
   scrim: 'translucent, so it has the contrast of what it covers; it dims the page behind a layer',
+  'dash-viz-late': DASH_VIZ,
+  'dash-viz-risk': DASH_VIZ,
+  'dash-viz-on': DASH_VIZ,
+  'dash-viz-done': DASH_VIZ,
+  'dash-viz-empty': DASH_VIZ,
+  'dash-viz-track':
+    'the empty rail a chart is drawn on (the ring, a person’s bar, a stage to come): a background, the marks on it carry the reading',
+  'dash-viz-grid':
+    'a chart’s guide line, recessive by design: the values are labelled and in the table view',
+  'dash-st-todo':
+    'the To do segment of the status bar, the light end of a one-hue ramp: its labelled legend row with the count is its accessible equivalent',
+  'dash-burn-fill':
+    'the area under the done line, translucent: the line above it carries the reading',
+  'dash-hatch': 'a weekend’s hatch over a calendar cell: the weekday headers say it too',
+  'dash-weekend': 'a weekend column’s shade in the timeline: the day headers say it too',
+  'dash-overdue-column':
+    'the Overdue column’s ground in the timeline: its header says Overdue in words',
+  'dash-chip-hover':
+    'translucent hover fill of the filter chip’s clear button: the icon is drawn on the chip itself',
+  'dash-print-hatch':
+    'the At risk hatch in print and forced colours, drawn over its own fill so the mark tells apart without colour',
 };

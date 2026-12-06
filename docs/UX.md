@@ -118,7 +118,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   default). Each tab is a link (`?view=list|board|<saved id>`; with none, the person's default, then the project's, then
   List); the current one is the page, its glyph in the accent and an accent line under it, with a chevron that opens its
   menu (whose view it is; Rename F2, Duplicate, Copy link, Set as my default, Set as project default for the lead or an
-  admin, Share with the project or Make personal for its maker, Move left/right, Delete with Undo in the toast). What does
+  admin, Share with the project or Make personal for its maker, Move left/right, Delete with Undo in the toast, about twelve seconds; another change to the project's views in that
+  time sends the delete first and ends the Undo). What does
   not fit goes to **N more**, labels first: the Modified cluster tightens, saved views leave from the end, then standard
   views not current show their glyph alone; the current view never leaves and no tab is cut. **+** opens New view (a
   name, a type, who sees it, whether it starts from what is on screen), with a once-only hint beside it. A change of

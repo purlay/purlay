@@ -85,6 +85,25 @@ describe('the migration sets a MODULES setting names', () => {
     const setIds = new Set<string>(PRODUCT_MIGRATION_SETS.map((set) => set.id));
     for (const owner of owners) if (owner !== 'core') expect(setIds).toContain(owner);
   });
+
+  test('every table a set’s migrations create is owned by that set in TABLE_OWNERS', () => {
+    const owners: Readonly<Record<string, string>> = TABLE_OWNERS;
+    for (const set of PRODUCT_MIGRATION_SETS) {
+      const created = readdirSync(set.directory)
+        .filter((file) => file.endsWith('.sql'))
+        .flatMap((file) => [
+          ...readFileSync(join(set.directory, file), 'utf8').matchAll(
+            /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_][a-z0-9_]*)"?/gi,
+          ),
+        ])
+        .map((match) => match[1]?.toLowerCase() ?? '');
+      expect(created.length).toBeGreaterThan(0);
+      const ownedElsewhere = created
+        .filter((table) => owners[table] !== set.id)
+        .map((table) => `${table}: ${owners[table] ?? 'no owner'}`);
+      expect({ set: set.id, ownedElsewhere }).toEqual({ set: set.id, ownedElsewhere: [] });
+    }
+  });
 });
 
 describe('what a module requires of another', () => {
